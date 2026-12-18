@@ -13,7 +13,7 @@
 // Run: node tools/test/web/e2e-security.js [server URL] (default http://127.0.0.1:8090, tools/devserver.sh with
 // fixtures), or as part of bash tools/test.sh web. Prints PASS/FAIL per check; exits non-zero on a failure.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: { 'content-type': 'application/json', ...(opt.headers || {}) } })).json();
 // The breakouts added to every string: a double-quoted and a single-quoted attribute, and an unquoted one.
 const P = '" data-xss="1\' data-xss=\'1 data-xss=1';
@@ -23,7 +23,7 @@ const KEEP = /^(id|key|kind|type|die|dice|dmgType|school|level|size|units|visibi
 const taint = (v, k) => typeof v === 'string' ? (KEEP.test(k || '') || /^\d+$/.test(v) || v.length < 2 ? v : v + P)
   : Array.isArray(v) ? v.map(x => taint(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, taint(x, kk)])) : v;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 600))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const player = async (email, link) => {

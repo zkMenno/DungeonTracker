@@ -30,8 +30,8 @@ function secBlocks(panel){
 }
 // ── Card order ─────────────────────────────────────────────────────────────────────────────────────────────
 // Apply this device's saved card order to one panel. A block not in the saved list (a card added since, or one that
-// only shows sometimes, like Custom items) stays right after the block it follows on the page, or first if nothing
-// listed comes before it; it used to go to the very end, which hid the Gear tab's Custom items below everything for
+// only shows sometimes, like Key items) stays right after the block it follows on the page, or first if nothing
+// listed comes before it; it used to go to the very end, which hid the Gear tab's Key items (then Custom items) below everything for
 // anyone who had ever reordered that tab (Menno, 25 Nov). Everything is re-inserted before the pager so it stays last.
 function applySecOrder(panel){
   const ord = (ui.secOrder || {})[panel.dataset.panel]; if (!ord || !ord.length) return;
@@ -90,7 +90,8 @@ function jumpAnim(m, open){
   return jumpA;
 }
 // Open the jump menu, or close it when it's already open. keep = redraw in place (after a move) instead of toggling.
-// Two views: Jump to (a button per section) and Reorder (▲ ▼ per section, plus the attack order on Combat).
+// Two views: Jump to (a button per section) and Reorder (▲ ▼ per section, the drag-handles switch, plus the attack
+// order on Combat).
 function openJump(keep){
   const m = $('#jumpmenu'), b = $('#jumpbtn'); if (!m) return;
   if (!m.hidden && !keep && b.getAttribute('aria-expanded') === 'true') return closeJump();
@@ -99,6 +100,9 @@ function openJump(keep){
     const panel = document.querySelector('.panel.on'), blocks = panel ? secBlocks(panel).filter(x => x.t) : [];
     m.innerHTML = '<div class="jumph jumprow"><span>{{sheet.jump.reorderSections}}</span><button class="btn small done" data-act="jumpedit">'+WORD.ok+'</button></div>'
       + blocks.map((x,i) => '<div class="jumpi jumpord"><span class="jt">'+esc(x.t)+'</span><span class="jarrows"><button class="btn small" data-act="secmove" data-i="'+i+'" data-d="-1"'+(i?'':' disabled')+' aria-label="{{attr:sheet.jump.moveUp}}">▲</button><button class="btn small" data-act="secmove" data-i="'+i+'" data-d="1"'+(i<blocks.length-1?'':' disabled')+' aria-label="{{attr:sheet.jump.moveDown}}">▼</button></span></div>').join('');
+    // the drag grips on every list (#681, Menno 9 Dec): off, rows drag with the mouse or a finger's hold; on, a grip on
+    // the left of each row drags at once and its ↑ / ↓ keys move it (this device, every character: gripsOn, §11)
+    m.innerHTML += '<div class="jumpi jumpgrip"><span class="jt" id="jgripl">{{sheet.jump.grips}}</span><button class="sw" role="switch" data-act="gripsw" aria-checked="'+gripsOn()+'" aria-labelledby="jgripl"><span></span></button></div>';
     if (ui.tab === 'combat') {   // weapon order lives here too
       const items = atkItems(), n = items.length;
       m.innerHTML += '<div class="jumph jumprow"><span>{{sheet.jump.reorderAttacks}}</span></div>'
@@ -136,7 +140,9 @@ function showTab(k){
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab===k)));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel===k));
   tabIntoView(); tabEdges(); paintPager(); paintJump();
-  if (k === 'gear') paintItemIcons();   // the item drawings, only once the Gear tab shows (§11, #332)
+  foldFitSoon();   // (the folds that fit their line, now that this tab shows: §10 foldFit, H13-7)
+  if (k === 'gear' || k === 'combat') paintItemIcons();   // the item pictures, only once a tab with items shows (§11, #332; the weapons too, #621)
+  if (k === 'gear' && was !== k) giftsLoad();   // a gift or a take request that came in since (§11, #801)
   // the first change of tab brings the "Arrange it" tips (§99, #82), once the new tab has settled
   if (was && was !== k && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(2), 500);
 }

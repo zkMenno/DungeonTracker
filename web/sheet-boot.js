@@ -10,7 +10,7 @@
 // ?copy=1 on someone's sheet: your private copy of it, kept on this device only and never synced (playCopy below).
 // Globals: ASSET_V, withV (also window.withV, for the engine), portraitUrl, shrinkPortrait, sendPortrait (#83), findSheet, offlineBadge, timeout, loadScript, sheetDb,
 //   loadPack, putData, startEngine, playCopy and the copy helpers (COPY_MAX, copyKey, readCopy, copies, saveCopy,
-//   dropCopy, askDropOldest, escHtml), busyToast, withExtras (a subclass's always-prepared spells), COPY_RE, SHEET_DB.
+//   dropCopy, askDropOldest, escHtml), busyToast, giftsApi (#801), withExtras (a subclass's always-prepared spells), COPY_RE, SHEET_DB.
 
 // ── Build tags ─────────────────────────────────────────────────────────────────────────────────────────────
 // ASSET_V: path → content hash (first 10 hex of its sha1) of each file loaded by script (engine, packs, item list),
@@ -45,13 +45,18 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // this device has a copy of is better shown now (with the "weak connection" pill) than after a minute of
   // "Opening your sheet…". requestKey null: the SDK's auto-cancel would replace our signal with its own.
   const quick = ms => ({ requestKey: null, signal: timeout(ms) });
-  if (!pb.authStore.isValid && navigator.onLine) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+  // A visitor who isn't signed in may look at a Public sheet by its link, /<username>/<id> (#548, Menno 1 Dec 2026):
+  // read-only, as the server's rules allow (anything else answers 404: notShared below). Your own /<id> and ?copy=1
+  // (a copy is made only once signed in) still go to sign in first, and so does a saved login that ran out: that is
+  // a player, maybe on their own sheet, not a visitor (review of #548).
+  const visitor = !pb.authStore.token && /^\/[a-z0-9_-]{3,20}\/\d{4,12}\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('copy') !== '1';
+  if (!pb.authStore.isValid && navigator.onLine && !visitor) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
   // The login check (authRefresh) and the character lookup (findSheet, below) go out together: one round trip less
   // before the sheet shows (speed review, 8 Nov 2026: ~0.3 s on a phone's connection). The lookup uses the saved
   // login, which isValid just found unexpired. The refresh's answer is still waited for before anything else
   // happens: only a login the server refuses (401/403/404) is dropped and sends the player to sign in; a 429 or a
   // restart keeps it (window.loginGone, sw-register.js).
-  const refreshed = loginCheck(pb, quick(4000)).then(() => null, e => e);
+  const refreshed = visitor ? Promise.resolve(null) : loginCheck(pb, quick(4000)).then(() => null, e => e);
   const signedOut = async () => { const e = await refreshed; if (!e || !window.loginGone(e)) return false;
     window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
 
@@ -69,7 +74,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   const ALIAS = 'sheet-at-' + location.pathname;   // offline: which saved sheet this address showed last time
   // keep ch on this device (your own sheets only: a shared sheet keeps nothing here, see §3), for this address and
   // its pretty one
-  const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id, null, true); };   // (keepUnsent: a sheet not mine never takes my unsent tracker, review 12 Nov)
+  const keepCopy = ch => { if (ch.owner === me) { window.sheetCache.hold(ch.id); window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); } else window.sheetCache.drop(ch.id, null, true); };   // (keepUnsent: a sheet not mine never takes my unsent tracker, review 12 Nov)
   let ch, fromCopy = false;
   // The slow first open (#456): the boot card says the line is weak and keeps asking, 20 s then 45 s then without a
   // limit; a refusal (a status) ends it the usual way. Gives the character, or null after drawing the message.
@@ -94,8 +99,9 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // refusal): that isn't "offline". Keep asking with longer limits, saying so, and only then give up with Try again
     // (#456, break-it B: at ~100 kbit/s the first open said "You're offline" after 6 s and never tried again).
     if (!ch && navigator.onLine && e && !e.status && !busy(e)) { ch = await stillOpening(); if (!ch) return; keepCopy(ch); }
+    else if (!ch && visitor && e && e.status === 404) return notShared(app);
     else if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
-    else fromCopy = true;
+    else { fromCopy = true; window.sheetCache.hold(ch.id); }   // its copy is in use here: no other tab prunes it (#624)
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;
@@ -171,14 +177,25 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // token and checks the sheet's own access rule (server/portrait.go). One quick try; without it (offline, slow) the
   // crest shows the D&D Beyond portrait or the initials.
   let portrait = '';
-  if (ch.portrait && !fromCopy) try { portrait = await portraitUrl(pb, ch, quick(3000)); } catch (_) {}
+  // (a signed-out visitor: the D&D Beyond picture only, Menno 1 Dec, #548)
+  if (ch.portrait && !fromCopy && !visitor) try { portrait = await portraitUrl(pb, ch, quick(3000)); } catch (_) {}
 
   const artPics = new Map();   // art-library handout pictures as data: addresses, by "<pack>/<monster>" (handoutPic, #339)
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
+  // GET /api/tables for this character (#777): the open's two asks (the engine's first table read and the Private-sheet
+  // card) share one request; every later read (after a join, a leave, a refresh) asks again
+  const askTables = () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null });
+  let openTables = null, engineAsked = false;
+  const tablesOnOpen = () => openTables || (openTables = askTables());
+  const tables = () => { if (engineAsked) return askTables(); engineAsked = true; return tablesOnOpen(); };
   window.SHEET = {
     pb, character: ch, mine,
+    visitor,   // signed out, on a Public sheet (#548): read-only (mine false), no Notes tab, "Make your own copy" (engine §13)
     // the own picture's address, or '' (engine §2 AVATAR, §18c); setPortrait / dropPortrait change it (owner only)
     portrait,
+    // gifts between party members (#801, engine §2 GIFTS, §11 giftsLoad): none for a signed-out visitor, or someone
+    // else's sheet outside a campaign
+    gifts: !visitor && me && (mine || ch.campaign) ? giftsApi(pb, me, ch, mine) : null,
     setPortrait: mine ? file => sendPortrait(pb, ch.id, file) : null,
     dropPortrait: mine ? () => pb.send('/api/portrait/' + encodeURIComponent(ch.id), { method: 'DELETE', requestKey: null }) : null,
     // opened from this device's offline copy (the server didn't answer in time): the character may be older than the
@@ -201,7 +218,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
       ? pb.send('/api/roll/targets?table=' + encodeURIComponent(table) + '&character=' + encodeURIComponent(ch.id), { requestKey: null })
       : pb.send('/api/roll/' + encodeURIComponent(id) + '/' + what, { method: 'POST', body: Object.assign({ table, character: ch.id }, body), requestKey: null }) : null,
     // the tables this character is at: {tables: [{id, name, feed, members, last, …}]}
-    tables: () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }),
+    tables,
     // code tables (phase 2b): make one, join, leave, remove a character, a new code, delete. what: '' (make), 'join',
     // 'leave', 'kick', 'code', 'delete'; this character goes along where a route takes one
     tableDo: mine ? (what, body) => pb.send('/api/tables' + (what ? '/' + what : ''), { method: 'POST', body: Object.assign({ character: ch.id }, body), requestKey: null }) : null,
@@ -224,16 +241,17 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // (server/live_pings.go: a show, Show again or remove; the ping carries nothing) and after a reconnect. The read rule
     // lets only the table's DM, its seated players and its tablet read them. Returns a function that stops it.
     handouts(id, cb) {
-      let live = true, un = null, timer = null, busy = false, again = false;
+      let live = true, timer = null, busy = false, again = false;
       const read = () => { if (busy) { again = true; return; } busy = true;
         pb.collection('board_handouts').getFullList({ filter: pb.filter('table = {:t}', { t: id }), sort: '-shown', requestKey: null })
           .then(list => { if (live) cb(list); }, () => {})
           .finally(() => { busy = false; if (again && live) { again = false; read(); } }); };
       const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };
       read();
-      pb.realtime.subscribe('dt/handouts/' + id, soon).then(f => { if (live) un = f; else f(); }, () => {});
-      const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) soon(); }).catch(() => null);
-      return () => { live = false; clearTimeout(timer); if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
+      const sub = window.liveSub(pb, () => pb.realtime.subscribe('dt/handouts/' + id, soon));   // (refused: goes live later, #663)
+      // read again on every connect but the first (the read above is the start; #777: the raw PB_CONNECT read it twice)
+      const conn = window.onReconnect(pb, () => { if (live) soon(); }, sub.ready);
+      return () => { live = false; clearTimeout(timer); sub.stop(); conn(); };
     },
     // a handout's picture as an address for <img>: an upload through a file token (the phone copy unless big), an art-library
     // picture fetched with the sign-in header (GET /api/art/… needs it) as a data: address (the CSP allows no blob:
@@ -246,6 +264,33 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
         artPics.set(h.art, u); return u; }
       return pb.files.getURL(h, big ? h.file : h.small, { token: await pb.files.getToken() });
     },
+    // a code table's campaign picture (#554): the phone-sized copy through a file token, or '' when it has none.
+    // table_pics' rule (#536) answers only to accounts seated at the table or running it
+    campaignPic: async tid => {
+      const r = await pb.collection('table_pics').getList(1, 1, { filter: pb.filter('table = {:t}', { t: tid }), fields: 'id,collectionId,collectionName,small', requestKey: null });
+      const x = r.items[0]; return x && x.small ? pb.files.getURL(x, x.small, { token: await pb.files.getToken() }) : '';
+    },
+    // custom and homebrew items' own pictures (#637, server/item_image.go, engine §11 loadItemPics): the ones this
+    // account may see (item_pics' rule: the table's or the character's people; a DM library item's, #766: the seats of
+    // its tables and its gifts' tables. pb.filter quotes a list, so "item ?= {:pics}" can't name them), newest first, each {item, table, small, big}
+    // (table: a homebrew item's table, '' for a custom item's; the ☰ Report names it, #934)
+    // through one file token; the DM check (may put up homebrew items' pictures); put one up (squared and made small
+    // here, as a portrait) or take it down. The server decides who may: these only say what it answered.
+    itemPics: visitor ? null : async () => {
+      const l = await pb.collection('item_pics').getFullList({ filter: pb.filter('character = {:c} || table.memberships_via_table.character ?= {:c} || homebrew != \'\'', { c: ch.id }), sort: '-updated', fields: 'id,collectionId,collectionName,item,table,file,small', requestKey: null });
+      if (!l.length) return [];
+      const tok = await pb.files.getToken({ requestKey: null });
+      return l.map(x => ({ item: x.item, table: x.table, small: pb.files.getURL(x, x.small, { token: tok }), big: pb.files.getURL(x, x.file, { token: tok }) }));
+    },
+    // a DM gift's whole description (#766, engine §11 "Read more"): the server says who may read it (the owner, the
+    // table's DM side, or anyone signed in who sees the sheet once "Show to party" is on)
+    dmGiftText: visitor ? null : id => pb.send('/api/dmgifts/text/' + encodeURIComponent(id), { requestKey: null }).then(r => String((r && r.text) || '')),
+    itemPicDm: visitor ? null : () => pb.send('/api/itempic/' + encodeURIComponent(ch.id), { requestKey: null }).then(r => !!(r && r.dm), () => false),
+    setItemPic: visitor ? null : async (item, file) => {
+      const blob = await shrinkPortrait(file), body = new FormData(); body.append('file', blob, 'item.jpg');
+      return pb.send('/api/board/map/itempic/' + encodeURIComponent(ch.id) + '/' + encodeURIComponent(item), { method: 'POST', body, requestKey: null });
+    },
+    dropItemPic: visitor ? null : item => pb.send('/api/board/map/itempic/' + encodeURIComponent(ch.id) + '/' + encodeURIComponent(item), { method: 'DELETE', requestKey: null }),
     // the Share switch: stored on the character, so every device follows it
     setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),
     // the update nudge (engine §21): D&D Beyond's version, read quietly (no retries, no toast); its owner only
@@ -281,7 +326,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // your own character in a D&D Beyond campaign, not verified yet: the small "Verify to join" card (#322)
   if (mine && !fromCopy && ch.campaign && !ch.verified) verifyNudge(pb, ch);
   // your own Private character seated at a table: the board shows others only its name, so say so once (#369)
-  if (mine && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch);
+  if (mine && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch, tablesOnOpen);
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it), then keep the
   // device copy again with that data: the one kept at line ~70 had none yet, so the sheet wouldn't open offline until
   // a second visit online (#163)
@@ -294,11 +339,53 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 })();
 
 // ── Verify to join (#322) ─────────────────────────────────────────────────────────────────────────────────
+// ── Gifts between party members (#801; spec: project doc claude/give-items-spec.md; routes: server/pb_hooks/gifts.pb.js) ──
+// giftsApi(pb, me, ch, mine) → window.SHEET.gifts, what the engine's Gear tab reads and writes through (engine §11):
+//   list: this character's gift rows ({in, out, asks}) as last fetched; people: {character id: name} of the campaign's
+//     other characters this account may read (the party read rule: verified, same campaign, not private), for "Given
+//     to Pip" and the Give box; as: the viewer's own characters in that campaign, who may ask for an item here;
+//     canGive: your own verified character in a campaign. All three kept on this device under the account and the
+//     character (dt-gifts-<account>-<character>; wiped with the account's other data, sw-register.js), so the
+//     giver's counts and the cards hold offline.
+//   load() → the fresh rows (a 404: nobody here may read them, none), the names, stored again; refused or offline: throws.
+//   give / take / accept / decline / cancel: the routes. The server decides who may (same campaign from its own record).
+//   On your own sheet load() also reads the DM's gifts (#766, /api/dmgifts/char): offers in `in`, marked dm.
+function giftsApi(pb, me, ch, mine){
+  const KEY = 'dt-gifts-' + me + '-' + ch.id, camp = ch.verified && ch.campaign ? ch.campaign : '';
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
+  const send = (path, method, body) => pb.send('/api/gifts' + path, { method, body, requestKey: null });
+  // the ids of the DM's gifts in the list (their Accept and Refuse have their own routes); from the device copy until a load
+  let dmIds = new Set(((kept.list || {}).in || []).filter(r => r && r.dm).map(r => r.id));
+  const dmSend = (id, what) => pb.send('/api/dmgifts/' + encodeURIComponent(id) + '/' + what, { method: 'POST', requestKey: null });
+  const api = { list: kept.list || null, people: kept.people || {}, as: kept.as || [], canGive: !!(mine && camp),
+    async load(){
+      const [list, dm, chars] = await Promise.all([
+        pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).catch(e => { if (e && e.status === 404) return { in: [], out: [], asks: [] }; throw e; }),
+        mine ? pb.send('/api/dmgifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).catch(e => { if (e && e.status === 404) return null; throw e; }) : null,
+        camp ? pb.collection('characters').getFullList({ filter: pb.filter('campaign = {:c} && verified = true && id != {:id}', { c: camp, id: ch.id }), fields: 'id,name,owner', requestKey: null }).catch(() => null) : []]);
+      // a DM's gifts (#766, server/pb_hooks/homebrew.pb.js) join the offers as rows like the party's: no source item
+      // (src ''), all of it to take (left), dm marks them for the card's words and their own routes
+      dmIds = new Set(((dm || {}).in || []).map(r => r.id));
+      list.in = (Array.isArray(list.in) ? list.in : []).concat(((dm || {}).in || []).map(r => Object.assign({}, r, { src: '', dm: true, left: r.state === 'pending' ? r.qty : 0 })));
+      api.list = list;
+      if (chars) { api.people = Object.fromEntries(chars.map(c => [c.id, String(c.name || '')])); api.as = mine ? [] : chars.filter(c => c.owner === me).map(c => ({ id: c.id, name: String(c.name || '') })); }
+      try { localStorage.setItem(KEY, JSON.stringify({ list: api.list, people: api.people, as: api.as })); } catch (_) {}
+      return list;
+    },
+    give: (to, src, qty) => send('', 'POST', { from: ch.id, src, qty, to }),
+    take: (by, src, qty) => send('/take', 'POST', { by, from: ch.id, src, qty }),
+    accept: id => dmIds.has(id) ? dmSend(id, 'accept') : send('/' + encodeURIComponent(id) + '/accept', 'POST'),
+    decline: id => dmIds.has(id) ? dmSend(id, 'decline') : send('/' + encodeURIComponent(id) + '/decline', 'POST'),
+    cancel: id => send('/' + encodeURIComponent(id), 'DELETE'),
+  };
+  return api;
+}
+
 // Opening your own sheet of a character that's in a D&D Beyond campaign but not verified: a small card at the bottom,
 // "Verify to join <campaign>", with the code (POST /api/claim/<id>, the same one until it's used) and Copy. The player
 // most likely still has D&D Beyond open in another tab (they just copied the link), so: paste it in Notes there, come
 // back, and coming back to this tab checks by itself (POST /api/claim/<id>/check reads D&D Beyond; at most once per
-// 10 s, "Checking…" while it does). Verified: the server switches a private sheet to "My party and DM can see" (auto
+// 10 s, "Checking…" while it does). Verified: the server switches a private sheet to "Campaign only" (auto
 // Party, Menno 24 Nov) and the card says so once, with Undo. "Later" hides it for this sheet on this device. Hidden
 // while the sync card or a tip card shows (they all sit at the bottom: app.css).
 function verifyNudge(pb, ch) {
@@ -356,13 +443,13 @@ function verifyNudge(pb, ch) {
 // ── A Private sheet at a table (#369, Menno 26 Nov) ─────────────────────────────────────────────────────────
 // A Private character can sit at a table, but the map board then shows the others (the table, its screen, a stream,
 // the DM) only its name: no picture, HP or conditions (server/pb_hooks/board_hooks.js seatOf). Opening your own Private
-// sheet while it sits at a table: a small card at the bottom says so, with the two ways to share it ("My party and
-// DM can see", "Anyone signed in"), or "Later" (hidden for this sheet on this device). Never on a sheet at no table.
-function privateSeatNudge(pb, ch) {
+// sheet while it sits at a table: a small card at the bottom says so, with the two ways to share it ("Campaign only",
+// "Public"), or "Later" (hidden for this sheet on this device). Never on a sheet at no table.
+function privateSeatNudge(pb, ch, tables) {
   const LATER = 'private-seat-later';
   let later = []; try { later = JSON.parse(localStorage.getItem(LATER)) || []; } catch (_) {}
   if (!Array.isArray(later) || later.includes(ch.id) || !navigator.onLine) return;
-  pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }).then(r => {
+  tables().then(r => {
     if (!r || !Array.isArray(r.tables) || !r.tables.length || (ch.visibility || 'private') !== 'private') return;
     const el = document.createElement('section'); el.id = 'privnudge'; el.className = 'syncnudge verifynudge'; el.setAttribute('aria-label', '{{attr:sheet.privSeat.label}}');
     el.innerHTML = '<div class="snbody"><p><b>{{sheet.privSeat.title}}</b></p><p class="small">{{sheet.privSeat.why}}</p></div>'
@@ -519,6 +606,14 @@ async function playCopy(pb, me, route, app, fail, offline, quick) {
   await startEngine(app, fail, packName);
 }
 
+// ── Not a Public sheet (#548) ───────────────────────────────────────────────────────────────────────────
+// A signed-out visitor on a sheet link the server won't show them (Private, Campaign only, or no such sheet: one 404
+// for all, so a link can't tell which): say so, with a way to sign in that comes back here.
+function notShared(app) {
+  app.innerHTML = '<div class="boot"><p>{{common.sheetLoad.notPublic}}</p><p><a class="btn primary" href="">{{common.sheetLoad.signInToOpen}}</a></p></div>';
+  app.querySelector('.boot a').href = '/?next=' + encodeURIComponent(location.pathname);
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────────────────────────────────────
 // The pack a record (or a copy) names: {packName, pid}, pid being the id of the data element the engine reads.
 // A record can still name a pack that has since been removed: it gets the bare one until the server resets it.
@@ -564,13 +659,10 @@ async function shrinkPortrait(file) {
   } catch (_) {}
   return file;
 }
-// sendPortrait: shrinks and uploads (over 5 MB even after shrinking: refused here, as the server would); throws an Error with the server's (or our) message when it doesn't work.
+// sendPortrait: shrinks and uploads; a failure is PocketBase's own error (web/uploader.js turns it into the message).
 async function sendPortrait(pb, id, file) {
-  const blob = await shrinkPortrait(file);
-  if (blob.size > 5 * 1024 * 1024) throw new Error('{{plain:menu.portrait.tooBig}}');
-  const body = new FormData(); body.append('file', blob, 'portrait.jpg');
-  try { return await pb.send('/api/portrait/' + encodeURIComponent(id), { method: 'POST', body, requestKey: null }); }
-  catch (e) { throw new Error((e && e.status && e.message) || '{{plain:menu.portrait.failed}}'); }
+  const body = new FormData(); body.append('file', await shrinkPortrait(file), 'portrait.jpg');
+  return pb.send('/api/portrait/' + encodeURIComponent(id), { method: 'POST', body, requestKey: null });
 }
 
 async function startEngine(app, fail, packName) {
@@ -617,7 +709,9 @@ function offlineBadge() {
   // signin: signed out while the sheet is open, with writes held ('dt-signin' from sheetDb, #390): a message and a
   // Sign in button, shown until the page goes. The button checks the login once more; still gone, it signs out here
   // (forcedOut keeps the unsent changes) and opens sign-in, which comes back to this sheet; that sends what waited.
-  let stale = false, signin = false;
+  // paused: live updates have been missing 15 s while online ('dt-live' from keepLive, web/sw-register.js; the site's
+  // live cap, #663): the lowest of the messages, gone by itself once they're back
+  let stale = false, signin = false, paused = false;
   const set = () => {
     if (signin && !stale) { if (!b.classList.contains('signin')) { b.classList.add('signin'); b.setAttribute('role', 'alert'); b.textContent = '';
       const t = document.createElement('span'), btn = document.createElement('button');
@@ -635,13 +729,15 @@ function offlineBadge() {
       btn.onclick = () => location.reload(); b.append(t, btn); }
       b.hidden = false; requestAnimationFrame(fit); return; }
     if (b.classList.contains('stale')) { b.classList.remove('stale'); b.setAttribute('role', 'status'); }
-    const failing = navigator.onLine && unsent.size;
-    b.textContent = failing ? '{{plain:common.sheetLoad.serverNotSaving}}' : navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
-    b.hidden = navigator.onLine && !weak && !failing; requestAnimationFrame(fit); };
+    const failing = navigator.onLine && unsent.size, quiet = navigator.onLine && !weak && !failing;
+    b.textContent = failing ? '{{plain:common.sheetLoad.serverNotSaving}}' : navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}'
+      : navigator.onLine ? '{{plain:common.sheetLoad.livePaused}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
+    b.hidden = quiet && !paused; requestAnimationFrame(fit); };
   addEventListener('resize', () => requestAnimationFrame(fit));
   setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
   window.addEventListener('dt-signin', () => { signin = true; set(); });
+  window.addEventListener('dt-live', e => { paused = !(e.detail && e.detail.on); set(); });
   window.addEventListener('dt-unsent', e => { const d = e.detail || {}, had = unsent.size; if (d.on) unsent.add(d.what); else unsent.delete(d.what); if (!had !== !unsent.size) set(); });
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
@@ -723,14 +819,15 @@ function sheetDb(pb, ch, me, mine) {
   // once the first read finds it, or once the owner's first save creates it (the engine saves at once when there is
   // none, see bootStore in §17). Until then there is nothing to watch: a shared sheet whose owner never saved a
   // tracker shows D&D Beyond's numbers and picks up the first tracker on the next open.
-  let onRemote = null, watching = null, unwatch = null;
+  // A refused subscribe (the site's live cap, #663) isn't tried again here: the listener waits and goes live with the
+  // next connect (keepLive, web/sw-register.js), and that connect reads the record again (onSnapshot's PB_CONNECT).
+  let onRemote = null, watching = null, unwatch = null, refused = null;
   const watch = id => {
-    if (!id || !onRemote || watching === id) return;
+    if (!id || !onRemote || watching === id || !me) return;   // a signed-out visitor gets the tracker as it was when opened (#548)
     if (unwatch) { unwatch(); unwatch = null; }
     watching = id;
-    pb.collection('play').subscribe(id, ev => { if (onRemote) onRemote(ev); }, { query: Q() })
-      .then(u => { if (watching === id) unwatch = u; else u(); })
-      .catch(() => { if (watching === id) watching = null; });   // tried again the next time the id is seen
+    const s = window.liveSub(pb, () => pb.collection('play').subscribe(id, ev => { if (onRemote) onRemote(ev); }, { query: Q() }));
+    unwatch = s.stop; if (refused) refused(s.ready);
   };
   const play = {
     // save the tracker (creates the record the first time); does nothing on someone else's sheet
@@ -771,7 +868,13 @@ function sheetDb(pb, ch, me, mine) {
       };
       pb.collection('play').getFirstListItem(byChar, { query: Q() }).then(r => { playId = r.id; watch(playId); emit(r); })
         .catch(e => (e && e.status === 404 ? emit(null) : err && err(e)));
-      return () => { onRemote = null; watching = null; if (unwatch) { unwatch(); unwatch = null; } };
+      // a reconnect (#663): what another device saved while the live connection was down came as no event, so the record
+      // is read again and goes through onRemote like one (our own last save is still skipped as an echo). Not on the
+      // first connect, the start (the read above), unless the subscription was refused then.
+      const ready = new Promise(ok => { refused = ok; });   // watch() hands its subscription's answer on
+      const stop = me ? window.onReconnect(pb, () => { if (playId && onRemote) pb.collection('play').getOne(playId, { requestKey: null, query: Q() })
+        .then(r => { if (onRemote) onRemote({ action: 'update', record: r }); }, () => {}); }, ready) : null;
+      return () => { onRemote = null; watching = null; if (unwatch) { unwatch(); unwatch = null; } if (stop) stop(); };
     },
   };
 
@@ -792,8 +895,10 @@ function sheetDb(pb, ch, me, mine) {
   // has none: it gets one before it is sent (flushQueue).
   const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (_) { return []; } };
   const qid = op => { if (!op.qid) op.qid = id15(); return op; };
-  // (a full device can't queue: thrown, so the engine puts the note back and says it couldn't be saved)
-  const enqueue = op => { localStorage.setItem(QKEY, JSON.stringify(queue().concat([qid(op)]))); };
+  // a device too full to queue a write (#103, #69's review): the sheet says the device is full (the engine's deviceFull,
+  // once a visit) and the storage error goes to the engine, which shows the note as not saved
+  const full = e => { if (typeof window.deviceFull === 'function') window.deviceFull(); throw e; };
+  const enqueue = op => { try { localStorage.setItem(QKEY, JSON.stringify(queue().concat([qid(op)]))); } catch (e) { full(e); } };
   const unqueue = id => localStorage.setItem(QKEY, JSON.stringify(queue().filter(x => x.qid !== id)));
   // One flush at a time across this device's tabs (navigator.locks; the lock is named after the queue). A browser
   // without it (Safari before 15.4) still loses nothing: the ids above; at worst a write goes twice, which settled() takes as done.
@@ -816,7 +921,9 @@ function sheetDb(pb, ch, me, mine) {
     try { await run(op); } catch (e) {
       const a = net(e) ? 'retry' : await authGone(e);
       if (!a) throw e;
-      localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); failed = a === 'retry'; out = a === 'held'; }
+      // too full to queue it (full, above): the engine gets the network error, as for a refused write
+      try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); } catch (_) { full(e); }
+      failed = a === 'retry'; out = a === 'held'; }
     finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (!out && queue().length) flush(); }
   };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).
@@ -864,7 +971,7 @@ function sheetDb(pb, ch, me, mine) {
   // log) becomes one reload at most every 300 ms; a ping during a load loads once more after it.
   // topic: '' for no live updates (a party log without a campaign). shape(record): what the engine sees.
   const liveNotes = (filter, topic, shape) => (cb, err) => {
-    let rows = null, loading = false, again = false, timer = null, unsub = null, gone = false;
+    let rows = null, loading = false, again = false, timer = null, gone = false;
     const send = () => { if (!gone && rows) cb({ docs: [...rows.values()].map(r => ({ id: r.id, data: () => shape(r) })) }); };
     const load = () => { if (held && rows) return; loading = true;   // signed out: a reload would read an empty list (as a guest)
       pb.collection('notes').getFullList({ filter, sort: 'at', requestKey: null, query: Q() })
@@ -873,8 +980,11 @@ function sheetDb(pb, ch, me, mine) {
         .finally(() => { loading = false; if (again && !gone) { again = false; load(); } }); };
     const soon = () => { if (gone || timer) return; timer = setTimeout(() => { timer = null; if (loading) again = true; else load(); }, 300); };
     load();
-    if (topic) pb.realtime.subscribe(topic, soon).then(u => { if (gone) u(); else unsub = u; }).catch(() => {});
-    return () => { gone = true; clearTimeout(timer); if (unsub) unsub(); };
+    // a reconnect loads the list again (#663: a note written while the live connection was down sent its ping to no
+    // one), not the first connect (the load above), unless the subscription was refused then
+    const sub = topic ? window.liveSub(pb, () => pb.realtime.subscribe(topic, soon)) : null;
+    const conn = sub ? window.onReconnect(pb, soon, sub.ready) : null;
+    return () => { gone = true; clearTimeout(timer); if (sub) sub.stop(); if (conn) conn(); };
   };
 
   // the character's own notes (Notes → My notes)
@@ -913,7 +1023,9 @@ function sheetDb(pb, ch, me, mine) {
       };
       throw new Error('unknown doc ' + path);
     },
-    collection(name) { if (name === 'notes') return notes; if (name === 'partynotes') return party; throw new Error('unknown collection ' + name); },
+    // a signed-out visitor of a Public sheet reads no notes (#548: the server's rules give none, and no live topic)
+    collection(name) { if (!me) return { onSnapshot: cb => { cb({ docs: [] }); return () => {}; } };
+      if (name === 'notes') return notes; if (name === 'partynotes') return party; throw new Error('unknown collection ' + name); },
   };
   return SHEET_DB;
 }

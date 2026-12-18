@@ -7,16 +7,12 @@
 // (as /board-grid.js). The DM (laptop 1280 × 800) and Pip's player (phone 390 × 844, touch). Screenshots: boardhex-*.png.
 // Run: node tools/test/web/e2e-boardhex.js [server URL], or through bash tools/verify.sh e2e-boardhex.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN });
   const a = await make('bx1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip's player, phone
   await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
   await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
@@ -32,9 +28,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('Pip\'s player is at the DM\'s table', !!tid, tid);
 
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  const { call } = watch;
   const pip = ((await call(a, '/api/collections/characters/records?perPage=5')).j.items || [])[0];
   ok('Pip\'s character record', !!pip, pip && pip.id);
   const ty = { id: 'bxty1', name: 'Raider', kind: 'Small humanoid (goblinoid)', ac: 13, hp: 11, ib: 1, atk: [{ n: 'Club', hit: 3, dmg: '1d6+1' }], u: 1000 };
@@ -67,7 +61,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('…Pip now stands on a hex\'s middle', onHex(m0), p0);
     // the DM drags Pip a little off the middle of the hex 2 along: it snaps to that hex
     const a = await toScr(db, m0.x, m0.y), b2 = await toScr(db, m0.x + 2.15, m0.y + 0.1);
+    // (the page shows the move before the server has it: wait for the server's answer before asking it, #755)
+    const moved = db.waitForResponse(r => r.url().endsWith('/api/board/move'), { timeout: 10000 }).catch(() => null);
     await db.mouse.move(a.x, a.y); await db.mouse.down(); await db.mouse.move((a.x + b2.x) / 2, (a.y + b2.y) / 2, { steps: 4 }); await db.mouse.move(b2.x, b2.y, { steps: 4 }); await db.mouse.up();
+    await moved;
     ok('a drag a little off a hex lands on that hex\'s middle (server)', await until(db, ([id, x]) => Math.abs(BOARD.state().tokens.find(t => t.id === id).x - x) < 0.02, [pip.id, p0.x + 2]), await tokAt(db, pip.id));
     const srv = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === pip.id);
     ok('…stored on the server two along, between whole squares', srv && Math.abs(srv.x - (p0.x + 2)) < 0.011 && !(Number.isInteger(srv.x) && Number.isInteger(srv.y)), srv);

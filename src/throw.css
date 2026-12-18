@@ -1,0 +1,24 @@
+/* ── Throw it yourself: the one source for the sheet (src/app.css) and the front page's dice tray (web/landing.css) ──
+   tools/build.js puts this file where either says @include src/throw.css (#533: the two hand-kept copies had drifted
+   in six rules). Code: src/engine/06b-throw-dice.js. The dice overlay takes touches while the dice wait to be thrown;
+   the hint sits at the bottom (what to do, the dice being rolled, the quick way below) with "Roll for me", and slides
+   away once the dice are thrown. Sizes on the type and spacing scales, motion on the theme's tokens. */
+.throwfx{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:none}
+.throwfx:active{cursor:grabbing}
+.throwfx.thrown{cursor:default}
+.throwhint{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:1;
+  display:flex;align-items:center;gap:12px;width:min(calc(100vw - 32px),480px);box-sizing:border-box;padding:12px 12px 12px 16px;border-radius:16px;
+  background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));
+  color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity var(--t-fade) var(--ease),transform var(--t-move) var(--ease);animation:throwhint 1.8s ease-in-out 2}
+.throwtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left}
+.throwtop{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px}
+.throwtop b{font-size:1rem}
+.throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:.875rem}
+/* the keyboard hint under "Drag and let go to roll": small on purpose, two lines at most */
+.throwwhat{display:inline-flex;flex-wrap:wrap;align-items:baseline;row-gap:2px}
+.throwwhat .tpart{white-space:nowrap}
+.throwwhat .dice{font-size:1rem}
+.throwwhat .tplus{margin:0 .3em;font-size:1rem}
+.throwhint .throwskip{flex:0 0 auto}
+.throwfx.thrown .throwhint{opacity:0;transform:translate(-50%,12px);pointer-events:none;animation:none}
+@keyframes throwhint{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.35)}50%{box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 0 3px color-mix(in srgb,var(--brass) 35%,transparent)}}

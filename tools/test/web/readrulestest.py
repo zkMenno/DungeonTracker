@@ -8,34 +8,19 @@
 #   • the campaign's DM is the DM of that campaign's table (DMing a code table that happens to carry the campaign id
 #     and also another campaign's table isn't enough: one table must be both)
 # and that no @collection join comes back into these rules.
+# Hidden (#806, pb_migrations/1765260000_hidden_sharing.js) adds one read, the campaign DM's, with the same one-table trap.
 # Uses its own accounts (made by the test superuser, REVIEW.md R11), a code table for the tablet, and an invented
 # address in X-Forwarded-For for the board code. Run against a fresh local server:
 #   python3 tools/test/web/readrulestest.py [server URL], or bash tools/verify.sh readrulestest
 import os, sys
-import json, sys, uuid, urllib.error, urllib.parse, urllib.request
+import sys, uuid, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+from _http import req, _su, check, all_ok   # the shared test helpers (#534)
+import _http
 RUN = uuid.uuid4().hex[:5]
 q = urllib.parse.quote
 
-def req(method, path, body=None, tok=None, xff=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {}), **({'X-Forwarded-For': xff} if xff else {})}
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r, timeout=60) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    n = 'rr' + n + RUN
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
+def user(n): return _http.user('rr' + n + RUN)   # the shared helper, with this test's own names
 IN_C, IN_C2, NO_CAMP, NO_CAMP2 = 900000001, 900000002, 900000003, 900000040   # saved D&D Beyond answers: the first two are in one campaign
 def char(who, ddb, vis='party', verified=False):   # a character with its tracker; verified set as the server would
     tok, uid = who
@@ -66,6 +51,8 @@ ALL, NONE = {'sheet': True, 'tracker': True}, {'sheet': False, 'tracker': False}
 owner, mate, near, dm, codedm, otherdm, stranger = (user(x) for x in ('own', 'mate', 'near', 'dm', 'cdm', 'odm', 'str'))
 A, C = char(owner, IN_C, 'party', True)    # the sheet everyone asks about: Party, verified in campaign C
 P, PC = char(owner, IN_C2, 'private', True) # a Private one in the same campaign
+howner = user('hown')
+Hd, _ = char(howner, IN_C2, 'hidden', True)  # a Hidden one (#806): its owner and the campaign's DM only
 U, _ = char(owner, NO_CAMP, 'public')      # a Public one
 check('(set-up: two sheets in one campaign)', C and PC == C, [C, PC])
 char(mate, IN_C, 'private', True)          # mate: a verified character in C (Private itself: being verified in C is what counts)
@@ -85,6 +72,11 @@ r = sees(near[0], A, NP); check('…not for the party note either', r.get('note'
 r = sees(dm[0], A, NA); check('the campaign\'s DM reads a Party sheet, its tracker and note', r == {**ALL, 'note': True}, r)
 r = sees(dm[0], A, NP); check('…and the party note', r.get('note') is True, r)
 r = sees(dm[0], P); check('…not a Private one', r == NONE, r)
+r = sees(howner[0], Hd); check('the owner reads their Hidden sheet and tracker (#806)', r == ALL, r)
+r = sees(dm[0], Hd); check('the campaign\'s DM reads a Hidden sheet and its tracker (#806)', r == ALL, r)
+r = sees(mate[0], Hd); check('…a party member doesn\'t', r == NONE, r)
+r = sees(codedm[0], Hd); check('…nor DMing a code table that carries the campaign\'s id plus another campaign\'s table (one join: one table must be both)', r == NONE, r)
+r = sees(otherdm[0], Hd); check('…nor DMing another campaign\'s table', r == NONE, r)
 r = sees(codedm[0], A, NA); check('DMing a code table that carries the campaign\'s id, plus another campaign\'s table, isn\'t enough (one table must be both)', r == {**NONE, 'note': False}, r)
 r = sees(otherdm[0], A, NA); check('…nor DMing another campaign\'s table', r == {**NONE, 'note': False}, r)
 r = sees(stranger[0], A, NA); check('a stranger reads nothing of a Party sheet', r == {**NONE, 'note': False}, r)
@@ -107,6 +99,7 @@ G = J.get('token')
 check('(set-up: a tablet on the table)', s == 200 and G, J)
 r = sees(G, S); check('the tablet reads neither a seated Party sheet nor its tracker (#381: the party summary has HP and conditions)', r == NONE, r)
 r = sees(G, H); check('…not a seated Private one\'s', r == NONE, r)
+r = sees(G, Hd); check('…nor a Hidden one (#806)', r == NONE, r)
 r = sees(G, O); check('…nor an unseated Party one\'s', r == NONE, r)
 r = sees(G, A); check('…nor another table\'s Party sheet', r == NONE, r)
 
@@ -117,4 +110,4 @@ for c in ('characters', 'play', 'notes'):
     for k in ('listRule', 'viewRule'):
         if '@collection.' in (d.get(k) or ''): left[c + '.' + k] = d[k][:120]
 check('characters, play and notes read rules have no @collection join', not left, left)
-print('readrulestest ' + ('OK' if ok else 'FAILED')); sys.exit(0 if ok else 1)
+print('readrulestest ' + ('OK' if all_ok() else 'FAILED')); sys.exit(0 if all_ok() else 1)

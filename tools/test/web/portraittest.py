@@ -13,22 +13,11 @@
 # stands in for "the D&D Beyond proof worked" (verified, tables.dm), as in dmreadtest.py. Own accounts (prt*).
 # Needs the server's data folder to look on disk: PB_DATA (default /home/claude/pbtest/pb_data, tools/devserver.sh).
 # Run: python3 tools/test/web/portraittest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, os, struct, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, struct, sys, threading, time, urllib.parse, urllib.request, uuid, zlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, _su, user, check, all_ok   # the shared test helpers (#531)
 DATA = os.environ.get('PB_DATA') or os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data')
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
 
-# One request: (status, parsed JSON answer or raw bytes). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    except (urllib.error.URLError, ConnectionError): return 0, 'cut off'   # the server refused a too-big body mid-send
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
 # A multipart body with fields and one file part: (bytes, content type).
 def form(fields=None, name='file', data=b'', fname='p.jpg', ftype='image/jpeg'):
     k = uuid.uuid4().hex; out = b''
@@ -43,19 +32,7 @@ def up(cid, tok, data=PHOTO, **kw):
     if r[0] == 429: time.sleep(61); r = req('POST', '/api/portrait/' + cid, None, tok, *form(data=data, **kw))
     return r
 drop = lambda cid, tok: req('DELETE', '/api/portrait/' + cid, tok=tok)
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# Signs up <n>@example.test and signs in: (token, user id).
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n + '@example.test', 'password': 'Passw0rd-' + n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name + ('' if cond or got is None else '  → ' + str(got)[:300]))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 CH = req('GET', '/api/collections/characters', tok=SU)[1]['id']
 mk = lambda tok, owner, ddb, vis: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'pack': 'bare', 'data': {'id': ddb}, 'visibility': vis}, tok)[1]
 patch = lambda rid, body, tok: req('PATCH', '/api/collections/characters/records/' + rid, body, tok)
@@ -185,4 +162,4 @@ check('…deletes its characters\' pictures from disk', req('GET', '/api/collect
 # the shared campaign table's DM seat back as it was: the next test on this server starts from its own state (#229:
 # rolltest's "a roll to the DM while the table has none" found prte still seated)
 req('PATCH', '/api/collections/tables/records/' + T1, {'dm': DM0}, SU)
-print('portraits:', 'all passed' if ok else 'FAILED'); sys.exit(0 if ok else 1)
+print('portraits:', 'all passed' if all_ok() else 'FAILED'); sys.exit(0 if all_ok() else 1)

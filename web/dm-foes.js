@@ -1,26 +1,27 @@
 // ── DM enemies (loaded by /dm before web/dm.js; spec: the D&D project doc claude/spec-dm-enemies.md) ──────────
 // The enemy tracker on the DM screen. Two cards:
-//   👹 Enemies in the fight: one row per enemy copy (name, AC, an HP bar). Tap a row to open it: change its HP
+//   👹 Enemies in the fight: one row per enemy copy (name, AC, an HP bar); a long list scrolls in its own box (#868). Tap a row to open it: change its HP
 //      (damage or heal), roll one of its attacks and then the damage, an advantage / disadvantage switch, its notes,
 //      and Remove. At 0 HP a copy says "Down" and drops out of the turn order (dm.js asks alive() for each row).
-//      "Roll initiative" rolls one d20 for each type of enemy not rolled yet (a group, like the 2024 optional rule),
+//      "Roll initiative" (drawn in dm.js's turn order card, beside New fight, #868) rolls one d20 for each type of enemy not rolled yet (a group, like the 2024 optional rule),
 //      or one per copy with the Each switch; the roll goes out as an ordinary DM roll labelled "Initiative <name>",
 //      so the turn order (and the players' strip) picks it up like any other.
 //   📖 My enemies: the DM's list of enemy types, saved on this device: name, AC, HP (a number, plus an optional dice
 //      formula to roll each copy's HP), initiative bonus, up to 6 attacks (name, to-hit, damage like 1d6+2) and a notes
 //      line. A form to make or change one; "Add to fight" puts 1–12 copies into the fight.
-//   📖 Monster book (inside My enemies): the SRD 5.2 (2024 rules) and 5.1 (2014 rules) monsters, searched by name and
-//      challenge rating; "Add to fight" puts copies straight into the fight, "Save to my list" keeps one in My enemies.
-//      The two lists are static files (data/monsters-<year>.json, built by tools/monsters.py, fetched when the book
-//      is opened and kept by the service worker); a monster brings its attacks, hit point dice and the rest of its
-//      stat block as text (the row's "Stat block" button).
+//   🐉 Monster book (always on the Combat tab, between the two, #537; Menno, 1 Dec: behind a button he didn't find it):
+//      the SRD 5.2 (2024 rules) and 5.1 (2014 rules) monsters with their painted tokens, searched by name and narrowed
+//      by creature type (chips), challenge rating and size; "Add to fight" puts copies straight into the fight, "Save
+//      to my list" keeps one in My enemies. The two lists are static files (data/monsters-<year>.json, built by
+//      tools/monsters.py, fetched when the Combat tab first draws and kept by the service worker); a monster brings
+//      its attacks, hit point dice and the rest of its stat block as text (the row's "Stat block" button).
 // The enemy tracker lives in five files (split along its sections, #64, 12 Nov 2026), joined into the one served
 // dm-foes.js by tools/build.js: the four parts go in at the /*__PARTS__*/ mark near the end of this file, inside its
 // function, so they share its names as before (one scope, one request, nothing added). The parts aren't scripts on
 // their own: eslint checks the joined file (dist/lint/dm-foes.js), as for the packs.
 //   dm-foes.js           this file: shared state, helpers, what's saved on the device and on the account, init
 //   dm-foes-fight.js     👹 the fight: rolls, changes, its card
-//   dm-foes-book.js      📖 the monster book
+//   dm-foes-book.js      🐉 the monster book
 //   dm-foes-bestiary.js  📖 My enemies: the list and the form
 //   dm-foes-taps.js      the taps for all of them
 // The dice: attacks, damage and initiative use the existing POST /api/roll
@@ -34,9 +35,12 @@
 //   dm-foes-fight-<id>   the fight at table <id>: types (copied when deployed, so editing the list mid-fight changes
 //                        nothing), copies (40 at most; each with its conditions, legendary actions used and spent
 //                        actions), numbering, which copies each initiative row stands for, and the lair switch
-//   dm-foes-prefs        {hid, each, rollHp}: the three switches
+//   dm-foes-prefs        {hid, each, rollHp}: the three switches, as last shown here (still written, so a rollback
+//                        leaves each device its last values; read when the account has none yet)
 // On the account too (phase 3): the list and each table's fight are sent to the server and follow the DM between
-// devices (see "On the account" below; dm-foes-sync keeps what is still to send).
+// devices (see "On the account" below; dm-foes-sync keeps what is still to send). The three switches are the account's
+// settings foeHid, foeEach and foeRollHp since #699 (web/acct-prefs.js, its device copy dt-prefs): flipped on one
+// device, they show on the DM's others without a reload.
 // One DM tab per table (#504): a second tab on this device on the same table shows "open in another tab" and Use
 // here; only the tab holding the table's lock edits and sends its fight (see "One DM tab per table" below).
 // dm.js hands over what this needs in init({api, pb, err, esc, store, secH, table, repaint, order}); every value that is
@@ -49,9 +53,9 @@
   let H = null;
   const S = { lib: [], fight: null, tid: '', form: null, open: '', amt: '', deploy: {}, mode: {}, last: {},
     fogged: new Set(),   // the copies standing under the board's fog of war (#338; the server's foe_fights.fogged): hidden from players like Hidden ones
-    hid: true, rollHp: false, each: false, busy: false, msg: '', info: '', ask: '', stat: '', bookOpen: false, cond: '',
+    hid: true, rollHp: false, each: false, busy: false, msg: '', info: '', ask: '', stat: '', cond: '',
     gs: { open: false, pick: {}, ab: 'dex', dc: '', res: {}, err: '' },   // the group save: who, which ability, the DC, results by copy id
-    book: { ed: '2024', q: '', cr: '', n: 1, shown: 40, data: {}, load: '', err: '', msg: '' } };
+    book: { ed: '2024', q: '', cr: '', ty: '', sz: '', n: 1, shown: 40, data: {}, load: '', err: '', msg: '' } };   // ty: a creature type (LOOKS), sz: a size
   // The players' conditions (engine §3 CONDS) and the six abilities
   const CONDS = [['Blinded', '🙈'], ['Charmed', '💞'], ['Deafened', '🙉'], ['Frightened', '😱'], ['Grappled', '🤼'], ['Incapacitated', '💫'], ['Invisible', '👻'],
     ['Paralyzed', '🧊'], ['Petrified', '🗿'], ['Poisoned', '🤢'], ['Prone', '🛌'], ['Restrained', '⛓️'], ['Stunned', '😵'], ['Unconscious', '💤']];
@@ -64,8 +68,6 @@
   const num = (v, lo, hi, d) => { v = Math.round(+v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
   // text: no "<", no half emoji (a lone surrogate would make PocketBase refuse a whole request), cut by code point
   const txt = (s, n) => Array.from(String(s == null ? '' : s).replace(/</g, '‹').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/\s+/g, ' ').trim()).slice(0, n).join('');
-  // text that keeps its line breaks (a monster's stat block): same cleaning as txt
-  const longTxt = (s, n) => Array.from(String(s == null ? '' : s).replace(/</g, '‹').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim()).slice(0, n).join('');
   const newId = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
   const goodId = s => typeof s === 'string' && /^[a-z0-9]{4,12}$/.test(s);
   const sgn = n => (n < 0 ? '−' : '+') + Math.abs(n);
@@ -91,72 +93,44 @@
   // ── Saved state ────────────────────────────────────────────────────────────────────────
   // an optional number: null when blank or not a number, else clamped
   const opt = (v, lo, hi) => v === null || v === undefined || String(v).trim() === '' || !isFinite(+String(v).replace(/[−–]/g, '-')) ? null : num(String(v).replace(/[−–]/g, '-'), lo, hi, null);
-  const rcOf = v => [4, 5, 6].includes(+v) ? +v : 0;
-  const six = (a, lo, hi) => ABS.map((_, i) => opt(Array.isArray(a) ? a[i] : null, lo, hi));
   // An enemy token's look on the map board (#278): "none" (initial only) or a creature type's icon (web/token-icons.svg).
   // Not chosen: the board follows the type's creature type (server/pb_hooks/board_utils.js lookOf, same list and order).
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
-  const LOOK_OK = ['none'].concat(LOOKS);
-  const NPC_SP = ['human', 'aasimar', 'dragonborn', 'dwarf', 'elf', 'gnome', 'goliath', 'halfling', 'orc', 'tiefling'];   // the 2024 SRD species (data/art/npcs.json)
   const lookFromKind = kind => { const w = String(kind || '').toLowerCase().split('(')[0].split(/[^a-z]+/); return LOOKS.find(l => w.includes(l)) || ''; };
-  // An enemy's own monster icon (#289): /monster-icons/index.json maps a book monster's id (src "2024:goblin") to
-  // [family, accent, mark]; each drawn family is its own small SVG. Loads once, on the first enemy that has one, then
-  // repaints. Same as web/board.js monsterIcon.
-  let miIdx = null, miWait = null;
-  function monsterIcon(id){
-    if (!id) return null;
-    if (!miIdx) {
-      if (!miWait) miWait = fetch(withV('/monster-icons/index.json')).then(r => r.ok ? r.json() : null).catch(() => null)
-        .then(j => { miIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [] }; if (H) H.repaint(); });
-      return null;
-    }
-    const e = Object.prototype.hasOwnProperty.call(miIdx.ids, id) ? miIdx.ids[id] : null;
-    if (!e || !miIdx.drawn.includes(e[0])) return null;
-    const q = '?v=' + miIdx.v;
-    return { href: '/monster-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: e[2] ? '/monster-icons/marks.svg' + q + '#k-' + e[2] : '' };
-  }
-  // An everyday NPC's role icon (#332): /npc-icons/index.json maps a role (ty.role, "innkeeper") to [family, accent] and
-  // a species (ty.sp) or age (ty.age) to its mark. Loads once, on the first NPC row, then repaints. Same as web/board.js
-  // npcIcon; the server sends players the same (board_utils.js npcOf).
-  let niIdx = null, niWait = null;
-  function npcIcon(ty){
-    if (!ty || typeof ty.role !== 'string' || !ty.role) return null;
-    if (!niIdx) {
-      if (!niWait) niWait = fetch(withV('/npc-icons/index.json')).then(r => r.ok ? r.json() : null).catch(() => null)
-        .then(j => { niIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [], species: {}, ages: {} }; if (H) H.repaint(); });
-      return null;
-    }
-    const own = (o, k) => o && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : '';
-    const e = own(niIdx.ids, ty.role); if (!e || !niIdx.drawn.includes(e[0])) return null;
-    const q = '?v=' + niIdx.v, mk = k => /^[a-z0-9-]{1,30}$/.test(k || '') ? '/npc-icons/marks.svg' + q + '#k-' + k : '';
-    return { href: '/npc-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: mk(own(niIdx.species, ty.sp)), mark2: mk(own(niIdx.ages, ty.age)) };
+  // The enemy pictures (monster icons #289, NPC role icons #332, painted tokens #537): web/foe-icons.js, shared with the
+  // battle map (#535). An index that arrives draws the cards again. A painted token that fails to load goes in artBad
+  // and its row draws the icon instead (the taps' error listener).
+  const FI = window.FOE_ICONS(() => { if (H) artRedraw(); });
+  const monsterIcon = FI.monsterIcon, npcIcon = ty => ty && ty.role ? FI.npcIcon(ty.role, ty.sp, ty.age) : null;
+  const artBad = new Set();
+  const foeArt = id => !id || artBad.has(id) ? '' : FI.monsterArt(id);
+  const npcArt = r => !r || artBad.has('n:' + r) ? '' : FI.npcArt(r);
+  // a repaint that keeps the cursor in the book's search box: there, only the results are drawn again
+  let artTimer = 0;
+  function artRedraw(){
+    if (artTimer) return;
+    artTimer = requestAnimationFrame(() => { artTimer = 0; const res = document.querySelector('#foebres');
+      if (res && document.activeElement && document.activeElement.id === 'foebq') { if (S.book.data[S.book.ed]) res.innerHTML = bookRows(); } else H.repaint(); });
   }
   const bookId = ty => { const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(ty && typeof ty.src === 'string' ? ty.src : ''); return m && m[1].length <= 40 ? m[1] : ''; };
   // what an enemy's token shows on the board (server/pb_hooks/board_utils.js lookOf, npcOf, monsterOf), small, for the DM's rows:
-  // the DM's chosen look, else an NPC's role icon, else its own icon, else its creature type's; '' for "initial only" or nothing known
+  // the DM's chosen look, else a painted NPC or monster token (#537), else its own SVG icon, else its creature type's;
+  // '' for "initial only" or nothing known
   function lookSvg(ty){
     if (!ty || ty.look === 'none') return '';
+    const nRole = !ty.look && ty.role ? ty.role : '', nArt = npcArt(nRole);
+    if (nArt) return '<img class="foeic foeart" alt="" loading="lazy" decoding="async" data-art="n:' + esc(nRole) + '" src="' + esc(nArt) + '">';
+    const id = ty.look || ty.role ? '' : bookId(ty), art = foeArt(id);
+    if (art) return '<img class="foeic foeart" alt="" loading="lazy" decoding="async" data-art="' + esc(id) + '" src="' + esc(art) + '">';
     const mic = ty.look ? null : npcIcon(ty) || monsterIcon(bookId(ty)), k = ty.look || lookFromKind(ty.kind);   // an NPC's role icon first (#332)
     if (!mic && !k) return '';
     const href = mic ? mic.href : withV('/token-icons.svg') + '#t-' + k;
     return '<svg class="foeic' + (mic ? ' mon' : '') + '" aria-hidden="true"' + (mic ? ' style="--ia:' + esc(mic.acc) + '"' : '') + '><use href="' + esc(href) + '"></use>'
       + (mic && mic.mark2 ? '<use href="' + esc(mic.mark2) + '"></use>' : '') + (mic && mic.mark ? '<use href="' + esc(mic.mark) + '"></use>' : '') + '</svg>';
   }
-  function cleanType(o){
-    if (!o || typeof o !== 'object') return null;
-    // hit: the to-hit bonus, or null for an action with no attack roll; rc: recharges on a d6 roll of rc or more
-    const atk = (Array.isArray(o.atk) ? o.atk : []).slice(0, MAX_ATK).map(a => ({ n: txt(a && a.n, 40), hit: opt(a && a.hit, -20, 40), dmg: a && parseDmg(a.dmg) ? txt(a.dmg, 40) : '', rc: rcOf(a && a.rc) })).filter(a => a.n);
-    const t = { id: goodId(o.id) ? o.id : newId(), name: txt(o.name, 60) || '?', ac: num(o.ac, 0, 40, 10), hp: num(o.hp, 1, 9999, 1),
-      hpf: parseDmg(o.hpf, true) ? txt(o.hpf, 20) : '', ib: num(o.ib, -10, 30, 0), atk, notes: txt(o.notes, 400),
-      la: num(o.la, 0, 5, 0), ab: six(o.ab, 1, 30), sv: six(o.sv, -10, 20),
-      x: longTxt(o.x, 2600), src: txt(o.src, 50), cr: txt(o.cr, 6), kind: txt(o.kind, 60), u: num(o.u, 0, 9e15, 0) };   // u: when it was last changed (ms), so the newer copy wins between devices
-    if (LOOK_OK.includes(o.look)) t.look = o.look;   // the token's look (#278), only when the DM chose one (as server/pb_hooks/foes_utils.js)
-    // an everyday NPC role from the book (#293: Innkeeper…) and, for it only, its species and age (#332): the token's
-    // role icon and marks. Human and adult are the plain drawing, so they aren't stored (as server/pb_hooks/foes_utils.js)
-    if (typeof o.role === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+){0,5}$/.test(o.role) && o.role.length <= 40) {
-      t.role = o.role; if (NPC_SP.includes(o.sp) && o.sp !== 'human') t.sp = o.sp; if (o.age === 'young' || o.age === 'old') t.age = o.age; }
-    return t;
-  }
+  // An enemy type and a fight, cleaned by the server's own rules (server/pb_hooks/foes_utils.js, put in as FU by
+  // tools/build.js; #535: this file's copy had drifted, keeping two copies under one id and the fight types' u)
+  const cleanType = o => o && typeof o === 'object' ? FU.cleanType(o, goodId(o.id) ? o.id : newId()) : null;
   // a save's bonus: its own, else the score's modifier, else +0
   const saveBonus = (ty, i) => ty.sv[i] !== null ? ty.sv[i] : ty.ab[i] !== null ? Math.floor((ty.ab[i] - 10) / 2) : 0;
   // What players see of a copy (#263; the server's rule: server/pb_hooks/board_utils.js foesSummary): h Hidden, n Name
@@ -173,25 +147,7 @@
     if (ids.size === S.fogged.size && [...ids].every(id => S.fogged.has(id))) return;
     S.fogged = ids; H.repaint(); H.order();
   }
-  function cleanFight(o){
-    const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: false };   // no inherited keys: a monster named "constructor" must not find one
-    if (!o || typeof o !== 'object') return f;
-    f.lair = o.lair === true;
-    if (o.hb === true) f.hb = true;   // hide Bloodied from players at this table (#347; the server: board_utils hidesBloodied)
-    for (const k of Object.keys(o.types || {}).slice(0, MAX_LIB)) { const t = cleanType(Object.assign({}, o.types[k], { id: k })); if (t && goodId(k)) f.types[k] = t; }
-    for (const c of (Array.isArray(o.copies) ? o.copies : []).slice(0, MAX_COPIES)) {
-      if (!c || !goodId(c.id) || !f.types[c.t]) continue;
-      const max = num(c.max, 1, 9999, 1), ty = f.types[c.t];
-      f.copies.push({ id: c.id, t: c.t, name: txt(c.name, 60) || '?', max, hp: num(c.hp, 0, max, max),
-        cond: CONDS.map(x => x[0]).filter(n => Array.isArray(c.cond) && c.cond.includes(n)),   // known names only, each once, in the list's order
-        lu: num(c.lu, 0, ty.la, 0), sp: ty.atk.map((a, i) => i).filter(i => ty.atk[i].rc && Array.isArray(c.sp) && c.sp.includes(i)) });
-      if (VIS.includes(c.vis) && c.vis !== 'b') f.copies[f.copies.length - 1].vis = c.vis;   // what players see (#263); none = Bloodied/down
-      if (c.hb === true) f.copies[f.copies.length - 1].hb = true;   // this enemy's Bloodied hidden from players (#347)
-    }
-    for (const k of Object.keys(o.num || {})) if (f.types[k]) f.num[k] = num(o.num[k], 0, 999, 0);
-    for (const k of Object.keys(o.init || {}).slice(0, 60)) { const ids = (Array.isArray(o.init[k]) ? o.init[k] : []).filter(i => f.copies.some(c => c.id === i)); if (ids.length) f.init[txt(k, 80).toLowerCase()] = ids; }
-    return f;
-  }
+  const cleanFight = o => FU.cleanFight(o);
   const getJ = k => { try { return JSON.parse(H.store.get(k) || 'null'); } catch (_) { return null; } };
   const fightKey = () => 'dm-foes-fight-' + S.tid;
   function ensure(){
@@ -201,13 +157,29 @@
     S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; S.cond = ''; S.info = '';
     if (!S.libRead) {
       S.libRead = true; const l = getJ('dm-foes-lib'); S.lib = (Array.isArray(l) ? l : []).slice(0, MAX_LIB * 2).map(cleanType).filter(Boolean);   // up to 120: types that didn't fit on a full account list stay here
-      const p = getJ('dm-foes-prefs') || {};   // the switches, as the DM left them (Behind the screen on unless switched off)
-      S.hid = p.hid !== false; S.each = p.each === true; S.rollHp = p.rollHp === true;
+      prefsIn();
     }
     S.fight = cleanFight(tid ? getJ(fightKey()) : null);
     SY.unlisten(); if (tid) SY.fightOpen(tid);
   }
-  const savePrefs = () => H.store.set('dm-foes-prefs', JSON.stringify({ hid: S.hid, each: S.each, rollHp: S.rollHp }));
+  // ── The three switches (#699: on the account) ──
+  // account key → this screen's name; S.pf: the values last taken in, so a tap sends only the switch it changed
+  const PK = { foeHid: 'hid', foeEach: 'each', foeRollHp: 'rollHp' };
+  let AP = null;   // made in init (window.AcctPrefs, web/acct-prefs.js)
+  const keepPrefs = () => H.store.set('dm-foes-prefs', JSON.stringify({ hid: S.hid, each: S.each, rollHp: S.rollHp }));
+  // the account's values (its device copy), else this device's own cache (Behind the screen on unless switched off).
+  // Not written back here: a cache holding only the defaults would be offered to the account as if the DM chose them
+  function prefsIn(){
+    const a = AP.get(), c = getJ('dm-foes-prefs') || {}, v = k => typeof a[k] === 'boolean' ? a[k] : c[PK[k]];
+    S.hid = v('foeHid') !== false; S.each = v('foeEach') === true; S.rollHp = v('foeRollHp') === true;
+    S.pf = { foeHid: S.hid, foeEach: S.each, foeRollHp: S.rollHp };
+  }
+  const savePrefs = () => {
+    const ch = {}; for (const k of Object.keys(PK)) if (S[PK[k]] !== S.pf[k]) ch[k] = S.pf[k] = S[PK[k]];
+    keepPrefs(); AP.set(ch);
+  };
+  // this device's cache, offered to the account once (untimed: only fills switches the account doesn't have yet)
+  const prefsSeed = () => { const c = getJ('dm-foes-prefs'), o = {}; if (c) for (const k of Object.keys(PK)) if (typeof c[PK[k]] === 'boolean') o[k] = c[PK[k]]; return o; };
   const saveLib = () => { SY.stamp(); H.store.set('dm-foes-lib', JSON.stringify(S.lib)); SY.libSoon(); };
   const saveFight = () => { if (!S.tid || S.away || !SY.holds(S.tid)) return;   // only the tab holding the table writes its fight (#504)
     H.store.set(fightKey(), JSON.stringify(S.fight)); SY.fightChanged(S.tid); };
@@ -304,7 +276,7 @@
       if (!st.moved) for (const t of S.lib) st.pend[t.id] = 1;   // the first time: the whole device list goes (merged, never overwriting)
       const put = S.lib.filter(t => st.pend[t.id]).slice(0, MAX_LIB), del = st.del.slice(0, 200);
       if (!put.length && !del.length && st.moved) return;
-      busy.lib = true; const sent = new Map(put.map(t => [t.id, t.u]));
+      busy.lib = true; const sent = new Map(put.map(t => [t.id, t.u])); let got = false;
       try {
         const r = await H.api('/api/foes/types', { put, del });
         wait.lib = 0; st.moved = true;
@@ -316,10 +288,11 @@
         for (const id of refused) delete st.pend[id];   // too big for the account (12 KB): stays on this device until changed
         if (full.length) S.info = '{{plain:home.dm.foes.syncFull n=' + full.length + '}}';
         else if (refused.length) S.info = '{{plain:home.dm.foes.syncBig n=' + refused.length + '}}';
-        sends++; takeLib(r.types || []);
+        sends++; takeLib(r.types || []); got = true;
       } catch (e) { if (!gone(e)) later('lib', '', libSend); }
       busy.lib = false;
       if (Object.keys(st.pend).some(id => S.lib.some(t => t.id === id && t.u !== sent.get(id))) || st.del.length) libSoon();
+      return got;   // the answer carried the account's list (start() then skips its own fetch, #787)
     }
     function libSoon(){ if (!started) return; clearTimeout(T.lib); T.lib = setTimeout(libSend, 600); }
     let sends = 0;   // counts finished sends: a list fetched before one finished is older than what it answered
@@ -454,12 +427,14 @@
       if (!id || !H.pb || tid !== S.tid || sub.id === id) return;
       if (sub.off) sub.off().catch(() => {});
       const me = sub = { tid, id, off: null };
-      H.pb.collection('foe_fights').subscribe(id, e => {
+      // (a refused subscribe isn't tried again: it goes live with the next connect, keepLive, #663)
+      const s = window.liveSub(H.pb, () => H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;
         takeFogged(tid, e.record.fogged);   // the fog changes on the board without a new version of the fight
         const x = F(tid); if (!holds(tid) || ownDirty(x) || diskDirty(tid) || busy.fight[tid] || +e.record.v <= x.v) return;
         takeFight(tid, e.record.data, +e.record.v);
-      }).then(f => { if (me === sub) me.off = f; else f().catch(() => {}); }, () => { if (me === sub) sub = { tid: '', id: '', off: null }; });
+      }));
+      me.off = () => { s.stop(); return Promise.resolve(); };
     }
     // the DM switched to a table with no fight on the account yet: the old table's subscription goes now
     function unlisten(){ if (sub.tid && sub.tid !== S.tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
@@ -537,9 +512,9 @@
       if (!H.pb || !H.pb.authStore || !H.pb.authStore.isValid) return;
       ensure();   // this device's list is read first: an answer from the server is laid over it, never in its place
       started = true;
-      libSend(); libPull();
+      libSend().then(got => { if (!got) libPull(); });   // the first send answers with the list: no second fetch (#787)
       // live: the server pings this account's own topic when its bestiary changes on another device (server/live_pings.go, #110)
-      if (H.pb && !subLib) { subLib = true; let t = 0; H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); }).catch(() => { subLib = false; }); }
+      if (H.pb && !subLib) { subLib = true; let t = 0; window.liveSub(H.pb, () => H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); })); }   // once: a refused one goes live later (keepLive, #663)
       // unsent tables saved before #504 have no owner: the first tab to start claims them, so one tab sends each (nit 4)
       const cur = readSync(); let claimed = false;
       if (sameAcct(cur)) for (const tid of Object.keys(cur.f)) { const e = cur.f[tid]; if (e && e.dirty && !e.by) { e.by = e.s = SRC; st.f[tid] = e; claimed = true; } }
@@ -575,7 +550,10 @@
 
   // Both cards. An open form's typed text is read from the page first: anything may redraw them mid-typing (a roll, a
   // change from the DM's other device), and the form draws from S.form (#64)
-  const card = () => { ensure(); if (S.away) return awayCard(); if (S.form && H.root.querySelector('.foeform')) readForm(H.root); return '<div id="dmfoes">' + fightCard() + libCard() + '</div>'; };
+  // The book's list loads the first time the cards draw (after this paint; not again after a failure: its Try again does)
+  const card = () => { ensure(); if (S.away) return awayCard(); if (S.form && H.root.querySelector('.foeform')) readForm(H.root);
+    const B = S.book; if (!B.data[B.ed] && !B.err && B.load !== B.ed) Promise.resolve().then(() => loadBook(B.ed));
+    return '<div id="dmfoes">' + fightCard() + bookCard() + libCard() + '</div>'; };
   // this table's enemies are open in another tab (#504): one tab edits a fight; Use here moves it to this one
   const awayCard = () => '<div id="dmfoes"><section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
     + '<p class="small" role="status">{{home.dm.foes.away}}</p>' + (S.asked ? '<p class="small muted" role="status" id="foewait">{{home.dm.foes.useWait}}</p>'
@@ -598,5 +576,9 @@
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
-  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); return { card, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  // for the NPC profile (web/dm-npcs.js, #694): the fight add, the picture's upload steps, a role's drawing, and the
+  // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
+  const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
+  const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, ready: readyCount, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();

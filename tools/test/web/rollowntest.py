@@ -11,8 +11,8 @@
 #     can't be withdrawn; a DM's save from before a player's damage keeps that damage; a flat bonus may land too
 # Uses a code table and its own accounts (rodd, roda, rodb, rodo). Run after the other server tests on a fresh database.
 # Run: python3 tools/test/web/rollowntest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh rollowntest.
-import json, sys, time, urllib.error, urllib.request
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, json, sys, time, urllib.error, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, check, all_ok   # the shared test helpers (#534)
 
 def req(method, path, body=None, tok=None):
     r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
@@ -31,9 +31,6 @@ def _su(_c={}):
 def user(n):
     req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
     s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 # no answer to a player may name the enemy's AC or HP
 def secret_free(x):
     t = json.dumps(x)
@@ -158,4 +155,4 @@ s, r = land(HIT, 5 + 68); check('a big hit takes it to 0, never below', s == 200
 b = board(); check('…and the board shows it down', b and b['d'] is True, b)
 s, r = roll(ta, ca['id'], target='cp01', own={'vals': [[20]]}); check('a downed enemy can\'t be aimed at any more', s == 400, r)
 s, r = req('GET', '/api/roll/targets?table=%s&character=%s' % (T, ca['id']), tok=ta); check('…nor is it listed', s == 200 and r['targets'] == [], r)
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

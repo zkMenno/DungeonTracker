@@ -11,13 +11,14 @@
 // Also here, for every tool panel at once: one panel at a time (opening one presses the others' buttons off), Escape
 // closes the open flyout, else the open panels; a tap on the map closes the flyout and the list panels (Handouts,
 // Scenes, the tablet link, Join), not the tool panels whose tool works on the map. Looks: web/board.css "Left rail".
-// And the board's right-click and long-press menu (#538 job 2), window.BoardMenu: shown here, filled by web/board.js.
+// And the board's right-click and long-press menu (#538 job 2), window.BoardMenu: shown here, filled by web/board.js;
+// and the panels' "?" (#866), window.BoardHelp.
 (() => {
   // [group, icon, short label, long label]; Mark has no flyout of its own (#bdrawbtn is its button)
   const GROUPS = [['view', '👁️', '{{board.rail.view}}', '{{attr:board.rail.view}}'], ['mark'], ['build', '🧱', '{{board.rail.build}}', '{{attr:board.rail.buildLong}}'],
     ['table', '🎲', '{{board.rail.table}}', '{{attr:board.rail.table}}']];
   // each tool's group and place in it (by id, else by data-act); anything new lands at the end of Table
-  const ORDER = { view: ['fit', 'all', 'bfollow', 'bminibtn'], build: ['bmapsbtn', 'bgridbtn', 'bwallbtn', 'bcoverbtn', 'bfogbtn', 'bskbtn'],
+  const ORDER = { view: ['fit', 'all', 'bgoto', 'bfollow', 'bminibtn'], build: ['bmapsbtn', 'bgridbtn', 'bwallbtn', 'bcoverbtn', 'bfogbtn', 'bskbtn'],
     table: ['btabbtn', 'bjoinbtn', 'bhobtn', 'bscbtn', 'block', 'blightbtn'] };
   const key = b => b.id || b.dataset.act || '';
   const groupOf = b => Object.keys(ORDER).find(g => ORDER[g].includes(key(b))) || 'table';
@@ -77,6 +78,8 @@
       wake();
     }
     window.BoardEdit = Object.freeze({ on: () => editOn });
+    // #860: a tool or panel open (Walls, Marks, Fog, Cover, Stickers…), or a flyout: web/board.js moves no token on a tap then
+    window.BoardRail = Object.freeze({ busy: () => pressed(PANELS).length > 0 || !!bar.querySelector('.bfly:not([hidden])') });
     document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#bdone')) done(); });
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (editOn) wake(); }, true);
     const flyOf = g => g.querySelector('.bfly');
@@ -118,7 +121,7 @@
     place();
   }
   // ── The right-click and long-press menu (#538 job 2) ─────────────────────────────────────────────────────
-  // window.BoardMenu.open({x, y, title, items: [{t, run}], sheet}): a menu at the pointer (mouse), or a sheet from the
+  // window.BoardMenu.open({x, y, title, items: [{t, run, h}], sheet}): a menu at the pointer (mouse), or a sheet from the
   // bottom (touch: sheet true). web/board.js works out what's under the pointer and which items go in; this file only
   // shows them. One at a time; Escape, a tap outside or picking an item closes it. Arrow keys move between items.
   // Looks: web/board.css "Context menu".
@@ -134,7 +137,9 @@
     const m = document.createElement('div'); m.id = 'bctx'; m.className = 'bctx' + (o.sheet ? ' sheet' : '');
     m.setAttribute('role', 'menu'); m.setAttribute('aria-label', '{{plain:board.menu.label what=' + String(o.title || '') + '}}');
     const h = document.createElement('p'); h.className = 'bctxh'; h.textContent = String(o.title || ''); m.appendChild(h);
-    o.items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bctxi'; b.setAttribute('role', 'menuitem'); b.dataset.i = i; b.textContent = it.t; m.appendChild(b); });
+    o.items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bctxi'; b.setAttribute('role', 'menuitem'); b.dataset.i = i; b.textContent = it.t;
+      if (it.h) { const s = document.createElement('span'); s.className = 'bctxsub'; s.textContent = it.h; b.appendChild(s); }   // an item's help line (#697: Show's "Players see it even in fog.")
+      m.appendChild(b); });
     if (o.sheet) { const c = document.createElement('button'); c.type = 'button'; c.className = 'btn small bctxc'; c.dataset.i = 'x'; c.textContent = '{{board.menu.close}}'; m.appendChild(c); }
     m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = o.items[+b.dataset.i]; menuClose(); if (it && typeof it.run === 'function') it.run(); });
     m.addEventListener('contextmenu', e => e.preventDefault());
@@ -159,6 +164,17 @@
     menuClose(); const s = document.getElementById('bstage'); if (s && s.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
   window.BoardMenu = Object.freeze({ open: menuOpen, close: menuClose, isOpen: () => !!menu });
+
+  // The panels' "?" (#866, M8): every tool panel and tools row folds its how-to text (.bhow, .bdhint) behind one "?";
+  // pressing any of them shows or hides the help in every panel (body.bhelpon, web/board.css), so it stays as the DM
+  // left it while panels repaint. cls: the button's look in a tools row ('bb'), else the panel head's icon button.
+  const helpOn = () => document.body.classList.contains('bhelpon');
+  window.BoardHelp = Object.freeze({ btn: cls => '<button type="button" class="' + (cls || 'iconbtn') + ' bhelpbtn" aria-expanded="' + helpOn() + '" aria-label="{{attr:board.help.label}}" title="{{attr:board.help.label}}"><span aria-hidden="true">?</span></button>' });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.bhelpbtn'); if (!b) return;
+    document.body.classList.toggle('bhelpon', !helpOn());
+    for (const x of document.querySelectorAll('.bhelpbtn')) x.setAttribute('aria-expanded', String(helpOn()));
+  });
 
   const find = () => { const bar = document.getElementById('bbar'); if (bar) { mount(bar); return true; } return false; };
   if (!find()) { const mo = new MutationObserver(() => { if (find()) mo.disconnect(); }); mo.observe(document.body || document.documentElement, { childList: true, subtree: true }); }

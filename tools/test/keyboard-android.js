@@ -85,6 +85,18 @@ withBrowser(async browser => {
     await p.touchscreen.tap(spot.x, spot.y); await p.waitForTimeout(100);
     s = await state(p, '#coin-amt');
     check(tag + 'a tap outside the field closes the keyboard', !s.focus, s);
+    // H11-11 (Menno, 2 Dec): a typed amount, then Gain (and Spend): the coins stay where they were on the screen once
+    // the keyboard has gone, and the last moves read on one line (H11-12)
+    const moves = [];
+    for (const [amt, act] of [['7', 'coingain'], ['3', 'coinspend']]) {
+      await p.tap('#coin-amt'); await p.waitForTimeout(60); await kbOpen(p); await p.fill('#coin-amt', amt);
+      const top0 = await p.evaluate(() => Math.round(document.querySelector('#coinbox .purse').getBoundingClientRect().top - (visualViewport ? visualViewport.offsetTop : 0)));
+      await p.tap('#coinbox [data-act="' + act + '"]'); await p.waitForTimeout(60); await kbClose(p); await p.waitForTimeout(300);
+      moves.push({ act, top0, top1: await p.evaluate(() => Math.round(document.querySelector('#coinbox .purse').getBoundingClientRect().top - (visualViewport ? visualViewport.offsetTop : 0))) });
+    }
+    check(tag + 'Gain and Spend with a typed amount: the coins stay in place on the screen as the keyboard goes', moves.every(m => Math.abs(m.top1 - m.top0) <= 2), moves);
+    const lg = await p.evaluate(() => [...document.querySelectorAll('#coinbox .coinlog li')].map(l => Math.round(l.getBoundingClientRect().top)));
+    check(tag + 'the last coin moves read on one line', lg.length >= 2 && lg.every(t => t === lg[0]), lg);
     await p.close2();
   }
 });

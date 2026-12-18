@@ -1,7 +1,8 @@
 // Helpers for the DM's enemies on the account (DM tools phase 3; spec: the project doc claude/spec-dm-enemies.md;
 // routes: foes.pb.js; data model: pb_migrations/1763600000_dm_foes.js). Not a hook file (no .pb.js): handlers
 // require() it inside themselves. Everything here is pure (no PocketBase globals), so tools/test/table-utils.js tests
-// it with plain node.
+// it with plain node. The DM screen runs this same file (tools/build.js puts it into web/dm-foes.js as FU; #535: the
+// screen's own copy had drifted, so a device could keep two copies under one id that the account had dropped).
 //
 // What it does: cleans an enemy type (the DM's bestiary, one record each) and a fight (one record per table) the
 // same way the DM screen cleans them when it reads its own device copy (web/dm-foes.js cleanType / cleanFight): known
@@ -85,13 +86,14 @@ function checkType(o) {
   return t;
 }
 
-// A fight, cleaned as web/dm-foes.js cleanFight does (copies only of types it holds; conditions known names, each
-// once; legendary actions used within the type's count; spent actions only those that recharge). Never throws on a
-// wrong value, only on a wrong shape or the size.
-function checkFight(o) {
-  if (o === null || o === undefined) o = {};
-  if (typeof o !== "object" || Array.isArray(o)) bad("foes: a fight is an object");
-  const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: o.lair === true, hb: o.hb === true };   // hb: hide Bloodied from players at this table (#347)
+// A fight, cleaned (the DM screen cleans its device copy with this too): copies only of types it holds, each copy id
+// once (the first wins); conditions known names, each once; legendary actions used within the type's count; spent
+// actions only those that recharge. Never throws: anything that isn't a fight gives an empty one. The maps have no
+// prototype, so a monster named "constructor" finds nothing inherited.
+function cleanFight(o) {
+  if (!o || typeof o !== "object" || Array.isArray(o)) o = {};
+  const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: o.lair === true };
+  if (o.hb === true) f.hb = true;   // hide Bloodied from players at this table (#347; only when on)
   const types = o.types && typeof o.types === "object" && !Array.isArray(o.types) ? o.types : {};
   for (const k of Object.keys(types).slice(0, MAX_TYPES_IN_FIGHT)) { const t = cleanType(Object.assign({}, types[k]), k); if (t) { delete t.u; f.types[k] = t; } }
   const seen = new Set();
@@ -113,6 +115,13 @@ function checkFight(o) {
     const ids = (Array.isArray(init[k]) ? init[k] : []).filter(i => seen.has(i));
     if (ids.length) f.init[txt(k, 80).toLowerCase()] = ids;
   }
+  return f;
+}
+// A fight for the account: refused (a readable error, the route makes it a 400) when it isn't an object or is too big
+function checkFight(o) {
+  if (o === null || o === undefined) o = {};
+  if (typeof o !== "object" || Array.isArray(o)) bad("foes: a fight is an object");
+  const f = cleanFight(o);
   // plain objects again (JSON has no null prototype), for storing
   const out = { types: Object.assign({}, f.types), copies: f.copies, num: Object.assign({}, f.num), init: Object.assign({}, f.init), lair: f.lair };
   if (f.hb) out.hb = true;   // (only when on: a fight saved before #347 compares the same)
@@ -120,4 +129,20 @@ function checkFight(o) {
   return out;
 }
 
-module.exports = { NPC_SP, cleanType, checkType, checkFight, goodId, MAX_LIB, MAX_COPIES, TYPE_BYTES, FIGHT_BYTES };
+// Creature names (#291 job 2, Menno 19 Nov), for the board's summons (board_utils.js) and the DM screen's enemies
+// (web/dm-foes-fight.js deployType): a creature alone is just its name ("Owl"); once there are two, they're numbered
+// (Owl 1, Owl 2), the lowest free number first, and the one that was alone becomes "Owl 1". A name someone gave (a
+// nickname: anything but the plain name or the plain name and a number) is never renumbered.
+// list: the creatures of the same kind already there ({n}); base: the new one's plain name; set(c, name) renames one.
+// Returns the new one's name.
+const autoName = (n, base) => n === base || (n.slice(0, base.length + 1) === base + " " && /^[1-9][0-9]{0,2}$/.test(n.slice(base.length + 1)));
+function nextName(list, base, set) {
+  const auto = (list || []).filter(c => c && typeof c.n === "string" && autoName(c.n, base));
+  if (!auto.length) return base;
+  const used = new Set(auto.map(c => (c.n === base ? 0 : Number(c.n.slice(base.length + 1)))));
+  const free = () => { let k = 1; while (used.has(k)) k++; used.add(k); return k; };
+  for (const c of auto) if (c.n === base) set(c, base + " " + free());
+  return base + " " + free();
+}
+
+module.exports = { NPC_SP, cleanType, checkType, cleanFight, checkFight, autoName, nextName, goodId, MAX_LIB, MAX_COPIES, TYPE_BYTES, FIGHT_BYTES };

@@ -7,9 +7,9 @@
 // Run: node tools/test/web/e2e-signinpolish.js [server URL], or as part of bash tools/test.sh web. Needs
 // tools/mailsink.py running. Default server http://127.0.0.1:8090 (tools/devserver.sh).
 const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = process.env.MAILSINK || '/tmp/mailsink.txt';
+const B = watch.B, MAIL = process.env.MAILSINK || '/tmp/mailsink.txt';
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = await watch.su(B);
   await fetch(B + '/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su }, body: JSON.stringify({ meta: { senderName: 'Dungeon Tracker', senderAddress: 'sheets@example.test' }, smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT, tls: false } }) });
   // the newest code mailed to an address (polls for up to 10 s)

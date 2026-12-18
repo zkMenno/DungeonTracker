@@ -8,42 +8,20 @@
 # Stands in for D&D Beyond with saved answers it writes into DDB_FIXTURES (invented characters 900000093-94 in the
 # invented campaign Fog Hollow 900200093, DM account 900100093), removed at the end.
 # Run: python3 tools/test/web/boarddmchangetest.py [server URL] (a server started with DDB_FIXTURES), or via tools/verify.sh.
-import copy, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request, uuid
-from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import copy, json, os, sys, urllib.error, urllib.parse, urllib.request, uuid
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, jpeg, b36, all_ok, _su   # the shared test helpers (#534)
 D = os.environ.get('DDB_FIXTURES') or os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'ddb')
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, SU)
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
+SU = _su()
 CAMP, DMU, IDS = 900200093, 900100093, (900000093, 900000094)
 base = json.load(open(os.path.join(D, '900000001.json')))
 def answer(cid, name, owner):   # a saved D&D Beyond answer: character cid in Fog Hollow, on D&D Beyond account owner
     a = copy.deepcopy(base); d = a['data']; d['id'] = cid; d['name'] = name; d['userId'] = owner
     d['campaign'] = dict(d['campaign'] or {}, id=CAMP, name='Fog Hollow', dmUserId=DMU, description='', characters=[])
     json.dump(a, open(os.path.join(D, '%d.json' % cid), 'w'))
-def jpeg(w, h):
-    b = io.BytesIO(); Image.new('RGB', (w, h), (120, 140, 90)).save(b, 'JPEG', quality=60); return b.getvalue()
 def upmap(table, tok):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + jpeg(2000, 1000) + ('\r\n--%s--\r\n' % k).encode()
     return req('POST', '/api/board/map/' + table, tok=tok, raw=body, ctype='multipart/form-data; boundary=' + k)
-def b36(n):
-    s = ''
-    while True:
-        n, r = divmod(n, 36); s = '0123456789abcdefghijklmnopqrstuvwxyz'[r] + s
-        if n == 0: return s
 def enc(f):   # a 2000 × 1000 map: 125 × 63 cells of 16 px
     runs, on, k = [], 0, 0
     for cy in range(63):
@@ -99,4 +77,4 @@ finally:
     for cid in IDS:
         f = os.path.join(D, '%d.json' % cid)
         if os.path.exists(f): os.remove(f)
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

@@ -135,19 +135,24 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
     'otp-try:o': '2|' + (NOW - 16 * M), 'acct:u': JSON.stringify({ at: NOW - 11 * M }), 'acct-ask:u': String(NOW - 2 * M), 'ddbap:x': (NOW - 1) + '|[]',
     'ddbf:x': (NOW - 6 * M) + '|{}', 'stafft:s': JSON.stringify({ exp: NOW - 1 }), 'stepfail:s': JSON.stringify({ at: NOW - 2 * H }),
     'atk:r': JSON.stringify({ at: NOW - 16 * M }), 'dof:r2': 'r', 'hurt:t': JSON.stringify([{ at: NOW - 16 * M }]),
-    'fchg:t': JSON.stringify({ l: [{ at: NOW - 13 * H }] }), 'fbmail:2026-11-30': '3', 'note-site': String(NOW - 2 * H), 'atk:bad': '{' };
+    'fchg:t': JSON.stringify({ l: [{ at: NOW - 13 * H }] }), 'fbmail:2026-11-30': '3', 'fbmail:report:2026-11-30': '3', 'note-site': String(NOW - 2 * H), 'atk:bad': '{' };
   const fresh = { 'board-rl:b': String(NOW - 30 * M), 'seat-facts:d': JSON.stringify({ at: NOW - H }), 'blink:b': String(NOW - 5 * M),
     'make-rl:b': String(NOW - 23 * H), 'otp-try:p': '1|' + (NOW - M), 'acct:v': JSON.stringify({ at: NOW - M }), 'ddbap:y': (NOW + H) + '|[]',
     'stafft:t': JSON.stringify({ exp: NOW + M, at: NOW - M }), 'atk:s': JSON.stringify({ at: NOW - M }), 'dof:s2': 's',
-    'hurt:u': JSON.stringify([{ at: NOW - 20 * M }, { at: NOW - M }]), 'fbmail:2026-12-01': '3', 'mail-day': String(NOW - 2 * H), 'other:x': 'kept' };
+    'hurt:u': JSON.stringify([{ at: NOW - 20 * M }, { at: NOW - M }]), 'fbmail:2026-12-01': '3', 'fbmail:report:2026-12-01': '3', 'mail-day': String(NOW - 2 * H), 'other:x': 'kept' };
   for (const [k, v] of Object.entries(Object.assign({}, old, fresh))) mem.set(k, v);
   u.sweepStore(st, NOW);
   check('memory clean-up: every stale key goes, #313\'s and #389\'s board limits included', Object.keys(old).every(k => !mem.has(k)), Object.keys(old).filter(k => mem.has(k)));
   check('…and every key still in use stays (an unknown prefix and the self-trimming mail-day too)', Object.keys(fresh).every(k => mem.has(k)), Object.keys(fresh).filter(k => !mem.has(k)));
   // every rate limit a hook counts with recent() or room() has a row, so a new limit can't be left out again
   const fs = require('fs'), dir = __dirname + '/../../server/pb_hooks/', used = new Set();
-  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) for (const m of fs.readFileSync(dir + f, 'utf8').matchAll(/\b(?:recent|room)\((["`])([a-z-]+):/g)) used.add(m[2]);
-  const missed = [...used].filter(p => !u.STORE_SWEEP.some(r => r[0] === p + ':'));
+  // a key straight in the call (recent("prefix:…", room("note-site", …), or one built into a name first in the same file
+  // (const ip = "blink:" + …, all = "blink:all"; recent(ip, …): #778)
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) { const src = fs.readFileSync(dir + f, 'utf8'), named = {};
+    for (const m of src.matchAll(/\b(\w+)\s*=\s*(["`])([a-z][a-z-]*)[:"`]/g)) named[m[1]] = m[3];
+    for (const m of src.matchAll(/\b(?:recent|room)\((?:(["`])([a-z][a-z-]*)[:"`]|(\w+)\s*,)/g)) { const p = m[2] || named[m[3]]; if (p) used.add(p); } }
+  check('…the guard sees keys built into a name first and keys with no colon (blink, note-site: #778)', used.has('blink') && used.has('note-site'), [...used]);
+  const missed = [...used].filter(p => !u.STORE_SWEEP.some(r => r[0] === p + ':' || r[0] === p));   // a key with no colon (note-site) has its row as is
   check('every limiter prefix in the hooks (' + used.size + ') has a clean-up row', used.size > 20 && !missed.length, missed); }
 
 // ── the DM's enemies on the account (foes_utils.js; DM tools phase 3) ──
@@ -169,6 +174,13 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   const T = b => { try { return u.checkTurns({ since: NOW - 1000, round: 1, cur: 0, list: [{ n: 'Goblins', t: null, b }] }, NOW).list[0]; } catch (_) { return 'refused'; } };
   check('turns: "bloodied" (b) is only true or false; false leaves it out; a number, text or object is refused',
     JSON.stringify(T(true)) === '{"n":"Goblins","t":null,"b":true}' && JSON.stringify(T(false)) === '{"n":"Goblins","t":null}' && T(3) === 'refused' && T('12/18') === 'refused' && T({ hp: 3 }) === 'refused'); }
+
+// ── the DM re-check writes only over the proof it read (#147, #87 review) ──
+{ const rec = (dm, d, at) => ({ getString: k => ({ dm, dm_checked: at })[k] || '', getInt: () => d });
+  const read = rec('u1', 7, '2026-12-01 04:00:00.000Z');
+  check('the re-check may end or renew a DM whose proof is as it read it', u.sameDmProof(rec('u1', 7, '2026-12-01 04:00:00.000Z'), read));
+  check('…not one who proved again while D&D Beyond was being read (a newer dm_checked)', !u.sameDmProof(rec('u1', 7, '2026-12-02 03:59:00.000Z'), read));
+  check('…nor a new DM or another D&D Beyond account', !u.sameDmProof(rec('u2', 7, '2026-12-01 04:00:00.000Z'), read) && !u.sameDmProof(rec('u1', 8, '2026-12-01 04:00:00.000Z'), read)); }
 
 console.log(failed ? failed + ' failed' : 'all table-utils checks passed');
 process.exit(failed ? 1 : 0);

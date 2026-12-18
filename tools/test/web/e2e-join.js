@@ -12,9 +12,9 @@
 // Run: node tools/test/web/e2e-join.js [server URL] (a fresh local server with the fake mail server), or through
 // bash tools/verify.sh e2e-join.
 const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+const B = watch.B, MAIL = watch.MAIL;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now(), J = { 'content-type': 'application/json' }, PHONE = { width: 390, height: 844 };
   const su = await watch.su(B);

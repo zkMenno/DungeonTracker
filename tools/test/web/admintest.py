@@ -2,20 +2,11 @@
 # then the authenticator app, an emailed code or a recovery code), invites, roles, the player actions and the log.
 # Run: python3 tools/test/web/admintest.py [server URL], or via bash tools/test.sh web (after the mail sink starts).
 # Reads codes from the mail sink file ($MAILSINK, default /tmp/mailsink.txt); needs the test superuser.
-import json, os, re, time, urllib.request, urllib.error, urllib.parse, sys
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, re, time, urllib.request, urllib.error, urllib.parse, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, _su, user, check, all_ok   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None, hdr=None):
-    h = {'content-type':'application/json', **({'Authorization':tok} if tok else {}), **(hdr or {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name)
+try: START = len(open(SINK, encoding='utf8', errors='replace').read())   # invite() and otpcode() read only this run's mails:
+except FileNotFoundError: START = 0                                         # they take the newest match, and the sink keeps earlier runs' mails
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH','/api/settings',{'meta':{'senderName':'Dungeon Tracker','senderAddress':'sheets@example.test'},'smtp':{'enabled':True,'host':'127.0.0.1','port':mp}},SU)
@@ -39,10 +30,11 @@ def acode(addr, old=None):
 # the newest invite link mailed to addr → (id, token)
 def invite(addr):
     for _ in range(25):
-        try: t = open(SINK, encoding='utf8', errors='replace').read()
+        try: t = open(SINK, encoding='utf8', errors='replace').read()[START:]
         except FileNotFoundError: t = ''
         parts = [p for p in t.split('=== TO ') if p.startswith(addr)]
-        m = parts and re.search(r'#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})', parts[-1].replace('=\n','').replace('=3D','='))
+        ms = [re.search(r'#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})', p.replace('=\n','').replace('=3D','=')) for p in parts]
+        m = ([x for x in ms if x] or [None])[-1]   # the newest invite mail: queued staff mails (#160) may come after it
         if m: return m.group(1), m.group(2)
         time.sleep(0.2)
     return None, None
@@ -52,14 +44,6 @@ def emailSignin(email, pw):
     req('POST','/api/admin/login/email',{'ticket':t['ticket']}); c = acode(email)
     s,v = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'email','code':c}); return v.get('token'), v
 
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# players: the owner's player account (same email as the staff account below), mallory and bobby
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
 (to,io),(tx,ix),(tb,ib) = user('owner'), user('mallory'), user('bobby')
 H = lambda tok: {'Authorization': tok}
 
@@ -78,7 +62,7 @@ s,e1 = req('POST','/api/admin/login',{'email':'nobody@example.test','password':'
 def _took(email):
     ts = []
     for _i in range(4):
-        t0 = time.time(); req('POST','/api/admin/login',{'email':email,'password':'wrong-guess'},hdr={'X-Forwarded-For':'10.77.0.1'}); ts.append(time.time()-t0)
+        t0 = time.time(); req('POST','/api/admin/login',{'email':email,'password':'wrong-guess'},headers={'X-Forwarded-For':'10.77.0.1'}); ts.append(time.time()-t0)
     return sorted(ts)[2]
 known, unknown = _took('owner@example.test'), _took('nobody-timing@example.test')
 check('unknown email takes about as long as a wrong password (%.0f ms vs %.0f ms)' % (unknown*1000, known*1000), unknown > known * 0.5)
@@ -118,11 +102,21 @@ s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'recov
 for _i in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
 s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'recovery','code':RC[1]}); check('five wrong second steps end the ticket', s==400)
 warns = lambda: len([p for p in open(SINK, encoding='utf8', errors='replace').read().split('=== TO ') if p.startswith('owner@example.test') and 'staff password' in p])
+# the warning is queued (#160, notify_utils.js) and goes at the next flush of the staff mail queue: run it now and
+# wait for it (the sink may hold earlier runs' mails; if the minute's own flush sent it already, the wait ends at 10 s)
+flush = lambda: req('POST','/api/crons/staff-notify-flush',{},SU)
+wb = warns(); flush()
+for _i in range(50):
+    if warns() > wb: break
+    time.sleep(0.2)
 w0 = warns()
 for _i in range(2):
     s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
     for _j in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
-time.sleep(0.5)
+flush()
+for _i in range(15):   # the flush runs in the background: watch 3 s for a second warning (a duplicate shows up well inside that)
+    if warns() > w0: break
+    time.sleep(0.2)
 check('a wrong code after a right password emails the staff member (the first one in an hour only)', w0 >= 1 and warns() == w0)
 s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
 s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(SEC, int(time.time()//30)+1)})
@@ -131,11 +125,11 @@ for _i in range(10): req('POST','/api/admin/login',{'email':'owner@example.test'
 s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'}); check('ten wrong passwords lock the address for 15 minutes', s==429)
 # …only from that network: another one still gets in, and a right password clears that network's count
 X2 = {'X-Forwarded-For': '203.0.113.9'}
-s,t2 = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2); check('…but from another network the right password still works', s==200 and t2.get('ticket'))
-for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},hdr=X2)
-s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2)
-for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},hdr=X2)
-s2,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2)
+s,t2 = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},headers=X2); check('…but from another network the right password still works', s==200 and t2.get('ticket'))
+for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},headers=X2)
+s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},headers=X2)
+for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},headers=X2)
+s2,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},headers=X2)
 check('…and a right password there starts that network\'s count over (9 wrong, right, 9 wrong, right: both work)', s==200 and s2==200)
 
 # ── Staff management (admins) ──
@@ -194,6 +188,16 @@ s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); check('copies
 s,_ = req('GET','/api/collections/characters/records/'+mcid,tok=to); check('copies: …others no longer see it', s==404)
 s,c = req('GET','/api/collections/characters/records/'+mcid,tok=tx); check('copies: …it is kept for the account that added it, now private', s==200 and c.get('visibility')=='private' and str(c.get('data',{}).get('id'))=='900000003')
 s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); check('copies: making it private twice is harmless', s==200)
+# Hidden (#806 slice 3): staff's make-Private counts as a sharing choice (vis_set, so a later campaign change doesn't share
+# it again), and a Hidden copy shows as Hidden, counted apart in the sharing chart
+s,c = req('GET','/api/collections/characters/records/'+mcid,tok=SU); check('copies: staff\'s make-Private marks the sharing as chosen (vis_set)', c.get('vis_set') is True, c.get('vis_set'))
+req('PATCH','/api/collections/characters/records/'+mcid,{'visibility':'hidden'},tx)
+s,d = req('GET','/api/admin/characters?ddb=900000003',tok=TM); it = [x for x in d.get('items',[]) if x['id']==mcid]
+check('copies: a Hidden copy is listed as hidden', it and it[0]['visibility']=='hidden', it)
+s,o = req('GET','/api/admin/overview',tok=TO); sh = (o.get('charts') or {}).get('sharing') or {}
+check('the sharing chart counts Hidden apart, not as shared', s==200 and sh.get('hidden',0)>=1 and set(sh)=={'private','party','public','hidden'}, sh)
+s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); s2,c = req('GET','/api/collections/characters/records/'+mcid,tok=SU)
+check('copies: staff make a Hidden copy private too', s==200 and c.get('visibility')=='private', c.get('visibility'))
 s,ls = req('GET','/api/admin/staff',tok=TO); mid = next(x['id'] for x in ls['items'] if x['email']=='mod@example.test'); oid = next(x['id'] for x in ls['items'] if x['self'])
 check('the staff list: both, with app state', s==200 and len(ls['items'])==2 and all(x['app'] for x in ls['items']))
 s,_ = req('POST','/api/admin/staff/'+oid+'/role',{'role':'moderator','code':fresh()},TO); check('nobody changes their own role', s==400)
@@ -289,10 +293,11 @@ s,_ = req('POST','/api/admin/logout',tok=TO); s,_ = req('GET','/api/admin/me',to
 # ── Sign-in codes: 10 minutes, three tries, one use (users.otp + the routerUse guard in account.pb.js) ──
 def otpcode(addr, old=None):
     for _ in range(25):
-        try: t = open(SINK, encoding='utf8', errors='replace').read()
+        try: t = open(SINK, encoding='utf8', errors='replace').read()[START:]
         except FileNotFoundError: t = ''
         parts = [p for p in t.split('=== TO ') if p.startswith(addr)]
-        m = parts and re.search(r'Subject: (\d{6}) is your', parts[-1])
+        ms = [re.search(r'Subject: (\d{6}) is your', p) for p in parts]
+        m = ([x for x in ms if x] or [None])[-1]   # the newest code mail, not a queued staff mail (#160)
         if m and m.group(1) != old: return m.group(1)
         time.sleep(0.2)
     return None
@@ -344,4 +349,4 @@ finally:
     s,_ = req('PATCH','/api/collections/_superusers',{'otp':{'enabled':False},'mfa':{'enabled':False}},SU)
     s2,d = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})
     check('…and the test superuser signs in with the password alone again', s==200 and s2==200 and d.get('token'))
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

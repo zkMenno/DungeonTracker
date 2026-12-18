@@ -123,12 +123,13 @@ function condBtn(){
 // The row under the stat tiles: the conditions that are on, as chips (exhaustion with its level); empty when none
 // (the header's Conditions button opens the drawer then). Any chip opens the drawer.
 function condRow(){
-  const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0;
-  if (!on.length && !x) return '';
+  const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0, forms = fxForms().filter(f => f[3]);
+  if (!on.length && !x && !forms.length) return '';
   return on.map(c => { const l = tmLeftOf(c[0]);
       return '<button type="button" class="chip condchip" data-act="condmenu">'+c[2]+' '+esc(c[0])+(l ? ' <span class="condtm" title="{{attr:board.extras.tmLeft n='+l+'}}">⏳'+l+'</span>' : '')+'</button>'; }).join('')
     + (x ? '<button type="button" class="chip condchip exh" data-act="condmenu">😫 {{sheet.cond.exhaustionN n='+x+'}}'+(x >= 6 ? ', {{sheet.cond.dead}}' : '')+'</button>' : '')
-    ;
+    // an item's beast form that is on (Harkon's Bite's Wolf form; §11 item effects, #627)
+    + forms.map(([i, , o]) => '<button type="button" class="chip condchip fxchip" data-act="condmenu">🌕 '+esc(o.formName)+'</button>').join('');
 }
 // The drawer: every condition as a row that opens its rules bubble (with Activate / Recover in it, condBlock), the
 // exhaustion level with − / +, and where the starting state came from. (Menno, 1 Nov: like skills, tap → bubble →
@@ -144,6 +145,10 @@ function condDrawer(){
     + '<div class="condexh"><span class="condexhl">😫 <button type="button" class="term" data-term="Exhaustion">Exhaustion</button></span>'
       + '<span class="condstep"><button type="button" class="btn small" data-act="condexh" data-d="-1"'+(x ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhDown}}">−</button><b id="exhval">'+x+'</b>'
       + '<button type="button" class="btn small" data-act="condexh" data-d="1"'+(x < 6 ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhUp}}">+</button></span></div>'
+    // an item's beast form (§11 item effects, #627): its switch here too, so it's one tap away at the table; a long
+    // rest doesn't end it
+    + fxForms().map(([i, , o, on]) => '<div class="condexh fxformrow"><span class="condexhl">🌕 '+esc(o.formName)+' <span class="small muted">'+esc(i.name)+'</span></span>'
+      + (VIEW ? '' : '<button type="button" class="btn small'+(on ? ' on' : '')+'" data-act="ifxform" data-k="'+esc(String(i.defId))+'" aria-pressed="'+on+'">'+(on ? '{{sheet.cond.formEnd}}' : '{{sheet.cond.formStart}}')+'</button>')+'</div>').join('')
     + '<p class="small muted condsrc">{{sheet.cond.fromDdb}}</p>'
     + '<div class="hpfoot"><span></span><button class="btn done" data-act="condclose">'+WORD.ok+'</button></div></div>';
 }
@@ -196,15 +201,12 @@ function condPaint(){
 // While the DM runs a fight (the turn order, §23b), a condition that's on can be given a duration in rounds: the
 // drawer's ⏳ rows (− / +; 0 = until removed). It counts down as the order goes round, shows as "⏳ 2" on the chip and
 // on the board's token, ends by itself N rounds later on the same row of the order (the server ends it when the DM
-// moves the turn on: server/pb_hooks/board_utils.js timersUp, the same arithmetic as tmLeft here), and one round
+// moves the turn on: server/pb_hooks/board_utils.js timersUp, with cond_timers.js's tmLeft, as here), and one round
 // before, this phone says "Poisoned ends next round" (tmNudge, from §23b on each new turn). S.ctm {condition: {s: the
 // fight, r: the round it ends in, k: the row it was set on}}, merged entry by entry like S.cond.
-const tmKey = row => !row ? '' : row.c ? 'c:' + row.c : 'n:' + String(row.n || '');
-function tmLeft(u, T){
-  if (!u || !T || !Array.isArray(T.list) || +T.since !== +u.s) return null;
-  const at = T.list.findIndex(x => tmKey(x) === u.k);
-  return +u.r - +T.round + (at >= 0 && T.cur < at ? 1 : 0);
-}
+// The arithmetic is the server's own (server/pb_hooks/cond_timers.js, put into the engine by tools/build.js; #535:
+// this file's copy showed one round less when the order had no cur)
+const { tmLeft, tmNew } = COND_TIMERS;
 // rounds left on a condition's timer in the running order (at least 1), or 0 for none
 const tmLeftOf = n => { const T = typeof TR !== 'undefined' && TR.turns, l = S && S.ctm && condOn(n) ? tmLeft(S.ctm[n], T) : null; return l !== null && l > 0 ? l : 0; };
 // the drawer's ⏳ rows: only in a fight, for the conditions that are on
@@ -222,7 +224,7 @@ function condTm(name, d){
   const T = typeof TR !== 'undefined' && TR.turns; if (!T || !T.list.length || !condOn(name)) return;
   const n = Math.max(0, Math.min(100, tmLeftOf(name) + d)), k = ctlKey(document.activeElement);
   S.ctm = Object.assign({}, S.ctm);
-  if (n) S.ctm[name] = { s: T.since, r: T.round + n, k: tmKey(T.list[T.cur]).slice(0, 80) }; else delete S.ctm[name];
+  const u = n ? tmNew(T, n) : null; if (u) S.ctm[name] = u; else delete S.ctm[name];
   save(); condPaint(); refocus(k, $('#hpedit'));
   say(n ? '{{plain:board.extras.tmSet name='+name+' n='+n+'}}' : '{{plain:board.extras.tmOff name='+name+'}}');
 }

@@ -12,9 +12,9 @@
 // renaming) and laptop 1280 × 800, light and dark (boardnames-*.png in $OUT).
 // Run: node tools/test/web/e2e-boardnames.js [server URL], or through bash tools/verify.sh e2e-boardnames.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   // the earlier board tests of a long run on one server use up most of 127.0.0.1's 240 /api/board/ calls a minute, and
   // the renames here then got 429s (#337): saving the rate limits unchanged resets PocketBase's per-address counters
   // (as boardhosttest, jointest and feedbacktest do)
@@ -23,11 +23,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await fetch(B + '/api/settings', { method: 'PATCH', headers: H, body: JSON.stringify({ rateLimits: cur.rateLimits }) }); }
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN });
   const player = async (email, link, view, touch) => {
     const p = await make(email, view, touch);
     await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
@@ -46,8 +42,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   }
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('both players are at the DM\'s table', !!tid && await h.evaluate(id => SR.table && SR.table.id === id, tid), tid);
-  const tok = p => p.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
-  const call = async (p, path, body) => p.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; }, [path, body, await tok(p)]);
+  const { call } = watch;
 
   // ── The DM screen: one goblin, then two more ──
   await d.click('#foenew'); await d.waitForSelector('#foename');
@@ -68,8 +63,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── The board: the DM places the goblins; two familiars (owls) ──
   const ready = p => p.waitForFunction(() => document.body.classList.contains('ready'));
   await d.goto(B + '/board/' + tid); await d.waitForSelector('#bbar'); await ready(d);
-  await d.waitForFunction(() => document.querySelectorAll('#btray .btitem.foe').length === 3, null, { timeout: 10000 }).catch(() => {});
-  ok('the board\'s tray offers Goblin 1–3', JSON.stringify(await d.$$eval('#btray .btitem.foe', e => e.map(x => x.textContent).sort())) === '["Goblin 1","Goblin 2","Goblin 3"]');
+  // since #864 the tray groups two or more copies of one type ("Goblin ×3"); its ▾ shows the members
+  await d.waitForSelector('#btray .btitem.grp.foe', { timeout: 10000 }).catch(() => {});
+  ok('the board\'s tray groups them as Goblin ×3', ((await d.$eval('#btray .btitem.grp.foe', e => e.textContent).catch(() => '')) || '').trim() === 'Goblin ×3', await d.textContent('#btray'));
+  await d.click('#btray .btgrp [data-gopen^="t:"]');
+  await d.waitForFunction(() => document.querySelectorAll('#btray .btitem.foe[data-place="f"]').length === 3, null, { timeout: 10000 }).catch(() => {});
+  ok('the board\'s tray offers Goblin 1–3', JSON.stringify(await d.$$eval('#btray .btitem.foe[data-place="f"]', e => e.map(x => x.textContent).sort())) === '["Goblin 1","Goblin 2","Goblin 3"]', await d.textContent('#btray'));
   const copies = (await fight()).copies;
   ok('the DM places the three goblins side by side', (await call(d, '/api/board/layout', { table: tid, place: copies.map((c, i) => ({ k: 'f', id: c.id, x: 2 + i * 2, y: 4, sz: 1, sp: 6 })) })).s === 200);
   await d.waitForFunction(() => document.querySelectorAll('#btokens .btok').length === 3);
@@ -108,8 +107,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.click('#bpop [data-act="rename"]'); await a.fill('#bpname', 'Hoot');
   { const f2 = watch.shot('boardnames-phone-390-rename-light.png'); await a.screenshot({ path: f2 }); console.log('screenshot: ' + f2); }
   await a.press('#bpname', 'Enter');
-  await h.waitForFunction(() => BOARD.state().tokens.some(t => t.name === 'Hoot'), null, { timeout: 3000 }).catch(() => {});
-  ok('Pip renames their own owl "Hoot" (Enter saves): Corwin\'s board says Hoot', (await tokNames(h)).includes('Hoot'), await tokNames(h));
+  // #553: first the save (the server has the name), then the live update on Corwin's board, each waited for on its
+  // own, so a slow save under load isn't read as a lost update (3 s for both had run out in a full suite)
+  const saved = await watch.poll(a, ([tid, id]) => fetch('/api/board/open', { method: 'POST', headers: { 'content-type': 'application/json',
+    Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token }, body: JSON.stringify({ table: tid }) }).then(r => r.json())
+    .then(j => j.board.tokens.some(t => t.id === id && t.n === 'Hoot')), [tid, pipOwl]);   // stored as n (board.pb.js /api/board/name)
+  const shown = await watch.until(h, () => BOARD.state().tokens.some(t => t.name === 'Hoot'), null, 5000);
+  ok('Pip renames their own owl "Hoot" (Enter saves): Corwin\'s board says Hoot', saved && shown, { saved, shown, names: await tokNames(h) });
   await h.click('#btokens .btok[data-id="' + pipOwl + '"]'); await h.waitForSelector('#bpop:not([hidden])');
   ok('Corwin\'s pop on Pip\'s owl has no ✎', !(await h.$('#bpop [data-act="rename"]')));
   await h.click('#bpop [data-act="closepop"]');

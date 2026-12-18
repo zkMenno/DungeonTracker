@@ -4,13 +4,9 @@
      scripts, or with "reduce motion" on, the page is the same, just still. -->
 <!-- role="main": the front page is the page's main content while it shows; the signed-in <main id="main"> is empty
      and not displayed then, and this section is hidden once signed in, so there is only ever one main landmark. -->
-<section id="landing" class="landing" role="main" hidden>
+<section id="landing" class="landing" role="main">
   <div class="hero">
     <div class="hero-text">
-      <!-- the primary (stacked) logo, then the tagline in Alegreya italic (Menno, 9 Nov); the eyebrow under them. The big
-           logo wears the "doubloon foil" (Menno, 10 Nov: option A): a coin-like sheen on the d20 and "Tracker", from the
-           --logo-hi / --logo / --logo-lo colours in web/home.css (the top bar's logo, icons and email logo wear it too) -->
-      <p class="hero-logo"><svg class="hero-d20" aria-hidden="true" viewBox="0 0 100 100"><defs><linearGradient id="foil" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" class="f-hi"/><stop offset=".42" class="f-mid"/><stop offset=".55" class="f-lo"/><stop offset=".72" class="f-mid"/><stop offset="1" class="f-hi"/></linearGradient></defs><g fill="none" stroke="url(#foil)" stroke-width="3.2" stroke-linejoin="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/><polygon points="50,25 74,66 26,66"/><path d="M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66"/></g></svg><!--WORDMARK--></p>
       <h1 class="hero-title">{{landing.hero.title}}</h1>
       <p class="eyebrow">{{landing.hero.eyebrow}}</p>
       <p class="lede">{{landing.hero.lede}}</p>
@@ -20,69 +16,95 @@
         <li>{{landing.hero.perk3}}</li>
         <li>{{landing.hero.perk4}}</li>
       </ul>
+      <p class="works">{{landing.hero.perk5}}</p>
       <!-- two ways in: the big gold button (sign-up), or paste a character link (which leads to the same sign-up). Log in
-           lives in the header; "Try a sample character" sits under the features, above the dice. Above the button a
-           short, honest proof line; right under it the line that takes the worry away (free, no password, read-only).
-           Every big gold button on the page says the same (landing.cta.button), so the promise is one text. -->
-      <p class="proof">{{landing.hero.proof}}</p>
+           lives in the header; "Try a sample character" sits under the features, above the dice. The "works with any public
+           character" line sits small under the list (Figma 10 Dec, #841; under the buttons it looked stray). The read-only promise
+           lives once, in the paste box below (Menno, 2 Dec: it was said twice here); the closing gold button keeps the free, no-password line. -->
       <div class="cta-row">
         <a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.cta.button}}</a>
-        <p class="risk">{{landing.hero.risk}}</p>
         <!-- the no-commitment way in, right under the promise: a phone visitor otherwise meets it only below the six
              feature cards (UX review, 8 Nov) -->
         <p class="herotry"><a href="#try">{{landing.hero.tryLink}}</a></p>
       </div>
-      <form id="quicklink" class="quicklink">
-        <label for="ql-url">{{landing.quick.label}}</label>
-        <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
-          <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div>
-        <p class="ql-msg small" aria-live="polite"></p>
-        <p class="ql-note"><span class="qlico" aria-hidden="true">📖</span><span class="qltxt"><span>{{landing.quick.readOnly}}</span><span>{{landing.quick.sync}}</span></span></p>
-      </form>
     </div>
     <div class="hero-art" aria-hidden="true">
       <svg class="d20-big" viewBox="0 0 100 100"><use href="#d20"/></svg>
-      <div class="phone"><video class="herovid" muted loop playsinline preload="none" width="544" height="910" poster="/media/crit-attack.webp">
-        <source src="/media/crit-attack.mp4" type="video/mp4"></video></div>
+      <!-- desktop: the drawn archer (mirrored in CSS, aiming left); phones: the relaxed archer, facing right, in front of
+           the phone (Menno, 11 Dec) -->
+      <picture><source media="(max-width:520px)" srcset="/media/party/ranger-relaxed.webp 1x, /media/party/ranger-relaxed-2x.webp 2x" width="364" height="560">
+        <img class="hero-pc hero-pc-l" src="/media/party/ranger.webp" srcset="/media/party/ranger.webp 1x, /media/party/ranger-2x.webp 2x" alt="" width="300" height="421" decoding="async" draggable="false"></picture>
+      <div class="phone"><video class="herovid" muted loop playsinline preload="none" width="540" height="1174" poster="/media/crit-attack.webp">
+        <source src="/media/crit-attack.webm" type="video/webm"><source src="/media/crit-attack.mp4" type="video/mp4"></video></div>
     </div>
-  </div>
-
-  <!-- the party: five example characters (Menno's Midjourney art, backgrounds cut out), standing shoulder to shoulder -->
-  <div class="party">
-    <figure class="pc pc-wizard reveal" tabindex="0"><img src="/media/party/wizard.webp?v=3" alt="{{attr:landing.party.wizardAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.wizardSpecies}}</span><span class="bt">{{landing.party.wizardClass}}</span>{{landing.party.wizardSub}}</figcaption></figure>
-    <figure class="pc pc-bard reveal" tabindex="0"><img src="/media/party/bard.webp" alt="{{attr:landing.party.bardAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.bardSpecies}}</span><span class="bt">{{landing.party.bardClass}}</span>{{landing.party.bardSub}}</figcaption></figure>
-    <figure class="pc pc-barbarian reveal" tabindex="0"><img src="/media/party/barbarian.webp" alt="{{attr:landing.party.barbarianAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.barbarianSpecies}}</span><span class="bt">{{landing.party.barbarianClass}}</span>{{landing.party.barbarianSub}}</figcaption></figure>
-    <figure class="pc pc-pirate reveal" tabindex="0"><img src="/media/party/pirate.webp" alt="{{attr:landing.party.pirateAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.pirateSpecies}}</span><span class="bt">{{landing.party.pirateClass}}</span>{{landing.party.pirateSub}}</figcaption></figure>
-    <figure class="pc pc-ranger reveal" tabindex="0"><img src="/media/party/ranger.webp" alt="{{attr:landing.party.rangerAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.rangerSpecies}}</span><span class="bt">{{landing.party.rangerClass}}</span>{{landing.party.rangerSub}}</figcaption></figure>
   </div>
 
   <div class="rule" aria-hidden="true"><span></span></div>
 
-  <!-- the six cards' h3s sit under this hidden h2, so the headings go h1 → h2 → h3 (#105, axe) -->
-  <h2 class="sr-only">{{landing.features.title}}</h2>
+  <!-- Bring any character (Figma 10 Dec, #841): the five heroes stand as one party on a soft glow, a parchment plate under
+       each (class, level and subclass, always shown), and the paste-your-link card right under them. The party is one
+       canvas that scales with the page (.party, container units), so the heroes and plates keep the drawn layout from a
+       320 px phone to 1440 px; the heroes are painted in the order they overlap, the barbarian in front. -->
+  <section class="bring" aria-labelledby="bring-h">
+    <h2 id="bring-h" class="reveal">{{landing.party.title}}</h2>
+    <p class="bringsub reveal">{{landing.party.subline}}</p>
+    <!-- phones: the party zooms in and scrolls sideways, so faces and plates are readable (Menno, 17 Dec) -->
+    <div class="partyscroll"><div class="party reveal">
+      <figure class="pc pc-wizard" tabindex="0"><img src="/media/party/wizard.webp" srcset="/media/party/wizard-sm.webp 1x, /media/party/wizard.webp 2x" alt="{{attr:landing.party.wizardAlt}}" width="423" height="660" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-paladin" tabindex="0"><img src="/media/party/paladin.webp" srcset="/media/party/paladin-sm.webp 1x, /media/party/paladin.webp 2x" alt="{{attr:landing.party.paladinAlt}}" width="405" height="600" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-bard" tabindex="0"><img src="/media/party/bard.webp" srcset="/media/party/bard-sm.webp 1x, /media/party/bard.webp 2x" alt="{{attr:landing.party.bardAlt}}" width="425" height="600" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-pirate" tabindex="0"><img src="/media/party/pirate.webp" srcset="/media/party/pirate-sm.webp 1x, /media/party/pirate.webp 2x" alt="{{attr:landing.party.pirateAlt}}" width="445" height="600" loading="lazy" decoding="async" draggable="false"></figure>
+      <figure class="pc pc-barbarian" tabindex="0"><img src="/media/party/barbarian.webp" srcset="/media/party/barbarian-sm.webp 1x, /media/party/barbarian.webp 2x" alt="{{attr:landing.party.barbarianAlt}}" width="428" height="600" loading="lazy" decoding="async" draggable="false"></figure>
+      <ul class="plates">
+      <li><span class="bk">{{landing.party.wizardSpecies}}</span><span class="bt">{{landing.party.wizardClass}}</span>{{landing.party.wizardSub}}</li>
+      <li><span class="bk">{{landing.party.bardSpecies}}</span><span class="bt">{{landing.party.bardClass}}</span>{{landing.party.bardSub}}</li>
+      <li><span class="bk">{{landing.party.barbarianSpecies}}</span><span class="bt">{{landing.party.barbarianClass}}</span>{{landing.party.barbarianSub}}</li>
+      <li><span class="bk">{{landing.party.pirateSpecies}}</span><span class="bt">{{landing.party.pirateClass}}</span>{{landing.party.pirateSub}}</li>
+      <li><span class="bk">{{landing.party.paladinSpecies}}</span><span class="bt">{{landing.party.paladinClass}}</span>{{landing.party.paladinSub}}</li>
+      </ul>
+    </div></div>
+    <form id="quicklink" class="quicklink">
+      <label for="ql-url">{{landing.quick.label}}</label>
+      <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
+        <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div>
+      <p class="ql-msg small" aria-live="polite"></p>
+      <p class="ql-note"><span class="qltxt"><span>{{landing.quick.readOnly}}</span> <span>{{landing.quick.sync}}</span></span></p>
+    </form>
+  </section>
+
+  <div class="rule" aria-hidden="true"><span></span></div>
+
+  <!-- Built for the table: six cards, each a painted 4:3 picture fading into the card, the title and one line. Phones
+       show two per row with the shorter line (.short; the long one is .long). Pictures below the hero load lazily. -->
+  <section class="table" aria-labelledby="table-h">
+  <h2 id="table-h" class="reveal">{{landing.features.title}}</h2>
   <ul class="features">
-    <li class="reveal"><h3><span class="ficon">🎲</span>{{landing.features.rollTitle}}</h3><p>{{landing.features.rollText}}</p></li>
-    <li class="reveal"><h3><span class="ficon">💡</span>{{landing.features.rulesTitle}}</h3><p>{{landing.features.rulesText}}</p></li>
-    <li class="reveal"><h3><span class="ficon">❤️</span>{{landing.features.trackTitle}}</h3><p>{{landing.features.trackText}}</p></li>
-    <li class="reveal"><h3><span class="ficon">📜</span>{{landing.features.notesTitle}}</h3><p>{{landing.features.notesText}}</p></li>
-    <li class="reveal"><h3><span class="ficon">💥</span>{{landing.features.combosTitle}}</h3><p>{{landing.features.combosText}}</p></li>
-    <li class="reveal"><h3><span class="ficon">🛡️</span>{{landing.features.dmTitle}}</h3><p>{{landing.features.dmText}}</p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/roll.webp" srcset="/media/landing/roll-480.webp 480w, /media/landing/roll.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.rollAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.rollTitle}}</h3><p><span class="long">{{landing.features.rollText}}</span><span class="short">{{landing.features.rollShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/rules.webp" srcset="/media/landing/rules-480.webp 480w, /media/landing/rules.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.rulesAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.rulesTitle}}</h3><p><span class="long">{{landing.features.rulesText}}</span><span class="short">{{landing.features.rulesShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/track.webp" srcset="/media/landing/track-480.webp 480w, /media/landing/track.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.trackAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.trackTitle}}</h3><p><span class="long">{{landing.features.trackText}}</span><span class="short">{{landing.features.trackShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/notes.webp" srcset="/media/landing/notes-480.webp 480w, /media/landing/notes.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.notesAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.notesTitle}}</h3><p><span class="long">{{landing.features.notesText}}</span><span class="short">{{landing.features.notesShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/combos.webp" srcset="/media/landing/combos-480.webp 480w, /media/landing/combos.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.combosAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.combosTitle}}</h3><p><span class="long">{{landing.features.combosText}}</span><span class="short">{{landing.features.combosShort}}</span></p></li>
+    <li class="reveal"><div class="fart"><img src="/media/landing/dm.webp" srcset="/media/landing/dm-480.webp 480w, /media/landing/dm.webp 840w" sizes="(max-width:640px) 46vw, 413px" alt="{{attr:landing.features.dmAlt}}" width="840" height="630" loading="lazy" decoding="async"></div><h3>{{landing.features.dmTitle}}</h3><p><span class="long">{{landing.features.dmText}}</span><span class="short">{{landing.features.dmShort}}</span></p></li>
   </ul>
+  </section>
 
   <p class="tryrow tryrow-usp reveal">{{landing.hero.tryAsk}} <a class="btn trybtn" href="#try">{{landing.hero.tryButton}}</a></p>
 
   <!-- the big sentence on its own band, right after the benefits (features + try-out) and before the dice: it sums up
        what the six cards just said, and gives the eye a rest between two busy sections. web/home-anim.js splits it into
        words that light up one by one as they cross a line in the lower part of the screen (still: all lit at once). -->
+  <div class="rule" aria-hidden="true"><span></span></div>
+
   <section class="tagline">
     <p class="tagline-text">{{landing.tagline.text}}</p>
   </section>
 
+  <div class="rule" aria-hidden="true"><span></span></div>
+
   <section class="dicebox reveal" aria-labelledby="dice-h">
     <div class="dice-text">
-      <p class="eyebrow">{{landing.dice.eyebrow}}</p>
       <h2 id="dice-h">{{landing.dice.title}}</h2>
-      <p>{{landing.dice.textBefore}} <span id="dice-count">190</span> {{landing.dice.textAfter}}</p>
+      <p>{{landing.dice.textBefore}} <span id="dice-count">24</span> {{landing.dice.textAfter}}</p>
       <p>{{landing.dice.tapHint}}</p>
     </div>
     <div class="tray" id="tray" hidden>
@@ -92,24 +114,15 @@
     </div>
   </section>
 
-  <!-- DM tools (#35): what the DM screen does with enemies, in the features' card style. Only live features. -->
-  <section class="how dmtools" aria-labelledby="dmtools-h">
-    <h2 id="dmtools-h" class="reveal">{{landing.dmtools.title}}</h2>
-    <ul class="features">
-      <li class="reveal"><h3><span class="ficon">👹</span>{{landing.dmtools.enemiesTitle}}</h3><p>{{landing.dmtools.enemiesText}}</p></li>
-      <li class="reveal"><h3><span class="ficon">📖</span>{{landing.dmtools.bookTitle}}</h3><p>{{landing.dmtools.bookText}}</p></li>
-      <li class="reveal"><h3><span class="ficon">🐉</span>{{landing.dmtools.bossTitle}}</h3><p>{{landing.dmtools.bossText}}</p></li>
-    </ul>
-    <p class="faqmore">{{landing.dmtools.note}}</p>
-  </section>
-
   <section class="how">
-    <h2 class="reveal">{{landing.how.title}}</h2>
     <div class="howgrid">
+      <h2 class="reveal">{{landing.how.title}}</h2>
+      <img class="howpip" src="/media/party/artificer.webp" srcset="/media/party/artificer-sm.webp 1x, /media/party/artificer.webp 2x" alt="" width="300" height="436" loading="lazy" decoding="async" draggable="false">
       <div class="clip reveal">
-        <div class="clipphone"><video muted loop playsinline preload="none" width="544" height="916" poster="/media/hp-initiative.webp"
+        <div class="clipphone"><video muted loop playsinline preload="none" width="540" height="1174" data-poster="/media/hp-spell.webp?v=2"
           aria-label="{{attr:landing.how.videoLabel}}">
-          <source src="/media/hp-initiative.mp4" type="video/mp4"></video></div>
+          <source src="/media/hp-spell.webm?v=2" type="video/webm"><source src="/media/hp-spell.mp4?v=2" type="video/mp4">
+          <track kind="captions" srclang="en" label="English" src="/media/hp-spell.vtt"></video></div>
       </div>
     <div class="howside">
     <ol class="steps">
@@ -117,8 +130,6 @@
         <ul class="substeps"><li>{{landing.how.step1a}}</li><li>{{landing.how.step1b}}</li><li>{{landing.how.step1c}}</li></ul>
         <p>{{landing.how.step1Text}}</p></div></li>
       <li class="reveal"><span class="num">II</span><div><h3>{{landing.how.step2Title}}</h3>
-        <form class="quicklink ql-step"><div class="ql-row"><input name="url" aria-label="{{attr:landing.how.linkLabel}}" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
-          <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div><p class="ql-msg small" aria-live="polite"></p></form>
         <p>{{landing.how.step2Text}}</p></div></li>
       <li class="reveal"><span class="num">III</span><div><h3>{{landing.how.step3Title}}</h3>
         <ul class="substeps"><li>{{landing.how.step3a}}</li>
@@ -131,28 +142,47 @@
     </div>
   </section>
 
+  <div class="rule" aria-hidden="true"><span></span></div>
+
+  <!-- Dungeon Master Tools (#35; pictures: Figma 10 Dec, #841): Map mode as a wide painted banner with its text over the
+       dark left side (phones: portrait, text at the bottom), then the monster book and the goblin pack side by side
+       (phones: stacked, picture on top). Only live features. -->
+  <section class="dmtools" aria-labelledby="dmtools-h">
+    <h2 id="dmtools-h" class="reveal">{{landing.dmtools.title}}</h2>
+    <div class="mapban reveal"><img src="/media/landing/map.webp" alt="{{attr:landing.dmtools.mapAlt}}" width="1344" height="756" loading="lazy" decoding="async">
+      <div class="mapbantext"><h3>{{landing.dmtools.mapTitle}}</h3><p>{{landing.dmtools.mapText}}</p></div></div>
+    <ul class="dmcards">
+      <li class="reveal"><img src="/media/landing/book.webp" alt="{{attr:landing.dmtools.bookAlt}}" width="1200" height="900" loading="lazy" decoding="async"><div><h3>{{landing.dmtools.bookTitle}}</h3><p>{{landing.dmtools.bookText}}</p></div></li>
+      <li class="reveal"><img src="/media/landing/enemies.webp" alt="{{attr:landing.dmtools.enemiesAlt}}" width="1200" height="900" loading="lazy" decoding="async"><div><h3>{{landing.dmtools.enemiesTitle}}</h3><p>{{landing.dmtools.enemiesText}}</p></div></li>
+    </ul>
+    <p class="faqmore">{{landing.dmtools.note}}</p>
+  </section>
+
+  <div class="rule" aria-hidden="true"><span></span></div>
+
   <!-- Questions: plain <details> rows (open and close without scripts, keyboard and screen readers included). The same
        questions go into the page as FAQPage structured data for search engines (faqData in tools/build.js). -->
   <section class="faq" aria-labelledby="faq-h">
-    <p class="eyebrow reveal">{{landing.faq.eyebrow}}</p>
     <h2 id="faq-h" class="reveal">{{landing.faq.title}}</h2>
+    <div class="faqgrid">
+    <img class="faqpic reveal" src="/media/landing/faq.webp" alt="{{attr:landing.faq.pictureAlt}}" width="1200" height="900" loading="lazy" decoding="async">
+    <div>
     <div class="faqlist">
       <details class="reveal"><summary><span>{{landing.faq.freeQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.freeA}}</p></details>
       <details class="reveal"><summary><span>{{landing.faq.needQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.needA}}</p></details>
-      <details class="reveal"><summary><span>{{landing.faq.ddbQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.ddbA}}</p></details>
       <details class="reveal"><summary><span>{{landing.faq.homebrewQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.homebrewA}}</p></details>
-      <details class="reveal"><summary><span>{{landing.faq.rulesQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.rulesA}}</p></details>
-      <details class="reveal"><summary><span>{{landing.faq.offlineQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.offlineA}}</p></details>
-      <details class="reveal"><summary><span>{{landing.faq.partyQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.partyA}}</p></details>
       <details class="reveal"><summary><span>{{landing.faq.dmQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.dmA}}</p></details>
       <details class="reveal"><summary><span>{{landing.faq.dataQ}}</span><span class="faqchev" aria-hidden="true"></span></summary><p>{{landing.faq.dataA}}</p></details>
     </div>
     <p class="faqmore">{{landing.faq.more}}</p>
+    </div>
+    </div>
   </section>
 
   <!-- the last word: the same gold button and promise as the top of the page -->
   <section class="finalcta reveal" aria-labelledby="final-h">
-    <svg class="finald20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg>
+    <picture class="finalart"><source media="(max-width:640px)" srcset="/media/landing/closing-phone.webp" width="1344" height="756">
+      <img src="/media/landing/closing.webp" alt="" width="1344" height="576" loading="lazy" decoding="async"></picture>
     <h2 id="final-h">{{landing.final.title}}</h2>
     <p class="finaltext">{{landing.final.text}}</p>
     <a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.cta.button}}</a>

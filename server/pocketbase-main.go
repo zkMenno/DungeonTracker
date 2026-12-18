@@ -1,5 +1,5 @@
 // The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus routes for sheet links and short
-// addresses (/admin), our own page after a Google/Apple/Discord sign-in (instead of PocketBase's dashboard page),
+// addresses (/admin), our own page after a Google/Apple/Discord/Twitch sign-in (instead of PocketBase's dashboard page),
 // the security and caching headers and the sign-in code tries (Go middlewares, so no request holds a JS engine),
 // two hot record hooks (record_hooks.go), live pings per character instead of collection-wide (live_pings.go),
 // and database and JS-engine pool settings sized for a small container (see main).
@@ -95,6 +95,10 @@ func contentHash(fsys fs.FS, name string) string {
 // that copy, marked Content-Encoding: br; Caddy passes an answer that's already compressed through as it is. Anything
 // else (no .br, a browser without brotli, a Range request) is served as before. Speed review, 8 Nov 2026.
 var mimeExtra = map[string]string{".webmanifest": "application/manifest+json", ".json": "application/json", ".svg": "image/svg+xml"}
+
+// .md: the plain-text pages /agents.md and /index.md (#650). Registered with Go's own table, not mimeExtra, because
+// .md files get no brotli copy and so take the plain file path; Go knows no .md and the live image has no mime.types.
+func init() { _ = mime.AddExtensionType(".md", "text/markdown; charset=utf-8") }
 
 // acceptsBrotli: the Accept-Encoding header lists br (without q=0).
 func acceptsBrotli(h string) bool {
@@ -234,7 +238,7 @@ func stagingSite(getenv func(string) string) bool {
 	return stagingURL.MatchString(u)
 }
 
-// ── After a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────────────
+// ── After a Google / Apple / Discord / Twitch sign-in ──────────────────────────────────────────────────────────────
 
 // Social sign-in opens the provider in a pop-up (on phones: a new tab). The provider sends that tab back to
 // /api/oauth2-redirect, which hands the result to the waiting app tab and then redirects the pop-up to PocketBase's own
@@ -353,6 +357,9 @@ var otpIdShape = regexp.MustCompile(`^[a-z0-9]{15}$`)
 var serverTexts = map[string]string{
 	"codeGone":          "That code has run out. Ask for a new one.",
 	"tooManyWrongCodes": "Too many wrong codes. Ask for a new one.",
+	// the realtime guard (server/realtime_guard.go, #230): pages never ask for these, so players shouldn't see them
+	"liveTooMany": "Too many live topics.",
+	"liveNotHere": "That live topic isn’t available.",
 	// own portraits (server/portrait.go)
 	"portraitTooBig":   "That picture is over 5 MB. Try a smaller one.",
 	"portraitNoFile":   "No picture came through. Try again.",
@@ -362,14 +369,19 @@ var serverTexts = map[string]string{
 	"portraitOnlyHere": "A character’s own picture can only be changed from its sheet.",
 	// map-mode board maps (server/board_maps.go)
 	"mapTooBig":    "That map is over 10 MB. Try a smaller one.",
-	"mapFull":      "This board has 5 maps already. Remove one first.",
+	"mapFull":      "This board has 12 maps already. Remove one first.",
 	"vttBad":       "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
 	"vttBig":       "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
 	"handoutFull":  "This table has 12 handouts already. Remove one first.",
-	"handoutQuota": "Your uploads fill your storage. Remove a map, scene, handout or sticker first.",
+	"handoutQuota": "Your uploads fill your storage. Delete a map, scene, handout or sticker, or an enemy, NPC, campaign or item picture first.",
 	"stickerFull":  "You have 40 stickers of your own already. Remove one first.",
+	// an NPC shown to the table (board_handouts.go showNpc, #695)
+	"npcGone":  "That NPC isn’t there any more. Reload to see your NPCs.",
+	"noteTags": "Notes can’t contain angle brackets (the less-than and greater-than signs).",
 	// an enemy type's own token picture (server/foe_pics.go)
 	"foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
+	// an NPC's picture (server/npc_pics.go, #693): another tab or device saved the NPC since it was read
+	"npcChanged": "This NPC was changed on another device or tab. Load it again, then make your change.",
 	// feedback screenshots (server/feedback_shots.go)
 	"shotTooBig":   "Those screenshots are too big: 5 MB each and 8 MB together at most.",
 	"shotMany":     "Three screenshots at most.",
@@ -405,6 +417,31 @@ func loadServerTexts(hooksDir string) {
 	}
 }
 
+// otpIDFrom finds the code's id in a sign-in body under any spelling of "otpId": PocketBase's JSON reading ignores key
+// case, "_" and "-" (encoding/json/v2, MatchCaseInsensitiveNames), so "OtpId" or "otp_id" reached the code untouched by
+// our count (#216 pentest, #230; PocketBase's own limit still held). Not ok: two spellings at once, or an id that isn't
+// one string (a form field sent twice is a list, of which PocketBase uses the first), as we could count one id while
+// PocketBase tries another.
+func otpIDFrom(body map[string]any) (id string, ok bool) {
+	n := 0
+	for k, v := range body {
+		if !strings.EqualFold(strings.NewReplacer("_", "", "-", "").Replace(k), "otpid") {
+			continue
+		}
+		if n++; n > 1 {
+			return "", false
+		}
+		switch v := v.(type) {
+		case nil:
+		case string:
+			id = v
+		default:
+			return "", false
+		}
+	}
+	return id, true
+}
+
 // otpTries counts a sign-in code try and refuses the 4th; the 3rd wrong one deletes the code.
 func otpTries(e *core.RequestEvent) error {
 	if e.Request.Method != http.MethodPost || !otpPath.MatchString(e.Request.URL.Path) {
@@ -412,8 +449,9 @@ func otpTries(e *core.RequestEvent) error {
 	}
 	id := ""
 	if info, err := e.RequestInfo(); err == nil && info.Body != nil {
-		if v, ok := info.Body["otpId"]; ok && v != nil {
-			id = cast.ToString(v)
+		var ok bool
+		if id, ok = otpIDFrom(info.Body); !ok {
+			return e.BadRequestError(serverTexts["codeGone"], nil)
 		}
 	}
 	if id == "" {
@@ -502,6 +540,7 @@ func main() {
 	registerPortrait(app)      // only server/portrait.go writes characters.portrait
 	registerBoardMaps(app)     // map-mode board maps: private cache header (server/board_maps.go)
 	registerCampImg(app)       // a table's campaign picture: private cache header (server/campaign_image.go, #536)
+	registerItemPic(app)       // custom and homebrew items' own pictures: the same (server/item_image.go, #637)
 	registerBoardHandouts(app) // handout pictures: the same private cache header (server/board_handouts.go, #339)
 	registerFeedback(app)      // only server/feedback_shots.go writes feedback screenshots (#188)
 	registerArt(app)           // only server/art_library.go adds art library pictures (#279)
@@ -509,6 +548,7 @@ func main() {
 	registerLivePings(app)     // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
 	registerBoardLive(app)     // map board pings and drawings, live only (server/board_live.go, #343)
 	registerLinkPreviews(app)  // link preview settings and sheets: forget kept tags on a change (server/link_previews.go, #546)
+	registerPatreon(app)       // Patreon supporters: the daily membership check (server/patreon.go, #647)
 	registerRealtimeGuard(app) // live topics only for single records and the app's own pings (server/realtime_guard.go, #216)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
@@ -546,6 +586,8 @@ func main() {
 				return e.Next()
 			},
 		})
+		// signed-out reads of Public sheets: their own per-address limit (server/public_read.go, #548)
+		registerPublicRead(se)
 		applyLimitSwitch(se) // test servers only: per-address limits off when every guard holds (server/limits_switch.go, #365)
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
@@ -556,12 +598,16 @@ func main() {
 		boardHandoutRoutes(se.Router)  // handout pictures (server/board_handouts.go, #339)
 		boardStickerRoutes(se.Router)  // the DM's own sticker pictures (server/board_stickers.go, #344)
 		campImgRoutes(se.Router)       // a table's campaign picture (server/campaign_image.go, #536)
+		itemPicRoutes(se.Router)       // custom and homebrew items' own pictures (server/item_image.go, #637)
 		foePicRoutes(se.Router)        // enemy types' own token pictures (server/foe_pics.go)
+		npcPicRoutes(se.Router)        // the DM's own NPCs' pictures (server/npc_pics.go, #693)
 		feedbackRoutes(se.Router)      // feedback screenshots (server/feedback_shots.go)
 		accountExportRoutes(se.Router) // the DM's board data for Download my data (server/account_export.go, #396)
 		artRoutes(se.Router)           // art library pictures (server/art_library.go, #279)
 		boardLiveRoutes(se.Router)     // map board pings and drawings (server/board_live.go, #343)
 		linkPreviewRoutes(se.Router)   // link previews set by staff (server/link_previews.go, #546)
+		patreonRoutes(se.Router)       // Patreon supporters: link, webhook, your own storage (server/patreon.go, #647)
+		storageRoutes(se.Router)       // your own storage line: used and quota (server/storage_usage.go, #294)
 		clientErrorRoutes(se.Router)   // script errors from players' devices into the log (server/client_errors.go, #459)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
@@ -584,6 +630,7 @@ func main() {
 		}
 		return se.Next()
 	})
+	startModules(app) // optional private modules (server/modules.go, #651): none in the public build
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}
@@ -606,6 +653,9 @@ func publicRoute(public fs.FS, onStaging bool) func(e *core.RequestEvent) error 
 			return e.Redirect(http.StatusFound, to)
 		}
 		if sheetPath.MatchString(e.Request.URL.Path) {
+			// a sheet link is never for search engines, Public ones included (#548): the header for crawlers that skip
+			// the page's own <meta name="robots" content="noindex">, and robots.txt disallows the links as well
+			e.Response.Header().Set("X-Robots-Tag", "noindex, nofollow")
 			if servePreviewPage(e, public, "sheet.html") { // link preview tags from the settings (server/link_previews.go, #546)
 				return nil
 			}

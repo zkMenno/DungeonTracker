@@ -5,21 +5,10 @@
 # same message, try for try, also when the tries come all at once.
 # Run: python3 tools/test/web/lockoutsametest.py [server URL], or via bash tools/test.sh server. Needs the test
 # superuser (it makes the one real account); the per-account lock stays on with the test switch (#365).
-import json, sys, time, urllib.request, urllib.error
+import os, json, sys, time, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, detail=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or detail is None else '  → '+json.dumps(detail)))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, check, all_ok, _su   # the shared test helpers (#534)
+SU = _su()
 def tries(ident, n=12):
     out = []
     for i in range(n):
@@ -63,4 +52,4 @@ for kind in ('form', 'Identity'):
 U2 = 'lockrush' + t + '@example.test'
 with ThreadPoolExecutor(30) as ex: codes = list(ex.map(lambda i: req('POST', '/api/collections/users/auth-with-password', {'identity': U2, 'password': 'w-%d' % i})[0], range(30)))
 check('an address nobody has, 30 tries at once: at most 10 get a 400', codes.count(400) <= 10 and codes.count(429) >= 20, codes)
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

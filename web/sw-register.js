@@ -8,7 +8,8 @@
 //   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour), sheetCache
 //   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them), trapFocus() (dialogs
 //   keep Tab inside), popup() (a page dialog: Tab, Escape, the fade), follow() (one record live: the sheet's feed and
-//   turn order, the DM screen's) and installEvt / isInstalled() (Add to home screen)
+//   turn order, the DM screen's), keepLive() / liveSub() / onReconnect() (live updates that survive the site's live cap,
+//   #663) and installEvt / isInstalled() (Add to home screen)
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -18,9 +19,24 @@
 // (/<username>/<id> or /<id>) or try-<key> on a try-out sheet (/try?c=<key>). dt-skin / dt-mode are this device's
 // defaults: what a character without a choice of its own wears (and how earlier versions stored the one look), and
 // dt-mode is also the light/dark of every other page.
+// #699 slice B: on the owner's own signed-in sheet the look is the account's (dt-prefs, web/acct-prefs.js): every load
+// takes it into dt-look-<who> before the first paint (acctLook, below); try-out sheets, copies and others' sheets keep
+// the device's.
 (function () {
   // get: localStorage read that returns null when storage is blocked
   const d = document.documentElement, get = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  // On the home page (/), hide #landing before first paint when signed in (or heading straight to sign-in), so
+  // signed-out visitors paint the front page immediately with zero CLS while signed-in players never see it flash.
+  if (location.pathname === '/') {
+    const h = location.hash, next = new URLSearchParams(location.search).get('next');
+    const hasAuth = (() => { try {
+      const a = JSON.parse(get('pocketbase_auth') || 'null'), tok = a && a.token;
+      if (!tok) return false;
+      const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return !p.exp || p.exp * 1000 > Date.now();
+    } catch (_) { return false; } })();
+    if (h === '#signin' || next || (hasAuth && h !== '#front')) d.classList.add('home-app');
+  }
   // [key, name, emoji, swatch: dark background, accent, light background] per look, pirate first: filled in by
   // tools/build.js from src/looks/*.js (tools/looks.js)
   const SKINS = /*__LOOKS__*/[];
@@ -36,6 +52,28 @@
   const own = () => { if (!KEY) return {}; try { const o = JSON.parse(get(KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
   // merges fields into this character's saved choices
   const keep = patch => { if (!KEY) return; try { localStorage.setItem(KEY, JSON.stringify(Object.assign(own(), patch, { at: Date.now() }))); } catch (_) {} };   // at: see LOOKS_MAX
+  // A character's first visit on this device starts from the settings of the character last played here (#630:
+  // dt-pref-last, kept by the engine, src/engine/03-play-state.js S.pref), so its first paint already wears that look
+  // (and doesn't ask "Pick a theme" again). Only known looks and plain values are taken.
+  // #699 slice B: on the owner's own sheet the look is the account's (web/acct-prefs.js keeps it in dt-prefs for the
+  // signed-in account), so every load's first paint wears it, whichever character it was picked on. The owner's sheet:
+  // /<id>, or /<username>/<id> with the signed-in account's username, never ?copy=1 (a copy is the device's).
+  const acctLook = (() => { try {
+    const a = JSON.parse(get('pocketbase_auth') || 'null'), r = a && a.token && a.record, c = JSON.parse(get('dt-prefs') || 'null');
+    const m = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?\d{4,12}\/?$/);
+    if (!r || !m || !c || !c.p || c.acct !== r.id || (m[1] && m[1] !== r.username) || new URLSearchParams(location.search).get('copy') === '1') return null;
+    return c.p;
+  } catch (_) { return null; } })();
+  if (KEY && (acctLook || !get(KEY))) try {
+    const l = acctLook || JSON.parse(get('dt-pref-last') || 'null'), o = {};
+    if (l && typeof l === 'object') {
+      if (SKINS.some(x => x[0] === l.skin)) o.skin = l.skin;
+      if (['light', 'dark', 'auto'].includes(l.theme)) o.mode = l.theme;
+      if (l.lookDice && typeof l.lookDice === 'object') o.dice = Object.fromEntries(Object.entries(l.lookDice).filter(([k, v]) => /^[a-z][a-z0-9_-]{0,40}$/.test(k) && typeof v === 'string' && /^[a-z][a-z0-9_-]{0,40}$/.test(v)));
+      if (l.asked === true) o.asked = 1;
+      if (Object.keys(o).length) keep(o);
+    }
+  } catch (_) {}
   // Only the 50 most recently opened characters keep their choices on this device (#86: a dt-look- for every sheet ever
   // opened, others' too, used to stay forever): opening one stamps when (at), the oldest beyond 50 go (no stamp = oldest).
   const LOOKS_MAX = 50;
@@ -51,6 +89,11 @@
   // with a symbol of every look among the background dice; only light/dark follows this device's choice.
   // index.js still calls Skin.front(true/false) when it shows or leaves a screen.
   let front = !who;
+  // A device's first visit picks one of the looks at random as its default and keeps it (Menno, 2 Dec: not every new
+  // device in Pirate). Automated browsers (navigator.webdriver: the tests, help-shots) keep pirate, so pictures and
+  // checks stay the same run to run.
+  if (!get('dt-skin') && SKINS.length && !navigator.webdriver)
+    try { localStorage.setItem('dt-skin', SKINS[Math.floor(Math.random() * SKINS.length)][0]); } catch (_) {}
   let cur = own().skin || get('dt-skin');
   // Apply skin s and mode m ('light', 'dark', anything else = auto) to <html>. Public pages keep the pirate look.
   const apply = (s, m) => {
@@ -103,6 +146,11 @@
 //   pageTitle("Sign In") → "Sign In - Dungeon Tracker"; pageTitle() → the front page's title.
 // Also used for possessives: possessive("Henry Gibbs") → "Henry Gibbs's".
 window.possessive = n => String(n || '') + "'s";
+// The outside sign-ins we offer, in Menno's button order, with the names every page shows for them (#783: one list for
+// the sign-in buttons, linked logins and recent sign-ins in web/index.js, and the staff panel in web/admin.js).
+// server/record_hooks.go signInProvider (what the sign-in log stores) and server/pb_hooks/admin.pb.js (the counts)
+// can't read it: e2e-signinedges checks they name the same providers, and that no other page lists them again.
+window.SIGNIN_NAMES = { google: 'Google', apple: 'Apple', discord: 'Discord', twitch: 'Twitch' };
 window.pageTitle = what => { document.title = what ? '{{plain:common.titles.page what='+what + '}}' : '{{plain:common.titles.home}}'; };
 // ── Busy server: try again on our own ──────────────────────────────────────────────────────────────────────
 // When lots of players sync from D&D Beyond in the same moment, the server answers some of them 429 ("busy") with a
@@ -133,38 +181,63 @@ window.busyRetry = async (fn, onWait, giveUp) => {
 // never kept (web/sheet-boot.js), Remove on the home page drops that character's copy, every sign-out drops all (wipeLocal, below).
 //   put(ch, addresses): save ch for those addresses, the oldest copies dropped to make room; false if it didn't fit
 //   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
+//   (and any held by an open tab) · hold(id): this tab shows that sheet · held(id): an open tab (this one included) shows it
 // Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
-// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB) and -dirty, -ui- and -notes-cache-; on
-// Remove also the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
+// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -part and -syncsec, -ui-,
+// -notes-cache- and the sync card's dt-sync-…-<id> (#146: those stayed until sign-out); on Remove also its -surge-
+// table, its notes still queued (note-queue-, note-failed-), the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
 // the server isn't done twice). Pruned, a character with changes not sent yet keeps them (its -dirty mark is set);
 // Remove (drop with the character deleted on the server) takes everything. Shared sheets' and copies' keys (-view-, -copy-) aren't
 // touched. The old shared <pack>-ui stays: it seeds the device settings of a character opened for the first time.
+// A copy open in a tab is never pruned (#624: a full device dropped the copy of a sheet still open in another tab).
+// hold(id) marks this tab's sheet; tabs tell each other theirs over a BroadcastChannel (each page asks on load, a
+// sheet tab answers and says when it closes), kept in memory only: nothing written on a full device. A tab that dies
+// without saying so keeps its sheet's copy until this page reloads (the safe side). Remove (drop) is not affected.
 window.sheetCache = (() => {
   const MAX = 10, P = 'sheet-cache-', LRU = 'sheet-cache-lru', AT = 'sheet-at-';
+  const open = new Set(); let mine = null;   // sheets held by other tabs; this tab's sheet
+  const bc = (() => { try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel('sheet-open') : null; } catch (_) { return null; } })();
+  const say = m => { try { if (bc) bc.postMessage(m); } catch (_) {} };
+  if (bc) {
+    bc.onmessage = e => { const d = e.data || {};
+      if (d.open) open.add(String(d.open));
+      if (d.closed) { open.delete(String(d.closed)); if (d.closed === mine) say({ open: mine }); }   // a second tab with the same sheet still holds it
+      if (d.ask && mine) say({ open: mine }); };
+    say({ ask: 1 });
+    addEventListener('pagehide', () => { if (mine) say({ closed: mine }); });
+    addEventListener('pageshow', e => { if (e.persisted) { open.clear(); say({ ask: 1 }); if (mine) say({ open: mine }); } });   // back from the bfcache: forget what was heard before (a tab may have closed while this one was frozen), ask again
+  }
+  const held = id => id === mine || open.has(id);
+  function hold(id) { mine = String(id); say({ open: mine }); }
   const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
   const lru = () => { try { const o = JSON.parse(localStorage.getItem(LRU) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
   const ids = () => keys().filter(k => k.startsWith(P) && k !== LRU).map(k => k.slice(P.length));
   // the engine's keys for D&D Beyond id `ddb` (own sheet only); with keepUnsent, none if it has unsent changes
-  function forget(ddb, keepUnsent) {
-    if (!/^\d{1,12}$/.test(String(ddb || ''))) return;
+  function forget(ddb, keepUnsent, id) {
+    // no usable D&D Beyond id (one over 12 digits; none can be made today, ddb_id is required): only the record-id keys
+    // below can be named, and Remove still takes those (#780)
+    if (!/^\d{1,12}$/.test(String(ddb || ''))) ddb = null;
     // the prefix is a pack id (bare, henry, trial-brute…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
     // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
-    const re = new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb
-      + (keepUnsent ? '' : '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // old local notes and their moved / retry marks go only on Remove
-    const ks = keys().filter(k => re.test(k));
+    const re = ddb && new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
+      + (keepUnsent ? '' : '|surge-' + ddb + '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // on Remove only: the surge table (only a sync brings it back, review 2 Dec) and the old local notes with their marks
+    // also the sync card's marks for it (dt-sync-<what>-<id>, §21) and, on Remove, its notes still queued or kept aside
+    // as refused (note-queue-<record id>, note-failed-: a deleted character's writes can never land), as Sign out does (#146)
+    const ks = keys().filter(k => re && (re.test(k) || k.startsWith('dt-sync-') && k.endsWith('-' + ddb))
+      || !keepUnsent && id && (k === 'note-queue-' + id || k === 'note-failed-' + id));
     if (keepUnsent && ks.some(k => /-dirty$/.test(k) && +localStorage.getItem(k))) return;
     ks.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
   }
   // ddb: the character's D&D Beyond id when the caller knows it (else read from the saved copy, if there is one)
   function drop(id, ddb, keepUnsent) {
     try {
-      const c = get(id); forget(ddb || (c && c.ddb_id), keepUnsent);
+      const c = get(id); forget(ddb || (c && c.ddb_id), keepUnsent, id);
       localStorage.removeItem(P + id);
       keys().filter(k => k.startsWith(AT) && localStorage.getItem(k) === id).forEach(k => localStorage.removeItem(k));
       const l = lru(); if (id in l) { delete l[id]; localStorage.setItem(LRU, JSON.stringify(l)); }
     } catch (_) {}
   }
-  function prune(keep) { const l = lru(); ids().sort((a, b) => (l[b] || 0) - (l[a] || 0)).slice(Math.max(0, keep)).forEach(id => drop(id, null, true)); }
+  function prune(keep) { const l = lru(); ids().sort((a, b) => (l[b] || 0) - (l[a] || 0)).slice(Math.max(0, keep)).filter(id => !held(id)).forEach(id => drop(id, null, true)); }
   function put(ch, addresses) {
     const v = JSON.stringify(ch);
     const write = () => { localStorage.setItem(P + ch.id, v); addresses.forEach(a => localStorage.setItem(AT + a, ch.id));
@@ -172,14 +245,14 @@ window.sheetCache = (() => {
     // a full device: the other copies are only a convenience, so they make room for this one (oldest first)
     let ok = false;
     try { write(); ok = true; } catch (_) {
-      const l = lru(), others = ids().filter(i => i !== ch.id).sort((a, b) => (l[a] || 0) - (l[b] || 0));
+      const l = lru(), others = ids().filter(i => i !== ch.id && !held(i)).sort((a, b) => (l[a] || 0) - (l[b] || 0));
       while (!ok && others.length) { drop(others.shift(), null, true); try { write(); ok = true; } catch (_) {} }
     }
     prune(MAX);
     return ok;
   }
   function get(id) { try { return JSON.parse(localStorage.getItem(P + id)); } catch (_) { return null; } }
-  return { put, get, drop, prune, MAX };
+  return { put, get, drop, prune, hold, held, MAX };
 })();
 // ── Offline ────────────────────────────────────────────────────────────────────────────────────────────────
 // Register the service worker (dist/web/sw.js, built from web/sw.template.js). Failing is fine: the site just has no
@@ -204,21 +277,24 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
 }
 // ── Staging bar ────────────────────────────────────────────────────────────────────────────────────────────
-// On staging.dungeontracker.com (the test copy), a bar at the very top of every page, so it's never mistaken for
-// live. It lines up with the page header's content (same left and right edges as the logo row), measured from the
-// header itself because the home page and the sheets have different widths; re-measured when the window resizes.
+// On staging.dungeontracker.com (the test copy), a sticky bar at the top of every page, so it's never mistaken for
+// live even while scrolled. It lines up with the page header's content (same left and right edges as the logo row),
+// measured from the header itself because the home page and the sheets have different widths; re-measured on resize.
 if (/^staging\./.test(location.hostname)) addEventListener('DOMContentLoaded', () => {
   const b = document.createElement('div'); b.className = 'stagebar'; b.setAttribute('role', 'note');
   b.innerHTML = '<b style="flex:none">{{common.staging.staging}}</b><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{common.staging.testCopyDataMay}}</span>';
   b.style.cssText = 'display:flex;gap:10px;align-items:baseline;box-sizing:border-box;margin-top:10px;padding:8px 14px;border-radius:12px;'
-    + 'background:#c2410c;color:#fff;font:500 14px/1.4 system-ui,sans-serif;position:relative;z-index:30';
+    + 'background:#c2410c;color:#fff;font:500 14px/1.4 system-ui,sans-serif;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:25;box-shadow:0 4px 14px rgba(0,0,0,.35)';
   document.body.insertBefore(b, document.body.firstChild);
-  // line the bar up with the header's content box
+  // line the bar up with the header's content box, and publish its height so sticky headers/tabs clear it
   const fit = () => {
     const h = document.querySelector('.top .wrap') || document.querySelector('header.top') || document.querySelector('.top');
-    if (!h) { b.style.margin = '10px 16px 0'; return; }
-    const r = h.getBoundingClientRect(), cs = getComputedStyle(h), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
-    b.style.marginLeft = (r.left + pl) + 'px'; b.style.width = Math.max(0, r.width - pl - pr) + 'px';
+    if (!h) { b.style.margin = '10px 16px 0'; }
+    else {
+      const r = h.getBoundingClientRect(), cs = getComputedStyle(h), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
+      b.style.marginLeft = (r.left + pl) + 'px'; b.style.width = Math.max(0, r.width - pl - pr) + 'px';
+    }
+    document.documentElement.style.setProperty('--stagebar', (b.offsetHeight + 12) + 'px');
   };
   fit(); addEventListener('resize', fit); setTimeout(fit, 600);
 });
@@ -247,7 +323,7 @@ window.loginCheck = (pb, opts) => {
 // the next person on a shared phone or laptop can't read the last player's data, signed out or signed in as someone
 // else. Wiped: the offline copies of sheets (sheet-cache-, sheet-at-), the list, the last sheet, trackers and notes
 // kept here (…-play-…, …-notes-…, also those of shared and try-out sheets), unsent and failed notes, the DM's saved
-// foes, and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>), the campaign names, board views,
+// foes and switches, the account's settings (dt-prefs, #699), and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>), the campaign names, board views,
 // the sync card's reminders and the "later" notes, and this tab's sessionStorage (#396). Kept: the device's settings
 // (looks, light or dark, dice sets, custom sounds: Menno 27 Nov, "settings all stay") and the app files. Nothing on
 // the server changes.
@@ -268,14 +344,17 @@ window.loginCheck = (pb, opts) => {
 //   A tab still open when the account changes in another tab (signed out, or someone else signed in) goes to the home
 //   page, so it stops showing and saving the last player's sheet.
 (function () {
-  const MARK = 'dt-account';
+  const MARK = 'dt-account', PREFS = 'dt-prefs';
   const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
   const getJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
   // #396: also the campaign names, each board's view, which sheet opened a board, the sync card's reminders, the "verify
-  // later" and "private seat later" notes and the home page's last tab, all of them about this account
-  const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k)
+  // later" and "private seat later" notes and the home page's last tab, and the gift rows kept for a sheet (#801), all of them about this account
+  // #699: the account's settings (dt-prefs, web/acct-prefs.js) and the DM's switches cached here (dm-foes-prefs) too:
+  // they are the account's now, not the device's (D6; the device's looks and dice above stay: since slice B the
+  // account's own values cover them on its sheets, and claimLocal's flag keeps them out of another account's seed)
+  const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-|prefs$)|dt-prefs$)/.test(k)
     || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k)
-    || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back)$/.test(k) || /^(dt-board-view-|dt-sync-)/.test(k);
+    || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back|dt-pref-last)$/.test(k) || /^(dt-board-view-|dt-sync-|dt-gifts-)/.test(k);
   // this tab's sessionStorage (reload markers, a sheet summary kept over a sync, a toast waiting): all of it, except the
   // staff sign-in of Site admin (dt-staff, its own login with its own sign-out, web/admin.js)
   // and the reload mark of a tracker whose unsent changes stay (part-reload-<tracker>, 03-play-state.js PART_KEY), so its
@@ -285,9 +364,10 @@ window.loginCheck = (pb, opts) => {
   // the try-out sheets' D&D Beyond ids (data/trial-*.json): their trackers live on this device only, so "-dirty" never clears
   const TRY = /-play-(900000011|900000004)(-|$)/;
   // Changes not sent yet, in one pass and one rule for both uses (#86): `keys` are what wipeLocal(true) keeps, `count`
-  // is what Sign out says before asking (web/index.js): each note waiting, each tracker marked -dirty, each DM foe to send.
+  // is what Sign out says before asking (web/index.js): each note waiting, each tracker marked -dirty, each DM foe to send,
+  // each account setting to send (`prefs` of them: claimPending leaves those out, D6).
   function unsent() {
-    const out = new Set(); let count = 0;
+    const out = new Set(); let count = 0, prefs = 0;
     keys().forEach(k => {
       if (/^note-queue-/.test(k)) { const q = getJ(k); if (Array.isArray(q) && q.length) { out.add(k); count += q.length; } }
       else if (/-play-.*-dirty$/.test(k) && !TRY.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) {
@@ -297,8 +377,11 @@ window.loginCheck = (pb, opts) => {
       else if (k === 'dm-foes-sync') { const y = getJ(k) || {};
         const n = Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length;
         if (n) { out.add(k); count += n; } }
+      // the account's settings changed here and not yet sent (#699, web/acct-prefs.js): counted apart too, since
+      // another account signing in drops them without asking (D6, claimLocal)
+      else if (k === PREFS) { const n = Object.keys((getJ(k) || {}).pend || {}).length; if (n) { out.add(k); count += n; prefs += n; } }
     });
-    return { keys: out, count };
+    return { keys: out, count, prefs };
   }
   window.unsentChanges = unsent;
   window.wipeLocal = keepUnsent => {
@@ -312,15 +395,81 @@ window.loginCheck = (pb, opts) => {
   const playerPage = () => { const p = location.pathname;
     return p === '/' || p === '/dm' || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p)
       || /^\/board(?:\/|$)/.test(p); };   // a map board shows the DM's controls and the table's board (#316, review J6)
-  // another tab changed the login: an account signed out, or another one in (a token refresh keeps the same id)
+  // Remembered other accounts on this device (#876, A5: up to 2 others = 3 per device, D2; users only, never board_guests).
+  // Kept outside isData so wipeLocal during a switch doesn't clear them; Leave the table, forcedOut, account delete
+  // and /tablet guest sign-in call forget().
+  const ACCOUNTS = 'dt-accounts', SWITCHING = 'dt-switching', ACCOUNTS_MAX = 2;
+  const isUserRec = r => !!(r && typeof r === 'object' && r.id && r.collectionName === 'users');
+  const tokenAlive = tok => {
+    try {
+      const p = String(tok || '').split('.')[1]; if (!p) return false;
+      const b = p.replace(/-/g, '+').replace(/_/g, '/');
+      const j = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4)));
+      return typeof j.exp === 'number' && j.exp * 1000 > Date.now();
+    } catch (_) { return false; }
+  };
+  const readAccounts = () => {
+    const raw = getJ(ACCOUNTS), out = [], seen = new Set();
+    if (!Array.isArray(raw)) return out;
+    for (const x of raw) {
+      if (!x || typeof x.token !== 'string' || !x.token || !isUserRec(x.record) || seen.has(x.record.id)) continue;
+      seen.add(x.record.id); out.push({ token: x.token, record: x.record });
+      if (out.length >= ACCOUNTS_MAX) break;
+    }
+    return out;
+  };
+  const writeAccounts = list => {
+    try {
+      if (!list.length) localStorage.removeItem(ACCOUNTS);
+      else localStorage.setItem(ACCOUNTS, JSON.stringify(list.slice(0, ACCOUNTS_MAX)));
+    } catch (_) {}
+  };
+  window.knownAccounts = {
+    get: excludeId => readAccounts().filter(x => !excludeId || x.record.id !== excludeId),
+    put(token, record) {
+      if (typeof token !== 'string' || !token || !isUserRec(record)) return;
+      writeAccounts([{ token, record }].concat(readAccounts().filter(x => x.record.id !== record.id)).slice(0, ACCOUNTS_MAX));
+    },
+    drop(id) { if (!id) return; writeAccounts(readAccounts().filter(x => x.record.id !== id)); },
+    forget() { try { localStorage.removeItem(ACCOUNTS); } catch (_) {} },
+    alive: tokenAlive,
+    switching() { try { localStorage.setItem(SWITCHING, String(Date.now())); } catch (_) {} },
+  };
+  // One guard for every page (#876): once another tab signals a switch (dt-switching) or changes pocketbase_auth to
+  // another account, this tab stops writing to localStorage and stops sending /api/ requests before navigating to /,
+  // so no page's timer or pagehide handler can write the old account's keys or send a request with the new account's token.
+  let frozen = false;
+  const freezeTab = () => {
+    if (frozen) return;
+    frozen = true;
+    try {
+      const proto = Storage.prototype, origSet = proto.setItem, origRem = proto.removeItem, origClr = proto.clear;
+      proto.setItem = function (k, v) { if (this === localStorage) return; return origSet.call(this, k, v); };
+      proto.removeItem = function (k) { if (this === localStorage) return; return origRem.call(this, k); };
+      proto.clear = function () { if (this === localStorage) return; return origClr.call(this); };
+    } catch (_) {}
+    try {
+      const origFetch = window.fetch;
+      if (typeof origFetch === 'function') window.fetch = function (input, init) {
+        const u = typeof input === 'string' ? input : (input && input.url) || '';
+        if (/^\/api\/|\/api\//.test(u)) return Promise.reject(Object.assign(new Error('Account switched'), { name: 'AbortError' }));
+        return origFetch.call(this, input, init);
+      };
+    } catch (_) {}
+  };
+  // another tab started a switch or changed the login: an account signed out, or another one in (a token refresh keeps the same id)
   addEventListener('storage', e => {
+    if (e.key === SWITCHING && e.newValue) {
+      if (playerPage()) { freezeTab(); location.replace('/'); }
+      return;
+    }
     if (e.key !== 'pocketbase_auth' && e.key !== null) return;
     const was = e.key === null ? 'cleared' : authId(e.oldValue), now = e.key === null ? null : authId(e.newValue);
     // only pages that show a player's data (home, a sheet, the DM screen, a map board): Help, Privacy & terms and Site admin stay,
     // so a staff member's half-filled form isn't lost when a player tab signs out (#86)
-    if (was && now !== was && playerPage()) location.replace('/');
+    if (was && now !== was && playerPage()) { freezeTab(); location.replace('/'); }
   });
-  window.forcedOut = pb => { try { pb.authStore.clear(); } catch (_) {} window.wipeLocal(true); };
+  window.forcedOut = pb => { try { pb.authStore.clear(); } catch (_) {} window.knownAccounts.forget(); window.wipeLocal(true); };
   // is the data on this device another account's? (the rule described above; the list goes when it can't tell)
   const otherAccount = me => {
     let was = null; try { was = localStorage.getItem(MARK); } catch (_) {}
@@ -328,19 +477,24 @@ window.loginCheck = (pb, opts) => {
     if (was) return true;
     let other = keys().some(k => { if (!/^sheet-cache-/.test(k) || k === 'sheet-cache-lru') return false; const c = getJ(k); return !!c && !!c.owner && c.owner !== me; });
     const l = getJ('sheet-list');
-    if (Array.isArray(l) && l.length && (!l.some(c => c && c.owner === me) || l.some(c => c && c.owner !== me && c.visibility === 'private'))) other = true;
+    // (someone else's sheet that isn't shared, Campaign only or Public, can only be another account's: named by those two
+    // values, so a Hidden one or one without a value counts too, #806)
+    if (Array.isArray(l) && l.length && (!l.some(c => c && c.owner === me) || l.some(c => c && c.owner !== me && c.visibility !== 'party' && c.visibility !== 'public'))) other = true;
     if (!other) try { localStorage.removeItem('sheet-list'); } catch (_) {}
     return other;
   };
   // claimPending(me) → how many unsent changes of another account this device holds (0: none, claimLocal just goes ahead).
   // The home page asks before they go (#405 item 7, Menno 27 Nov: "Ask first").
-  window.claimPending = me => (me && otherAccount(me) ? unsent().count : 0);
+  window.claimPending = me => { if (!me || !otherAccount(me)) return 0; const u = unsent(); return u.count - u.prefs; };
   // claimLocal(me, force) → false while another account's unsent changes wait for that answer: everything else of the
   // other account is wiped, the changes and the mark stay (so a "Sign out" keeps them for their own account), and the
   // caller sends the player to the home page, which asks. force (the player said Delete): wiped whole, then marked.
   window.claimLocal = (me, force) => {
     if (!me) return true;
     if (otherAccount(me)) {
+      // #699: the last account's unsent settings go (D6), and this account's settings aren't seeded from this device's
+      // caches (the "no cache seed for <id>" flag, read and cleared by web/acct-prefs.js)
+      try { localStorage.removeItem(PREFS); localStorage.setItem('dt-prefs-noseed', me); } catch (_) {}
       if (!force && unsent().count) { window.wipeLocal(true); return false; }
       window.wipeLocal(false);
     }
@@ -379,24 +533,99 @@ window.popup = (el, onClose) => {
   return close;
 };
 
-// ── Follow one record live (#525: written five times in sheet-boot.js and dm.js) ──────────────────────────────
+// ── Live updates that come back by themselves (#663, from the #217 stress run) ──────────────────────────────
+// PocketBase's SDK reconnects a dropped live connection by itself (every 2 s at most), but a FIRST connect it can't
+// make (the site's live cap full: server/realtime_guard.go answers "busy") it gives up on for good, rejects the
+// subscribe, and keeps the listener, which goes live with the next connect. Before #663 every page then subscribed
+// again (follow every 1…32 s six times, the board every 3 s forever): each try added a listener (every event handled
+// up to seven times), hammered a full server, and after a minute nothing tried any more.
+// keepLive(pb): once per client, every 2.5 s it looks; when the SDK has given up and listeners wait, it connects again
+// after 5, 10, 20, then every 30 s (each with jitter, so a full site isn't hit by every page in the same second),
+// sooner when the device comes online or the page is shown again. A dropped connection (which the SDK does retry)
+// is retried as before for the first seconds, then every 3, 5 and 8–15 s. It sends 'dt-live' on window: { on: false } once
+// live updates have been missing 15 s while online (the sheet's small "paused" line, web/sheet-boot.js offlineBadge),
+// { on: true } once they're back. A reconnect fires PB_CONNECT, which every live list hears to read again.
+// liveSub(pb, start) → { ready, stop }: start() is the subscribe call; it runs once, never again, and stop() removes
+// that one listener whether or not it ever went live (found in pb.realtime.subscriptions: the SDK adds it before its
+// first await). ready resolves true once live, false when refused (it goes live later through keepLive).
+// onReconnect(pb, fn, ready): the read again after a reconnect, for the live lists that aren't follow() (sheet-boot.js).
 // follow(pb, collection, id, o) → stop(). o.on(e): each realtime event; o.read(alive): reads the record now (its
-// promise resolves false when the read failed), at the start (not when o.have: it came with the page a moment ago),
-// after a first subscribe that needed retries, and after every reconnect, since PocketBase resubscribes by itself but
-// misses what happened meanwhile. Not on the first connect, unless the start read failed: the SDK calls PB_CONNECT
-// listeners then too, which read everything twice on open (a page opened offline still reads then).
-// alive() is false once stopped (an answer that comes back later is dropped). o.fields: only those fields in the
-// events. A first subscribe that fails (a flaky connection) is tried again after 1, 2, 4… s, six times (about a minute).
-window.follow = (pb, coll, id, o) => {
-  let live = true, tries = 0, un = null, first = !pb.realtime.isConnected;   // first: the coming connect is the start
-  const alive = () => live, read = () => (live ? Promise.resolve(o.read(alive)) : Promise.resolve());
-  const sub = () => pb.collection(coll).subscribe(id, e => { if (live) o.on(e); }, o.fields ? { fields: o.fields } : undefined)
-    .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-  const start = o.have ? Promise.resolve() : read();   // the start read (its answer, false when it failed)
-  sub();
-  const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (!first) return read(); first = false; start.then(ok => { if (ok === false) read(); }); }).catch(() => null);
-  return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
+// promise resolves false when the read failed), at the start once the subscription is live (#528: read first and a
+// change landing between that read and the subscription was missed until the next reconnect, e.g. a roll to the DM
+// right after the sheet opened; at most 2 s after the start, so a stalled connection doesn't hold the first paint for the
+// SDK's 15 s, with a second read once the late subscription is live; not when o.have: it came with the page a moment ago),
+// and after every connect but the first (PocketBase resubscribes by itself but misses what happened meanwhile; the SDK
+// calls PB_CONNECT listeners on the first connect too, which would read everything twice on open). A first connect
+// that was refused counts as missed: the connect keepLive makes later reads again.
+// alive() is false once stopped, or once an event came after this read was sent or once a later read's answer is already shown (its answer is older: dropped; #782). o.fields: only those fields in the events.
+// follow-race.js pins follow; e2e-loadedges.js the cap and the reconnect in a browser.
+// <follow>
+window.keepLive = pb => {
+  const rt = pb && pb.realtime;
+  if (!rt || rt.dtKeep || typeof rt.hasSubscriptionListeners !== 'function' || typeof setInterval !== 'function') return;
+  rt.dtKeep = true;
+  // a dropped connection the SDK retries itself: quickly at first, then less often and spread out (it kept every 2 s
+  // forever, which piles onto a server already too busy to hold the connection)
+  rt.predefinedReconnectIntervals = [200, 300, 500, 1000, 1200, 1500, 2000, 3000, 5000, Math.round(8000 + Math.random() * 7000)];
+  const on = typeof addEventListener === 'function';
+  let wait = 5000, next = 0, down = 0, live = true;
+  const say = v => { if (live === v) return; live = v; try { dispatchEvent(new CustomEvent('dt-live', { detail: { on: v } })); } catch (_) {} };
+  const gaveUp = () => !rt.eventSource && !rt.reconnectAttempts && !rt.pendingConnects.length;   // not trying by itself
+  const look = () => {
+    if (rt.isConnected || !rt.hasSubscriptionListeners()) { down = 0; wait = 5000; next = 0; say(true); return; }
+    const now = Date.now(), online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    // time with the page hidden (a locked phone) isn't "missing": the 15 s start when it's shown again, so unlocking
+    // doesn't flash the paused line while the connection comes back (Menno, 9 Dec)
+    if (typeof document !== 'undefined' && document.hidden) { down = 0; return; }
+    if (!down) down = now;
+    if (online && now - down > 15000) say(false);
+    if (!gaveUp() || !online || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!next) { next = now + wait * (0.75 + Math.random() / 2); return; }
+    if (now < next) return;
+    next = 0; wait = Math.min(wait * 2, 30000);
+    rt.connect().catch(() => {});   // refused again: the SDK gives up again and the next look waits longer
+  };
+  const soon = () => { next = Date.now() + 500 + Math.random() * 1500; };
+  setInterval(look, 2500);
+  if (on) { addEventListener('online', soon); addEventListener('visibilitychange', () => { down = 0; if (!document.hidden) soon(); }); }
 };
+window.liveSub = (pb, start) => {
+  window.keepLive(pb);
+  const rt = pb.realtime, all = () => Object.entries(rt.subscriptions || {});
+  const had = new Set(all().flatMap(([, l]) => l));
+  let p; try { p = Promise.resolve(start()); } catch (e) { p = Promise.reject(e); }
+  let key = null, fn = null, un = null, stopped = false;
+  for (const [k, l] of all()) for (const f of l) if (!had.has(f)) { key = k; fn = f; }
+  const ready = p.then(u => { un = u; if (stopped) u().catch(() => {}); return true; }, () => false);
+  const stop = () => { if (stopped) return; stopped = true;
+    if (un) un().catch(() => {}); else if (fn && rt.unsubscribeByTopicAndListener) rt.unsubscribeByTopicAndListener(key, fn).catch(() => {}); };
+  return { ready, stop };
+};
+// onReconnect(pb, fn, ready) → stop(): fn() on every connect but the first (the start, already read), and on the
+// first too when ready (a liveSub's) said the subscription was refused then.
+window.onReconnect = (pb, fn, ready) => {
+  let first = !pb.realtime.isConnected && !pb.realtime.reconnectAttempts, missed = false;
+  if (ready) ready.then(ok => { if (!ok) missed = true; });
+  return window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { const again = !first || missed; first = false; missed = false; if (again) fn(); })).stop;
+};
+window.follow = (pb, coll, id, o) => {
+  // first: the coming connect is the start (not a connect the SDK is still retrying for a dropped connection)
+  let live = true, early = false, missed = false, ev = 0, rd = 0, shown = 0, first = !pb.realtime.isConnected && !pb.realtime.reconnectAttempts;
+  // a read's answer is dropped when an event came after the read was sent (review of #663: the read came back a few ms
+  // after the event of a roll made right after a reconnect and put the older list back); the event carries it all.
+  // It is dropped too when a later read's answer is already shown (#782: on a slow line two reads can cross); callers
+  // call alive() once, just before using an answer (dm.js's board overview doesn't: its reads can still cross)
+  const read = () => { const at = ev, n = ++rd;
+    return live ? Promise.resolve(o.read(() => { if (!live || ev !== at || n < shown) return false; shown = n; return true; })) : Promise.resolve(); };
+  const s = window.liveSub(pb, () => pb.collection(coll).subscribe(id, e => { if (live) { ev++; o.on(e); } }, o.fields ? { fields: o.fields } : undefined));
+  const subbed = s.ready.then(ok => { if (!ok) missed = true; else if (live && early) read(); });
+  const start = o.have ? Promise.resolve() : Promise.race([subbed, new Promise(r => setTimeout(() => { early = true; r(); }, 2000))]).then(read);   // the start read (its answer, false when it failed)
+  const conn = window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => {
+    if (!first || missed) { first = false; missed = false; return read(); }
+    first = false; start.then(ok => { if (ok === false) read(); }); }));
+  return () => { live = false; s.stop(); conn.stop(); };
+};
+// </follow>
 
 // ── Add to home screen (an icon for the site, no app store) ──────────────────────────────────────────────────────
 // Chrome, Edge and Samsung Internet offer their own install box once the site qualifies (web/manifest.webmanifest,

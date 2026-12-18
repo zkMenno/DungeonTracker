@@ -30,7 +30,6 @@
      abilityUse()  → {str…cha: one-line "what it does for you"} in ability bubbles
      profInfo()    → glossary entries for proficiencies (armour, weapons, tools, languages)
      glossary()    → glossary entries G (format at fmtTip in #main)
-     sync          {pullTask, pushTask} scheduled-task ids behind ☰ → Sync pull / push (claude.ai sheets only)
    NEW CHARACTER: copy this script, change the id/theme/tabs, add the hooks you want (PACK may also be built by a
    function, const PACK = (() => { … return { id, theme, tabs, combos, … }; })(), so hooks can share helpers),
    and put that character's compact D&D Beyond JSON in #<id>-data (Sync fills it in after the first load).

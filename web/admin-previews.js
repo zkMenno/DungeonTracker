@@ -14,7 +14,7 @@
   const S = {};   // api, token, esc, root, pages, cur (page key), crop {img, x, y, w}, noImage
   const $ = q => S.root.querySelector(q);
   const NAMES = { default: '{{admin.previews.pDefault}}', home: '{{admin.previews.pHome}}', help: '{{admin.previews.pHelp}}', dm: '{{admin.previews.pDm}}',
-    legal: '{{admin.previews.pLegal}}', try: '{{admin.previews.pTry}}', map: '{{admin.previews.pMap}}', sheet: '{{admin.previews.pSheet}}' };
+    legal: '{{admin.previews.pLegal}}', support: '{{admin.previews.pSupport}}', try: '{{admin.previews.pTry}}', map: '{{admin.previews.pMap}}', sheet: '{{admin.previews.pSheet}}' };
 
   const html = () => '<section class="card admprev"><h2 class="sech"><span class="emo" aria-hidden="true">🔗</span>{{admin.previews.title}}</h2>'
     + '<p class="small muted">{{admin.previews.intro}}</p>'

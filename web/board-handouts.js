@@ -14,6 +14,8 @@
 // GET /api/art/<pack>/<monster>, which needs the sign-in header, so it's fetched and shown as a data: address (the CSP
 // allows no blob: pictures), kept while the page is open. Phones get the
 // 1,024 px copy, bigger screens the 2,048 px one. Texts: src/text/board.json "handouts".
+// 🚩 Report (#934, Menno 17 Dec): an uploaded picture in the viewer has Report for everyone but the DM who put it up and
+// the tablet or spectator link; it closes the viewer and opens the feedback dialog as a report (web/feedback.js).
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -90,7 +92,7 @@
       + (st.libOpen ? libHtml() : '')
       + (I ? '<p class="small muted bhoquota">{{plain:board.handouts.storage used=' + MB(I.used) + ' quota=' + MB(I.quota) + ' n=' + I.n + ' max=' + I.max + '}}</p>' : '')
       + '</div>';
-    p.innerHTML = '<div class="bphead"><h2 class="bhoh2"><span class="emo" aria-hidden="true">📜</span>{{board.handouts.title}}</h2><button type="button" class="btn small" data-ho="close">{{board.handouts.close}}</button></div>'
+    p.innerHTML = '<div class="bphead"><h2 class="bhoh2"><span class="emo" aria-hidden="true">📜</span>{{board.handouts.title}}</h2><button type="button" class="iconbtn" data-ho="close" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + list + add + '<p class="small dmmsg' + (st.msg && !st.busy ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>';
     const n = fid && document.getElementById(fid); if (n && n !== f) { n.focus({ preventScroll: true }); if (sel && sel[0] !== null) try { n.setSelectionRange(sel[0], sel[1]); } catch (_) {} }
   }
@@ -130,8 +132,10 @@
     st.view = id;
     const title = h.title ? '<h2 id="bhovt" class="bhovt">' + esc(h.title) + '</h2>' : '<h2 id="bhovt" class="bhovt sr">{{board.handouts.viewer}}</h2>';
     v.innerHTML = '<div class="bhobox">' + title
-      + (h.kind === 'note' ? '<p class="bhotext">' + esc(h.note) + '</p>' : '<div class="bhopic"><img alt="' + esc(h.title || '{{plain:board.handouts.picture}}') + '" id="bhoimg"></div>')
-      + '<div class="bhovbtns"><button type="button" class="btn primary" data-ho="shut">{{board.handouts.close}}</button></div></div>';
+      + (h.kind === 'note' ? '<p class="bhotext">' + esc(h.note) + '</p>' : '<div class="bhopic"><img alt="' + esc(h.title || '{{plain:board.handouts.picture}}') + '" id="bhoimg"></div>'
+        + (h.note ? '<p class="bholine">' + esc(h.note) + '</p>' : ''))   // a picture's line (#695: an NPC's public line)
+      + '<div class="bhovbtns">' + (h.kind === 'image' && !o.isDm() && !o.tablet && window.openFeedback ? '<button type="button" class="btn" data-ho="report" data-id="' + esc(h.id) + '"><span aria-hidden="true">🚩</span> {{board.handouts.report}}</button>' : '')
+      + '<button type="button" class="btn primary" data-ho="shut">{{board.handouts.close}}</button></div></div>';
     v.hidden = false; v.setAttribute('aria-labelledby', 'bhovt');
     v.querySelector('[data-ho="shut"]').focus({ preventScroll: true });
     if (h.kind !== 'note') {
@@ -201,6 +205,7 @@
     else if (what === 'close') togglePanel(false);
     else if (what === 'open') openView(id);
     else if (what === 'shut') closeView();
+    else if (what === 'report') { const h = st.items.find(x => x.id === id); closeView(); if (h) window.openFeedback('report', { ref: 'handout:' + h.id, label: h.title || '{{plain:board.handouts.picture}}' }); }
     else if (what === 'show') act({ op: 'show', id }, () => o.toast('{{plain:board.handouts.shown}}'));
     else if (what === 'ask') { st.ask = id; paintPanel(); const s = $('#bhopanel [data-ho="remove"]'); if (s) s.focus(); }
     else if (what === 'remove') { st.ask = ''; act({ op: 'remove', id }, () => o.toast('{{plain:board.handouts.removed}}')); }
@@ -233,9 +238,12 @@
     document.addEventListener('click', onClick);
     document.addEventListener('input', e => { if (e.target.id === 'bhotitle') st.title = e.target.value; else if (e.target.id === 'bhonote') st.note = e.target.value; });
     document.addEventListener('keydown', onKey, true);
-    o.pb.realtime.subscribe('dt/handouts/' + o.tid, soon).catch(() => {});
-    o.pb.realtime.subscribe('PB_CONNECT', soon).catch(() => {});
     load();
+    // read again on every connect but the first (the load above is the start): the raw PB_CONNECT also fired on the first
+    // connect when the board mounted before it, so a slow open read the list twice (#828, as #777 on the sheet); refused
+    // at the live cap, the subscription goes live later (#663)
+    const sub = window.liveSub(o.pb, () => o.pb.realtime.subscribe('dt/handouts/' + o.tid, soon));
+    window.onReconnect(o.pb, soon, sub.ready);
   }
-  window.BoardHandouts = Object.freeze({ mount });
+  window.BoardHandouts = Object.freeze({ mount, open: id => { if (o) openView(id); } });   // open: a handout card on the map (#697, web/board-cards.js)
 })();

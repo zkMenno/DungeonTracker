@@ -8,9 +8,12 @@
 //       board's own 404). op:
 //       note {title?, note}: a short note (up to 1,000 characters), shown straight away
 //       art {pack, monster, title?}: an approved picture of a live art-library pack (by reference: no storage used)
+//       npc {npc}: the DM's own NPC (#695): its name and shown line, as art for an art-library picture, else a note;
+//         never its notes; another DM's or a deleted one: 404. One with an uploaded picture: Go's handout-npc instead
 //       show {id}: open it again on every screen   remove {id}: gone for everyone (its files too)
 //       info: how many, and the DM's storage (bytes used of the quota)
-//     Picture uploads are Go (server/board_handouts.go, POST /api/board/handout-pic/{table}); the same cap and quota.
+//     Picture uploads are Go (server/board_handouts.go, POST /api/board/handout-pic/{table}, and an NPC's picture,
+//     POST /api/board/handout-npc); the same cap and quota.
 // The DM journal: the DM's own notes for a table, next to the party log on the DM screen (web/dm.js). Never sent to
 // anyone else: dm_journal has no records-API rule at all, and these routes read only the signed-in DM's own entries
 // of a table they are the DM of right now.

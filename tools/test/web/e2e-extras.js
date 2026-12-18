@@ -17,9 +17,9 @@
 // Screenshots: phone 390 × 844 and laptop 1280 × 800, light and dark, of the banner and the prompts.
 // Run: node tools/test/web/e2e-extras.js [server URL], or through bash tools/verify.sh e2e-extras.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, view, touch) => {
@@ -117,7 +117,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── 2. Concentration check ──
   await a.goto(a.sheetUrl); await a.waitForSelector('#vitals');
   // (dice roll by themselves here: the phone would otherwise wait for a throw)
-  await a.evaluate(() => { ui.rolling = 'auto'; saveUi(); S.conc = 'Bless'; S.cc = []; save(); paintVitals(); });
+  await a.evaluate(() => { FEATURES.throwDice = false; S.conc = 'Bless'; S.cc = []; save(); paintVitals(); });
   await a.waitForFunction(() => !document.querySelector('#ccask'));
   const playOf = async () => (await call(a, '/api/collections/play/records?filter=' + encodeURIComponent('character="' + a.cid + '"'))).j.items[0].state;
   // the DM takes 7 from Pip on the board (the play record must hold Bless first)
@@ -178,6 +178,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   cc = await a.evaluate(() => (document.querySelector('#ccnote') || {}).textContent || '');
   ok('Pip\'s board says the check waits on the sheet', /DC 11/.test(cc) && /Sheet/.test(cc), cc);
   await a.goto(a.sheetUrl); await a.waitForSelector('#vitals');
+  await a.evaluate(() => { FEATURES.throwDice = false; });   // (a reload turns the throw back on: the dice roll by themselves here)
   await a.waitForSelector('#ccask', { timeout: 8000 }).catch(() => {});
   ok('back on the sheet, it asks', !!(await a.$('#ccask')));
   await a.evaluate(() => ccSkip());

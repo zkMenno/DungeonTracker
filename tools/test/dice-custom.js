@@ -174,7 +174,7 @@ withBrowser(async browser => {
   await s.keyboard.press('Escape'); await s.waitForTimeout(300);
   check('throw it yourself: Roll for me throws them', await s.evaluate(() => !!document.querySelector('.throwfx.thrown')));
   await s.waitForFunction(() => !document.querySelector('.throwfx'), null, { timeout: 15000 }).catch(() => {});
-  await s.evaluate(() => { closeRoll(); FEATURES.throwDice = false; ui.rolling = 'auto'; saveUi(); }); await s.waitForTimeout(400);
+  await s.evaluate(() => { closeRoll(); FEATURES.throwDice = false; saveUi(); }); await s.waitForTimeout(400);
   // every finish draws, with the right kind of material
   const fins = await s.evaluate(() => CD_FINISHES.map(f => { const S = cdSets([{ id: 'test01', name: 'x', cd: { col: ['#c08040', '#402010', '#ffffff'], finish: f, font: 'clean', size: 1 } }])['my-test01'];
     const { die, mat } = d3Die({ s: 20, v: 20 }, S), r = { f, type: mat.type, metal: mat.metalness, tr: mat.transmission || 0, cc: mat.clearcoat || 0, sheen: !!mat.sheen, map: !!mat.map, env: !!mat.envMap };

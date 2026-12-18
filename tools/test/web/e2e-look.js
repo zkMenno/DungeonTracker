@@ -1,15 +1,16 @@
 // Looks per character, and the signed-in pages' frame:
 //   • first visit "Pick a theme" window (lookAskMaybe, src/engine/18-menu.js): shows once per character
 //     on a player's own sheet, "Not now" closes it for good, light/dark applies at once
-//   • ☰ → Theme and ☰ → Dice Sets are saved for the open character only (web/sw-register.js Skin, dt-look-<id>):
-//     character B keeps its own look, light/dark and dice when A changes, and A gets its own back
+//   • ☰ → Theme and ☰ → Dice Sets on your own signed-in sheet are saved on the account (#699 slice B, Menno 8 Dec: one
+//     look for all your characters; dt-look-<id> is still written as this device's copy): B wears A's look, a change
+//     on B is A's too. Try-out sheets keep a look of their own (try-<key>, device only)
 //   • the account pages wear the front page's look (no data-skin, html.pub), dark unless this device chose light; the
 //     Characters tab's sections in order; no theme picker on the Account tab; the top bar's ☰ menu (who is signed
 //     in, light/dark, feedback, Escape, Sign out)
 // Browser tests normally skip the "Pick a theme" window (navigator.webdriver); this one turns it on with
 // window.LOOK_ASK_TEST. Run: node tools/test/web/e2e-look.js [server URL], or via bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 // The invented characters' D&D Beyond portraits are made-up addresses on dndbeyond.com: on a real network they 404,
 // on a closed one they fail, and the crest drops the broken picture whenever that answer arrives (bindCrest), which
 // reflows the header mid-test. They get a real picture here (the app icon), served at once, so the header is the
@@ -57,11 +58,12 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
 
   // ── ☰ → Theme and ☰ → Dice Sets on A ──
   await p.click('#menubtn'); await still('[data-act=menuview][data-v=skin]'); await p.click('[data-act=menuview][data-v=skin]');
-  ok('☰ → Theme says it is saved for this character', /Saved for .+ on this device/.test(await p.textContent('#menubox .skinpick')));
+  ok('☰ → Theme says it is saved on the account (#699 slice B)', /Saved on your account/.test(await p.textContent('#menubox .skinpick')));
   await Promise.all([p.waitForNavigation(), p.click('[data-act=skinpick][data-k=gothic]')]); await p.waitForSelector('#vitals');
   ok('picking a look applies it to A', await p.evaluate(() => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark'));
   const diceA = await p.evaluate(() => { const k = Object.keys(DICE_SETS).find(x => x !== ui.dice); pickDiceSet(k); return k; });
   ok('a dice set picked on A is kept for A', await p.evaluate(k => JSON.parse(localStorage.getItem('dt-look-900000002')).dice.gothic === k, diceA));
+  await sent();   // (#630: the pick is a setting that follows the player, saved with A's tracker)
 
   // ── the account pages: front-page look, Characters tab sections, no Account theme card ──
   await p.goto(B + '/'); await p.waitForSelector('#mine .ch');
@@ -71,13 +73,17 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   ok('…dark by default (no device choice), not A\'s', await p.evaluate(() => document.documentElement.dataset.theme === 'dark' && !localStorage.getItem('dt-mode')));
   await p.click('[data-hometab=chars]');
   const heads = await p.$$eval('.htab[data-tab=chars] > section > h2', hs => hs.map(h => h.textContent.trim()));
-  // characters first (Menno, 8 Nov: returning players reach their sheet first), then Add a character, Who can see last
-  ok('Characters tab: My characters, then Add a character, then Who can see your tracker? (in that order)', heads[0] === 'My characters' && heads.indexOf('Add a character') === 1 && heads.indexOf('Who can see your tracker?') > 1, heads);
+  // characters first (Menno, 8 Nov: returning players reach their sheet first), then Add a character; the old "Who can
+  // see your tracker?" section went in #548 (Menno, 1 Dec: what each choice means sits on the choice itself)
+  ok('Characters tab: My characters, then Add a character, and no Who can see section (#548)', heads[0] === 'My characters' && heads.indexOf('Add a character') === 1 && !heads.includes('Who can see your tracker?'), heads);
   ok('…the add box is in the second section, with the public-on-D&D-Beyond note', await p.evaluate(() => { const s = document.querySelectorAll('.htab[data-tab=chars] > section')[1]; return !!s.querySelector('#add') && /Character Privacy → Public/.test(s.textContent); }));
-  ok('…who can see: one row per choice, then the verify hint', await p.evaluate(() => [...document.querySelectorAll('.visopts li b')].map(x => x.textContent).join('|') === 'Only me|My party and DM can see|Anyone signed in' && /Verify a character first/.test(document.querySelector('.vishint').textContent)));
+  ok('…each row\'s sharing menu: Private, Hidden (#806), Campaign only and Public, each with what it means', await p.evaluate(() => { const m = document.querySelector('#mine .vismenu'); if (!m) return false;
+    const rows = [...m.querySelectorAll('.visrow')]; return rows.map(r => r.querySelector('.visname').textContent).join('|') === 'Private|Hidden|Campaign only|Public' && rows.every(r => r.querySelector('button').dataset.tip && r.querySelector('.vistip').textContent === r.querySelector('button').dataset.tip); }));
   ok('every section heading on every tab has an icon', await p.evaluate(() => [...document.querySelectorAll('.htab section > h2, .htab form.card > h2')].every(h => h.querySelector('.emo svg.ic'))));
   await p.click('[data-hometab=account]');
   ok('the Account tab has no theme picker any more', !(await p.$('.htab[data-tab=account] .skinopt')));
+  await p.click('#modecard [data-tmode=light]');
+  ok('Settings → light or dark sets the device choice (#874: it moved out of the ☰ menu)', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && localStorage.getItem('dt-mode') === 'light'));
 
   // ── the top bar's ☰ menu ──
   ok('the top bar has a ☰ button, closed', await p.getAttribute('#tmbtn', 'aria-expanded') === 'false' && await p.isHidden('#tmbox'));
@@ -86,24 +92,27 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   ok('…focus moves into it', await p.evaluate(() => document.getElementById('tmbox').contains(document.activeElement)));
   await p.keyboard.press('Escape');
   ok('Escape closes it and gives focus back to the button', await p.isHidden('#tmbox') && await p.evaluate(() => document.activeElement.id === 'tmbtn'));
-  await p.click('#tmbtn'); await still('#tmbox [data-tmode=light]'); await p.click('#tmbox [data-tmode=light]');
-  ok('light/dark in the menu sets the device choice', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && localStorage.getItem('dt-mode') === 'light'));
+  await p.click('#tmbtn'); await still('#tmbox [data-feedback]');
+  ok('the menu has no light or dark switch any more, and a Settings row (#874)', await p.evaluate(() => !document.querySelector('#tmbox [data-tmode]') && /Settings/.test(document.querySelector('#tmacct').textContent)));
   await p.click('#tmbox [data-feedback]'); await p.waitForSelector('#fbpop.show');
   ok('Report a bug opens the feedback box and closes the menu', await p.isHidden('#tmbox'));
   await p.keyboard.press('Escape'); await p.waitForSelector('#fbpop', { state: 'detached' });
   ok('no owner\'s name in the menu or the feedback box', !/Menno/.test(await p.textContent('#who')));
 
-  // ── character B keeps its own look ──
+  // ── character B wears the account's look (#699 slice B) ──
   await p.click('[data-hometab=chars]');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000003'); await p.click('#add button');
   await p.waitForURL(/\/900000003$/); await p.waitForSelector('#vitals', { timeout: 30000 });
-  await p.waitForSelector('.lookask', { timeout: 5000 }).catch(() => {});
-  ok('a second character gets its own "Pick a theme"', !!(await p.$('.lookask')));
-  if (await p.$('.lookask')) await p.click('.lookask .mbtns [data-i=close]');
-  ok('B keeps its own look: pirate, the device\'s light mode, not A\'s gothic dark', await p.evaluate(() => !document.documentElement.dataset.skin && document.documentElement.dataset.theme === 'light'));
-  ok('B rolls its own dice, not A\'s pick', await p.evaluate(k => ui.dice !== k, diceA));
+  // (#630, Menno 3 Dec: a new character starts from the settings of the character last played, look included; once
+  // changed there, the change is that character's own. Until then B got its own "Pick a theme" and the device's look.)
+  await p.waitForFunction(() => typeof PREF_READY !== 'undefined' && PREF_READY);
+  ok('a second character starts from the last played one\'s look: A\'s gothic dark, from the first paint, no "Pick a theme" again',
+    !(await p.$('.lookask')) && await p.evaluate(() => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark' && DICE_LOOK === 'gothic'));
+  ok('…and A\'s dice set', await p.evaluate(k => ui.dice === k, diceA));
+  await p.evaluate(() => window.Skin.set(window.Skin.skin(), 'light'));
+  ok('light picked on B goes to the account', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && JSON.parse(localStorage.getItem('dt-prefs')).p.theme === 'light'));
   await sent(); await p.goto(B + sheetA); await p.waitForSelector('#vitals');
-  ok('back on A: its gothic dark look and its dice set', await p.evaluate(k => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark' && ui.dice === k, diceA));
+  ok('back on A: the account\'s look (gothic, now light) and the dice set', await p.evaluate(k => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'light' && ui.dice === k, diceA));
 
   // ── Sign out from the ☰ menu ──
   await sent(); await p.goto(B + '/'); await p.waitForSelector('#tmbtn'); await p.click('#tmbtn'); await still('#out'); await p.click('#out');

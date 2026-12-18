@@ -4,9 +4,9 @@
 // roll stops someone else's dice at once. ☰ → "Show the others' dice" off: nothing plays.
 // Run: node tools/test/web/e2e-theirdice.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const t = Date.now(), J = { 'content-type': 'application/json' };
   const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
@@ -26,7 +26,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   for (const p of [a, h]) await fetch(B+'/api/collections/characters/records/'+p.cid, { method: 'PATCH', headers: Object.assign({ Authorization: su }, J), body: JSON.stringify({ verified: true }) });
   for (const p of [a, h]) { await p.reload(); await p.waitForSelector('#vitals'); await p.waitForFunction(() => window.SR && SR.table && SR.unsub, null, { timeout: 15000 }).catch(() => {}); }
   // both roll automatically (not "Throw it yourself"), so a roll plays without waiting for a flick
-  for (const p of [a, h]) await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); });
+  for (const p of [a, h]) await p.evaluate(() => { FEATURES.throwDice = false; saveUi(); });
   await a.evaluate(() => { pickDiceSet('my-abc123'); }); await a.waitForTimeout(300);
   ok('Pip rolls with a set of their own', await a.evaluate(() => ui.dice === 'my-abc123'));
   await h.waitForTimeout(800);   // the live feed is connected

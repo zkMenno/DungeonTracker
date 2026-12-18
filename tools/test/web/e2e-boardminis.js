@@ -16,9 +16,9 @@
 // Screenshots: boardminis-*.png in $OUT (the measuring window, each turn, the tablet's settings panel).
 // Run: node tools/test/web/e2e-boardminis.js [server URL], or through bash tools/verify.sh e2e-boardminis.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   try {
     const t = Date.now();
@@ -29,9 +29,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       return p;
     };
     const a = await make('bm1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip, phone
-    await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a);
-    await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
-    a.cid = await a.evaluate(() => window.SHEET.character.id);
+    await watch.addChar(a, 'https://www.dndbeyond.com/characters/900000002');
     const d = await make('bmd' + t + '@example.test', { width: 1280, height: 800 });
     await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
     await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Minis night'); await d.click('#dmmakego');
@@ -105,8 +103,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       const to = await d.evaluate(([tx, ty]) => { const p = BOARD.geom.sqToWorld(tx + 0.5, ty + 0.5); return BOARD.geom.toScreen(p.x, p.y); }, [tx, ty]);
       await d.mouse.move(drawn.got.x, drawn.got.y); await d.mouse.down(); await d.mouse.move((drawn.got.x + to.x) / 2, (drawn.got.y + to.y) / 2, { steps: 4 }); await d.mouse.move(to.x, to.y, { steps: 4 }); await d.mouse.up();
       const at = await watch.until(d, ([id, tx, ty]) => { const k = BOARD.state().tokens.find(x => x.id === id); return k && k.x === tx && k.y === ty; }, [a.cid, tx, ty], 5000);
-      const srv = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === a.cid);
-      ok('turn ' + (r * 90) + '°: dragging Pip to square ' + tx + ',' + ty + ' on screen moves it there', at && srv.x === tx && srv.y === ty, srv);
+      // #544: the board shows the move at once and saves it after; read the server until it has the save, not once
+      // (a single read under load still held the previous turn's square)
+      let srv = null;
+      for (const end = Date.now() + 10000; ;) {
+        srv = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === a.cid);
+        if (!at || (srv.x === tx && srv.y === ty) || Date.now() >= end) break;
+        await d.waitForTimeout(200);   // the next read, not a fixed wait: it stops as soon as the server has it
+      }
+      ok('turn ' + (r * 90) + '°: dragging Pip to square ' + tx + ',' + ty + ' on screen moves it there', at && srv.x === tx && srv.y === ty, { at, srv });
       await d.screenshot({ path: watch.shot('boardminis-turn' + (r * 90) + '-1280.png') });
     }
 

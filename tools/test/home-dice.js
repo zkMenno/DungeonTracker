@@ -7,8 +7,8 @@
 // still shows the numbers). Scrolling to the tray: three dice lie waiting inside it (nothing is thrown, nothing covers
 // the page, scrolling goes on); dragging, clicking or pressing Enter on them throws them, "Roll for me" too; picked up,
 // the 3D dice appear right where the pictures lay, showing the same faces (phone, 1000 and 1200 px). The card:
-// gold Roll again with a hover state, × turns on hover, bigger type on phones. Also on the page: the party tooltips'
-// parchment and the try-out characters opening in a new tab. Screenshots of the tray, the waiting dice and the card
+// gold Roll again with a hover state, × turns on hover, bigger type on phones. Also on the page: the party's parchment
+// plates (#841) and the try-out characters opening in a new tab. Screenshots of the tray, the waiting dice and the card
 // at 390 and 1200 px, light and dark.
 // Needs no PocketBase: it serves dist/web itself (the page's own account calls just fail, which the front page allows).
 // Run: node tools/test/home-dice.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
@@ -41,9 +41,11 @@ async function openHome(browser, base, width, scheme, o = {}){
   await p.addInitScript(noGL => {
     if (noGL) { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(t, a){ return /webgl/.test(t) ? null : get.call(this, t, a); }; }
   }, !!o.noGL);
-  await p.goto(base + '/'); await p.waitForSelector('#tray:not([hidden]) .sw');
+  await p.goto(base + '/', { waitUntil: 'load' });
   p.ctx = ctx; p.close2 = () => ctx.close();
   if (o.stay) return p;
+  // the tray and its script (home-dice.js) load once the dice section comes near (#533), so go there first
+  await p.evaluate(() => document.querySelector('#tray').closest('section').scrollIntoView({ block: 'center' })); await p.waitForSelector('#tray:not([hidden]) .sw');
   await p.evaluate(() => document.querySelector('#tray').scrollIntoView({ block: 'center' }));
   if (!o.noGL) { await p.waitForFunction(() => !!window.THREE && document.querySelectorAll('.sw.d3').length === 8, null, { timeout: 15000 }).catch(() => {});
     if (o.reducedMotion !== 'reduce') await matReady(p); }
@@ -138,9 +140,15 @@ withBrowser(async browser => {
     // ── Scrolling down to the tray: dice wait in it, nothing is thrown, nothing covers the page ──────────────
     for (const [w, scheme] of [[390, 'light'], [1280, 'dark']]) {
       const v = await openHome(browser, base, w, scheme, { stay: true });
-      await v.evaluate(() => { const D = window.HomeDice; for (const k of ['throw', 'roll']) { const f = D[k]; D[k] = (dice, done) => { window.__how = k; return f(dice, done); }; } });
+      // home-dice.js isn't part of the first view (#533): on a phone at the top of the page it hasn't loaded yet
+      if (w === 390) { await v.waitForTimeout(800);
+        check(w + ': at the top, the dice tray\'s script (home-dice.js) hasn\'t loaded yet', await v.evaluate(() => !window.HomeDice && document.querySelector('#tray').hidden
+          && !performance.getEntriesByType('resource').some(r => /home-dice\.js/.test(r.name)))); }
+      // count how the dice get thrown, from the moment window.HomeDice exists (now, or when the tray comes near)
+      await v.evaluate(() => { const hook = D => { for (const k of ['throw', 'roll']) { const f = D[k]; D[k] = (dice, done) => { window.__how = k; return f(dice, done); }; } };
+        if (window.HomeDice) return hook(window.HomeDice); let d; Object.defineProperty(window, 'HomeDice', { configurable: true, get: () => d, set: v => { d = v; hook(v); } }); });
       for (let i = 0; i < 60; i++) { await v.mouse.move(w / 2, 300); await v.mouse.wheel(0, 140); await v.waitForTimeout(50);
-        if (await v.evaluate(() => document.querySelector('#tray').getBoundingClientRect().top < innerHeight * .25)) break; }
+        if (await v.evaluate(() => document.querySelector('#tray').closest('section').getBoundingClientRect().top < innerHeight * .25)) break; }   // (the section: the tray itself has no box until it loads)
       const ready = await matReady(v); await v.waitForTimeout(2500);
       check(w + ': scrolled to the tray, three dice wait in it (tumbled in)', ready && await v.evaluate(() => document.querySelector('#mat').classList.contains('in')));
       check(w + ': nothing is thrown by itself, nothing covers the page', await v.evaluate(() => !window.__how && !document.querySelector('.fx') && !document.querySelector('.diceresult')));
@@ -292,7 +300,7 @@ withBrowser(async browser => {
       check(w + ': no page errors', !q.errs.length, q.errs); await q.close2();
     }
 
-    // ── The rest of the front page: try-out characters in a new tab, the party tooltips on parchment ────────
+    // ── The rest of the front page: try-out characters in a new tab, the party's parchment plates ────────────
     for (const scheme of ['light', 'dark']) {
       const h = await openHome(browser, base, 1200, scheme, { stay: true });
       const links = await h.evaluate(() => [...document.querySelectorAll('#landing a[href^="/try?"]')].map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
@@ -300,18 +308,55 @@ withBrowser(async browser => {
       if (scheme === 'light') {
         // the drawer slides open: click Torgan's card once it stands still (a click on the moving card timed out on a
         // busy machine, #174), with room to spare
-        await h.click('.trybtn'); await h.waitForSelector('#try[open]'); await settled(h, '.trycard[href*="brute"]', 8000);
+        await h.evaluate(() => document.querySelector('.tryrow-usp').scrollIntoView({ block: 'center' })); await h.waitForTimeout(300);
+        await h.click('.trybtn'); await h.waitForSelector('#try[open]');
+        // opened from the middle of the page, the dialog shows on the screen, not at the top of the page (11 Dec: a
+        // front-page rule made it position:relative, so it opened 2000 px up)
+        const dr = await h.evaluate(() => { const r = document.querySelector('#try').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, y: scrollY }; });
+        check('the try-out dialog opens on screen where you are', dr.y > 500 && dr.top >= 0 && dr.bottom <= dr.vh, dr); await settled(h, '.trycard[href*="brute"]', 8000);
         const [tab] = await Promise.all([h.ctx.waitForEvent('page'), h.click('.trycard[href*="brute"]', { timeout: 20000 })]);
         await tab.waitForLoadState('domcontentloaded'); await h.waitForTimeout(200);
         check('Torgan opens in a new tab, the dialog closes behind it', /\/try\?c=brute/.test(tab.url()) && !/\/try\b/.test(h.url()) && await h.evaluate(() => !document.querySelector('#try').open), tab.url());
         await tab.close();
       }
+      // the party (#841, Figma 10 Dec): five heroes, each with a parchment plate always shown under them (no tooltips),
+      // the plates on one row inside the party's box, every picture lazy with its size set
       await h.evaluate(() => document.querySelector('.party').scrollIntoView({ block: 'center' })); await h.waitForTimeout(900);
-      await h.focus('.pc-barbarian'); await h.waitForTimeout(400);
-      const bg = await h.evaluate(() => getComputedStyle(document.querySelector('.pc-barbarian figcaption')).backgroundImage);
-      check(scheme + ': the party tooltip has the parchment texture', (bg.match(/url\(/g) || []).length >= 2, bg.slice(0, 80));
-      await h.locator('.party').screenshot({ path: path.join(OUT, 'home-party-tooltip-' + scheme + '.png') }).catch(() => {});
+      const party = await h.evaluate(() => {
+        const box = document.querySelector('.party').getBoundingClientRect(), pl = [...document.querySelectorAll('.plates li')];
+        const r = pl.map(li => li.getBoundingClientRect()), imgs = [...document.querySelectorAll('.party img')];
+        return { n: pl.length, heroes: imgs.length, shown: pl.every(li => getComputedStyle(li).opacity === '1' && li.offsetHeight > 0),
+          oneRow: pl.every(li => li.offsetTop === pl[0].offsetTop) /* layout rows: a hovered plate lifts 6 px */, inside: r.every(x => x.left >= box.left - 1 && x.right <= box.right + 1),
+          parchment: /gradient/.test(getComputedStyle(pl[0]).backgroundImage), sized: imgs.every(i => i.getAttribute('width') && i.getAttribute('height') && i.loading === 'lazy') };
+      });
+      check(scheme + ': the party: five heroes, five parchment plates shown on one row inside its box, pictures lazy and sized',
+        party.n === 5 && party.heroes === 5 && party.shown && party.oneRow && party.inside && party.parchment && party.sized, party);
+      await h.locator('.party').screenshot({ path: path.join(OUT, 'home-party-' + scheme + '.png') }).catch(() => {});
+      // a hovered hero lifts, but every name plate stays in front of it (Menno, 11 Dec: the barbarian covered the plates)
+      // (hover and keyboard focus both lift a hero to layer 5; the plates sit on 6)
+      const platesInFront = () => h.evaluate(() => [...document.querySelectorAll('.plates li')].every(li => {
+        const r = li.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && li.contains(e); }));
+      await h.hover('.pc-barbarian');
+      check(scheme + ': hovering a hero keeps all five name plates in front of it', await platesInFront());
+      await h.mouse.move(0, 0); await h.focus('.pc-barbarian');
+      check(scheme + ': a keyboard-focused hero keeps all five name plates in front of it', await platesInFront());
+      await h.evaluate(() => document.activeElement.blur());
       check(scheme + ': front page, no page errors', !h.errs.length, h.errs); await h.close2();
+    }
+
+    // ── The hero archer (Menno, 11 Dec): desktop the drawn one mirrored to aim left, behind the phone; phones the
+    //    relaxed one facing right, in front of the phone, the phone fully on screen ──────────────────────────
+    for (const w of [1280, 390, 320]) {
+      const h = await openHome(browser, base, w, 'dark', { stay: true });
+      await h.waitForFunction(() => { const i = document.querySelector('.hero-pc-l'); return i.complete && i.naturalWidth > 0; });
+      const a = await h.evaluate(() => { const i = document.querySelector('.hero-pc-l'), p = document.querySelector('.hero-art .phone');
+        const pr = p.getBoundingClientRect(), ir = i.getBoundingClientRect(), cs = getComputedStyle(i);
+        return { src: i.currentSrc, mirrored: cs.transform !== 'none', front: +cs.zIndex > +getComputedStyle(p).zIndex, loaded: i.naturalWidth > 0,
+          phoneIn: pr.right <= innerWidth + 1 && pr.left >= 0, h: Math.round(ir.height), vw: innerWidth }; });
+      const ok = w > 520 ? /ranger\.webp/.test(a.src) && a.mirrored && !a.front : /ranger-relaxed\.webp/.test(a.src) && !a.mirrored && a.front && a.phoneIn;
+      check(w + ': the hero archer is the right picture, facing the right way, on the right layer', ok && a.loaded && a.h > 150, a);
+      await h.locator('.hero-art').screenshot({ path: path.join(OUT, 'home-hero-archer-' + w + '.png') }).catch(() => {});
+      await h.close2();
     }
 
     // ── The front page's sections: gold buttons, questions, the big sentence, skip link, landmarks ──────────
@@ -319,14 +364,19 @@ withBrowser(async browser => {
       const h = await openHome(browser, base, 390, 'dark', { stay: true });
       const ctas = await h.evaluate(() => [...document.querySelectorAll('#landing .btn.cta')].map(b => b.textContent.trim()));
       check('every big gold button says the same (hero, How it works, the end, the phone bar)', ctas.length === 4 && new Set(ctas).size === 1 && ctas[0].length > 0, ctas);
-      check('the promise line sits right under the hero button, the proof line above it', await h.evaluate(() => {
-        const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.previousElementSibling;
-        return !!r && r.classList.contains('risk') && r.textContent.trim().length > 0 && !!p && p.classList.contains('proof'); }));
-      // questions: nine closed rows that open on a tap; the same nine in the FAQPage data (no CSP: it's not run)
+      // the read-only promise is said once, in the paste box, not again under the hero button (Menno, 2 Dec)
+      // the "works with any public character" line sits small right under the four perks (Figma 10 Dec, #841; was the
+      // fifth perk, H15-1), not a line under the buttons
+      check('the try link sits right under the hero button, nothing below the buttons, the read-only line only in the paste box', await h.evaluate(() => {
+        const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.nextElementSibling;
+        return !!r && r.classList.contains('herotry') && !document.querySelector('.hero .risk') && !p && document.querySelectorAll('.hero .perks li').length === 4
+          && !!document.querySelector('.hero .perks + .works')
+          && document.querySelector('#quicklink .ql-note .qltxt').children.length === 2; }));
+      // questions: five closed rows that open on a tap (the other four moved to the Help page, 10 Dec); the same five in the FAQPage data (no CSP: it's not run)
       const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
         data: (() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } })() }));
-      check('nine questions (the DM one and “Do I need a D&D Beyond character?” added 8 Nov), all closed at first', faq.rows.length === 9 && faq.rows.every(r => !r.open), faq.rows);
-      check('the FAQPage data has the same nine questions, answers without tags', !!faq.data && faq.data['@type'] === 'FAQPage' && faq.data.mainEntity.length === 9
+      check('five questions (the rest live on the Help page since 10 Dec), all closed at first', faq.rows.length === 5 && faq.rows.every(r => !r.open), faq.rows);
+      check('the FAQPage data has the same five questions, answers without tags', !!faq.data && faq.data['@type'] === 'FAQPage' && faq.data.mainEntity.length === 5
         && faq.data.mainEntity.every((e, i) => e.name === faq.rows[i].q && e.acceptedAnswer.text.length > 20 && !/[<>]/.test(e.acceptedAnswer.text)), faq.data && faq.data.mainEntity[0]);
       await h.evaluate(() => document.querySelector('.faq').scrollIntoView({ block: 'center' })); await h.waitForTimeout(800);
       await h.click('.faqlist details:first-child summary'); await h.waitForTimeout(600);

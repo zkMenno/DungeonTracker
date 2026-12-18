@@ -9,12 +9,12 @@
 //	play/<id>, roll_feeds/<id>, tables/<id>, foe_fights/<id>   one record (web/sheet-boot.js, web/dm.js, web/dm-foes.js)
 //	boards/<id>                                                one record: a table's map board (map mode, #243)
 //	dt/notes/<id>, dt/party/<campaign>, dt/foes/<id>,
-//	dt/handouts/<table id>                                     the app's own pings (server/live_pings.go; handouts #339)
+//	dt/handouts/<table id>, dt/cards/<board id>                the app's own pings (server/live_pings.go; handouts #339, cards #697)
 //	dt/draw/<table id>                                         a board's pings and drawn lines (server/board_live.go, #343)
-//	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord sign-in)
+//	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord/Twitch sign-in)
 //
 // A board screen (a board_guests session: the central screen or a spectator, #292) narrower still: only what a board
-// page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, dt/draw/<table> and dt/handouts/<table>. Never a sheet's
+// page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, dt/draw/<table>, dt/handouts/<table> and dt/cards/<board>. Never a sheet's
 // tracker (play: since #381 a screen reads every seat from the board's party summary and opens no sheet, so #410
 // took play/ off its list), the DM's fight, notes, the party log or a bestiary, whatever those records' rules would say.
 //
@@ -68,17 +68,22 @@ var (
 	rtAnonBusy    = 4    // the same, once the site holds rtAnonAll of them
 )
 
-// rtOpen: the live connections open right now, by address key. rtAcct: the connections each account has signed into
-// (key acctKey; entries go when the connection closes, rtLeave), so a subscribe reads only that account's connections
-// instead of copying every one on the site (#399: 0.3–0.45 ms and 167 KB per subscribe at 3,000 connections before).
-// An entry whose sign-in PocketBase later cleared (a password change, a deleted account) stays until it closes; the
-// counting re-checks each one's sign-in. rtMu guards all three.
+// rtOpen: the live connections open right now, by address key. rtAnon: admitted connections not yet signed in (O(1)
+// site-wide count via len(rtAnon), avoiding an O(rtN) scan in rtAdmit). rtAcct: the connections each account has signed
+// into (key acctKey; entries go when the connection closes, rtLeave), so a subscribe reads only that account's
+// connections instead of copying every one on the site (#399: 0.3–0.45 ms and 167 KB per subscribe at 3,000 connections
+// before). rtTopics: clients indexed by topicBase, so live_pings.go:subscribers looks up only the clients on that topic
+// instead of copying every client on the site. An entry whose sign-in PocketBase later cleared (a password change, a
+// deleted account) stays until it closes; the counting re-checks each one's sign-in. rtMu guards all of these.
 var (
-	rtMu     sync.Mutex
-	rtOpen   = map[string]map[subscriptions.Client]struct{}{}
-	rtN      int
-	rtAcct   = map[string]map[subscriptions.Client]struct{}{}
-	rtAcctOf = map[subscriptions.Client]string{} // the other way round: which rtAcct entry a connection is in
+	rtMu       sync.Mutex
+	rtOpen     = map[string]map[subscriptions.Client]struct{}{}
+	rtN        int
+	rtAnon     = map[subscriptions.Client]struct{}{}
+	rtAcct     = map[string]map[subscriptions.Client]struct{}{}
+	rtAcctOf   = map[subscriptions.Client]string{} // the other way round: which rtAcct entry a connection is in
+	rtTopics   = map[string]map[subscriptions.Client]struct{}{}
+	rtTopicsOf = map[subscriptions.Client][]string{} // the other way round: which rtTopics entries a connection is in
 )
 
 // acctKey: the key of account a in rtAcct.
@@ -91,6 +96,7 @@ func rtSignIn(a *core.Record, c subscriptions.Client) {
 	if c.IsDiscarded() { // closed while its subscribe ran: rtLeave has already been (review, #399)
 		return
 	}
+	delete(rtAnon, c)
 	k := acctKey(a)
 	if was, ok := rtAcctOf[c]; ok && was != k { // signed in again after PocketBase cleared its sign-in
 		rtUnindex(c)
@@ -100,6 +106,52 @@ func rtSignIn(a *core.Record, c subscriptions.Client) {
 		rtAcct[k] = map[subscriptions.Client]struct{}{}
 	}
 	rtAcct[k][c] = struct{}{}
+}
+
+// rtSetTopics indexes c under each topicBase currently subscribed on c (replacing its previous topics).
+// Reading c.Subscriptions() under rtMu ensures overlapping subscribes always converge to PocketBase's actual state.
+func rtSetTopics(c subscriptions.Client) {
+	rtMu.Lock()
+	defer rtMu.Unlock()
+	if c.IsDiscarded() { // closed while its subscribe ran: rtLeave has already been
+		return
+	}
+	rtUnindexTopics(c)
+	subs := c.Subscriptions()
+	if len(subs) == 0 {
+		return
+	}
+	bases := make([]string, 0, len(subs))
+	for t := range subs {
+		b := topicBase(t)
+		set := rtTopics[b]
+		if set == nil {
+			set = map[subscriptions.Client]struct{}{}
+			rtTopics[b] = set
+		}
+		if _, dup := set[c]; !dup {
+			set[c] = struct{}{}
+			bases = append(bases, b)
+		}
+	}
+	rtTopicsOf[c] = bases
+}
+
+// rtTopicClients returns the non-discarded clients currently indexed on topic (by topicBase).
+func rtTopicClients(topic string) []subscriptions.Client {
+	rtMu.Lock()
+	defer rtMu.Unlock()
+	set := rtTopics[topic]
+	if len(set) == 0 {
+		return nil
+	}
+	out := make([]subscriptions.Client, 0, len(set))
+	for c := range set {
+		if !c.IsDiscarded() {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // rtAccountConns: account a's other live connections still signed into it (not c, not closed).
@@ -141,18 +193,8 @@ func rtAdmit(key string, c subscriptions.Client) bool {
 	if anon >= rtAnonPerAddr {
 		return false
 	}
-	if anon >= rtAnonBusy && rtN >= rtAnonAll { // below rtAnonAll open, the anonymous ones can't be rtAnonAll
-		all := 0
-		for _, set := range rtOpen {
-			for o := range set {
-				if !signedIn(o) {
-					all++
-				}
-			}
-		}
-		if all >= rtAnonAll {
-			return false
-		}
+	if anon >= rtAnonBusy && len(rtAnon) >= rtAnonAll {
+		return false
 	}
 	if mine == nil {
 		mine = map[subscriptions.Client]struct{}{}
@@ -160,6 +202,9 @@ func rtAdmit(key string, c subscriptions.Client) bool {
 	}
 	mine[c] = struct{}{}
 	rtN++
+	if !signedIn(c) {
+		rtAnon[c] = struct{}{}
+	}
 	return true
 }
 
@@ -176,7 +221,9 @@ func rtLeave(key string, c subscriptions.Client) {
 			delete(rtOpen, key)
 		}
 	}
+	delete(rtAnon, c)
 	rtUnindex(c)
+	rtUnindexTopics(c)
 }
 
 // rtUnindex takes connection c out of rtAcct. rtMu held.
@@ -190,6 +237,23 @@ func rtUnindex(c subscriptions.Client) {
 		delete(set, c)
 		if len(set) == 0 {
 			delete(rtAcct, k)
+		}
+	}
+}
+
+// rtUnindexTopics takes connection c out of rtTopics. rtMu held.
+func rtUnindexTopics(c subscriptions.Client) {
+	bases, ok := rtTopicsOf[c]
+	if !ok {
+		return
+	}
+	delete(rtTopicsOf, c)
+	for _, b := range bases {
+		if set := rtTopics[b]; set != nil {
+			delete(set, c)
+			if len(set) == 0 {
+				delete(rtTopics, b)
+			}
 		}
 	}
 }
@@ -212,9 +276,9 @@ func guardConnect(e *core.RealtimeConnectRequestEvent) error {
 }
 
 var (
-	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts|draw)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
+	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|prefs|handouts|draw|cards)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
 	openTopics  = map[string]bool{"PB_CONNECT": true, "@oauth2": true}
-	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables)/[a-z0-9]{15}$|^dt/(?:handouts|draw)/[a-z0-9]{15}$`)
+	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables)/[a-z0-9]{15}$|^dt/(?:handouts|draw|cards)/[a-z0-9]{15}$`)
 )
 
 // topicBase: a topic without PocketBase's "?options=…".
@@ -238,17 +302,24 @@ func topicAllowed(t string, signedIn bool) bool {
 // that tab all its live updates until it reloads (independent review, #216).
 func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 	if e.HasSuperuserAuth() {
-		return e.Next() // the dashboard (/_/, behind the server's own password) may watch what it likes
+		if err := e.Next(); err != nil {
+			return err
+		}
+		rtMu.Lock()
+		delete(rtAnon, e.Client)
+		rtMu.Unlock()
+		rtSetTopics(e.Client)
+		return nil // the dashboard (/_/, behind the server's own password) may watch what it likes
 	}
 	if len(e.Subscriptions) > maxSubs {
-		return apis.NewApiError(http.StatusBadRequest, "Too many live topics.", nil)
+		return apis.NewApiError(http.StatusBadRequest, serverTexts["liveTooMany"], nil)
 	}
 	seen := map[string]bool{}
 	for _, t := range e.Subscriptions {
 		b := topicBase(t)
 		// "play/<id>?x=1", "?x=2"…: each spelling would cost its own rule check on every save (review, #216)
 		if !topicAllowed(t, true) || seen[b] {
-			return apis.NewApiError(http.StatusForbidden, "That live topic isn't available.", nil)
+			return apis.NewApiError(http.StatusForbidden, serverTexts["liveNotHere"], nil)
 		}
 		seen[b] = true
 	}
@@ -272,6 +343,9 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 		if guest && !openTopics[b] && !guestTopic.MatchString(b) {
 			continue // a board screen: only the board's own topics (#292); dropped, not refused, as an out-of-reach topic
 		}
+		if guest && e.Auth.GetString("kind") == "spectator" && !spectatorTopicOK(t) {
+			continue // a spectator's subscription with more than plain fields (#770, board_maps.go): dropped the same way
+		}
 		if !openTopics[b] {
 			n := 0
 			for _, c := range mine {
@@ -292,6 +366,7 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 	if e.Auth != nil {
 		rtSignIn(e.Auth, e.Client)
 	}
+	rtSetTopics(e.Client)
 	return nil
 }
 

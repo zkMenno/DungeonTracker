@@ -6,21 +6,35 @@
 //                 Account (username, sign-in & security, help) · Your data (download, delete the account), under a
 //                 top bar with a ☰ menu (@username, light/dark, feedback, sign out). Signed-in pages wear the front
 //                 page's look; each character's own look is picked on its sheet (☰ → Theme).
-// Sign-in: an emailed code (new emails get an account on the way), Google / Apple / Discord when set up in the
+// Sign-in: an emailed code (new emails get an account on the way), Google / Apple / Discord / Twitch when set up in the
 // dashboard (OAuth2; only providers that are filled in show), or email + password, folded away.
 // Uses: PocketBase (web/pocketbase.umd.js, loaded first), window.Skin (web/sw-register.js), the account routes in
 // server/pb_hooks/account.pb.js, the verify routes in ddb.pb.js. The 🐞 buttons are opened by web/feedback.js.
 // A plain script (no modules): its top-level names are globals on this page. No inline handlers in the HTML (CSP):
-// every handler is bound here after its HTML is drawn.
+// every handler is bound here after its HTML is drawn. The Account & Your data tabs live in web/index-account.js
+// (joined back in by tools/build.js at the PARTS marker, #145).
 const pb = new PocketBase(location.origin);
 // first element matching a selector
 const $ = s => document.querySelector(s);
 // HTML-escape a value
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// tracker visibility values → their labels
-const VIS = { private: '{{home.list.onlyMe}}', party: '{{home.list.myPartyCanSee}}', public: '{{home.list.anyoneSignedIn}}' };
+// tracker visibility values → their labels (Private, Campaign only, Public: #548, Menno 1 Dec 2026; Hidden: #806, only
+// you and your campaign's DM, from the least shared to the most)
+const VIS = { private: '{{home.list.visPrivate}}', hidden: '{{home.list.visHidden}}', party: '{{home.list.visParty}}', public: '{{home.list.visPublic}}' };
+// what each means: the choice's hover text on a computer, the line under it on a phone (Menno, 1 Dec: on the options
+// themselves, not in a section of its own)
+const VIS_TIP = { private: '{{plain:home.list.visPrivateTip}}', hidden: '{{plain:home.list.visHiddenTip}}', party: '{{plain:home.list.visPartyTip}}', public: '{{plain:home.list.visPublicTip}}' };
+const VIS_ICO = { private: '🔑', hidden: '🙈', party: '🍻', public: '🔗' };
 // the same setting on someone else's sheet ("My party" would be the reader's, QA 27 Nov)
-const VIS_OTHER = { private: '{{home.list.onlyMe}}', party: '{{home.list.sharedWithParty}}', public: '{{home.list.anyoneSignedIn}}' };
+const VIS_OTHER = { private: '{{home.list.visPrivate}}', party: '{{home.list.sharedWithParty}}', public: '{{home.list.visPublic}}' };
+// A character's sharing menu (your own rows): a button with the choice, opening the four choices, each with what it
+// means (data-tip: web/hovertip.js shows it on a computer; .vistip is the line under it on a phone, CSS). Campaign
+// only waits for Verify (aria-disabled, so its reason still shows on hover). A house menu, not a <select>: a native
+// dropdown's options can't carry a description (#548).
+const visMenu = c => { const cur = VIS[c.visibility] ? c.visibility : 'private';
+  return `<details class="vismenu" data-vis="${esc(c.id)}"><summary class="btn small" aria-label="{{attr:home.list.whoCanSeeThe}}: ${VIS[cur]}"><span class="vissym" aria-hidden="true">${VIS_ICO[cur]}</span><span class="vislbl">${VIS[cur]}</span><span class="viscaret" aria-hidden="true">▾</span></summary>
+    <div class="visfold">${Object.keys(VIS).map(k => { const locked = k === 'party' && !c.verified && cur !== 'party', tip = locked ? '{{plain:home.list.visPartyLocked}}' : VIS_TIP[k];
+      return `<div class="visrow"><button type="button" data-v="${k}" aria-pressed="${cur === k}"${locked ? ' aria-disabled="true"' : ''} data-tip="${esc(tip)}" data-tip-side><span aria-hidden="true">${VIS_ICO[k]}</span> <span class="visname">${VIS[k]}</span></button><span class="vistip small muted">${esc(tip)}</span></div>`; }).join('')}</div></details>`; };
 const PENDING = 'pending-ddb';   // a character link pasted on the front page, added right after sign-in (this tab only)
 const isAuto = u => /^player-[a-z0-9]{5}$/.test(u || '');   // the name every new account starts with
 
@@ -59,11 +73,16 @@ const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (_) { r
 // Shows the front page (#landing) and the top bar's button. The front page always wears the pirate look (Skin.front).
 function showLanding() {
   window.pageTitle();
-  const l = $('#landing'); l.hidden = false; $('#main').innerHTML = '';
+  const l = $('#landing'); l.hidden = false; document.documentElement.classList.remove('home-app'); $('#main').innerHTML = '';
+  const back = !pb.authStore.isValid && window.knownAccounts && window.knownAccounts.get()[0];
+  const off = navigator.onLine === false;
   // signed in: the front page is still there to look at (logo or /#front); the button leads back to your characters
+  // signed out with a remembered account (#876): show "Back to @name" beside "Roll in" so a kept sign-in is never invisible
   $('#who').innerHTML = pb.authStore.isValid ? '<a class="btn login toplogin" href="/" id="tohome">{{home.top.yourCharacters}} <span aria-hidden="true">→</span></a>'
-    : '<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>';
+    : (back ? `<button type="button" class="btn topback" id="backacct"${off ? ' disabled title="{{attr:home.top.switchOffline}}"' : ''}>{{home.top.backToAccount name=${esc(back.record.username || 'player')}}}</button>` : '')
+      + '<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>';
   if (pb.authStore.isValid) $('#tohome').onclick = e => { e.preventDefault(); history.replaceState(null, '', '/'); renderHome(); window.scrollTo(0, 0); };
+  else if (back) $('#backacct').onclick = () => backToAccount(back);
   document.body.classList.add('front'); document.body.classList.remove('signedin'); window.Skin && window.Skin.front(true);
 }
 // tap the message pop-up to dismiss it
@@ -73,7 +92,7 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-go]'
   if (pb.authStore.isValid) { history.replaceState(null, '', '/'); renderHome(); window.scrollTo(0, 0); return; }   // signed in: Get started = your characters
   renderLogin(a.dataset.go); });
 // "Have your character link ready?": keep it (this tab only) for after sign-in, or add it now when signed in.
-// (the same box is in the hero and in How it works, step II)
+// (one box, under the party; How it works, step II links to it)
 document.querySelectorAll('form.quicklink').forEach(f => f.addEventListener('submit', e => {
   e.preventDefault();
   const id = ddbId(e.target.url.value), m = e.target.querySelector('.ql-msg');
@@ -83,8 +102,11 @@ document.querySelectorAll('form.quicklink').forEach(f => f.addEventListener('sub
 
 // ── Sign in ────────────────────────────────────────────────────────────────────────────────────────────────
 // otpId: the pending email-code request (set once a code is sent); providers: OAuth2 providers, fetched once
-// social sign-in buttons in this order (Menno: Google, Apple, Discord); any other provider after them
-const OAUTH_ORDER = ['google', 'apple', 'discord'], oauthRank = n => { const i = OAUTH_ORDER.indexOf(n); return i < 0 ? 99 : i; };
+// social sign-in buttons in this order (Menno: Google, Apple, Discord, Twitch); any other provider after them
+// The services' own marks, on the sign-in buttons and the linked logins under Account (Menno chose this over the app's
+// no-logos rule: Google's and Apple's sign-in guidelines ask for them). Inline SVG, nothing loaded from them; Apple's follows the text colour.
+const ICON = { twitch: '<svg viewBox="0 0 24 24"><path fill="#9146FF" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>', google: '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>', apple: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>', discord: '<svg viewBox="0 0 24 24"><path fill="#5865F2" d="M20.317 4.37a19.79 19.79 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.618-1.25.077.077 0 00-.079-.037A19.74 19.74 0 003.677 4.37a.07.07 0 00-.032.028C.533 9.046-.319 13.58.099 18.058a.082.082 0 00.031.056 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.042-.106 13.1 13.1 0 01-1.872-.892.077.077 0 01-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 01.078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 01.079.009c.12.099.246.198.373.292a.077.077 0 01-.007.128 12.3 12.3 0 01-1.873.891.077.077 0 00-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 00.084.029 19.84 19.84 0 006.002-3.03.077.077 0 00.032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.029zM8.02 15.331c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.946 2.418-2.157 2.418z"/></svg>' };
+const SIGNIN_NAMES = window.SIGNIN_NAMES || {}, OAUTH_ORDER = Object.keys(SIGNIN_NAMES), oauthRank = n => { const i = OAUTH_ORDER.indexOf(n); return i < 0 ? 99 : i; };
 let otpId = null, otpEmail = '', providers = null, otpAt = 0;   // otpAt: when the last code was sent (for the countdowns)
 // A request that never reached the server (offline, or the network dropped) comes back from the PocketBase SDK as
 // status 0 with "Something went wrong."; say what happened instead (27 Oct review: no raw network errors on screen).
@@ -93,7 +115,7 @@ const netErr = e => e && e.status === 0 && !e.isAbort ? (navigator.onLine ? '{{p
 const srvErr = e => e && e.status >= 500 ? '{{plain:common.feedback.serverHiccup}}' : '';
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
 // Draws the sign-in card. mode: 'signin' or 'signup' (only the headings differ: both make an account from an
-// emailed code or Google/Apple/Discord, #45). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
+// emailed code or Google/Apple/Discord/Twitch, #45). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
 // The code box's two countdowns, once a second while it's on screen: how long the code still works ("9:41", then
 // "This code has run out" at 0), and "Send a new code (0:42)" held back for the first minute. Stops by itself when
 // the box goes (sign-in, another email, leaving the page).
@@ -112,7 +134,7 @@ function otpTimers(){
 async function renderLogin(mode) {
   // signed out, the sign-in card wears the front page's (pirate) look like the landing page; your own look comes
   // back once you're in (header() switches it)
-  $('#landing').hidden = true; document.body.classList.remove('front', 'signedin'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
+  $('#landing').hidden = true; document.documentElement.classList.remove('home-app'); document.body.classList.remove('front', 'signedin'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
   window.pageTitle('{{plain:home.login.signIn}}');
   if (location.hash !== '#signin') history.replaceState(null, '', '/' + location.search + '#signin');   // keeps ?next= (a sheet link opened signed out)
   // the providers come once; a failed fetch (offline, a restart) isn't kept as "none": this card draws without them and
@@ -121,16 +143,15 @@ async function renderLogin(mode) {
   if (providers === null) { try { const m = await pb.collection('users').listAuthMethods({ requestKey: null }); providers = ((m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []).slice().sort((a, b) => oauthRank(a.name) - oauthRank(b.name)); } catch (_) { noProv = true; } }
   const provs = providers || [];
   const pend = ss.get(PENDING);
-  // one card: sign-in providers on top when the server has any (Google, Apple, Discord, in OAUTH_ORDER),
+  // one card: sign-in providers on top when the server has any (Google, Apple, Discord, Twitch, in OAUTH_ORDER),
   // then email with a one-time code, then an optional password; every choice is a real button
-  // The services' own marks, only on these buttons (Menno chose this over the app's no-logos rule: Google's and Apple's
-  // sign-in guidelines ask for them). Inline SVG, nothing loaded from them; Apple's follows the text colour.
-  const ICON = { google: '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>', apple: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>', discord: '<svg viewBox="0 0 24 24"><path fill="#5865F2" d="M20.317 4.37a19.79 19.79 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.618-1.25.077.077 0 00-.079-.037A19.74 19.74 0 003.677 4.37a.07.07 0 00-.032.028C.533 9.046-.319 13.58.099 18.058a.082.082 0 00.031.056 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.042-.106 13.1 13.1 0 01-1.872-.892.077.077 0 01-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 01.078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 01.079.009c.12.099.246.198.373.292a.077.077 0 01-.007.128 12.3 12.3 0 01-1.873.891.077.077 0 00-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 00.084.029 19.84 19.84 0 006.002-3.03.077.077 0 00.032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.029zM8.02 15.331c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.946 2.418-2.157 2.418z"/></svg>' };
   const oauthHtml = l => l.length ? `<div class="oauth">${l.map(p => `<button class="btn oauthbtn" type="button" data-oauth="${esc(p.name)}"><span class="oico" aria-hidden="true">${ICON[p.name] || '🔑'}</span>{{home.login.continueWith name=${esc(p.displayName || p.name)}}}</button>`).join('')}</div>
         <p class="or"><span>{{home.login.orWithYourEmail}}</span></p>` : '';
   // the page's one h1 for screen readers (the card's own title is an h2 under its eyebrow; audit 31 Oct)
+  // on wide screens a painted gate stands left of the card (.authart, home.css; decorative, after the card in reading
+  // order, its picture only loaded where it shows; Menno, 10 Dec)
   $('#main').innerHTML = `<h1 class="sr-only">{{home.login.signIn}}</h1>
-    <form id="login" class="card auth">
+    <div class="authpage"><form id="login" class="card auth">
       <p class="eyebrow">${mode === 'signin' ? '{{home.login.signIn2}}' : '{{home.login.createYourAccount}}'}</p>
       <h2>${mode === 'signin' ? '{{home.login.welcomeBack}}' : '{{home.login.startYourAdventure}}'}</h2>
       <p class="muted authlede">${pend ? '{{home.login.signInAndWe}} ' : ''}{{home.login.newHereSigningIn}}</p>
@@ -157,10 +178,17 @@ async function renderLogin(mode) {
           <p class="pwerr" id="pwerr" role="alert" hidden></p>
         </div>
       </details></div>
-      <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a></div>
-    </form>`;
+      <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a>${(() => {
+        const b = !pb.authStore.isValid && window.knownAccounts && window.knownAccounts.get()[0];
+        if (!b) return '';
+        const off = navigator.onLine === false;
+        return `<button type="button" class="btn backacct" id="backacct"${off ? ' disabled' : ''}>{{home.top.backToAccount name=${esc(b.record.username || 'player')}}}</button>`
+          + `<p class="small muted authoff" id="backoff"${off ? '' : ' hidden'}>{{home.top.switchOffline}}</p>`;
+      })()}</div>
+    </form><div class="authart" aria-hidden="true"></div></div>`;
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
-  // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord, and a password
+  const backBtn = $('#backacct'); if (backBtn) backBtn.onclick = () => { const b = window.knownAccounts && window.knownAccounts.get()[0]; if (b) backToAccount(b); };
+  // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord/Twitch, and a password
   // is added afterwards under Account (#45: a password sign-up would show whether an address already has an account)
   // Forgot your password? Sign in with an emailed code instead; the home page then asks for a new password
   // (the pw-reset flag in this tab makes pwPrompt say "Choose a new password")
@@ -260,11 +288,11 @@ async function signedIn() {
   const me0 = pb.authStore.record && pb.authStore.record.id, waiting = window.claimPending(me0);
   if (waiting) {
     const go = await askYes('{{plain:home.top.otherUnsentTitle}}', waiting === 1 ? '{{plain:home.top.otherUnsentOne n=' + waiting + '}}' : '{{plain:home.top.otherUnsentMany n=' + waiting + '}}',
-      '{{plain:home.top.otherUnsentDelete}}', '{{plain:home.top.otherUnsentKeep}}');
-    if (!go) { pb.authStore.clear(); forgetLists(); window.wipeLocal(true); return renderLogin('signin'); }   // only this account's login goes
+      '{{plain:home.top.otherUnsentDelete}}', '{{plain:home.top.otherUnsentKeep}}', true);
+    if (!go) { pb.authStore.clear(); if (window.knownAccounts) window.knownAccounts.forget(); forgetLists(); window.wipeLocal(true); return renderLogin('signin'); }   // only this account's login goes
   }
   // a character pasted on the front page before signing in (PENDING, sessionStorage) survives the other account's wipe
-  const pend0 = ss.get(PENDING); window.claimLocal(me0, true); if (pend0 && !ss.get(PENDING)) ss.set(PENDING, pend0);
+  const pend0 = ss.get(PENDING); window.claimLocal(me0, true); if (window.knownAccounts && me0) window.knownAccounts.drop(me0); if (pend0 && !ss.get(PENDING)) ss.set(PENDING, pend0);
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   const next = new URLSearchParams(location.search).get('next');
   // only somewhere on this site (no "//other.site", no tricks with tabs or backslashes). The whole address (u.href)
@@ -278,7 +306,8 @@ async function signedIn() {
   let count = 0;
   try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
   if (!count) { count = 1; try { count = (await pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' })).totalItems; } catch (_) {} }
-  return count ? renderHome() : renderOnboarding();
+  // back from Patreon (#647): the Account tab finishes the link, also for an account with no character yet (a DM)
+  return count || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
 }
 
 // ── Signed-in top bar: the ☰ menu ──────────────────────────────────────────────────────────────────────────
@@ -288,39 +317,36 @@ async function signedIn() {
 function header() {
   const me = pb.authStore.record;
   window.pageTitle(me.username ? '{{plain:home.top.accountPage name='+window.possessive(me.username) + '}}' : '{{plain:home.top.yourAccountPage}}');
-  $('#landing').hidden = true; document.body.classList.remove('front'); document.body.classList.add('signedin'); window.Skin && window.Skin.front(true);   // .signedin: sheet-wide (home.css)
+  $('#landing').hidden = true; document.documentElement.classList.remove('home-app'); document.body.classList.remove('front'); document.body.classList.add('signedin'); window.Skin && window.Skin.front(true);   // .signedin: sheet-wide (home.css)
   const brand = document.querySelector('.top .brand'); if (brand) brand.setAttribute('href', '/#front');   // the logo shows the front page
   topMenu(me);
 }
-// The ☰ button and its box, in the place of the old "@name · Sign out": who is signed in, light / dark for these
-// pages, Report a bug or share an idea (web/feedback.js opens it from [data-feedback]) and Sign out. One list of
+// The ☰ button and its box, in the place of the old "@name · Sign out": who is signed in, Settings (the Account tab,
+// where light or dark now lives too: #874, one place per setting), Report a bug or share an idea (web/feedback.js opens it from [data-feedback]) and Sign out. One list of
 // rows, so more can join later. A disclosure (button + box, aria-expanded): Escape or a tap outside closes it and
 // focus goes back to the button; focus leaving the box closes it too.
 function topMenu(me) {
-  const K = window.Skin, ML = { auto: '{{home.top.auto}}', light: '{{home.top.light}}', dark: '{{home.top.dark}}' };
   $('#who').innerHTML = `<button type="button" class="btn tmbtn" id="tmbtn" aria-expanded="false" aria-controls="tmbox" aria-label="{{attr:home.top.menu}}">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <div id="tmbox" class="tmbox" hidden>
       <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
-      ${K ? `<p class="tmlbl" id="tmlbl">{{home.top.lightOrDark}}</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
       ${window.isInstalled && window.isInstalled() ? '' : '<button type="button" class="tmlink" data-install><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>'}
       <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>
       <button type="button" class="tmlink" id="tmacct"><span class="mico" aria-hidden="true">⚙️</span><span class="dst"><b>{{home.top.account}}</b><span>{{home.top.accountSub}}</span></span></button>
       <a class="tmlink" href="/help" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
       <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
+      <details class="tmswitch" id="tmswitch"><summary class="tmlink" id="tmswsum"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{home.top.switchAccount}}</b><span id="tmswsub"></span></span><span class="xchev" aria-hidden="true"></span></summary><div class="tmswlist" id="tmswlist"></div></details>
       <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.signOutSub}}</span></span></button>
     </div>`;
   const btn = $('#tmbtn'), box = $('#tmbox');
   // opens or closes the box; closing by keyboard puts focus back on the button
-  const show = (on, refocus) => { box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
+  const show = (on, refocus) => { if (on) paintSwitchMenu(); box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
     if (on) { const f = box.querySelector('button'); if (f) f.focus(); } else if (refocus) btn.focus(); };
+  paintSwitchMenu();
   btn.onclick = () => show(box.hidden);
   box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); show(false, true); } });
   btn.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) show(false, true); });
   box.addEventListener('focusout', e => { if (!box.hidden && e.relatedTarget && !$('#who').contains(e.relatedTarget)) show(false); });
-  // light / dark / auto for these pages (this device's dt-mode: also what a character without its own choice wears)
-  box.querySelectorAll('[data-tmode]').forEach(b => b.onclick = () => { K.set(null, b.dataset.tmode);
-    box.querySelectorAll('[data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   box.querySelector('[data-feedback]').addEventListener('click', () => show(false));   // the feedback box takes over
   $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
   // Account and your data, from anywhere: the only way there for a new account with no character yet (onboarding has
@@ -330,6 +356,33 @@ function topMenu(me) {
     if (location.pathname !== '/') { location.href = '/'; return; }
     if (location.hash) history.pushState(null, '', '/'); msg(''); renderHome(); window.scrollTo(0, 0); };
 }
+// Draws the remembered accounts and "Add another account" inside ☰ → Switch account (#876).
+// D3: @username only (ellipsis at 320 px); D6: offline switching allowed while the remembered sign-in hasn't expired,
+// while "Add another account" requires a connection.
+function paintSwitchMenu() {
+  const listEl = $('#tmswlist'), subEl = $('#tmswsub'); if (!listEl || !subEl) return;
+  const closeMenu = () => { const box = $('#tmbox'), btn = $('#tmbtn'); if (box) box.hidden = true; if (btn) btn.setAttribute('aria-expanded', 'false'); };
+  const curId = pb.authStore.record && pb.authStore.record.id;
+  const others = window.knownAccounts ? window.knownAccounts.get(curId) : [];
+  const online = navigator.onLine !== false;
+  subEl.textContent = others.length ? '{{plain:home.top.switchSubSaved}}' : '{{plain:home.top.switchSubNone}}';
+  listEl.innerHTML = others.map(a => {
+    const dis = !online && !window.knownAccounts.alive(a.token);
+    return `<button type="button" class="tmlink tmswacct" data-switch="${esc(a.record.id)}"${dis ? ' disabled' : ''}>`
+      + `<span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmacctname">@${esc(a.record.username || 'player')}</b>`
+      + (dis ? '<span>{{home.top.switchEndedShort}}</span>' : '') + '</span></button>';
+  }).join('')
+    + `<button type="button" class="tmlink" id="tmaddacct"${online ? '' : ' disabled'}>`
+    + `<span class="mico" aria-hidden="true">➕</span><span class="dst"><b>{{home.top.addAccount}}</b>`
+    + (online ? '' : '<span>{{home.top.switchOffline}}</span>') + '</span></button>';
+  listEl.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => {
+    const target = others.find(x => x.record.id === b.dataset.switch);
+    closeMenu();
+    if (target) switchAccount(target);
+  });
+  const addBtn = $('#tmaddacct');
+  if (addBtn) addBtn.onclick = () => { closeMenu(); addAnotherAccount(); };
+}
 // a tap anywhere outside the open ☰ menu closes it
 document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who');
   if (box && !box.hidden && !who.contains(e.target)) { box.hidden = true; $('#tmbtn').setAttribute('aria-expanded', 'false'); } });
@@ -337,12 +390,20 @@ document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who
 // ── New player: ① add your character ───────────────────────────────────────────────────────────────────────
 // Step 1 of 2: paste your D&D Beyond link, with how to make the character public. The page's only heading is its h1
 // ("Add your character"; the account page's h1 is hidden), the how-to box an h2 (#105: axe, heading order).
+// "New to D&D?" (#629): three steps for a player with no character yet, from making one on D&D Beyond (its own
+// guide, premade or Quick Build) to pasting the link. On the first "Add your character" screen and the empty
+// My characters list; gone once a character exists. Copy and a link only.
+// The DM's way in sits right under the title (#869, A1: half the launch audience runs the game, and at the bottom it
+// was ~1,150 px down a phone); an account with characters never sees this step.
+const newPlayer = () => `<aside class="newdnd" aria-labelledby="newdnd-h"><h2 id="newdnd-h">{{home.newPlayer.title}}</h2>
+  <ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol></aside>`;
 function renderOnboarding() {
   header();
   $('#main').innerHTML = `
     <form id="add" class="card onb">
       <p class="stepno">{{home.onboarding.step1Of2}}</p>
       <h1>{{home.onboarding.addYourCharacter}}</h1>
+      <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}} <span aria-hidden="true">›</span></a></p>
       <label>{{home.onboarding.yourDndBeyondCharacter}} <input name="url" placeholder="https://www.dndbeyond.com/characters/12345678" required autocomplete="off" inputmode="url"></label>
       <button class="btn primary">{{home.onboarding.addMyCharacter}} <span aria-hidden="true">→</span></button>
       <div class="howto">
@@ -352,8 +413,8 @@ function renderOnboarding() {
           <li>{{home.onboarding.copyTheAddressFrom}}</li></ol>
         <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
-    </form>
-    <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}}</a></p>`;
+      ${newPlayer()}
+    </form>`;
   $('#add').addEventListener('submit', addCharacter);
   const u = $('#add [name=url]'); if (u) u.focus();
 }
@@ -387,17 +448,127 @@ function renderUsernameStep(c) {
   });
 }
 
-// Sign out: forget the login and everything this device kept for the player (window.wipeLocal in web/sw-register.js
-// lists what goes and what stays; the app's own sign-outs use the same wipe). Nothing on the server changes: the
-// characters stay in the account. force: skip the unsent-changes question (after deleting the account).
+// Sign out: forget the login, all remembered sign-ins (D4, #876), and everything this device kept for the player
+// (window.wipeLocal in web/sw-register.js lists what goes and what stays; the app's own sign-outs use the same wipe).
+// Nothing on the server changes: the characters stay in the account. force: skip the unsent-changes question (after deleting the account).
 async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { unsent = window.unsentChanges().count; } catch (_) {}   // the same rule wipeLocal(true) keeps by (web/sw-register.js)
-  if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
-  pb.authStore.clear(); forgetLists();
+  if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}', '', true)) return;
+  pb.authStore.clear(); if (window.knownAccounts) window.knownAccounts.forget(); forgetLists();
   window.wipeLocal(false);
   msg(''); history.replaceState(null, '', '/'); showLanding();
 }
+// Switch account, Add another account, and Back to @name (#876, A5: D1–D6).
+let switchingAcct = false;
+async function askSwitchUnsent() {
+  let unsent = 0; try { unsent = window.unsentChanges().count; } catch (_) {}
+  if (!unsent) return true;
+  return askYes('{{plain:home.top.switchWithUnsent}}',
+    unsent === 1 ? '{{plain:home.top.switchUnsentOne n=' + unsent + '}}' : '{{plain:home.top.switchUnsentMany n=' + unsent + '}}',
+    '{{plain:home.top.signOutAnyway}}', '', true);
+}
+async function switchAccount(acct) {
+  if (switchingAcct || !acct || !acct.token || !acct.record || !acct.record.id) return;
+  if (!await askSwitchUnsent()) return;
+  const fromId = pb.authStore.record && pb.authStore.record.id;
+  if (!fromId || fromId === acct.record.id) return;
+  switchingAcct = true;
+  try {
+    let nextTok = acct.token, nextRec = acct.record;
+    if (navigator.onLine === false) {
+      // D6: offline switching is allowed while the remembered sign-in hasn't expired
+      if (!window.knownAccounts || !window.knownAccounts.alive(acct.token)) {
+        if (window.knownAccounts) window.knownAccounts.drop(acct.record.id);
+        if (pb.authStore.isValid && pb.authStore.record) paintSwitchMenu();
+        msg('{{plain:home.top.switchEnded}}', true);
+        return;
+      }
+    } else {
+      msg('{{plain:home.top.switching}}');
+      let r;
+      try {
+        r = await pb.send('/api/collections/users/auth-refresh', { method: 'POST', requestKey: null, headers: { Authorization: acct.token } });
+      } catch (e) {
+        if (window.loginGone(e)) {
+          if (window.knownAccounts) window.knownAccounts.drop(acct.record.id);
+          if (pb.authStore.isValid && pb.authStore.record) paintSwitchMenu();
+          msg('{{plain:home.top.switchEnded}}', true);
+        } else {
+          msg(netErr(e) || srvErr(e) || '{{plain:home.top.switchTryAgain}}', true);
+        }
+        return;
+      }
+      // Take the answer only if its record id is B's and the saved record is still A's (compare ids, not tokens)
+      const nowId = pb.authStore.record && pb.authStore.record.id;
+      if (!r || !r.token || !r.record || r.record.id !== acct.record.id || r.record.collectionName !== 'users' || nowId !== fromId) { msg(''); return; }
+      nextTok = r.token; nextRec = r.record;
+    }
+    // Read A's current token NOW (after refresh), save A, signal other tabs, wipe & claim for B before saving B
+    const curTok = pb.authStore.token, curRec = pb.authStore.record;
+    if (window.knownAccounts) {
+      if (curTok && curRec) window.knownAccounts.put(curTok, curRec);
+      window.knownAccounts.drop(nextRec.id);
+      window.knownAccounts.switching();
+    }
+    forgetLists();
+    window.claimLocal(nextRec.id, true);
+    pb.authStore.save(nextTok, nextRec);
+    location.replace('/');
+  } finally { switchingAcct = false; }
+}
+async function addAnotherAccount() {
+  if (switchingAcct) return;
+  if (navigator.onLine === false) return msg('{{plain:home.top.switchOffline}}', true);
+  if (!await askSwitchUnsent()) return;
+  const curTok = pb.authStore.token, curRec = pb.authStore.record;
+  if (window.knownAccounts) {
+    if (curTok && curRec) window.knownAccounts.put(curTok, curRec);
+    window.knownAccounts.switching();
+  }
+  forgetLists();
+  window.wipeLocal(false);
+  pb.authStore.clear();
+  msg(''); renderLogin('signin');
+}
+async function backToAccount(acct) {
+  if (switchingAcct || pb.authStore.isValid || !acct || !acct.token || !acct.record || !acct.record.id) return;
+  if (navigator.onLine === false) return msg('{{plain:home.top.switchOffline}}', true);
+  switchingAcct = true; msg('{{plain:home.top.switching}}');
+  try {
+    let r;
+    try {
+      r = await pb.send('/api/collections/users/auth-refresh', { method: 'POST', requestKey: null, headers: { Authorization: acct.token } });
+    } catch (e) {
+      if (window.loginGone(e)) {
+        if (window.knownAccounts) window.knownAccounts.drop(acct.record.id);
+        if (!$('#landing').hidden) showLanding(); else renderLogin('signin');
+        msg('{{plain:home.top.switchEnded}}', true);
+      } else {
+        msg(netErr(e) || srvErr(e) || '{{plain:home.top.switchTryAgain}}', true);
+      }
+      return;
+    }
+    if (!r || !r.token || !r.record || r.record.id !== acct.record.id || r.record.collectionName !== 'users' || pb.authStore.isValid) { msg(''); return; }
+    if (window.knownAccounts) {
+      window.knownAccounts.drop(r.record.id);
+      window.knownAccounts.switching();
+    }
+    forgetLists();
+    window.claimLocal(r.record.id, true);
+    pb.authStore.save(r.token, r.record);
+    location.replace('/');
+  } finally { switchingAcct = false; }
+}
+function syncSwitchOnline() {
+  const online = navigator.onLine !== false;
+  const backBtn = $('#backacct');
+  if (backBtn) { backBtn.disabled = !online; if (online) backBtn.removeAttribute('title'); else backBtn.setAttribute('title', '{{plain:home.top.switchOffline}}'); }
+  const backOff = $('#backoff'); if (backOff) backOff.hidden = online;
+  if (pb.authStore.isValid && $('#tmswlist')) paintSwitchMenu();
+}
+window.addEventListener('online', syncSwitchOnline);
+window.addEventListener('offline', syncSwitchOnline);
 // Drops what loadLists kept in memory for the account that was signed in (its sheets, its tables with their join
 // codes, the file token): the next account to sign in on this tab must never see them, not even for a moment (#388).
 function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLists.pics = null; loadLists.token = ''; loadLists.drawn = false; loadLists.me = null; }
@@ -405,15 +576,6 @@ function forgetLists() { loadLists.list = null; loadLists.tables = null; loadLis
 // ── Returning player: the home tabs ────────────────────────────────────────────────────────────────────────
 // A section heading with its icon (an emoji from src/icons.json: web/icons.js draws it as the app's own icon).
 const secH = (emoji, title) => `<h2 class="sech"><span class="emo" aria-hidden="true">${emoji}</span>${title}</h2>`;
-// Characters tab → Who can see your tracker?: one row per choice of the rows' dropdown (VIS), with what it means.
-const visCard = () => `<section class="card viscard">${secH('👁️', '{{home.list.whoCanSeeYour}}')}
-    <p class="small muted">{{home.list.chooseItForEach}}</p>
-    <ul class="visopts">
-      <li><span class="visico" aria-hidden="true">🔑</span><span class="vistxt"><b>${VIS.private}</b><span class="muted">{{home.list.justYou}}</span></span></li>
-      <li><span class="visico" aria-hidden="true">🍻</span><span class="vistxt"><b>${VIS.party}</b><span class="muted">{{home.list.otherVerifiedPlayersWhose}}</span></span></li>
-      <li><span class="visico" aria-hidden="true">🔗</span><span class="vistxt"><b>${VIS.public}</b><span class="muted">{{home.list.anyoneSignedInTo}}</span></span></li>
-    </ul>
-    <p class="vishint"><span class="vtick" aria-hidden="true">✓</span><span>{{home.list.verifyACharacterFirst}}</span></p></section>`;
 // ── Coffee card: a now-and-then thank-you nudge ─────────────────────────────────────────────────────────────
 // Free app, a tip jar: like Sublime Text's occasional "please buy", but rarer and never mid-game. The sheet counts
 // play days on this device (dt-coffee: {days, last, next, gave, backAt}, web/sheet-boot.js); the card shows on the
@@ -424,7 +586,8 @@ const visCard = () => `<section class="card viscard">${secH('👁️', '{{home.l
 const COFFEE_FIRST = 3, COFFEE_AGAIN = 10, COFFEE_GAVE_DAYS = 90, COFFEE_GAVE_PLAYS = 3, DAY_MS = 86400000;
 // reads or saves the counter (never throws: private windows and full storage just mean no card)
 const coffeeState = c => { try { if (c) localStorage.setItem('dt-coffee', JSON.stringify(c)); return JSON.parse(localStorage.getItem('dt-coffee') || '{}'); } catch (_) { return {}; } };
-// the card's HTML, or '' when it isn't time
+// the card's HTML, or '' when it isn't time: Buy me a coffee alone on the top row (right), I already did and Not now
+// under it (#969, Menno 17 Dec); while it shows, the footer's coffee line hides (web/home.css, never both)
 function coffeeCard() {
   let c = coffeeState();
   // the first version's "done" (gone for good) becomes a quarter's break from now
@@ -432,8 +595,8 @@ function coffeeCard() {
   if ((c.days || 0) < (c.next || COFFEE_FIRST) || (c.backAt && Date.now() < c.backAt)) return '';
   const back = !!c.gave;   // gave before: thank them, not the first-time pitch
   return `<section class="card coffeecard" id="coffee" aria-labelledby="coffee-h"><h2 id="coffee-h">${back ? '{{home.coffee.backTitle}}' : '{{home.coffee.title}}'}</h2><p>${back ? '{{home.coffee.backText}}' : '{{home.coffee.text}}'}</p>
-    <div class="row btnrow"><button type="button" class="btn quiet" data-coffee="done">{{home.coffee.already}}</button><button type="button" class="btn" data-coffee="later">{{home.coffee.later}}</button>
-    <a class="btn primary" data-coffee="go" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{home.coffee.go}}</a></div></section>`;
+    <div class="row btnrow"><a class="btn primary" data-coffee="go" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{home.coffee.go}}</a></div>
+    <div class="row btnrow coffeeout"><button type="button" class="btn quiet" data-coffee="done">{{home.coffee.already}}</button><button type="button" class="btn" data-coffee="later">{{home.coffee.later}}</button></div></section>`;
 }
 // its buttons: Not now and the coffee link push the next one 10 play days on; I already did: a thank-you, then a quarter off
 function bindCoffee() {
@@ -462,27 +625,28 @@ async function renderHome() {
   // tabs keep the page short: Characters, Campaigns, Account and Your data (the last one opened is remembered).
   // Campaigns keeps its old key "party" (#321: renamed from Party), so a device that last showed it opens it again.
   const TABS = [['chars', '🎲', '{{home.list.characters}}'], ['party', '🏰', '{{home.camps.tab}}'], ['account', '⚙️', '{{home.list.account2}}'], ['data', '🗄️', '{{home.list.yourData}}']];
+  // on a laptop the tabs are a side menu on the left (home.css .homelayout; Menno, 2 Dec, #566); phones keep the bar
   $('#main').innerHTML = '<h1 class="sr-only">{{home.top.yourAccountPage}}</h1>' + dmEntry()
-    + '<nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
+    + '<div class="homelayout"><nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}" data-title="{{attr:home.list.menu}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
     + `<div class="htab" data-tab="chars">
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
       <form id="add" class="addrow"><input name="url" placeholder="{{attr:landing.quick.placeholder}}" required autocomplete="off" inputmode="url" aria-label="{{attr:home.list.dndBeyondCharacterLink}}"><button class="btn primary">{{home.list.add}}</button></form>
-      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p></section>
-    ${auto ? nameCard(me) : ''}${coffeeCard()}${visCard()}
+      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p><p class="small addsteps">{{home.list.stepByStep}}</p>${auto ? unNudge(me) : ''}</section>
+    ${coffeeCard()}
     </div>
     <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
-    + '<div class="htab" data-tab="account">' + (auto ? nameHint(me) : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
+    + '<div class="htab" data-tab="account">' + settingsCard(me) + secCard(me) + storageCard() + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
-  // ← / → / Home / End move between tabs)
+  // ← / → (↑ / ↓ in the side menu) / Home / End move between tabs)
   const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'htab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'hbtn-' + t.dataset.tab); });
     document.querySelectorAll('[data-hometab]').forEach(b => { const on = b.dataset.hometab === k; b.id = 'hbtn-' + b.dataset.hometab; b.setAttribute('aria-controls', 'htab-' + b.dataset.hometab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     try { localStorage.setItem('home-tab', k); } catch (_) {} };
   document.querySelectorAll('[data-hometab]').forEach(b => b.onclick = () => showTab(b.dataset.hometab));
   document.querySelector('.hometabs').addEventListener('keydown', e => {
     const l = [...document.querySelectorAll('[data-hometab]')], i = l.indexOf(document.activeElement); if (i < 0) return;
-    const j = e.key === 'ArrowRight' ? (i + 1) % l.length : e.key === 'ArrowLeft' ? (i - 1 + l.length) % l.length : e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : -1;
+    const j = /^Arrow(Right|Down)$/.test(e.key) ? (i + 1) % l.length : /^Arrow(Left|Up)$/.test(e.key) ? (i - 1 + l.length) % l.length : e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : -1;
     if (j < 0) return; e.preventDefault(); showTab(l[j].dataset.hometab); l[j].focus();
   });
   let last = 'chars'; try { last = localStorage.getItem('home-tab') || 'chars'; } catch (_) {}
@@ -490,8 +654,9 @@ async function renderHome() {
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
-  const ug = $('#unamego'); if (ug) ug.onclick = () => { showTab('chars'); const i = $('#uname [name=u]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } };
-  bindSec(); bindUnits(me); $('#export').onclick = () => busy($('#export'), exportData); $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
+  const ug = $('#unnudgego'); if (ug) ug.onclick = () => { showTab('account'); const i = $('#uname [name=u]'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } };
+  paintPatreon(); patreonBack(showTab);
+  bindSec(); bindUnits(me); bindMode(); $('#export').onclick = () => busy($('#export'), exportData); $('#delacct').onclick = askDelete; bindInvite(); bindCoffee(); bindCampaigns();
   await loadLists();
 }
 
@@ -523,429 +688,7 @@ function lastSheetId() { try { const l = JSON.parse(localStorage.getItem('last-s
 // a sheet's address: /<username>/<D&D Beyond id>
 const sheetLink = c => '/' + c.handle + '/' + c.ddb_id;
 
-// Your username: it's in every sheet link. New accounts get player-xxxxx; until it's changed the card sits on the
-// Characters tab under Add a character (not on top: returning players reach their sheet first, Menno 8 Nov), after
-// that on the Account tab.
-function nameCard(me) {
-  const auto = isAuto(me.username);
-  return `<form id="uname" class="card">${secH('👤', '{{home.account.yourUsername}}')}
-      <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
-      <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
-      <button class="btn${auto ? ' primary' : ''}">{{home.account.save}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>`;
-}
-// While the username is still player-xxxxx its card sits on the Characters tab; the Account tab says so and leads there
-// (QA 26 Nov, #10: someone looking for it under Account found nothing).
-const nameHint = me => `<section class="card unhint">${secH('👤', '{{home.account.yourUsername}}')}
-    <p class="small muted">{{home.account.unameAutoNow name=${esc(me.username || '')}}}</p>
-    <div class="row saverow"><button class="btn" type="button" id="unamego">{{home.account.unameAutoGo}}</button></div></section>`;
-// Saves a new username (the server checks it); the session record is updated so the page shows it at once.
-async function saveName(e) {
-  e.preventDefault();
-  const me = pb.authStore.record, u = e.target.u.value.trim().toLowerCase();
-  if (u === me.username) return msg('{{plain:home.account.thatSAlreadyYour}}');
-  try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); msg('{{plain:home.account.savedYourLinksNow name=' + r.username + '}}'); renderHome(); }
-  catch (err) { msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}', true); }
-}
-
-// ── Passwords ──────────────────────────────────────────────────────────────────────────────────────────────
-// 👁 show/hide on every password field on screen (added once per field). A MutationObserver on #main runs it after
-// every redraw, so new fields get one too.
-function peek() {
-  document.querySelectorAll('input[type=password]:not([data-peek])').forEach(inp => {
-    inp.dataset.peek = '1'; const w = document.createElement('span'); w.className = 'pwwrap'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pwpeek'; b.setAttribute('aria-label', '{{plain:home.account.showPassword}}'); b.textContent = '👁';
-    b.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.classList.toggle('on', show); b.setAttribute('aria-label', show ? '{{plain:home.account.hidePassword}}' : '{{plain:home.account.showPassword}}'); };
-    w.appendChild(b);
-  });
-}
-new MutationObserver(() => peek()).observe(document.getElementById('main'), { childList: true, subtree: true });
-// Errors about a password show right under its boxes (not as a pop-up at the top or bottom of the page).
-// fieldErr(box, '') hides it.
-function fieldErr(box, text) {
-  let p = box.querySelector('.pwerr');
-  if (!p) { p = document.createElement('p'); p.className = 'pwerr'; p.setAttribute('role', 'alert');
-    const row = box.querySelector('.saverow'); if (row) row.before(p); else box.appendChild(p); }   // above the Save button
-  p.textContent = text || ''; p.hidden = !text;
-  if (text) msg('');
-}
-// the server's message for a failed request, or a general one
-const apiErr = e => netErr(e) || (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';
-// POST to an account route (server/pb_hooks/account.pb.js) as the signed-in user
-const account = (path, body) => pb.send('/api/account/' + path, { method: 'POST', body: body || {} });
-// Runs fn with btn switched off until it settles, so a double tap on a slow connection sends one request, not two (QA
-// 26 Nov, #14: a second "confirm" used up a code try or swapped the success note for "code used"). A button that is
-// already busy does nothing.
-async function busy(btn, fn) {
-  if (!btn || btn.disabled) return; btn.disabled = true; btn.setAttribute('aria-busy', 'true');
-  try { return await fn(); } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
-}
-// Enter in any of these fields presses that button (the Account forms are rows of fields, not <form>s, so Enter did
-// nothing; QA 26 Nov, #14). Fields added later are covered too: the listener reads the ids when a key comes in.
-function enterPresses(pairs) {
-  return e => { if (e.key !== 'Enter' || e.isComposing || !e.target.id) return; const b = pairs[e.target.id] && $(pairs[e.target.id]);
-    if (b && !b.disabled && !b.hidden) { e.preventDefault(); b.click(); } };
-}
-// The two password boxes of a pair: {pw} (8–72 characters, both the same), or {err} for under the boxes.
-function readPair(a, b) {
-  const pw = a.value;
-  if (pw.length < 8) return { err: '{{home.account.passwordsAreAtLeast}}' };
-  if (pw.length > 72) return { err: '{{home.account.passwordsAreAtMost}}' };
-  if (b.value !== pw) return { err: '{{home.account.theTwoPasswordsAren}}' };
-  return { pw };
-}
-// A fresh token after a password or email change (the server ends the old sessions): keep this device signed in.
-// r: the route's answer {token, record, email}.
-function keepSignedIn(r) { if (r && r.token) pb.authStore.save(r.token, Object.assign({}, r.record, { email: r.email }));
-  const em = r && r.email, s = document.querySelector('#tmbox .tmhead .dst > span');   // the ☰ menu shows the new email too (QA 26 Nov, #8)
-  if (em && s) s.textContent = em; }
-// The Account tab's password row, redrawn from pb.authStore (bindSec sets it). The Characters tab's "Save a password"
-// card calls it too, so Account no longer says "Not set" right after a password was saved there (QA 26 Nov, #4).
-let repaintPw = () => {};
-
-// "Save a password for next time" on the Characters tab: for accounts made with an emailed code, or after "Forgot your
-// password?" on the sign-in page (then it says "Choose a new password"). Right after a code sign-in it's just the two
-// boxes; later the server wants a fresh code first ("fresh-code-needed"), asked for right here in the card.
-// "Not now" hides it on this device (pw-later-<id>).
-function pwPrompt(me) {
-  const reset = ss.get('pw-reset') === '1'; ss.set('pw-reset', null);
-  let skip = false; try { skip = !!localStorage.getItem('pw-later-' + me.id); } catch (_) {}
-  if (!reset && (me.pw_set || skip)) return;
-  const card = document.createElement('section'); card.className = 'card pwprompt';
-  card.innerHTML = `${secH('🔑', reset ? '{{home.account.chooseANewPassword}}' : '{{home.account.saveAPasswordFor}}')}
-    <p class="muted">${reset ? '{{home.account.youReSignedIn}}' : '{{home.account.signInStraightAway}}'}</p>
-    <div class="pwpair"><input id="firstpw" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.newPasswordAtLeast}}" aria-label="{{attr:home.account.newPassword}}">
-      <input id="firstpw2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.theSamePasswordAgain}}" aria-label="{{attr:home.account.repeatThePassword}}"></div>
-    <div id="firstcode"></div>
-    <div class="row authsub saverow"><button class="btn" type="button" id="firstpwno">{{home.account.notNow}}</button>
-      <button class="btn primary" type="button" id="firstpwok">{{home.account.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div>`;
-  const tab = document.querySelector('.htab[data-tab=chars]'), mine = tab && !reset && tab.querySelector('.mycard');
-  if (mine) mine.after(card); else (tab ? tab.prepend(card) : $('#main').prepend(card));   // under My characters (returning players reach their sheet first); a reset on top
-  const saved = r => { keepSignedIn(r); pwRemember(r.email); card.remove(); repaintPw(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.nextTimeSignIn}}'); };
-  $('#firstpwno').onclick = () => { if (!reset) try { localStorage.setItem('pw-later-' + me.id, '1'); } catch (_) {} card.remove(); };
-  card.addEventListener('keydown', enterPresses({ firstpw: '#firstpwok', firstpw2: '#firstpwok', firstcodein: '#firstpwok' }));
-  $('#firstpwok').onclick = () => busy($('#firstpwok'), async () => {
-    const { pw, err } = readPair($('#firstpw'), $('#firstpw2')); if (err) return fieldErr(card, err);
-    fieldErr(card, ''); const code = $('#firstcodein');
-    try {
-      if (code) return saved(await account('confirm', { code: code.value.trim(), password: pw }));   // second round: with the code
-      saved(await account('first-password', { password: pw }));
-    } catch (e) {
-      if (apiErr(e) !== 'fresh-code-needed') return fieldErr(card, apiErr(e));
-      // the code sign-in was a while ago: email a code and ask for it here, then save with it
-      try { const r = await account('code', { purpose: 'password' });
-        $('#firstcode').innerHTML = `<p class="pwnote">{{home.account.forSafetyWeJust}} <b>${esc(r.sent)}</b>. {{home.account.typeItHereThen}}</p>
-          <input id="firstcodein" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="{{attr:home.account.codeFromTheEmail}}">`;
-        $('#firstcodein').focus();
-      } catch (e2) { fieldErr(card, apiErr(e2)); }
-    }
-  });
-}
-// ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
-// How a sign-in happened (signins.method), and when: "11 Nov 2026, 16:20" in this device's time zone.
-const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', other: '{{plain:home.account.signinOther}}' };
-const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-// Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord
-// logins linked to this account, each with Remove (security audit 1 Nov 2026: a login someone attached from a
-// borrowed phone could not be seen or removed before) · sign out on other devices
-const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.account.signInSecurity}}')}
-    <div class="secrow"><div><b>{{home.account.email}}</b><span class="muted" id="secemail">${esc(me.email || '')}</span></div><button class="btn xbtn" type="button" id="secem" aria-expanded="false">{{home.account.changeEmail}} <span class="xchev" aria-hidden="true"></span></button></div>
-    <div class="secbox" id="secembox" hidden></div>
-    <div class="secrow"><div><b>{{home.account.password2}}</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn danger small" type="button" id="secpwrm" hidden>{{home.account.remove}}</button><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
-    <div class="secbox" id="secpwbox" hidden></div>
-    <div class="secrow"><div><b>{{home.account.linkedTitle}}</b><span class="muted" id="seclinktxt">{{home.account.linkedLoading}}</span></div></div>
-    <div id="seclinks"></div>
-    <div class="secrow"><div><b>{{home.account.signinsTitle}}</b><span class="muted" id="secsintxt">{{home.account.signinsWhat}}</span></div></div>
-    <ul class="secsins" id="secsins" aria-labelledby="secsintxt"></ul>
-    <div class="secrow"><div><b>{{home.account.otherDevices}}</b><span class="muted">{{home.account.lostAPhoneOr}}</span></div><button class="btn" type="button" id="secout">{{home.account.signOutEverywhereElse}}</button></div></section>`;
-// Binds the security card. Email and password each fold open a box (one at a time): ask for code(s) first, then
-// confirm. Remove password and Sign out elsewhere ask yes/no first. Every change keeps this device signed in.
-function bindSec() {
-  // folds a box open (filled with html) or shut, closing the other; returns whether it's now open
-  const toggle = (box, html, other) => { $(other).hidden = true; const b = $(box); b.hidden = !b.hidden; if (!b.hidden) b.innerHTML = html;
-    $('#secem').setAttribute('aria-expanded', String(!$('#secembox').hidden)); $('#secpw').setAttribute('aria-expanded', String(!$('#secpwbox').hidden)); return !b.hidden; };
-  // folds a box shut
-  const close = (box, btn) => { $(box).hidden = true; $(btn).setAttribute('aria-expanded', 'false'); };
-  // the password row says whether there is one, and offers Set or Change (+ Remove)
-  const paintPw = () => { const has = !!(pb.authStore.record && pb.authStore.record.pw_set);
-    $('#secpwtxt').textContent = has ? '{{plain:home.account.setYouCanAlso}}' : '{{plain:home.account.notSetYouSign}}';
-    $('#secpwlbl').textContent = has ? '{{plain:home.account.changePassword}}' : '{{plain:home.account.setAPassword}}'; $('#secpwrm').hidden = !has; };
-  paintPw(); repaintPw = () => { if ($('#secpwtxt')) paintPw(); };
-  // change email: one code to the new address, one to the current one
-  $('#secem').onclick = () => {
-    if (!toggle('#secembox', `<label class="authlbl" for="newemail">{{home.account.newEmail}}</label><div class="authrow"><input id="newemail" type="email" autocomplete="email" placeholder="you@example.com"><button class="btn primary" type="button" id="emsend">{{home.account.sendCodes}}</button></div>
-      <p class="muted">{{home.account.weSendA6}}</p><div id="emstep2"></div>`, '#secpwbox')) return;
-    const box = $('#secembox');
-    box.addEventListener('keydown', enterPresses({ newemail: '#emsend', emcode: '#emok', emcode2: '#emok' }));
-    $('#emsend').onclick = () => busy($('#emsend'), async () => {
-      const email = $('#newemail').value.trim(); if (!email) return fieldErr(box, '{{plain:home.account.typeTheNewEmail}}');
-      fieldErr(box, '');
-      try { const sent = await account('code', { purpose: 'email', email });
-        $('#emstep2').innerHTML = `<label class="authlbl" for="emcode">{{home.account.codeSentTo email=${esc(email)}}}</label><input id="emcode" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-          <label class="authlbl" for="emcode2">{{home.account.codeSentTo email=${esc(sent.current || '{{plain:home.account.yourCurrentEmail}}')}}}</label><input id="emcode2" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-          <div class="row authsub saverow"><button class="btn primary" type="button" id="emok">{{home.account.changeEmail2}}</button></div>`;
-        $('#emcode').focus();
-        $('#emok').onclick = () => busy($('#emok'), async () => {
-          fieldErr(box, '');
-          try { const r = await account('confirm', { code: $('#emcode').value.trim(), code2: $('#emcode2').value.trim() }); keepSignedIn(r);
-            $('#secemail').textContent = r.email; close('#secembox', '#secem'); done('{{plain:home.account.emailChanged}}', '{{plain:home.account.youNowSignIn email=' + r.email + '}}'); }
-          catch (e) { fieldErr(box, apiErr(e)); } });
-      } catch (e) { fieldErr(box, apiErr(e)); }
-    });
-  };
-  // set or change the password: a code to your email first, then the new password twice
-  $('#secpw').onclick = () => {
-    if (!toggle('#secpwbox', `<p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn primary" type="button" id="pwsend">{{home.account.emailMeACode}}</button><div id="pwstep2"></div>`, '#secembox')) return;
-    const box = $('#secpwbox');
-    box.addEventListener('keydown', enterPresses({ pwcode: '#pwok', pwnew: '#pwok', pwnew2: '#pwok' }));
-    // after the first code the button stays as "Send a new code" (QA 26 Nov, #14: it was hidden, so an expired code
-    // meant folding the box shut and open again); a new code keeps what was typed in the password boxes
-    $('#pwsend').onclick = () => busy($('#pwsend'), async () => {
-      fieldErr(box, '');
-      const kept = [$('#pwnew'), $('#pwnew2')].map(x => x ? x.value : '');
-      try { const r = await account('code', { purpose: 'password' }); $('#pwsend').textContent = '{{plain:home.login.sendANewCode3}}'; $('#pwsend').classList.remove('primary');
-        $('#pwstep2').innerHTML = `<p class="pwnote">{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="pwcode">{{home.account.code2}}</label><input id="pwcode" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-          <label class="authlbl" for="pwnew">{{home.account.newPassword2}}</label><input id="pwnew" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.atLeast8Characters}}">
-          <label class="authlbl" for="pwnew2">{{home.account.repeatIt}}</label><input id="pwnew2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.theSamePasswordAgain}}">
-          <div class="row authsub saverow"><button class="btn primary" type="button" id="pwok">{{home.account.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div>`;
-        $('#pwnew').value = kept[0]; $('#pwnew2').value = kept[1]; $('#pwcode').focus();
-        $('#pwok').onclick = () => busy($('#pwok'), async () => {
-          const { pw, err } = readPair($('#pwnew'), $('#pwnew2')); if (err) return fieldErr(box, err);
-          fieldErr(box, '');
-          try { const r = await account('confirm', { code: $('#pwcode').value.trim(), password: pw }); keepSignedIn(r);
-            pwRemember(r.email); close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.signInWithIt}}'); }
-          catch (e) { fieldErr(box, apiErr(e)); } });
-      } catch (e) { fieldErr(box, apiErr(e)); }
-    });
-  };
-  // remove the password: back to codes only (also signs out other devices)
-  $('#secpwrm').onclick = async () => {
-    if (!await askYes('{{plain:home.account.removeYourPassword}}', '{{plain:home.account.youLlSignIn}}', '{{plain:home.account.removePassword}}')) return;
-    try { keepSignedIn(await account('remove-password')); try { localStorage.setItem('pw-later-' + pb.authStore.record.id, '1'); } catch (_) {}
-      close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordRemoved}}', '{{plain:home.account.signInWithAn}}'); }
-    catch (e) { msg(apiErr(e), true); }
-  };
-  // the outside logins linked to this account (Google, Apple, Discord), each with Remove. PocketBase's own
-  // _externalAuths rules let a player list and delete only their own. Emailed codes always still work, so removing
-  // the last one never locks anyone out.
-  const NAMES = { google: 'Google', apple: 'Apple', discord: 'Discord' };
-  const paintLinks = async () => {
-    const box = $('#seclinks'), txt = $('#seclinktxt'); if (!box || !txt) return;
-    let list = [];
-    try { list = await pb.collection('_externalAuths').getFullList({ filter: pb.filter('recordRef = {:id}', { id: pb.authStore.record.id }), requestKey: null }); }
-    catch (_) { txt.textContent = '{{plain:home.account.linkedCouldnt}}'; box.innerHTML = ''; return; }
-    txt.textContent = list.length ? '{{plain:home.account.linkedSome}}' : '{{plain:home.account.linkedNone}}';
-    box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.remove}}</button></div>`).join('');
-    box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => {
-      // an account on Apple's hidden address (Hide my email) gets its codes only through Apple's relay: say so (review 1 Nov)
-      const relay = /@privaterelay\.appleid\.com$/i.test((pb.authStore.record && pb.authStore.record.email) || '') && b.dataset.name === 'Apple';
-      if (!await askYes('{{plain:home.account.unlinkTitle name=' + b.dataset.name + '}}', relay ? '{{plain:home.account.unlinkRelay}}' : '{{plain:home.account.unlinkText name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkYes}}')) return;
-      try { await pb.collection('_externalAuths').delete(b.dataset.unlink); paintLinks(); done('{{plain:home.account.unlinked name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkedText}}'); }
-      catch (e) { msg(apiErr(e), true); }
-    });
-  };
-  paintLinks();
-  // the last 10 sign-ins to this account (time and method only, kept 90 days: server/pb_hooks/signins.pb.js), so a
-  // player can spot one that wasn't them and then sign out everywhere else, just below
-  const paintSignins = async () => {
-    const box = $('#secsins'); if (!box) return;
-    let list = [];
-    try { list = (await pb.collection('signins').getList(1, 10, { sort: '-created', fields: 'method,created', requestKey: null })).items; }
-    catch (_) { box.innerHTML = `<li class="muted">{{home.account.signinsCouldnt}}</li>`; return; }
-    box.innerHTML = list.length ? list.map(x => `<li><span class="when">${esc(signinWhen(x.created))}</span><span class="muted">${esc(SIGNIN_WAY[x.method] || SIGNIN_WAY.other)}</span></li>`).join('')
-      : `<li class="muted">{{home.account.signinsNone}}</li>`;
-  };
-  paintSignins();
-  // sign out everywhere else
-  $('#secout').onclick = async () => {
-    if (!await askYes('{{plain:home.account.signOutEverywhereElse2}}', '{{plain:home.account.everyOtherPhoneTablet}}', '{{plain:home.account.signThemOut}}')) return;
-    try { keepSignedIn(await account('signout-all')); done('{{plain:home.account.signedOutElsewhere}}', '{{plain:home.account.onlyThisDeviceIs}}'); }
-    catch (e) { msg(apiErr(e), true); }
-  };
-}
-// A small yes/no box in the page's style (no browser pop-ups): resolves true for yes; Escape or a tap outside is no.
-// Its title names the dialog, and focus starts on Cancel: every use is something hard to undo (remove a password, sign
-// out everywhere), so a stray Enter or Space keeps things as they are (QA 26 Nov, #15; the sheet's confirmBox does the same).
-// no: the Cancel button's own label, when "Cancel" would mislead (another account's unsent changes: "Sign out").
-function askYes(title, text, yes, no) {
-  return new Promise(res => {
-    const p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
-    p.setAttribute('aria-labelledby', 'asktitle'); p.setAttribute('aria-describedby', 'asktext');
-    p.innerHTML = `<div class="donecard askcard"><b id="asktitle">${esc(title)}</b><span id="asktext">${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">${no ? esc(no) : '{{home.account.cancel}}'}</button><button class="btn primary" type="button" data-a="1">${esc(yes)}</button></div></div>`;
-    let v = false; const close = window.popup(p, () => res(v)), end = x => { v = x; close(); };   // Tab stays inside, Escape is no, focus goes back after
-    p.onclick = e => { const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); else if (e.target === p) end(false); };
-    p.querySelector('[data-a="0"]').focus();
-  });
-}
-// Account tab → Help & feedback: the 🐞 box (web/feedback.js opens it for any [data-feedback])
-// Units (Account tab): metres and kilograms, or feet and pounds, as the default on every sheet you open (users.units,
-// pb_migrations/1763100000_units.js). A character can override it on its own sheet (☰ → Customise → Units, engine §3b).
-const unitsCard = me => {
-  const cur = me.units === 'imperial' ? 'imperial' : 'metric', b = (u, t) => `<button type="button" data-units="${u}" aria-pressed="${cur === u}">${t}</button>`;
-  return `<section class="card" id="unitscard">${secH('📏', '{{home.units.title}}')}
-    <p class="small muted">{{home.units.what}}</p>
-    <div class="pwseg unitseg" role="group" aria-label="{{attr:home.units.title}}">${b('metric', '{{home.units.metric}}')}${b('imperial', '{{home.units.imperial}}')}</div>
-    <p class="small muted" id="unitsmsg" aria-live="polite"></p></section>`;
-};
-// saves the choice on the account at once; the buttons show what's saved
-function bindUnits(me){
-  const box = $('#unitscard'); if (!box) return;
-  box.querySelectorAll('[data-units]').forEach(btn => btn.onclick = async () => {
-    const u = btn.dataset.units, msg = $('#unitsmsg'); box.querySelectorAll('[data-units]').forEach(x => { x.disabled = true; });
-    try { await pb.collection('users').update(me.id, { units: u }); me.units = u;
-      box.querySelectorAll('[data-units]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.units === u))); msg.textContent = '{{plain:home.units.saved}}'; }
-    catch (_) { msg.textContent = '{{plain:menu.units.couldNotSave}}'; }
-    box.querySelectorAll('[data-units]').forEach(x => { x.disabled = false; });
-  });
-}
-const helpCard = () => `<section class="card">${secH('💬', '{{home.help.helpFeedback}}')}
-    <p class="muted">{{home.help.somethingBrokenConfusingOr}}</p>
-    <div class="row"><button class="btn" type="button" data-feedback="bug">{{home.help.reportABug}}</button><button class="btn" type="button" data-feedback="idea">{{home.help.shareAnIdea}}</button></div></section>`;
-// ── Your data tab (GDPR, see /legal) ──────────────────────────────────────────────────────────────────
-// Your data: download everything, and (in the danger zone) delete the account
-const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.yourData}}')}
-    <p class="small muted">{{home.data.everythingThisAppKeeps}}</p>
-    <div class="row"><button class="btn" id="export">{{home.data.downloadMyData}}</button></div></section>
-  <section class="card dangerzone">${secH('⚠️', '{{home.data.theDangerZone}}')}
-    <p class="small muted">{{home.data.deletingYourAccountRemoves}}</p>
-    <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">{{home.data.deleteMyAccount}} <span class="xchev" aria-hidden="true"></span></button></div>
-    <div id="delbox" hidden></div></section>`;
-// Downloads everything this app keeps about you as one JSON file: the account (with its units choice), your
-// characters (with their own pictures, if any), their trackers, the notes you wrote (own and party log), your seats
-// at tables and the tables you run or made, your DM enemies and fights, the feedback you sent (with its screenshots,
-// #381), the DM's journal, saved scenes, stickers, handouts and board maps with their pictures at full size (#396), the
-// outside sign-ins linked to the account (service and its account number),
-// and your recent sign-ins (time and method, the last 90 days). The Privacy page and the Your data tab promise
-// "everything" (#84): tools/test/web/e2e-export.js holds this list to it.
-async function exportData() {
-  // own: every request of the export stands on its own (requestKey null). The SDK otherwise cancels a request when
-  // another one to the same address starts, and the home page loads its character list from the same address: a list
-  // load during the export killed it, and no file came (#261, mostly on a slow connection or a busy server).
-  const me = pb.authStore.record, mine = { m: me.id }, own = { requestKey: null };
-  msg('{{plain:home.data.collectingYourData}}');
-  try {
-    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback, enemyPictures, dm] = await Promise.all([
-      pb.collection('users').getOne(me.id, own),
-      pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),
-      pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine), requestKey: null }),
-      pb.collection('notes').getFullList({ filter: pb.filter('author = {:m}', mine), requestKey: null }),
-      pb.collection('signins').getFullList({ sort: '-created', fields: 'method,created', requestKey: null }),
-      pb.collection('memberships').getFullList({ filter: pb.filter('user = {:m}', mine), requestKey: null }),
-      pb.collection('tables').getFullList({ filter: pb.filter('dm = {:m} || creator = {:m}', mine), requestKey: null }),
-      pb.collection('foe_types').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),
-      pb.collection('foe_fights').getFullList({ filter: pb.filter('dm = {:m}', mine), requestKey: null }),
-      pb.collection('users').listExternalAuths(me.id, own).then(l => l.map(a => ({ service: a.provider, accountNumber: a.providerId, created: a.created }))),
-      pb.send('/api/account/feedback', own).then(r => r.items),   // players can't list feedback, so it has its own route
-      pb.collection('foe_pics').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),   // the DM's enemy token pictures (#278)
-      pb.send('/api/account/dm-data', own),   // the DM journal, scenes, stickers, handouts, board maps (#396) and campaign pictures (#536; server/account_export.go)
-    ]);
-    // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
-    const withPics = characters.some(c => c.portrait) || enemyPictures.length ? await pb.files.getToken(own) : '';
-    // One picture as a data: address. Pictures share the per-address /api/account/ limit (60 a minute): a DM with
-    // 40+ stickers, scenes and handouts passes it, and each picture past it got a 429 and quietly went missing (#462).
-    // Now a 429 waits (the server's Retry-After, else 5, 10, 20 then 30 s) and tries again, saying it's still
-    // collecting; a picture that still won't come is counted, and the message after the download says how many.
-    // (The client paces itself rather than the route getting a limit of its own: no migration, and an export is rare.)
-    let missing = 0, done = 0;
-    const total = characters.filter(c => c.portrait).length + enemyPictures.filter(p => p.file).length
-      + feedback.reduce((n, f) => n + (Array.isArray(f.shots) ? f.shots.length : 0), 0)
-      + [[dm.scenes, 'maps'], [dm.stickers, 'file'], [dm.handouts, 'file'], [dm.maps, 'file'], [dm.campaignPics || [], 'file']].reduce((n, [rows, k]) => n + rows.reduce((m, r) => m + (Array.isArray(r[k]) ? r[k].length : r[k] ? 1 : 0), 0), 0);
-    const wait = ms => new Promise(ok => setTimeout(ok, ms));
-    const asData = async (rec, file, own) => {
-      try {
-        for (let tries = 0; ; tries++) {
-          const res = own ? await fetch(own, { headers: { Authorization: pb.authStore.token } }) : await fetch(pb.files.getURL(rec, file, { token: withPics }));
-          if (res.status === 429 && tries < 8) {
-            const after = parseInt(res.headers.get('Retry-After') || '', 10);
-            msg('{{plain:home.data.stillCollecting done=' + done + ' total=' + total + '}}');
-            await wait(after > 0 && after <= 120 ? after * 1000 : [5, 10, 20][tries] * 1000 || 30000);
-            continue;
-          }
-          if (!res.ok) throw new Error('picture ' + res.status);   // never an error page saved as a picture
-          const b = await res.blob();
-          const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
-          if (!url) throw new Error('picture unread');
-          done++; return url;
-        }
-      } catch (_) { missing++; done++; return ''; }   // one picture that won't come doesn't stop the rest of the export
-    };
-    for (const c of characters) if (c.portrait) c.portraitPicture = await asData(c, c.portrait);
-    for (const p of enemyPictures) if (p.file) p.picture = await asData(p, p.file);
-    // feedback screenshots (#381): the player's own, from their own route (the feedback files are staff-only otherwise);
-    // in the file as pictures (data: addresses), without the route's ids and file names
-    for (const f of feedback) {
-      const names = Array.isArray(f.shots) ? f.shots : [];
-      f.pictures = [];
-      for (const n of names) f.pictures.push(await asData(null, null, '/api/account/feedback/' + encodeURIComponent(f.id) + '/shots/' + encodeURIComponent(n)));
-      delete f.id; delete f.shots;
-    }
-    // the DM's board pictures, full size (Menno, 27 Nov): from the account's own file route, each as a data: address
-    const filesOf = async (col, rows, field) => { for (const r of rows) {
-      const names = Array.isArray(r[field]) ? r[field] : r[field] ? [r[field]] : [];
-      r.pictures = [];
-      for (const n of names) r.pictures.push(await asData(null, null, '/api/account/files/' + col + '/' + encodeURIComponent(r.id) + '/' + encodeURIComponent(n)));
-      delete r[field]; delete r.small;
-    } };
-    await filesOf('board_scenes', dm.scenes, 'maps'); await filesOf('board_stickers', dm.stickers, 'file');
-    await filesOf('board_handouts', dm.handouts, 'file'); await filesOf('board_maps', dm.maps, 'file'); await filesOf('table_pics', dm.campaignPics || [], 'file');
-    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
-      linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins,
-      dmJournal: dm.journal, boardScenes: dm.scenes, boardStickers: dm.stickers, boardHandouts: dm.handouts, boardMaps: dm.maps, campaignPictures: dm.campaignPics || [] };
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    const got = '{{plain:home.data.downloaded characters=' + (characters.length === 1 ? '{{plain:home.data.characterOne n=' + characters.length + '}}' : '{{plain:home.data.characterMany n=' + characters.length + '}}') + ' notes=' + (notes.length === 1 ? '{{plain:home.data.noteOne n=' + notes.length + '}}' : '{{plain:home.data.noteMany n=' + notes.length + '}}') + '}}';
-    msg(missing ? got + ' ' + (missing === 1 ? '{{plain:home.data.missingOne}}' : '{{plain:home.data.missingMany n=' + missing + '}}') : got, !!missing);
-  } catch (e) { msg('{{plain:home.data.couldnTCollectYour}}', true); }
-}
-// Delete: say exactly what goes, email a code to the account's address (#453: someone holding a signed-in phone can't
-// delete it), ask for the username typed out (with or without quotes) and the code, then one last yes/no. The code is
-// checked on "Delete everything" (/api/account/confirm), so a wrong one is said before the last question; the server
-// refuses the delete itself without it (account.pb.js).
-// The server's cascade deletes take the characters, trackers and notes with the account.
-// A second tap on "Delete my account" folds it shut again, as Change email and Change password do (QA 26 Nov, #11: it
-// drew the box again and wiped what was typed). Enter in the name box is the Delete button.
-function askDelete() {
-  const me = pb.authStore.record, box = $('#delbox');
-  // folding it shut is a "no" too: a permit from a confirmed code goes (#501 item 1, review)
-  if (!box.hidden) { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); account('keep').catch(() => {}); return; }
-  box.hidden = false; $('#delacct').setAttribute('aria-expanded', 'true');
-  box.innerHTML = `<div class="claim delclaim"><p>{{home.data.deleteAsk}}</p>
-    <p class="delask"><label for="delname">{{home.data.deleteType name=${esc(me.username)}}}</label></p>
-    <input id="delname" autocomplete="off" autocapitalize="none" spellcheck="false">
-    <p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn" type="button" id="delsend">{{home.account.emailMeACode}}</button><div id="delstep2"></div>
-    <div class="row"><button class="btn danger" id="delgo">{{home.data.deleteEverything}}</button><button class="btn" id="delno">{{home.data.keepMyAccount}}</button></div></div>`;
-  $('#delno').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); account('keep').catch(() => {}); };
-  // Enter in the name or the code box is the Delete button (on the inputs: the box itself stays, and a listener on it
-  // was added again on every open; review of #453)
-  const enterGo = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#delgo').click(); } };
-  $('#delname').addEventListener('keydown', enterGo);
-  $('#delsend').onclick = () => busy($('#delsend'), async () => {
-    const kept = $('#delcode') ? $('#delcode').value : '';
-    try { const r = await account('code', { purpose: 'delete' }); msg(''); $('#delsend').textContent = '{{plain:home.login.sendANewCode3}}';
-      $('#delstep2').innerHTML = `<p class="pwnote">{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="delcode">{{home.account.code2}}</label><input id="delcode" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">`;
-      $('#delcode').value = kept; $('#delcode').addEventListener('keydown', enterGo); $('#delcode').focus(); }
-    catch (e) { msg(apiErr(e), true); }
-  });
-  $('#delgo').onclick = () => busy($('#delgo'), async () => {
-    const typed = $('#delname').value.trim().toLowerCase().replace(/^["“”'‘’]+|["“”'‘’]+$/g, '');
-    if (typed !== me.username) return msg('{{plain:home.data.thatSNotYour}}', true);
-    // the code first: the server answers "Ask for a code first" when none was sent, and says what's wrong with a typed one
-    try { await account('confirm', { code: $('#delcode') ? $('#delcode').value.trim() : '' }); } catch (e) { return msg(apiErr(e), true); }
-    msg('');
-    box.innerHTML = `<div class="claim delclaim dellast"><p>{{home.data.deleteLast name=${esc(me.username)}}}</p>
-      <div class="row"><button class="btn danger solid" id="delyes">{{home.data.yesDeleteForever}}</button><button class="btn" id="delno2">{{home.data.noKeepMyAccount}}</button></div></div>`;
-    // "No" also drops the delete permit the code gave on the server (#501 item 1), so nobody can delete in the 10 minutes left
-    $('#delno2').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); account('keep').catch(() => {}); };
-    $('#delyes').onclick = () => busy($('#delyes'), async () => {
-      try { await pb.collection('users').delete(me.id); signOut(true); msg('{{plain:home.data.yourAccountAndEverything}}'); }
-      // the code allows one try (account.pb.js): after a failure a new code is needed, so the box closes and opens
-      // fresh with Email me a code, and the message says so (review of #453)
-      catch (e) { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); msg('{{plain:home.data.couldnTDeleteThe}}', true); }
-    });
-    $('#delno2').focus();   // (the safe answer first, as in askYes)
-  });
-}
+/*__PARTS__*/
 
 // ── Character lists ────────────────────────────────────────────────────────────────────────────────────────
 // A character's D&D Beyond portrait link (data.avatar) if it is safe to show: https on dndbeyond.com or one of its
@@ -958,11 +701,18 @@ function ownPic(c) {
 // A character's face for a row: its picture (own upload first, then D&D Beyond's) over its initials; the list rows and
 // the Campaigns tab's "Your characters" (#408, Menno 26 Nov: his own row had no picture) both use it.
 // The first letters of a name's first two words, each a whole character as the eye sees it (an emoji, an accented
-// letter), not half of one: "🐉 Élodie" gives 🐉É, not "?" (#455, break-it N1)
+// letter), not half of one: "🐉 Élodie" gives 🐉É, not "?" (#455, break-it N1). A word's first letter, digit or emoji,
+// skipping symbols ("ˋ<img…" gave "<S", #224); none: '' and the plain crest. The sheet does the same (02-boot.js INITIALS).
 function initials(name) {
   let seg; try { seg = new Intl.Segmenter(); } catch (_) {}
-  const first = w => seg ? seg.segment(w)[Symbol.iterator]().next().value.segment : Array.from(w)[0];
-  return String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => first(w).toUpperCase()).join('');
+  const first = w => (seg ? [...seg.segment(w)].map(x => x.segment) : Array.from(w)).find(g => /^(?!\p{Lm})[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(g)) || '';
+  return String(name || '').split(/\s+/).map(first).filter(Boolean).slice(0, 2).map(g => g.toUpperCase()).join('');
+}
+// Race and classes under a character's name. "Not synced yet" only while D&D Beyond hasn't answered (no classes list
+// at all); a synced sheet with no race or class says nothing (#224, break-it N5). The list rows and the Campaigns tab.
+function charWhat(d) {
+  return [d.race && d.race.name, (d.classes || []).map(k => k.name + ' ' + k.level).join(' / ')].filter(Boolean).join(' ')
+    || (Array.isArray(d.classes) ? '' : '{{plain:home.list.notSyncedYet}}');
 }
 function charFace(c) {
   const pic = ownPic(c) || avatarSrc((c.data || {}).avatar), ini = initials(c.name);
@@ -979,11 +729,12 @@ async function loadLists() {
   if (loadLists.me !== me) forgetLists();   // another account than the last one drawn: start from nothing (#388)
   loadLists.me = me;
   window.claimLocal(me);   // only this account's saved list is drawn (#47)
-  let list = [], ftok = null;   // ftok: the file token fetched below, kept only while the same account holds
+  let list = [], ftok = null, failed = false;   // ftok: the file token fetched below, kept only while the same account holds
   // first the list this device saw last (instantly, also on a weak signal), then the server's, drawn again
   if (document.querySelector('#mine .muted') && !loadLists.drawn) { try { const old = JSON.parse(localStorage.getItem('sheet-list')); if (Array.isArray(old) && old.length) drawLists(old, me); } catch (_) {} }
   // two small queries instead of every sheet the rules let you see: your own, then the ones your party shares
-  // (party-visible, or open to anyone signed in, in one of your campaigns). Other public sheets are link-only.
+  // (Campaign only, or Public, in one of your campaigns). Other public sheets are link-only. Named by their values, never
+  // "not private": a Hidden sheet your DM role lets you read is neither shared with you nor yours to keep here (#806).
   const F = 'id,collectionId,name,owner,handle,campaign,visibility,verified,ddb_id,updated,pinned,archived,sort,portrait,data.race.name,data.classes,data.campaign,data.avatar';
   // the tables you're at or run (GET /api/tables: who's at each, which you're the DM of), asked alongside, for the
   // Campaigns tab's cards; only in memory (it holds the tables' join codes), so offline the cards show without them
@@ -996,7 +747,7 @@ async function loadLists() {
     const camps = [...new Set(own.map(c => c.campaign).filter(Boolean))].slice(0, 20), p = { m: me };
     camps.forEach((c, i) => { p['c' + i] = c; });
     const inMine = camps.map((c, i) => 'campaign = {:c' + i + '}').join(' || ');
-    const others = inMine ? await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner != {:m} && visibility != "private" && (' + inMine + ')', p) }) : [];
+    const others = inMine ? await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner != {:m} && (visibility = "party" || visibility = "public") && (' + inMine + ')', p) }) : [];
     list = own.concat(others);
     // own pictures (#83) need a file token (a few minutes; one for the whole list): without one, D&D Beyond's portrait
     try { ftok = list.some(c => c.portrait) ? await pb.files.getToken() : ''; } catch (_) { ftok = ''; }
@@ -1006,25 +757,38 @@ async function loadLists() {
     // cancelled because a newer list load started (the SDK cancels the older of two to the same address): that one
     // draws, so this one stops without a word; it used to say "lost in the fog" over a list that was fine (#304)
     if (e && e.isAbort) return;
-    // offline: the last list this device saw (sheets opened before open offline too)
+    // offline: the last list this device saw (sheets opened before open offline too); without one, this account's
+    // own offline sheet copies (sheet-cache-<id>, whole records), so a player who only ever opened a sheet by its link
+    // isn't shown the new-player steps (#875, A4). failed: drawLists then never reads an empty list as "no characters".
     try { list = JSON.parse(localStorage.getItem('sheet-list')) || []; } catch (_) { list = []; }
-    msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
+    if (!list.length) list = cachedOwn(me);
+    failed = true;
+    if (list.length) msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
   // still the same account? A sign-out (and another sign-in) while these were loading must not draw them (#388)
   const still = () => pb.authStore.isValid && pb.authStore.record && pb.authStore.record.id === me;
   if (!still()) return;
   if (ftok !== null) loadLists.token = ftok;
   loadLists.drawn = true; loadLists.list = list;
-  drawLists(list, me);   // the Characters list doesn't wait for the tables
-  const tabs = await tablesP, pics = await picsP; if (tabs && still()) { loadLists.tables = tabs; loadLists.pics = pics || {}; drawLists(list, me); }
+  drawLists(list, me, failed);   // the Characters list doesn't wait for the tables
+  const tabs = await tablesP, pics = await picsP; if (tabs && still()) { loadLists.tables = tabs; loadLists.pics = pics || {}; drawLists(list, me, failed); }
   const sh = $('#shared'); if (sh) sh.setAttribute('data-ready', '');   // the server's answer is drawn (tests wait on it)
 }
-// Draws the Characters list and the Campaigns cards (drawCampaigns) from list, with their controls
-function drawLists(list, me) {
+// this account's own offline sheet copies (web/sw-register.js keeps sheet-cache-<record id>; never another's)
+function cachedOwn(me) {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i);
+    if (!/^sheet-cache-/.test(k) || k === 'sheet-cache-lru') continue;
+    try { const c = JSON.parse(localStorage.getItem(k)); if (c && c.id && c.owner === me) out.push(c); } catch (_) {} } } catch (_) {}
+  return out;
+}
+// Draws the Characters list and the Campaigns cards (drawCampaigns) from list, with their controls.
+// failed: the server's list didn't load, so an empty list means "not known here", not "no characters yet".
+function drawLists(list, me, failed) {
   const lastId = lastSheetId();
   // one character row: ⭐, the link (portrait or initials, name, race · classes · campaign), Verify, visibility, the ⋯ menu, Continue
   const card = c => {
     const cont = c.id === lastId && !c.archived ? `<a class="btn primary small contbtn" href="${esc(sheetLink(c))}" title="{{attr:home.list.openAgain name=${esc(c.name || '{{plain:home.list.thisCharacter}}')}}}"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{home.list.continue}} <span aria-hidden="true">→</span></a>` : '';
-    const d = c.data || {}, cls = (d.classes || []).map(k => k.name + ' ' + k.level).join(' / ');
+    const d = c.data || {};
     const camp = d.campaign && d.campaign.name ? d.campaign.name : '';
     const own = c.owner === me;
     const tools = own ? `<button class="chstar${c.pinned ? ' on' : ''}" data-pin="${esc(c.id)}" aria-pressed="${!!c.pinned}" title="${c.pinned ? '{{home.list.playingNow}}' : '{{home.list.markAsPlayingNow}}'}" aria-label="${c.pinned ? '{{home.list.playingNowTapTo}}' : '{{home.list.markAsPlayingNow}}'}">${c.pinned ? '★' : '☆'}</button>` : '';
@@ -1033,11 +797,11 @@ function drawLists(list, me) {
         <button class="btn small" data-arch="${esc(c.id)}">${c.archived ? '{{home.list.unarchive}}' : '{{home.list.archive}}'}</button>
         <button class="btn small danger" data-rm="${esc(c.id)}" data-ddb="${esc(String(c.ddb_id || ''))}">{{home.list.remove}}</button></div></details>` : '';
     const face = charFace(c);
-    return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
-        <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ', ' + esc(camp) : ''}${!own && c.handle ? ', by @' + esc(c.handle) : ''}</span></a>
+    return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}"><a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
+        <span class="small muted">${esc([charWhat(d), camp, !own && c.handle ? 'by @' + c.handle : ''].filter(Boolean).join(', '))}</span></a>
       ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
-        <select data-vis="${esc(c.id)}" aria-label="{{attr:home.list.whoCanSeeThe}}">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified && c.visibility !== 'party' ? ' {{home.list.verifyFirst}}' : ''}</option>`).join('')}</select></div>`
-        : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${more}${cont}</div>
+        ${visMenu(c)}</div>`
+        : `<span class="small muted">${esc(VIS_OTHER[c.visibility] || '')}</span>`}${tools}${more}${cont}</div>
       <div class="claim" id="claim-${esc(c.id)}" hidden></div>`;
   };
   // your list: ⭐ playing now first, then your own order (sort), then by name; archived ones folded away below
@@ -1045,26 +809,61 @@ function drawLists(list, me) {
   const mine = list.filter(c => c.owner === me).sort(order);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
   // (.noch marks "no character here yet": the import box below then pulses, home.css)
-  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>')
+  $('#mine').innerHTML = (active.length ? active.map(card).join('') : (failed && !mine.length ? '<p class="muted">' + (navigator.onLine ? '{{home.list.couldnTLoadYour}}' : '{{home.list.listOffline}}') + '</p>'
+      : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>' + (mine.length ? '' : newPlayer())))
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
   drawCampaigns(list.filter(c => !c.archived), me, card);
+  document.querySelectorAll('[data-report]').forEach(b => b.addEventListener('click', () => window.openFeedback('report', { ref: b.dataset.report, label: b.dataset.label })));
   // a portrait that can't load (offline, gone from D&D Beyond) leaves the initials circle (no inline onerror: CSP)
   document.querySelectorAll('.chpic img').forEach(img => { if (img.complete && !img.naturalWidth && img.src) img.remove(); else img.addEventListener('error', () => img.remove(), { once: true }); });
   document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim, b.dataset.box)));
-  document.querySelectorAll('[data-vis]').forEach(s => s.addEventListener('change', async () => {
-    try { await pb.collection('characters').update(s.dataset.vis, { visibility: s.value }); msg('{{plain:home.list.saved who=' + VIS[s.value] + '}}'); }
-    catch (e) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
+  document.querySelectorAll('details.vismenu').forEach(m => m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
+    const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
+    // a refusal says the server's reason (#806: a sheet your DM hid can't be shared again by you)
+    try { await updateChar(m.dataset.vis, { visibility: v }); }
+    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); m.open = false; return; }
+    if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
+    m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
+    m.querySelector('summary').setAttribute('aria-label', '{{plain:home.list.whoCanSeeThe}}: ' + VIS[v]);
+    m.open = false; m.querySelector('summary').focus(); msg('{{plain:home.list.saved who=' + VIS[v] + '}}');
   }));
 }
 
-// a ⋯ menu closes when you tap anywhere outside it (or open another one)
-document.addEventListener('click', e => { document.querySelectorAll('details.chmore[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+// a ⋯ menu or a sharing menu closes when you tap anywhere outside it (or open another one), and on Escape
+document.addEventListener('click', e => { document.querySelectorAll('details.chmore[open], details.vismenu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return;
+  const d = document.querySelector('details.vismenu[open]'); if (d) { d.open = false; d.querySelector('summary').focus(); } });
 // Your list's tools: ⭐ playing now, move up/down, archive, remove (with a confirm that says what goes and what
 // stays). Each change saves the character record and redraws the lists.
+// updateChar: one character save from the home page (pin, archive, sharing, order). Over the saves-a-minute limit (a
+// 429: 200 an account or 60 a network, so a table on one Wi-Fi can reach it; server/pb_hooks/_limits.pb.js and the
+// rate limits migration) it says so and tries once more after that minute (#147, #87 review), and leaving the page
+// meanwhile asks first (beforeunload; phones may not ask, so the wait line says to keep the page open).
+// Sharing is never tried again (#781, Menno 9 Dec): a late one could land over a newer choice made since (here, in
+// another tab or on another device) and widen who sees the sheet. It fails at once with its own line (.shown), the old
+// choice stays, and the player picks again.
+let waiting = 0;
+addEventListener('beforeunload', e => { if (waiting) { e.preventDefault(); e.returnValue = ''; } });
+async function updateChar(id, data) {
+  try { return await pb.collection('characters').update(id, data); }
+  catch (e) {
+    if (!e || e.status !== 429) throw e;
+    if ('visibility' in data) { msg('{{plain:home.list.manySharingNot}}', true); e.shown = true; throw e; }
+    msg('{{plain:home.list.manySavesWait}}');
+    waiting++;
+    try { await new Promise(ok => setTimeout(ok, 60000)); }
+    finally { waiting--; }
+    const r = await pb.collection('characters').update(id, data);
+    msg('');   // the wait line ends in "…", so it would stay up after the save landed (review of #147)
+    return r;
+  }
+}
 function bindListTools(active) {
   // update one character, then show `done` (if any) and reload the lists
-  const save = async (id, data, done) => { try { await pb.collection('characters').update(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
+  const save = async (id, data, done) => { try { await updateChar(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => save(b.dataset.pin, { pinned: b.getAttribute('aria-pressed') !== 'true' }));
   document.querySelectorAll('[data-arch]').forEach(b => b.onclick = () => { const c = active.find(x => x.id === b.dataset.arch);
     save(b.dataset.arch, c ? { archived: true, pinned: false } : { archived: false }, c ? '{{home.list.archivedItSUnder}}' : '{{home.list.backInYourList}}'); });
@@ -1073,7 +872,7 @@ function bindListTools(active) {
     const ids = active.map(c => c.id), i = ids.indexOf(b.dataset.move), j = i + +b.dataset.d;
     if (i < 0 || j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
-    try { await Promise.all(ids.map((id, k) => (active.find(c => c.id === id).sort !== k + 1) ? pb.collection('characters').update(id, { sort: k + 1 }) : null)); loadLists(); }
+    try { await Promise.all(ids.map((id, k) => (active.find(c => c.id === id).sort !== k + 1) ? updateChar(id, { sort: k + 1 }) : null)); loadLists(); }
     catch (e) { msg('{{plain:home.list.couldnTSaveThe}}', true); }
   });
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
@@ -1137,15 +936,17 @@ function drawCampaigns(list, me, row) {
       ? (others.length ? '{{home.camps.atTable names=' + esc(others.join(', ')) + '}}' : '{{home.camps.nobodyElse}}')
       : (k.mine.length ? '{{home.camps.notSeatedYet}}' : '');
     // your own character: highlighted, race and classes under the name (as the party's rows show them) and Open character (#527)
-    const me1 = c => { const d = c.data || {}, info = [d.race && d.race.name, (d.classes || []).map(k => k.name + ' ' + k.level).join(' / ')].filter(Boolean).join(' ');
+    const me1 = c => { const info = charWhat(c.data || {});
       const open = `<a class="btn small campopen${c.verified ? ' primary' : ''}" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openChar}}</a>`;
       return `<li class="campme1"><a class="open" href="${esc(sheetLink(c))}">${charFace(c)}<span class="campmet"><b>${esc(c.name || '{{plain:home.list.character}}')}</b>
-        <span class="small muted campmeinfo">${esc(info || '{{plain:home.list.notSyncedYet}}')}</span></span></a>
+        <span class="small muted campmeinfo">${esc(info)}</span></span></a>
         <div class="campmeacts">${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>' + open
           : open + `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}</div>
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`; };
     const pic = t && (loadLists.pics || {})[t.id];   // the table's campaign picture (#536), decorative: the name is under it
-    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async"></div>` : ''}${secH('🏰', esc(k.name))}
+    // 🚩 on the picture (#934): a player at the table reports it (web/feedback.js); not its DM or co-DM, whose upload it is
+    const rep = pic && !t.dm && !t.codm && window.openFeedback ? `<button type="button" class="campreport" data-report="campimg:${esc(t.id)}" data-label="${esc(k.name)}" aria-label="{{attr:home.camps.report name=${esc(k.name)}}}" title="{{attr:home.camps.reportTip}}"><span aria-hidden="true">🚩</span></button>` : '';
+    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async">${rep}</div>` : ''}${secH('🏰', esc(k.name))}
       ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}
@@ -1246,7 +1047,7 @@ async function startClaim(id, boxId) {
           box.innerHTML = '<p role="status">{{home.list.verifiedShared}}</p><div class="row btnrow"><button class="btn" data-undo>{{home.list.undo}}</button><button class="btn primary" data-ok>{{home.list.close}}</button></div>';
           box.querySelector('[data-ok]').onclick = () => { box.hidden = true; loadLists(); };
           box.querySelector('[data-undo]').onclick = async () => {
-            try { await pb.collection('characters').update(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (_) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
+            try { await updateChar(id, { visibility: r.was }); msg('{{plain:home.list.undone}}'); } catch (e) { if (!(e && e.shown)) msg('{{plain:home.list.couldnTChangeWho}}', true); }
             box.hidden = true; loadLists(); };
           return;   // the lists are drawn again on Close or Undo (a redraw now would take this box away)
         }

@@ -30,21 +30,17 @@
   "rolling": {
     "_": [
       "Dice rolling (☰ → Dice rolling)",
-      "Choosing how dice are rolled: thrown yourself, automatic, or your own real dice typed in."
+      "Choosing how dice are rolled: thrown yourself, or your own real dice typed in."
     ],
     "diceRolling": "Title: Dice rolling",
     "throwItYourselfFlick": "Text: Throw it yourself: flick the dice, or let them roll for you",
-    "automaticTheDiceRoll": "Text: Automatic: the dice roll by themselves",
     "off3dMotion": "Text: the Dice rolling line when the device asks for reduced motion (no 3D dice)",
     "off3dWebgl": "Text: the Dice rolling line when the browser has no WebGL (no 3D dice)",
     "diceRollingGroup": "Screen-reader label: Dice rolling",
     "throwItYourself": "Text: 🤚 Throw it yourself",
-    "automatic": "Text: 🎲 Automatic",
     "theDiceWaitFor": "Text: The dice wait for you: flick them, tap for a gentle…",
-    "everyRollThrowsIts": "Text: Every roll throws its own dice.",
     "savedOnThisDevice": "Text: Saved on this device.",
     "diceRollingThrowIt": "Text: Dice rolling: throw it yourself",
-    "diceRollingAutomatic": "Text: Dice rolling: automatic",
     "ownDice": [
       "Text: ✍️ My own dice",
       "Keep it short: it sits on a button."
@@ -506,7 +502,7 @@
     "aimAt": "Label before the enemies’ names on the attack card",
     "hit": "Shown after the enemy’s name when the attack hits (card and feeds)",
     "miss": "Shown after the enemy’s name when the attack misses (card and feeds)",
-    "realDice": "Tag in the Rolls feeds and the DM screen: the numbers were typed from real dice",
+    "realDice": "Tag in the Rolls feeds and the DM Tools: the numbers were typed from real dice",
     "landed": "On the damage card after a hit ({n} = damage, {name} = the enemy)",
     "failed": "On the attack card when aiming didn’t reach the server",
     "landFailed": "On the damage card when the damage didn’t reach the DM’s fight"

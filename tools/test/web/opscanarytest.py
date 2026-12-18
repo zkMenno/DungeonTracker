@@ -10,28 +10,14 @@
 #      collection; migrate up brings it back with its record.
 # Own account (opc1). Run: python3 tools/test/web/opscanarytest.py [server URL], or via tools/verify.sh opscanarytest
 # (it needs PB_BIN and PB_WORK as tools/devserver.sh sets them; defaults /home/claude/pbbin/pocketbase, /home/claude/pbtest).
-import json, os, shutil, sqlite3, subprocess, sys, tempfile, urllib.error, urllib.request
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, shutil, sqlite3, subprocess, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, check, all_ok, _su   # the shared test helpers (#534)
+import _http
 PB_BIN = os.environ.get('PB_BIN') or '/home/claude/pbbin/pocketbase'
 PB_WORK = os.environ.get('PB_WORK') or '/home/claude/pbtest'
 MIG = '1765060000_ops_canary.js'
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e:
-        b = e.read()
-        try: return e.code, json.loads(b or b'null')
-        except ValueError: return e.code, b
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, SU)
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
-
+SU = _su()
+def user(n): return _http.user(n)[0]   # the shared helper, with this test's own names
 # ── 1. The running server ──────────────────────────────────────────────────────
 s, col = req('GET', '/api/collections/ops_canary', tok=SU)
 check('the collection ops_canary exists', s == 200, [s, col])
@@ -82,4 +68,4 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

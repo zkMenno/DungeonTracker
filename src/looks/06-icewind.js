@@ -9,6 +9,8 @@ module.exports = {
   fonts: { title:'"Cinzel","Alegreya SC",Georgia,serif' },
   fontFiles: ['cinzel-500', 'cinzel-700'],
   // the line under the header: an SVG mask repeated along it (null: a plain line)
+  // the card border style (tools/looks.js FRAMES; #199)
+  frame: 'notch',
   line: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="8" viewBox="0 0 24 8"><path d="M0 2h24M4 2l2 5 2-5M14 2l1.5 4 1.5-4" fill="none" stroke="#000" stroke-width="1.3"/></svg>',
   // the roll sheet and tooltip texture, top layer first
   texture: [

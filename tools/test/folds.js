@@ -29,10 +29,14 @@ async function sheet(browser, base, w, scheme, reduced) {
   return p;
 }
 // what the box's fold is doing right now
-const state = (p, id) => p.evaluate(id => { const b = document.getElementById(id), f = b.parentElement.parentElement, cs = getComputedStyle(f), fi = getComputedStyle(b.parentElement);
+const LOOK = id => { const b = document.getElementById(id), f = b.parentElement.parentElement, cs = getComputedStyle(f), fi = getComputedStyle(b.parentElement);
   return { hidden: b.hidden, h: Math.round(b.getBoundingClientRect().height), rows: cs.gridTemplateRows, display: cs.display, shut: f.classList.contains('shut'), folding: f.classList.contains('folding'),
     foldOp: fi.opacity, tProp: cs.transitionProperty, tDur: cs.transitionDuration, fiDur: fi.transitionDuration,
-    anims: document.getAnimations().map(a => a.transitionProperty || a.animationName || '?'), heightKf: document.getAnimations().some(a => a.effect && a.effect.getKeyframes && a.effect.getKeyframes().some(k => 'height' in k)) }; }, id);
+    anims: document.getAnimations().map(a => a.transitionProperty || a.animationName || '?'), heightKf: document.getAnimations().some(a => a.effect && a.effect.getKeyframes && a.effect.getKeyframes().some(k => 'height' in k)) }; };
+const state = (p, id) => p.evaluate(LOOK, id);
+// act(), then the look in the same task (#601): a look 30 or 40 ms later came after the fold had finished under
+// --parallel load (its end is a timer, src/engine/04-dice.js foldShut), so it measured a box already gone
+const actLook = (p, id, act) => p.evaluate('(' + act + ')(); (' + LOOK + ')(' + JSON.stringify(id) + ')');
 const OPEN = { menubox: () => toggleMenu(), rollbox: () => openRollBox(), restbox: () => openRest('choose'), hpedit: () => openDrawer('hp') };
 const SHUT = { menubox: () => toggleMenu(), rollbox: () => closeRollBox(), restbox: () => closeRest(), hpedit: () => closeDrawer() };
 
@@ -41,14 +45,12 @@ withBrowser(async browser => {
   try {
     for (const id of ['menubox', 'rollbox', 'restbox', 'hpedit']) {
       const p = await sheet(browser, base, 390, 'dark');
-      await p.evaluate(OPEN[id]); await p.waitForTimeout(30);
-      const mid = await state(p, id);
+      const mid = await actLook(p, id, OPEN[id]);
       check('390 px, ' + id + ': opening is a grid-template-rows transition, no animation moves height', mid.tProp.includes('grid-template-rows') && mid.anims.includes('grid-template-rows') && !mid.heightKf && !mid.hidden && mid.folding, mid);
       await p.waitForTimeout(450);
       const open = await state(p, id);
       check('390 px, ' + id + ': once open the box stands whole (a real height, fold finished, nothing clipped)', !open.hidden && open.h > 60 && !open.folding && !open.shut && open.foldOp === '1', open);
-      await p.evaluate(SHUT[id]); await p.waitForTimeout(40);
-      const cl = await state(p, id);
+      const cl = await actLook(p, id, SHUT[id]);
       check('390 px, ' + id + ': closing folds (still there, shut, shorter exit than entrance)', !cl.hidden && cl.shut && cl.folding && !cl.heightKf, cl);
       await p.waitForTimeout(400);
       const shut = await state(p, id);
@@ -64,12 +66,10 @@ withBrowser(async browser => {
     // reduced motion: the height jumps, the content fades for 150 ms
     for (const id of ['menubox', 'rollbox', 'restbox', 'hpedit']) {
       const p = await sheet(browser, base, 390, 'light', true);
-      await p.evaluate(OPEN[id]); await p.waitForTimeout(30);
-      const mid = await state(p, id);
+      const mid = await actLook(p, id, OPEN[id]);
       check('390 px, reduced motion, ' + id + ': the box fades in for 150 ms and the height does not animate', mid.fiDur === '0.15s' && mid.tDur === '0s' && !mid.anims.includes('grid-template-rows') && !mid.heightKf, mid);
       await p.waitForTimeout(300);
-      await p.evaluate(SHUT[id]); await p.waitForTimeout(60);
-      const cl = await state(p, id);
+      const cl = await actLook(p, id, SHUT[id]);
       check('390 px, reduced motion, ' + id + ': closing keeps the box for the fade (150 ms) before it collapses', !cl.hidden && cl.shut, cl);
       await p.waitForTimeout(400);
       check('390 px, reduced motion, ' + id + ': then it is gone', (await state(p, id)).hidden);

@@ -85,14 +85,20 @@ for (const [pack, data, out] of BUILT) fs.writeFileSync(path.join(DIST, out), sh
 // data in its #trial-brute-data script and the character's name as the title (same pack, so same storage prefix).
 const FIXTURES = path.join(__dirname, 'fixtures', 'sheets');
 // edit(data), optional: changes the character first (a test's own variant: then pass as: a name for the file).
+// as alone: an unchanged copy of the test's own, for a test that rewrites its data (a sync): before 10 Dec as needed an
+// edit, so those copies were all fixture-<name>.html, which every test process writes afresh when it loads this file,
+// and a page reloaded across that got the original sync time: a fresh tracker (#823: HP one off).
+// Written whole (a temp file, then renamed), so a page loading it while another process writes it never gets half a file.
 function fixtureSheet(name, edit, as) {
   let data = fs.readFileSync(path.join(FIXTURES, name + '.json'), 'utf8').trim();
   if (edit) { const d = JSON.parse(data); edit(d); data = JSON.stringify(d); name = as || name + '-edited'; }
+  else if (as) name = as;
   const title = JSON.parse(data).name;
   const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
   if (!re.test(src)) throw new Error('fixtureSheet: no #trial-brute-data script in ' + path.join(DIST, 'trial-brute.html'));
   const f = path.join(OUT, 'fixture-' + name + '.html');
-  fs.writeFileSync(f, src.replace(re, (m, a, b) => a + data + b).replace(/<title>[^<]*<\/title>/, () => '<title>' + title + '</title>'));
+  fs.writeFileSync(f + '.' + process.pid, src.replace(re, (m, a, b) => a + data + b).replace(/<title>[^<]*<\/title>/, () => '<title>' + title + '</title>'));
+  fs.renameSync(f + '.' + process.pid, f);
   return f;
 }
 // The test names for the sheets: built ones (the output names in tools/build.js) and fixture sheets (absolute paths).
@@ -109,11 +115,31 @@ function check(name, ok, detail) {
   console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || detail === undefined ? '' : '  → ' + JSON.stringify(detail)));
   return ok;
 }
+// Engine coverage (the coverage gate, PIPELINE.md step 6; Menno, 5 Dec 2026): with COVERAGE_DIR set (tools/test.sh does
+// on full runs), each sheet page records which bytes of the engine (/engine/*.js: main.js and the lazy files) ran, and
+// writes them as covered byte ranges to COVERAGE_DIR when it closes; tools/coverage.js joins them into one number. Off
+// otherwise, so ordinary runs pay nothing. Pages a test opens without openSheet aren't measured (a number that only
+// counts what it can see, and only ever compares with itself).
+const COV = process.env.COVERAGE_DIR, COV_PAGES = new Set(); let covN = 0;
+async function covDump(page) {
+  if (!COV_PAGES.delete(page)) return;
+  let entries; try { entries = await page.coverage.stopJSCoverage(); } catch { return; }
+  const out = {};
+  for (const e of entries) {
+    const u = new URL(e.url, 'http://x'); if (!/^\/engine\/[^/]+\.js$/.test(u.pathname) || !e.source) continue;
+    // a byte counts as run when the innermost range around it ran: paint the widest ranges first, nested ones over them
+    const ran = new Uint8Array(e.source.length), rs = e.functions.flatMap(f => f.ranges).sort((a, b) => (b.endOffset - b.startOffset) - (a.endOffset - a.startOffset));
+    for (const r of rs) ran.fill(r.count > 0 ? 1 : 0, r.startOffset, r.endOffset);
+    const spans = []; for (let i = 0; i < ran.length; i++) if (ran[i]) { const a = i; while (i < ran.length && ran[i]) i++; spans.push([a, i]); }
+    const k = u.pathname; out[k] = out[k] || { bytes: e.source.length, spans: [] }; out[k].spans.push(...spans);
+  }
+  if (Object.keys(out).length) fs.writeFileSync(path.join(COV, `engine-${process.pid}-${++covN}.json`), JSON.stringify(out));
+}
 // Runs fn(browser) with a fresh Chromium. A crash counts as a failure; any failure sets a non-zero exit code.
 async function withBrowser(fn) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' });
   try { await fn(browser); } catch (e) { failed++; console.log('FAIL crashed: ' + (e && e.stack || e)); }
-  finally { await browser.close(); }
+  finally { for (const p of [...COV_PAGES]) await covDump(p); await browser.close(); }
   if (failed) { console.log(failed + ' failed'); process.exitCode = 1; }
 }
 // What every test context gets: the visit statistics never load, the web app's first-time tips (src/engine/99-start.js)
@@ -126,13 +152,18 @@ async function offlineExternal(ctx) {
   if (!process.env.TEST_OFFLINE_EXTERNAL) return;
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
 }
+// Measures a page the test opened itself (not through openSheet), e.g. a signed-in owner's sheet (#699 slice B)
+// (call page.covDone() before closing its context: a closed page can't hand its numbers over)
+async function covPage(page) { page.covDone = () => covDump(page); if (COV) { fs.mkdirSync(COV, { recursive: true }); await page.coverage.startJSCoverage({ resetOnNavigation: false }); COV_PAGES.add(page); } }
 // Opens a sheet (a SHEETS name, a file name in DIST, or an absolute path in $OUT) in a fresh context: empty
-// localStorage, the given width and colour scheme. page.errs collects uncaught page errors; page.close2() closes it.
-async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
+// localStorage, the given width and colour scheme. units: the sheets open in metric for the tests (their checks read
+// metres and kilograms; #969 made imperial the default), null leaves the default (tools/test/units.js checks it). page.errs collects uncaught page errors; page.close2() closes it.
+async function openSheet(browser, sheet, width = 390, scheme = 'dark', units = 'metric') {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
   await offlineExternal(ctx);
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
+  await covPage(page);
   const f = SHEETS[sheet] || sheet;
   await serverUp; await page.goto(url(path.isAbsolute(f) ? f : path.join(DIST, f)));
   // Ready = the sheet has drawn (ui, the ☰ button), its fonts are in and no animation still runs (looping and scroll-driven ones aside), then one more frame:
@@ -141,7 +172,8 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
     && document.fonts.status === 'loaded' && !document.getAnimations().some(a => a.playState === 'running' && a.timeline === document.timeline && a.effect && a.effect.getTiming().iterations !== Infinity), null, { timeout: 5000 }).then(() => true, () => false);
   if (ready) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   else await page.waitForTimeout(900);
-  page.close2 = () => ctx.close();
+  if (ready && units) await page.evaluate(u => { if (typeof setUnits === 'function' && !(window.SHEET && window.SHEET.setUnits)) { ui.unitsPick = u; saveUi(); render(); } }, units);
+  page.close2 = async () => { await covDump(page); return ctx.close(); };
   return page;
 }
 // still(page): waits until the page is calm, for a check or a screenshot right after a change (#290 item 5, instead of
@@ -187,4 +219,9 @@ const settled = (page, sel, ms = 5000) => page.evaluate(([sel, ms]) => new Promi
 }), [sel, ms]).catch(() => false);
 // Saves a screenshot as $OUT/<name>.png.
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
-module.exports = { check, withBrowser, openSheet, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };
+// a gear row's action that lives in its Edit menu (#800): open the menu first when it's shut, then click the action
+async function viaMenu(p, sel){
+  await p.evaluate(s => { const b = document.querySelector(s), m = b && b.closest('.gmenu'); if (m && m.hidden) document.querySelector('[aria-controls="'+m.id+'"]').click(); }, sel);
+  await p.click(sel);
+}
+module.exports = { viaMenu, check, withBrowser, openSheet, covPage, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };

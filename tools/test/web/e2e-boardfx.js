@@ -18,22 +18,26 @@
 // (boardfx-*.png in $OUT), and a contact sheet of them.
 // Run: node tools/test/web/e2e-boardfx.js [server URL], or through bash tools/verify.sh e2e-boardfx.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN });
   const player = async (email, link, view, touch) => {
     const p = await make(email, view, touch);
     await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
     p.cid = await p.evaluate(() => window.SHEET.character.id); p.sheetUrl = p.url(); return p;
   };
   const k = await player('bfk' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000003', { width: 390, height: 844 }, true);   // Kestra, phone
+  // #634 (aim bar never shown, twice in full parallel runs, never in loops; no cause found yet): if it happens again, the
+  // test prints what Kestra's page held and its last requests, so the next round starts from evidence
+  const kLog = []; k.on('response', r => { if (/\/api\/|board-fx|spell-areas/.test(r.url())) { kLog.push(r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '').slice(0, 80)); if (kLog.length > 25) kLog.shift(); } });
+  k.on('console', m => { kLog.push('console ' + m.type() + ' ' + m.text().slice(0, 120)); if (kLog.length > 25) kLog.shift(); });
+  const aimbar = () => k.waitForSelector('#bfxaimbar').catch(async e => {
+    const at = await k.evaluate(() => ({ url: location.pathname + location.hash.slice(0, 40), body: document.body.className, aim: !!document.querySelector('#bfxaim'), fx: !!window.BOARD_FX,
+      toasts: [...document.querySelectorAll('.btoast')].map(x => x.textContent) })).catch(x => String(x));
+    console.log('FAIL #634: no aim bar  → ' + JSON.stringify({ at, last: kLog })); throw e; });
   const pip = await player('bfp' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000002', { width: 1280, height: 800 });      // Pip, laptop
   const d = await make('bfd' + t + '@example.test', { width: 1280, height: 800 });
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
@@ -74,7 +78,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('…a spell with no area and no summon (' + plain + ') doesn\'t', !!plain && !(await k.$(placeBtn(plain))) && !!(await k.$('.spell [data-act="cast"][data-spell="' + plain + '"]'))); }
   await k.click(placeBtn('Fireball'));
   await k.waitForURL(/\/board\/[a-z0-9]{15}#place=/); await ready(k);
-  await k.waitForSelector('#bfxaimbar'); await settled(k);
+  await aimbar(); await settled(k);
   ok('the board opens on the aim screen: "Fireball, 6 m radius", Cancel left and Place right', /Fireball, 6 m radius/.test(await k.textContent('#bfxaimbar'))
     && await k.$$eval('#bfxaimbar .bfxbtns button', els => els.map(e => e.dataset.fxact).join()) === 'cancel,place');
   const centre = async (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
@@ -109,7 +113,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── Burning Hands: a cone turned from Kestra's token ──
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals'); await k.evaluate(() => goTab('spells'));
   await k.waitForSelector(placeBtn('Burning Hands')); await k.click(placeBtn('Burning Hands'));
-  await k.waitForURL(/#place=/); await ready(k); await k.waitForSelector('#bfxaimbar'); await settled(k);
+  await k.waitForURL(/#place=/); await ready(k); await aimbar(); await settled(k);
   ok('Burning Hands: "4.5 m cone", turned by dragging', /Burning Hands, 4\.5 m cone/.test(await k.textContent('#bfxaimbar')) && /Drag to turn it/.test(await k.textContent('#bfxaimbar')));
   const kc = await centre(k, '.btok[data-id="' + k.cid + '"]');
   // drag straight down from Kestra (90°: south), then towards the goblin (east, 0°)
@@ -144,7 +148,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals');
   await k.evaluate(async () => { S.conc = 'Fog Cloud'; save(); await pushPlay(); });
   const fog = { c: k.cid, sp: 'Fog Cloud', lvl: 1, base: 1, sh: 'sphere', ft: 20, origin: 'point', conc: true, save: '', dmg: '', pets: [] };
-  await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(fog))); await ready(k); await k.waitForSelector('#bfxaimbar'); await settled(k);
+  await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(fog))); await ready(k); await aimbar(); await settled(k);
   { const c = await centre(k, '.btok[data-id="' + pip.cid + '"]'); await k.touchscreen.tap(c.x, c.y + 60); }
   await k.waitForFunction(() => /1 inside/.test(document.querySelector('#bfxaimbar').textContent));
   await k.click('#bfxaimbar [data-fxact="place"]');
@@ -205,13 +209,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pip.waitForFunction(s => /17 of 24 HP/.test(document.querySelector(s).getAttribute('aria-label')), sph, { timeout: 3000 }).catch(() => {});
   ok('7 damage to the Sphinx on Pip\'s sheet shows on his board within a second: 17 of 24', /17 of 24 HP/.test(await pip.$eval(sph, e => e.getAttribute('aria-label'))));
   await pip.focus(sph); await pip.keyboard.press('Enter'); await pip.waitForSelector('#bpop:not([hidden]) #bpamt'); await pip.fill('#bpamt', '2'); await pip.click('#bpop [data-act="hp"][data-d="-1"]');
+  // the board's change is a play save that goes out after a moment (web/board.js summonHp → playChange): wait for the
+  // server to hold it before the reload (#593: under --parallel load the reload read the record before the save)
+  await watch.poll(sheet2, async () => { const id = SHEET.character.id, c = DATA.creatures[0];
+    const r = await (await fetch('/api/collections/play/records?filter=' + encodeURIComponent('character="' + id + '"'), { headers: { Authorization: SHEET.pb.authStore.token } })).json();
+    const pet = r.items && r.items[0] && r.items[0].state.pet; return !!pet && !!pet[c.id] && pet[c.id].hp === 15; }, null, { timeout: 15000 });
   await sheet2.reload(); await sheet2.waitForSelector('#vitals');
   ok('…and 2 more from the board land on his sheet\'s companion (15)', await sheet2.evaluate(() => petState(DATA.creatures[0]).hp) === 15);
   await sheet2.close(); await pip.click('#bpop [data-act="closepop"]');
   // Spiritual Weapon (Kestra hasn't got it: her sheet concentrates on it, the same address the button makes)
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals'); await k.evaluate(async () => { S.conc = 'Spiritual Weapon'; save(); await pushPlay(); });
   const sw = { c: k.cid, sp: 'Spiritual Weapon', lvl: 2, base: 2, sh: '', ft: 0, origin: 'ranged', conc: true, save: '', dmg: 'force', pets: [] };
-  await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(sw))); await ready(k); await k.waitForSelector('#bfxaimbar'); await settled(k);
+  await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(sw))); await ready(k); await aimbar(); await settled(k);
   await k.click('#bfxaimbar [data-fxact="place"]');
   const swSel = '.btok.summon[aria-label^="Spiritual Weapon"]';
   await d.waitForSelector(swSel, { timeout: 3000 }).catch(() => {});
@@ -223,11 +232,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
   // ── Screenshots: the DM's laptop and Kestra's phone, light and dark, with three areas on the board ──
   await k.evaluate(async () => { S.conc = 'Fog Cloud'; save(); await pushPlay(); });
-  await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(fog))); await ready(k); await k.waitForSelector('#bfxaimbar'); await settled(k);
+  await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(fog))); await ready(k); await aimbar(); await settled(k);
   { const c = await centre(k, '.btok[data-id="' + pip.cid + '"]'); await k.touchscreen.tap(c.x, c.y + 60); } await k.click('#bfxaimbar [data-fxact="place"]');
+  // #634: wait for Kestra's own aim bar to finish clearing ghost before firing hashchange for Fireball (d's SSE can arrive first)
+  await k.waitForSelector('#bfxaimbar', { state: 'detached' });
   await d.waitForSelector('#bfx .bfxa[data-sp="Fog Cloud"]');
   const fire = { c: k.cid, sp: 'Fireball', lvl: 3, base: 3, sh: 'sphere', ft: 20, origin: 'point', conc: false, save: 'dex', dmg: 'fire', inst: true, pets: [] };
-  await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(fire))); await ready(k); await k.waitForSelector('#bfxaimbar'); await settled(k);
+  await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(fire))); await ready(k); await aimbar(); await settled(k);
   { const g = await centre(k, gob); await k.touchscreen.tap(g.x, g.y + 60); } await k.click('#bfxaimbar [data-fxact="place"]');
   await d.waitForSelector('#bfx .bfxa[data-sp="Fireball"]');
   const cone = { c: k.cid, sp: 'Burning Hands', lvl: 1, base: 1, sh: 'cone', ft: 15, origin: 'self', conc: false, save: 'dex', dmg: 'fire', pets: [] };
@@ -236,7 +247,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await d.setViewportSize({ width: 1280, height: 800 }); await d.evaluate(m => localStorage.setItem('dt-mode', m), scheme); await d.reload(); await ready(d); await d.waitForSelector('#bfx .bfxa'); await settled(d);
     { const f = watch.shot('boardfx-dm-1280-' + scheme + '.png'); await d.screenshot({ path: f }); shots.push(f); }
     await k.setViewportSize({ width: 390, height: 844 }); await k.evaluate(m => localStorage.setItem('dt-mode', m), scheme);
-    await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(cone))); await k.reload(); await ready(k); await k.waitForSelector('#bfxaimbar'); await settled(k);
+    await k.goto(B + '/board/' + tid + '#place=' + encodeURIComponent(JSON.stringify(cone))); await k.reload(); await ready(k); await aimbar(); await settled(k);
     { const g = await centre(k, gob); await k.touchscreen.tap(g.x, g.y + 60); } await settled(k);
     { const f = watch.shot('boardfx-phone-390-aim-' + scheme + '.png'); await k.screenshot({ path: f }); shots.push(f); }
     await k.click('#bfxaimbar [data-fxact="cancel"]');

@@ -4,9 +4,13 @@
 // missing from it, because a player can't list them through the records API: the DM journal, saved scenes, stickers
 // (superuser-only rules), and the table's handouts and board maps (readable, but only per table). Two routes:
 //
-//	GET /api/account/dm-data                       → {journal, scenes, stickers, handouts, maps}: the signed-in account's
+//	GET /api/account/dm-data                       → {journal, scenes, stickers, handouts, maps, …, npcs}: the signed-in account's
 //	                                                  own records (journal, scenes and stickers: dm = them; handouts: put up
 //	                                                  by them; maps: on boards of tables they run), each with its file names
+//	                                                  (and cards, #698: on the boards of tables they run, as maps;
+//	                                                  itemGifts, #801: given, received and asked-for items of its characters;
+//	                                                  homebrew, homebrewGiven, homebrewReceived, #766: its DM homebrew
+//	                                                  library, the DM gifts it handed out and those its characters got)
 //	GET /api/account/files/{col}/{id}/{name}       → one of those files, for the page to put into the file as a picture
 //
 // Only the account's own records; another account's, or none, is the same 404, so the answer doesn't say which exist.
@@ -32,26 +36,24 @@ var exportFiles = map[string][]string{
 	"board_handouts": {"file"},
 	"board_maps":     {"file"},
 	"table_pics":     {"file"},
+	"item_pics":      {"file"},
+	"npcs":           {"pic"},
 }
 
-// exportRowsMax: a ceiling on each list, far above what any account can make (5 maps a board, 40 stickers…)
+// exportRowsMax: a ceiling on each list, far above what any account can make (12 maps a board, 40 stickers…)
 const exportRowsMax = 2000
 
 // ownsForExport: is rec the signed-in account's own? journal, scenes, stickers and handouts by their dm field (for a
-// handout, whoever put it up); a campaign picture by its uploader (by, #536); a map by its board's table's DM
+// handout, whoever put it up); a campaign or item picture, or a map, by its uploader (by: #536, #637; maps since #771,
+// as the list below, so a co-DM's map is in the co-DM's download, not the DM's); an NPC by its owner (#693)
 func ownsForExport(app core.App, rec *core.Record, me string) bool {
-	if rec.Collection().Name == "table_pics" {
+	switch rec.Collection().Name {
+	case "npcs":
+		return rec.GetString("owner") == me
+	case "table_pics", "item_pics", "board_maps":
 		return rec.GetString("by") == me
 	}
-	if rec.Collection().Name != "board_maps" {
-		return rec.GetString("dm") == me
-	}
-	b, err := app.FindRecordById("boards", rec.GetString("board"))
-	if err != nil {
-		return false
-	}
-	t, err := app.FindRecordById("tables", b.GetString("table"))
-	return err == nil && t.GetString("dm") == me
+	return rec.GetString("dm") == me
 }
 
 // exportRow: a record as the file holds it: every field except the ones that are only the server's (bytes, ids of
@@ -90,10 +92,12 @@ func accountDmData(e *core.RequestEvent) error {
 		{"stickers", "board_stickers", dbx.HashExp{"dm": me}},
 		{"handouts", "board_handouts", dbx.HashExp{"dm": me}},
 		{"campaignPics", "table_pics", dbx.HashExp{"by": me}}, // the campaign pictures this account put up (#536)
+		{"itemPics", "item_pics", dbx.HashExp{"by": me}},      // the item pictures it put up (#637)
+		{"npcs", "npcs", dbx.HashExp{"owner": me}},            // its NPCs, notes included (#693)
 	} {
 		recs := []*core.Record{}
 		q := e.App.RecordQuery(c.col).AndWhere(c.where).Limit(exportRowsMax)
-		if c.col != "table_pics" { // one picture a table, and no created field (it has updated)
+		if c.col != "table_pics" && c.col != "item_pics" { // no created field (they have updated)
 			q = q.OrderBy("created ASC")
 		}
 		if err := q.All(&recs); err != nil {
@@ -101,16 +105,78 @@ func accountDmData(e *core.RequestEvent) error {
 		}
 		data[c.key] = rowsOf(recs)
 	}
-	// maps: on the boards of the tables this account runs as DM
+	// maps: the ones this account put on a board (its uploads and scene loads: board_maps.by, #771; a co-DM's map is
+	// theirs, as with the pictures above). Walls and lights stay with the table's DM (#847, Menno 11 Dec): only while
+	// this account is still the table's DM or seated co-DM (dmLike) do those fields go into the download.
 	maps := []*core.Record{}
-	err := e.App.RecordQuery("board_maps").
-		InnerJoin("boards", dbx.NewExp("[[boards.id]] = [[board_maps.board]]")).
-		InnerJoin("tables", dbx.NewExp("[[tables.id]] = [[boards.table]]")).
-		AndWhere(dbx.HashExp{"tables.dm": me}).Limit(exportRowsMax).All(&maps)
+	err := e.App.RecordQuery("board_maps").AndWhere(dbx.HashExp{"by": me}).Limit(exportRowsMax).All(&maps)
 	if err != nil {
 		return e.InternalServerError("", err)
 	}
-	data["maps"] = rowsOf(maps)
+	mapRows := rowsOf(maps)
+	canSeeWalls := map[string]bool{}
+	for i, m := range maps {
+		bid := m.GetString("board")
+		allow, ok := canSeeWalls[bid]
+		if !ok {
+			if b, err := e.App.FindRecordById("boards", bid); err == nil {
+				if t, err := e.App.FindRecordById("tables", b.GetString("table")); err == nil {
+					allow = dmLike(e.App, t, me)
+				}
+			}
+			canSeeWalls[bid] = allow
+		}
+		if !allow {
+			delete(mapRows[i], "walls")
+			delete(mapRows[i], "lights")
+		}
+	}
+	data["maps"] = mapRows
+	// cards (#698): on the same boards, joined like the maps; a player's or a co-DM's export holds none of them
+	cards := []*core.Record{}
+	err = e.App.RecordQuery("board_cards").
+		InnerJoin("boards", dbx.NewExp("[[boards.id]] = [[board_cards.board]]")).
+		InnerJoin("tables", dbx.NewExp("[[tables.id]] = [[boards.table]]")).
+		AndWhere(dbx.HashExp{"tables.dm": me}).Limit(exportRowsMax).All(&cards)
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	data["cards"] = rowsOf(cards)
+	// item gifts (#801): every row given to, given by or asked of one of this account's characters (in, out and asks),
+	// without by (the account that made the row: another player's, for a gift received). A deleted character takes its
+	// rows along (to and from cascade); what a receiver accepted lives on in their own play record.
+	gifts := []*core.Record{}
+	err = e.App.RecordQuery("item_gifts").
+		AndWhere(dbx.NewExp("[[to]] IN (SELECT [[id]] FROM {{characters}} WHERE [[owner]] = {:me}) OR [[from]] IN (SELECT [[id]] FROM {{characters}} WHERE [[owner]] = {:me})", dbx.Params{"me": me})).
+		OrderBy("created ASC").Limit(exportRowsMax).All(&gifts)
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	data["itemGifts"] = rowsOf(gifts)
+	for _, g := range data["itemGifts"].([]map[string]any) {
+		delete(g, "by")
+	}
+	// DM homebrew items (#766): the library items this account owns or made as a co-DM (in its DM's library), the DM
+	// gifts it handed out and those given to its characters; without owner and by (another account's id, as above)
+	for _, c := range []struct {
+		key, col, where string
+	}{
+		{"homebrew", "homebrew_items", "[[owner]] = {:me} OR [[by]] = {:me}"},
+		{"homebrewGiven", "dm_gifts", "[[by]] = {:me}"},
+		{"homebrewReceived", "dm_gifts", "[[to]] IN (SELECT [[id]] FROM {{characters}} WHERE [[owner]] = {:me})"},
+	} {
+		recs := []*core.Record{}
+		err := e.App.RecordQuery(c.col).AndWhere(dbx.NewExp(c.where, dbx.Params{"me": me})).OrderBy("created ASC").Limit(exportRowsMax).All(&recs)
+		if err != nil {
+			return e.InternalServerError("", err)
+		}
+		rows := rowsOf(recs)
+		for _, r := range rows {
+			delete(r, "owner")
+			delete(r, "by")
+		}
+		data[c.key] = rows
+	}
 	e.Response.Header().Set("Cache-Control", "private, no-store")
 	return e.JSON(http.StatusOK, data)
 }

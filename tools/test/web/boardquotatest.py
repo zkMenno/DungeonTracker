@@ -7,37 +7,21 @@
 #   • an enemy picture counts too
 #   • a map that doesn't fit is refused and nothing is stored; the allowance covers every table of the DM
 #   • an admin's allowance for the account (users.storage_mb) lets the same map in; 0 goes back to 200 MB
+#   • at quota, the 12th map of a board is refused (#698)
 #   • a scene load's map copies count toward the DM who loaded it; a co-DM's upload toward the co-DM
 #   • near the limit, a scene's Undo that only swaps the maps back fits (the Undo copy isn't counted with them)
 # Accounts made by the test superuser (REVIEW.md R11). Run: python3 tools/test/web/boardquotatest.py [server URL], or
 # bash tools/verify.sh boardquotatest.
-import io, json, os, random, sys, urllib.error, urllib.parse, urllib.request, uuid
-from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import json, os, random, sys, urllib.error, urllib.parse, urllib.request, uuid
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import _su, check, jpeg, all_ok   # the shared test helpers (#534)
+import _http
 ADDR = '10.251.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address: its uploads don't share 127.0.0.1's allowance
+req = functools.partial(_http.req, xff=ADDR, timeout=120)
 RUN = uuid.uuid4().hex[:5]
 MB = 1024 * 1024
 
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r, timeout=120) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    n = 'bq' + n + RUN
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-def jpeg(w, h):
-    b = io.BytesIO(); Image.new('RGB', (w, h), (120, 140, 90)).save(b, 'JPEG', quality=60); return b.getvalue()
+def user(n): return _http.user('bq' + n + RUN)   # the shared helper, with this test's own names
 def upmap(table, tok, data):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + data + ('\r\n--%s--\r\n' % k).encode()
@@ -108,4 +92,14 @@ s, r = upmap(T1, tp, jpeg(1000, 700)); CM = r.get('id', '') if s == 200 else ''
 s, raw = req('GET', '/api/collections/board_maps/records/' + CM, tok=SU)
 check('a co-DM\'s map counts toward the co-DM, not the DM', CM and raw.get('by') == ip and used().get('used') == total(), [raw.get('by'), ip, used().get('used'), total()])
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+# ── At quota, the 12th map is refused (#698: 12 maps a board, the storage still the limit) ─────────────────────
+T3 = mk()['table']['id']
+ups = [upmap(T3, td, jpeg(320, 200))[0] for _ in range(11)]
+on3 = lambda: req('GET', '/api/collections/board_maps/records?perPage=50&filter=' + urllib.parse.quote("board.table='%s'" % T3), tok=SU)[1].get('totalItems')
+check('set-up: 11 maps on one board', ups == [200] * 11 and on3() == 11, [ups, on3()])
+s, fp = req('POST', '/api/collections/foe_pics/records', {'owner': idm, 'eid': 'full' + RUN[:4], 'bytes': 200 * MB - used(T3).get('used', 0) - 1000}, SU)
+s, r = upmap(T3, td, jpeg(320, 200))
+check('a DM at quota can\'t add the 12th map, nothing stored', s == 400 and 'fill your storage' in json.dumps(r) and on3() == 11, [s, r, on3()])
+req('DELETE', '/api/collections/foe_pics/records/' + fp.get('id', 'x'), tok=SU)
+
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

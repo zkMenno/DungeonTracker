@@ -15,16 +15,27 @@
     "reconnecting": "Reconnecting…",
     "fullScreen": "Full screen",
     "leaveFullScreen": "Leave full screen",
-    "dmScreen": "DM screen",
+    "dmScreen": "DM Tools",
     "home": "Home",
     "saved": "Saved",
     "saving": "Saving…"
+  },
+  "turnbar": {
+    "label": "Turns",
+    "back": "Back",
+    "backLong": "Back one turn",
+    "next": "Next turn",
+    "foe": "Recharge and legendary actions: DM Tools",
+    "tooFast": "Too fast: wait a moment",
+    "notSent": "Couldn’t send: try again"
   },
   "bar": {
     "label": "Map tools",
     "fit": "Fit",
     "follow": "Follow me",
     "showAll": "Show all",
+    "goTo": "Go to",
+    "goToTitle": "Go to a map",
     "freeMode": "Free movement",
     "turnMode": "In turns",
     "undo": "Undo",
@@ -34,7 +45,8 @@
     "lock": "Lock tokens",
     "locked": "Tokens locked",
     "cover": "Cover",
-    "fog": "Fog"
+    "fog": "Fog",
+    "ribbon": "Party"
   },
   "rail": {
     "view": "View",
@@ -66,7 +78,7 @@
     "heightRedone": "{name}’s height set again (set by {who})"
   },
   "empty": {
-    "dmIntro": "Map mode: a simple VTT for your in-person table.",
+    "dmIntro": "Map Mode: a simple VTT for your in-person table.",
     "dmDrop": "Drop a map here, or choose one.",
     "choose": "Choose a map",
     "noMap": "The DM hasn’t laid out a map yet."
@@ -75,7 +87,16 @@
     "hidden": "hidden",
     "hiddenHelp": "Hidden from the players. Put it on the map to reveal it there.",
     "revealed": "{name} is on the map: the players see it now.",
-    "place": "Place:"
+    "place": "Place:",
+    "party": "Party",
+    "everyone": "Place everyone",
+    "members": "Show {name} one by one",
+    "more": "{n} more ›",
+    "full": "A board holds 60 tokens at most. Take some off first.",
+    "backInTray": "{what} went back to the tray.",
+    "placed": "{n} placed. Undo takes them back.",
+    "all": "Everyone",
+    "someLeft": "{n} placed; {left} didn’t fit near the drop and wait in the tray."
   },
   "pop": {
     "hidden": "{name} is hidden from the players. It waits in the tray.",
@@ -121,7 +142,38 @@
     "remove": "Delete",
     "scale": "Size",
     "dragHow": "Drag the map to move it.",
-    "limits": "Up to 5 maps (JPEG, PNG or WebP). Big pictures are shrunk before they’re sent.",
+    "lineup": "Line up",
+    "lineupHow": "The map shows half see-through over the grid. Drag it so its squares sit on the grid lines, and drag the round handle at its corner to make it bigger or smaller.",
+    "corners": "Tap a square’s corners",
+    "cornersHow": "Tap two opposite corners of one square drawn on this map. It will grow or shrink so that square fits the grid.",
+    "cornersBad": "Those two taps were too close together. Tap opposite corners of one square.",
+    "cornersRange": "That would make the map smaller than 5 % or bigger than 2,000 % of its own size. Tap opposite corners of one square drawn on the map.",
+    "linedUp": "Map lined up on the grid",
+    "lineupDone": "Done",
+    "limits": "Up to 12 maps (JPEG, PNG or WebP). Big pictures are shrunk before they’re sent.",
+    "ground": "Ground",
+    "groundHow": "No map yet? Cover the grid with a ground: 24 by 16 squares, sent as a map you can move, hide or delete.",
+    "library": "Battle map library",
+    "libraryOpen": "Browse {n} painted maps",
+    "libraryHow": "Pick a map and it fills the board at its size in squares, laid on the grid’s corner. You move, hide or delete it like any map.",
+    "libraryBack": "Back to Maps",
+    "librarySearch": "Search the maps",
+    "librarySearchHint": "Tavern, cave, ship…",
+    "libraryLoading": "Opening the map library…",
+    "libraryFailed": "The map library didn’t load. Check your connection and try again.",
+    "libraryNoMatch": "No map matches that.",
+    "libraryCount": "{n} maps",
+    "libraryCountOne": "1 map",
+    "libraryClear": "Clear filters",
+    "fSize": "Size",
+    "fWorld": "World",
+    "fEnv": "Place",
+    "fInout": "In or out",
+    "fVibe": "Vibe",
+    "fLight": "Light",
+    "fGeneric": "Classic encounters",
+    "librarySize": "{across} × {down} squares",
+    "libraryFull": "The board holds 12 maps. Delete one to add another.",
     "upload": "Upload a map",
     "uploading": "Sending the map…",
     "added": "Map added. Everyone at the table sees it.",
@@ -142,7 +194,7 @@
   },
   "fail": {
     "home": "Back to your characters",
-    "noTable": "That isn’t a map address. Open the map from your sheet or the DM screen.",
+    "noTable": "That isn’t a map address. Open the map from your sheet or the DM Tools.",
     "notYours": "This map isn’t yours to see: you’re not seated at this table, or it’s gone.",
     "offline": "The map can’t be reached right now. Check your connection and try again."
   },
@@ -230,6 +282,14 @@
     "notFlat": "This picture has no plain background to remove. Use it as it is, or pick another.",
     "done": "Background removed. Move the slider if it took too much or too little."
   },
+  "frame": {
+    "title": "Frame the token",
+    "label": "The picture inside the round token",
+    "hint": "Drag the picture to move it, pinch or use the slider to zoom. Arrow keys move it, + and - zoom.",
+    "zoom": "Zoom",
+    "cancel": "Cancel",
+    "use": "Use this"
+  },
   "cover": {
     "title": "Cover the map",
     "add": "Add a cover. It lands in the middle of the screen.",
@@ -282,7 +342,14 @@
     "reveal": "Lift fog as heroes move",
     "revealMap": "on map {n}",
     "revealRadius": "Light radius",
-    "revealDv": "Darkvision counts"
+    "revealDv": "Darkvision counts",
+    "revealHere": "Reveal here",
+    "hideAgain": "Hide again",
+    "revealHint": "Drag over the room to reveal it.",
+    "hideHint": "Drag over the area to hide it again.",
+    "revealed": "Revealed.",
+    "hidden": "Hidden again.",
+    "undo": "Undo"
   },
   "handouts": {
     "button": "Handouts",
@@ -309,7 +376,8 @@
     "shown": "Shown to the table.",
     "removed": "Removed for everyone.",
     "viewer": "Handout",
-    "picFailed": "The picture didn’t load. Check the connection and open it again."
+    "picFailed": "The picture didn’t load. Check the connection and open it again.",
+    "report": "Report"
   },
   "draw": {
     "button": "Marks",
@@ -323,7 +391,6 @@
     "clearedMine": "Your drawings are cleared.",
     "lock": "Lock drawing",
     "unlock": "Let everyone draw",
-    "done": "Done",
     "measure": "{m} m ({n} squares)",
     "measureOne": "1.5 m (1 square)",
     "hintRuler": "Drag from a token or any square to measure. Two fingers still move the map.",
@@ -352,7 +419,6 @@
   "scenes": {
     "button": "Scenes",
     "title": "Scenes",
-    "close": "Close",
     "empty": "No scenes yet. Save this map below, with its tokens, fog, stickers and your notes, ready to load at any of your tables.",
     "listLoading": "Opening your scenes…",
     "holds": "Maps: {maps}, tokens: {tokens}, stickers: {stickers}",
@@ -387,14 +453,13 @@
   "stickers": {
     "button": "Stickers",
     "title": "Stickers",
-    "close": "Close",
     "hint": "Tap a sticker below to lay it in the middle of the view. Drag one on the map to move it; tap it to make it bigger, smaller or turn it.",
     "selected": "The picked sticker",
     "smaller": "Smaller",
     "bigger": "Bigger",
     "turn": "Turn",
     "remove": "Remove",
-    "set": "The drawn set",
+    "set": "Props and effects",
     "own": "Your own",
     "ownLoading": "Opening your stickers…",
     "ownEmpty": "None of your own yet. Upload a picture: a see-through PNG works best.",
@@ -424,7 +489,34 @@
     "altar": "Altar",
     "fountain": "Fountain",
     "lever": "Lever",
-    "flip": "Flip"
+    "flip": "Flip",
+    "search": "Find a sticker",
+    "searchHint": "Barrel, chest, fire…",
+    "cats": "Kinds of sticker",
+    "all": "All",
+    "drawn": "Drawn",
+    "noMatch": "No sticker matches that. Try another word or All.",
+    "artLoading": "Opening the props and effects…",
+    "artFailed": "The props and effects didn’t open. Close Stickers and open it again.",
+    "cEffects": "Effects",
+    "cTavern": "Tavern and home",
+    "cDungeon": "Dungeon",
+    "cNature": "Nature",
+    "cTown": "Town and market",
+    "cArcane": "Arcane and library",
+    "cTemple": "Temple",
+    "cWater": "Water and coast",
+    "cCastle": "Castle and siege",
+    "cShip": "Ships and vehicles",
+    "cTraps": "Traps and hazards",
+    "cDoors": "Doors, walls and stairs",
+    "cUnderdark": "Underdark and caves",
+    "cPlanar": "Planar and eldritch",
+    "cCamp": "Camp and travel",
+    "cFarm": "Farm and animals",
+    "cLight": "Light and remains",
+    "cTreasure": "Treasure and loot",
+    "cMarkers": "Markers"
   },
   "extras": {
     "yourTurn": "Your turn!",
@@ -516,7 +608,7 @@
     "until": "until {time}",
     "endOne": "End",
     "codmTitle": "Co-DM",
-    "codmText": "A player who runs the map with you: everything you can do here, except naming a co-DM or stepping in as DM. Not your DM screen, journal or scenes.",
+    "codmText": "A player who runs the map with you: everything you can do here, except naming a co-DM or stepping in as DM. Not your DM Tools, journal or scenes.",
     "codmLabel": "Co-DM at this table",
     "codmNone": "Nobody",
     "codmNow": "{who} is your co-DM.",
@@ -563,7 +655,6 @@
     "edit": "Edit",
     "tokenLights": "Token lights",
     "finish": "Finish",
-    "done": "Done",
     "back": "Back",
     "off": "No light",
     "closed": "Closed",
@@ -601,6 +692,7 @@
     "vttTooMuch": "That map file has too much in it besides its picture (2 MB at most). Simplify its walls and lights and export it again.",
     "vttDone": "Map in with its walls ({walls}), doors ({doors}) and lights ({lights}).",
     "vttKept": "The file had {of} walls and doors; the {n} longest are kept, doors first.",
+    "vttLightsKept": "The file had {of} lights; {n} are kept (at most 40, and only those on the picture).",
     "vttDevice": "This device can’t open the map file’s picture (it may be too big for a phone). Try it on a computer.",
     "vttBusy": "Still bringing in the last map file."
   },
@@ -665,7 +757,11 @@
     "removed": "{what} removed. Undo puts it back.",
     "putBack": "{what} put back.",
     "mapSure": "Delete {name} for good?",
-    "keep": "Keep it"
+    "keep": "Keep it",
+    "bringHere": "Bring the table here",
+    "brought": "The table gathers at {name}.",
+    "report": "Report this picture",
+    "reportSticker": "A sticker"
   },
   "edit": {
     "chip": "Editing the map",
@@ -673,5 +769,40 @@
     "doneLong": "Done editing the map",
     "editMap": "Edit map",
     "locked": "The map is locked. Right-click or long-press › Edit map to change it."
+  },
+  "cards": {
+    "note": "Note",
+    "card": "Card",
+    "handout": "Handout",
+    "hidden": "Hidden",
+    "close": "Close",
+    "show": "Show to the table",
+    "showHelp": "Players see it even in fog.",
+    "hide": "Hide from players",
+    "size": "Size",
+    "small": "Small",
+    "medium": "Medium",
+    "large": "Large",
+    "remove": "Remove",
+    "addNote": "Add a note here",
+    "addNpc": "Add an NPC here",
+    "addHandout": "Add a handout here",
+    "newNote": "New note",
+    "noteLabel": "What the note says (players see it once you show it)",
+    "cancel": "Cancel",
+    "place": "Place the note",
+    "writeFirst": "Write the note first.",
+    "placed": "Placed, hidden. Right-click or long-press it › Show to the table.",
+    "noNpcs": "You have no NPCs yet. Make one in the DM Tools, under NPCs.",
+    "noHandouts": "This table has no handouts yet. Show one from 📜 Handouts first.",
+    "npcGone": "That NPC isn’t yours any more, so its card can’t come back."
+  },
+  "help": {
+    "label": "How it works"
+  },
+  "ribbon": {
+    "label": "The party",
+    "hp": "{hp} of {max} HP",
+    "down": "down"
   }
 }

@@ -1,14 +1,17 @@
 // "Download my data" holds everything the account has (#84: the Privacy page and the Your data tab say "everything"):
 // the account with its units, characters, trackers, notes, table seats and tables, DM enemies and fights, feedback,
 // linked outside sign-ins and recent sign-ins, and nothing of another account. Feedback screenshots too (#381), and the
-// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), and campaign pictures (#536). Pattern: e2e-legal.js.
+// DM's journal, scenes, stickers, handouts and board maps with their pictures (#396), campaign pictures (#536), item
+// pictures (#714) and the board cards, never in a seated player's or the co-DM's file (#698), and the account's
+// settings record (user_prefs, #699), never another account's; its DM homebrew library and the DM gifts it gave and got
+// (#766), without any account id. Pattern: e2e-legal.js.
 // Run: node tools/test/web/e2e-export.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 // Invented accounts (exporter@example.test, and a second one made straight on the server); both deleted at the end.
 const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 400))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
   // one call as the superuser: the parsed answer (or {} when it has none)
@@ -44,8 +47,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const link = await api('POST', '/api/collections/_externalAuths/records', { collectionRef: users.id, recordRef: uid, provider: 'google', providerId: 'export-test-1234' });
   const other = await api('POST', '/api/collections/users/records', { email: 'exporter-other@example.test', password: 'Passw0rd-other', passwordConfirm: 'Passw0rd-other', username: 'exporterother' });
   const otherFoe = await api('POST', '/api/collections/foe_types/records', { owner: other.id, eid: 'otherfoe', data: { name: 'Someone else’s ogre' } });
-  ok('set-up: table, seat, enemy, fight, linked sign-in and a second account made', [table, seat, foe, fight, link, other, otherFoe].every(x => x._status === 200),
-    [table, seat, foe, fight, link, other, otherFoe].map(x => x._status));
+  // the account's settings (#699, user_prefs: one record per account, written only through /api/prefs, so made here as
+  // the superuser), and the other account's, which must stay out. Since slice B (#831) the app may already have made
+  // the account's one record (its dice and sounds), so the set-up writes into that record when there is one.
+  const prefsData = { data: { p: { skin: 'expskin', foeHid: true }, at: { skin: 1765300000000 } } };
+  const ownPrefs = await first('user_prefs', `owner='${uid}'`);
+  const prefs = ownPrefs ? await api('PATCH', '/api/collections/user_prefs/records/' + ownPrefs.id, prefsData)
+    : await api('POST', '/api/collections/user_prefs/records', Object.assign({ owner: uid }, prefsData));
+  const otherPrefs = await api('POST', '/api/collections/user_prefs/records', { owner: other.id, data: { p: { skin: 'otherskin' }, at: {} } });
+  ok('set-up: table, seat, enemy, fight, linked sign-in and a second account made', [table, seat, foe, fight, link, other, otherFoe, prefs, otherPrefs].every(x => x._status === 200),
+    [table, seat, foe, fight, link, other, otherFoe, prefs, otherPrefs].map(x => x._status));
 
   // the DM's own token picture for the enemy type (#278 job 2), uploaded by the account itself
   const jpg = fs.readFileSync(require('path').join(__dirname, '..', 'fixtures', 'portrait-photo.jpg')).toString('base64');
@@ -71,11 +82,27 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const undo = await api('POST', '/api/collections/board_scenes/records', { dm: uid, kind: 'undo', table: table.id, name: 'Export undo copy', data: { v: 1 } });
   const sticker = await form('board_stickers', { dm: uid, name: 'Export sticker' }, [['file', png, 'image/png', 's.png']]);
   const handout = await form('board_handouts', { table: table.id, dm: uid, kind: 'image', title: 'Export handout', w: 10, h: 10 }, [['file', jpgBuf, 'image/jpeg', 'h.jpg']]);
-  const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0 }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);
+  const mapWalls = [{ i: 'w1', a: [10, 10, 90, 10], k: 'w' }], mapLights = [{ i: 'l1', x: 50, y: 50, b: 6, d: 12 }];
+  const bmap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 0, by: uid, walls: mapWalls, lights: mapLights }, [['file', jpgBuf, 'image/jpeg', 'b.jpg']]);   // by: its uploader, as every upload sets it (#771 picks maps by it)
   const cpic = await form('table_pics', { table: table.id, by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'c.jpg']]);   // the campaign picture (#536)
+  const npc = await form('npcs', { owner: uid, name: 'Export NPC', notes: 'Export NPC notes', bytes: 100 }, [['pic', png, 'image/png', 'n.png']]);   // an NPC with its picture (#693)
   const otherJournal = await api('POST', '/api/collections/dm_journal/records', { table: table.id, dm: other.id, text: 'Someone else’s journal' });
-  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout and board map', [board, journal, scene, undo, sticker, handout, bmap, cpic, otherJournal].every(x => x._status === 200),
-    [board, journal, scene, undo, sticker, handout, bmap, cpic, otherJournal].map(x => x._status + ' ' + (x.message || '')));
+  const bcard = await api('POST', '/api/collections/board_cards/records', { board: board.id, kind: 'note', text: 'Export card: the door is a mimic', x: 10, y: 20, w: 200 });   // a card on the board (#698)
+  // the other account sits at this table as a player (and below as its co-DM): the DM's board cards are not theirs to export
+  const otherChar = await api('POST', '/api/collections/characters/records', { ddb_id: 900000003, owner: other.id, data: { id: 900000003 }, visibility: 'private' });
+  const otherSeat = await api('POST', '/api/collections/memberships/records', { table: table.id, character: otherChar.id, user: other.id, name: 'Other' });
+  // item pictures (#714): one this account put up (with its small copy, the photo's first 100 KB: under small's 256 KB), and a co-DM's on this account's table, which
+  // goes in the co-DM's file, not this one
+  const ipic = await form('item_pics', { table: table.id, item: 'd714001', by: uid, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'i.jpg'], ['small', jpgBuf.subarray(0, 100000), 'image/jpeg', 'is.jpg']]);
+  const otherIpic = await form('item_pics', { table: table.id, item: 'd714002', by: other.id, bytes: 100 }, [['file', jpgBuf, 'image/jpeg', 'o.jpg']]);
+  // and a map the co-DM put on this account's board (#771): it goes in the co-DM's file, not this one (walls/lights only while still DM or seated co-DM, #847)
+  // a homebrew library item (#766), a DM gift of it to the other account's character, and one this account's character got
+  const hb = await api('POST', '/api/collections/homebrew_items/records', { owner: uid, name: 'Export homebrew blade', filter: 'Weapon', text: 'Export homebrew text', tables: [table.id] });
+  const hbOut = await api('POST', '/api/collections/dm_gifts/records', { table: table.id, to: otherChar.id, hb: hb.id, by: uid, state: 'pending', qty: 1, item: { name: 'Export homebrew blade', dm: true } });
+  const hbIn = await api('POST', '/api/collections/dm_gifts/records', { to: char.id, by: other.id, state: 'accepted', qty: 1, item: { name: 'Export gift received', dm: true } });
+  const otherMap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 1, by: other.id, walls: mapWalls, lights: mapLights }, [['file', jpgBuf, 'image/jpeg', 'om.jpg']]);
+  ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat, hb, hbOut, hbIn].every(x => x._status === 200),
+    [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat, hb, hbOut, hbIn].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -99,7 +126,28 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     (data.boardMaps || []).map(x => [x.id, (x.pictures || []).map(y => String(y).length)]));
   ok('…the campaign picture it put up, as a JPEG (#536)', (data.campaignPictures || []).some(x => x.id === cpic.id && (x.pictures || []).length === 1 && /^data:image\/jpeg;base64,.{100}/.test(x.pictures[0])),
     (data.campaignPictures || []).map(x => [x.id, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+  ok('…the NPC with its notes and its picture, as a PNG (#693)', (data.npcs || []).some(x => x.id === npc.id && x.notes === 'Export NPC notes' && (x.pictures || []).length === 1 && /^data:image\/png;base64,/.test(x.pictures[0]) && !('bytes' in x)),
+    (data.npcs || []).map(x => [x.id, x.notes, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+  ok('…the board\'s card (#698)', (data.cards || []).some(x => x.id === bcard.id && x.text === 'Export card: the door is a mimic' && x.board === board.id && x.w === 200), data.cards);
+  {   // item pictures (#714): its own, as a JPEG, without its file names; not the co-DM's
+    const ip = (data.itemPictures || []).find(x => x.id === ipic.id) || {}, ijs = JSON.stringify(data.itemPictures || []);
+    ok('…the item picture it put up, as a JPEG (#714)', (ip.pictures || []).length === 1 && /^data:image\/jpeg;base64,.{100}/.test(ip.pictures[0]),
+      (data.itemPictures || []).map(x => [x.id, (x.pictures || []).map(y => String(y).slice(0, 30))]));
+    ok('…without its file names (neither file nor small, as a key or a value)', !('file' in ip) && !('small' in ip) && ipic.file && ipic.small && !ijs.includes(ipic.file) && !ijs.includes(ipic.small), Object.keys(ip));
+    ok('…and every picture came: no “couldn’t be fetched” after a clean export', !/couldn’t be fetched/.test(await p.evaluate(() => document.querySelector('#msg').textContent)));
+    ok('…and not a co-DM\'s item picture on its table', !(data.itemPictures || []).some(x => x.id === otherIpic.id) && !js.includes(otherIpic.id || 'none'));
+  }
+  {   // DM homebrew items (#766): the library, the gift given and the gift received, without owner, by or the other account's id
+    const rows = [...(data.homebrewItems || []), ...(data.homebrewGiven || []), ...(data.homebrewReceived || [])];
+    ok('…its homebrew library item with its text (#766)', (data.homebrewItems || []).some(x => x.id === hb.id && x.name === 'Export homebrew blade' && x.text === 'Export homebrew text'), data.homebrewItems);
+    ok('…the DM gift it gave and the one its character got', (data.homebrewGiven || []).some(x => x.id === hbOut.id && x.state === 'pending') && (data.homebrewReceived || []).some(x => x.id === hbIn.id && x.item.name === 'Export gift received'),
+      { given: data.homebrewGiven, received: data.homebrewReceived });
+    ok('…without owner, by or the other account\'s id', rows.length === 3 && rows.every(x => !('owner' in x) && !('by' in x)) && !JSON.stringify(rows).includes(other.id), rows);
+  }
   ok('…and not another account\'s journal', !js.includes('Someone else’s journal'));
+  ok('…the account\'s settings, with when each was changed (#699)', data.settings && data.settings.values.skin === 'expskin' && data.settings.values.foeHid === true
+    && data.settings.changed.skin === 1765300000000 && !!data.settings.updated, data.settings);
+  ok('…and not another account\'s settings', !js.includes('otherskin') && !js.includes(otherPrefs.id || 'none'));
   // the file route serves only the account's own files: the other account gets a 404 for the DM's map
   const otherTok = (await (await fetch(B + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'exporter-other@example.test', password: 'Passw0rd-other' }) })).json()).token;
   const fname = (bmap.file || '');
@@ -107,7 +155,32 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const theirs = (await fetch(B + '/api/account/files/board_maps/' + bmap.id + '/' + fname, { headers: { Authorization: otherTok } })).status;
   const otherData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
   ok('the account\'s own file route: the DM gets the map (200), another account 404, and its own list holds only its own journal', mine === 200 && theirs === 404
-    && (otherData.journal || []).length === 1 && !(otherData.maps || []).length && !(otherData.scenes || []).length, { mine, theirs, otherData: JSON.stringify(otherData).slice(0, 300) });
+    && (otherData.journal || []).length === 1 && (otherData.maps || []).map(m => m.id).join() === otherMap.id && !(otherData.scenes || []).length, { mine, theirs, otherData: JSON.stringify(otherData).slice(0, 300) });
+  // a map the co-DM uploaded (#771): in their list and their file route, not in the DM's
+  const omU = '/api/account/files/board_maps/' + otherMap.id + '/' + (otherMap.file || '');
+  const omDm = await p.evaluate(async u => (await fetch(u, { headers: { Authorization: pb.authStore.token } })).status, omU);
+  const omThem = (await fetch(B + omU, { headers: { Authorization: otherTok } })).status;
+  ok('a co-DM\'s map is in the co-DM\'s download (list and file), not the DM\'s (#771)', omThem === 200 && omDm === 404 && !(data.boardMaps || []).some(m => m.id === otherMap.id) && (data.boardMaps || []).some(m => m.id === bmap.id), { omThem, omDm, dm: (data.boardMaps || []).map(m => m.id) });
+  ok('…a player seated at the table exports none of the DM\'s board cards (#698)', Array.isArray(otherData.cards) && !otherData.cards.length && !JSON.stringify(otherData).includes('mimic'), otherData.cards);
+  const codm = await api('PATCH', '/api/collections/tables/records/' + table.id, { codm: other.id });
+  const codmData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
+  ok('…nor does the table\'s co-DM', codm._status === 200 && codm.codm === other.id && Array.isArray(codmData.cards) && !codmData.cards.length && !JSON.stringify(codmData).includes('mimic'), [codm._status, codmData.cards]);
+  // walls and lights stay with the table's DM (#847, Menno 11 Dec): present for DM and seated co-DM, absent for a
+  // regular player or a co-DM who left the table — even for maps they uploaded themselves
+  {
+    const dmMap = (data.boardMaps || []).find(m => m.id === bmap.id) || {};
+    const asPlayer = (otherData.maps || []).find(m => m.id === otherMap.id) || {};
+    const asCodm = (codmData.maps || []).find(m => m.id === otherMap.id) || {};
+    const left = await api('DELETE', '/api/collections/memberships/records/' + otherSeat.id);
+    const leftData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();
+    const asLeft = (leftData.maps || []).find(m => m.id === otherMap.id) || {};
+    ok('walls and lights stay with the DM: present for DM and seated co-DM, absent once a co-DM leaves (#847)',
+      Array.isArray(dmMap.walls) && dmMap.walls.length === 1 && Array.isArray(dmMap.lights) && dmMap.lights.length === 1
+      && !('walls' in asPlayer) && !('lights' in asPlayer)
+      && Array.isArray(asCodm.walls) && asCodm.walls.length === 1 && Array.isArray(asCodm.lights) && asCodm.lights.length === 1
+      && left._status === 204 && asLeft.id === otherMap.id && !('walls' in asLeft) && !('lights' in asLeft),
+      { dm: [!!dmMap.walls, !!dmMap.lights], player: ['walls' in asPlayer, 'lights' in asPlayer], codm: [!!asCodm.walls, !!asCodm.lights], left: [left._status, asLeft.id, 'walls' in asLeft, 'lights' in asLeft] });
+  }
   // …and the same for a scene's picture and a sticker, the two kinds that check ownership by their own dm field
   const st = async (u, tok) => (await fetch(B + u, { headers: { Authorization: tok } })).status;
   const sceneU = '/api/account/files/board_scenes/' + scene.id + '/' + [].concat(scene.maps || [])[0], stickU = '/api/account/files/board_stickers/' + sticker.id + '/' + (sticker.file || '');

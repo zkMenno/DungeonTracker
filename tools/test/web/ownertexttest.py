@@ -8,26 +8,10 @@
 # Players in the sheet's own D&D Beyond campaign (a verified character in it, or its proven DM) get the full text
 # (Menno, 27 Nov). Own accounts (otp1, otq1, otr1, otd1), invented D&D Beyond ids 900000001 and 900000003 (saved answers, tools/test/fixtures/ddb).
 # Run: python3 tools/test/web/ownertexttest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, urllib.parse, sys, threading, queue
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, json, urllib.request, urllib.error, urllib.parse, sys, threading, queue
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, user, check, all_ok   # the shared test helpers (#534)
 NOTE = 'Rules text shows only to the sheet’s owner.'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
-# Accounts are made by the superuser (sign-up requests are refused since #45): (token, user id).
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, SU)
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check (with what came back when it fails) and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:400]))
-
 # An invented stored sheet (the shape of src/engine/01-model.js compact): one SRD and one paid text of each kind,
 # and the player's own item.
 def sheet(ddb, mark):
@@ -150,4 +134,4 @@ TOPIC = 'characters/'+cp['id']+'?options='+urllib.parse.quote(json.dumps({'query
 sq = subscribe(tq); check('another player can\'t subscribe to the sheet\'s live updates (#216)', sq == 403, sq)
 
 for c in (cp, cq): req('DELETE',C+c['id'],tok=SU)
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

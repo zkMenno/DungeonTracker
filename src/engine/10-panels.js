@@ -85,18 +85,9 @@ function profsHtml(){
     + '</dl>'
     + '<p class="small muted" style="margin:8px 0 0">{{sheet.stats.tapAnyProficiencyFor}}</p>';
 }
-// Who the character is, in a sentence, at the top of the Stats tab (it used to sit under the name in the header:
-// Menno, 10 Nov, "just to clean it up"): "Halfling Rogue 3 (Swashbuckler), proficiency bonus +2"; with more than one
-// class "Fighter 2 and Wizard 3" plus the total level. On desktop it sits under the name instead (cls 'whodesk',
-// §13; Menno 10 Nov), and the Stats copy hides there.
-function whoLine(cls){
-  const cl = D.line.split(' / ');
-  return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+esc(D.totalLevel)+' pb='+sgn(D.pb)+'}}'
-    : '{{sheet.stats.who species='+esc(DATA.race.name)+' classes='+esc(cl[0])+' pb='+sgn(D.pb)+'}}')+'</p>';
-}
 // The short line at the top of the sheet (Stats tab, and under the name on desktop; #198 item 10, Menno picked it):
 // "Level 6 Halfling, Rogue 3 and Fighter 3", class levels without subclasses; one class: "Level 5 Halfling Rogue".
-// The long line with subclasses and the proficiency bonus (whoLine) sits on the Traits tab, and Grow has its own.
+// Subclasses and the proficiency bonus are on the Traits tab's "Your character" card (#682), and Grow has its own.
 function whoShort(cls){
   const cl = DATA.classes.map(k => k.name+' '+k.level), sp = esc(DATA.race.name);
   return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoShortMulti level='+esc(D.totalLevel)+' species='+sp+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+'}}'
@@ -139,12 +130,12 @@ function throwHtml(str){
     return '<span class="throw"><span class="dice tdie">'+m[1]+'</span>'+(m[2]?'<span class="tbon">'+esc(m[2].replace(/\s/g,''))+'</span>':'')+(m[3]?'<span class="tbon">'+m[3]+'</span>':'')+'</span>';
   }).join('<span class="tplus">+</span>');
 }
-// one weapon on the Combat tab: star and name, 🎲 Attack, range, hit, damage, mastery (or an unpicked one, greyed)
+// one weapon on the Combat tab: star and name (tap it: the item's tooltip, as on the Gear tab; Menno, 2 Dec, H11-8), 🎲 Attack, range, hit, damage, mastery (or an unpicked one, greyed)
 // and properties, then the pack's weaponTip if it has one (folded to one line, foldTips)
 function weaponCard(w){
   const m = w.mastery ? '<span class="chip">'+esc(w.mastery)+'</span>' : (w.masteryOnItem ? '<span class="chip ghost" title="{{attr:sheet.combat.pickThisWeaponAs}}">'+esc(w.masteryOnItem)+': not picked</span>' : '');
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+esc(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
+  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+itemName(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
     + (w.range ? '<div class="small muted wrange">{{sheet.combat.range range='+esc(w.range)+'}}</div>' : '')
     + '<div class="wgrid">'
     + row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(w.hit)), '')
@@ -166,9 +157,10 @@ const tipIsOpen = k => !!(ui.tipOpen && ui.tipOpen[k]);
 // folded the box (axe nested-interactive, 20 on the test sheets; QA report 26 Nov, #3). Open, the preview line is kept
 // for screen readers only and the chevron stays at the top right (app.css). cls: the <details> classes, tx: the text's
 // class (tiptx, usetx), on both. html is HTML already escaped by its maker; the preview drops its tags.
-function foldBox(cls, key, html, tx){
+// pre: optional markup (chips) in front of the folded line, kept out of the open text (gear rows, Menno 9 Dec)
+function foldBox(cls, key, html, tx, pre){
   const line = String(html || '').replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-  return '<details class="'+cls+'" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="'+tx+' foldln">'+line+'</span><span class="chev" aria-hidden="true"></span></summary>'   // esc-ok: html and line are escaped HTML (see above)
+  return '<details class="'+cls+'" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary>'+(pre || '')+'<span class="'+tx+' foldln">'+line+'</span><span class="chev" aria-hidden="true"></span></summary>'   // esc-ok: html and line are escaped HTML (see above)
     + '<div class="'+tx+' foldbd">'+html+'</div></details>';   // esc-ok: as above
 }
 function foldTips(k, html){
@@ -179,6 +171,38 @@ function foldTips(k, html){
 document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !(d.classList.contains('tip') || d.classList.contains('use')) || !d.dataset.tipk) return;
   const o = Object.assign({}, ui.tipOpen); if (d.open) o[d.dataset.tipk] = 1; else delete o[d.dataset.tipk];
   ui.tipOpen = o; saveUi(); }, true);
+// A folded line whose whole text fits needs no chevron and no tap (H13-7, Menno 8 Dec: "descriptions … that fit on
+// one line don't need the collapsible arrows"): .fits, measured after anything new is drawn, a resize or a tab
+// change (one pass a frame); a line that stops fitting gets its chevron back. Its summary leaves the tab order then.
+let foldFitQ = 0;
+function foldFit(){
+  foldFitQ = 0;
+  const todo = [];
+  document.querySelectorAll('details.use:not([open]), details.tip:not([open])').forEach(d => {
+    const l = d.querySelector(':scope > summary .foldln'); if (!l || !l.offsetParent) return;
+    const fits = l.scrollWidth <= l.clientWidth + 1;
+    if (fits !== d.classList.contains('fits')) todo.push([d, fits]);
+  });
+  todo.forEach(([d, fits]) => {
+    d.classList.toggle('fits', fits);
+    const sm = d.querySelector(':scope > summary'); if (fits) sm.setAttribute('tabindex', '-1'); else sm.removeAttribute('tabindex');
+  });
+}
+const foldFitSoon = () => { if (!foldFitQ) foldFitQ = requestAnimationFrame(foldFit); };
+if (typeof document !== 'undefined' && typeof MutationObserver === 'function') {
+  const hasEl = ms => {
+    for (let i = 0; i < ms.length; i++) {
+      const a = ms[i].addedNodes, r = ms[i].removedNodes;
+      for (let j = 0; j < a.length; j++) if (a[j].nodeType === 1) return true;
+      for (let j = 0; j < r.length; j++) if (r[j].nodeType === 1) return true;
+    }
+    return false;
+  };
+  new MutationObserver(ms => { if (!foldFitQ && hasEl(ms)) foldFitSoon(); }).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', foldFitSoon);
+  // (a line that fits opens nothing: there's nothing more to read)
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('details.fits > summary')) e.preventDefault(); }, true);
+}
 // Favourite attacks by name: outlined cards with a filled star (ui.favs, this device). Until you star or unstar
 // one, it's the signature weapon (SIG_W, §9).
 const favs = () => Array.isArray(ui.favs) ? ui.favs : (SIG_W ? [SIG_W.name] : []);
@@ -200,15 +224,25 @@ function atkItems(){
 }
 // repaint the Combat tab in place (then Action Resources, the saved card order and the drag handles)
 function paintCombat(){ const el = document.querySelector('[data-panel="combat"]'); if (!el) return; el.innerHTML = combatPanel(); markText(el); paintRes(); applySecOrder(el); bindListDrags(); }
-// drag to reorder: attack cards (Combat), favourite combos (Combos) and favourite
-// spells (Spells); each drop saves the new order and repaints that tab
+// drag to reorder: attack cards and other actions (Combat), favourite combos (Combos), favourite spells and each spell
+// level (Spells), the Gear tab's item lists and the Traits cards; each drop saves the new order and repaints that tab
 function bindListDrags(){
   skDrag();
-  bindDragList(document.querySelector('[data-panel="combat"]'), 'atk', '.atklist > .atkdrag', r => r.dataset.key, order => { ui.wOrder = order; saveUi(); paintCombat(); });
+  // the attacks, other actions, spell levels and Traits cards (#681): like the Gear tab's, the mouse or a finger's hold
+  // anywhere on the row, or the grip at once when ↕ Sections → Reorder shows them
+  bindDragList(document.querySelector('[data-panel="combat"]'), 'atk', '.atklist > .atkdrag', r => r.dataset.key, order => { ui.wOrder = order; saveUi(); paintCombat(); }, { handle: '.ghandle', scroll: true });
+  bindDragList(document.querySelector('[data-panel="combat"]'), 'act', '[data-gl="act"] > .actdrag', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
+  bindDragList(document.querySelector('[data-panel="spells"]'), 'splv', '[data-gl^="sp:"] > .spell', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
+  bindDragList(document.querySelector('[data-panel="traits"]'), 'tr', '[data-gl^="tr:"] > .trdrag', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true, summary: true });
+  document.documentElement.classList.toggle('grips', gripsOn());   // the grips show only when ↕ Sections → Reorder says so (§14, Menno 9 Dec)
   bindDragList(document.querySelector('[data-panel="combos"]'), 'cbfav', '.cbfavlist > .combo', r => r.dataset.cb, order => {
     ui.cbFav = order.concat(cbFavs().filter(n => !order.includes(n))); saveUi(); paintCombos(); });
   bindDragList(document.querySelector('[data-panel="spells"]'), 'spfav', '.spfavlist > .spell', r => r.querySelector('.spstar').dataset.k, order => {
     ui.spFav = order.concat((ui.spFav||[]).filter(n => !order.includes(n))); saveUi(); paintSpells(); });
+  // the Gear tab's item lists (#622, §11 gearReorder): the mouse or a finger's hold on the row, or the grip at once
+  // (shown by ↕ Sections → Reorder, #681); the page
+  // scrolls along for a long Backpack
+  bindDragList(document.querySelector('[data-panel="gear"]'), 'gear', '[data-gl] > .item.gr', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
 }
 // Move an attack one place up (d = -1) or down (d = 1) and save the order: the ▲ / ▼ in ↕ Sections → Reorder (§14).
 function moveAtk(k, d){
@@ -243,8 +277,8 @@ function autoEconomy(){
 // Resources, then the turn-at-a-glance card (Menno, 18 Nov: resources before the turn card by default; Reorder still wins)
 function combatPanel(){
   const econ = PACK.turnEconomy ? PACK.turnEconomy() : autoEconomy();   // [tag, glossary term, [options…]] rows for the turn card
-  return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools">'+helpQ('attacks')+'<button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist">'
-    + atkItems().map(([k, html]) => '<div class="atkdrag" data-key="'+esc(k)+'">'+html+'</div>').join('')
+  return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools">'+helpQ('attacks')+'<button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist" data-gl="atk">'
+    + atkItems().map(([k, html]) => '<div class="atkdrag dgr" data-key="'+esc(k)+'" data-gk="'+esc(k)+'">'+dragGrip(esc(k), esc(k))+html+'</div>').join('')
     + '</div>'+(PACK.attackNote ? '<p class="small muted" style="margin:10px 0 0">'+PACK.attackNote()+'</p>' : '')+'</section>'
     + featActsCard()     // Breath Weapon and the player's custom actions, '' without any
     + companionsCard()   // 🐾 familiars, beast companions… (§12c), '' without any
@@ -269,9 +303,9 @@ const featText = fa => ftText(fillTpl(fa.text || '', D.totalLevel))
 function featActsCard(){
   const list = D.featActs || []; if (!list.length) return '';
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<section class="card featcard"><h2><span class="emo" aria-hidden="true">✨</span>{{sheet.combat.otherActions}}</h2><div class="atklist">'
-    + list.map(fa => { const r = featRes(fa), left = r ? r.max - S[r.key] : null, roll = fa.hit != null || !!fa.dice, t = featText(fa);
-      return '<div class="atk featact" data-feat="'+esc(fa.key)+'"><div class="atkhead"><div class="t">'+esc(fa.name)
+  return '<section class="card featcard"><h2><span class="emo" aria-hidden="true">✨</span>{{sheet.combat.otherActions}}</h2><div class="atklist" data-gl="act">'
+    + listSort(list, 'act', fa => fa.key).map(fa => { const r = featRes(fa), left = r ? r.max - S[r.key] : null, roll = fa.hit != null || !!fa.dice, t = featText(fa);
+      return '<div class="actdrag dgr" data-gk="'+esc(fa.key)+'">'+dragGrip(esc(fa.key), esc(fa.name))+'<div class="atk featact" data-feat="'+esc(fa.key)+'"><div class="atkhead"><div class="t">'+esc(fa.name)
         + (fa.custom ? ' <span class="chip ghost">{{sheet.combat.customAction}}</span>' : '')+'</div>'
         + (roll ? '<button class="btn primary go atkbtn" data-act="featroll" data-k="'+esc(fa.key)+'"'+(left === 0 ? ' disabled' : '')+'>'+(fa.hit != null ? '{{sheet.combat.attack}}' : '{{sheet.combat.featRoll}}')+'</button>' : '')+'</div>'
         // (when it's used, Action / Bonus action / Reaction, opens its glossary bubble; then the range and the uses left)
@@ -283,7 +317,7 @@ function featActsCard(){
           + (fa.dice ? row('{{sheet.combat.damage}}', throwHtml(fa.dice+(fa.dmgMod ? sgn(fa.dmgMod) : '')), dmgTag(fa.type)) : '')
           + '</div>' : '')
         + (t ? '<p class="small featxt">'+esc(t.length > 260 ? t.slice(0, 257).replace(/\s\S*$/, '')+'…' : t)+'</p>' : '')
-        + '</div>'; }).join('')
+        + '</div></div>'; }).join('')
     + '</div></section>';
 }
 // 🎲 on one of them: spend its counter (if it has one), then the attack flow or the damage card
@@ -471,7 +505,7 @@ function resHtml(){
   const pips = pipsHtml;
   // − / + for an inventory count (arrows, potions): moves S.spent for that item
   const stepper = (item, label) => '<div class="stepper"><button class="iconbtn" data-inv="'+esc(item)+'" data-d="-1" aria-label="{{attr:sheet.resources.oneLess label='+label+'}}">−</button><output class="num" data-invn="'+esc(item)+'">'+itemLeft(item)+'</output><button class="iconbtn" data-inv="'+esc(item)+'" data-d="1" aria-label="{{attr:sheet.resources.oneMore label='+label+'}}">+</button></div>';
-  return '<div class="cardhead"><h2><span class="emo" aria-hidden="true">⏳</span>{{sheet.resources.actionResources}}</h2><span class="small muted">'+(VIEW ? '{{sheet.resources.theirTrackerLive}}' : DB ? '{{sheet.resources.savedToYourAccount}}' : '{{sheet.resources.trackedOnThisDevice}}')+'</span></div><div class="res">'
+  return '<div class="cardhead"><h2><span class="emo" aria-hidden="true">⏳</span>{{sheet.resources.actionResources}}</h2>'+(VIEW ? '<span class="small muted">{{sheet.resources.theirTrackerLive}}</span>' : '<button type="button" class="qbtn term" data-term="Action resources" aria-label="{{attr:sheet.resources.aboutResources}}">?</button>')+'</div><div class="res">'
     + RES.filter(x => !x.spell).map(x => '<div class="resrow'+(x.toggle && S.active[x.key] ? ' on' : '')+(x.buttons || x.pool ? ' wide' : '')+'"><div><b>'+esc(x.name)+'</b>'+((x.chip||x.die) ? ' <span class="chip brass">'+esc(x.chip||x.die)+'</span>' : '')
         + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+(x.toggle && S.active[x.key] ? '<div class="small muted">'+x.toggle.onDesc+'</div>' : resFold(x))+'</div>'   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
         + '<div class="rctl'+(x.button || x.buttons || x.toggle ? ' col' : '')+'">'+resButtons(x)+(x.pool ? poolCtl(x) : pips(x.max,S[x.key],x.key))+'</div></div>').join('')

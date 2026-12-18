@@ -7,22 +7,15 @@
 # The fake provider is a generic OpenID Connect one ("oidc") pointed at a tiny HTTP server below. It's removed again at
 # the end, so the sign-in page of later tests shows no extra button.
 # Run: python3 tools/test/web/oauthtest.py [server URL] (a fresh server: tools/devserver.sh reset), or via tools/test.sh.
-import http.client, json, sys, threading, time, urllib.parse, urllib.request, urllib.error
+import os, http.client, json, sys, threading, time, urllib.parse, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, _su   # the shared test helpers (#534)
 fails = 0
 def check(name, cond, detail=None):
     global fails
     if not cond: fails += 1
     print(('PASS ' if cond else 'FAIL ') + name + ('' if cond or detail is None else '  → ' + json.dumps(detail)[:300]))
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                               headers={'content-type': 'application/json', **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-
 # ── The fake provider: every code is accepted; the user it answers with is set per step (WHO) ──
 WHO = {'sub': '', 'email': ''}
 class Fake(BaseHTTPRequestHandler):
@@ -54,10 +47,6 @@ def oauth(tok=None):
     return req('POST', '/api/collections/users/auth-with-oauth2', {'provider': 'oidc', 'code': 'c', 'codeVerifier': 'v' * 43,
                                                                     'redirectURL': 'http://127.0.0.1/cb'}, tok)
 n = str(int(time.time()))
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
 try:
     # 1. signed out: a new account
     WHO.update(sub='new' + n, email='oauth-new' + n + '@example.test')

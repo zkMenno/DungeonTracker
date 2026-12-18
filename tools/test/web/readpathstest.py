@@ -12,28 +12,12 @@
 import os, sys
 import json, sys, uuid, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+from _http import B, req, _su, check, all_ok   # the shared test helpers (#534)
+import _http
 RUN = uuid.uuid4().hex[:5]
 q = urllib.parse.quote
 
-def req(method, path, body=None, tok=None, xff=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {}), **({'X-Forwarded-For': xff} if xff else {})}
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r, timeout=60) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    n = 'rp' + n + RUN
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
+def user(n): return _http.user('rp' + n + RUN)   # the shared helper, with this test's own names
 IN_C, IN_C2, NO_CAMP, NO_CAMP2 = 900000001, 900000002, 900000003, 900000040   # saved D&D Beyond answers: the first two are in one campaign
 def char(who, ddb, vis='party', verified=False):   # a character with its tracker; verified set as the server would
     tok, uid = who
@@ -149,4 +133,4 @@ for sn, cid, readers in (('Party', A, {'mate', 'dm'}), ('Private', P, set())):
         check('3. live tracker of the %s sheet, %s: %s' % (sn, rn, 'gets the change' if rn in readers else 'gets nothing'), s == 204 and (n >= 1) == (rn in readers), [s, n])
     s, n = live(mate[0], 'characters/' + cid, lambda: None)
     check('3. characters/<id> of the %s sheet is no live topic (403)' % sn, s == 403, s)
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

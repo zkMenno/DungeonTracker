@@ -126,6 +126,8 @@ check('Name only: no mi, no pv; HP bar and Bloodied/down: both', fw.length === 3
 // ── #329: "nothing changed" whatever the key order (stored JSON comes back with its keys sorted), and the history summary
 check('sameJson: the same seats with their keys in another order are the same', b.sameJson([{ n: 'Pip', hp: 3, cond: ['Prone'] }], [{ cond: ['Prone'], hp: 3, n: 'Pip' }]));
 check('…a changed number, an extra key or another order of seats is not', !b.sameJson([{ hp: 3 }], [{ hp: 4 }]) && !b.sameJson({ a: 1 }, { a: 1, b: 2 }) && !b.sameJson([1, 2], [2, 1]));
+check('…a key that is null on one side and missing or undefined on the other is the same (#778: stored JSON drops undefined)', b.sameJson({ a: null }, {}) && b.sameJson({ a: undefined }, { a: null }) && b.sameJson({ p: { a: null, b: 1 } }, { p: { b: 1 } }));
+check('…but 0, "" and false are values, and a null in a list still counts', !b.sameJson({ a: 0 }, {}) && !b.sameJson({ a: '' }, {}) && !b.sameJson({ a: false }, {}) && !b.sameJson([null], []));
 check('…JSON.stringify alone would have called them different (the bug)', JSON.stringify({ n: 'Pip', hp: 3 }) !== JSON.stringify({ hp: 3, n: 'Pip' }));
 const hs = b.histOf([{ id: 'a', by: 'u1' }, { id: 'b', by: 'u2' }], [{ id: 'c', by: 'u3' }]);
 check('histOf: the lengths and the last entry of each list', hs.u === 2 && hs.r === 1 && hs.lu.id === 'b' && hs.lu.by === 'u2' && hs.lr.id === 'c', hs);
@@ -175,6 +177,15 @@ check('the server keeps an NPC type\'s role, species and age; human and adult ar
   check('tmLeft: a Hidden row showing up between doesn\'t move the end', b.tmLeft(u, { since: 500, round: 5, cur: 1, list: [L[0], { n: 'A hidden figure' }, L[1], L[2]] }) === 1
     && b.tmLeft(u, { since: 500, round: 5, cur: 2, list: [L[0], { n: 'A hidden figure' }, L[1], L[2]] }) === 0);
   check('tmLeft: another fight or none counts nothing', b.tmLeft(u, Object.assign(T(1, 9), { since: 600 })) === null && b.tmLeft(u, null) === null);
+  // #535: an order with no cur counts from its first row, and the sheet counts with this same code (one source,
+  // server/pb_hooks/cond_timers.js, built into the engine): before, the sheet's own copy showed one round less here
+  const noCur = { since: 500, round: 4, list: L };
+  check('#535 tmLeft: no cur counts as the first row (2 before Pip\'s row in round 4)', b.tmLeft(u, noCur) === 2, b.tmLeft(u, noCur));
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..', '..');
+  const own = fs.readdirSync(path.join(ROOT, 'src', 'engine')).filter(f => f.endsWith('.js') && /\bfunction tmLeft\b|\bconst tmKey\b/.test(fs.readFileSync(path.join(ROOT, 'src', 'engine', f), 'utf8')));
+  check('#535: the sheet has no copy of its own of the timer arithmetic', !own.length, own);
+  const eng = fs.existsSync(path.join(ROOT, 'dist', 'lint', 'engine.js')) ? fs.readFileSync(path.join(ROOT, 'dist', 'lint', 'engine.js'), 'utf8') : '';
+  check('#535: the built engine carries server/pb_hooks/cond_timers.js', eng.includes(fs.readFileSync(path.join(ROOT, 'server', 'pb_hooks', 'cond_timers.js'), 'utf8').trim()));
   const s = { cond: { Poisoned: true, Prone: true }, ctm: { Poisoned: u, Prone: { s: 400, r: 2, k: 'n:Goblin 1' } }, at: {}, by: {} };
   check('timersUp: before the end, only the other fight\'s timer goes (its condition stays)', JSON.stringify(b.timersUp(s, T(0, 5), 1000)) === '["ctm.Prone"]' && s.cond.Prone && s.ctm.Poisoned && !s.ctm.Prone);
   const f = b.timersUp(s, T(1, 5), 1000);

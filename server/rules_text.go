@@ -50,14 +50,23 @@ var srd = &srdNames{}
 
 var trailingParens = regexp.MustCompile(`(\s*\([^()]*\))+$`)
 var spaces = regexp.MustCompile(`\s+`)
+var curlyQuoteReplacer = strings.NewReplacer("‘", "'", "’", "'")
 
 // normName: the same rule as norm in tools/srd-names.js: lower case, curly apostrophes straight, spaces squeezed, a
 // trailing "(…)" left out.
 func normName(s string) string {
 	s = strings.ToLower(s)
-	s = strings.NewReplacer("‘", "'", "’", "'").Replace(s)
-	s = strings.TrimSpace(spaces.ReplaceAllString(s, " "))
-	return strings.TrimSpace(trailingParens.ReplaceAllString(s, ""))
+	if strings.ContainsAny(s, "‘’") {
+		s = curlyQuoteReplacer.Replace(s)
+	}
+	s = strings.TrimSpace(s)
+	if strings.ContainsAny(s, "\t\n\f\r") || strings.Contains(s, "  ") {
+		s = spaces.ReplaceAllString(s, " ")
+	}
+	if len(s) > 0 && s[len(s)-1] == ')' {
+		s = strings.TrimSpace(trailingParens.ReplaceAllString(s, ""))
+	}
+	return s
 }
 
 func setOf(list []string) map[string]bool {

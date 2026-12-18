@@ -4,10 +4,10 @@
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses a fixed account (leaver@example.test) and deletes it at the end, so it can run again.
 const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
   // Prints PASS/FAIL for one check and marks the run failed if it didn't pass.
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [], outside = new Set();
   const ctx = await b.newContext({ viewport: { width: 390, height: 900 }, acceptDownloads: true });
   // a stand-in for Umami (the real one never loads in tests): records what web/stats.js would send
@@ -24,6 +24,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the legal page has its sections, folding open', (await p.$$eval('.legal details', d => d.length)) >= 6 && /Hetzner/.test(await p.textContent('.legal')));
   ok('it names the EU hosting and the SRD 5.2 licence', /Falkenstein, Germany/.test(await p.textContent('.legal')) && /Creative\s+Commons Attribution 4\.0/.test(await p.textContent('.legal')));
   ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
+  // #565: "What is stored" is one block per thing kept, each with Why and How long (no table); phones get no side menu
+  const blocks = await p.$$eval('#stored .legalitem', l => l.map(b => ({ h: b.querySelector('h3') && b.querySelector('h3').textContent, sub: [...b.querySelectorAll('h4')].map(h => h.textContent) })));
+  ok('#565 what is stored: 16 blocks, each titled with Why and How long, no table', blocks.length === 16 && blocks.every(b => b.h && b.sub.join() === 'Why,How long') && !(await p.$('.legal table')), blocks);
+  ok('#565 phone (390 px): no side menu', !(await p.isVisible('.legalside')));
+  { const w = await ctx.newPage(); await w.setViewportSize({ width: 1280, height: 900 }); await w.goto(B + '/legal.html');
+    const box = await w.evaluate(() => { const s = document.querySelector('.legalside').getBoundingClientRect(), c = document.querySelector('.legal').getBoundingClientRect(), m = document.querySelector('.legalmain').getBoundingClientRect();
+      return { side: s.width > 0 && s.right <= c.left, links: document.querySelectorAll('.legalside a').length, main: Math.round(m.width) }; });
+    ok('#565 wide (1280 px): the side menu sits left of the text, one link per section, the page fills the 1280 px viewport (unified 1320 px max-width)', box.side && box.links === (await w.$$eval('.legal details', d => d.length)) && box.main === 1280, box);
+    await w.click('.legalside a[href="#rights"]'); await w.waitForFunction(() => document.getElementById('rights').open && (document.querySelector('.legalside a[aria-current]') || {}).hash === '#rights' && Math.abs(document.getElementById('rights').getBoundingClientRect().top) < 120).catch(() => {});
+    const r = await w.evaluate(() => ({ open: document.getElementById('rights').open, top: Math.round(document.getElementById('rights').getBoundingClientRect().top), lit: (document.querySelector('.legalside a[aria-current]') || {}).hash, hash: location.hash }));
+    ok('#565 a menu link opens its section, scrolls to it and lights it', r.open && r.top >= 0 && r.top < 120 && r.lit === '#rights' && r.hash === '#rights', r);
+    await w.goto(B + '/legal.html#credits'); await w.waitForFunction(() => document.getElementById('credits').open).catch(() => {});
+    ok('#565 an address ending in #credits opens Credits', await w.evaluate(() => document.getElementById('credits').open));
+    await w.close(); }
   // visit statistics: named on the page, with a switch (Umami's own localStorage "umami.disabled")
   ok('the page names the visit statistics (Umami, own server, no cookies, 13 months)', /Umami/.test(await p.textContent('.legal')) && /13 months/.test(await p.textContent('.legal')));
   ok('visit statistics on the legal page: "/legal"', await p.evaluate(() => window.__sent && window.__sent.url === '/legal'));
@@ -118,6 +132,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const count = async (col, f) => (await (await fetch(B + '/api/collections/' + col + '/records?filter=' + encodeURIComponent(f), { headers: { Authorization: su } })).json()).totalItems;
   ok('delete my account: account, characters, trackers and notes are gone', (await count('users', 'id="' + uid + '"')) === 0 && (await count('characters', 'owner="' + uid + '"')) === 0
     && (await count('notes', 'author="' + uid + '"')) === 0 && (await count('play', 'character.owner="' + uid + '"')) === 0);
+  // H13-10 (Menno, 8 Dec): Help, Privacy & terms and Support follow the front page: its logo spot (so its width), its
+  // plain background (no sea-chart grid), and Help's and Privacy & terms' content in one framed panel (wide screens)
+  for (const w of [1280, 390]) { const q = await ctx.newPage(); await q.setViewportSize({ width: w, height: 900 }); const look = {};
+    for (const path of ['/', '/help.html', '/legal.html', '/support.html']) { await q.goto(B + path); await q.waitForTimeout(300);
+      look[path] = await q.evaluate(() => { const L = document.querySelector('.top .brand'), f = document.querySelector('.helplayout, .legallayout');
+        return { logo: Math.round(L.getBoundingClientRect().left), grid: /repeating-linear-gradient/.test(getComputedStyle(document.body).backgroundImage), frame: f ? getComputedStyle(f).borderTopWidth : '' }; }); }
+    const front = look['/'];
+    ok(w + ' px: /help, /legal and /support put the logo where the front page does, with no grid behind (H13-10)', ['/help.html', '/legal.html', '/support.html'].every(k => look[k].logo === front.logo && !look[k].grid), look);
+    if (w === 1280) ok('1280 px: Help and Privacy & terms sit in one framed panel (H13-10)', look['/help.html'].frame === '1px' && look['/legal.html'].frame === '1px', look);
+    await q.close(); }
   { const bad = errs; ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
   await b.close();
 })();

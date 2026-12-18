@@ -16,32 +16,21 @@
 #   • the scene counts toward the DM's 100 MB (the handouts' storage line grows), a 31st scene is refused
 #   • the DM's own sticker picture: uploaded into their list, placed, served to a seated player while it lies on the
 #     board and not after; another DM can't place it
+#   • #806: a Hidden character's token never comes back with a scene load
+#   • #698: a scene keeps the board's cards and focus; a load replaces the cards (each checked again: a handout of another
+#     table, another DM's NPC, markup or a bad size stays out), Undo brings them back; a scene from before cards loads as
+#     before; 12 maps (24 files) save, a scene too dense is refused and leaves the board as it was
 # Run: python3 tools/test/web/boardscenestest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import random
 import os, sys
 import io, json, sys, threading, time, urllib.error, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+from _http import B, _su, user, check, jpeg, b36, all_ok   # the shared test helpers (#534)
+import _http
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its uploads and code tries don't share 127.0.0.1's allowances with the other board tests (#341, #351)
-
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
+req = functools.partial(_http.req, xff=ADDR)
 
 class Live:   # a minimal PocketBase realtime client (server-sent events), as boardfogtest.py's
     def __init__(self, tok, topic):
@@ -60,8 +49,6 @@ class Live:   # a minimal PocketBase realtime client (server-sent events), as bo
                 if line.startswith('data:'): self.events.append(line[5:])
         except Exception: pass
 
-def jpeg(w, h):
-    b = io.BytesIO(); Image.new('RGB', (w, h), (120, 140, 90)).save(b, 'JPEG', quality=60); return b.getvalue()
 def png(w, h):
     b = io.BytesIO(); Image.new('RGBA', (w, h), (200, 60, 60, 128)).save(b, 'PNG'); return b.getvalue()
 def multipart(fields, fname, data, ctype):
@@ -141,11 +128,6 @@ lay({'place': [{'k': 'f', 'id': 'scboss', 'x': 13, 'y': 4, 'sz': 1, 'sp': 6}, {'
                {'k': 'c', 'id': ca['id'], 'x': 15, 'y': 6, 'sz': 1, 'sp': 6}]})
 LEFT = None
 cells = lambda: (125, 63)   # a 2000 × 1000 map: 16 px cells
-def b36(n):
-    s = ''
-    while True:
-        n, r = divmod(n, 36); s = '0123456789abcdefghijklmnopqrstuvwxyz'[r] + s
-        if n == 0: return s
 def enc(f):
     runs, on, k = [], 0, 0
     for cy in range(63):
@@ -241,6 +223,14 @@ f1 = req('GET', '/api/foes/fight?table=' + T1, tok=td)[1]
 old = next((c for c in f1['fight']['copies'] if c['id'] == 'sclurk'), {})
 check('Undo: the old lurker is back under the fog (not Hidden), still on no player\'s board', s == 200 and 'vis' not in old and [t['id'] for t in f1.get('fogged', {}).get('t', [])] == ['sclurk'] and 'Lurker' not in json.dumps(board(B1, ta)), [old, f1.get('fogged')])
 
+# ── A Hidden character stays off the board when a scene is loaded (#806, D9 A; security review 10 Dec) ──
+s, r = req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'hidden'}, ta)
+check('#806: the player hides their character', s == 200 and r.get('visibility') == 'hidden', [s, r])
+s, r = scene({'op': 'load', 'id': SC}, td, T2)
+check('…a scene saved with it on a square loads without its token (no fog lifts around it)', s == 200 and ca['id'] not in [t['id'] for t in (r.get('board') or {}).get('tokens', [])], [s, (r.get('board') or {}).get('tokens')])
+check('…and the seated player\'s board has no token of it either', ca['id'] not in [t['id'] for t in board(B2, ta).get('tokens', [])])
+req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'private'}, ta); scene({'op': 'undo'}, td, T2)
+
 # ── Limits ───────────────────────────────────────────────────────────────────────────────────────────
 n0 = scene({'op': 'list'})[1]['n']
 for i in range(30 - n0): scene({'op': 'save', 'name': 'Filler %d' % i}, td, T2)
@@ -302,4 +292,101 @@ scene({'op': 'load', 'id': SC3}, td, T4)
 s, _ = req('POST', '/api/crons/board-scene-undo-cleanup', tok=_su())
 check('…it runs, and keeps an Undo under a day old', s in (200, 204) and scene({'op': 'list'}, td, T4)[1].get('undo') is True, s)
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+# ── Scenes keep cards and focus (#698 slice 2; the spec "Scenes"): a load replaces the board's cards, Undo brings them back ──
+SU = _su(); q = urllib.request.quote
+for x in [i for i in scene({'op': 'list'})[1]['items'] if i['name'].startswith('Filler')][:8]: scene({'op': 'delete', 'id': x['id']})   # room for this part's scenes
+card = lambda t, **kw: req('POST', '/api/board/cards', dict({'table': t}, **kw), td)
+cardsOf = lambda bid, tok=td: req('GET', '/api/collections/board_cards/records?perPage=100&sort=created&filter=' + q('board="%s"' % bid), tok=tok)[1].get('items', [])
+byOrder = lambda bid: sorted(maps(bid), key=lambda m: m['order'])
+def tbl(name):
+    t, c = table(name); req('POST', '/api/tables/join', {'code': c, 'character': ca['id']}, ta)
+    return t, lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}, t)[1]['board']['id']
+(T5, B5), (T6, B6) = tbl('Cards here'), tbl('Cards there')
+upmap(T5, td, jpeg(800, 600)); upmap(T5, td, jpeg(640, 480)); M5 = byOrder(B5)
+NPC = (req('POST', '/api/npcs', {'name': 'Mara', 'shown': 'A stout dwarf', 'notes': 'SECRET-698 the vault', 'art': 'tok:npcs/innkeeper'}, td)[1] or {}).get('npc', {})
+NPO = (req('POST', '/api/npcs', {'name': 'Theirs', 'shown': 'Not yours'}, to)[1] or {}).get('npc', {})
+HO = (req('POST', '/api/board/handout', {'table': T5, 'op': 'note', 'title': 'Letter', 'note': 'x'}, td)[1].get('item') or {}).get('id', '')
+s1, _ = card(T5, op='add', kind='note', text='Trap under the rug', x=100, y=200, w=300)
+s2, r2 = card(T5, op='add', kind='npc', ref=NPC.get('id'), x=400, y=-50, w=240); s3, _ = card(T5, op='show', id=(r2.get('card') or {}).get('id'))
+s4, _ = card(T5, op='add', kind='handout', ref=HO, x=0, y=0, w=200)
+s5, _ = req('POST', '/api/board/focus', {'table': T5, 'map': M5[1]['id']}, td)
+s6, _ = card(T6, op='add', kind='note', text='Old note', x=5, y=5, w=100)
+check('set-up: a board with a note, a shown NPC card, a handout card and the table brought to its second map; another board with a note of its own',
+      [s1, s2, s3, s4, s5, s6] == [200] * 6 and len(M5) == 2 and NPO.get('id'), [s1, s2, s3, s4, s5, s6, NPO])
+s, r = scene({'op': 'save', 'name': 'Card den'}, td, T5); SC5 = (r.get('item') or {}).get('id', '')
+check('the DM saves it as a scene', s == 200 and SC5, [s, r])
+s, r = scene({'op': 'load', 'id': SC5}, td, T6); M6 = byOrder(B6); C6 = cardsOf(B6)
+check('loading it at the other table: the note and the NPC card come back, the old note goes (a load replaces the cards)', s == 200 and sorted(c['kind'] for c in C6) == ['note', 'npc']
+      and not any(c['text'] == 'Old note' for c in C6), [s, C6])
+note = next((c for c in C6 if c['kind'] == 'note'), {}); np_ = next((c for c in C6 if c['kind'] == 'npc'), {})
+check('…the note where it was, hidden', (note.get('text'), note.get('x'), note.get('y'), note.get('w'), note.get('shown')) == ('Trap under the rug', 100, 200, 300, False), note)
+check('…the NPC card shown, its copy and nothing of the notes', (np_.get('ref'), np_.get('title'), np_.get('text'), np_.get('art'), np_.get('shown'), np_.get('x')) == (NPC.get('id'), 'Mara', 'A stout dwarf', 'tok:npcs/innkeeper', True, 400)
+      and 'SECRET-698' not in json.dumps(C6), np_)
+check('…the handout card of the other table is dropped', not any(c['kind'] == 'handout' for c in C6), C6)
+fc = (r.get('board') or {}).get('focus') or {}
+check('…and the table is brought to the second map, on its new id', len(M6) == 2 and fc.get('map') == M6[1]['id'] and M6[1]['id'] != M5[1]['id'] and fc.get('at', 0) > 0, [fc, [m['id'] for m in M6]])
+pc = cardsOf(B6, ta)
+check('…a seated player reads only the shown NPC card, without the notes', [c['kind'] for c in pc] == ['npc'] and 'SECRET-698' not in json.dumps(pc), pc)
+s, r = scene({'op': 'undo'}, td, T6); C6 = cardsOf(B6)
+check('Undo of the load brings back the board\'s own note, and only it', s == 200 and [(c['kind'], c['text'], c['x']) for c in C6] == [('note', 'Old note', 5)], [s, C6])
+check('…and no focus on a map that is gone', not (r.get('board') or {}).get('focus'), (r.get('board') or {}).get('focus'))
+
+# a scene whose stored cards don't hold up (never trusted): another DM's NPC, this table's handout gone, markup, a
+# note too long, a bad width; its focus on a map that wasn't laid
+d = req('GET', '/api/collections/board_scenes/records/' + SC5, tok=SU)[1]['data']
+d['cards'] += [{'kind': 'npc', 'ref': NPO['id'], 'title': 'Theirs', 'text': 'Not yours', 'art': '', 'x': 1, 'y': 1, 'w': 100, 'shown': True},
+               {'kind': 'note', 'ref': '', 'title': '', 'text': '<img src=x onerror=alert(1)>', 'art': '', 'x': 1, 'y': 1, 'w': 100, 'shown': True},
+               {'kind': 'note', 'ref': '', 'title': '', 'text': 'x' * 2001, 'art': '', 'x': 1, 'y': 1, 'w': 100, 'shown': True},
+               {'kind': 'note', 'ref': '', 'title': '', 'text': 'Too narrow', 'art': '', 'x': 1, 'y': 1, 'w': 5, 'shown': True},
+               {'kind': 'npc', 'ref': NPC['id'], 'title': '<b>Forged</b>', 'text': 'SECRET-698', 'art': 'https://evil.test/x.png', 'x': 2, 'y': 2, 'w': 100, 'shown': False}]
+d['focus'] = 9
+s, _ = req('PATCH', '/api/collections/board_scenes/records/' + SC5, {'data': d}, SU)
+s2, r = scene({'op': 'load', 'id': SC5}, td, T5); C5 = cardsOf(B5)
+check('a scene with another DM\'s NPC, a tag, a note too long and a bad width: loads without those cards', s == 200 and s2 == 200 and sorted(c['kind'] for c in C5) == ['handout', 'note', 'npc', 'npc']
+      and not any(c.get('ref') == NPO['id'] or c['text'] in ('Too narrow', 'x' * 2001) or '<' in c['text'] for c in C5), [s, s2, C5])
+check('…its own table\'s handout card comes back; an NPC card is copied from the NPC again, never from the stored scene', any(c['kind'] == 'handout' and c['ref'] == HO and c['title'] == 'Letter' for c in C5)
+      and all((c['title'], c['text'], c['art']) == ('Mara', 'A stout dwarf', 'tok:npcs/innkeeper') for c in C5 if c['kind'] == 'npc'), C5)
+check('…and focus on a map it didn\'t lay sets none', not (r.get('board') or {}).get('focus'), (r.get('board') or {}).get('focus'))
+s, r = scene({'op': 'undo'}, td, T5); C5 = cardsOf(B5)
+check('…Undo brings back the old cards, the handout card too', s == 200 and sorted(c['kind'] for c in C5) == ['handout', 'note', 'npc'], [s, C5])
+
+# a scene saved before cards (no cards or focus key), with exactly 10 map files: same maps, fog and tokens, no cards
+T7, B7 = tbl('Old scene')
+for w in (800, 700, 600, 500, 400): upmap(T7, td, jpeg(w, 300))
+M7 = byOrder(B7); FOG7 = allfog(800, 300)
+lay({'place': [{'k': 'c', 'id': ca['id'], 'x': 3, 'y': 2, 'sz': 1, 'sp': 6}]}, T7)
+s1, _ = req('POST', '/api/board/fog', {'table': T7, 'fog': {M7[0]['id']: FOG7}}, td)
+s, r = scene({'op': 'save', 'name': 'Before cards'}, td, T7); SC7 = (r.get('item') or {}).get('id', '')
+rec = req('GET', '/api/collections/board_scenes/records/' + SC7, tok=SU)[1]; d = rec['data']
+d.pop('cards', None); d.pop('focus', None)
+s2, _ = req('PATCH', '/api/collections/board_scenes/records/' + SC7, {'data': d}, SU)
+check('set-up: a 5-map scene (10 files) stored as a scene from before cards', s == 200 and s1 == 200 and s2 == 200 and len(rec['maps']) == 10 and len(M7) == 5, [s, s1, s2, len(rec.get('maps', []))])
+card(T6, op='add', kind='note', text='Another note', x=9, y=9, w=100); before6 = sorted(c['text'] for c in cardsOf(B6))
+s, r = scene({'op': 'load', 'id': SC7}, td, T6); nb = r.get('board') or {}; M6 = byOrder(B6)
+check('…it loads: the same five maps', s == 200 and [(m['w'], m['h']) for m in M6] == [(m['w'], m['h']) for m in M7], [s, r if s != 200 else [(m['w'], m['h']) for m in M6]])
+fogs = dict(((r.get('fogged') or {}).get('mf') or {})); fogs.update(nb.get('fog') or {})
+check('…the fog on its new first map', len(M6) == 5 and fogs.get(M6[0]['id']) == FOG7 and len(fogs) == 1, fogs)
+check('…the character on its square', [(t['x'], t['y']) for t in nb.get('tokens', []) if t['id'] == ca['id']] == [(3, 2)], nb.get('tokens'))
+check('…and no cards (the board\'s own went, as with any load)', cardsOf(B6) == [] and not nb.get('focus'), cardsOf(B6))
+s, r = scene({'op': 'undo'}, td, T6)
+check('…Undo brings the board\'s cards back', s == 200 and sorted(c['text'] for c in cardsOf(B6)) == before6 and len(before6) == 2, [s, cardsOf(B6), before6])
+
+# 12 maps: the scene keeps 24 files; a dense one (walls on every map) is too big, and leaves the board as it was
+T8, B8 = tbl('Twelve maps')
+for i in range(12): upmap(T8, td, jpeg(2000, 1500))
+M8 = byOrder(B8)
+s, r = scene({'op': 'save', 'name': 'Twelve'}, td, T8); SC8 = (r.get('item') or {}).get('id', '')
+rec = req('GET', '/api/collections/board_scenes/records/' + SC8, tok=SU)[1] if SC8 else {}
+check('a 12-map scene saves, with 24 files', len(M8) == 12 and s == 200 and r['item']['maps'] == 12 and len(rec.get('maps', [])) == 24, [len(M8), s, r if s != 200 else len(rec.get('maps', []))])
+segs = [{'i': 'w%06d' % j, 'a': [1000 + j, 1000 + j % 400, 1999 - j, 1499 - j % 300], 'k': 'w'} for j in range(400)]
+pw = [req('PATCH', '/api/collections/board_maps/records/' + m['id'], {'walls': segs}, SU)[0] for m in M8]
+n8 = scene({'op': 'list'}, td, T8)[1]['n']
+s, r = scene({'op': 'save', 'name': 'Too dense'}, td, T8)
+check('a dense 12-map scene (400 walls a map) is refused: sceneBig, nothing saved', pw == [200] * 12 and s == 400 and 'too much' in json.dumps(r) and scene({'op': 'list'}, td, T8)[1]['n'] == n8, [pw, s, r])
+wallsSU = lambda bid: [(m['id'], len(m.get('walls') or [])) for m in sorted(maps(bid, SU), key=lambda m: m['order'])]   # walls are hidden fields since #770: read as the superuser
+before8 = wallsSU(B8)
+s, r = scene({'op': 'load', 'id': SC7}, td, T8)
+check('…and a load over that board (its Undo too big) is refused the same way, the board untouched', s == 400 and 'too much' in json.dumps(r) and wallsSU(B8) == before8 and sum(n for _, n in before8) == 12 * 400
+      and scene({'op': 'list'}, td, T8)[1]['undo'] is False, [s, r])
+
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

@@ -12,21 +12,10 @@
 # the per-address limits off (tools/verify.sh, DT_TEST_NO_LIMITS). Counts accounts in the test server's own database
 # file ($PB_WORK/pb_data/data.db, tools/devserver.sh): never a real server.
 import json, os, re, sqlite3, sys, time, urllib.request, urllib.error
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, check, all_ok, _su   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
 DBF = os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data', 'data.db')
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, detail=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or detail is None else '  → '+json.dumps(detail)))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'senderAddress': 'sheets@example.test'}, 'smtp': {'enabled': True, 'host': '127.0.0.1', 'port': mp}}, SU)
 
@@ -123,4 +112,4 @@ Q = 'newkey' + t + '@example.test'
 s, d = req('POST', '/api/account/code', {'purpose': 'email', 'Email': Q}, tb)
 time.sleep(1)
 check('Change email under an "Email" key: refused, and no mail to that address', s == 400 and mails(Q) == 0, [s, d, mails(Q)])
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

@@ -8,24 +8,8 @@
 # DDB_FIXTURES set (tools/devserver.sh reset fixtures). Prints PASS/FAIL per check, exits 1 if any failed.
 import json, os, sys, copy, time, urllib.request, urllib.error, urllib.parse
 from datetime import datetime, timezone, timedelta
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok   # the shared test helpers (#534)
 D = os.environ.get('DDB_FIXTURES') or os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'ddb')
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, detail=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or detail is None else '  → '+json.dumps(detail)))
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 ago = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).strftime('%Y-%m-%d %H:%M:%S.000Z')
 CAMP, DMU = 900200091, 900100091
@@ -67,6 +51,9 @@ try:
     # nothing due yet: a run reads nobody
     run(); time.sleep(4); s,x = req('GET','/api/collections/characters/records/'+mara['id'],tok=SU); check('a fresh character is left alone by the run', s==200 and x['campaign']==str(CAMP))
     req('PATCH','/api/collections/tables/records/'+T.get('id',''),{'dm':i3,'dm_ddb_user':DMU,'dm_checked':ago(15)},SU)
+    # #806 D10: the DM hides Mara (POST /api/tables/hide); losing the campaign ends that hide
+    s,_ = req('POST','/api/tables/hide',{'table':T.get('id',''),'character':mara['id'],'hidden':True},t3)
+    x = req('GET','/api/collections/characters/records/'+mara['id'],tok=SU)[1]; check('(#806) the DM hides Mara', s==200 and x.get('visibility')=='hidden' and x.get('hidden_by')=='dm', [s, x.get('visibility')])
     # 15 days on: Mara left the campaign on D&D Beyond, Tobin didn't, Wisp's sheet went private (no answer)
     for c in (mara,tobin): req('PATCH','/api/collections/characters/records/'+c['id'],{'checked':ago(15)},SU)
     req('PATCH','/api/collections/characters/records/'+wisp['id'],{'checked':ago(20)},SU)
@@ -75,6 +62,7 @@ try:
     until(lambda: req('GET','/api/collections/tables/records/'+T.get('id',''),tok=SU)[1].get('dm_checked','')[:10]==ago(0)[:10], 60)   # the DMs come last
     s,x = req('GET','/api/collections/characters/records/'+mara['id'],tok=SU); check('Mara\'s campaign now follows D&D Beyond (none)', x.get('campaign')=='', x.get('campaign'))
     s,x = req('GET','/api/collections/characters/records/'+tobin['id'],tok=t1); check('…so Mara can\'t read Tobin\'s party sheet any more', s==404)
+    s,x = req('GET','/api/collections/characters/records/'+mara['id'],tok=SU); check('(#806 D10) …and the DM\'s hide ended with the campaign: Private, nobody\'s hide', x.get('visibility')=='private' and x.get('hidden_by')=='', [x.get('visibility'), x.get('hidden_by')])
     s,l = req('GET','/api/collections/notes/records?filter='+urllib.parse.quote("scope='party' && campaign='%d'" % CAMP),tok=t1); check('…nor the party log', s==200 and l['items']==[])
     s,x = req('GET','/api/tables?character='+mara['id'],tok=t1); check('…and she is at no campaign table', s==200 and not any(t['id']==T.get('id') for t in x.get('tables',[])), x)
     s,x = req('GET','/api/collections/characters/records/'+tobin['id'],tok=SU); check('Tobin, unchanged, is read again (clock restarted)', x.get('campaign')==str(CAMP) and x.get('checked','')[:10]==ago(0)[:10], x.get('checked'))
@@ -130,5 +118,5 @@ try:
     check('…while Mara, read fine, stays', camp_of(mara)==str(CAMP), camp_of(mara))
 finally:
     for cid in (900000091,900000092,900000093): gone(cid)
-print('ALL PASS' if ok else 'SOME FAILED')
-sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED')
+sys.exit(0 if all_ok() else 1)

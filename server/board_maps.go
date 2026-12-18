@@ -28,12 +28,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/draw"
 	"image/jpeg"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -54,7 +56,7 @@ const (
 	mapBig      = 4096     // "file": long side, px
 	mapSmall    = 2048     // "small": long side, px (phones)
 	mapQuality  = 82
-	mapMax      = 5 // maps a board (Menno's proposal of 18 Nov, decided with the spec)
+	mapMax      = 12 // maps a board (Menno's proposal of 18 Nov, decided with the spec; 5 → 12 for a whole session on one map, #698, Menno 8 Dec)
 )
 
 var errMapFull = errors.New("full")
@@ -307,6 +309,11 @@ func uploadMap(e *core.RequestEvent) error {
 		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}
 	defer leave()
+	done, err := bodyFirst(e, bigReadBy) // the whole body before a place in the line (#227)
+	defer done()
+	if err != nil {
+		return err
+	}
 	select {
 	case portraitLine <- struct{}{}:
 		defer func() { <-portraitLine }()
@@ -422,6 +429,81 @@ func mapCache(e *core.FileDownloadRequestEvent) error {
 func registerBoardMaps(app core.App) {
 	app.OnFileDownloadRequest("board_maps").BindFunc(boardMapsFileGate) // the DM-like only; players get the masked copy (#398, board_mapmask.go)
 	app.OnFileDownloadRequest("board_maps").BindFunc(mapCache)
+	app.OnRecordEnrich("boards").BindFunc(enrichBoard)
+}
+
+// spectatorQueryOK (#770): a spectator's record reads may carry only the queries the board page itself sends (an
+// allow-list, Menno 9 Dec): a filter on the board or the table by id, a plain sort, plain fields, paging. enrichBoard
+// keeps boards.doors out of every answer, but any filter or sort naming it (directly, through a relation or
+// @collection) would still tell, one question at a time, where the doors are and which are open: three reviews found
+// three spellings of that, so nothing but these shapes gets through. No expand.
+var (
+	specFilter = regexp.MustCompile(`^(board|table|character) ?= ?("[a-z0-9]{15}"|'[a-z0-9]{15}')( && audience = "table")?$`)
+	specPlain  = regexp.MustCompile(`^[a-zA-Z_,-]*$`)
+)
+
+func spectatorQueryOK(q url.Values) bool {
+	for k, vs := range q {
+		for _, v := range vs {
+			switch k {
+			case "page", "perPage", "skipTotal":
+			case "filter":
+				if !specFilter.MatchString(v) {
+					return false
+				}
+			case "sort", "fields":
+				if !specPlain.MatchString(v) || strings.Contains(strings.ToLower(v), "doors") {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// spectatorTopicOK (#770): a spectator's live subscription may carry options with nothing but plain fields (and
+// headers, which no rule here reads). The topic is read exactly as PocketBase reads it (url.Parse, as
+// tools/subscriptions/client.go), so a "#…" tail or an escape can't make the two disagree (review round 3).
+func spectatorTopicOK(t string) bool {
+	if !strings.Contains(t, "?") {
+		return true
+	}
+	u, err := url.Parse(t)
+	if err != nil {
+		return false
+	}
+	raw := u.Query().Get("options")
+	if raw == "" {
+		return true
+	}
+	var o struct {
+		Query   map[string]any `json:"query"`
+		Headers map[string]any `json:"headers"`
+	}
+	d := json.NewDecoder(strings.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&o) != nil {
+		return false
+	}
+	for k, v := range o.Query {
+		f, ok := v.(string)
+		if k != "fields" || !ok || !specPlain.MatchString(f) || strings.Contains(strings.ToLower(f), "doors") {
+			return false
+		}
+	}
+	return true
+}
+
+// enrichBoard (#770): a spectator board link (a stream) sees no door marks, so boards.doors leaves every record answer
+// and live update it reads (PocketBase runs this per subscriber, with that subscriber's session). Its only route, POST
+// /api/board/open, drops the field itself (pb_hooks/board.pb.js). Everyone else who may read the board reads it.
+func enrichBoard(e *core.RecordEnrichEvent) error {
+	if a := e.RequestInfo; a != nil && a.Auth != nil && a.Auth.Collection().Name == "board_guests" && a.Auth.GetString("kind") == "spectator" {
+		e.Record.Hide("doors")
+	}
+	return e.Next()
 }
 
 // tabletGate (#240, the board link): a tablet session (collection board_guests, made by POST /api/board/join) reaches
@@ -432,11 +514,11 @@ func registerBoardMaps(app core.App) {
 // an art-library handout's picture (GET /api/art/…, approved pictures only); the handout routes stay closed to it. Live drawing and pings (#389: POST /api/board/live and its GET; board_live.go's liveAccess checks the tablet's
 // table, link and Allow itself, as for phones). Doors (#481: POST /api/board/door; the route checks the screen's table). It runs right after PocketBase reads the
 // session and before the rate limiter, so a refused call costs nothing.
-var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live|door)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live|door)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15}|card/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|board_cards|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 // spectatorOK (#292): a spectator board (a board link of kind "spectator", for a stream) reads and never writes: the
 // board's own open, its pictures, the read API, live updates and files. No move, draw, ping, cover or anything else.
-var spectatorOK = regexp.MustCompile(`^(POST /api/board/open|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var spectatorOK = regexp.MustCompile(`^(POST /api/board/open|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15}|card/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|board_cards|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 func tabletGate(e *core.RequestEvent) error {
 	if e.Auth == nil || e.Auth.Collection().Name != "board_guests" {
@@ -445,6 +527,9 @@ func tabletGate(e *core.RequestEvent) error {
 	ok := tabletOK
 	if e.Auth.GetString("kind") == "spectator" {
 		ok = spectatorOK
+		if strings.HasPrefix(e.Request.URL.Path, "/api/collections/") && !spectatorQueryOK(e.Request.URL.Query()) { // (#770)
+			return e.ForbiddenError("A board link only opens the board.", nil)
+		}
 	}
 	if ok.MatchString(e.Request.Method + " " + e.Request.URL.Path) {
 		return e.Next()

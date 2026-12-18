@@ -7,20 +7,9 @@
 # Run: python3 tools/test/web/realtimeguardtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 # Needs a fresh-enough server with the saved D&D Beyond answers (tools/devserver.sh fixtures) and the test superuser.
 # Prints PASS/FAIL per check, exits 1 if any failed.
-import json, re, socket, sys, time, urllib.request, urllib.error, urllib.parse
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, json, re, socket, sys, time, urllib.request, urllib.error, urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, check, all_ok   # the shared test helpers (#534)
 U = urllib.parse.urlsplit(B)
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name)
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
 # Opens a live connection: (socket, client id). The socket stays open, as a page's does.
 def live():
     s = socket.create_connection((U.hostname, U.port or 80)); s.settimeout(10)
@@ -76,4 +65,4 @@ check('…nor does the signed-out client', heard(guest, 0.5) is False)
 c, cid = live(); socks.append(c)
 check('the superuser (dashboard) may still watch a whole collection', sub(cid, ['characters/*'], su) == 204)
 for c in socks: c.close()
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

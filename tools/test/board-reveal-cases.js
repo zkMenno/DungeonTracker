@@ -3,7 +3,7 @@
 // server/board_reveal_speed_test.go (goja, the server's own engine: the numbers that count) and tools/test/board-walls.js
 // (node). Pure: builds the boards and returns one runner per case; it times nothing itself.
 // A typical table: one 30 × 20 square map (3000 × 2000 px, 128 × 86 fog cells), 150 walls (rooms with doors), 10 map
-// lights and 5 torches of 12 m, 5 heroes with 18 m darkvision. The limits: 5 maps, 400 walls and 40 lights of 60 m each,
+// lights and 5 torches of 12 m, 5 heroes with 18 m darkvision. The limits: 12 maps (#698; was 5), 400 walls and 40 lights of 60 m each,
 // 8 heroes at 60 m with 60 m torches. Every case starts fogged all over (the costliest state).
 // Each runner takes an optional {work, ms} that lifts the reveal's limits (to compare with the full answer).
 module.exports = function cases(F, W) {
@@ -40,7 +40,7 @@ module.exports = function cases(F, W) {
   const tmaps = [map(0, 0, rooms(30, 20, 150), lightsOf(10, 30, 20, 6, 12))], th = heroes(5, 0);
   const torch = {}; th.forEach(t => { torch[t.id] = { b: 6, d: 12 }; });
   const bmaps = [map(0, 0, rooms(30, 20, 150), lightsOf(15, 30, 20, 30, 60))];
-  const lmaps = [0, 1, 2, 3, 4].map(i => map(i, i * 3000, rooms(30, 20, 400), lightsOf(40, 30, 20, 30, 60))), lh = heroes(8, 0);
+  const lmaps = Array.from({ length: 12 }, (_, i) => map(i, i * 3000, rooms(30, 20, 400), lightsOf(40, 30, 20, 30, 60))), lh = heroes(8, 0);
   const big = {}; lh.forEach(t => { big[t.id] = { b: 30, d: 60 }; });
   // a light bomb (29 Nov review: 3.7 s on goja, the clock wasn't checked between light views): 400 long walls across the
   // map, 39 lights beyond them and 1 before, 59 tokens carrying 60 m lights beyond the walls, one hero with 1.5 m
@@ -55,7 +55,7 @@ module.exports = function cases(F, W) {
     { name: 'typical, explored: doors opened after the party looked around', typical: true, run: again(tmaps, th, torch, 9, still(th, 18)) },
     { name: 'typical, explored: a hero walks 6 squares', typical: true, run: again(tmaps, th, torch, 9, walk(th.slice(0, 1), 18, 6, 0)) },
     { name: 'bright: 15 lights of 60 m, 5 heroes seeing 60 m, a door tap', run: one(bmaps, th, {}, 60, still(th, 60)) },
-    { name: 'limits: 5 maps, 2,000 walls, 208 lights, 8 heroes at 60 m, a door tap', limits: true, run: one(lmaps, lh, big, 60, still(lh, 60)) },
+    { name: 'limits: 12 maps, 4,800 walls, 488 lights, 8 heroes at 60 m, a door tap', limits: true, run: one(lmaps, lh, big, 60, still(lh, 60)) },
     { name: 'limits: the same, 8 heroes on a 60-square path', limits: true, run: one(lmaps, lh, big, 60, walk(lh, 60, 60, 0)) },
     { name: 'limits: a light bomb (400 walls across, 99 lights of 60 m beyond them, one hero)', limits: true, run: one([bm], bt, btl, 1.5, still(bt.slice(0, 1), 0)) },
   ];

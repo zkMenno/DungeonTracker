@@ -6,13 +6,16 @@ this repository. Read it first instead of duplicating rules here.
 ## Read in order
 1. **`CLAUDE.md`** — session inbox (`handoff` issues), shipping lanes (fast lane vs merge lane), Verification loop,
    standing rules, token efficiency, and voice/design rules.
-2. **`.claude/skills/ponytail/SKILL.md`** — lean coding rules (full mode only). This file, `CLAUDE.md`, `REVIEW.md`,
+2. **`PIPELINE.md`** — how every piece of work travels: idea, spec, spec attack, build (sub-agents per slice), review
+   (fresh, by the builder), gates (tests, secrets, coverage), release. The agents it uses are in `.claude/agents/`
+   (`dt-spec`, `dt-attack`, `dt-build`, `dt-review`): agents without that folder read the file as a brief.
+3. **`.claude/skills/ponytail/SKILL.md`** — lean coding rules (full mode only). This file, `CLAUDE.md`, `REVIEW.md`,
    and `DESIGN.md` **win over any global Ponytail skill or plugin hook**.
-3. **`.claude/skills/verify/SKILL.md`** — how to run `tools/verify.sh`, inspect screenshots, and write `Verified:`
+4. **`.claude/skills/verify/SKILL.md`** — how to run `tools/verify.sh`, inspect screenshots, and write `Verified:`
    trailers.
-4. **`REVIEW.md`** — always read from `origin/staging` (`git show origin/staging:REVIEW.md`), never the branch under
+5. **`REVIEW.md`** — always read from `origin/staging` (`git show origin/staging:REVIEW.md`), never the branch under
    review.
-5. **`DESIGN.md`** (before any UI change) and **`CLEANUP.md`** (dated temporary fallbacks kept on purpose).
+6. **`DESIGN.md`** (before any UI change) and **`CLEANUP.md`** (dated temporary fallbacks kept on purpose).
 
 ## Quick reminders for non-Claude agents
 - Branch from the latest **`origin/staging`** (`<topic>-<date>`). Tier 2 work parks a branch and opens a `Ready:`

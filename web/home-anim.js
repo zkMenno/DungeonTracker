@@ -8,23 +8,27 @@
 //   tray:    eight dice sets, one of every colour, as pictures of each set's 3D d20; tap one and three random dice of
 //            it appear resting on screen for the visitor to throw, as in the app ("Throw it yourself", with "Roll for
 //            me"); a result card with the numbers follows (window.HomeDice: src/home-dice-api.js + the sheet's 3D
-//            dice, built into home-dice.js by tools/build.js). three.js (600 KB) loads only when the tray comes near.
+//            dice, built into home-dice.js by tools/build.js). home-dice.js and three.js (600 KB) load only when the
+//            tray comes near.
 //   waiting: three dice of the chosen set lie in the tray, inviting a throw (a tap picks them up right where they lie,
 //            in the same pose); they tumble in the first time the tray is in view, and never take over the page
 // Everything is inside one closure: no globals.
 (() => {
   const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // localStorage that never throws (blocked storage reads as null)
+  const ASSET_V = /*__ASSET_V__*/{};   // content hashes of three.min.js and home-dice.js, filled in by tools/build.js
+  const withV = p => ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p;
   const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
 
   // ── Reveal on scroll ─────────────────────────────────────────────────────────────────────────────────────
-  if (!still && 'IntersectionObserver' in window) {
+  const reveals = document.querySelectorAll('.reveal');
+  if (!still && 'IntersectionObserver' in window && reveals.length) {
     document.documentElement.classList.add('anim');
     document.querySelectorAll('.features .reveal, .steps .reveal').forEach(el => el.style.setProperty('--i', [...el.parentNode.children].indexOf(el)));   // stagger
     // show one element (.in) and stop watching it
     const show = el => { el.classList.add('in'); io.unobserve(el); };
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) show(e.target); }), { rootMargin: '0px 0px -8% 0px' });
-    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+    reveals.forEach(el => io.observe(el));
     // a jump to the bottom or a fast fling skips straight over some: anything already above the screen shows too
     let queued = false;
     addEventListener('scroll', () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false;
@@ -94,10 +98,11 @@
   // A die that comes to rest goes back to tumbling where it stopped.
   {
     const layer = document.querySelector('.bgdice'), dice = layer ? [...layer.querySelectorAll('.bd')] : [];
+    if (layer && dice.length) {
     // presses on these never pick up a die (things you can use or read)
-    const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.lostcard';
+    const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.mapban,.dmcards li,.faqpic,.lostcard';
     // The die under point (x, y), topmost first, with at least a 44 px target; null if the press target t is busy.
-    const hit = (x, y, t) => { if (!t || (t.closest && t.closest(busy))) return null;
+    const hit = (x, y, t) => { if (!t || !dice.length || !layer.clientWidth || (t.closest && t.closest(busy))) return null;
       for (let i = dice.length - 1; i >= 0; i--) { const r = dice[i].getBoundingClientRect(), pad = Math.max(0, 22 - r.width / 2); if (!r.width) continue;   // another theme's symbol (hidden)
         if (x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad) return dice[i]; } return null; };
     const live = new Map();   // die → { x, y (top-left px in the layer), a (deg), vx, vy (px per frame), va, w, h, m, held }
@@ -194,6 +199,7 @@
       s.va = s.vx * 1.6; run();
     };
     addEventListener('pointerup', drop); addEventListener('pointercancel', drop); addEventListener('blur', drop);
+    }
   }
 
   // ── Try a sample character: the picker dialog ────────────────────────────────────────────────────────────
@@ -249,9 +255,12 @@
   // Data saver on, or a slow (2G/3G) connection: no autoplay either (the clips are most of the page's weight); the
   // poster shows with play controls, and the hero's phone keeps its poster
   const thrifty = (c => !!c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || '')))(navigator.connection);
-  if (still || thrifty || !('IntersectionObserver' in window)) clips.forEach(v => { if (!v.classList.contains('herovid')) { v.controls = true; v.preload = 'metadata'; } });
+  // a clip far down the page has its poster in data-poster (#533): it's set when the clip comes near, or at once
+  // when the clips won't play by themselves
+  const poster = v => { if (v.dataset.poster && !v.poster) v.poster = v.dataset.poster; };
+  if (still || thrifty || !('IntersectionObserver' in window)) clips.forEach(v => { poster(v); if (!v.classList.contains('herovid')) { v.controls = true; v.preload = 'metadata'; } });
   else {
-    const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.preload = 'auto'; near.unobserve(e.target); } }), { rootMargin: '600px 0px' });
+    const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { poster(e.target); e.target.preload = 'auto'; near.unobserve(e.target); } }), { rootMargin: '600px 0px' });
     const seen = new IntersectionObserver(es => es.forEach(e => {
       const v = e.target; if (e.isIntersecting) { const go = v.play(); if (go && go.catch) go.catch(() => { v.controls = true; }); } else v.pause();
     }), { threshold: 0.35 });
@@ -266,24 +275,35 @@
   // tap, Enter; "Roll for me" throws them automatically); once they land, the result card shows the numbers. With
   // reduced motion or without 3D the card shows straight away. The chosen set is remembered on this device
   // (dt-front-dice); it must still be one of this visit's eight. Pages without home-dice.js stop here.
-  const D = window.HomeDice; if (!D) return;
+  // home-dice.js (window.HomeDice, ~27 KB gz) isn't in the page's tags (#533): it loads once the dice section comes
+  // within ~1000 px, after the page itself has loaded, so it never holds up the first paint (no IntersectionObserver:
+  // at once). Pages without the tray stop here.
+  const box = $('#tray') && $('#tray').closest('section'); if (!box) return;
+  const loadDice = () => { const s = document.createElement('script'); s.src = withV('/home-dice.js'); s.onload = () => window.HomeDice && tray(window.HomeDice); document.head.appendChild(s); };
+  const soon = () => { if (!('IntersectionObserver' in window)) return loadDice();
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); loadDice(); } }, { rootMargin: '1000px 0px' }); io.observe(box); };
+  if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true });
+  function tray(D) {
   // the sets' names and descriptions are our own texts, escaped anyway so a set added later can't put markup in the page (#391)
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const keys = D.order.flatMap(g => g[1]), tray = $('#tray'), sw = $('#swatches'), mat = $('#mat');
   let cur = keys.includes(store.get('dt-front-dice')) ? store.get('dt-front-dice') : D.def, rolling = false;
-  $('#dice-count').textContent = D.total || keys.length;
+  // the sets per theme (H13-13, Menno 8 Dec: "Each of the eight themes has 24 unique sets"): the total over the eight looks
+  $('#dice-count').textContent = Math.round((D.total || keys.length) / 8);
   sw.innerHTML = D.order.map(([label, ks]) => '<div class="sgroup" role="group" aria-label="' + label + '"><div class="srow">'
     + ks.map(k => { const s = D.sets[k]; return '<button type="button" class="sw" role="radio" data-k="' + k + '" data-c="' + (s.colour || '') + '" aria-label="' + esc(s.name) + ': ' + esc(s.desc) + '"><span>20</span></button>'; }).join('')
     + '</div></div>').join('');
   sw.querySelectorAll('.sw').forEach(b => { const c = D.sets[b.dataset.k].css;
     b.style.setProperty('--a', c[0]); b.style.setProperty('--b', c[1]); b.style.setProperty('--ink', c[2]); });
-  // where a set comes from, for its name line: "Theme: Underdark · Gems" (just "Theme: Pirate" for the pirate look's own)
+  // where a set comes from, for its tooltip: "Theme: Underdark, Gems" (just "Theme: Pirate" for the pirate look's own)
   const origin = s => [...new Set([s.look, s.style].filter(Boolean))].map((x, i) => i === 0 && x === s.look ? '{{plain:landing.dice.theme}} ' + x : x).join(', ');
   // choose set k: use it for the next throw, remember it, mark its swatch and show its name
   const pick = k => {
     cur = k; D.use(k); store.set('dt-front-dice', k);
     sw.querySelectorAll('.sw').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-    const s = D.sets[k]; $('#setname').innerHTML = '<b>' + esc(s.name) + ':</b> <span>' + esc(s.desc) + (origin(s) ? ' (' + origin(s) + ')' : '') + '</span>';
+    // its name line (H13-12, Menno 8 Dec): "Selected dice set: Infernal Gallows (theme: Avernus)", one line, cut with "…";
+    // the look and feel ("Blackened wood, ember numerals") stays in the swatch's screen-reader label
+    const s = D.sets[k]; $('#setname').innerHTML = '<span>{{plain:landing.dice.selected}}</span> <b>' + esc(s.name) + '</b>' + (s.look ? ' <span>({{plain:landing.dice.themeIn}} ' + esc(s.look) + ')</span>' : '');
   };
   pick(cur); tray.hidden = false;
 
@@ -292,7 +312,7 @@
   let three = null;
   const loadThree = () => three || (three = new Promise(res => {
     if (window.THREE) return res(true);
-    const s = document.createElement('script'); s.src = '/three.min.js'; s.async = true;
+    const s = document.createElement('script'); s.src = withV('/three.min.js'); s.async = true;
     s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s);
     setTimeout(() => res(!!window.THREE), 8000);   // slow line: give up on 3D, still show the numbers
   }));
@@ -413,7 +433,8 @@
   // closes it, and tapping a set or Roll again replaces it with a new throw.
   let card = null;
   const wide = matchMedia('(min-width: 1000px)');   // the same width as the .tray > .diceresult rules in web/home.css
-  // the result card for dice ([{s, v}]): built, shown and focused (without scrolling) so Enter rolls again
+  // the result card for dice ([{s, v}]): built, shown and focused (without scrolling); from the keyboard Roll again
+  // takes focus, so Enter rolls again
   const openCard = dice => {
     closeCard(true); away(true);
     const s = D.sets[cur], total = dice.reduce((a, d) => a + d.v, 0), d20 = dice.find(d => d.s === 20);
@@ -430,8 +451,13 @@
       + '<p class="rnote">{{landing.tray.likeTheDiceEvery}}</p>'
       + '<div class="rbtns"><button type="button" class="btn small again">{{landing.tray.rollAgain}}</button></div>';
     (wide.matches ? tray : document.body).appendChild(card);
-    try { card.querySelector('.again').focus({ preventScroll: true }); } catch (_) {}
+    // after a tap or click the card itself takes focus (a screen reader still lands in it), not Roll again: some
+    // browsers drew its focus ring, which looked like a stray second border (Menno, 10 Dec)
+    try { (byPointer ? card : card.querySelector('.again')).focus({ preventScroll: true }); } catch (_) {}
   };
+  let byPointer = false;   // was the last input a tap or click (not a key)?
+  document.addEventListener('pointerdown', () => { byPointer = true; }, true);
+  document.addEventListener('keydown', () => { byPointer = false; }, true);
   // Removes the result card, if any; focus inside it goes back to the chosen set. Unless keep (a new throw is
   // starting), three fresh dice lie waiting in the tray again.
   const closeCard = keep => {
@@ -477,4 +503,5 @@
     const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { near.disconnect(); thumbs(); } }), { rootMargin: '400px 0px' });
     near.observe(tray);
   } else thumbs();
+  }
 })();

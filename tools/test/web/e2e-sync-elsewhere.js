@@ -7,10 +7,10 @@
 // tell the versions apart) through the superuser, then device A opens it and stores its fresh tracker.
 // Run: node tools/test/web/e2e-sync-elsewhere.js [server URL], or bash tools/verify.sh e2e-sync-elsewhere.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: { 'content-type': 'application/json', ...(opt.headers || {}) } })).json();
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = await watch.su(B);
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const opts = { viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce' };
@@ -31,11 +31,13 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
   await q.fill('input[name=password]', watch.PW); await q.click('button[value=in]');
   await q.waitForSelector('#mine .ch'); await q.goto(SHEET); await q.waitForSelector('#vitals'); await watch.saved(q); await noNudge(q);
   const b0 = await q.evaluate(() => ({ at: DATA.syncedAt, max: D.hpMax }));
-  let loadsB = 0; q.on('load', () => { loadsB++; });
+  // (#614) a reload counts at domcontentloaded: 'load' waits for every picture and font, and under a full run B was
+  // already on the new sync, drawn and checked, before its 'load' came (loadsB 0)
+  let loadsB = 0; q.on('domcontentloaded', () => { loadsB++; });
   const toasts = []; await q.exposeFunction('__toast', t => toasts.push(t));
   const watchToasts = () => q.evaluate(() => { new MutationObserver(() => document.querySelectorAll('.toast, [role=status]').forEach(e => { if (e.textContent && !e.__seen) { e.__seen = 1; window.__toast(e.textContent); } }))
     .observe(document.body, { subtree: true, childList: true, characterData: true }); }).catch(() => {});
-  await watchToasts(); q.on('load', () => { watchToasts(); });
+  await watchToasts(); q.on('domcontentloaded', () => { watchToasts(); });
 
   // device A: a full sync (a later sync time), then A opens the new version and stores its fresh tracker
   const d = (await api('/api/collections/characters/records/' + cid, { headers: { Authorization: su } })).data;

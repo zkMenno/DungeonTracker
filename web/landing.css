@@ -1,0 +1,589 @@
+/* ── Front page (web/landing.css): hero, features, how it works, dice tray, party, sticky bar, big sentence,
+   questions, final call ─────────────────────────────────────────────────────────────────────────────────── */
+/* Only index.html loads it, after web/home.css (the shared base: top bar, cards, buttons, sign-in, account, help,
+   footer, the try-a-sample picker the 404 page also uses). Split out of home.css (#533, Ponytail 7) so the other nine
+   pages don't hold their first paint for the front page's 8 KB gz. The same rules as home.css's header: one block per
+   part, theme tokens, the type and spacing scales, motion tokens. Blocks in their old order. */
+
+/* ── Front page: hero, features, how it works, trust line ──────────────────────────────────────────────── */
+/* Everything that moves is behind prefers-reduced-motion or html.anim (set by the script), so without either
+   it's still. .phone gets its tilt (--rot) here. */
+/* the sideways clip starts 32 px left of the text (margin and padding), so the gold button's glow isn't cut off at its
+   left edge (Menno, 10 Dec) */
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:32px 0 16px 32px;margin-left:-32px;position:relative;overflow-x:clip}
+.hero-title{font-family:var(--f-display);font-weight:700;font-size:clamp(2.125rem,4.4vw,3.25rem);line-height:1.06;margin:0 0 12px;max-width:680px;color:var(--ink);text-wrap:balance}
+/* two lines on a laptop, split at the comma (H14-3, Menno 9 Dec: "make this fit on 2 lines, split at the comma, extend
+   the container"): the text column takes 1.3 of the hero, each line stays whole, and the size follows the screen so the
+   longer line ("Your D&D Beyond character,") always fits its column; phones wrap as before (the <br> hidden) */
+@media (min-width:861px){
+  .hero{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+  .hero-title{max-width:none;white-space:nowrap;text-wrap:nowrap;font-size:clamp(2.125rem,calc(4.1vw - 6px),3.25rem)}
+}
+@media (max-width:860px){ .hero-title br{display:none} }
+.hero-text .eyebrow{margin:0 0 40px}
+.hero-text .lede{margin:0 0 14px;font-weight:700;opacity:1}
+/* short phones (320 × 640, #105): the gold button comes up right after the pitch, so it's on the first screen; the four
+   perks follow it */
+@media (max-width:520px) and (max-height:700px){
+.hero-text{display:flex;flex-direction:column} .hero-text > .lede,.hero-text > .perks{order:1}
+}
+.cta-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:10px}
+@media (max-width:520px){
+.cta-row{flex-direction:column;align-items:stretch;gap:8px;text-align:center}
+/* the try link sits centred under the gold button, like the button itself (Menno, 17 Dec; reverses 10 Dec's left) */
+}
+/* the promise under every gold button (.risk) */
+.risk{margin:0;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:var(--small);line-height:1.4}
+.quicklink{max-width:36em;margin:28px auto 0;padding:20px 22px;border:1.5px solid color-mix(in srgb,var(--brass) 32%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease);border-radius:14px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.quicklink label{font-weight:600;margin:0 0 8px;display:block}
+.ql-row{display:flex;gap:8px} .ql-row input{flex:1;min-width:0}
+.ql-msg{margin:4px 0 0;color:var(--hp)} .ql-msg:empty{display:none}
+/* the read-only note under the link box, in the hero's smaller note size */
+.ql-note{margin:10px 0 0;color:var(--muted);font-size:var(--small);line-height:1.45}
+.hero-art{--pw:min(306px,34vh);--pm:92px;--pg:-.09;display:flex;justify-content:center;align-items:flex-end;min-height:540px;padding:32px 0 0}
+/* the clip is a full iPhone screen (9:19.5, 9 Dec): on a short laptop screen the phone narrows so it stays in view */
+.hero-art .phone{z-index:2;transform:rotate(3deg);--rot:3deg;width:var(--pw);margin-left:var(--pm);padding:6px;border-radius:36px;background:#192431;border:2px solid color-mix(in srgb,var(--brass) 52%,transparent);
+  box-shadow:0 28px 65px rgba(0,0,0,.62),inset 0 1px 0 rgba(248,222,152,.3)}
+.hero-art .phone video{border-radius:30px}
+.hero-art picture{display:contents}   /* the archer's <picture> must not become a flex item */
+.hero-pc{position:absolute;bottom:-6px;height:calc(var(--pw) * 1.25);width:auto;max-width:none;pointer-events:none;z-index:1;
+  -webkit-mask-image:linear-gradient(#000 76%,transparent 100%);mask-image:linear-gradient(#000 76%,transparent 100%);
+  filter:drop-shadow(0 14px 28px rgba(0,0,0,.55))}
+/* the ranger is sized and placed from the phone's width (--pw) and left margin (--pm), so he keeps the Figma spot at every
+   size (Menno, 10 Dec 21:39): on wide screens a small gap left of the phone (--pg -0.09 × the phone's width), on phones
+   just touching it (+0.044) and running off the left edge (that cut is fine, Menno). The phone box is --pw + 16 px. */
+.hero-pc-l{right:calc(50% - var(--pm) / 2 + (var(--pw) + 16px) / 2 - var(--pg) * var(--pw));transform:scaleX(-1)}   /* the drawn ranger, mirrored: he aims left, away from the phone (Menno, 23:41) */
+.d20-big{position:absolute;width:360px;height:360px;top:4%;left:50%;transform:translateX(-50%) rotate(-12deg);color:var(--brass);opacity:.16}
+.steps .substeps{margin:4px 0 8px;padding-left:1.2em;line-height:1.55}
+.steps .substeps li::marker{color:var(--brass)}
+@media (max-width:560px){
+.steps .substeps{padding-left:1.1em;margin:4px 0 8px}
+}
+/* bottom of the front page: a divider above the read-only / free / EU line; the EU flag is drawn (Windows shows
+   the 🇪🇺 emoji as the letters "EU") */
+.rule-trust{margin:64px auto 32px}
+@media (max-width:860px){
+.hero{grid-template-columns:1fr;gap:8px}
+.hero-art{--pw:min(260px,34vh);--pm:64px;--pg:.044;min-height:0;width:100%;overflow:hidden;order:-1;margin:0 auto 4px;padding:12px 0 10px}
+.d20-big{width:240px;height:240px}
+}
+@media (max-width:520px){
+.ql-row{flex-direction:column}
+.hero-text .eyebrow{margin-bottom:24px}
+.hero-text .perks{margin-bottom:32px}
+.hero-art{--pm:0px;order:0;margin:16px auto 0;justify-content:flex-end}
+/* phones (Menno's Figma edit, 11 Dec): the relaxed archer stands in front of the phone, a quarter of him off the left
+   edge; the phone is a little smaller and sits just inside the right edge, tilted 7°. Sizes are shares of the hero's width
+   so 320 and 520 keep the same picture. */
+.hero-art .phone{width:calc(53.5% - 16px);margin-right:3.3%;transform:rotate(7deg);--rot:7deg}
+.hero-pc-l{left:-14.5%;right:auto;width:54.5%;height:auto;bottom:-4px;transform:none;z-index:3}
+}
+/* the perks list with d20 bullets, Get started "or" Log in */
+.perks{list-style:none;padding:0;margin:0 0 48px;display:grid;gap:8px;max-width:34em;font-size:var(--read);line-height:1.45}
+.perks li{position:relative;padding-left:32px}
+.perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;transform:rotate(-18deg);   /* tilted like the logo's d20 */
+ 
+  clip-path:polygon(50% 3%,93% 27%,93% 73%,50% 97%,7% 73%,7% 27%)}
+/* ── Front page motion: drifting dice, spinning hero d20, CTA glint, reveal on scroll (web/home-anim.js) ─── */
+.hero-text,.hero-art{position:relative;z-index:1}
+@media (prefers-reduced-motion:no-preference){
+.d20-big{animation:spin 120s linear infinite}
+@keyframes spin{from{transform:translateX(-50%) rotate(-12deg)}to{transform:translateX(-50%) rotate(348deg)}}
+}
+/* reveal on scroll: an animation (not a transition) so the hover lift above still works afterwards */
+.anim .reveal:not(.in){opacity:0}
+.anim .reveal.in{animation:rise .7s var(--ease) calc(var(--i,0) * 90ms) backwards}
+@keyframes rise{from{opacity:0;transform:translateY(32px)}}
+/* ── Dice tray: the dice-set swatches and a sample roll ────────────────────────────────────────────────── */
+/* one column: the text, then eight sets in two rows of four (3D d20 pictures, one of every colour, rainbow order),
+   the set name, and the waiting dice ("Dice tray: throw it yourself" below) */
+.dicebox{box-sizing:border-box;margin:0 auto 88px;display:grid;align-items:center;padding:36px 36px 28px;
+  border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+  background:radial-gradient(ellipse 60% 80% at 85% 20%,color-mix(in srgb,var(--brass) 12%,transparent),transparent 70%),var(--surface);
+  grid-template-columns:1fr;gap:16px}
+.dice-text h2{font-family:var(--f-display);margin:0 0 12px}
+.dice-text p:last-child{margin:0;color:var(--muted)}
+.setname{min-height:1.5em;line-height:1.4;margin:16px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* one line, cut with … (H13-12) */
+.dicebox,.tray{min-width:0}   /* (the one-line name may not widen the tray past the screen) */
+.setname b{font-family:var(--f-display);font-size:1.25rem}
+.setname span{color:var(--muted)}
+@media (max-width:860px){
+.dicebox{grid-template-columns:1fr;gap:16px;padding:28px 20px 24px;margin:0 0 64px}
+}
+.srow{display:grid;grid-template-columns:repeat(4,84px);gap:12px 16px}
+@media (max-width:520px){
+.srow{grid-template-columns:repeat(4,minmax(0,72px));gap:12px 8px;justify-content:center}
+}
+@media (max-width:340px){
+.srow{grid-template-columns:repeat(2,72px)}
+}
+.dice-text p{margin:0 0 4px;max-width:62ch}   /* (a reading width: the lede no longer runs the box's full width, H13-13) */
+.dice-text p:last-child:not(:first-of-type){margin-top:20px}   /* (Tap a set … stands apart from the lede, H13-13) */
+.dice-text p b{color:var(--brass)}
+/* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
+html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.grabbing-die *{cursor:grabbing!important;user-select:none!important}
+/* ── Features 3 × 2 and the demo clips (web/media/, recorded from the app) ─────────────────────────────── */
+.clipphone{position:relative;z-index:2;width:100%;border-radius:34px;padding:12px;box-sizing:border-box;background:linear-gradient(160deg,#2b2620,#121010);
+  box-shadow:0 26px 54px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06) inset}
+.clipphone video{display:block;width:100%;height:auto;border-radius:22px;background:#0f1720;aspect-ratio:540/1174}
+/* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
+/* same colours, arrow, pop and parchment (the parchment texture in dark mode; the party's tooltips share it) */
+.dtip{position:fixed;z-index:60;width:max-content;max-width:min(300px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:12px;
+  padding:8px 12px 12px;box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:var(--read);line-height:1.4;pointer-events:none;text-align:left}
+.dtip::after{content:"";position:absolute;left:var(--tx,50%);bottom:-5px;width:12px;height:12px;background:var(--ink);transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.dtip .bk{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;opacity:.85}
+.dtip .bt{display:block;font-family:var(--f-display);font-weight:700;font-size:1rem;margin:0 0 2px}
+@media (prefers-reduced-motion:no-preference){
+.dtip{animation:dtpop var(--t-fade) var(--ease)}
+@keyframes dtpop{from{transform:translateY(8px);opacity:.4}to{transform:none;opacity:1}}
+}
+/* ── Dice tray: throw it yourself, and the result card (web/home-anim.js "Dice tray") ───────────────────────────
+   The tray's test rolls work like the app's: the three dice wait on screen until the visitor throws them
+   (src/engine/06b-throw-dice.js, the same code as the sheet), then a result card like the app's roll sheet shows the
+   numbers. Copied from src/app.css (which the front page doesn't load): the "Throw it yourself" block (the overlay
+   takes touches while the dice wait; the hint with "Roll for me" at the bottom slides away once they're thrown) and
+   the pirate roll card (.roll and #dock .roll: dark ink with a fine grain in light mode, aged parchment in dark).
+   The card docks on the bottom edge like the app's roll sheet (across the width on phones); on wide screens it sits
+   in the tray's empty right side instead (web/home-anim.js puts it inside #tray there), with the note and Roll again
+   on one line so it stays clear of the text above.
+   The waiting dice (#mat): three still pictures of the chosen set's dice lying in a sunken dice tray, rocking a
+   little, with "Your dice are waiting" and Roll for me. They tumble in when the tray first comes into view (.in) and
+   step aside (.away, keeping their space so nothing jumps) while a throw or the card is up; on wide screens they lie
+   in the tray's empty right side, where the card then appears. They are plain page content: swiping over them
+   scrolls the page, only a tap picks them up. */
+/*@include src/throw.css*/
+/* the dice being rolled, as the sheet writes them (throwHtml): brass "d20" with the small d20 icon, "+" between.
+   The front page has no .dice / .tplus of its own, so the sheet's (src/app.css) are copied here for the hint only. */
+.throwwhat .dice{font-family:var(--f-num);font-weight:700;color:var(--brass);white-space:nowrap;font-size:1rem}
+.throwwhat .dice::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.18em;vertical-align:-.12em;background:currentColor;opacity:.85;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z' fill='black' fill-opacity='.25' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z' fill='black' fill-opacity='.25' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.throwwhat .tplus{margin:0 .3em;color:var(--muted);font-family:var(--f-num);font-weight:700;font-size:1rem}
+.matdice{grid-area:dice;justify-self:center;appearance:none;border:0;background:none;padding:2px 8px;margin:0;display:flex;gap:2px;cursor:grab;border-radius:14px;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.matdice:active{cursor:grabbing}
+.matdice:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.matdice img{display:block;width:92px;height:92px;filter:drop-shadow(0 7px 5px rgba(0,0,0,.38));transition:transform var(--t-move) var(--ease)}
+@media (hover:hover) and (pointer:fine){
+.matdice:hover img{transform:translateY(-4px) rotate(-4deg)}
+}
+.mathint{grid-area:hint;margin:0;display:grid;gap:0;line-height:1.3;min-width:0}
+.mathint b{font-family:var(--f-display);font-size:1.125rem;color:var(--ink)}
+.mathint span{color:var(--muted);font-size:var(--read)}
+.matauto{grid-area:btn;white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){
+.mat.in .matdice img{animation:matin .7s cubic-bezier(.2,.9,.25,1.15) backwards,matrock 3.4s ease-in-out infinite;
+    animation-delay:calc(var(--i) * .11s),calc(.9s + var(--i) * .5s)}
+@keyframes matin{from{opacity:0;transform:translate(-90px,-46px) rotate(-260deg) scale(.7)}}
+@keyframes matrock{0%,100%{transform:none}50%{transform:translateY(-3px) rotate(5deg)}}
+}
+@media (max-width:520px){
+.matdice img{width:84px;height:84px}
+}
+@media (max-width:360px){
+.matauto{justify-self:start} .matdice img{width:72px;height:72px}
+}
+/* the result card; --dr-accent is the app's --roll-accent-ink (the Natural 20 / Natural 1 flag) */
+.diceresult{--dr-accent:#F4A07A;position:fixed;z-index:65;bottom:0;right:max(16px,calc((100vw - 1080px) / 2));width:min(400px,calc(100vw - 32px));box-sizing:border-box;
+  display:grid;gap:4px;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0));background:var(--ink);color:var(--bg);text-align:left;
+  border:2px solid var(--brass);border-bottom-width:0;border-radius:6px 6px 0 0;box-shadow:0 8px 30px rgba(0,0,0,.25);outline:none;
+  background-image:var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);
+  background-size:180px 180px,420px 420px,100% 100%,100% 100%}
+.diceresult .head{display:flex;align-items:center;gap:8px}
+.diceresult .rdie{width:34px;height:34px;flex:none;color:var(--brass);filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+.diceresult .title{font-family:var(--f-pirate);font-weight:400;font-size:1.25rem;letter-spacing:.02em;line-height:1.15;min-width:0;overflow-wrap:anywhere}
+.diceresult .x{margin-left:auto;flex:none;display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;cursor:pointer;
+  font:inherit;font-size:1.25rem;line-height:1;color:var(--bg);background:color-mix(in srgb,var(--bg) 14%,transparent);
+  transition:background-color var(--t-fade) var(--ease),transform var(--t-move) var(--ease)}
+/* × turns a quarter on hover and on press, like the app's roll card (src/app.css .roll .x) */
+@media (hover:hover) and (pointer:fine){
+.diceresult .x:hover{background:color-mix(in srgb,var(--bg) 26%,transparent);transform:rotate(90deg)}
+}
+.diceresult .x:active{transform:rotate(90deg) scale(.92)}
+.diceresult .x:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.diceresult .nums{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.diceresult .n{font-family:var(--f-num);font-size:1.875rem;line-height:1;font-weight:700}
+.diceresult .n small{font-size:.75rem;opacity:.92;margin-left:4px;font-family:var(--f-body);font-weight:400;letter-spacing:.06em;text-transform:uppercase}
+.diceresult .flag{font-weight:700;font-size:var(--read);color:var(--dr-accent)}
+.diceresult .rdice{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-family:var(--f-num);font-size:.875rem}
+.diceresult .rplus{opacity:.85;font-weight:700}
+/* the small d20 in front of a die, the same mark the app puts before every dice mention (.dice::before in src/app.css) */
+.diceresult .rdn::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.18em;vertical-align:-.12em;background:currentColor;opacity:.85;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z' fill='black' fill-opacity='.25' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z' fill='black' fill-opacity='.25' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.diceresult .die{font-weight:700;font-size:1rem;display:inline-block;min-width:1.4em;text-align:center;padding:0 4px;margin-left:2px;border-radius:4px;
+  background:color-mix(in srgb,var(--bg) 16%,transparent)}
+.diceresult .rnote{margin:4px 0 0;font-size:var(--read);line-height:1.35;opacity:.85}
+.diceresult .rbtns{display:flex;justify-content:flex-end;margin-top:4px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--bg) 22%,transparent)}
+.diceresult .btn{display:inline-flex;align-items:center;gap:4px;color:#2a1a04;border:1px solid #b9862a;
+  background:linear-gradient(100deg,#dcaa45 0%,#efc96f 45%,#e4b350 60%,#d9a643 100%);
+  box-shadow:inset 0 1px 0 rgba(255,244,205,.7),inset 0 -1px 0 rgba(140,95,20,.3),0 3px 10px rgba(0,0,0,.25);transition:filter var(--t-fade) var(--ease),transform var(--t-move) var(--ease),box-shadow var(--t-fade) var(--ease)}   /* Roll again: brass gold like the page's Get started, at home on the parchment */
+@media (hover:hover) and (pointer:fine){
+.diceresult .btn:hover{filter:brightness(1.1);transform:translateY(-1px);border-color:#c9963a;
+  box-shadow:inset 0 1px 0 rgba(255,244,205,.8),inset 0 -1px 0 rgba(140,95,20,.3),0 6px 18px rgba(226,176,74,.45)}
+}
+.diceresult .btn:active{transform:translateY(1px) scale(.98);filter:brightness(.97)}
+/* phones: across the width, with bigger type (it is read at arm's length, often mid-game) */
+@media (max-width:640px){
+.diceresult{left:0;right:0;width:auto;border-radius:14px 14px 0 0;gap:8px;padding-left:16px;padding-right:16px}
+.diceresult .rdie{width:40px;height:40px}
+.diceresult .title{font-size:1.5rem}
+.diceresult .x{width:42px;height:42px;font-size:1.5rem}
+.diceresult .n{font-size:2.25rem}
+.diceresult .n small{font-size:.875rem}
+.diceresult .rdice{font-size:1.125rem;gap:8px 16px}
+.diceresult .die{font-size:1.25rem}
+.diceresult .btn{font-size:1rem;min-height:44px;padding:8px 16px}
+}
+@media (min-width:1000px){
+.setname{max-width:calc(50% - 40px)}
+.matdice img{width:112px;height:112px}
+.dice-text{max-width:calc(50% - 24px)}
+.tray > .diceresult{position:absolute;left:calc(50% + 24px);right:36px;top:0;bottom:0;height:fit-content;min-height:66%;grid-template-rows:auto 1fr 1fr auto;margin:auto 0;z-index:2;width:auto;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;
+    padding-bottom:12px;border-bottom-width:2px;border-radius:6px;box-shadow:0 14px 40px -10px rgba(0,0,0,.5)}
+.tray > .diceresult > *{grid-column:1 / -1}
+/* in the taller card the result sits in the middle, the name at the top and the note and Roll again at the bottom (11 Dec) */
+.tray > .diceresult .nums{align-self:end}
+.tray > .diceresult .rdice{align-self:start}
+.tray > .diceresult .rnote{grid-column:1;align-self:center}
+.tray > .diceresult .rbtns{grid-column:2;align-self:end;margin-top:4px;padding-top:0;border-top:0}
+}
+@media (prefers-reduced-motion:no-preference){
+.diceresult{animation:drup var(--t-move) var(--ease)}
+@keyframes drup{from{transform:translateY(100%)}}
+.tray > .diceresult{animation-name:drpop}
+@keyframes drpop{from{transform:translateY(14px);opacity:0}}
+}
+@media (prefers-color-scheme: dark){
+:root:not([data-theme="light"]) .diceresult{--dr-accent:#A8361F;background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;
+    box-shadow:0 18px 50px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,248,230,.35),inset 0 0 28px rgba(120,70,20,.32),inset 0 0 90px rgba(110,64,18,.22)}
+}
+:root[data-theme="dark"] .diceresult{--dr-accent:#A8361F;background-image:var(--grain-fibre),var(--grain-blot),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;
+  box-shadow:0 18px 50px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,248,230,.35),inset 0 0 28px rgba(120,70,20,.32),inset 0 0 90px rgba(110,64,18,.22)}
+/* ── How it works: the video beside the steps, step I as a checklist, hover lift ───────────────────────── */
+/* the video + Artificer bottom-align with the CTA button on desktop while keeping the heading 24 px above the steps; below 860 px the heading sits just above the steps (Menno, 10 Dec) and the small video beside step I (further down) */
+.howgrid{display:grid;grid-template-columns:300px 1fr;gap:0 40px;margin:0 0 24px;align-items:center}
+@media (min-width:861px){
+.howgrid{grid-template-columns:320px 1fr;grid-template-rows:1fr auto;gap:0 48px;align-items:end}
+.howgrid > h2{grid-column:2;grid-row:1;margin:0 0 24px}
+.howgrid > .clip{grid-column:1;grid-row:1 / 3;padding-left:12px;box-sizing:border-box}   /* (padding: room for the phone's tilted corner) */
+.howgrid > .howside{grid-column:2;grid-row:2}
+}
+.howgrid .clip{width:100%;gap:0}
+/* phones and tablets: the clip stands small beside step I instead of a screen-tall block above the steps (10 Dec trim,
+   Menno). Clip and steps share one grid cell; step I keeps a left margin and the clip's height, so step II starts
+   under both. The Artificer sits out here. */
+@media (max-width:860px){
+.howgrid{--clipw:124px;grid-template-columns:var(--clipw) 1fr;gap:24px 0}
+.howgrid > h2{grid-column:1 / -1;margin:0}
+.howgrid > .clip{grid-column:1;grid-row:2;align-self:start;position:relative;z-index:1}
+.howgrid > .howside{grid-column:1 / -1;grid-row:2}
+.howgrid .clipphone{border-radius:22px;padding:7px;transform:none}
+.howgrid .clipphone video{border-radius:15px}
+.howgrid .steps > li:first-child{margin-left:calc(var(--clipw) + 12px);min-height:calc((var(--clipw) - 14px) * 1174 / 540 + 14px);box-sizing:border-box}
+}
+@media (max-width:520px){   /* phones: the clip centred under the heading, above the steps (Menno, 17 Dec) */
+.howgrid{grid-template-columns:1fr;gap:20px 0}
+.howgrid > h2{grid-row:1}
+.howgrid > .clip{grid-column:1;grid-row:2;justify-self:center;width:180px}
+.howgrid > .howside{grid-column:1;grid-row:3}
+.howgrid .steps > li:first-child{margin-left:0;min-height:0}
+}
+.howgrid .steps{margin:0}
+.howcta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:48px 4px 0}   /* (more room above the button, H13-14, Menno 8 Dec; was 28 px) */
+@media (max-width:520px){
+.howcta{flex-direction:column;align-items:stretch;text-align:center}
+}
+/* step I as a short checklist */
+.steps .substeps li{margin:2px 0;display:list-item;background:none;border:0;border-radius:0;padding:0}
+.howside .limits{margin:16px 4px 0;color:var(--muted);font-size:var(--read);line-height:1.5}
+.howcta span{color:var(--muted);font-size:var(--read)}
+/* ── Phones: a sticky Get started bar ──────────────────────────────────────────────────────────────────── */
+/* shown between the hero and "How it works" (web/home-anim.js toggles .on); hidden it also fades and goes
+   visibility:hidden once the slide ends, so its edge and shadow never peek above the screen's bottom */
+.stickycta{display:none}
+@media (max-width:860px){
+.landing > .stickycta{display:block;position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;
+    transform:translateY(calc(100% + 24px + env(safe-area-inset-bottom)));opacity:0;visibility:hidden;pointer-events:none;
+    transition:transform var(--t-move) var(--ease),opacity var(--t-move) var(--ease),visibility 0s linear var(--t-move)}
+.stickycta .btn.cta{width:100%;box-sizing:border-box;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,244,205,.7)}
+.landing > .stickycta.on{transform:none;opacity:1;visibility:visible;pointer-events:auto;
+    transition:transform var(--t-move) var(--ease),opacity var(--t-move) var(--ease),visibility 0s}
+}
+@media (prefers-reduced-motion:reduce){
+.landing > .stickycta,.landing > .stickycta.on{transition:none}
+}
+/* ── Try a sample character: standalone band under the features, above the tagline ───────────────────────── */
+.tryrow{margin:8px auto 64px;color:var(--ink);font-size:var(--h3);font-weight:600;line-height:1.3;display:flex;align-items:center;justify-content:center;gap:16px 22px;flex-wrap:wrap;text-align:center;text-wrap:balance}
+.tryrow .btn.trybtn{font-size:1.25rem;font-weight:700;padding:14px 28px;min-height:52px;border-color:var(--brass);background:color-mix(in srgb,var(--brass) 11%,var(--surface));box-shadow:0 6px 24px color-mix(in srgb,var(--brass) 18%,transparent)}
+@media (hover:hover) and (pointer:fine){
+.tryrow .btn.trybtn:hover{background:color-mix(in srgb,var(--brass) 20%,var(--surface));box-shadow:0 8px 28px color-mix(in srgb,var(--brass) 30%,transparent)}
+}
+@media (max-width:520px){
+.tryrow{margin:4px auto 48px;gap:14px;flex-direction:column}
+.tryrow .btn.trybtn{font-size:1.125rem;padding:14px 24px;width:100%;max-width:320px}
+}
+/* ── Big sentence: the page's promise on its own band (src/landing.html .tagline) ──────────────────────── */
+/* In the display font, centred, as wide as the hero's headline. web/home-anim.js wraps each word in .tw and each letter
+   in .tc and turns on html.typing: letters stay hidden (but keep their place) until typed (.on); a gold cursor blinks
+   after the last typed one (.cur). */
+.tagline{margin:16px auto 80px;padding:0 16px;text-align:center;position:relative}
+.tagline-text{font-family:var(--f-display);font-weight:700;font-size:3rem;line-height:1.1;letter-spacing:-.005em;max-width:920px;margin:0 auto;color:var(--ink)}
+/* one sentence per line (web/home-anim.js splits them into .tl), a little air between them */
+.tagline-text .tl{display:block}
+.tagline-text .tl + .tl{margin-top:.15em}
+.tagline-text .tl:last-child:not(:first-child){margin-top:.6em}   /* the punchline stands apart from the two lines before it (H13-11, Menno 8 Dec) */
+.tagline-text .tw{white-space:nowrap}
+.typing .tagline-text .tc{opacity:0} .typing .tagline-text .tc.on{opacity:1}
+.typing .tagline-text .tc.cur{position:relative}
+.typing .tagline-text .tc.cur::after{content:"";position:absolute;left:100%;top:.08em;bottom:.04em;width:.08em;margin-left:.04em;background:var(--brass);animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+@media (max-width:860px){
+.tagline{padding:0;margin-bottom:64px}
+}
+@media (max-width:520px){
+.tagline-text{font-size:2.25rem}
+}
+/* ── Questions: folding rows near the bottom of the front page (src/landing.html .faq) ───────────────────── */
+.faqlist{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}   /* minmax: wraps at a big text size (#967) */
+.faqlist details{background:var(--surface);border:1.5px solid color-mix(in srgb,var(--brass) 32%,var(--line));border-radius:16px;box-shadow:var(--shadow);
+  transition:border-color var(--t-fade) var(--ease)}
+.faqlist details[open]{border-color:var(--brass)}
+.faqlist summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-radius:16px;
+  font-family:var(--f-display);font-weight:700;font-size:var(--read);line-height:1.4;transition:color var(--t-fade) var(--ease)}
+.faqlist summary::-webkit-details-marker{display:none}
+@media (hover:hover) and (pointer:fine){
+.faqlist summary:hover{color:var(--brass)}
+}
+.faqchev{flex:none;width:10px;height:10px;margin:-4px 4px 0 0;border-right:2px solid var(--brass);border-bottom:2px solid var(--brass);transform:rotate(45deg);
+  transition:transform var(--t-move) var(--ease)}
+.faqlist details[open] .faqchev{transform:rotate(-135deg);margin-top:4px}
+.faqlist details > p{margin:0;padding:0 24px 24px;font-size:var(--read);line-height:1.6;color:var(--ink);opacity:.92}
+.faqlist details a{color:var(--brass)}
+@media (max-width:520px){
+.faqlist summary{padding:16px} .faqlist details > p{padding:0 16px 16px}
+}
+/* ── Final call: the last band before the promises, with the same gold button as the top ─────────────────── */
+.finalcta .btn.cta{margin:0 0 12px}
+/* ── Help (/help, src/help.html): the same frame; a contents card, then one card per section with its own
+   address (/help#sharing), phone screenshots beside the text on wide screens and under it on phones ──────── */
+.faqmore{text-align:center;color:var(--muted);margin:28px 0 0}
+.faqmore a{color:var(--brass)}
+.herotry{margin:0;font-size:var(--read)}
+.herotry a{color:var(--ink);text-decoration-color:var(--brass);font-weight:700;display:inline-flex;align-items:center;padding:10px 0;min-height:44px;box-sizing:border-box}
+/* ── Top bar ☰ menu on the signed-in pages (topMenu in index.js): the sheet's ☰ button and menu rows ─────── */
+.tmbox .mico{flex:none;width:34px;text-align:center;font-size:1.25rem;line-height:1;color:var(--brass)}
+/* ── Drop-downs: the open list in the look's colours ───────────────────────────────────────────────────────────
+   Browsers that support customizable selects (Chrome / Edge / Brave 135+) draw the open list from these rules:
+   the look's surface, accent for the hovered and chosen option, and our own chevron (the built-in picker icon is
+   hidden). Other browsers keep their own list, coloured by `select option` above. */
+/* ── Accent frames on the public pages ────────────────────────────────────────────────────────────────────────
+   How it works boxes, the hero's paste-your-link box and every text field: a faint accent border at rest that
+   turns full accent on hover, while typing in it, or when pressed. Replaces the gold stripe on the left and the
+   dashed outline. */
+.quicklink:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 18%,transparent)}
+
+/* ── Dungeon Master Tools cards (H13-15, Menno 8 Dec): a title on one line, a text of three lines at most ────────── */
+.dmtools li,.dmtools ol,.dmtools ul{min-width:0}   /* (a one-line title may not widen the card past a 320 px screen) */
+@media (min-width:360px){   /* (a 320 px phone lets them wrap: cutting would hide words there) */
+  .dmtools h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dmtools .steps p,.dmtools li > p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+}
+
+/* ── Front page with art (Figma "1 · Current focus", 10 Dec, #841) ─────────────────────────────────────────────────
+   Built to the boards 212:3228 (1440) and 215:3304 (390). Every section sits inside .landing (the shared .wrap width:
+   1288 px of content), section titles centred except How it works, and the same 48 px of space on both sides of every
+   divider (.rule). Pictures below the hero load lazily and carry their width and height, so nothing jumps. */
+#landing > .rule{margin:48px auto}
+#landing > .rule + *{margin-top:0}
+#landing > :has(+ .rule){margin-bottom:0}
+.faq{max-width:none;padding-top:0}
+.landing h2{text-wrap:balance}
+.bring > h2,.table > h2,.dmtools > h2,.faq > h2{font-family:var(--f-display);font-size:var(--h2);line-height:1.2;text-align:center;margin:0 0 12px}
+.hero-text .works{margin:-28px 0 32px;color:var(--muted);font-size:var(--small);line-height:1.35}
+@media (max-width:520px){ .hero-text .works{margin:-16px 0 24px} }
+
+/* Bring any character: the party is one canvas (790 × 366, the five heroes' box on the board) whose parts are placed in
+   percent and whose plate text is sized in container units, so it scales as a whole. */
+.bring{position:relative;text-align:center;overflow-x:clip}
+.bring::before{content:"";position:absolute;left:50%;top:190px;width:min(1150px,100%);height:360px;transform:translateX(-50%);z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--brass) 18%,transparent),transparent)}
+.bringsub{margin:0 auto 44px;max-width:44em;color:var(--muted);font-size:var(--read);line-height:1.45;text-wrap:balance}
+/* The five heroes stand centred on the full-width Waterdeep-inspired harbour overlook (::before: painted backdrop, warm
+   sunset backlight glow, and a grounded floor shadow), with knee-height evening haze (::after, z-index 4) behind the
+   parchment plates (z-index 6). Outer heroes step slightly back and darker; every hero catches a warm top/edge light
+   and steps forward into the glow on hover or focus. */
+.party{container-type:inline-size;position:relative;isolation:isolate;width:min(910px,100%);aspect-ratio:790/366;margin:0 auto 32px}
+.party::before{content:"";position:absolute;inset:5% 0 0;z-index:0;pointer-events:none;border-radius:18px;
+  border:1px solid color-mix(in srgb,var(--brass) 24%,var(--line));
+  background:
+    radial-gradient(ellipse 64% 18% at 50% 86%,rgba(8,13,20,.72),transparent 72%),
+    radial-gradient(ellipse 46% 54% at 50% 42%,rgba(226,176,74,.28),rgba(226,176,74,.08) 48%,transparent 74%),
+    radial-gradient(ellipse 92% 88% at 50% 46%,transparent 56%,rgba(12,20,28,.55) 100%),
+    url("/media/landing/party-harbour-city.webp?v=1") center 36%/cover no-repeat,
+    #121b26}
+.party::after{content:"";position:absolute;left:0;right:0;bottom:0;height:36%;z-index:4;pointer-events:none;border-radius:0 0 18px 18px;
+  background:linear-gradient(to bottom,transparent 0%,rgba(12,20,28,.5) 46%,rgba(12,20,28,.86) 82%,rgba(12,20,28,.96) 100%)}
+@media (min-width:958px){
+.party::before,.party::after{left:50%;right:auto;width:min(1288px,calc(100vw - 48px));transform:translateX(-50%)}
+}
+.pc{position:absolute;margin:0;outline:none;transform-origin:center bottom;transition:transform var(--t-move) var(--ease),filter var(--t-fade) var(--ease)}
+.pc img{display:block;width:100%;height:auto;-webkit-mask-image:linear-gradient(#000 82%,transparent 100%);mask-image:linear-gradient(#000 82%,transparent 100%);
+  filter:drop-shadow(0 -1px 1px rgba(248,222,152,.32)) drop-shadow(0 12px 18px rgba(6,10,16,.52));
+  user-select:none;pointer-events:none}
+.pc-wizard{left:2.127%;top:2.404%;width:26.079%;z-index:1;transform:scale(.96);filter:brightness(.86) saturate(.92)}
+.pc-bard{left:19.241%;top:10.383%;width:26.962%;z-index:2;transform:scale(.985);filter:brightness(.95)}
+.pc-barbarian{left:34.937%;top:0;width:29.873%;z-index:3}
+.pc-pirate{left:53.038%;top:9.29%;width:28.608%;z-index:2;transform:scale(.985);filter:brightness(.95)}
+.pc-paladin{left:70.380%;top:10.383%;width:24.937%;z-index:1;transform:scale(.96);filter:brightness(.86) saturate(.92)}
+/* hover, tap or keyboard focus (Menno, 23:41: "like the older version"): the hero lifts with a gold glow and comes to the
+   front, and its plate rises with it; pointing at a plate does the same for its hero. Only a hero's middle counts, not
+   the see-through edges that overlap the next one (::before). */
+.pc::before{content:"";position:absolute;inset:6% 22% 18%;z-index:1}
+@media (hover:hover) and (pointer:fine){
+.pc:hover,.party:has(.plates li:nth-child(1):hover) .pc-wizard,.party:has(.plates li:nth-child(2):hover) .pc-bard,
+.party:has(.plates li:nth-child(3):hover) .pc-barbarian,.party:has(.plates li:nth-child(4):hover) .pc-pirate,
+.party:has(.plates li:nth-child(5):hover) .pc-paladin{z-index:5;transform:translateY(-8px) scale(1.02);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 45%,transparent))}
+.plates li:hover,.party:has(.pc-wizard:hover) .plates li:nth-child(1),.party:has(.pc-bard:hover) .plates li:nth-child(2),
+.party:has(.pc-barbarian:hover) .plates li:nth-child(3),.party:has(.pc-pirate:hover) .plates li:nth-child(4),
+.party:has(.pc-paladin:hover) .plates li:nth-child(5){transform:translateY(-6px);box-shadow:0 0 0 2px var(--brass),0 10px 24px rgba(0,0,0,.5)}
+}
+/* a tap (phones) or the keyboard gives the same, kept on the focused hero; the plate's gold ring is the focus mark */
+.pc:focus{z-index:5;transform:translateY(-8px) scale(1.02);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 45%,transparent))}
+.party:has(.pc-wizard:focus) .plates li:nth-child(1),.party:has(.pc-bard:focus) .plates li:nth-child(2),
+.party:has(.pc-barbarian:focus) .plates li:nth-child(3),.party:has(.pc-pirate:focus) .plates li:nth-child(4),
+.party:has(.pc-paladin:focus) .plates li:nth-child(5){transform:translateY(-6px);box-shadow:0 0 0 2px var(--brass),0 10px 24px rgba(0,0,0,.5)}
+@media (prefers-reduced-motion:reduce){ .pc,.plates li{transition:none} }
+/* z-index 6: the name plates stay in front of every hero, also a lifted (hovered, z-index 5) one (Menno, 11 Dec) */
+.plates{z-index:6;list-style:none;margin:0;padding:0;position:absolute;left:50%;top:79.235%;transform:translateX(-50%);display:flex;gap:calc(14 * 100cqw / 790);width:max-content}
+.plates li{transition:transform var(--t-move) var(--ease),box-shadow var(--t-fade) var(--ease);display:flex;flex-direction:column;gap:1px;padding:calc(8 * 100cqw / 790) calc(12 * 100cqw / 790) calc(9 * 100cqw / 790);flex:none;max-width:calc(230 * 100cqw / 790);overflow-wrap:anywhere;text-align:left;
+  border:1px solid #a88a55;border-radius:calc(6 * 100cqw / 790);filter:drop-shadow(0 6px 7px rgba(0,0,0,.5));
+  /* the roll result card's parchment (fibres, grain, a stain, darker edges) over the plate's own colour (Menno, 11 Dec) */
+  background:var(--grain-fibre),var(--grain-fine),var(--grain-stain),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.22) 100%),linear-gradient(#ecdcb8,#cfb98d);
+  background-size:600px 300px,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:inset 0 0 0 1px rgba(255,248,230,.35),inset 0 0 18px rgba(120,70,20,.28);
+  color:#4a3a22;font-size:calc(14 * 100cqw / 790);line-height:1.25}
+.plates .bk{font-family:var(--f-display);font-weight:500;color:#6b5233;font-size:calc(11 * 100cqw / 790);letter-spacing:.08em}
+.plates .bt{font-family:var(--f-display);font-weight:700;color:#2a1a04;font-size:calc(15 * 100cqw / 790)}
+.bring .quicklink{max-width:694px;margin:0 auto;text-align:left;padding:20px 24px;border:1px solid var(--line);background:var(--surface);
+  box-shadow:0 18px 40px -12px rgba(0,0,0,.5)}
+.bring .quicklink label{font-weight:700;font-size:var(--read);margin-bottom:14px}
+.bring .ql-note{margin-top:14px}
+/* Start → shares the Try a sample character button's brass-ringed pill look so it stands out from the dark card */
+.bring .ql-row .btn{font-size:var(--read);font-weight:700;padding:10px 24px;min-height:44px;border:2px solid var(--brass);
+  background:color-mix(in srgb,var(--brass) 11%,var(--surface));color:var(--ink);
+  box-shadow:0 6px 24px color-mix(in srgb,var(--brass) 18%,transparent)}
+@media (hover:hover) and (pointer:fine){
+.bring .ql-row .btn:hover{background:color-mix(in srgb,var(--brass) 20%,var(--surface));box-shadow:0 8px 28px color-mix(in srgb,var(--brass) 30%,transparent)}
+}
+@media (max-width:520px){   /* "Paste it here." on its own line; the read-only note on the left, Start on the right (Menno, 17 Dec) */
+.bring .quicklink{padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:0 14px;align-items:center}
+.bring .quicklink label,.bring .ql-msg{grid-column:1 / -1}
+.bring .ql-row{display:contents}
+.bring .ql-row input{grid-column:1 / -1;margin-bottom:12px}
+.bring .ql-row .btn{width:auto;grid-column:2;grid-row:3;align-self:center}
+.bring .ql-note{grid-column:1;grid-row:3;margin:0}
+.bring .ql-msg{grid-row:4;margin-top:8px}
+}
+
+/* Built for the table: picture on top fading into the card (4:3 on wide screens; phones crop it shorter), title and
+   one line; phones two cards per row with the shorter line */
+.table .features{margin:28px 0 0}
+.table .features li{padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:14px;min-width:0}
+.fart{position:relative;aspect-ratio:4/3;overflow:hidden}
+.fart img{display:block;width:100%;height:100%;object-fit:cover}
+.fart::after{content:"";position:absolute;left:0;right:0;bottom:0;height:31%;background:linear-gradient(transparent,var(--surface))}
+.table .features h3{margin:4px 24px 8px;font-size:var(--h3);line-height:1.2}
+.table .features p{margin:0 24px 26px;font-size:var(--read);line-height:1.45}
+.table .features .short{display:none}
+@media (max-width:520px){
+.table .features{grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.table .features li{border-radius:12px}
+.fart{aspect-ratio:165/124}
+.fart::after{height:35%}
+.table .features h3{margin:2px 8px 6px;font-size:var(--small);line-height:1.15;white-space:nowrap}   /* bigger, one line (Menno, 17 Dec) */
+.table .features p{margin:0 8px 14px;font-size:var(--small);line-height:1.35}   /* two lines */
+.table .features .long{display:none} .table .features .short{display:inline}
+}
+@media (max-width:369px){ .table .features{grid-template-columns:1fr} .table .features h3{font-size:var(--h3)} .table .features p{font-size:var(--read)} }   /* one card per row: room for full size */
+
+/* How it works: the phone tilts left; Pip (the artificer) stands behind step I, his lantern above its top edge */
+.howgrid .clipphone{transform:rotate(-4deg)}
+.howpip{display:none}
+@media (min-width:861px){
+.howgrid > .howpip{display:block;grid-column:2;grid-row:1;justify-self:end;align-self:end;width:150px;height:auto;margin:0 48px -94px 0;position:relative;z-index:0;pointer-events:none;
+  filter:drop-shadow(0 12px 20px rgba(0,0,0,.45))}
+.howgrid > .howside,.howgrid > h2{position:relative;z-index:1}
+}
+
+/* Dungeon Master Tools: Map mode banner (text over the dark left of the picture; phones portrait with the text at the
+   bottom), then the monster book and the goblin pack side by side (phones stacked, picture on top) */
+.dmtools{margin:0}
+.mapban{position:relative;display:flex;align-items:flex-end;min-height:460px;margin:28px 0;padding:48px 56px;box-sizing:border-box;overflow:hidden;
+  border:1px solid var(--line);border-radius:18px;background:#0c141c}
+.mapban > img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mapban::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(12,20,28,.95),rgba(12,20,28,.75) 38%,rgba(12,20,28,0) 62%)}
+.mapbantext{position:relative;z-index:2;min-width:0;max-width:470px;color:#ede3cc;overflow-wrap:anywhere}
+.mapbantext h3{font-family:var(--f-display);font-size:var(--h2);line-height:1.15;margin:0 0 12px}
+.mapbantext p{margin:0;font-size:var(--read);line-height:1.5}
+.dmcards{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.dmcards li{display:flex;align-items:center;min-width:0;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.dmcards img{flex:none;width:260px;height:212px;object-fit:cover}
+.dmcards li > div{min-width:0;padding:0 26px}
+.dmcards h3{font-family:var(--f-display);font-size:var(--h3);line-height:1.2;margin:0 0 8px;overflow-wrap:anywhere}
+.dmcards p{margin:0;color:var(--muted);font-size:var(--read);line-height:1.45}
+@media (max-width:1100px){ .dmcards img{width:200px} }
+@media (max-width:860px){
+.dmcards{grid-template-columns:1fr;gap:14px}
+.dmcards li{flex-direction:column;align-items:stretch}
+.dmcards img{width:100%;height:auto;aspect-ratio:340/190}
+.dmcards li > div{padding:14px 18px 18px}
+.dmcards h3{margin-bottom:6px}
+.mapban{min-height:420px;padding:22px 22px 24px;margin:14px 0}
+.mapban::before{background:linear-gradient(rgba(12,20,28,0) 30%,rgba(12,20,28,.94) 64%)}
+.mapbantext h3{margin-bottom:8px}
+.mapbantext p{line-height:1.45}
+}
+
+/* Questions: the guildhall picture beside the questions (phones: above them) */
+.faqgrid{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:48px;align-items:center;margin-top:28px}
+.faqpic{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--line);border-radius:16px}
+@media (max-width:860px){
+.faqgrid{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:10px}   /* minmax: a long word at a big text size wraps instead of widening the page (#967) */
+.faqpic{aspect-ratio:342/256}
+}
+
+/* Closing card: the campfire behind the text (21:9), darkened in the middle where the text sits; phones show the 16:9
+   picture on top of the card instead, fading into it */
+.finalcta{box-sizing:border-box;margin:0 auto 64px;display:grid;justify-items:center;text-align:center;overflow:hidden;box-shadow:var(--shadow);position:relative;isolation:isolate;padding:96px 32px 104px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.finalart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.finalcta::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse 52% 40% at 50% 56%,rgba(12,20,28,.6),rgba(12,20,28,.35) 55%,rgba(12,20,28,.1))}
+.finalcta h2{font-family:var(--f-display);line-height:1.1;max-width:680px;font-size:var(--h2);color:#ede3cc;margin:0 0 14px}
+.finaltext{max-width:680px;line-height:1.5;color:#ede3cc;font-size:var(--read);margin:0 0 20px}
+.finalcta .risk{color:#cfc0a2}
+@media (max-width:640px){
+.finalcta{padding:0 0 26px}
+.finalcta::before{display:none}
+.finalart{display:block;position:relative;aspect-ratio:340/192;overflow:hidden;margin-bottom:10px}
+.finalart img{position:static;display:block;height:100%}
+.finalart::after{content:"";position:absolute;left:0;right:0;bottom:0;height:37%;background:linear-gradient(transparent,var(--surface))}
+.finalcta h2,.finaltext,.finalcta .risk{padding:0 20px}
+.finalcta h2{color:var(--ink)}
+.finaltext{color:var(--ink)}
+.finalcta .risk{color:var(--muted)}
+.finalcta .btn.cta{width:auto;justify-self:center}
+}
+.tryrow-usp{margin-top:44px}
+@media (min-width:861px){ .faqgrid .faqmore{text-align:left;margin-top:24px} }
+
+/* ── Phones, Menno's front-page pass (17 Dec): the party and the DM Tools sizes ─────────────────────────────── */
+.bring .quicklink label br,.faq .faqmore br{display:none}   /* these line breaks are for phones only */
+@media (max-width:520px){
+.bring .quicklink label br,.faq .faqmore br{display:inline}
+/* the party zoomed in about 1.8× and scrolled sideways: faces and plates readable, about three heroes in view; the top
+   padding leaves room for a hero lifting on tap */
+.partyscroll{overflow-x:auto;overscroll-behavior-x:contain;margin:0 -16px 24px;padding:24px 16px 0;scrollbar-width:none}
+.partyscroll::-webkit-scrollbar{display:none}
+.partyscroll .party{width:640px;max-width:none;margin:0}
+/* Dungeon Master Tools: Map mode and the two cards share one title and text size */
+.mapbantext h3,.dmcards h3{margin-bottom:8px}
+.mapbantext p,.dmcards p{line-height:1.45}
+}

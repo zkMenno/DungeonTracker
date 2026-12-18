@@ -6,11 +6,13 @@
 // (save, load, the sticker picture) runs only on the server, and tools/test/web/boardscenestest.py tests it there.
 //
 // What a scene holds (board_scenes.data): {grid, covers, fog: {map index: its fog}, reveal: {map index: its "Reveal
-// around heroes"} (#393), stickers, maps: [{w, h, x, y,
+// around heroes"} (#393), seen: {map index: its dim cells} (#939 vision memory; a scene from before has none), stickers, maps: [{w, h, x, y,
 // scale, order, hidden, f, s}] (f and s: the names of its two files in the scene's own maps field), chars: the
 // characters' tokens, foes: {types, copies, tok, hb}: the enemies on the board, their fight entries and squares, and
-// whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti, and flipped ones: fl, #444)}. Loading
-// one replaces the board: its maps (new copies of the scene's files), grid, covers, fog, stickers and tokens. The
+// whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti, and flipped ones: fl, #444),
+// cards: the board's cards [{kind, ref, title, text, art, x, y, w, shown}] and focus: the index in maps of the map the
+// table was brought to (#698; a scene from before has neither: it loads with no cards and no focus)}. Loading
+// one replaces the board: its maps (new copies of the scene's files), grid, covers, fog, stickers, tokens and cards. The
 // characters go back on their squares only where they sit at this table; the enemies join this table's fight as new
 // copies (the ones already in it stay there, off the board). Spell areas, an open "Ask for saves", summons, the shared
 // undo history and this turn's squares end. Just before, the board as it was is kept as the table's one Undo (kind "undo"), for a day.
@@ -19,6 +21,10 @@
 const BUILT_IN = ["door", "chest", "trap", "light", "campfire", "barrel", "crate", "table", "ladder", "statue", "tree",
   "rock", "bones", "coffin", "treasure", "potion", "web", "altar", "fountain", "lever"];
 const MAX_STICKERS = 60, MAX_OWN = 40, MAX_SCENES = 30, NAME = 60, NOTES = 4000, DATA_MAX = 190000;
+// a scene's map files together (#698: 12 maps, 24 files, each read into the hook's memory on save and load; the DM's
+// storage counts them too). Over it: sceneBig, as for DATA_MAX (Menno 8 Dec: no new allowance, a dense scene is refused)
+// shortcut: a load reads the board (for Undo) and the scene (up to 2 x FILES_MAX at once), upgrade by lowering FILES_MAX or streaming the copy if two worst-case loads at once ever show in the server memory graph.
+const FILES_MAX = 120 * 1024 * 1024;
 const QUOTA = 200 * 1024 * 1024;   // everything a DM uploads, all tables (handouts_utils.js QUOTA, board_handouts.go; Menno 26 Nov, #369)
 const UNDO_MS = 24 * 3600 * 1000;
 const ID15 = /^[a-z0-9]{15}$/, FOE = /^[a-z0-9]{4,12}$/;
@@ -35,7 +41,11 @@ function plain(s, n, keepLines) {
   const t = String(s == null ? "" : s).replace(keepLines ? /[\u0000-\u0009\u000b-\u001f\u007f]/g : /[\u0000-\u001f\u007f]/g, " ").replace(/</g, "‹");
   return Array.from(keepLines ? t.replace(/[ \t]+\n/g, "\n").trim() : t.replace(/\s+/g, " ").trim()).slice(0, n).join("");
 }
-const stickerKey = s => typeof s === "string" && ((s.slice(0, 2) === "b:" && BUILT_IN.indexOf(s.slice(2)) >= 0) || (s.slice(0, 2) === "u:" && ID15.test(s.slice(2))));
+// a sticker's key: "b:<name>" (the drawn set), "u:<board_stickers id>" (the DM's own picture) or "a:<set>/<id>" (the art
+// stickers, #562: only a key board_art.js lists, so a board never asks for a file outside /art/tokens/)
+const ART = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_art.js");
+const stickerKey = s => typeof s === "string" && ((s.slice(0, 2) === "b:" && BUILT_IN.indexOf(s.slice(2)) >= 0) || (s.slice(0, 2) === "u:" && ID15.test(s.slice(2)))
+  || (s.slice(0, 2) === "a:" && ART().has(s.slice(2))));
 const stickerId = s => typeof s === "string" && /^k[a-z0-9]{7}$/.test(s);
 
 // One sticker as the DM's board sends it: {s, x, y, w?, r?, fl?}; id from the server for a new one
@@ -156,27 +166,35 @@ module.exports = { BUILT_IN, MAX_STICKERS, MAX_OWN, MAX_SCENES, NAME, NOTES, DAT
 const undoCut = () => new Date(Date.now() - UNDO_MS).toISOString().replace("T", " ");
 // quotaOf: how much account uid may store, all its uploads together: users.storage_mb when an admin set it (#369,
 // Menno 26 Nov: 200 MB for everyone, more for friends; POST /api/admin/users/{id}/storage), else QUOTA. Go reads the
-// same (server/board_handouts.go quotaFor).
+// same (server/board_handouts.go quotaFor). An active Patreon supporter gets more on top, the rule of
+// server/patreon.go patronQuota (#647): max(base, min(base + plus_mb, cap_mb)), so nobody's space shrinks.
 function quotaOf(app, uid) {
-  try { const mb = app.findRecordById("users", uid).getInt("storage_mb"); if (mb > 0) return mb * 1024 * 1024; } catch (_) {}
-  return QUOTA;
+  let base = QUOTA;
+  try { const mb = app.findRecordById("users", uid).getInt("storage_mb"); if (mb > 0) base = mb * 1024 * 1024; } catch (_) {}
+  try {
+    const p = app.findFirstRecordByFilter("patreon_links", "user = {:u} && active = true", { u: uid });
+    return Math.max(base, Math.min(base + p.getInt("plus_mb") * 1048576, p.getInt("cap_mb") * 1048576));
+  } catch (_) { return base; }
 }
 function storedBytes(app, dm) {
-  let n = 0;
-  for (const q of ["SELECT COALESCE(SUM(bytes), 0) AS n FROM board_handouts WHERE dm = {:d}",
+  const row = new DynamicModel({ n: 0 });
+  const q = "SELECT " +
+    "(SELECT COALESCE(SUM(bytes), 0) FROM board_handouts WHERE dm = {:d}) + " +
     // scenes, and the Undo copies of a load for the day they're kept (#352; an older one goes at the next load)
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}",
+    "(SELECT COALESCE(SUM(bytes), 0) FROM board_scenes WHERE dm = {:d} AND (kind = 'scene' OR updated > {:cut})) + " +
+    "(SELECT COALESCE(SUM(bytes), 0) FROM board_stickers WHERE dm = {:d}) + " +
     // and since #369 (Menno, 26 Nov: "every custom or uploaded asset counts", 200 MB) the maps they put on any board
     // (an upload or a scene load: board_maps.by) and their enemy pictures; the built-in art never counts
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_maps WHERE by = {:d}",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM foe_pics WHERE owner = {:d}",
-    "SELECT COALESCE(SUM(bytes), 0) AS n FROM table_pics WHERE by = {:d}"]) {   // campaign pictures (#536, server/campaign_image.go)
-    const row = new DynamicModel({ n: 0 });
-    try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
-    n += +row.n || 0;
-  }
-  return n;
+    "(SELECT COALESCE(SUM(bytes), 0) FROM board_maps WHERE by = {:d}) + " +
+    "(SELECT COALESCE(SUM(bytes), 0) FROM foe_pics WHERE owner = {:d}) + " +
+    // campaign pictures (#536, server/campaign_image.go) and item pictures (#637, server/item_image.go), only on tables
+    // where they're still DM-like (#771, as server/board_handouts.go handoutBytes); a player's own custom-item picture
+    // (no table) always counts
+    "(SELECT COALESCE(SUM(p.bytes), 0) FROM table_pics p JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND (t.dm = {:d} OR t.codm = {:d})) + " +
+    "(SELECT COALESCE(SUM(p.bytes), 0) FROM item_pics p LEFT JOIN tables t ON t.id = [[p.table]] WHERE p.by = {:d} AND ([[p.table]] = '' OR t.dm = {:d} OR t.codm = {:d})) + " +
+    "(SELECT COALESCE(SUM(bytes), 0) FROM npcs WHERE owner = {:d}) AS n";   // NPC pictures (#693, server/npc_pics.go)
+  try { app.db().newQuery(q).bind({ d: dm, cut: undoCut() }).one(row); } catch (_) { return Number.MAX_SAFE_INTEGER; }   // can't count: as full (the Go side refuses too)
+  return +row.n || 0;
 }
 
 // A stored file's bytes (any storage), at most 9 MB
@@ -191,27 +209,36 @@ function fileBytes(app, rec, name) {
 // The board of table T as a scene's data and files: {data, files: [file objects], bytes}. fr: the fight record.
 function snapshot(tx, T, rec, fr) {
   const B = require(`${__hooks}/board_hooks.js`), FG = require(`${__hooks}/board_fog.js`);
-  const ms = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: rec.id });
-  const files = [], maps = [], fog = {}, reveal = {}, had = B.fogAll(rec, fr);   // the hidden maps' fog too (#398: in the fight record)
+  const ms = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", FG.MAX_MAPS, 0, { b: rec.id });
+  const files = [], maps = [], fog = {}, reveal = {}, had = B.fogAll(rec, fr), fc = B.J(rec, "focus") || {};   // the hidden maps' fog too (#398: in the fight record)
+  let focus = -1;   // the index of the map the table was brought to (#698)
   const rv = B.revealOfAll(rec, fr);   // and their "Reveal around heroes" (#393; a hidden map's is in the fight record too, #398)
+  const sn = B.seenAll(rec, fr), seen = {};   // and what the heroes saw there before (#939)
   let bytes = 0;
   ms.forEach((m, i) => {
     const big = fileBytes(tx, m, m.getString("file")), small = fileBytes(tx, m, m.getString("small"));
     bytes += big.length + small.length;
+    if (bytes > FILES_MAX) throw new BadRequestError("{{plain:server.board.sceneBig}}");   // (#698; rolls the save or load back)
+    if (fc.map === m.id) focus = i;
     files.push($filesystem.fileFromBytes(big, "map.jpg"), $filesystem.fileFromBytes(small, "map-small.jpg"));
     const dims = { w: m.getInt("w"), h: m.getInt("h") }, Wl = require(`${__hooks}/board_walls.js`);   // its walls, doors and lights too (#481)
     maps.push({ w: dims.w, h: dims.h, x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
       walls: Wl.wallsOf(B.J(m, "walls"), dims), lights: Wl.lightsOf(B.J(m, "lights"), dims) });
     if (rv[m.id]) { try { const c = FG.checkReveal(rv[m.id]); if (c) reveal[String(i)] = c; } catch (_) {} }
     if (typeof had[m.id] === "string" && FG.decode(had[m.id], FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).w * FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).h)) fog[String(i)] = had[m.id];
+    if (rv[m.id] && typeof sn[m.id] === "string" && FG.decode(sn[m.id], FG.cells(dims).w * FG.cells(dims).h)) seen[String(i)] = sn[m.id];
   });
   const tokens = (B.J(rec, "tokens") || []).concat(B.fogOf(fr).t);
   const data = {
-    grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, reveal, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
+    grid: B.J(rec, "grid") || { sq: 100, ox: 0, oy: 0, show: true }, covers: B.J(rec, "covers") || [], fog, reveal, seen, stickers: cleanStickers((B.J(rec, "stickers") || []).concat(B.fogOf(fr).s)), maps,   // those under fog too (#352)
     chars: tokens.filter(t => t && t.k === "c").map(t => Object.assign({ id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp }, typeof t.n === "string" ? { n: t.n } : {}, t.ti === true ? { ti: true } : {}, t.fl === true ? { fl: true } : {}, t.h ? { h: t.h } : {})),   // flipped too (#444), height (#479)
     foes: enemiesOf(fr ? B.J(fr, "data") : null, tokens),
     tl: tlOf(B.J(rec, "tlights"), tokens.filter(t => t && t.k === "c").map(t => t.id)),   // the lights the heroes carry (#481)
+    // the cards (#698): as stored; lay checks each again (board_cards.js restore)
+    cards: tx.findRecordsByFilter("board_cards", "board = {:b}", "created", require(`${__hooks}/board_cards.js`).MAX, 0, { b: rec.id }).map(c => ({ kind: c.getString("kind"),
+      ref: c.getString("ref"), title: c.getString("title"), text: c.getString("text"), art: c.getString("art"), x: c.getFloat("x"), y: c.getFloat("y"), w: c.getInt("w"), shown: c.getBool("shown") })),
   };
+  if (focus >= 0) data.focus = focus;
   return { data, files, bytes };
 }
 
@@ -237,7 +264,7 @@ function keep(tx, r, snap) {
 }
 
 // Lay scene record sc onto table T's board rec: the maps (new records from the scene's files), grid, covers, fog,
-// stickers, tokens, the enemies into the fight. me: the DM. reuse: the Undo (its enemies are still in the fight).
+// stickers, tokens, cards and focus (#698), the enemies into the fight. me: the DM. reuse: the Undo (its enemies are still in the fight).
 // → {fr, added: the copy ids that joined the fight, dropped: enemies that didn't fit, hid: {copy id: its vis before}:
 // the enemies under the old board's fog, now Hidden}
 // over: the refusal text when the DM's uploads no longer fit after the board's maps were swapped (null: the caller
@@ -248,8 +275,9 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   const data = B.J(sc, "data") || {};
   // the maps: the board's own go (PocketBase deletes their files after the save), the scene's are copied in
   for (const m of tx.findRecordsByFilter("board_maps", "board = {:b}", "", 0, 0, { b: rec.id })) tx.delete(m);
-  const col = tx.findCollectionByNameOrId("board_maps"), fog = {}, reveal = {}, names = sc.getStringSlice("maps");
-  (Array.isArray(data.maps) ? data.maps : []).slice(0, 5).forEach((m, i) => {
+  const col = tx.findCollectionByNameOrId("board_maps"), fog = {}, reveal = {}, seen = {}, names = sc.getStringSlice("maps");
+  let focus = {};
+  (Array.isArray(data.maps) ? data.maps : []).slice(0, FG.MAX_MAPS).forEach((m, i) => {
     if (!m || names.indexOf(m.f) < 0 || names.indexOf(m.s) < 0) return;
     const n = new Record(col);
     n.set("board", rec.id);
@@ -263,10 +291,13 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     // load that only swaps maps of the same size fits whenever the scene itself did
     n.set("bytes", big.length + small.length); n.set("by", me);
     tx.save(n);
+    if (data.focus === i && m.hidden !== true) focus = { map: n.id, at: Date.now() };   // brought here again (#698); never a hidden map (as /api/board/focus)
     const fg = data.fog && data.fog[String(i)];
     if (typeof fg === "string" && FG.decode(fg, FG.cells(m).w * FG.cells(m).h)) fog[n.id] = fg;
     const rv = data.reveal && data.reveal[String(i)];   // (#393; fogStep below moves a hidden map's to the fight record)
     if (rv) { try { const c = FG.checkReveal(rv); if (c) reveal[n.id] = c; } catch (_) {} }
+    const sg = data.seen && data.seen[String(i)];   // (#939; fogStep keeps it only where reveal is on, without fogged cells)
+    if (typeof sg === "string" && FG.decode(sg, FG.cells(m).w * FG.cells(m).h)) seen[n.id] = sg;
   });
   if (over && storedBytes(tx, me) > quotaOf(tx, me)) throw new BadRequestError(over);   // (rolls the load back)
   // the enemies join the fight (the DM screen takes the fight in live; v counts the save, as the fight route does)
@@ -298,7 +329,8 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     let clean = fd; try { clean = f.checkFight(fd); } catch (_) {}
     fr.set("data", clean); fr.set("fogged", { t: [], f: [], s: [] }); fr.set("v", fr.getInt("v") + 1); tx.save(fr);   // every enemy on the board now; fogStep sorts them again
   }
-  const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
+  // a Hidden character's token never comes back with a scene (#806, D9 A; as the layout route, board.pb.js)
+  const seated = tx.findRecordsByFilter("memberships", "table = {:t} && character.visibility != 'hidden'", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
   const now = Date.now(), covers = [];
   for (const c of (Array.isArray(data.covers) ? data.covers : []).slice(0, CV.MAX_COVERS)) {
     try { covers.push(CV.checkCover(c, CV.coverId(c.id) ? c.id : "v" + $security.randomStringWithAlphabet(8, "abcdefghijklmnopqrstuvwxyz0123456789"), me, now)); } catch (_) {}
@@ -306,12 +338,18 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   let grid; try { grid = bu.checkGrid(data.grid); } catch (_) { grid = { sq: 100, ox: 0, oy: 0, show: true }; }
   // the DM's own stickers come along only while they still exist (and are theirs)
   const own = new Set(tx.findRecordsByFilter("board_stickers", "dm = {:d}", "", 0, 0, { d: me }).map(s => s.id));
-  rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog); rec.set("reveal", reveal);
+  rec.set("grid", grid); rec.set("covers", covers); rec.set("fog", fog); rec.set("reveal", reveal); rec.set("seen", seen);
   rec.set("stickers", cleanStickers(data.stickers).filter(s => s.s.slice(0, 2) !== "u:" || own.has(s.s.slice(2))));
-  const laid = tokensFor(data, seated, ids, t => bu.checkToken(t, !!grid.t));   // off whole squares on hex or no grid (#480)
+  const GR = require(`${__hooks}/board_grid.js`);   // on hex each lands on its hex, as a move would put it (#776)
+  const laid = tokensFor(data, seated, ids, t => bu.checkToken(t, !!grid.t)).map(t => GR.hex(grid) ? Object.assign({}, t, GR.snap(t, grid)) : t);   // off whole squares on hex or no grid (#480)
   rec.set("tokens", laid);
   rec.set("tlights", tlOf(data.tl, (laid || []).filter(t => t && t.k === "c").map(t => t.id))); rec.set("wv", rec.getInt("wv") + 1);   // the heroes' lights (#481)
   rec.set("fx", []); rec.set("undo", []); rec.set("redo", []); rec.set("turn", {});
+  rec.set("focus", focus);   // {} when the scene has none (its old map is gone anyway)
+  // the cards (#698, Menno 8 Dec): the board's go, the scene's come back, each checked again; one that fails stays out
+  const C = require(`${__hooks}/board_cards.js`);
+  for (const c of tx.findRecordsByFilter("board_cards", "board = {:b}", "", 0, 0, { b: rec.id })) tx.delete(c);
+  for (const c of (Array.isArray(data.cards) ? data.cards : []).slice(0, C.MAX)) { try { C.restore(tx, T, rec, c, T.getString("dm")); } catch (_) {} }
   B.endAsk(tx, rec);   // an open "Ask for saves" ends with its spell areas: the prompts leave the players' sheets (#352)
   rec.set("v", rec.getInt("v") + 1);
   // the players' summary of the enemies, and those under the scene's fog off their boards, in this same save
@@ -349,4 +387,19 @@ function pic(e) {
   return B.servePic(e, k.baseFilesPath(), k.getString("file"));
 }
 
-Object.assign(module.exports, { pic, quotaOf, storedBytes, fileBytes, snapshot, keep, lay, dropOldUndo, item });
+// The DM's own sticker picture id goes: off every board of a table this DM runs (and from those under fog, kept for
+// the DM, #352), then the picture itself. tx: the caller's transaction. The sticker op "forget" (scenes.pb.js) and a
+// staff removal of a reported sticker (admin_uploads_utils.js, #934) both use it.
+function forgetSticker(tx, dm, id) {
+  const B = require(`${__hooks}/board_hooks.js`);
+  for (const T of tx.findRecordsByFilter("tables", "dm = {:d}", "", 0, 0, { d: dm })) {
+    const rec = B.boardOf(tx, T.id, false); if (!rec) continue;
+    const had = B.J(rec, "stickers") || [], left = cleanStickers(had).filter(s => s.s !== "u:" + id);
+    if (left.length !== cleanStickers(had).length) { rec.set("stickers", left); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
+    const fr = B.fightRec(tx, T.id), g = B.fogOf(fr), keep = g.s.filter(s => s.s !== "u:" + id);
+    if (fr && keep.length !== g.s.length) { fr.set("fogged", Object.assign({}, g, { s: keep })); tx.save(fr); }
+  }
+  tx.delete(tx.findRecordById("board_stickers", id));
+}
+
+Object.assign(module.exports, { forgetSticker, pic, quotaOf, storedBytes, fileBytes, snapshot, keep, lay, dropOldUndo, item });

@@ -1,7 +1,7 @@
 # Sign-up never shows whether an email already has an account (#45, security audit finding 3).
 # Before #45, a password sign-up (POST /api/collections/users/records) answered "Value must be unique" on `email` for
 # an address that had an account, and made an account for one that didn't. Now every sign-up request is refused the
-# same way before the address is looked at; new accounts come from an emailed code or Google/Apple/Discord (the
+# same way before the address is looked at; new accounts come from an emailed code or Google/Apple/Discord/Twitch (the
 # OAuth2 path is checked in oauthtest.py), and the superuser can still make one.
 # Checks: the same status and the same answer for a used and an unused address (and no account made); no measurable
 # timing difference; a code sign-in still makes a new account; the superuser still can; an outside login can't pick
@@ -9,20 +9,9 @@
 # Run: python3 tools/test/web/signuptest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web
 # (after the mail sink starts). Needs the test superuser from tools/devserver.sh and the mail sink ($MAILSINK).
 import json, math, os, re, statistics, sys, time, urllib.parse, urllib.request, urllib.error
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, check, all_ok, _su   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, detail=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or detail is None else '  → '+json.dumps(detail)[:300]))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'senderAddress': 'sheets@example.test'}, 'smtp': {'enabled': True, 'host': '127.0.0.1', 'port': mp}}, SU)
 # Is there an account with this address? (asked as the superuser)
@@ -42,7 +31,7 @@ a, b = signup(used), signup(fresh)
 check('a sign-up with a used address is refused', a[0] >= 400, a)
 check('…with exactly the same status and answer as an unused one', a == b, {'used': a, 'unused': b})
 check('…and the answer names no field (no "Value must be unique" on email)', not (a[1] or {}).get('data'), a)
-check('the unused address got no account either (sign-up only by code or Google/Apple/Discord)', not exists(fresh))
+check('the unused address got no account either (sign-up only by code or Google/Apple/Discord/Twitch)', not exists(fresh))
 # the same with a username in the request, and with a bad password: still the one answer
 c = req('POST', '/api/collections/users/records', {'email': used, 'username': 'someone' + t, 'password': 'x', 'passwordConfirm': 'y'})
 check('…whatever else the request holds', c == b, c)
@@ -133,4 +122,4 @@ check('the home page script loads', bool(js))
 check('…and its sign-in card has no "new account" password mode or second password field',
       js and 'data-pwmode' not in js and 'password2' not in js and "collection('users').create" not in js)
 
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

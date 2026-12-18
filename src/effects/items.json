@@ -1,0 +1,23 @@
+{
+  "_about": "Item effects a player turns on themselves (#627, Menno 3 Dec): for items whose D&D Beyond entry applies nothing (a homebrew copy without modifiers). Engine §11 itemFxMods; built into the engine as ITEM_FX (tools/build.js). Each item: match (its exact name), always (modifiers while it's equipped and its effects are on), pick (what the options are called), options (pick one: id, name, mods; form: modifiers only while that form is on, formName: its switch in the Conditions drawer; notes: shown, not applied), formNotes (shown while a form is on). A modifier is [type, subtype, number] in D&D Beyond's own words: bonus armor-class 1, bonus saving-throws 1, bonus ability-checks 1, set-min strength-score 15 (the score is raised to at least that, never lowered). A change here is data only: the fast lane (tools/test/item-effects.js checks the file).",
+  "items": [
+    {
+      "match": "Harkon's Bite",
+      "always": [["bonus", "ability-checks", 1], ["bonus", "saving-throws", 1]],
+      "pick": "Were-form",
+      "options": [
+        { "id": "werebear", "name": "Werebear", "mods": [["set-min", "strength-score", 19]], "form": [["bonus", "armor-class", 1]], "formName": "Bear form",
+          "notes": ["Natural weapons use Strength."] },
+        { "id": "wereboar", "name": "Wereboar", "mods": [["set-min", "strength-score", 17]], "form": [["bonus", "armor-class", 1]], "formName": "Boar form",
+          "notes": ["Charge: the saving throw DC is 8 + your proficiency bonus + your Strength modifier.", "Natural weapons use Strength."] },
+        { "id": "wererat", "name": "Wererat", "mods": [["set-min", "dexterity-score", 15]], "form": [], "formName": "Rat form",
+          "notes": ["Your bite uses the higher of Strength and Dexterity."] },
+        { "id": "weretiger", "name": "Weretiger", "mods": [["set-min", "strength-score", 17]], "form": [], "formName": "Tiger form",
+          "notes": ["Pounce: the saving throw DC is 8 + your proficiency bonus + your Strength modifier.", "Natural weapons use Strength."] },
+        { "id": "werewolf", "name": "Werewolf", "mods": [["set-min", "strength-score", 15]], "form": [["bonus", "armor-class", 1]], "formName": "Wolf form",
+          "notes": ["Natural weapons use Strength."] }
+      ],
+      "formNotes": ["In beast or hybrid form: immune to bludgeoning, piercing and slashing damage from nonmagical attacks not made with silvered weapons."]
+    }
+  ]
+}

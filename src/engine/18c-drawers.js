@@ -9,23 +9,35 @@
 // ── Drag to reorder ────────────────────────────────────────────────────────────────────────────────────────
 // Drag to reorder a list. Mouse: press and drag. Touch: hold ~0.35 s, then drag (a quick swipe still scrolls).
 // root: an element that stays on the page (listeners are bound once per name); name: which list on that root;
-// rowSel: the draggable rows inside it; keyOf(row) → its key; done(order) gets the new order of keys.
-// A drag never counts as a tap (the click after it is swallowed).
-function bindDragList(root, name, rowSel, keyOf, done){
+// rowSel: the draggable rows inside it; keyOf(row) → its key; done(order, list) gets the new order of keys and the
+// list element they're in. A drag never counts as a tap (the click after it is swallowed).
+// opts.handle (the Gear tab's grip, #622): a press on it drags at once, mouse or finger (it has touch-action: none);
+// elsewhere in a row only a finger's hold does, so a mouse there still selects text and presses buttons. opts.scroll:
+// the page scrolls by itself while the row is held near the top or bottom of the screen (lists longer than a phone).
+// Past the first or last place the row slows with rising friction (rubber band, DESIGN.md §5); the pointer is
+// captured once a drag starts, so it can't be lost to another element.
+function bindDragList(root, name, rowSel, keyOf, done, opts){
   if (!root || (root._drags = root._drags || {})[name]) return; root._drags[name] = true;
+  const o = opts || {};
   let d = null;
   // the visible sibling rows of a row
   const rowsNow = row => [...row.parentElement.children].filter(r => r.matches(rowSel) && !r.hidden);
-  // the drag starts: measure the rows once, lift the row
+  // the drag starts: measure the rows once (in page coordinates, so the page may scroll under it), lift the row
   const begin = () => {
-    if (!d) return; d.armed = true; d.rows = rowsNow(d.row); d.i = d.rows.indexOf(d.row); d.to = d.i;
+    if (!d) return; d.armed = true; d.rows = rowsNow(d.row); d.i = d.rows.indexOf(d.row); d.to = d.i; d.sy = window.scrollY;
     d.tops = d.rows.map(r => r.getBoundingClientRect().top); d.hs = d.rows.map(r => r.getBoundingClientRect().height);
     d.row.classList.add('dragging'); root.classList.add('dragmode'); d.rows.forEach(r => { if (r !== d.row) r.style.transition = 'transform .15s ease'; });
+    try { root.setPointerCapture(d.pid); } catch (_) { /* the pointer is already gone */ }
     if (d.touch && navigator.vibrate) try { navigator.vibrate(12); } catch(_){}
+    if (o.scroll) d.raf = requestAnimationFrame(edge);
   };
+  // past the ends: up to 40 px more, ever slower
+  const band = x => Math.sign(x) * 40 * (1 - 1 / (Math.abs(x) / 80 + 1));
   // follow the pointer; rows between the old and new place shift by the dragged row's height (plus the gap)
   const move = y => {
-    const dy = y - d.y0; d.row.style.transform = 'translateY('+dy+'px)';
+    d.y = y; const dy = y - d.y0 + window.scrollY - d.sy, last = d.rows.length - 1;
+    const lo = d.tops[0] - d.tops[d.i], hi = d.tops[last] + d.hs[last] - d.tops[d.i] - d.hs[d.i];
+    d.row.style.transform = 'translateY('+(dy < lo ? lo + band(dy - lo) : dy > hi ? hi + band(dy - hi) : dy)+'px)';
     const mid = d.tops[d.i] + d.hs[d.i]/2 + dy;
     const gap = d.rows.length > 1 ? (d.i + 1 < d.rows.length ? d.tops[d.i+1] - d.tops[d.i] - d.hs[d.i] : d.tops[d.i] - d.tops[d.i-1] - d.hs[d.i-1]) : 0;
     const h = d.hs[d.i] + Math.max(0, gap);
@@ -34,23 +46,34 @@ function bindDragList(root, name, rowSel, keyOf, done){
       const shift = (d.i < d.to && j > d.i && j <= d.to) ? -h : (d.i > d.to && j >= d.to && j < d.i) ? h : 0;
       r.style.transform = shift ? 'translateY('+shift+'px)' : ''; });
   };
+  // opts.scroll: held within 70 px of the top or of the tab bar, the page scrolls (faster nearer the edge)
+  const edge = () => {
+    if (!d || !d.armed) return;
+    const top = 70 - d.y, bot = d.y - (window.innerHeight - (typeof tabBarH === 'function' ? tabBarH() : 0) - 70);
+    const v = top > 0 ? -Math.min(14, top / 4) : bot > 0 ? Math.min(14, bot / 4) : 0;
+    if (v) { const s0 = window.scrollY; window.scrollBy(0, v); if (window.scrollY !== s0) move(d.y); }
+    d.raf = requestAnimationFrame(edge);
+  };
   // drop: reset styles, swallow the next click, report the new order if it changed
   const finish = () => {
-    if (!d) return; clearTimeout(d.timer); const was = d; d = null;
+    if (!d) return; clearTimeout(d.timer); cancelAnimationFrame(d.raf); const was = d; d = null;
     if (!was.armed) return;
     root.classList.remove('dragmode');
     was.rows.forEach(r => { r.style.transform = r.style.transition = ''; }); was.row.classList.remove('dragging');
     const eat = e => { e.stopPropagation(); e.preventDefault(); }; window.addEventListener('click', eat, {capture:true, once:true}); setTimeout(() => window.removeEventListener('click', eat, {capture:true}), 300);
     if (was.to === was.i) return;
     const order = was.rows.map(keyOf), [m] = order.splice(was.i, 1); order.splice(was.to, 0, m);
-    done(order);
+    done(order, was.row.parentElement);
   };
   root.addEventListener('pointerdown', e => {
     const row = e.target.closest(rowSel); if (!row || !root.contains(row) || e.button > 0) return;
-    if (e.target.closest('input,textarea,select,summary')) return;
+    if (e.target.closest('input,textarea,select') || (!o.summary && e.target.closest('summary'))) return;   // (o.summary: rows that are a <details>' summary, the Traits tab, #681)
+    // (o.handle: a grip starts the drag at once; anywhere else the mouse drags after a few pixels and a finger after a hold)
+    const grip = !!(o.handle && e.target.closest(o.handle)), touch = e.pointerType !== 'mouse';
     if (rowsNow(row).length < 2) return;
-    d = {row, y0:e.clientY, x0:e.clientX, pid:e.pointerId, touch: e.pointerType !== 'mouse', armed:false};
-    if (d.touch) d.timer = setTimeout(begin, 350);
+    d = {row, y0:e.clientY, x0:e.clientX, y:e.clientY, pid:e.pointerId, touch, armed:false};
+    if (grip) { e.preventDefault(); begin(); }   // (the grip: at once, no hold)
+    else if (d.touch) d.timer = setTimeout(begin, 350);
   });
   root.addEventListener('pointermove', e => {
     if (!d || e.pointerId !== d.pid) return;
@@ -70,18 +93,32 @@ function bindDragList(root, name, rowSel, keyOf, done){
 // (tooltips have no strips: their scrollbar is enough, Menno 25 Nov)
 const HINT_SEL = '#jumpmenu,.ilist,.idet,.mbox.lootbox,.syncwin,.snlist,.mbox .chlist,.owncard';
 const HINT_RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const b = e.target.closest('.shint'); if (b && b._hint) b._hint(); })) : null;
+const HINT_OBS = new WeakSet();
 function hintScroll(el){
   if (!el._hint) {
     el._hint = () => { const over = el.scrollHeight - el.clientHeight > 4;
       el.classList.toggle('shmore', over && el.scrollHeight - el.scrollTop - el.clientHeight > 10); el.classList.toggle('shup', over && el.scrollTop > 10); };
     el.classList.add('shint'); el.addEventListener('scroll', el._hint, {passive:true});
   }
-  if (HINT_RO) { HINT_RO.observe(el); [...el.children].forEach(c => HINT_RO.observe(c)); }
+  if (HINT_RO) {
+    if (!HINT_OBS.has(el)) { HINT_OBS.add(el); HINT_RO.observe(el); }
+    for (let i = 0; i < el.children.length; i++) {
+      const c = el.children[i];
+      if (!HINT_OBS.has(c)) { HINT_OBS.add(c); HINT_RO.observe(c); }
+    }
+  }
   el._hint();
 }
 let hintFrame = 0;
 const hintAll = () => { hintFrame = 0; document.querySelectorAll(HINT_SEL).forEach(hintScroll); };
-if (window.MutationObserver) new MutationObserver(() => { if (!hintFrame) hintFrame = requestAnimationFrame(hintAll); }).observe(document.documentElement, { childList: true, subtree: true });
+if (window.MutationObserver) new MutationObserver(ms => {
+  if (hintFrame) return;
+  for (let i = 0; i < ms.length; i++) {
+    const a = ms[i].addedNodes, r = ms[i].removedNodes;
+    for (let j = 0; j < a.length; j++) if (a[j].nodeType === 1) { hintFrame = requestAnimationFrame(hintAll); return; }
+    for (let j = 0; j < r.length; j++) if (r[j].nodeType === 1) { hintFrame = requestAnimationFrame(hintAll); return; }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
 // Drawers that don't fit get a "scroll for more" strip until you reach the bottom (and a top one once scrolled).
 // Binds its scroll and resize listeners once per box. On phones it also fits the box to the screen first (fitBox).
 // The check waits until the box stands still (#51, Menno 11 Nov: the HP, Armour, Speed and Initiative windows showed a
