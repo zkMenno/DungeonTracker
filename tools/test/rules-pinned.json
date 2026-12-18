@@ -271,6 +271,13 @@
   "updateRule": null,
   "viewRule": null
  },
+ "table_chests": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": "@request.auth.collectionName = \"users\" && (table.dm = @request.auth.id || (table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= table) || (state != \"draft\" && @request.auth.memberships_via_user.table ?= table))",
+  "updateRule": null,
+  "viewRule": "@request.auth.collectionName = \"users\" && (table.dm = @request.auth.id || (table.codm = @request.auth.id && @request.auth.memberships_via_user.table ?= table) || (state != \"draft\" && @request.auth.memberships_via_user.table ?= table))"
+ },
  "table_pics": {
   "createRule": null,
   "deleteRule": null,
