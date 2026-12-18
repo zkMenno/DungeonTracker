@@ -75,6 +75,13 @@ echo z > src/9876543210.txt; commit "listed file name"; git rm -q src/9876543210
 bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; check "private terms: deleting a file with a listed name passes" $?
 echo z > src/9876543210.txt; commit "listed file name again"; git mv src/9876543210.txt src/plain.txt; commit "renamed"
 bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; check "private terms: renaming it away passes" $?
+git checkout -q -b mside HEAD && echo m1 > src/m1.txt && commit side-a && git checkout -q - && echo m2 > src/m2.txt && commit side-b
+git merge -q --no-commit mside >/dev/null 2>&1; echo 'Quorvel Danbrig' >> src/m2.txt; git add -A; git commit -qm merge
+bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; r=$?; [ $r != 0 ]; check "private terms: a line added inside a merge commit is checked" $?
+git reset -q --hard HEAD~1; git merge -q --no-commit mside >/dev/null 2>&1; echo x > src/9876543210.txt; git add -A; git commit -qm merge
+bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; r=$?; [ $r != 0 ]; check "private terms: a listed file name added inside a merge commit is checked" $?
+git reset -q --hard HEAD~1; git merge -q --no-edit mside >/dev/null 2>&1
+bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; check "…and a clean merge passes" $?
 git rm -q src/plain.txt; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; check "private terms: a staged deletion passes (--worktree)" $?
 git reset -q --hard HEAD
 

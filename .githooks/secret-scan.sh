@@ -61,7 +61,7 @@ if [ -s "$TERMS" ]; then
                 { git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR; git -c core.quotePath=false diff --name-only --diff-filter=ACMR; }
                 git ls-files -z --others --exclude-standard | files ) ;;
     --tree) added=$(git ls-files -z --cached --others --exclude-standard | files) ;;
-    *) added=$(git log --format='%B' "$@"; git log -p --cc --format= "$@" | plus; git -c core.quotePath=false log --format= --name-only --diff-filter=ACMR "$@") ;;
+    *) added=$(git log --format='%B' "$@"; git log -p --cc --format= "$@" | plus; git -c core.quotePath=false log --cc --format= --name-only --diff-filter=ACMR "$@") ;;
   esac
   n=0
   while IFS= read -r t || [ -n "$t" ]; do n=$((n+1)); t=$(printf '%s' "$t" | sed 's/[[:space:]]*$//')
