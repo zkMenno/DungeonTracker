@@ -156,7 +156,7 @@ withBrowser(async browser => {
       const rolling = await p.evaluate(() => typeof FEATURES !== 'undefined' && FEATURES.throwDice);
       if (rolling) { await p.click('[data-act="menuview"][data-v="rolling"]'); await p.waitForTimeout(250); await p.click('[data-act="rollstyle"][data-m="throw"]'); await p.waitForTimeout(250); }
       const units = await p.evaluate(() => !!document.querySelector('[data-act="menuview"][data-v="units"]'));
-      if (units) { await p.click('[data-act="menuview"][data-v="units"]'); await p.waitForTimeout(250); await p.click('[data-act="units"][data-u="imperial"]'); await p.waitForTimeout(400); }
+      if (units) { await p.click('[data-act="menuview"][data-v="units"]'); await p.waitForTimeout(250); await p.click('[data-act="units"][data-u="metric"]'); await p.waitForTimeout(400); }   // (metric: imperial is the default since #969, so a tap on it would prove nothing)
       const snd = await p.evaluate(() => !!document.querySelector('[data-act="menuview"][data-v="sounds"]'));
       let sndWas = null;
       if (snd) { await openMenu(p); await p.click('[data-act="menuview"][data-v="sounds"]'); await p.waitForTimeout(250); sndWas = await p.evaluate(() => sndPrefs().on);
@@ -174,7 +174,7 @@ withBrowser(async browser => {
       check('390: the dice set picked is kept without any Aye', after.dice === k, { k, after });
       check('390: the dice sets\' new order is kept', JSON.stringify(after.order) === JSON.stringify(order), { order, after: after.order });
       if (rolling) check('390: Dice rolling is kept without any Aye', after.rolling === 'throw', after);
-      if (units) check('390: Units are kept without any Aye', after.units === 'imperial', after);
+      if (units) check('390: Units are kept without any Aye', after.units === 'metric', after);
       if (snd) check('390: the Sounds switch is kept without any Aye', after.snd === !sndWas, { sndWas, after });
       check('390: Tabs at the bottom is kept without any Aye', await p.evaluate(() => ui.tabBar === 'bottom' && document.body.classList.contains('tabsbottom')));
       check('390 (rows): no page errors', !p.errs.length, p.errs); await p.ctx.close();

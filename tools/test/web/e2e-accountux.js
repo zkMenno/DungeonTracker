@@ -84,8 +84,10 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   await p.click('#modecard [data-tmode=light]');
   ok('#874 Settings → Light sets this device\'s light (dt-mode), and nothing on the account (dt-prefs unchanged)', await p.evaluate(p0 => document.documentElement.dataset.theme === 'light' && localStorage.getItem('dt-mode') === 'light' && localStorage.getItem('dt-prefs') === p0, prefs0));
   await p.click('#modecard [data-tmode=auto]');
+  ok('#969 Units: Imperial first, and on for a new account (empty units)', await p.evaluate(() => { const b = [...document.querySelectorAll('#unitscard [data-units]')];
+    return b.map(x => x.dataset.units).join() === 'imperial,metric' && b[0].getAttribute('aria-pressed') === 'true' && b[1].getAttribute('aria-pressed') === 'false'; }));
   // offline: a units tap says it couldn't save and its buttons come back (guard: passes before #874 too)
-  await ctx.setOffline(true); await p.click('#unitscard [data-units=imperial]');
+  await ctx.setOffline(true); await p.click('#unitscard [data-units=metric]');
   ok('#874 offline, Units says it couldn\'t save and its buttons come back', await watch.until(p, () => /save/i.test(document.querySelector('#unitsmsg').textContent) && [...document.querySelectorAll('#unitscard [data-units]')].every(b => !b.disabled)));
   await ctx.setOffline(false);
   await p.click('[data-hometab=chars]');

@@ -13,7 +13,7 @@ withBrowser(async browser => {
   const p = await openSheet(browser, 'henry.html', 390, 'dark');
   const cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   // feet, so the units observer is on; quick rolls
-  await p.evaluate(() => { ui.rollSpeed = 'quick'; ui.units = 'imperial'; saveUi(); render(); unitWatch(); });
+  await p.evaluate(() => { ui.rollSpeed = 'quick'; ui.unitsPick = 'imperial'; saveUi(); render(); unitWatch(); });
   // the observer counters: a pass whose root is in (or is) the dice overlay
   await p.evaluate(() => {
     window.__obs = { dec: 0, unit: 0, decFx: 0, unitFx: 0 };

@@ -28,6 +28,10 @@ const OUT = process.env.OUT || '/tmp/verify';
     ok('(set-up: Pip sits at the DM\'s code table)', !!tid, tid);
     const shots = async name => { for (const cs of ['light', 'dark']) { await d.emulateMedia({ colorScheme: cs }); await d.screenshot({ path: OUT + '/dmitems-' + name + '-' + cs + '.png', fullPage: true }); } await d.emulateMedia({ colorScheme: 'light' }); };
 
+    // the DM picks metric (#969: an account with no choice is imperial; the empty case is checked at the end)
+    const setUnits = u => d.evaluate(async u => { const a = JSON.parse(localStorage.getItem('pocketbase_auth'));
+      const r = await fetch('/api/collections/users/records/' + a.record.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: a.token }, body: JSON.stringify({ units: u }) }); return r.status; }, u);
+    ok('(set-up: the DM picks metric)', await setUnits('metric') === 200);
     // ── 1. the tab and the Q0 note ──
     await d.reload(); await d.waitForSelector('.dmtabs');
     ok('the DM has an Items tab between NPCs and Rolls', JSON.stringify(await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab))) === '["overview","party","combat","npcs","items","rolls","settings"]');
@@ -84,5 +88,9 @@ const OUT = process.env.OUT || '/tmp/verify';
     ok('…Delete deletes it', (await watch.call(d, '/api/homebrew?table=' + tid)).j.items.length === 0);
     await shots('list-1280');
     ok('no page errors (DM screen, Pip\'s sheet)', !d.errs.length && !p.errs.length, [d.errs.slice(0, 3), p.errs.slice(0, 3)]);
+    // #969: an account with no units choice is imperial: More shows pounds
+    ok('(set-up: the DM\'s units back to empty)', await setUnits('') === 200);
+    await d.reload(); await dmTab(d, 'items'); await d.waitForSelector('#hbnew:not([disabled])'); await d.click('#hbnew'); await d.click('#hbmore summary');
+    ok('#969 an account with no units choice: More shows weight in lb', /Weight \(lb\)/.test(await d.textContent('#hbmore')), await d.textContent('#hbmore'));
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + e.message); process.exitCode = 1; });

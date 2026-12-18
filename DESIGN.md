@@ -23,7 +23,7 @@ gets a fix.
 ## 2. Layout and copy (Menno's standing rules)
 
 - Primary button on the right. No lone word on a line (`text-wrap: balance` / `pretty`). No thick rounded left
-  borders. Metric first. Hover and press states on everything clickable.
+  borders. Imperial first (#969). Hover and press states on everything clickable.
 - **Whitespace** (Menno, 2 Dec, #578): the cards of a page sit `--space-section` apart (src/theme.css, 20 px; the
   signed-in tabs and the staff dashboard), every tab's first title starts at the same height, and a card's title has
   16 px under it. One token, no hand-typed gaps between cards.

@@ -1,5 +1,5 @@
 // Companions (src/engine/12c-companions.js): Pip's sheet has a Sphinx of Wonder in its D&D Beyond Extras (fixture
-// 900000002). The 🐾 card on the Combat tab shows it with AC, speed in metres and HP; − / + and temp HP are kept in the
+// 900000002). The 🐾 card on the Combat tab shows it with AC, speed in feet (the default since #969) and HP; − / + and temp HP are kept in the
 // play state; its Rend attack is read from the stat block (+5, 1d4+3 slashing plus 2d6 radiant) and rolls to hit and
 // then damage; a check rolls with Advantage when picked, once.
 // Run: node tools/test/web/e2e-pets.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
@@ -17,7 +17,7 @@ const B = watch.B;
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
   await p.evaluate(() => goTab('combat')); await p.waitForSelector('#pets');
   const card = await p.evaluate(() => { const e = document.querySelector('#pets .pet'); return e && { name: e.querySelector('.petname b').textContent, ac: e.querySelector('.petst b').textContent, speed: e.querySelectorAll('.petst b')[1].textContent, hp: e.querySelector('.pethpv').textContent, atk: [...e.querySelectorAll('.petatkb')].map(x => x.textContent) }; });
-  ok('the 🐾 card: Sphinx of Wonder, AC 13, speed in metres, HP 24/24', card && card.name === 'Sphinx of Wonder' && card.ac === '13' && /^6 m, fly 12 m$/.test(card.speed) && card.hp === '24/24', card);
+  ok('the 🐾 card: Sphinx of Wonder, AC 13, speed in feet (an account with no choice: imperial, #969), HP 24/24', card && card.name === 'Sphinx of Wonder' && card.ac === '13' && /^20 ft, fly 40 ft$/.test(card.speed) && card.hp === '24/24', card);
   ok('…its Rend attack read from the stat block: +5 · 1d4+3 slashing + 2d6 radiant', card && card.atk.some(a => /Rend/.test(a) && /\+5/.test(a) && /1d4\+3 slashing/.test(a) && /2d6 radiant/.test(a)), card && card.atk);
   // (the 🐾 itself becomes the app's paw icon, so the span's class is what's checked)
   ok('…a picture that can\'t load shows the 🐾 placeholder, not an empty box', await p.waitForFunction(() => { const e = document.querySelector('#pets .pet .petimg');

@@ -1,10 +1,11 @@
-// ── §3b Units: metric (the default) or imperial ─────────────────────────────────────────────────────────────
+// ── §3b Units: imperial (the default) or metric ─────────────────────────────────────────────────────────────
 // The sheet is written in metres and kilograms (D&D Beyond's feet become metres at 1.5 m per 5 ft and pounds
-// kilograms at 0.45: ftToM and lbToKg, §1, the one place for both; the hand-written gear, rules and glossary texts are metric too). A player can choose feet
-// and pounds instead (Menno, 31 Oct):
+// kilograms at 0.45: ftToM and lbToKg, §1, the one place for both; the hand-written gear, rules and glossary texts are metric too),
+// and shown in feet and pounds unless the player picks metric (Menno, 31 Oct; imperial the default since 18 Dec, #969):
 //   • for their account: users.units (home page → Account), the default on every sheet they open;
 //   • for one character: characters.units (☰ → Customise → Units, the owner only), which wins over the account's.
-//     Copies and try-out sheets have no record: there it's this device's choice (ui.units).
+//     Copies and try-out sheets have no record: there it's this device's choice (ui.unitsPick; the older ui.units is
+//     dropped on load, #969: every sheet's own choice was cleared when imperial became the default).
 // A shared sheet you open (VIEW) uses your own account's choice, not the owner's.
 // How: the page keeps building metric HTML, and unitPass() turns every metric amount it finds in the page's text
 // (and aria-label, title, aria-valuetext) into feet, pounds or miles before it's seen: a MutationObserver runs it on everything drawn
@@ -17,12 +18,15 @@
 // 2.5 cm = 1 inch (the cm come only from D&D Beyond's inches, ftText §8b; #129).
 // Defines: unitsAccount, unitsOwn, unitsOf, IMP, unitText, unitPass, unitWatch (started by §99), setUnits, unitsRow (the ☰ menu row, §18).
 const UNIT_OK = u => u === 'metric' || u === 'imperial';
-// the account's choice (the signed-in player's own record), else metric
-const unitsAccount = () => { try { const r = window.SHEET.pb && window.SHEET.pb.authStore.record; return r && r.units === 'imperial' ? 'imperial' : 'metric'; } catch (_) { return 'metric'; } };
+// the account's choice (the signed-in player's own record): metric only when it says so; empty, signed out or a
+// try-out sheet is imperial (#969)
+const unitsAccount = () => { try { const r = window.SHEET.pb && window.SHEET.pb.authStore.record; return r && r.units === 'metric' ? 'metric' : 'imperial'; } catch (_) { return 'imperial'; } };
+// (#969: a device's choice from before imperial became the default is dropped once)
+if ('units' in ui) { delete ui.units; ls.set(UI_KEY, ui); }
 // this character's own choice ('' = none, the account's applies)
 const unitsOwn = () => { if (VIEW) return ''; const c = window.SHEET.character;
   if (window.SHEET.setUnits) return c && UNIT_OK(c.units) ? c.units : '';
-  return UNIT_OK(ui.units) ? ui.units : ''; };
+  return UNIT_OK(ui.unitsPick) ? ui.unitsPick : ''; };
 const unitsOf = () => unitsOwn() || unitsAccount();
 const IMP = () => unitsOf() === 'imperial';
 // a number, without ".0" and with at most one decimal
@@ -68,7 +72,7 @@ function unitPass(root){
 // everything drawn later (repaints, drawers, the dock, tooltips) gets the same pass; changing a text node fires the
 // observer again, but the converted text has nothing metric left, so it stops there
 let unitObs = null;
-// (only once feet are chosen: in metric, the default, it would make a record of every change on the page for nothing, #89;
+// (only while feet are in use: in metric it would make a record of every change on the page for nothing, #89;
 // setUnits starts it on a switch)
 function unitWatch(){
   if (unitObs || !IMP() || typeof MutationObserver === 'undefined') return;
@@ -81,12 +85,12 @@ async function setUnits(u){
   if (VIEW) return;
   u = UNIT_OK(u) ? u : '';
   if (window.SHEET.setUnits) { try { await window.SHEET.setUnits(u); } catch (_) { setMsg('{{menu.units.couldNotSave}}'); return; } }
-  else { ui.units = u; saveUi(); }
+  else { ui.unitsPick = u; saveUi(); }
   render(); unitWatch(); unitPass();
   if (typeof menuOpen !== 'undefined' && menuOpen) paintMenu();
 }
 // The ☰ menu row (§18, last under Customise): folds open like Theme and Dice rolling; closed it says what's in use and
-// where it comes from, open it has Metric · Imperial for this character, overriding the account's default. Read-only
+// where it comes from, open it has Imperial and Metric (imperial first, #969) for this character, overriding the account's default. Read-only
 // sheets have no row (they follow your account).
 function unitsRow(open, chev){
   if (VIEW) return '';
@@ -97,6 +101,6 @@ function unitsRow(open, chev){
     : ' ' + (acct === 'imperial' ? '{{menu.units.accountIsImperial}}' : '{{menu.units.accountIsMetric}}'));
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="units" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">📏</span>'
     + '<span class="dst"><b>{{menu.units.title}}</b><span>'+sub+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
-    + (open ? '<div class="msub unitspick"><div class="skinmode" role="group" aria-label="{{attr:menu.units.title}}">'+b('metric', '{{menu.units.metric}}')+b('imperial', '{{menu.units.imperial}}')+'</div>'
+    + (open ? '<div class="msub unitspick"><div class="skinmode" role="group" aria-label="{{attr:menu.units.title}}">'+b('imperial', '{{menu.units.imperial}}')+b('metric', '{{menu.units.metric}}')+'</div>'
       + '<p class="small muted" style="margin:6px 2px 0">'+note+'</p></div>' : '');
 }
