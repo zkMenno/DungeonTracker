@@ -10,6 +10,8 @@
 //     another tab", Use here moves the fight); P1, it never sends the first tab's unsent hit (it was counted twice);
 //     P2, when the holding tab closes with an unsent hit a waiting tab takes over, the hit lands once and live HP
 //     shows; a failed save waits (backoff), not every 0.4 s; an old flag without an owner is sent by one tab.
+//   • #507: a waiting tab that takes over a closed tab's change (its save landed, the answer was lost) and is hit again
+//     before its first read answers keeps the change's sender id: the landed hit counts once.
 // Screenshots: fightsaves-screen.png, fightsaves-tab-holder.png, fightsaves-tab-away.png and fightsaves-tab-wait.png in $OUT.
 // Run: node tools/test/web/e2e-fightsaves.js [server URL], or through bash tools/verify.sh e2e-fightsaves.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -22,8 +24,9 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     const page = async () => { const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs); return p; };
     const d = await page();
     await watch.signUp(d, B, 'fs' + Date.now() + '@example.test');
-    const tok = () => d.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
-    const call = async (path, body) => d.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
+    let api = d;   // the page the checks read the server through (section 8 may close d)
+    const tok = () => api.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
+    const call = async (path, body) => api.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
       return { s: r.status, j: await r.json().catch(() => null) }; }, [path, body, await tok()]);
     const ready = p => p.waitForFunction(() => document.body.classList.contains('ready'));
     const hpOf = async id => { const f = (await call('/api/foes/fight?table=' + tid)).j.fight; const c = f.copies.find(x => x.id === id); return c ? c.hp : null; };
@@ -279,6 +282,24 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     await clean(d2);
     for (const t of tabs) { await watch.still(t); d.errs.push(...t.errs); await t.close(); }
     ok('#504: an unsent flag from before #504 is sent by one tab, once', legacy.length === 1, legacy);
+    // ── 8. #507: the holding tab's save lands but its answer is lost, then the tab closes; the waiting tab takes over and
+    // the DM hits again before its first read of the fight answers. Before, that hit gave the change a new sender id,
+    // so the server laid the closed tab's landed hit again (counted twice). Now an unsent change keeps its id.
+    if (next) {
+      const w = other; api = await page(); await api.goto(B + '/faq'); await clean(next); const g7 = await hpOf('gobc1');
+      await next.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST') return r.continue(); await r.fetch(); r.abort('internetdisconnected'); });
+      const lostAns = next.waitForEvent('requestfailed', q => /\/api\/foes\/fight$/.test(q.url()) && q.method() === 'POST');
+      await hit(next, 0, 2); await lostAns;
+      ok('#507: the holder\'s 2 damage on Goblin 1 reached the server, its answer lost', await hpOf('gobc1') === g7 - 2, [g7, await hpOf('gobc1')]);
+      let letRead; const heldRead = new Promise(res => { letRead = res; });
+      await w.route('**/api/foes/fight?*', async r => { await heldRead; r.continue(); });
+      d.errs.push(...next.errs); await next.close();
+      ok('#507: the waiting tab takes over', await holding(w));
+      await hit(w, 0, 1); await watch.still(w);
+      letRead(); await clean(w); await w.unroute('**/api/foes/fight?*');
+      ok('#507: …its hit while the fight was still loading and the closed tab\'s hit count once each (' + (g7 - 3) + ')', await hpOf('gobc1') === g7 - 3, [g7, await hpOf('gobc1')]);
+      d.errs.push(...api.errs); await api.close(); api = w;
+    }
     ok('no page errors', !d.errs.length && !db.errs.length && !d2.errs.length, d.errs.concat(db.errs, d2.errs));
     await call('/api/tables/delete', { table: tid });
     if (tid2) await call('/api/tables/delete', { table: tid2 });
