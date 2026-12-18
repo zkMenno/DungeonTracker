@@ -740,7 +740,9 @@ body > #msg.bad::before{top:9px}
 .sec .secrow:first-of-type{border-top:0;padding-top:4px}
 .sec .secrow > div{display:grid;gap:2px;min-width:0} .sec .secrow > div span{overflow-wrap:anywhere}
 /* Account → Sign-in & security: the social logins sit in their own raised panel, apart from email, password and sessions */
-.sec .secsocial{margin:8px 0 12px;padding:4px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.sec .secsocial{position:relative;margin:21px 0 12px;padding:4px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+/* the line above the social logins block, like the line above every other row (#969 item 4, Menno 17 Dec) */
+.sec .secsocial::before{content:"";position:absolute;left:-1px;right:-1px;top:-10px;height:1px;background:var(--line)}
 .sec .secsocial .seclink:first-of-type{border-top:1px solid var(--line);padding-top:12px}
 .sec .seclinkname{display:inline-flex;align-items:center;gap:10px}
 .sec .seclinkhow{margin:4px 0 12px}   /* how linking works (#875) */
