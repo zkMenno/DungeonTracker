@@ -156,8 +156,9 @@ async function offlineExternal(ctx) {
 // (call page.covDone() before closing its context: a closed page can't hand its numbers over)
 async function covPage(page) { page.covDone = () => covDump(page); if (COV) { fs.mkdirSync(COV, { recursive: true }); await page.coverage.startJSCoverage({ resetOnNavigation: false }); COV_PAGES.add(page); } }
 // Opens a sheet (a SHEETS name, a file name in DIST, or an absolute path in $OUT) in a fresh context: empty
-// localStorage, the given width and colour scheme. page.errs collects uncaught page errors; page.close2() closes it.
-async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
+// localStorage, the given width and colour scheme. units: the sheets open in metric for the tests (their checks read
+// metres and kilograms; #969 made imperial the default), null leaves the default (tools/test/units.js checks it). page.errs collects uncaught page errors; page.close2() closes it.
+async function openSheet(browser, sheet, width = 390, scheme = 'dark', units = 'metric') {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
   await offlineExternal(ctx);
   const page = await ctx.newPage(); page.errs = [];
@@ -171,6 +172,7 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
     && document.fonts.status === 'loaded' && !document.getAnimations().some(a => a.playState === 'running' && a.timeline === document.timeline && a.effect && a.effect.getTiming().iterations !== Infinity), null, { timeout: 5000 }).then(() => true, () => false);
   if (ready) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   else await page.waitForTimeout(900);
+  if (ready && units) await page.evaluate(u => { if (typeof setUnits === 'function' && !(window.SHEET && window.SHEET.setUnits)) { ui.unitsPick = u; saveUi(); render(); } }, units);
   page.close2 = async () => { await covDump(page); return ctx.close(); };
   return page;
 }

@@ -275,13 +275,13 @@ function askYes(title, text, yes, no, danger) {
   });
 }
 // Account tab → Help & feedback: the 🐞 box (web/feedback.js opens it for any [data-feedback])
-// Units (Account tab): metres and kilograms, or feet and pounds, as the default on every sheet you open (users.units,
+// Units (Account tab): feet and pounds (empty counts as imperial, #969), or metres and kilograms, as the default on every sheet you open (users.units,
 // pb_migrations/1763100000_units.js). A character can override it on its own sheet (☰ → Customise → Units, engine §3b).
 const unitsCard = me => {
-  const cur = me.units === 'imperial' ? 'imperial' : 'metric', b = (u, t) => `<button type="button" data-units="${u}" aria-pressed="${cur === u}">${t}</button>`;
+  const cur = me.units === 'metric' ? 'metric' : 'imperial', b = (u, t) => `<button type="button" data-units="${u}" aria-pressed="${cur === u}">${t}</button>`;
   return `<div class="setrow" id="unitscard"><h3 class="seth" id="unitslbl">{{home.units.title}}</h3>
     <p class="small muted">{{home.units.what}}</p>
-    <div class="pwseg unitseg" role="group" aria-labelledby="unitslbl">${b('metric', '{{home.units.metric}}')}${b('imperial', '{{home.units.imperial}}')}</div>
+    <div class="pwseg unitseg" role="group" aria-labelledby="unitslbl">${b('imperial', '{{home.units.imperial}}')}${b('metric', '{{home.units.metric}}')}</div>
     <p class="small muted" id="unitsmsg" aria-live="polite"></p></div>`;
 };
 // saves the choice on the account at once; the buttons show what's saved

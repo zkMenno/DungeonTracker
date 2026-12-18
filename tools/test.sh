@@ -350,6 +350,7 @@ elif [ -x "$PB_BIN" ]; then
   t prefstest "a player's settings on the account (server: owner only, never the records API, newer time wins, one record for two seeds, bad and full keys alone, 60 a minute; #699)" python3 tools/test/web/prefstest.py "$B"
   t prefsstriptest "account keys leave the play records (server: newest timed look per account copied, untimed only fills, bad never stored, gearOrd stays, rev up, twice changes nothing; #699 D2)" python3 tools/test/web/prefsstriptest.py "$B"
   t clearnamestest "old account names emptied once (server: every users.name empty, superuser-set too, no other field changes, twice changes nothing; #922)" python3 tools/test/web/clearnamestest.py "$B"
+  t unitsdefaulttest "imperial by default (server: metric and empty accounts become imperial, every sheet's own units cleared, no other field changes, twice changes nothing, down empties the accounts; #969)" python3 tools/test/web/unitsdefaulttest.py "$B"
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
   t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
   t realtimeguardtest "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)" python3 tools/test/web/realtimeguardtest.py "$B"

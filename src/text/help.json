@@ -452,9 +452,9 @@
     "h10": "Dice and the table",
     "li11": "<b>🔷 Dice sets</b> and <b>🎲 Dice rolling:</b> see <a href=\"#rolling\">Rolling dice</a>.",
     "li12": "<b>Share my rolls</b> and <b>Show the others’ dice</b>, at a table: see <a href=\"#table\">Rolling with your table</a>.",
-    "h13": "Metric or imperial",
-    "li14": "Dungeon Tracker uses metres and kilograms.",
-    "li15": "<b>Feet and pounds on every sheet:</b> on your home page, <b>☰ → ⚙️ Settings → Units → Imperial (ft, lb)</b>.",
+    "h13": "Imperial or metric",
+    "li14": "Your sheets show feet and pounds.",
+    "li15": "<b>Metres and kilograms on every sheet:</b> on your home page, <b>☰ → ⚙️ Settings → Units → Metric (m, kg)</b>.",
     "li16": "<b>For one character only:</b> <b>☰ → Customise → Units</b> on its sheet. <b>Use my account’s choice</b> undoes it."
   },
   "offline": {

@@ -1,25 +1,33 @@
-// Metric or imperial (src/engine/03b-units.js): ☰ → Customise → Units (folds open) turns the whole sheet into feet and pounds: the
-// Speed tile, weapon ranges, the carrying line, drawers drawn later (the Speed rules bubble), aria-labels; typed
-// notes are left alone; Metric draws it all back in metres. A try-out sheet has no account, so the choice is this
-// device's (ui.units). The account default and the per-character record are covered by apitest.py and e2e-account.
+// Imperial or metric (src/engine/03b-units.js): a try-out sheet opens in feet and pounds (#969: imperial is the default,
+// and an older device choice, ui.units, is dropped on load); ☰ → Customise → Units (folds open, Imperial first) turns the
+// whole sheet into metres and back: the Speed tile, weapon ranges, the carrying line, drawers drawn later (the Speed
+// rules bubble), aria-labels; typed notes are left alone. A try-out sheet has no account, so the choice is this
+// device's (ui.unitsPick). The account default and the per-character record are covered by apitest.py and e2e-account.
 // Run: node tools/test/units.js (after the build), or via bash tools/test.sh sheets.
 const { check, withBrowser, openSheet, shot } = require('./lib');
 
 withBrowser(async browser => {
-  const p = await openSheet(browser, 'trial-brute');
+  const p = await openSheet(browser, 'trial-brute', 390, 'dark', null);   // (the default units: imperial, #969)
   const text = () => p.evaluate(() => document.querySelector('#app').innerText);
   const tile = () => p.evaluate(() => document.querySelector('[data-term="Speed"] .num, [data-term="Speed"]').innerText.replace(/\s+/g, ''));
   const metric = await p.evaluate(() => ({ m: D.speedM, ft: D.speedFt }));
-  check('metric by default: the Speed tile in metres', (await tile()).includes(metric.m + 'm'), await tile());
+  check('#969 imperial by default: a try-out sheet opens with the Speed tile in feet', (await tile()).includes(metric.ft + 'ft'), await tile());
+  // #969: a device's choice from before (ui.units = metric) is dropped on the next open
+  await p.evaluate(() => { const v = ls.get(UI_KEY); v.units = 'metric'; ls.set(UI_KEY, v); });
+  await p.reload(); await p.waitForSelector('[data-term="Speed"]');
+  check('#969 …an old metric choice on this device is dropped: still feet after a reload, and ui.units is gone', (await tile()).includes(metric.ft + 'ft') && await p.evaluate(() => !('units' in ui)), await tile());
   await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-act=menuview][data-v=units]'); await p.waitForSelector('#menubox .unitspick');
-  check('☰ → Customise: Units is the last row and folds open, Metric on', await p.evaluate(() => { const r = document.querySelector('#menubox .unitspick');
+  check('☰ → Customise: Units is the last row and folds open, Imperial first and on', await p.evaluate(() => { const r = document.querySelector('#menubox .unitspick');
     // the last row of its group: no other row after it before the next group heading (Help) or the end
     const u = document.querySelector('#menubox .menulink[data-v=units]'); if (!u) return false;
     for (let e = u.nextElementSibling; e && !e.matches('h3.mgroup'); e = e.nextElementSibling) if (e.matches('.menulink') || e.querySelector('.menulink')) return false;
-    return !!r && r.querySelector('[data-u=metric]').getAttribute('aria-pressed') === 'true'; }));
+    const bs = [...r.querySelectorAll('[data-act=units][data-u]')].map(b => b.dataset.u);
+    return bs[0] === 'imperial' && bs[1] === 'metric' && r.querySelector('[data-u=imperial]').getAttribute('aria-pressed') === 'true'; }));
+  await p.click('#menubox [data-act=units][data-u=metric]'); await p.waitForFunction(m => (document.querySelector('[data-term="Speed"] .num, [data-term="Speed"]').innerText.replace(/\s+/g, '')).includes(m + 'm'), metric.m).catch(() => {});
+  check('Metric: the Speed tile in metres, saved for this device', (await tile()).includes(metric.m + 'm') && await p.evaluate(() => ui.unitsPick === 'metric'), await tile());
   await p.click('#menubox [data-act=units][data-u=imperial]'); await p.waitForTimeout(300);
   check('Imperial: the Speed tile in feet', (await tile()).includes(metric.ft + 'ft'), { tile: await tile(), ft: metric.ft });
-  check('…saved for this device (a try-out sheet has no account)', await p.evaluate(() => ui.units === 'imperial'));
+  check('…saved for this device (a try-out sheet has no account)', await p.evaluate(() => ui.unitsPick === 'imperial'));
   await p.evaluate(() => { if (menuOpen) toggleMenu(); showTab('combat'); }); await p.waitForTimeout(200);
   const t = await text();
   check('…weapon ranges in feet (both numbers of a range), no metres left on the page', /\d+ ft/.test(t) && !/\d m\b/.test(t) && /80\/320 ft|24\/96/.test(t) === /80\/320 ft/.test(t), (t.match(/.{0,20}\d m\b.{0,20}/g) || []).slice(0, 5));
@@ -35,7 +43,7 @@ withBrowser(async browser => {
   await p.keyboard.press('Escape');
   await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-act=menuview][data-v=units]'); await p.waitForSelector('#menubox .unitspick');
   await p.click('#menubox [data-act=units][data-u=metric]'); await p.waitForTimeout(300);
-  check('Metric again: the page is back in metres', (await tile()).includes(metric.m + 'm') && await p.evaluate(() => ui.units === 'metric'), await tile());
+  check('Metric again: the page is back in metres', (await tile()).includes(metric.m + 'm') && await p.evaluate(() => ui.unitsPick === 'metric'), await tile());
   // the text conversion itself
   const cv = await p.evaluate(() => [unitText('Range 6/18 m'), unitText('9 m'), unitText('a 1.5-m reach'), unitText('20 metres'), unitText('103.5 kg'), unitText('0.2 kg'), unitText('1.5 km'), unitText('2 m² and 5 mm')]);
   check('conversions: 6/18 m → 20/60 ft, 9 m → 30 ft, 20 metres → 67 feet, 103.5 kg → 230 lb, 0.2 kg → 0.5 lb, 1.5 km → 1 mile; m² and mm untouched',
