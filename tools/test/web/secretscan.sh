@@ -50,7 +50,7 @@ git push -q origin side >"$W/out" 2>&1; check "a new branch without the token is
 # commit message, an untracked file), never prints the term, and lets everything else through. Made-up terms.
 git checkout -q main 2>/dev/null || git checkout -q -b main origin/main; git reset -q --hard origin/main
 k=0; pushnew(){ k=$((k+1)); git push -q origin HEAD:refs/heads/case-$k >"$W/out" 2>&1; }   # each case on its own new branch
-printf '# real names\n\nQuorvel Danbrig\n9876543210\n' > .private-terms; echo .private-terms > .gitignore; commit "ignore list"
+printf '# real names\n\nQuorvel Danbrig\n9876543210\nJöran Kéveny\n' > .private-terms; echo .private-terms > .gitignore; commit "ignore list"
 push; check "private terms: a clean push goes through" $?
 echo "// played by quorvel danbrig" > src/p.js; commit "a name in a line"
 pushnew; r=$?; [ $r != 0 ]; check "private terms: an added line with a listed term (any case) stops the push" $?
@@ -61,6 +61,10 @@ echo x > "src/9876543210.json"; commit "a name in a file name";pushnew; r=$?; [ 
 git reset -q --hard HEAD~1
 echo y > src/q.js; git add -A; git commit -qm "fix for Quorvel Danbrig";pushnew; r=$?; [ $r != 0 ]; check "private terms: a commit message with a listed term stops the push" $?
 git reset -q --hard HEAD~1
+echo x > "src/Jöran Kéveny.md"; commit "an accented name in a file name";pushnew; r=$?; [ $r != 0 ]; check "private terms: an accented file name stops the push" $?
+git reset -q --hard HEAD~1
+echo x > "src/Jöran Kéveny.md"; git add -A; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; r=$?; [ $r != 0 ]; check "…and when staged (--worktree)" $?
+git reset -q --hard HEAD; rm -f "src/Jöran Kéveny.md"
 echo '++Quorvel Danbrig' > src/r.txt; commit "a ++ line";pushnew; r=$?; [ $r != 0 ]; check "private terms: a line starting ++ is checked too" $?
 git reset -q --hard HEAD~1
 echo 'Quorvel Danbrig' > src/new.txt; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; r=$?; [ $r != 0 ]; check "private terms: an untracked file is checked (--worktree)" $?

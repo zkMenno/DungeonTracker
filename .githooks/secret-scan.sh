@@ -49,7 +49,7 @@ r=$?
 # the git-ignored file .private-terms (or $PRIVATE_TERMS) is one term, matched case-blind as plain text; # starts a
 # comment. What this scan would publish is checked: added lines, file names and commit messages (a range), staged,
 # unstaged and new untracked files (--worktree), every file and its name (--tree). Without the file (CI, a fresh
-# clone) nothing is checked. A hit names the terms file's line number, never the term, and stops the scan.
+# clone) nothing is checked. A binary file's content is read by --tree only (CI's scan). A hit names the terms file's line number, never the term, and stops the scan.
 TERMS=${PRIVATE_TERMS:-.private-terms}
 if [ -s "$TERMS" ]; then
   # what would be published: the lines a diff adds (its "+" lines, "+++" headers aside), the names of files it adds,
@@ -58,10 +58,10 @@ if [ -s "$TERMS" ]; then
   files(){ while IFS= read -r -d '' f; do echo "$f"; [ -f "$f" ] && cat -- "$f"; done; }
   case "${1:-}" in
     --worktree) added=$( { git diff --cached; git diff; } | plus
-                { git diff --cached --name-only --diff-filter=ACMR; git diff --name-only --diff-filter=ACMR; }
+                { git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR; git -c core.quotePath=false diff --name-only --diff-filter=ACMR; }
                 git ls-files -z --others --exclude-standard | files ) ;;
     --tree) added=$(git ls-files -z --cached --others --exclude-standard | files) ;;
-    *) added=$(git log --format='%B' "$@"; git log -p --format= "$@" | plus; git log --format= --name-only --diff-filter=ACMR "$@") ;;
+    *) added=$(git log --format='%B' "$@"; git log -p --cc --format= "$@" | plus; git -c core.quotePath=false log --format= --name-only --diff-filter=ACMR "$@") ;;
   esac
   n=0
   while IFS= read -r t || [ -n "$t" ]; do n=$((n+1)); t=$(printf '%s' "$t" | sed 's/[[:space:]]*$//')
