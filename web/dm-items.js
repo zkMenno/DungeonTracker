@@ -29,7 +29,7 @@
       ['Legendary', '{{plain:home.dm.items.rLegendary}}'], ['Artifact', '{{plain:home.dm.items.rArtifact}}']];
     const F0 = { id: '', updated: '', name: '', filter: 'Other Gear', base: '', rarity: '', text: '', sheet: {}, attune: false, charges: 0, weight: 0, cost: 0, on: true };
     const S = { list: null, waiting: [], seats: [], err: false, F: null, msg: '', bad: false, busy: false, ask: false, more: false, pick: new Set(), qty: 1, gmsg: '', gbad: false, book: null, pic: null, pask: false, pmsg: '', pbad: false };
-    const imp = () => { const r = o.pb.authStore.record; return !!r && r.units === 'imperial'; };
+    const imp = () => { const r = o.pb.authStore.record; return !r || r.units !== 'metric'; };   // empty = imperial (#969)
     // the account's unit; stored in lb (D&D Beyond's), shown in kg at 0.45 kg a pound (engine §1 KG_PER_LB)
     const wShow = lb => !lb ? '' : String(imp() ? Math.round(lb * 100) / 100 : Math.round(lb * 0.45 * 10) / 10);
     const wRead = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? (imp() ? n : n / 0.45) : 0; };
