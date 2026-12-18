@@ -45,5 +45,26 @@ case "${1:-}" in
   *) run --log-opts="$*" ;;
 esac
 r=$?
+# Private terms (#984): real players' names, D&D Beyond ids and table names never go in this public repo. Each line of
+# the git-ignored file .private-terms (or $PRIVATE_TERMS) is one term, matched case-blind as plain text; # starts a
+# comment. A term that the lines this scan covers would add stops it. Without the file (CI, a fresh clone) nothing is
+# checked. The match is printed here only, on this machine: the hit names the file and the term's line number in the
+# terms file, never the term.
+TERMS=${PRIVATE_TERMS:-.private-terms}
+if [ -s "$TERMS" ]; then
+  pt=$(mktemp); grep -vE '^[[:space:]]*(#|$)' "$TERMS" | sed 's/[[:space:]]*$//' > "$pt"
+  case "${1:-}" in
+    --worktree) added=$( (git diff --cached; git diff) | grep -E '^\+[^+]' ) ;;
+    --tree) added=$(git grep -nIiF -f "$pt" --untracked 2>/dev/null) ;;
+    *) added=$(git log -p --format='commit %h' "$@" | grep -E '^(commit |\+[^+])') ;;
+  esac
+  n=0
+  while IFS= read -r t; do n=$((n+1)); [ -z "$t" ] && continue
+    if printf '%s\n' "$added" | grep -qiF -- "$t"; then echo "private terms: line $n of $TERMS appears in what this scan covers"; pr=1; fi
+  done < "$pt"
+  rm -f "$pt"
+  [ "${pr:-0}" = 1 ] && echo "private terms: a real name or id is about to go public. Use an invented one (tools/test/lib.js lists them). Never push with --no-verify."
+fi
 [ $r = 1 ] && echo "secret scan: a secret is about to leave this machine. Take it out of the commit (amend or a new branch), and if it was ever pushed anywhere, rotate it. Never push with --no-verify to get past this."
+[ $r = 0 ] && [ "${pr:-0}" = 1 ] && r=1
 exit $r

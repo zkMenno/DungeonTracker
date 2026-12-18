@@ -9,7 +9,7 @@ const { check, withBrowser, openSheet, WEB } = require('./lib');
 
 withBrowser(async browser => {
   // ── the menu after a reload, and the gap under an open section ──
-  { const p = await openSheet(browser, 'henry.html', 390, 'light');
+  { const p = await openSheet(browser, 'quillfeather.html', 390, 'light');
     await p.evaluate(() => { toggleMenu(); });
     await p.evaluate(() => { menuView = 'tabs'; paintMenu(); });
     const gap = await p.evaluate(() => { const sub = document.querySelector('#menubox .msub'); if (!sub) return null; const next = sub.nextElementSibling && sub.nextElementSibling.nextElementSibling;

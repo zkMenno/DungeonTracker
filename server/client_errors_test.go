@@ -19,11 +19,11 @@ func TestClientErrScrub(t *testing.T) {
 	if !strings.Contains(got, "[email]") || !strings.Contains(got, "[link]") {
 		t.Errorf("scrubErr: %q", got)
 	}
-	got = scrubErr(`Unexpected token, "Henry Gibbs the pirate" is not valid JSON at /pipm/123456 or ‘Ann’ in dungeontracker.com/pipm`, 300)
-	if g := scrubErr("Couldn't open 'Henry Gibbs'", 300); strings.Contains(g, "Henry") {
+	got = scrubErr(`Unexpected token, "Jory Quillfeather the pirate" is not valid JSON at /pipm/123456 or ‘Ann’ in dungeontracker.com/pipm`, 300)
+	if g := scrubErr("Couldn't open 'Jory Quillfeather'", 300); strings.Contains(g, "Jory") {
 		t.Errorf("an apostrophe let a name through: %q", g)
 	}
-	for _, bad := range []string{"Henry", "Ann", "pipm"} {
+	for _, bad := range []string{"Jory", "Ann", "pipm"} {
 		if strings.Contains(got, bad) {
 			t.Errorf("scrubErr kept %q: %q", bad, got)
 		}

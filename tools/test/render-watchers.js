@@ -8,7 +8,7 @@
 const { check, withBrowser, openSheet } = require('./lib');
 
 withBrowser(async browser => {
-  const p = await openSheet(browser, 'henry.html', 390, 'dark');
+  const p = await openSheet(browser, 'quillfeather.html', 390, 'dark');
   await p.evaluate(() => {
     const live = window.__watching = new Set();
     for (const C of [window.MutationObserver, window.ResizeObserver]) {

@@ -60,7 +60,7 @@ function paintCoins(msg){
   const p0 = box.querySelector('.purse'), top0 = p0 && p0.offsetParent ? p0.getBoundingClientRect().top - vvTop() : null;   // (holdPurse, below)
   // which coins show: the ones this character's table uses (☰-free: the "Coins in use" row under the purse, kept per
   // character on this device in ui.coinUse; gold, silver and copper until chosen) plus any coin the character holds,
-  // so money never hides (Menno, 8 Nov: Henry's table uses three coins, AppTester-03 all five)
+  // so money never hides (Menno, 8 Nov: one table uses three coins, another all five)
   const use = coinUse(), shown = COINS.filter(([k]) => use.includes(k) || S.coins[k]);
   if (!shown.some(([k]) => k === coinKind)) coinKind = 'gp';
   const kname = COINS.find(c=>c[0]===coinKind)[1];

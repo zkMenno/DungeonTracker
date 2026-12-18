@@ -101,12 +101,12 @@ withBrowser(async browser => {
     check('ammo: both on the change list; arrow recovery untouched', after.ch.some(t => t.startsWith('Crossbow Bolts ')) && after.ch.some(t => t.startsWith('Bullets, Sling ')) && after.fired === 0, after);
     check('ammo: no page errors', !p.errs.length, p.errs); await p.close2();
   }
-  // ── Healing (AppTester-02) ───────────────────────────────────────────────────────────────────────────────
-  // AppTester-02: every healing potion size can be drunk, with its own dice
+  // ── Healing (Dagny Stoutreed) ───────────────────────────────────────────────────────────────────────────────
+  // Dagny Stoutreed: every healing potion size can be drunk, with its own dice
   {
-    const p = await openSheet(browser, 'tester2', 390);
+    const p = await openSheet(browser, 'stoutreed', 390);
     const r = await p.evaluate(() => potionNames().map(n => n+' '+potionDice(n)));
-    check('AppTester-02: three potion sizes with their dice', JSON.stringify(r) === JSON.stringify(['Potion of Healing (Greater) 4d4+4','Potion of Healing (Superior) 8d4+8','Potion of Healing 2d4+2']), r);
+    check('Dagny Stoutreed: three potion sizes with their dice', JSON.stringify(r) === JSON.stringify(['Potion of Healing (Greater) 4d4+4','Potion of Healing (Superior) 8d4+8','Potion of Healing 2d4+2']), r);
     await p.evaluate(() => { S.hp = 10; save(); document.querySelector('#res').scrollIntoView(); });
     await p.click('[data-act="useitem"][data-item="Potion of Healing (Superior)"]'); await p.waitForFunction(() => S.hp > 10, null, {timeout: 12000}).catch(() => {}); await p.waitForTimeout(300);
     check('the hearts burst shows the HP gained', await p.evaluate(() => /^\+\d+ HP$/.test(HEAL_WORD)));

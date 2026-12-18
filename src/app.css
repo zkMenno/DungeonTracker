@@ -1214,7 +1214,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
    list, the menu's Share switch */
 .srmark{margin:6px 0 0;font-size:1rem;color:var(--muted)} .srmark.local{color:var(--hp,#c0392b)}
 /* On a roll card the colours are turned round (card = --ink, its text = --bg), so the page's muted, brass and red
-   (made for text on --bg) all but vanished there: "🎲 Shared with The Bluff" was 1.35:1, pale on the cream card
+   (made for text on --bg) all but vanished there: "🎲 Shared with The Wharf" was 1.35:1, pale on the cream card
    (Menno, 8 Nov). On the card each line is the card's own text colour, softened a little or tinted, which keeps
    4.5:1 or more in every look, light and dark (tools/contrast-audit.js "shared lines", tools/test/edge-screens.js). */
 .roll .srmark{color:color-mix(in srgb,var(--bg) 80%,var(--ink))}

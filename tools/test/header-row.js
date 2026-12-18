@@ -13,7 +13,7 @@ const setCount = (p, on) => p.evaluate(on => { S.cond = on ? { Poisoned: true, P
 
 withBrowser(async browser => {
   for (const w of [320, 360, 390, 430]) {
-    const p = await openSheet(browser, 'henry.html', w, 'light');
+    const p = await openSheet(browser, 'quillfeather.html', w, 'light');
     for (const on of [false, true]) {
       await setCount(p, on); await p.waitForTimeout(60);
       const h = await header(p), tag = w + ' px' + (on ? ', with a count' : '');
@@ -38,11 +38,11 @@ withBrowser(async browser => {
     check(w + ' px: scrolled, Fullscreen stays beside ☰ and can be tapped', s.shown && s.top && s.hit && s.menu, s);
     check(w + ' px: no page errors', !p.errs.length, p.errs); await p.close2();
   }
-  { const p = await openSheet(browser, 'henry.html', 390, 'light');
+  { const p = await openSheet(browser, 'quillfeather.html', 390, 'light');
     await p.evaluate(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: false, configurable: true }); Object.defineProperty(document, 'webkitFullscreenEnabled', { value: false, configurable: true }); render(); fitHdr(true); });
     const none = await p.evaluate(() => { toggleMenu(); const r = !document.querySelector('#fsbtn') && !document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return r; });
     check('390 px, a browser without full screen: no button and no ☰ entry', none); await p.close2(); }
-  { const p = await openSheet(browser, 'henry.html', 1280, 'light');
+  { const p = await openSheet(browser, 'quillfeather.html', 1280, 'light');
     const r = await p.evaluate(() => { toggleMenu(); const entry = !!document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return { entry, btn: !!document.querySelector('#fsbtn').offsetParent, op: getComputedStyle(document.querySelector('#fsbtn')).opacity }; });
     check('laptop: the button in the header, no ☰ entry, and it stays visible', r.btn && !r.entry && r.op === '1', r); await p.close2(); }
   // H11-2 (Menno, 2 Dec): a panel opened from a header tile has the open tile's 2 px gold edge. The two stay separate
@@ -53,7 +53,7 @@ withBrowser(async browser => {
     const hit = document.elementFromPoint(tr.left + tr.width / 2, br.top + 1);   // the panel's top edge under the tile
     return { panel: b.id, w: cs.borderTopWidth, same: cs.borderTopColor === gold, join: v.classList.contains('tabjoin') || getComputedStyle(t, '::after').content !== 'none', open: hit === t, gap: Math.round(br.top - tr.bottom) }; }));
   for (const theme of ['dark', 'light']) {
-    const p = await openSheet(browser, 'henry.html', 390, theme);
+    const p = await openSheet(browser, 'quillfeather.html', 390, theme);
     for (const [i, n] of [[0, 'Core stats'], [1, 'Armour'], [4, 'Roll']]) {
       const r = await tab(p, i);
       // H11-10 (Menno, 2 Dec): a ✕ in the drawer's top right corner, on phones too, that closes it
@@ -73,16 +73,16 @@ withBrowser(async browser => {
     return { box: b.id, top: Math.round(r.top), row: Math.round(document.querySelector('.idrow').getBoundingClientRect().bottom), tiles: Math.round(document.getElementById('vitals').getBoundingClientRect().top) }; }));
   const shut = async p => { await p.keyboard.press('Escape'); await p.waitForTimeout(450); };
   for (const theme of ['dark', 'light']) {
-    const p = await openSheet(browser, 'henry.html', 390, theme), got = {};
+    const p = await openSheet(browser, 'quillfeather.html', 390, theme), got = {};
     for (const [sel, n] of [['#condbtn', 'Conditions'], ['#restbtn', 'Rest'], ['#menubtn', '☰']]) {
       const r = got[n] = await where(p, sel); await shut(p);
       check('390 px ' + theme + ', ' + n + ': opens directly under the header buttons, above the tiles', r.top - r.row >= 0 && r.top - r.row <= 20 && r.tiles > r.top, r); }
     check('390 px ' + theme + ': Conditions, Rest and ☰ start at the same height', new Set(Object.values(got).map(r => r.top)).size === 1, got);
     await where(p, '#condbtn'); const r = await tab(p, 0);
     check('390 px ' + theme + ': a tile drawer opened after Conditions folds open under the tiles again', r.gap > 0, r); await p.close2(); }
-  { const p = await openSheet(browser, 'henry.html', 1280, 'dark'), tops = {};
+  { const p = await openSheet(browser, 'quillfeather.html', 1280, 'dark'), tops = {};
     for (const [sel, n] of [['#condbtn', 'Conditions'], ['#restbtn', 'Rest'], ['#menubtn', '☰']]) { tops[n] = (await where(p, sel)).top; await shut(p); }
     check('laptop: the Conditions, Rest and ☰ windows start at the same height', new Set(Object.values(tops)).size === 1, tops); await p.close2(); }
-  { const p = await openSheet(browser, 'henry.html', 1280, 'dark'); const r = await tab(p, 0);
+  { const p = await openSheet(browser, 'quillfeather.html', 1280, 'dark'); const r = await tab(p, 0);
     check('laptop: the Core stats window has the gold 2 px edge, no tab join', r.w === '2px' && r.same && !r.join, r); await p.close2(); }
 });
