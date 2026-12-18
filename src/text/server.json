@@ -323,5 +323,19 @@
     "removed": "Removed, and the owner was emailed. It may still show for up to 10 minutes.",
     "removedNoMail": "Removed, but the email to the owner was not sent. It may still show for up to 10 minutes.",
     "noMail": "email not sent"
+  },
+  "chest": {
+    "gone": "That chest isn’t there any more. Reload to see what’s left.",
+    "slowDown": "Too many changes at once. Wait a minute, then try again.",
+    "notDraft": "This chest is already placed, so it can’t change.",
+    "full": "A table holds 20 chests at most. Remove one first.",
+    "isOpen": "This chest is open. Hand out the loot first.",
+    "notOpen": "Open the chest first.",
+    "handedOut": "The loot has been handed out",
+    "took": "Someone just took that",
+    "noPicks": "The party has used all its picks.",
+    "oneEach": "One item each from this chest. Put yours back to take another.",
+    "itemGone": "That item is no longer here.",
+    "coinLog": "{coins}: {chest}"
   }
 }
