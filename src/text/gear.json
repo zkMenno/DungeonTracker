@@ -392,5 +392,19 @@
     "loading": "Gathering the party’s packs…",
     "offline": "The party’s gear needs a connection. Press Party again once you’re online.",
     "nothing": "Carries nothing yet."
+  },
+  "chest": {
+    "open": "Open",
+    "closed": "The DM placed a chest. Open it together: everyone at the table sees what’s inside.",
+    "modeEach": "One item each. Tap one to take it, tap it again to put it back.",
+    "modeParty": "Party loot: take what you like. Tap an item again to put it back.",
+    "modeChoose": "The party chooses {n} in all, {left} left. Tap an item again to put it back.",
+    "take": "Take {item}",
+    "putBack": "Put {item} back",
+    "taken": "Taken",
+    "gone": "No longer here",
+    "coins": "Coins: {coins}. The DM shares them out.",
+    "offline": "Back online to open or pick.",
+    "handedOut": "The DM handed out {name}. What you took is in Gear."
   }
 }
