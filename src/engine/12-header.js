@@ -2,7 +2,7 @@
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), placeDrawer() (where Conditions folds open, H12-2), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
-   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), boardTable() / boardBtn() / paintBoardBtn() (the 🗺️ Board button, #238), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
+   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), boardTable() / boardBtn() / paintBoardBtn() (the 🗺️ Board button, #238), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays), hdrCompact() (a top panel opens with the header compact, #966).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -228,6 +228,7 @@ function openDrawer(kind){
   const a = document.activeElement, kb = !!(a && a.matches && a.matches(':focus-visible'));
   if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
+  if (!wasOpen) hdrCompact();
   const toTop = drawerKind !== kind;   // a new drawer starts at its top, not where the last was scrolled to (18 Nov; set once shown)
   placeDrawer(box, kind);
   freeHp = false; drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (toTop) box.scrollTop = 0; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
@@ -554,5 +555,10 @@ function crestStep(){
   c.style.translate = p ? 'calc(var(--cdx) * ' + p.toFixed(3) + ') calc(var(--cdy) * ' + p.toFixed(3) + ')' : '';
   c.style.scale = p ? String((1 - (1 - crestS) * p).toFixed(3)) : '';
 }
+// Phones (#966, Menno 17 Dec): a top panel (Quick roll, Conditions, Rest, ☰, the tile drawers) opened while the page is
+// at its top would sit under the try-out banner, the big avatar and the name. Scroll on to where the header is compact
+// first, so the panel gets that room. At once, no glide: it opens often (DESIGN.md §3). Called before the panel is
+// placed, so its height fits the compact header. Desktop and short screens: nothing slides (hdrUp 0), nothing moves.
+function hdrCompact(){ const up = hdrUpNow(), to = hdrFrom + up; if (up && scrollY < to) scrollTo({ top: to, behavior: 'instant' }); }
 addEventListener('scroll', () => { if (crestFrame || (SCROLL_TL && !reduceMotion())) return; crestFrame = requestAnimationFrame(crestStep); }, { passive: true });
 addEventListener('resize', () => fitScrollHdr());

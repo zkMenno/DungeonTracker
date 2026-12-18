@@ -442,7 +442,7 @@ framePage('404.html', { title: 'common.pages.notFound', back: '', src: 'src/404.
   const md = '# ' + plain('page.title') + '\n\n_' + plain('page.updatedLabel') + ': ' + updated + '_\n\n' + ORDER.flatMap(blocks).map(([k, v]) =>
     k === 'h2' ? '## ' + plain(v) : k === 'h3' ? '### ' + plain(v) : k === 'p' ? plain(v)
       : v.map((x, i) => (k === 'ol' ? (i + 1) + '. ' : '- ') + plain(x)).join('\n')).join('\n\n') + '\n\n---\n\n' + H('{{common.footer.fcp}} {{common.footer.fan}}', 'agents.md (tools/build.js)').replace(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g, '[$2]($1)').replace(/\u00a0|&nbsp;/g, ' ').replace(/&amp;/g, '&') + '\n';
-  const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+  const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="text-scale" content="scale">'
     + '<title>' + html('page.title') + '</title><meta name="description" content="' + TX('agents.page.description') + '">'
     + '<link rel="canonical" href="' + SITE_URL + '/agents"><link rel="alternate" type="text/markdown" href="/agents.md"><link rel="icon" href="/favicon.png?v=7" type="image/png">'
     + '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6"><meta name="apple-mobile-web-app-title" content="' + TX('common.app.shortName') + '"><meta name="theme-color" content="#0C141C">'   // the same install tags as every page (install-ua)
