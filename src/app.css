@@ -18,7 +18,7 @@
 
 /* ── Base: reset, type scale, utility classes ──────────────────────────────────────────────────────────── */
 *{box-sizing:border-box}
-html{font-size:18px;-webkit-tap-highlight-color:transparent}   /* no browser tap flash anywhere (DESIGN.md §6, #51) */
+html{font-size:112.5%;-webkit-tap-highlight-color:transparent}   /* the sheet's 18 px base as a share of the browser's, so the phone's text size setting still scales it (<meta name=text-scale>, #967); no browser tap flash anywhere (DESIGN.md §6, #51) */
 /* sea chart behind everything: faint latitude lines and a compass rose */
 body{overflow-wrap:break-word;   /* a word too long for its row breaks rather than widening the page (DESIGN.md §2) */
   color:var(--ink);font-family:var(--f-body);font-size:1rem;line-height:1.45;-webkit-text-size-adjust:100%;
@@ -458,7 +458,7 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .fxlist .fxdel{vertical-align:middle;margin-left:6px}
 .fxownh{margin:10px 0 4px}
 .fxadd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.fxadd select{font:inherit;font-size:16px;min-height:44px;padding:0 8px;border:1px solid var(--rope);border-radius:var(--r);background:var(--raised);color:var(--ink)}
+.fxadd select{font:inherit;font-size:.889rem;min-height:44px;padding:0 8px;border:1px solid var(--rope);border-radius:var(--r);background:var(--raised);color:var(--ink)}
 .fxadd select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .fxadd .btn{margin-left:auto;min-height:44px}
 .irow .itic + .irn{flex:1}
@@ -3083,7 +3083,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
   padding:12px 12px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);border:1px solid var(--brass);
   box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 35%,transparent),0 10px 28px rgba(0,0,0,.28);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
 .ccask.pre{opacity:0;transform:translateX(-50%) translateY(10px)}
-.ccask .cchead{display:flex;align-items:center;gap:8px;font-size:17px}
+.ccask .cchead{display:flex;align-items:center;gap:8px;font-size:.944rem}
 .ccask p{margin:4px 0 10px}
 .ccask .ccbtns{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ccask .ccr{display:flex;gap:8px;margin-left:auto}

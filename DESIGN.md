@@ -110,6 +110,10 @@ every speed, a tap still skips to the result, and reduced motion plays none of t
 - Inner scroll areas `overscroll-behavior: contain`.
 - `theme-color` matches the top of the page in light and dark (and the sheet's look), set again when the look changes.
 - 44 px tap targets at the least.
+- The phone's text size setting (#967): every page has `<meta name="text-scale" content="scale">`, so Chrome grows
+  1rem with the OS font size. Text in rem (never px or `vw` alone), no root size in px (the sheet's is 112.5 %), and
+  boxes that hold text grow with it or wrap (`minmax(0,1fr)` columns, not `1fr`). The logo stays in px.
+  `tools/test/web/e2e-textscale.js` checks 130 % and 200 % at 390 px.
 - "Fixed" means checked on a real phone, not only in Chrome's device mode.
 
 ## 7. Accessibility
@@ -149,6 +153,14 @@ The front page has to work for one visitor, on a phone, mid-scroll, who has neve
 - **Type:** on the front page the Alegreya family does the work (Alegreya SC for headings, Alegreya for text). IBM
   Plex Mono only where it reads as data (dice notation, numbers); Pirata One only for its flourish. Body text keeps
   one size for every paragraph and list; nothing under 13 px on the first screen.
+- **Front page type** (Menno, 17 Dec, #970: two body sizes, not three): a named scale in `web/home.css` `:root`, in rem
+  so the phone's text size setting scales it (#967). Every front-page text uses one of these:
+  `--read` 18 px for body text (paragraphs, lists, card lines, answers); `--small` 15 px for notes and promises (the
+  line under a gold button, the read-only note) and for the two-per-row feature cards on phones; `--h3` 22 px for card
+  and step titles; `--h2` 26 px on phones, 36 px from 521 px, for section titles. Outside the scale on purpose: the
+  hero title and the big sentence (display sizes), buttons (the button sizes), the footer, and the demo pieces that
+  copy the app's own look (the dice tray, the roll result card, the party nameplates). No `vw`-only font sizes: they
+  don't follow the text size setting.
 - **Copy:** lead with what the player gets, not the spec. No filler words (seamless, elevate, unlock), no stacked
   adjectives, no headline split over a line break, no em dashes in new copy.
 - **Pictures:** our own art or SVG; never a guessed outside image link. A picture not made yet is a dashed picture
