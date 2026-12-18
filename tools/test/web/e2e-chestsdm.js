@@ -1,0 +1,127 @@
+// DM Tools › 🎁 Items › 🧰 Chests, end to end (#297 slice 2; web/dm-chests.js, its hook in web/dm-items.js; server:
+// pb_hooks/chests.pb.js; spec: project doc claude/treasure-chests-spec.md rev 3, "Acceptance checks", e2e-chestsdm).
+// Why: the DM fills, places and hands out a chest from here, and after Hand out must see what stayed and why, or the
+// coins nobody got look lost. The co-DM does the same from their own DM screen.
+// The DM (laptop) runs a code table where Pip (a phone, Private sheet: the default) and Corwin (a phone, the co-DM,
+// Campaign only, no tracker row: "hasn't opened") sit:
+//   1. New chest: a 40-character name, Party loot; the search finds a book item (/items.json; twice: ×2) and the DM's
+//      homebrew item used at this table; 10 gp and 3 sp; Inscribe. A draft: Pip's list doesn't have it.
+//   2. Place: Pip's list has it. Open (the DM's button); Pip picks the potion: the DM's row shows 1 of 2 left without a
+//      reload (the dt/chests/<table> ping).
+//   3. Hand out: "Still in the chest" lists the other potion and the homebrew item, "10 gp, 3 sp nobody got", and the
+//      lines "Pip’s sheet is private…" and "Kestra hasn’t opened their sheet…" (Corwin’s character) (from left.why). Pip's potion is a gift.
+//   4. The co-DM: their Items tab lists the chest; they fill one (One each), place it, it's opened (by Corwin's
+//      character, as on his sheet), and they hand it out. Delete asks first in place; Cancel keeps it, Delete deletes.
+//   5. Phone widths: nothing wider than the page at 390 and 320 px; no page errors anywhere.
+//   Screenshots (chestsdm-*.png in $OUT): the list with "not given" lines at 1280, 390 and 320, light and dark; the form.
+// Run: node tools/test/web/e2e-chestsdm.js [server URL], or through bash tools/verify.sh e2e-chestsdm.
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), fs = require('fs');
+const OUT = process.env.OUT || '/tmp/verify';
+(async () => {
+  const { ok, call, B } = watch;
+  fs.mkdirSync(OUT, { recursive: true });
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  try {
+    const t = Date.now();
+    const d = await watch.make(b, 'chd' + t + '@example.test', { width: 1280, height: 900 });
+    const code = await watch.codeTable(d, 'Loot night');
+    const p = await watch.make(b, 'chp' + t + '@example.test', { width: 390, height: 844 }, true);
+    await watch.addChar(p, 'https://www.dndbeyond.com/characters/900000002');
+    const tid = await watch.joinCode(p, code);
+    const c = await watch.make(b, 'chc' + t + '@example.test', { width: 390, height: 844 }, true);
+    await watch.addChar(c, 'https://www.dndbeyond.com/characters/900000003');
+    const tid2 = await watch.joinCode(c, code);
+    const pid = await p.evaluate(() => window.SHEET.character.id), cid = await c.evaluate(() => window.SHEET.character.id);
+    ok('(set-up: Pip and Corwin sit at the DM\'s code table)', !!tid && tid === tid2, [tid, tid2]);
+    ok('(set-up: Corwin is co-DM)', (await call(d, '/api/tables/codm', { table: tid, character: cid })).s === 200);
+    // Corwin's sheet: Campaign only, and no tracker row (as if never opened since it was added)
+    const vis = await c.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+      return (await fetch('/api/collections/characters/records/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) })).status; }, cid);
+    ok('(set-up: Corwin\'s sheet is Campaign only)', vis === 200, vis);
+    await c.goto(B + '/dm.html'); await c.waitForSelector('.dmtabs', { timeout: 15000 });
+    const su = await watch.su(B), H = { Authorization: su };
+    const rows = (await (await fetch(B + '/api/collections/play/records?filter=' + encodeURIComponent('character="' + cid + '"'), { headers: H })).json()).items || [];
+    for (const r of rows) await fetch(B + '/api/collections/play/records/' + r.id, { method: 'DELETE', headers: H });
+    const pvis = await call(p, '/api/collections/characters/records/' + pid);
+    ok('(set-up: Pip\'s sheet is Private, the default)', pvis.j && pvis.j.visibility === 'private', pvis.j && pvis.j.visibility);
+    // the DM's homebrew item, used at this table (40 characters: the worst-case name)
+    const HB = 'Frostbrand Gauntlet of the Northern Wyrm';
+    ok('(set-up: a homebrew item, 40 characters)', HB.length === 40 && (await call(d, '/api/homebrew', { table: tid, name: HB, filter: 'Wondrous item', text: 'Cold.' })).s === 200);
+
+    const shots = async (pg, name) => { for (const cs of ['light', 'dark']) { await pg.emulateMedia({ colorScheme: cs }); await pg.screenshot({ path: OUT + '/chestsdm-' + name + '-' + cs + '.png', fullPage: true }); } await pg.emulateMedia({ colorScheme: 'light' }); };
+    const row = pg => pg.textContent('#dmchests .chrow');
+    const wait = (pg, s) => pg.waitForFunction(s => ((document.querySelector('#dmchests') || {}).textContent || '').includes(s), s, { timeout: 15000 }).then(() => true, () => false);
+
+    // ── 1. a new chest ──
+    await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'items'); await d.waitForSelector('#chnew:not([disabled])');
+    ok('the Items tab has the Chests card, empty', /No chests yet/.test(await d.textContent('#dmchests')), await d.textContent('#dmchests'));
+    await d.click('#chnew');
+    ok('New chest: the name starts as "Chest"', await d.inputValue('#chname') === 'Chest');
+    const NAME = 'The Sunken Reliquary of Saint Aldric Vn';
+    await d.fill('#chname', NAME + 'e'); await d.selectOption('#chmode', 'party');
+    ok('…Party loot has no picks field; Choose a number has one', !(await d.$('#chn')) && await (async () => { await d.selectOption('#chmode', 'choose'); const has = !!(await d.$('#chn')); await d.selectOption('#chmode', 'party'); return has; })());
+    await d.fill('#chfind', 'potion of heal'); await d.waitForSelector('[data-chadd]');
+    ok('the search finds the book\'s Potion of Healing', /Potion of Healing.*From the book/.test(await d.textContent('.chfound')), await d.textContent('.chfound'));
+    await d.click('[data-chadd="0"]'); await d.fill('#chfind', 'potion of healing'); await d.press('#chfind', 'Enter');
+    ok('…added twice: one line, ×2', (await d.$$('.chline')).length === 1 && await d.inputValue('#chq0') === '2');
+    await d.fill('#chfind', 'frostbrand'); await d.waitForSelector('[data-chadd]');
+    ok('the search finds the homebrew item used here', /Frostbrand.*Your homebrew/.test(await d.textContent('.chfound')), await d.textContent('.chfound'));
+    await d.click('[data-chadd="0"]');
+    await d.fill('#chcgp', '10'); await d.fill('#chcsp', '3');
+    await shots(d, 'form-1280');
+    await d.click('#chsave');
+    ok('Inscribe saves a draft', await wait(d, 'Inscribed') && /A draft/.test(await row(d)), await d.textContent('#dmchests'));
+    let list = (await call(d, '/api/chests?table=' + tid)).j.chests, ch = list[0];
+    ok('…stored: 40-character name, Party loot, the book item ×2 and the homebrew link, 10 gp 3 sp',
+      list.length === 1 && ch.name === NAME + 'e' && ch.name.length === 40 && ch.mode === 'party' && ch.items[0].k === 'srd' && ch.items[0].qty === 2 && ch.items[1].k === 'h' && ch.coins.gp === 10 && ch.coins.sp === 3, ch);
+    ok('…Pip\'s list doesn\'t have the draft', (await call(p, '/api/chests?table=' + tid)).j.chests.length === 0);
+
+    // ── 2. place, open, a pick shows live ──
+    await d.click('[data-chplace]');
+    ok('Place: the row says Placed; Pip\'s list has it', await wait(d, 'Placed') && (await call(p, '/api/chests?table=' + tid)).j.chests.length === 1);
+    await d.click('[data-chopen]');
+    ok('Open (the DM\'s button): the row lists 2 of 2 left', await wait(d, 'Potion of Healing: 2 of 2 left'), await row(d));
+    ok('(Pip picks a potion)', (await call(p, '/api/chests/' + ch.id + '/pick', { char: pid, i: 0, on: true })).s === 200);
+    ok('…the DM\'s row shows 1 of 2 left without a reload', await wait(d, 'Potion of Healing: 1 of 2 left') && /1 picked/.test(await row(d)), await row(d));
+
+    // ── 3. hand out: what stayed and why ──
+    await d.click('[data-chgive]');
+    ok('Hand out: the row says Handed out', await wait(d, 'Handed out'), await row(d));
+    const txt = await row(d);
+    ok('…"Still in the chest": the other potion and the homebrew item', /Still in the chest/.test(txt) && /Potion of Healing(?!:)/.test(txt) && !/×/.test(txt) && txt.includes(HB), txt);
+    ok('…"10 gp, 3 sp nobody got"', txt.includes('10 gp, 3 sp nobody got'), txt);
+    ok('…"Pip’s sheet is private" and "Kestra (Corwin’s character) hasn’t opened their sheet"', /Pip[^.]*’s sheet is private/.test(txt) && /Kestra[^.]* hasn’t opened their sheet/.test(txt), txt);
+    ok('…an open chest can\'t be deleted, a handed-out one can (Delete shown)', !!(await d.$('[data-chask]')));
+    await shots(d, 'list-1280');
+    for (const w of [390, 320]) {
+      await d.setViewportSize({ width: w, height: 844 });
+      const over = await d.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll('#dmchests *')].some(e => e.getBoundingClientRect().right > innerWidth + 1));
+      ok('the Chests card at ' + w + ' px: nothing wider than the page', !over);
+      await shots(d, 'list-' + w);
+    }
+    await d.setViewportSize({ width: 1280, height: 900 });
+
+    // ── 4. the co-DM does the same ──
+    await dmTab(c, 'items'); await c.waitForSelector('#chnew:not([disabled])');
+    ok('co-DM: the Chests card lists the handed-out chest with its lines', /Handed out/.test(await row(c)) && /nobody got/.test(await row(c)), await row(c));
+    await c.click('#chnew'); await c.fill('#chname', 'Goblin sack'); await c.fill('#chfind', 'rope'); await c.waitForSelector('[data-chadd]');
+    await c.click('[data-chadd="0"]'); await c.fill('#chccp', '4'); await shots(c, 'form-390'); await c.click('#chsave');
+    ok('co-DM: Inscribe saves a One each draft', await wait(c, 'Goblin sack') && (await call(c, '/api/chests?table=' + tid)).j.chests.some(x => x.name === 'Goblin sack' && x.mode === 'each'));
+    const sack = (await call(c, '/api/chests?table=' + tid)).j.chests.find(x => x.name === 'Goblin sack');
+    await c.click('[data-chest="' + sack.id + '"] [data-chplace]');
+    ok('co-DM: Place; no Open button (a player opens it on their sheet)', await wait(c, 'A player opens it') && !(await c.$('[data-chopen]')));
+    ok('…the DM\'s list shows it placed without a reload', await wait(d, 'Goblin sack'));
+    ok('(Corwin opens it, as on his sheet)', (await call(c, '/api/chests/' + sack.id + '/open', { char: cid })).s === 200);
+    await c.waitForSelector('[data-chest="' + sack.id + '"] [data-chgive]', { timeout: 15000 });
+    await c.click('[data-chest="' + sack.id + '"] [data-chgive]');
+    ok('co-DM: Hand out; "4 cp nobody got" with both lines', await wait(c, '4 cp nobody got') && /Kestra[^.]* hasn’t opened/.test(await c.textContent('[data-chest="' + sack.id + '"]')), await c.textContent('[data-chest="' + sack.id + '"]'));
+    await shots(c, 'list-390');
+    await c.click('[data-chest="' + sack.id + '"] [data-chask]');
+    ok('Delete asks first, in place', !!(await c.$('[data-chdel]')));
+    await c.click('[data-chno]'); ok('…Cancel keeps it', !(await c.$('[data-chdel]')) && !!(await c.$('[data-chest="' + sack.id + '"]')));
+    await c.click('[data-chest="' + sack.id + '"] [data-chask]'); await c.click('[data-chdel]');
+    await c.waitForSelector('[data-chest="' + sack.id + '"]', { state: 'detached' });
+    ok('…Delete deletes it', !(await call(c, '/api/chests?table=' + tid)).j.chests.some(x => x.id === sack.id));
+    ok('no page errors (the DM\'s and the co-DM\'s screens, Pip\'s sheet)', !d.errs.length && !c.errs.length && !p.errs.length, [d.errs.slice(0, 3), c.errs.slice(0, 3), p.errs.slice(0, 3)]);
+  } finally { await b.close(); }
+})().catch(e => { console.log('FAIL ' + e.message); process.exitCode = 1; });
