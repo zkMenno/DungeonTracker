@@ -207,6 +207,9 @@ withBrowser(async browser => {
   const again = posts.slice(n1);
   check('once per account per device: after a reload only the change goes, no seed', again.length === 1 && Object.keys(again[0].p).join() === 'skSort', again);
   // a device whose DM screen set `seeded` first (no seededT): the sheet's timed settings still go once (review of slice B)
+  // First the page finishes that send: its answer re-reads dt-prefs and sets seededT again, so under load it undid the
+  // edit below and the reload seeded nothing (#973). pend empties in the same save.
+  await O.waitForFunction(() => !Object.keys(JSON.parse(localStorage.getItem('dt-prefs')).pend).length);
   const TD = Date.now() + 5000;
   await O.evaluate(([t]) => { const c = JSON.parse(localStorage.getItem('dt-prefs')); delete c.seededT; localStorage.setItem('dt-prefs', JSON.stringify(c));
     const s = JSON.parse(localStorage.getItem(SKEY)); s.pref = Object.assign({}, s.pref, { growN: 3 }); s.at = Object.assign({}, s.at, { 'pref.growN': t }); localStorage.setItem(SKEY, JSON.stringify(s)); }, [TD]);
