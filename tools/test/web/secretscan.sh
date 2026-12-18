@@ -4,7 +4,7 @@
 # which the old folder-wide allowlist let through) each stop the push, and neither value is ever printed; the repo's
 # known harmless values (an invented test password, the IndexNow key) and a clean commit go through; the whole-tree mode
 # CI uses catches a planted key too; and this checkout's own tree and history pass. The keys are made up at run time,
-# so no key-shaped string sits in this file. Run: bash tools/test/web/secretscan.sh (via bash tools/test.sh).
+# so no key-shaped string sits in this file. Also the private-terms list (#984, below). Run: bash tools/test/web/secretscan.sh (via bash tools/test.sh).
 set -u
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd); fails=0
 check(){ if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1"; fails=$((fails+1)); fi; }
@@ -46,7 +46,29 @@ bash .githooks/secret-scan.sh --tree >"$W/tree" 2>&1; check "…and passes once 
 git checkout -q -b side HEAD~1 && echo "x" > src/c.js && commit side
 git push -q origin side >"$W/out" 2>&1; check "a new branch without the token is pushed (only its own commits are scanned)" $?
 
-cd "$ROOT" && bash .githooks/secret-scan.sh --tree >"$W/own" 2>&1; check "this checkout's own tree passes" $?
-bash .githooks/secret-scan.sh HEAD >"$W/own" 2>&1; r=$?; check "this checkout's own history passes" $r
+# Private terms (#984): a git-ignored list of real names stops what would publish one (an added line, a file name, a
+# commit message, an untracked file), never prints the term, and lets everything else through. Made-up terms.
+git checkout -q main 2>/dev/null || git checkout -q -b main origin/main; git reset -q --hard origin/main
+printf '# real names\n\nQuorvel Danbrig\n9876543210\n' > .private-terms; echo .private-terms > .gitignore; commit "ignore list"
+push; check "private terms: a clean push goes through" $?
+echo "// played by quorvel danbrig" > src/p.js; commit "a name in a line"
+push; r=$?; [ $r != 0 ]; check "private terms: an added line with a listed term (any case) stops the push" $?
+grep -q "line 3 of .private-terms" "$W/out"; check "…naming the term's line in the list" $?
+! grep -qiF "quorvel" "$W/out"; check "…and never the term" $?
+git reset -q --hard HEAD~1
+echo x > "src/9876543210.json"; commit "a name in a file name"; push; r=$?; [ $r != 0 ]; check "private terms: a file name with a listed term stops the push" $?
+git reset -q --hard HEAD~1
+echo y > src/q.js; git add -A; git commit -qm "fix for Quorvel Danbrig"; push; r=$?; [ $r != 0 ]; check "private terms: a commit message with a listed term stops the push" $?
+git reset -q --hard HEAD~1
+echo '++Quorvel Danbrig' > src/r.txt; commit "a ++ line"; push; r=$?; [ $r != 0 ]; check "private terms: a line starting ++ is checked too" $?
+git reset -q --hard HEAD~1
+echo 'Quorvel Danbrig' > src/new.txt; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; r=$?; [ $r != 0 ]; check "private terms: an untracked file is checked (--worktree)" $?
+rm src/new.txt; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; check "…and passes once it is gone" $?
+echo "Quorvel Danbrig" > src/s.js; commit "removed later"; git rm -q src/s.js; commit "removed"
+bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; check "private terms: removing a term passes (only what is added counts)" $?
+
+# this checkout: its own list (if any) holds real names that older history has, so these two run without it
+cd "$ROOT" && PRIVATE_TERMS=/nonexistent bash .githooks/secret-scan.sh --tree >"$W/own" 2>&1; check "this checkout's own tree passes" $?
+PRIVATE_TERMS=/nonexistent bash .githooks/secret-scan.sh HEAD >"$W/own" 2>&1; r=$?; check "this checkout's own history passes" $r
 [ $r = 0 ] || tail -20 "$W/own"
 [ $fails = 0 ]

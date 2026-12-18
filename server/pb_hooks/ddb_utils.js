@@ -57,7 +57,8 @@ module.exports.newUsername = function newUsername() {
 // Only a private module names them (its packs/ids.json, joined by tools/modules.js into module_packs.js): the public core
 // holds no real player's character (#984), so there every character is bare.
 let PACKS = {};
-try { PACKS = require(`${__hooks}/module_packs.js`); } catch (_) { /* hooks run from server/pb_hooks (no build): none */ }
+try { PACKS = require(`${__hooks}/module_packs.js`); }
+catch (e) { if (typeof __hooks !== "undefined") console.log("packs: no module_packs.js (" + e + "): every character gets bare"); }   // a build always writes it; unbuilt runs (node) stay quiet
 // The pack file name (packs/<name>.js) for a D&D Beyond character id.
 module.exports.packFor = id => PACKS[id] || "bare";
 

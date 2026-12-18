@@ -47,22 +47,24 @@ esac
 r=$?
 # Private terms (#984): real players' names, D&D Beyond ids and table names never go in this public repo. Each line of
 # the git-ignored file .private-terms (or $PRIVATE_TERMS) is one term, matched case-blind as plain text; # starts a
-# comment. A term that the lines this scan covers would add stops it. Without the file (CI, a fresh clone) nothing is
-# checked. The match is printed here only, on this machine: the hit names the file and the term's line number in the
-# terms file, never the term.
+# comment. What this scan would publish is checked: added lines, file names and commit messages (a range), staged,
+# unstaged and new untracked files (--worktree), every file and its name (--tree). Without the file (CI, a fresh
+# clone) nothing is checked. A hit names the terms file's line number, never the term, and stops the scan.
 TERMS=${PRIVATE_TERMS:-.private-terms}
 if [ -s "$TERMS" ]; then
-  pt=$(mktemp); grep -vE '^[[:space:]]*(#|$)' "$TERMS" | sed 's/[[:space:]]*$//' > "$pt"
+  # what would be published: lines a diff adds (+, also ++), its file names (diff --git, +++, rename), messages
+  pub(){ grep -vE '^(-|[[:space:]]|index |@@|(new|deleted) file mode|similarity index)'; }
   case "${1:-}" in
-    --worktree) added=$( (git diff --cached; git diff) | grep -E '^\+[^+]' ) ;;
-    --tree) added=$(git grep -nIiF -f "$pt" --untracked 2>/dev/null) ;;
-    *) added=$(git log -p --format='commit %h' "$@" | grep -E '^(commit |\+[^+])') ;;
+    --worktree) added=$( { git diff --cached; git diff; } | pub
+                git ls-files -z --others --exclude-standard | while IFS= read -r -d '' f; do echo "$f"; [ -f "$f" ] && cat -- "$f"; done ) ;;
+    --tree) added=$(git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do echo "$f"; [ -f "$f" ] && cat -- "$f"; done) ;;
+    *) added=$(git log --format='%B' "$@"; git log -p --format= "$@" | pub) ;;
   esac
   n=0
-  while IFS= read -r t; do n=$((n+1)); [ -z "$t" ] && continue
+  while IFS= read -r t || [ -n "$t" ]; do n=$((n+1)); t=$(printf '%s' "$t" | sed 's/[[:space:]]*$//')
+    case "$t" in ''|'#'*|[[:space:]]'#'*) continue ;; esac
     if printf '%s\n' "$added" | grep -qiF -- "$t"; then echo "private terms: line $n of $TERMS appears in what this scan covers"; pr=1; fi
-  done < "$pt"
-  rm -f "$pt"
+  done < "$TERMS"
   [ "${pr:-0}" = 1 ] && echo "private terms: a real name or id is about to go public. Use an invented one (tools/test/lib.js lists them). Never push with --no-verify."
 fi
 [ $r = 1 ] && echo "secret scan: a secret is about to leave this machine. Take it out of the commit (amend or a new branch), and if it was ever pushed anywhere, rotate it. Never push with --no-verify to get past this."
