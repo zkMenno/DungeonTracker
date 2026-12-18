@@ -665,7 +665,8 @@
     // #868 (D3): a fight starts in one place, at the top: New fight, then the enemies' Roll initiative (dm-foes.js)
     const ini = foes.initBtn();
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
-      + '<div class="row saverow dmturntop"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>' + ini + '</div>'
+      // a tab that doesn't hold this table's fight (#504: open in another tab) starts none: the holding tab does
+      + (foes.away() ? '' : '<div class="row saverow dmturntop"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>' + ini + '</div>')
       + (ini ? '<p class="small muted">{{home.dm.foes.initHelp}}</p>' : '')
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
           + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + (x.down ? ' <span class="small muted">{{home.dm.foes.down}}</span>' : '') + '</span>' + (x.pc && !x.hid ? initCell(x) : '<b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b>') + '</li>').join('') + '</ol>'
