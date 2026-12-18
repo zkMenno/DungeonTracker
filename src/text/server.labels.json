@@ -369,6 +369,7 @@
     "youNoLonger": "Text: Give on a take request for an item that a sync removed or that has too few left",
     "noLonger": "Text: accepting a gift the giver used up or removed on D&D Beyond meanwhile; {name} is the giver",
     "addedFull": "Text: accepting a gift with 50 added items already",
+    "tooBig": "Text: giving, asking for or accepting an item with too many details for the receiver’s sheet (#942)",
     "slowDown": "Text: more than 120 gift writes a minute from one account"
   },
   "report": {
