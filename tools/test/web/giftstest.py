@@ -17,6 +17,9 @@
 #     200 Accept leaves an accepted row
 #   K the one count (#872): a removal counts once (the potion case: Accept hands over 3, not 6); a refused Accept (50
 #     added items) saves nothing; a decline keeps the other gifts' counts; two Accepts of one item at once
+#   S size (#942): a gift whose sheet entry is too big for the receiver's sheet (1500 characters): give and ask 400 with
+#     server.gift.tooBig and no row; such a row stored before the fix: Accept 400, stays pending, nothing else changes;
+#     an &-padded item just under the item column's 4096 bytes and 1400 characters gives and stores
 #   5 reads: members, a private sheet's rows (D17a), outsiders, another campaign, signed out, the DM, the board links
 #     403, the records API nothing
 #   6 Pip leaves the campaign on D&D Beyond (the access re-check): his pending gift's accept 404 and gone, a GET deletes
@@ -275,6 +278,36 @@ try:
         wipe()
     check('K two Accepts of two gifts of one item at once (6 potions, 3 and 3, then 2 drunk): never more than 4 handed over or still given', not bad, bad)
     POT(1)
+
+    # ── S How big a gift may be (#942) ──
+    rows_n = lambda: len(req('GET', '/api/collections/item_gifts/records?perPage=500', tok=SU)[1].get('items', []))
+    pad = lambda c, k: [c * 100] * (k // 100) + ([c * (k % 100)] if k % 100 else [])
+    BIG = {'id': 510, 'name': 'Padded Sword', 'qty': 1, 'filter': 'Weapon', 'props': pad('p', 1500)}   # ~1,600 characters: under 4096, over the sheet's 1500
+    # the stored copy as giftItem makes it, in PocketBase's bytes (UTF-8, & as a 6-byte \u0026): just under 4096
+    amp = lambda k: {'name': 'Amp Charm', 'props': pad('&', k), 'qty': 1, 'equipped': False, 'isContainer': False}
+    abytes = lambda it: len(json.dumps(it, separators=(',', ':'), ensure_ascii=False).encode()) + 5 * json.dumps(it).count('&')
+    k = max(k for k in range(1, 700) if abytes(amp(k)) <= 4096)
+    AMP = {'id': 511, 'name': 'Amp Charm', 'qty': 1, 'props': pad('&', k)}
+    setdata(tc, corwin, sheet(900000801, ARROWS, dict(POTION, qty=5), *PACK, BIG, AMP))
+    n0 = rows_n(); rg, ra = give(tc, corwin, pip, 510, 1), take(tp, pip, corwin, 510, 1)
+    check('S a gift too big for the receiver\'s sheet: give and ask 400 with the tooBig text, and no row stored',
+          rg[0] == ra[0] == 400 and all('too many details' in json.dumps(r[1], ensure_ascii=False) for r in (rg, ra)) and rows_n() == n0, [rg, ra, n0, rows_n()])
+    r = give(tc, corwin, pip, 511, 1); x = row(gid(r))[1].get('item') or {}
+    check('S an &-padded item just under 4096 bytes and 1400 characters: gives (200) and stores whole', r[0] == 200 and x.get('props') == AMP['props'] and 4090 < abytes(x) <= 4096, [r[0], abytes(x), k])
+    cancel(tc, gid(r))
+    # a row stored before the fix: 3 potions to Pip carrying the big sword (given at 4), beside a gift of 2 to Bree; 2 drunk:
+    # without the check its Accept would hand over 2 and move Bree's fromBase (#872's rebase)
+    KS = gid(give(tc, corwin, bree, 502, 2))
+    so, old = req('POST', '/api/collections/item_gifts/records', {'campaign': str(HOLLOW), 'from': corwin['id'], 'to': pip['id'], 'fromName': 'Corwin', 'state': 'pending', 'src': '502', 'qty': 3, 'fromBase': 4,
+        'item': dict({k: v for k, v in BIG.items() if k != 'id'}, qty=3, equipped=False, isContainer=False), 'by': ic}, SU)
+    POT(3); sheet0 = req('GET', '/api/collections/characters/records/' + corwin['id'], tok=SU)[1].get('data')
+    snap = lambda: [(row(g)[1].get('qty'), row(g)[1].get('fromBase'), row(g)[1].get('state')) for g in (old.get('id', 'none'), KS)]
+    before = snap(); r = act(tp, old.get('id', 'none'), 'accept')
+    check('S …Pip\'s Accept of it: 400 with the same text; it stays pending, Bree\'s gift and Corwin\'s sheet unchanged',
+          so == 200 and before == [(3, 4, 'pending'), (2, 5, 'pending')] and r[0] == 400 and 'too many details' in json.dumps(r[1], ensure_ascii=False)
+          and snap() == before and req('GET', '/api/collections/characters/records/' + corwin['id'], tok=SU)[1].get('data') == sheet0, [so, before, r, snap()])
+    check('S …Corwin can still withdraw it', cancel(tc, old.get('id', 'none'))[0] == 200)
+    wipe(); POT(1)
 
     # ── 5 Reads ──
     GA = gid(give(tc, corwin, pip, 501, 2)); GB = gid(give(tbo, bob, corwin, 701, 1)); GC = gid(give(tb, bree, pip, 601, 1))
