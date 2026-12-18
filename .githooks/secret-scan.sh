@@ -47,7 +47,7 @@ esac
 r=$?
 # Private terms (#984): real players' names, D&D Beyond ids and table names never go in this public repo. Each line of
 # the git-ignored file .private-terms (or $PRIVATE_TERMS) is one term, matched case-blind as plain text; # starts a
-# comment. What this scan would publish is checked: added lines, file names and commit messages (a range), staged,
+# comment. Case-blind for plain letters only: list an accented name in each case it may appear (Jö…, jö…). What this scan would publish is checked: added lines, file names and commit messages (a range), staged,
 # unstaged and new untracked files (--worktree), every file and its name (--tree). Without the file (CI, a fresh
 # clone) nothing is checked. A binary file's content is read by --tree only (CI's scan). A hit names the terms file's line number, never the term, and stops the scan.
 TERMS=${PRIVATE_TERMS:-.private-terms}
