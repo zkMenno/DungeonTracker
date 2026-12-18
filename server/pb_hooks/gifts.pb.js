@@ -97,7 +97,7 @@ routerAdd("POST", "/api/gifts", (e) => {
   if (no === "more") throw new BadRequestError("{{plain:server.gift.notThatMany}}");
   if (no === "capGive") throw new BadRequestError("{{plain:server.gift.capGive}}");
   if (no === "capTake") throw new BadRequestError("{{plain:server.gift.capTake}}");
-  if (no === "big") throw new BadRequestError("gifts: that item is too big to give");
+  if (no === "big") throw new BadRequestError("{{plain:server.gift.tooBig}}");
   return e.json(200, { gift: { id: out.id, state: "pending", qty: out.getInt("qty"), src: out.getString("src"), to: out.getString("to") } });
 }, $apis.requireAuth("users"));
 
@@ -128,14 +128,15 @@ routerAdd("POST", "/api/gifts/take", (e) => {
   if (no === "camp") throw new BadRequestError("{{plain:server.gift.noCampaign}}");
   if (no === "full") throw new BadRequestError("{{plain:server.gift.fullContainer}}");
   if (no === "capAsk") throw new BadRequestError("{{plain:server.gift.capAsk}}");
-  if (no === "big") throw new BadRequestError("gifts: that item is too big to give");
+  if (no === "big") throw new BadRequestError("{{plain:server.gift.tooBig}}");
   return e.json(200, { gift: { id: out.id, state: "pending", ask: true, qty: out.getInt("qty"), src: out.getString("src"), from: out.getString("from") } });
 }, $apis.requireAuth("users"));
 
 // accept: a gift by its receiver, a take request (Give) by the item's owner. Both sides are checked again; a pending
 // row whose sides left the campaign goes (404). A gift the giver used up meanwhile goes (400), one partly used up is
 // accepted with what is left (its qty stored lower); a Give of an item that a sync removed goes (400), of fewer than
-// asked hands over what is left. Accepting counts toward the receiver's 50 added items.
+// asked hands over what is left. Accepting counts toward the receiver's 50 added items. An item too big for the
+// receiver's sheet (a row from before #942): 400, the row stays pending.
 routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
   const G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id, id = e.request.pathValue("id");
   if (!require(`${__hooks}/table_utils.js`).allowSave("gifts", me)) throw new TooManyRequestsError("{{plain:server.gift.slowDown}}");
@@ -146,6 +147,10 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
     const who = ask ? from : to;
     if (r.getString("state") !== "pending" || !who || who.getString("owner") !== me) { no = "404"; return; }
     if (!G.sameCampaign(from, to, r.getString("campaign"))) { G.dropRow(tx, r); no = "404"; return; }
+    // a row stored before #942 whose item the receiver's sheet would drop: refused before anything else is written
+    // (after the campaign check, whose drop is meant) and kept pending (the giver can withdraw it)
+    let item = null; try { item = JSON.parse(r.getString("item") || "null"); } catch (_) {}
+    if (G.size(item) > G.MAX.item) { no = "big"; return; }
     const sh = G.sheetOf(tx, r.getString("from")), it = G.itemOn(sh.data, sh.state, r.getString("src"));
     const rows = tx.findRecordsByFilter("item_gifts", "from = {:f} && src = {:s}", "", 0, 0, { f: r.getString("from"), s: r.getString("src") }).map(G.plainRow);
     const left = ask && it ? G.giftsLeft(rows, it.qty).left - it.lost : 0;
@@ -179,6 +184,7 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
   if (no === "youNoLonger") throw new BadRequestError("{{plain:server.gift.youNoLonger}}");
   if (no === "noLonger") throw new BadRequestError("{{plain:server.gift.noLonger name=" + name + "}}");
   if (no === "added") throw new BadRequestError("{{plain:server.gift.addedFull}}");
+  if (no === "big") throw new BadRequestError("{{plain:server.gift.tooBig}}");
   return e.json(200, { gift: { id: out.id, state: "accepted", ask: out.getBool("ask"), qty: out.getInt("qty"), src: out.getString("src"), from: out.getString("from"), to: out.getString("to") } });
 }, $apis.requireAuth("users"));
 

@@ -5,8 +5,13 @@
 // What it does: reads a request body into clean values (a 400 when one is wrong), finds an item on a character's
 // stored sheet (characters.data, the engine's compact copy) or play record (play.state: S.addm, S.gear), copies the
 // item's sheet fields as Add item stores them (D6: no description), and counts what is left of each gift (giftsLeft).
+// How big a gift may be (#942): small enough that the entry the receiver's sheet makes of it fits the engine's addBody
+// (1500 characters; size), and that the item fits its stored column (4096 bytes; stored).
 
-const MAX = { give: 20, take: 20, ask: 5, added: 50, item: 4096 };   // D15: open gifts a sender and a receiver, open asks an asker; the receiver's added items (engine ADD_MAX.ui); the stored item's bytes
+// D15: open gifts a sender and a receiver, open asks an asker; the receiver's added items (engine ADD_MAX.ui); the
+// largest sheet entry a gift makes (size: addBody's 1500 less room for t, spent, entered and a qty up to 999); the item
+// column's maxSize in bytes (pb_migrations/1765320000_item_gifts.js)
+const MAX = { give: 20, take: 20, ask: 5, added: 50, item: 1400, column: 4096 };
 const ID = /^[a-z0-9]{15}$/;
 // an item's id on a sheet: a D&D Beyond inventory id, a custom item (custom-<id>, engine §1) or one added in the app
 // (add-<id>, engine §2 ADD_ID; a gift received is add-g<gift id>)
@@ -72,7 +77,7 @@ function itemOn(data, state, src) {
 }
 
 // What a gift carries (D6): the item's sheet fields, cleaned, with the count given; unequipped, unattuned (D10), no
-// description (D7: "Read it on D&D Beyond"). null when it is too big to store.
+// description (D7: "Read it on D&D Beyond"). null when it is too big for the receiver's sheet or the item column.
 function giftItem(inv, qty) {
   const o = {};
   KEYS.forEach(k => { if (inv[k] !== undefined) o[k] = inv[k]; });
@@ -80,7 +85,18 @@ function giftItem(inv, qty) {
   out.qty = qty; out.equipped = false; out.isContainer = false;
   if (typeof out.name !== "string" || !out.name.trim()) return null;
   out.name = out.name.slice(0, 80);
-  return JSON.stringify(out).length <= MAX.item ? out : null;
+  return size(out) <= MAX.item && stored(out) <= MAX.column ? out : null;
+}
+// The entry giftsSettle (engine §11) makes of a gift item, at its largest (qty 99, an 80-character giver all '"', JSON's
+// worst escape, its flags and times, props [] as addBody sets it), in the UTF-16 units addBody counts. A giver name with
+// control characters (6 units each) is not covered: that would cut every gift's room by about 390.
+const size = it => JSON.stringify({ inv: Object.assign({}, it, { id: "add-g" + "x".repeat(15), qty: 99, from: '"'.repeat(80), equipped: false, attuned: false,
+  added: true, props: Array.isArray(it && it.props) ? it.props : [] }), had: 9999, at: 9999999999999 }).length;
+// an item's bytes as PocketBase stores the json column: UTF-8, with & < > U+2028 U+2029 as 6-byte \u escapes
+function stored(it) {
+  let n = 0;
+  for (const ch of JSON.stringify(it)) { const c = ch.codePointAt(0); n += /[&<>\u2028\u2029]/.test(ch) ? 6 : c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; }
+  return n;
 }
 
 // What is left of each gift of one item, and of the item to give (the one count, spec "One count").
@@ -233,4 +249,4 @@ function dropAllUsedUp(app, recs, left) {
   return gone;
 }
 
-module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, giftsLeft, handOver, shrinkTo, settle, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropRow, dropUsedUp, dropAllUsedUp };
+module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, size, giftsLeft, handOver, shrinkTo, settle, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropRow, dropUsedUp, dropAllUsedUp };

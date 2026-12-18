@@ -7,6 +7,9 @@
 //     test over 12,000 random histories of the routes' steps (never more given than the giver has, and four more)
 //   • the server's copy and the copy built the way tools/build.js puts a shared helper in the engine agree
 //   • the request checks, finding an item (D&D Beyond, custom, added, a full container, a drop) and the copied item (D6)
+//   • #942: a gift whose sheet entry (as giftsSettle makes it, at its largest) is exactly 1400 passes, one more is
+//     refused, and that entry passes the engine's own addBody (1500), read from src/engine/02-boot.js; an item past the
+//     item column's 4096 bytes (as PocketBase stores it) is refused, one at it passes; an é-heavy one counts characters
 // Run: node tools/test/gifts-left.js (bash tools/test.sh lint). Prints PASS/FAIL per check, exits 1 on a failure.
 const fs = require('fs'), path = require('path');
 const G = require('../../server/pb_hooks/gifts_utils.js');
@@ -164,5 +167,33 @@ const gi = G.giftItem({ id: 11, name: 'Flame <b>Tongue', qty: 1, equipped: true,
 check('the copy: Add item\'s fields, unequipped, unattuned, no description or inventory id, markup made harmless, text ≤ 260',
   gi && gi.qty === 1 && gi.equipped === false && !('attuned' in gi) && gi.attune === true && !('desc' in gi) && !('id' in gi) && gi.name === 'Flame ‹b>Tongue' && gi.text.length === 260 && gi.damage === '1d8', gi);
 check('…an item without a name isn\'t copied', G.giftItem({ name: '  ' }, 1) === null);
+
+// ── how big a gift may be (#942): the entry the receiver's sheet makes of it must fit the engine's addBody ──
+const boot = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'engine', '02-boot.js'), 'utf8');
+const { addBody } = new Function(boot.slice(boot.indexOf('const ADD_MAX'), boot.indexOf('// a value\'s own change time')) + '; return { addBody };')();
+// the entry giftsSettle (engine §11) makes of a gift, at its largest: qty 99, an 80-character giver all '"' (JSON's
+// worst escape), its flags and times, props [] as addBody sets it
+const settled = g => ({ inv: Object.assign({}, g, { id: 'add-g' + 'a'.repeat(15), qty: 99, from: '"'.repeat(80), equipped: false, attuned: false, added: true,
+  props: Array.isArray(g.props) ? g.props : [] }), had: 9999, at: 9999999999999 });
+const units = g => JSON.stringify(settled(g)).length;
+// bytes as PocketBase stores the item column: UTF-8, with & < > U+2028 U+2029 written as 6-byte \u escapes
+const stored = g => Buffer.byteLength(JSON.stringify(g)) + 5 * (JSON.stringify(g).match(/[&<>\u2028\u2029]/g) || []).length;
+// a sword padded in its properties (strings of 100) with k characters c
+const sword = (k, c) => { const p = []; for (let r = k; r > 0; r -= 100) p.push((c || 'p').repeat(Math.min(100, r))); return { id: 31, name: 'Padded Sword', filter: 'Weapon', damage: '1d6', props: ['Light'].concat(p) }; };
+const at = (k, c) => G.giftItem(sword(k, c), 1);
+let k = 0; while (k < 3000 && at(k) && units(at(k)) < 1400) k++;
+const g1400 = at(k), g1401 = at(k + 1);
+check('#942 an item whose sheet entry is exactly 1400 passes giftItem', !!g1400 && units(g1400) === 1400 && k % 100 !== 0, [k, g1400 && units(g1400)]);
+check('#942 …one character more: null (staging stored it, and the sheet dropped it after Accept)', g1401 === null, g1401 && units(g1401));
+check('#942 …the server measures it the same way (size)', typeof G.size === 'function' && !!g1400 && G.size(g1400) === 1400);
+if (g1400) {
+  const v = Object.assign(settled(g1400), { at: Date.now(), t: Date.now(), spent: 999, entered: true });
+  check('#942 …that entry, with t, spent 999 and entered, passes the engine\'s own addBody (1500)', !!addBody(v, v.inv.id), JSON.stringify(v).length);
+}
+let n = 0; while (n < 3000 && at(n, '&') && stored(at(n, '&')) <= 4096) n++;
+check('#942 an &-padded item at the item column\'s 4096 bytes passes; one & more: null (6 bytes each, under 1400 characters)',
+  n > 0 && !!at(n - 1, '&') && stored(at(n - 1, '&')) > 4090 && at(n, '&') === null && units(sword(n, '&')) < 1400, [n, at(n - 1, '&') && stored(at(n - 1, '&'))]);
+const e1 = at(900, 'é');
+check('#942 an é-heavy item under 1400 characters passes (counted as the sheet counts, not in bytes)', !!e1 && units(e1) < 1400 && Buffer.byteLength(JSON.stringify(e1)) > 1400, e1 && units(e1));
 
 process.exit(failed ? 1 : 0);

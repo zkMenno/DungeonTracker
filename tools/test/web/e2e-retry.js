@@ -167,6 +167,10 @@ const B = watch.B;
   await p.route(/\/api\/collections\/characters\/records\/[a-z0-9]+$/, r => {
     if (r.request().method() === 'PATCH') { visTries++; return r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ status: 429, message: 'Too many saves.', data: {} }) }); }
     return r.continue(); });
+  // the pin's save ends in loadLists(), which fetches and draws the list again: wait for that redraw (star on, no
+  // request open), or under load it lands mid-tap and replaces the menu (#961: "element detached", then not visible)
+  ok('…and the list is drawn again with the star on', await pass(async () => (await p.getAttribute('[data-pin]', 'aria-pressed')) === 'true', 5000));
+  await settled();
   await p.evaluate(() => { document.querySelector('details.vismenu').open = true; });
   await p.click('details.vismenu [data-v="public"]');
   ok('#781: sharing answered 429 says it stays as it was', await pass(async () => /stays as it was/.test(await p.textContent('body')), 3000), await p.textContent('#msg').catch(() => ''));
