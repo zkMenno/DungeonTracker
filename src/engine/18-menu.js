@@ -8,8 +8,8 @@
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17); closeRollBox, rollBoxOpen (§18d);
 //   closeRest, restMode (§18e); foldOpen, foldShut (§4);
 //   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
-//   window.SHEET. Defines helpQ (the "?" links to Help, used by §12, §12b, §18e, §10, §23) and helpWarm.
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'tips' | 'rolling' | 'speed' | 'sounds' | 'units' | 'portrait'), diceEdit, diceDel.
+//   window.SHEET; IPIC, itemPicKey (§11, the items' own pictures). Defines reportPics (§20's Report) and helpQ (the "?" links to Help, used by §12, §12b, §18e, §10, §23) and helpWarm.
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'tips' | 'rolling' | 'speed' | 'sounds' | 'units' | 'portrait' | 'report'), diceEdit, diceDel.
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
 let menuOpen = false;
 let menuView = 'main';
@@ -101,13 +101,36 @@ function paintMenu(){
     + (!diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
     + (!diceEdit ? '<a class="menulink" href="/help" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
     + (!diceEdit ? tipsRow(menuView === 'tips', chev) : '')   // play a part of the first-time tips again (§99)
+    + (!diceEdit ? reportRow(menuView === 'report', chev) : '')   // 🚩 someone else's uploaded picture (#934), above 🐞
     + (window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     // the small print, as in the site footer (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
-    + (!diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}} {{common.footer.fan}}</p>' : '');
+    + (!diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}}</p><p class="small muted mfine mfan">{{common.footer.fan}}</p>' : '');
   // (no Aye at the bottom since 4 Nov, Menno: every row saves the moment it changes; ×, ☰ again or Escape close it)
   // where the "more above" strip sits: just under the sticky header
   const hd = box.querySelector('.cardhead');
   if (hd) box.style.setProperty('--mhead', Math.max(0, hd.offsetHeight - 12) + 'px');
+}
+// ☰ → Help → Report a picture (#934, Menno 17 Dec: "reuse 🐞 Feedback"): on a sheet someone else owns (VIEW), the
+// pictures uploaded to it that this player sees: its own portrait and its items' own pictures (§11, once the Gear tab
+// has loaded them). Not a homebrew item's picture when this account is the table's DM or co-DM (IPIC.dm: theirs to
+// change), never for a signed-out visitor (they see no uploads, #548). One picture: the row opens the report at once;
+// more: it folds open with one button each. The server works out the file and its owner from the ref (feedback hook).
+function reportPics(){
+  const S = window.SHEET, id = S && S.character && S.character.id;
+  if (!VIEW || !window.openFeedback || !id || S.visitor) return [];
+  const out = S.portrait ? [{ ref: 'portrait:' + id, label: '{{plain:menu.report.portrait name=' + DATA.name + '}}' }] : [];
+  if (IPIC) for (const i of DATA.inventory) { const k = itemPicKey(i);
+    const pic = k && IPIC.by.get(k), ref = pic && 'itempic:' + (pic.table || id) + '/' + k;   // a homebrew item's picture is its table's
+    if (pic && (i.custom || !IPIC.dm) && !out.some(x => x.ref === ref)) out.push({ ref, label: i.name }); }
+  return out;
+}
+function reportRow(open, chev){
+  const l = reportPics(); if (!l.length) return '';
+  const one = l.length === 1, at = x => ' data-ref="'+esc(x.ref)+'" data-label="'+esc(x.label)+'"';
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="'+(one ? 'report"'+at(l[0]) : 'menuview" data-v="report" aria-expanded="'+!!open+'"')+'><span class="mico" aria-hidden="true">🚩</span>'
+    + '<span class="dst"><b>{{menu.report.title}}</b><span>'+(one ? esc(l[0].label) : '{{menu.report.sub}}')+'</span></span>'+(one || !chev ? '' : chev(!!open))+'</button>'
+    + (open && !one ? '<div class="msub"><div class="skinmode" role="group" aria-label="{{attr:menu.report.title}}">'
+      + l.map(x => '<button type="button" data-act="report"'+at(x)+'>'+esc(x.label)+'</button>').join('')+'</div></div>' : '');
 }
 // Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,
 // saved for this character on this device (Skin.set).
@@ -115,10 +138,12 @@ function skinRow(open, chev){
   const K = window.Skin; if (!K) return '';
   const cur = K.skin(), mode = K.mode(), it = K.list.find(x => x[0] === cur) || K.list[0], ML = {auto:'{{menu.theme.auto}}', light:'{{menu.theme.light}}', dark:'{{menu.theme.dark}}'};
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="skin" aria-expanded="'+open+'"><span class="mico" aria-hidden="true">🎨</span><span class="dst"><b>{{menu.theme.theme}}</b><span>'+esc(it[1])+', '+ML[mode].toLowerCase()+'</span></span>'+chev(open)+'</button>'
-    + (open ? '<div class="msub skinpick"><div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-act="skinpick" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
-          + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
+    + (open ? '<div class="msub skinpick">'
+        // light / dark first, above the looks, so it isn't lost below eight of them (Menno, 2 Dec)
         + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-act="skinmode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
-        + '<p class="small muted" style="margin:6px 2px 0">{{menu.theme.savedForOnThis name='+esc(DATA.name || '{{menu.theme.thisCharacter}}')+'}}</p></div>' : '');
+        + '<div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-act="skinpick" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
+          + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
+        + '<p class="small muted" style="margin:6px 2px 0">'+(ACCT ? '{{menu.theme.savedOnAccount}}' : '{{menu.theme.savedForOnThis name='+esc(DATA.name || '{{menu.theme.thisCharacter}}')+'}}')+'</p></div>' : '');
 }
 // ☰ → Help → Tips: folds open to the three parts of the first-time tips (§99, #82); a part closes the menu and plays
 // from its first step, seen or not. Only where tips show at all (not on a shared or copied sheet).
@@ -202,9 +227,9 @@ function lookAskMaybe(){
   const paint = () => {
     const cur = K.skin(), mode = K.mode(), ML = {auto:'{{menu.theme.auto}}', light:'{{menu.theme.light}}', dark:'{{menu.theme.dark}}'};
     wrap.innerHTML = '<div class="mbox lookbox"><div class="cardhead"><h3>{{menu.theme.pickATheme2}}</h3><button class="x2" data-i="close" aria-label="{{attr:menu.theme.notNow}}">×</button></div>'
-      + '<p class="small muted">{{menu.theme.howSheetLooksOn name='+esc(DATA.name && window.possessive ? window.possessive(DATA.name) : '{{menu.theme.thisCharacterS}}')+'}}</p>'
+      + '<p class="small muted">'+(ACCT ? '{{menu.theme.howSheetsLookAccount}}' : '{{menu.theme.howSheetLooksOn name='+esc(DATA.name && window.possessive ? window.possessive(DATA.name) : '{{menu.theme.thisCharacterS}}')+'}}')+'</p>'
       + '<div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-i="look" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
-        + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
+        + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+(k===cur?'<span class="skincur">{{menu.theme.current}}</span>':'')+'</span></button>').join('')+'</div>'
       + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-i="mode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
       + '<div class="mbtns"><button class="btn" data-i="close">{{menu.theme.notNow2}}</button></div></div>';
   };
@@ -218,7 +243,8 @@ function lookAskMaybe(){
     if (b.dataset.i === 'look') { const was = K.skin(); K.set(b.dataset.k, K.mode()); if (b.dataset.k !== was) location.reload(); else close(); }
   });
   paint(); document.body.appendChild(wrap);
-  try { wrap.querySelector('.skinopt.on, .skinopt').focus({preventScroll:true}); } catch(_){}
+  // focus on the current theme (H13-22: '.skinopt.on, .skinopt' took the first tile in the grid: a second highlight)
+  try { (wrap.querySelector('.skinopt.on') || wrap.querySelector('.skinopt')).focus({preventScroll:true}); } catch(_){}
 }
 setTimeout(lookAskMaybe, 1200);
 // light / dark / auto: no reload needed (CSS only)
@@ -259,7 +285,7 @@ function toggleMenu(){
   // close would have (paintMenu resets the view only once the fold or fade has ended), and stop the laptop's fade, whose
   // end hides the box. (An open from shut keeps a view set just before it: the theme reload's restore, above.)
   if (menuOpen && mb && !mb.hidden) { menuView = 'main'; diceEdit = false; diceDel = null; if (mb.getAnimations) mb.getAnimations().forEach(x => x.cancel()); }
-  if (menuOpen) { if (restMode) closeRest(); if (rollBoxOpen) closeRollBox(); if (drawerKind && !$('#hpedit').hidden) closeDrawer(); }
+  if (menuOpen) { if (restMode) closeRest(); if (rollBoxOpen) closeRollBox(); if (drawerKind && !$('#hpedit').hidden) closeDrawer(); if (!deskFine()) hdrCompact(); }   // (phones: the compact header first, #966)
   const wasShown = !!(mb && !mb.hidden);
   paintMenu(); if (menuOpen && !wasShown) markKey(mb);
   if (menuOpen && mb) { foldOpen(mb, !wasShown); if (!wasShown) focusIn(mb, keyNow); }

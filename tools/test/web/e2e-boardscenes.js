@@ -10,9 +10,9 @@
 // Screenshots: boardscenes-*.png in $OUT (the DM's board with each panel at 1280 and 390, Pip's phone at 390).
 // Run: node tools/test/web/e2e-boardscenes.js [server URL], or through bash tools/verify.sh e2e-boardscenes.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const make = async (email, view, touch, dark) => {
@@ -32,9 +32,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('Pip\'s player is at the DM\'s table', !!tid, tid);
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  const { call } = watch;
 
   // ── The boards: the DM's (a map uploaded), Pip's on the phone ──
   const db = await d.context().newPage(); db.setDefaultTimeout(30000); db.errs = []; watch(db, db.errs);
@@ -66,11 +64,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pb.waitForSelector('#bstickers .bstk', { timeout: 3000 }).catch(() => {});
   ok('the DM lays a chest: Pip\'s board draws it within a second or so', !!(await pb.$('#bstickers .bstk')) && Date.now() - t0 < 2500, Date.now() - t0);
   ok('…the chest is picked: Smaller, Bigger, Turn and Remove', await db.isVisible('#bskpanel [data-sk="bigger"]') && await db.isVisible('#bskpanel [data-sk="remove"]'));
-  await db.click('#bskpanel [data-sk="bigger"]'); await db.click('#bskpanel [data-sk="turn"]');
   const stk = p => p.evaluate(() => { const el = document.querySelector('#bstickers .bstk'); return el ? { w: Math.round(parseFloat(el.style.width)), tf: el.style.transform } : null; });
-  await pb.waitForFunction(() => /rotate\(90deg\)/.test((document.querySelector('#bstickers .bstk') || {}).style.transform || ''), null, { timeout: 3000 }).catch(() => {});
+  const s0 = await stk(db);
+  // two quick taps (#633): Turn must start from the bigger sticker, so both changes stay, whichever answer comes first
+  // (both in one go, as a quick double tap or a loaded machine has them: the second before the first one's answer)
+  await db.evaluate(() => { document.querySelector('#bskpanel [data-sk="bigger"]').click(); document.querySelector('#bskpanel [data-sk="turn"]').click(); });
+  const both = (w0) => { const el = document.querySelector('#bstickers .bstk'); return !!el && /rotate\(90deg\)/.test(el.style.transform) && Math.round(parseFloat(el.style.width)) > w0; };
+  await watch.until(db, both, s0.w, 15000); await watch.until(pb, both, s0.w, 15000);
   const s1 = await stk(db), p1 = await stk(pb);
-  ok('…made bigger and turned a quarter: the same on Pip\'s board', s1 && p1 && s1.w === p1.w && /rotate\(90deg\)/.test(p1.tf) && s1.w > 0, [s1, p1]);
+  ok('…made bigger and turned a quarter: the same on Pip\'s board', s1 && p1 && s1.w === p1.w && /rotate\(90deg\)/.test(p1.tf) && /rotate\(90deg\)/.test(s1.tf) && s1.w > s0.w, [s0, s1, p1]);
   // drag it two squares to the right
   const box = await db.$eval('#bstickers .bstk', el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
   const step = await db.evaluate(() => BOARD.geom.sq * BOARD.view.get().z);
@@ -80,6 +82,28 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await pb.waitForFunction(tf => (document.querySelector('#bstickers .bstk') || {}).style.transform !== tf, p1.tf, { timeout: 3000 }).catch(() => {});
   const after = (await call(db, '/api/collections/boards/records?filter=' + encodeURIComponent('table="' + tid + '"'))).j.items[0].stickers[0];
   ok('the DM drags the chest two squares right: stored there, Pip\'s board follows', Math.abs(after.x - before.x - 2) < 0.15 && after.y === before.y && (await stk(pb)).tf !== p1.tf, [before, after]);
+  // #936: a sticker request that never answers doesn't hold later taps (cancelled after 8 s), and a drag waits its
+  // turn behind a queued tap, so the drag's spot is what stays
+  const stored = async () => (await call(db, '/api/collections/boards/records?filter=' + encodeURIComponent('table="' + tid + '"'))).j.items[0].stickers[0];
+  let held = 0;
+  await db.route('**/api/board/sticker', r => { if (held++ === 0) return; r.continue(); });   // the first one hangs
+  await db.evaluate(() => { document.querySelector('#bskpanel [data-sk="bigger"]').click(); document.querySelector('#bskpanel [data-sk="turn"]').click(); });
+  await db.waitForFunction(() => /rotate\(180deg\)/.test((document.querySelector('#bstickers .bstk') || {}).style.transform), null, { timeout: 15000 }).catch(() => {});
+  const hung = await stored();
+  ok('#936: the first request hangs, the Turn after it still lands', hung.r === 2 && hung.w === after.w, [after, hung]);
+  await db.unroute('**/api/board/sticker');
+  // the tap (built from the old spot) answers after 3 s; before #936 the drag went out at once and the tap's late save
+  // put the sticker back where it was
+  let slow = 0;
+  await db.route('**/api/board/sticker', async r => { if (slow++ === 0) await new Promise(k => setTimeout(k, 3000)); r.continue(); });
+  const box2 = await db.$eval('#bstickers .bstk', el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await db.evaluate(() => document.querySelector('#bskpanel [data-sk="smaller"]').click());
+  await db.mouse.move(box2.x, box2.y); await db.mouse.down(); await db.mouse.move(box2.x, box2.y + step * 2, { steps: 10 }); await db.mouse.up();
+  let dragged = await stored();
+  for (const t0 = Date.now(); Date.now() - t0 < 12000 && !(slow >= 2 && Math.abs(dragged.y - hung.y - 2) < 0.15 && dragged.w < hung.w); dragged = await stored()) await db.waitForTimeout(250);
+  await db.waitForTimeout(500); dragged = await stored();   // a late save would land here
+  await db.unroute('**/api/board/sticker');
+  ok('#936: a drag during a queued tap: the drag\'s spot and the tap both stay', Math.abs(dragged.y - hung.y - 2) < 0.15 && dragged.w < hung.w, [hung, dragged]);
   await db.click('#bskpanel [data-key="b:campfire"]');
   await pb.waitForFunction(() => document.querySelectorAll('#bstickers .bstk').length === 2, null, { timeout: 3000 }).catch(() => {});
   ok('a campfire too: two stickers on Pip\'s board', await pb.$$eval('#bstickers .bstk', e => e.length) === 2);

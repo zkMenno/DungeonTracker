@@ -13,24 +13,12 @@
 #     made from here: the server writes `campaign` from D&D Beyond)
 # Accounts (jnd, jna, jnb, jnc, jne, jnf, jng, jni) and their characters are made here; run against a fresh local server:
 #   python3 tools/test/web/jointest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh jointest
-import urllib.parse, json, sys, urllib.error, urllib.request
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, urllib.parse, sys, urllib.error, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok, _su   # the shared test helpers (#534)
 
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, SU)
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
+SU = _su()
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'pack': 'bare', 'data': {'id': ddb}, 'visibility': 'party'}, tok)[1]
 verify = lambda rid: req('PATCH', '/api/collections/characters/records/'+rid, {'verified': True}, SU)
-ok = True
 # this server is shared with earlier tests, some of which leave a proof on Pip (900000002): clear it, since a copy of a
 # character another account has verified can't sit at a table (#287)
 for c in req('GET', '/api/collections/characters/records?perPage=50&filter=' + urllib.parse.quote('ddb_id=900000002 && verified=true'), tok=SU)[1].get('items', []):
@@ -38,8 +26,6 @@ for c in req('GET', '/api/collections/characters/records?perPage=50&filter=' + u
 # the suite's earlier tests join tables from this same address within the minute: saving the rate limits unchanged
 # resets PocketBase's per-IP counters (as feedbacktest does), so they don't count against this test's joins
 req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=SU)[1]['rateLimits']}, SU)
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 join = lambda tok, code, ch=None: req('POST', '/api/tables/join', {'code': code, **({'character': ch} if ch else {})}, tok)
 seats = lambda tid: {m['character'] for m in req('GET', '/api/collections/memberships/records?perPage=50&filter=' + urllib.request.quote("table='%s'" % tid), tok=SU)[1].get('items', [])}
 
@@ -123,4 +109,4 @@ req('PATCH', '/api/collections/tables/records/' + CT, {'dm': ''}, SU); req('PATC
 codes = [join(tf, 'TBL-QQQQQQQ' + c)[0] for c in 'ABCDEFGHJK']
 s, r = join(tf, n['code']); check('the 11th try in 10 minutes is refused, even with the right code, with its own message', codes.count(400) == 10 and s == 429 and 'table code' in (r or {}).get('message', ''), [codes, s, r])
 
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

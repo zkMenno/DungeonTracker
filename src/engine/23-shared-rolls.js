@@ -12,6 +12,7 @@
        server's numbers (or the local ones).
    Without a table (try-out sheets, shared or copied sheets, not verified yet) both run exactly as
    before, synchronously, so nothing about those sheets changes.
+   #699 slice B: the table rolls go to (ui.rollTable) is this character's own value, following it through S.pref (§3).
    A spec: { dice: [{n, s, min?}], mode: ''|'adv'|'dis', mod, label, kind, of?, again?, target? }. A result: { vals:
    [[faces per group]], d20: {dice, pick} | null, srv: {id, shared, local, table, hit?, tn?} | {own, table, id?, shared?} | null }.
    My own dice (§6c): both calls ask the player for the numbers first when that's on. At a table the typed numbers then
@@ -25,7 +26,7 @@
    (§23c: its handouts, #339).
    ============================================================================ */
 // var, not const: the notes panel (§17) and the menu (§18) can be drawn before this section has run, and they look at SR
-var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false, flying: 0 };
+var SR = { tables: [], table: null, pic: '', feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false, flying: 0 };
 // rolls go to a table: the web app, your own sheet, a table to roll to
 const srActive = () => !!(SR.table && window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
 // this sheet could sit at a table (shown in the menu even before the table answers)
@@ -215,7 +216,7 @@ function srToBox(){
 }
 
 // ── The table: which one, its feed ─────────────────────────────────────────────────────────────────────────
-// Asks the server which tables this character is at, picks the one to roll to (the last one picked on this device,
+// Asks the server which tables this character is at, picks the one to roll to (the last one picked for it, #699,
 // else the one rolled to last, else the first) and listens to its feed. Runs once the sheet is up (§13 render).
 async function srBoot(pick){
   if ((SR.booted && pick === undefined) || !srPossible()) return; SR.booted = true;   // pick (a table id, or ''): read again (§23 code tables)
@@ -223,9 +224,9 @@ async function srBoot(pick){
   let list = [];
   try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return; }
   SR.tables = list;
-  if (pick) { ui.rollTable = Object.assign({}, ui.rollTable, { [DATA.id]: pick }); saveUi(); }
+  if (pick) { ui.rollTable = pick; saveUi(); }
   const was = SR.table && SR.table.id;
-  const want = (ui.rollTable || {})[DATA.id];
+  const want = ui.rollTable;
   SR.table = list.find(t => t.id === want) || list.slice().sort((a, b) => String(b.last).localeCompare(String(a.last)))[0] || null;
   if (pick !== undefined && SR.table && SR.table.id === was) {   // read again, same table: keep listening, fresh names
     srRepaint(); return; }
@@ -234,17 +235,29 @@ async function srBoot(pick){
   // the first sheet at a table brings the "At the table" tips (§99, #82)
   if (srActive() && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(3), 1200);
 }
-// Switches the table rolls go to (the "Rolling to" picker), remembered on this device
+// Switches the table rolls go to (the "Rolling to" picker), remembered for this character (ui.rollTable, which follows it
+// to every device through S.pref since #699 slice B, §3)
 function srSetTable(id){
   const t = SR.tables.find(x => x.id === id); if (!t || t === SR.table) return;
-  SR.table = t; SR.to = 'table'; SR.toUsed = false; ui.rollTable = Object.assign({}, ui.rollTable, { [DATA.id]: id }); saveUi(); SR.feed = []; srListen(); srRepaint();
+  SR.table = t; SR.to = 'table'; SR.toUsed = false; ui.rollTable = id; saveUi(); SR.feed = []; srListen(); srRepaint();
 }
+// The campaign picture the DM hung on a code table (#554, Menno 1 Dec): its players have no campaign card on the home
+// page, so it shows as a banner on the Rolls card, under the table's name (a D&D Beyond campaign's players see theirs on
+// that card). table_pics' rule lets only accounts seated at the table read it (#536). Read again on a table switch and
+// when the page shows again, so a picture the DM removed goes then.
+function srPic(){
+  const t = SR.table, was = SR.pic, get = window.SHEET.campaignPic;
+  if (!t || t.kind !== 'code' || !get) { SR.pic = ''; if (was) srRepaint(true); return; }
+  get(t.id).then(u => { if (SR.table !== t) return; SR.pic = u || ''; if (SR.pic !== was) srRepaint(true); }, () => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SR.table) srPic(); });
 // Listens to the table's feed: the first answer only fills the list, later ones also show a live card for every roll
 // by someone else. window.SHEET.feed refetches after a reconnect; rolls already seen (by id) never show twice.
 function srListen(){
   if (SR.unsub) { try { SR.unsub(); } catch (_) {} SR.unsub = null; }
   trWatch();   // the table's turn order (§23b) follows the table too
   hoListen();  // and its handouts (§23c, #339)
+  srPic();     // and its campaign picture (#554)
   if (!SR.table || !SR.table.feed) return;
   let first = true;
   // at a table other players' rolls play here in 3D (D3, §6), and a remote roll without three.js shows nothing:
@@ -353,7 +366,8 @@ function srPanel(){
   if (!SR.table) return '<section class="card" id="srpanel"><p class="muted" style="margin:0">{{sheet.shared.noTable}}</p></section>';
   const pick = SR.tables.length > 1 ? '<label class="srpick"><span class="small muted">{{sheet.shared.rollingTo}}</span><select data-act="srtable">'+SR.tables.map(t => '<option value="'+esc(t.id)+'"'+(t === SR.table ? ' selected' : '')+'>'+esc(t.name || '{{plain:sheet.shared.yourTable}}')+'</option>').join('')+'</select></label>' : '';
   const list = SR.feed.slice().reverse();
-  return '<section class="card" id="srpanel"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.shared.rolls}}</h2><span class="small muted">'+esc(SR.table.name || '')+'</span></div>'+pick
+  return '<section class="card" id="srpanel"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.shared.rolls}}</h2><span class="small muted">'+esc(SR.table.name || '')+'</span></div>'
+    + (SR.pic ? '<img class="srpic" src="'+esc(SR.pic)+'" alt="{{attr:sheet.shared.campaignPic table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+'}}" decoding="async">' : '')+pick
     + (SR.share ? '' : '<p class="small srwarn">{{sheet.shared.youreNotSharing}}</p>')
     + (list.length ? '<div class="srlist">'+list.map(srRow).join('')+'</div>' : '<p class="muted" style="margin:0">{{sheet.shared.empty}}</p>')
     + '<p class="small muted" style="margin:10px 0 0">{{sheet.shared.kept}}</p></section>';

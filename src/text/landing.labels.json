@@ -5,15 +5,15 @@
       "Top of the page",
       "The headline, the list and the buttons at the top."
     ],
-    "eyebrow": "Top: small line above the headline",
+    "eyebrow": "Top: small line under the headline",
     "title": "Top: the big headline",
-    "lede": "Top: the line under the headline",
+    "lede": "Top: the line above the list",
     "perk1": "Top: list, first point",
     "perk2": "Top: list, second point",
     "perk3": "Top: list, third point",
     "perk4": "Top: list, fourth point",
-    "proof": [
-      "Top: the short line above the big gold button",
+    "perk5": [
+      "Top: small line under the list (which characters work)",
       "Keep it true: no numbers or quotes we can’t back up."
     ],
     "risk": [
@@ -22,7 +22,7 @@
     ],
     "tryAsk": "Under the six features, above the dice: the line before the try-out button",
     "tryButton": "Under the six features, above the dice: the try-out button",
-    "tryLink": "Link under the big button: open the sample characters"
+    "tryLink": "Link beside the big button (below it on phones): open the sample characters"
   },
   "cta": {
     "_": [
@@ -38,7 +38,7 @@
       "Quick link box",
       "The “paste your character link” box at the top and in step II."
     ],
-    "label": "Quick link box: the line above it",
+    "label": "Quick link box: the line above it (the <br> is a line break shown on phones only)",
     "placeholder": "Quick link box: the example in the empty box",
     "start": "Quick link box: Start button",
     "readOnly": "Quick link box: the note, first line",
@@ -49,6 +49,8 @@
       "Party pictures",
       "The five example characters."
     ],
+    "title": "Party: the heading above the five characters",
+    "subline": "Party: the line under the heading",
     "wizardAlt": "Party: the wizard picture, for screen readers",
     "wizardSpecies": "Party: wizard species",
     "wizardClass": "Party: wizard class and level",
@@ -62,20 +64,20 @@
     "pirateSpecies": "Party: pirate species",
     "pirateClass": "Party: pirate class and level",
     "pirateSub": "Party: pirate subclass",
-    "rangerSpecies": "Party: ranger species",
-    "rangerClass": "Party: ranger class and level",
-    "rangerSub": "Party: ranger subclass",
+    "paladinSpecies": "Party: paladin species",
+    "paladinClass": "Party: paladin class and level",
+    "paladinSub": "Party: paladin subclass",
     "bardAlt": "Party: the bard picture, for screen readers",
     "barbarianAlt": "Party: the barbarian picture, for screen readers",
     "pirateAlt": "Party: the pirate picture, for screen readers",
-    "rangerAlt": "Party: the ranger picture, for screen readers"
+    "paladinAlt": "Party: the paladin picture, for screen readers"
   },
   "features": {
     "_": [
       "Features",
       "The six features under the party."
     ],
-    "title": "Features: hidden heading (read out by screen readers above the six cards)",
+    "title": "Features: the heading above the six cards (shown on the page)",
     "rollTitle": "Features: 🎲 heading",
     "rollText": "Features: 🎲 text",
     "rulesTitle": "Features: 💡 heading",
@@ -87,18 +89,31 @@
     "combosTitle": "Features: 💥 heading",
     "combosText": "Features: 💥 text",
     "dmTitle": "Features: 🛡️ heading (for the DM)",
-    "dmText": "Features: 🛡️ text (the DM screen)"
+    "dmText": "Features: 🛡️ text (the DM Tools)",
+    "rollShort": "Features: first card, the shorter line phones show (two cards per row)",
+    "rollAlt": "Features: first card, what its picture shows (for screen readers)",
+    "rulesShort": "Features: second card, the shorter line phones show (two cards per row)",
+    "rulesAlt": "Features: second card, what its picture shows (for screen readers)",
+    "trackShort": "Features: third card, the shorter line phones show (two cards per row)",
+    "trackAlt": "Features: third card, what its picture shows (for screen readers)",
+    "notesShort": "Features: fourth card, the shorter line phones show (two cards per row)",
+    "notesAlt": "Features: fourth card, what its picture shows (for screen readers)",
+    "combosShort": "Features: fifth card, the shorter line phones show (two cards per row)",
+    "combosAlt": "Features: fifth card, what its picture shows (for screen readers)",
+    "dmShort": "Features: sixth card, the shorter line phones show (two cards per row)",
+    "dmAlt": "Features: sixth card, what its picture shows (for screen readers)"
   },
   "dice": {
     "_": [
       "Pick your dice",
       "The dice section."
     ],
-    "theme": "Dice set name line: the word before the theme (“… · Theme: Pirate · Gems”)",
-    "eyebrow": "Dice: small line above the heading",
+    "selected": "Dice set name line: before the chosen set's name (“Selected dice set: Infernal Gallows (theme: Avernus)”)",
+    "theme": "A dice set's tooltip: the word before the theme (“Theme: Pirate, Gems”)",
+    "themeIn": "Dice set name line: the word before the theme, in the brackets (“(theme: Avernus)”)",
     "title": "Dice: heading",
-    "textBefore": "Dice: text before the number of sets",
-    "textAfter": "Dice: text after the number of sets",
+    "textBefore": "Dice: text before the number of sets per theme",
+    "textAfter": "Dice: text after the number of sets per theme",
     "tapHint": "Dice: the line under it",
     "setsLabel": "Dice: the row of sets, for screen readers"
   },
@@ -133,16 +148,19 @@
   "dmtools": {
     "_": [
       "DM tools",
-      "The section between the dice and “How it works”: what the DM screen does with enemies. Only describe what is live."
+      "The section after “How it works”: what the Dungeon Master Tools do (Menno 8 Dec: monster book, enemies, map mode; titles one line, texts 3 lines at most). Only describe what is live."
     ],
     "title": "DM tools: the section heading",
     "enemiesTitle": "DM tools: 👹 card heading",
     "enemiesText": "DM tools: 👹 card text (the enemy tracker)",
     "bookTitle": "DM tools: 📖 card heading",
     "bookText": "DM tools: 📖 card text (the SRD monster book)",
-    "bossTitle": "DM tools: 🐉 card heading",
-    "bossText": "DM tools: 🐉 card text (conditions, legendary, recharge, lair, group saves)",
-    "note": "DM tools: the line under the cards, with the link to Help"
+    "mapTitle": "DM tools: 🧭 card heading (Map mode); one line",
+    "mapText": "DM tools: 🧭 card text (Map mode); 3 lines at most",
+    "note": "DM tools: the link to Help under the cards",
+    "mapAlt": "DM Tools: what the picture in the Map mode banner shows (for screen readers)",
+    "bookAlt": "DM Tools: what the picture in the monster book card shows (for screen readers)",
+    "enemiesAlt": "DM Tools: what the picture in the enemies card shows (for screen readers)"
   },
   "how": {
     "_": [
@@ -157,7 +175,6 @@
     "step1c": "Step I: third line",
     "step1Text": "Step I: text under it",
     "step2Title": "Step II: heading",
-    "linkLabel": "Step II: the link box, for screen readers",
     "step2Text": "Step II: text under it",
     "step3Title": "Step III: heading",
     "step3a": "Step III: first line",
@@ -180,27 +197,19 @@
       "Questions",
       "The questions and answers near the bottom. Search engines read them too: keep answers true to how the app works."
     ],
-    "eyebrow": "Questions: small line above the heading",
     "title": "Questions: heading",
     "freeQ": "Question 1",
     "freeA": "Answer 1",
     "needQ": "Question: do you need a D&D Beyond character",
     "needA": "Answer: yes, or try a sample character first",
-    "ddbQ": "Question 2",
-    "ddbA": "Answer 2",
-    "homebrewQ": "Question 3",
-    "homebrewA": "Answer 3",
-    "rulesQ": "Question 4",
-    "rulesA": "Answer 4",
-    "offlineQ": "Question 5",
-    "offlineA": "Answer 5",
-    "partyQ": "Question 6",
-    "partyA": "Answer 6",
+    "homebrewQ": "Question 2",
+    "homebrewA": "Answer 2",
     "dmQ": "Question: for the DM",
-    "dmA": "Answer: the DM screen",
-    "dataQ": "Question 7",
-    "dataA": "Answer 7",
-    "more": "Questions: the line under the last question, linking to the Help page"
+    "dmA": "Answer: the DM Tools",
+    "dataQ": "Question 3",
+    "dataA": "Answer 3",
+    "more": "Questions: the line under the last question, linking to the Help page (the <br> is a line break shown on phones only)",
+    "pictureAlt": "Questions: what the picture beside the questions shows (for screen readers)"
   },
   "final": {
     "_": [

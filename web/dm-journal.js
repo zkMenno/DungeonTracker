@@ -7,7 +7,7 @@
 //   • the party log (a D&D Beyond campaign table only): the campaign's party log as its players see it, read through
 //     the notes rule that lets the proven DM read it (#38), pinned first. The DM pins an entry or corrects it
 //     (POST /api/journal/party); the players see the pin and "Edited by the DM" on their sheets (engine §17).
-// Loaded before dm.js (like dm-foes.js): window.DMJournal.init(o) → {card(), load()}, o: {api, pb, esc, secH, failText,
+// Loaded by dm.js at the Party tab's first open (lazy(), #787): window.DMJournal.init(o) → {card(), load()}, o: {api, pb, esc, secH, failText,
 // table() (the table showing), campaignOf(t) (its campaign id, read once: dm.js), repaint()}. Texts: src/text/home.json "dm.journal".
 (() => {
   window.DMJournal = { init(o) {

@@ -8,14 +8,17 @@
 // ── Read-only guard ────────────────────────────────────────────────────────────────────────────────────────
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
 const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','gearfav','fav','qrfav','trf','trs','trall','spf','spe','spall','trclr','fbopen',
-  'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
-  'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','install','fullscreen']);
+  'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove','gripsw',
+  'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','report','install','fullscreen']);
 VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');
+// a party member's item: Edit → Ask for it… (#801, §11 giftAct; the cards' own buttons are the owner's only, giftAct checks)
+VIEW_OK.add('gearmenu'); VIEW_OK.add('gift');
 // a viewer opens the header's drawers to read them: HP, Core stats, Conditions (#409, Menno 26 Nov: "so that other players can
 // get to know their party members a bit better without changing anything"); inside, every change and roll stays blocked
 ['hpmenu', 'statsmenu', 'condmenu', 'condclose'].forEach(a => VIEW_OK.add(a));   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
-const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
+// (and the Ask for it… box's own buttons, #801)
+const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip || el.closest('.giftbox') || el.closest('.fbpop'));   // .fbpop: the feedback, report and support dialogs (web/feedback.js) aren't the sheet's: their Send must work on a shared sheet (#934)
 let viewNoteT = null;
 // A short note at the bottom when a viewer taps something that would change the tracker (hides after 2.2 s).
 function viewNote(){
@@ -182,6 +185,7 @@ document.addEventListener('click', e => {
     case 'concopen': concOpen = !concOpen; return paintSpells();
     case 'spfav': return toggleSpFav(ds.k);
     case 'gearfav': return toggleGearFav(ds.k);
+    case 'ifxopt': case 'ifxon': case 'ifxform': case 'ifxadd': case 'ifxdel': case 'ifxshow': return ifxAct(ds.act, ds, el);   // item effects (§11, #627)
     case 'cbfav': return toggleCbFav(ds.k);
     case 'trf': case 'trs': case 'trclr': { const key = ds.act === 'trf' ? 'trF' : 'trS', cur = (ui[key]||[]).slice();
       if (ds.act === 'trclr') { ui.trF = []; ui.trS = []; fbOpen = ''; } else { const i = cur.indexOf(ds.f); if (i < 0) cur.push(ds.f); else cur.splice(i, 1); ui[key] = cur; }
@@ -275,12 +279,14 @@ document.addEventListener('click', e => {
     case 'sync': case 'pull': return syncWindow();
     case 'syncwin': return syncWindow();
     case 'feedback': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openFeedback && window.openFeedback('bug');
+    case 'report': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openFeedback && window.openFeedback('report', { ref: ds.ref, label: ds.label });   // (#934, §18 reportRow)
     case 'install': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openInstall && window.openInstall();
     case 'menu': return toggleMenu();
     case 'fullscreen': if (menuOpen) { menuOpen = false; paintMenu(); } return toggleFullscreen();   // the header's full-screen button, or its ☰ line on phones (§12, §18)
     case 'jump': return openJump();
     case 'jumpto': return jumpTo(+ds.i);
     case 'jumpedit': jumpEdit = !jumpEdit; return openJump(true);
+    case 'gripsw': { const on = !gripsOn(); try { localStorage.setItem('dt-grips', on ? '1' : '0'); } catch (_) {} document.documentElement.classList.toggle('grips', on); return openJump(true); }   // (#681)
     case 'secmove': return moveSec(+ds.i, +ds.d);
     case 'wmove': moveAtk(ds.k, +ds.d); if (jumpEdit) openJump(true); return;
     case 'diceset': return pickDiceSet(ds.k);
@@ -294,7 +300,7 @@ document.addEventListener('click', e => {
     case 'dsgmove': return moveDiceGroup(ds.g, +ds.d);
     case 'skinpick': return skinPick(ds.k);
     case 'skinmode': return skinMode(ds.m);
-    case 'rollstyle': return setRollStyle(ds.m);   // ☰ → Rolling: Automatic / Throw it yourself (§6b)
+    case 'rollstyle': return setRollStyle(ds.m);   // ☰ → Rolling: Throw it yourself / My own dice (§6b)
     case 'diceask': closeDiceAsk(); if (!menuOpen) toggleMenu(); menuView = 'dice'; return paintMenu();
     case 'diceaskno': ui.diceAuto = false; saveUi(); return closeDiceAsk();
     case 'menuview': menuView = menuView === ds.v ? 'main' : ds.v; if (menuView !== 'dice') diceEdit = false; return paintMenu();
@@ -326,10 +332,13 @@ document.addEventListener('click', e => {
     case 'notekind': noteKind = ds.k; document.querySelectorAll('#notekinds button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.k===noteKind))); return;
     case 'notefilter': noteFilter = ds.f; return paintNotes();
     case 'notedone': { const n = NOTES.find(x=>x.id===ds.id); if (n) notesStore.update(n.id, {done: !n.done}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTUpdateThat}}')); return; }
-    case 'noteedit': editing = ds.id; paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
-    case 'notecancel': editing = null; return paintNotes();
+    case 'noteedit': editing = ds.id; editDraft = null; paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
+    case 'notecancel': editing = null; editDraft = null; return paintNotes();
     case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10), st = $('#note-stitle'); const patch = {text, session: sv > 0 ? sv : 0}; if (st) patch.stitle = st.value.trim().slice(0, 80);
-      const was = NOTES.find(x => x.id === ds.id); editing = null; notesStore.update(ds.id, patch).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}'));
+      const was = NOTES.find(x => x.id === ds.id), id = ds.id; editing = null; editDraft = null;
+      // refused (#611): the editor opens again with what was typed (its Save is the retry), unless another note is open by now
+      notesStore.update(id, patch).catch(() => { if (editing && editing !== id) return noteMsg('{{plain:sheet.messages.couldnTSaveThat}}');
+        editing = id; editDraft = Object.assign({id, stitle: was ? was.stitle : ''}, patch); paintNotes(); const t2 = $('#note-edit'); if (t2) t2.focus({preventScroll: true}); });
       // a changed title renames the whole session (Menno, 25 Nov: "Rename whole session"): every note of that numbered
       // session in this log that the player may edit gets it too, and the next note of the session starts with it
       if (st && was && patch.session && patch.stitle !== String(was.stitle || '')) {
@@ -352,6 +361,13 @@ document.addEventListener('click', e => {
     case 'geareq': return gearAsk('eq', ds.k);
     // Attune / End attunement (asks first; with 3 attuned, which one to end: §11 gearAskAt). Not for viewers (VIEW_OK).
     case 'gearat': return gearAskAt(ds.k);
+    // the Edit menu on a gear row (#800, §11): open or close it; Key items; Move up / Move down in the row's list
+    case 'gearmenu': return gearMenuOpen(el);
+    case 'gearkey': return toggleGearKey(ds.k);
+    // gifts (#801, §11): Give… / Ask for it… from the Edit menu, and the cards' Accept, Give, Refuse and Take back
+    case 'gift': return giftAct(ds.g, ds.id);
+    case 'gearemo': return gearPickEmo(ds.k);   // (#802: a box with the emoji to pick from)
+    case 'gearmove': { const row = el.closest('.item.gr'), gl = (row && row.closest('[data-gl]') || {}).dataset?.gl; if (gearMove(row, +ds.dir)) gearRepaint(ds.k, gl); return; }
     // (added items change only through addSet, §11: one entry each, merged item by item across devices)
     case 'itemeq': { const x = ADDED.find(a => a.inv.id === ds.id); if (!x) return;
       addSet({ [x.inv.id]: Object.assign({}, x, {inv: Object.assign({}, x.inv, {equipped: !x.inv.equipped})}) }); save(); addedChanged(); return; }

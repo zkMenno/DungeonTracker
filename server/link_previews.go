@@ -11,7 +11,7 @@
 //	page      what it covers
 //	default   any page below whose own field is empty
 //	home      / (index.html)          help  help.html      dm   dm.html     legal  legal.html
-//	try       try.html                map   /map (map.html)
+//	try       try.html                map   /map (map.html)   support  support.html
 //	sheet     sheet links (sheet.html): private sheets, and public ones for the fields a character doesn't fill in
 //
 // Public sheets (/<username>/<D&D Beyond id>, visibility "public": Menno, 1 Dec) get the character's own preview: its
@@ -22,6 +22,8 @@
 // sheets get the "sheet" row, exactly as before for a visitor: nothing about them is told.
 //
 // Addresses in the tags are absolute and use the address the page was asked for (staging previews point at staging).
+// Each filled-in page carries a weak ETag of what it shows, so a repeat fetch of an unchanged page is a 304 with no body
+// (#779: chat apps and returning visitors fetch these pages often; Cache-Control stays no-cache).
 //
 //	GET    /api/admin/previews          staff: every page's settings, plus what the build wrote (the fallbacks)
 //	POST   /api/admin/previews/{page}   staff, multipart: title, description, alt, and either a file "image" (JPEG or
@@ -41,6 +43,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"html"
 	"image"
 	"image/color"
@@ -79,9 +82,9 @@ const (
 )
 
 // previewPages: the pages with settings, in the admin tab's order; previewFile: the built file of each
-var previewPages = []string{"default", "home", "help", "dm", "legal", "try", "map", "sheet"}
+var previewPages = []string{"default", "home", "help", "dm", "legal", "support", "try", "map", "sheet"}
 var previewFile = map[string]string{"home": "index.html", "help": "help.html", "dm": "dm.html", "legal": "legal.html",
-	"try": "try.html", "map": "map.html", "sheet": "sheet.html"}
+	"support": "support.html", "try": "try.html", "map": "map.html", "sheet": "sheet.html"}
 
 // previewTag: one tag the build's share() writes (property= for og:…, name= for twitter:… and the description)
 var previewTag = regexp.MustCompile(`<meta (?:property|name)="(og:[a-z:_]+|twitter:[a-z:_]+|description)" content="([^"]*)">`)
@@ -291,10 +294,11 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 	title := pick(func(r *previewRow) string { return r.Title }, "og:title")
 	desc := pick(func(r *previewRow) string { return r.Desc }, "og:description")
 	alt := pick(func(r *previewRow) string { return r.Alt }, "og:image:alt")
-	img, big := site(built["og:image"]), true
+	img, imgType, big := site(built["og:image"]), built["og:image:type"], true
 	for _, r := range []*previewRow{page, def} {
 		if r != nil && r.Image != "" {
 			img = previewOrigin(base) + "/og-image/" + r.Page + "-" + strconv.FormatInt(r.Updated, 10) + ".jpg"
+			imgType = "image/jpeg"
 			break
 		}
 	}
@@ -311,7 +315,7 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 			desc = d
 		}
 		if c.Avatar != "" { // a portrait: the small square card
-			img, big, ourSize, alt = c.Avatar, false, false, c.Name
+			img, imgType, big, ourSize, alt = c.Avatar, "", false, false, c.Name
 		}
 	}
 	a := html.EscapeString
@@ -328,6 +332,9 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 	}
 	if img != "" {
 		b.WriteString(`<meta property="og:image" content="` + a(img) + `">`)
+		if imgType != "" {
+			b.WriteString(`<meta property="og:image:type" content="` + a(imgType) + `">`)
+		}
 		if ourSize {
 			b.WriteString(`<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`)
 		}
@@ -338,7 +345,10 @@ func renderPreview(src []byte, base, urlPath string, page, def *previewRow, c *c
 		card = "summary"
 	}
 	b.WriteString(`<meta name="twitter:card" content="` + card + `">`)
+	b.WriteString(`<meta name="twitter:title" content="` + a(title) + `">`)
+	b.WriteString(`<meta name="twitter:description" content="` + a(desc) + `">`)
 	if img != "" {
+		b.WriteString(`<meta name="twitter:image" content="` + a(img) + `">`)
 		b.WriteString(`<meta name="twitter:image:alt" content="` + a(alt) + `">`)
 	}
 	// the new block where the first built tag was; every built tag goes
@@ -442,6 +452,12 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-cache")
 	h.Add("Vary", "Accept-Encoding")
+	tag := pageETag(raw)
+	h.Set("ETag", tag)
+	if tagMatches(e.Request.Header.Get("If-None-Match"), tag) { // unchanged since this visitor's copy (#779): no body
+		e.Response.WriteHeader(http.StatusNotModified)
+		return true
+	}
 	body := raw
 	if acceptsGzip(e.Request.Header.Get("Accept-Encoding")) {
 		h.Set("Content-Encoding", "gzip")
@@ -453,6 +469,28 @@ func servePreviewPage(e *core.RequestEvent, public fs.FS, name string) bool {
 		_, _ = e.Response.Write(body)
 	}
 	return true
+}
+
+// pageETag: a weak ETag of the page as rendered (#779), the same for its gzip and plain copies (hence weak). It
+// changes with anything the page shows: a setting saved or reset, a public sheet's own fields, a new build.
+func pageETag(raw []byte) string {
+	f := fnv.New64a()
+	_, _ = f.Write(raw)
+	return fmt.Sprintf(`W/"%x"`, f.Sum64())
+}
+
+// tagMatches: If-None-Match (a list, "*", tags with or without W/) holds tag, compared weakly as RFC 9110 says.
+func tagMatches(inm, tag string) bool {
+	if inm == "" {
+		return false
+	}
+	bare := strings.TrimPrefix(tag, "W/")
+	for _, t := range strings.Split(inm, ",") {
+		if t = strings.TrimSpace(t); t == "*" || strings.TrimPrefix(t, "W/") == bare {
+			return true
+		}
+	}
+	return false
 }
 
 // acceptsGzip: the Accept-Encoding header takes gzip (not "gzip;q=0"), as acceptsBrotli in pocketbase-main.go

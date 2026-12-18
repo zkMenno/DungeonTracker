@@ -116,13 +116,15 @@ withBrowser(async browser => {
     kits: [...document.querySelectorAll('[data-panel="gear"] .card')].filter(s => /Kits/.test(s.textContent)).map(s => s.textContent.replace(/\s+/g, ' '))[0] || '',
     warn: [...document.querySelectorAll('.contwarn')].map(x => x.textContent), lb: Math.round(carriedLb() * 10) / 10 }));
   const bag = g.folds.find(x => x.id === '880001') || {}, pack = g.folds.find(x => x.id === '880002') || {};
-  check('Gear: the containers card is called Bags and packs', g.head.some(h => /Bags and packs/.test(h)), g.head);
+  // (H13-6, Menno 8 Dec: each bag is a card of its own, titled with its name, after Weapons and Armour)
+  check('Gear: each top-level container is its own card, titled with its name (Bag of Holding, Backpack), before Kits', ['Bag of Holding', 'Backpack'].every(n => g.head.includes(n)) && g.head.indexOf('Backpack') < g.head.indexOf('Kits, tools and clothes') && g.head.indexOf('Bag of Holding') > g.head.indexOf('Weapons'), g.head);
   check('Gear: the Bag of Holding folds out with its contents and "Inside: 2 of 225 kg"', /Inside: 2 of 225 kg/.test(bag.sum || '') && /2 things/.test(bag.sum || '')
     && JSON.stringify(bag.items) === '["Potion of Healing","Staff of Healing"]', bag);
   check('Gear: every container\'s list is open to begin with (Menno, 8 Nov)', g.folds.length >= 2 && g.folds.every(x => x.open), g.folds.map(x => x.id + ' ' + x.open));
   check('Gear: the backpack folds out with the rope and the custom map', /Inside: 9\.2 of 13\.5 kg/.test(pack.sum || '') && JSON.stringify(pack.items) === '["Rope","Folded Reef Map"]', pack);
   check('Gear: no warning while there\'s room', !g.warn.length, g.warn);
-  check('Gear: the custom item is listed with its chip', /Lucky Sea Shell ×2 custom/.test(g.kits), g.kits.slice(0, 300));
+  // (since #800, 10 Dec: the row's Edit and its hidden menu's entries come between the name and the chip in textContent)
+  check('Gear: the custom item is listed with its chip (in front of its folded text since 9 Dec)', /Lucky Sea Shell ×2(Edit.*?Drop)?\s*custom/.test(g.kits), g.kits.slice(0, 300));
   check('carrying: the bag\'s contents weigh nothing, the backpack\'s count (coins too)', g.lb === 38.1, g.lb);   // bag 5 (contents × 0), backpack 5 + 20.5, wand 1, staff 4, shells 2, coins 0.6
   await p.evaluate(() => document.querySelector('details.gcont[data-cont="880001"] > summary').click()); await p.waitForTimeout(200);
   check('Gear: a fold-out the player shuts stays shut through a repaint (the others stay open)', await p.evaluate(() => { render(); return !document.querySelector('details.gcont[data-cont="880001"]').open && document.querySelector('details.gcont[data-cont="880002"]').open; }));

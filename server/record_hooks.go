@@ -1,10 +1,17 @@
 // Record hooks in Go that run on hot paths (#88, from the overnight sweep #70 and the #69 review, 12 Nov 2026).
-// A JS hook takes one of the 15 pooled JS engines for every call. These two ran often enough for that to matter:
+// A JS hook takes one of the 15 pooled JS engines for every call. The first two ran often enough for that to matter:
+//
 //   - enrichCharacter runs for every character record PocketBase sends: N engines for a list of N, and once per
 //     subscriber for a live update. It was the onRecordEnrich guard in pb_hooks/ddb.pb.js (#44). Since #32 it also
 //     replaces the paid-book rules text of a sheet going to anyone but its owner (server/rules_text.go).
+//
 //   - logSignIn runs for every auth answer, including the token refresh on every sheet, home and DM page load. It was
 //     the onRecordAuthRequest hook in pb_hooks/signins.pb.js (#63).
+//
+//   - keepUserName (#230) keeps users.name as it was on a player's own account change.
+//
+//   - enrichPlay, guardListQuery and guardSubQuery (#766): a DM's gift stays private to its sheet, and no search can
+//     name it (server/play_dm_strip.go).
 //
 // Same behaviour as the JS versions, pinned by tools/test/web/expandtest.py (enrich) and signintest.py (sign-in log).
 package main
@@ -19,6 +26,21 @@ import (
 func registerRecordHooks(app core.App) {
 	app.OnRecordEnrich("characters").BindFunc(enrichCharacter)
 	app.OnRecordAuthRequest("users").BindFunc(logSignIn)
+	app.OnRecordUpdateRequest("users").BindFunc(keepUserName)
+	app.OnRecordEnrich("play").BindFunc(enrichPlay)
+	app.OnRecordsListRequest().BindFunc(guardListQuery)
+	app.OnRealtimeSubscribeRequest().BindFunc(guardSubQuery)
+}
+
+// keepUserName: a player's own change to their account leaves users.name empty (empty since #84), so the Privacy
+// page's "no name kept" also holds for a name typed through the API (#216 pentest, #230), and a name kept from before
+// #230 goes at the next change (#602: it used to keep the old value). Nothing shows the field; PocketBase's dashboard
+// (a superuser) may still edit it.
+func keepUserName(e *core.RecordRequestEvent) error {
+	if !e.HasSuperuserAuth() && e.Record.Collection().Fields.GetByName("name") != nil {
+		e.Record.Set("name", "")
+	}
+	return e.Next()
 }
 
 // enrichCharacter: a character pulled into another answer by ?expand= (notes, play or memberships → character) never
@@ -26,6 +48,7 @@ func registerRecordHooks(app core.App) {
 // Opening a sheet itself (context "default") and live updates ("realtime", one record at a time) get it as the access
 // rules allow, but without the rules text from paid books when the requester isn't the owner or in the sheet's
 // D&D Beyond campaign (#32, server/rules_text.go). The superuser gets everything. The app itself never asks for an expand.
+// A visitor who isn't signed in (a Public sheet, #548) also gets no owner or campaign id.
 func enrichCharacter(e *core.RecordEnrichEvent) error {
 	info := e.RequestInfo
 	if info != nil && info.HasSuperuserAuth() {
@@ -34,6 +57,11 @@ func enrichCharacter(e *core.RecordEnrichEvent) error {
 	me := ""
 	if info != nil && info.Auth != nil {
 		me = info.Auth.Id
+	}
+	// a signed-out visitor of a Public sheet (#548): no account or campaign ids in the answer. Tidiness, not a lock: a
+	// filter on them still works, and anyone signed in sees both anyway (review of #548).
+	if me == "" {
+		e.Record.Hide("owner", "campaign")
 	}
 	if e.Record.GetString("owner") != me || me == "" {
 		if info != nil && info.Context == core.RequestInfoContextExpand {
@@ -63,14 +91,9 @@ func logSignIn(e *core.RecordAuthRequestEvent) error {
 	if method == "oauth2" {
 		p := ""
 		if info, err := e.RequestInfo(); err == nil && info.Body != nil {
-			p = strings.ToLower(cast.ToString(info.Body["provider"]))
+			p = cast.ToString(info.Body["provider"])
 		}
-		switch p {
-		case "google", "apple", "discord":
-			method = p
-		default:
-			method = "other"
-		}
+		method = signInProvider(p)
 	}
 	col, err := e.App.FindCachedCollectionByNameOrId("signins")
 	if err == nil {
@@ -83,4 +106,14 @@ func logSignIn(e *core.RecordAuthRequestEvent) error {
 		e.App.Logger().Warn("signin log write failed", "error", err.Error())
 	}
 	return nil
+}
+
+// signInProvider names an outside sign-in for the log: the social logins we offer (Google, Apple, Discord, Twitch;
+// signins.method's choices) by name, any other provider as "other".
+func signInProvider(p string) string {
+	switch p = strings.ToLower(p); p {
+	case "google", "apple", "discord", "twitch":
+		return p
+	}
+	return "other"
 }

@@ -11,9 +11,9 @@
 //   • the Remove background slider (web/bg-remove.js) re-cuts the picture once a frame at most, not once per input
 // Run: node tools/test/web/e2e-battery.js [server URL], or bash tools/verify.sh e2e-battery.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
   const open = async (init) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark', serviceWorkers: 'block' });
@@ -37,18 +37,32 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const rest = (await p.winListeners(/^(touch|wheel|mousewheel)/)).filter(block);
     ok('at rest no listener of ours on the window can hold a touch scroll back', !rest.length, rest);
     // a die whose centre isn't under something you can use (home-anim.js picks up only there)
-    const at = await p.evaluate(() => { const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.lostcard';
+    // (#625) the dice stand still and the fonts are in before the die is measured: under a full run the gap between
+    // measuring and the touch grew, and a tumbling die (or a late font reflow) left the finger beside it, so no hold
+    await p.evaluate(async () => { document.querySelectorAll('.bgdice .bd').forEach(d => { d.style.animationPlayState = 'paused'; }); await document.fonts.ready; });
+    // Read the busy selector from web/home-anim.js so it never drifts from the app (#811 hardening)
+    const homeAnimSrc = require('fs').readFileSync(require('path').join(__dirname, '../../../web/home-anim.js'), 'utf8');
+    const busySel = (homeAnimSrc.match(/const busy = '([^']+)'/) || [])[1];
+    if (!busySel) throw new Error('e2e-battery: could not read busy selector from web/home-anim.js');
+    const at = await p.evaluate(busy => {
       // the biggest first: the dice drift as they tumble, and a big one is still under the finger 220 ms later
       const all = [...document.querySelectorAll('.bgdice .bd')].sort((a, c) => c.getBoundingClientRect().width - a.getBoundingClientRect().width);
       for (const d of all) { const r = d.getBoundingClientRect(); if (r.width < 40 || r.top < 80 || r.bottom > innerHeight - 80) continue;
         const x = r.left + r.width / 2, y = r.top + r.height / 2, t = document.elementFromPoint(x, y); if (t && !t.closest(busy)) return { x, y, i: [...document.querySelectorAll('.bgdice .bd')].indexOf(d) }; }
-      return null; });
+      return null; }, busySel);
     ok('there is a background die to hold on the sheet', !!at, at);
     if (at) {
       const touch = (type, x, y) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
       const y0 = await p.evaluate(() => scrollY);
-      await touch('touchStart', at.x, at.y); await p.waitForTimeout(400);
-      const held = await p.evaluate(() => document.documentElement.classList.contains('grabbing-die'));
+      // the pick-up itself (#576): a fixed 400 ms look missed it under --parallel load, where the 220 ms hold timer
+      // (web/home-anim.js) fired later than that; the touch stays put, so it is still a still hold
+      // #811 (failed once under a full run, not reproduced in 20 loaded runs): what the press landed on and anything that
+      // ends a hold (pointercancel, pointermove, blur: web/home-anim.js drop), printed with a failure to name the cause
+      await p.evaluate(() => { window.__hold = []; const nm = t => t && (t.className && String(t.className.baseVal ?? t.className) || t.tagName);
+        for (const k of ['pointerdown', 'pointermove', 'pointercancel', 'pointerup', 'blur']) addEventListener(k, e => __hold.push(k + ' ' + (e.pointerType || '') + ' ' + nm(e.target) + ' ' + Math.round(performance.now())), true); });
+      await touch('touchStart', at.x, at.y);
+      const held = await watch.until(p, () => document.documentElement.classList.contains('grabbing-die'), null, 5000);
+      if (!held) console.log('  (no pick-up: under the finger now ' + JSON.stringify(await p.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return t && (t.className && String(t.className.baseVal ?? t.className) || t.tagName); }, [at.x, at.y])) + '; events ' + JSON.stringify(await p.evaluate(() => __hold)) + ')');
       ok('a 220 ms still touch on a die picks it up', held);
       const during = (await p.winListeners(/^touchmove$/)).filter(block);
       ok('…and only now a touchmove listener can stop the scroll (home-anim.js)', during.length === 1 && during[0].file === 'home-anim.js', during);

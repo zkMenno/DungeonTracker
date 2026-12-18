@@ -7,7 +7,12 @@
 // made smaller here first (at most 2,000 px on its longest side, a JPEG), and the note then goes to
 // POST /api/feedback/shots (server/feedback_shots.go), which shrinks and re-draws them again with no metadata.
 // Thumbnails are data: addresses (the CSP allows data: images, not blob:).
-// Defines window.openFeedback(kind), openDonate() and openInstall() (any [data-install] button); the engine's ☰ menu (src/engine/18 + 20) calls it too. Reads the PocketBase
+// Reporting a picture (#934, Menno 17 Dec: "reuse 🐞 Feedback"): openFeedback('report', {ref, label}) from a 🚩 Report
+// entry (the board's menu, the handout viewer, the sheet's ☰ menu, a campaign card) opens the same dialog without the
+// kind picker, with "Reporting: <label>" over the text box. The note goes as kind `report` with page `report:<ref>`
+// (always: the details tick isn't shown); the server's feedback hook (server/pb_hooks/feedback.pb.js) adds the file's
+// name and works out the picture and its owner for staff. The label only helps staff read the note.
+// Defines window.openFeedback(kind, report), openDonate() and openInstall() (any [data-install] button); the engine's ☰ menu (src/engine/18 + 20) calls it too. Reads the PocketBase
 // sign-in from localStorage, so it needs no PocketBase SDK and works on the sheet pages as well.
 // No inline scripts or handlers (CSP); styles live in /feedback.css, added the first time the dialog opens.
 (function () {
@@ -15,32 +20,40 @@
   const KINDS = [['bug', '🐞', '{{common.feedback.kindBug}}'], ['idea', '💡', '{{common.feedback.kindIdea}}'], ['other', '💬', '{{common.feedback.kindOther}}']];
   // the signed-in player's token and id, if any (PocketBase keeps them in localStorage under pocketbase_auth)
   const auth = () => { try { const a = JSON.parse(localStorage.getItem('pocketbase_auth') || 'null'); return a && a.token && a.record ? a : null; } catch (_) { return null; } };
+  // the close button's ✕, drawn rather than typed: a × glyph sits off-centre in its circle in most fonts (#578)
+  const X = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   // feedback.css's content hash (?v=), filled in by tools/build.js (the same map as in web/sheet-boot.js)
   const ASSET_V = /*__ASSET_V__*/{}, V = ASSET_V['/feedback.css'] || '';
   // adds the dialog's stylesheet once, at its content-hash address
   const css = () => { if (document.getElementById('fbcss')) return;
     const l = document.createElement('link'); l.id = 'fbcss'; l.rel = 'stylesheet'; l.href = '/feedback.css' + (V ? '?v=' + V : ''); document.head.appendChild(l); };
-  // Opens the dialog; kind ('bug' | 'idea' | 'other') preselects the kind. Does nothing if it's already open.
-  function openFeedback(kind) {
+  // Opens the dialog; kind ('bug' | 'idea' | 'other') preselects the kind; 'report' with {ref, label} reports a
+  // picture (a ref as the server reads it: kind:id, at most one slash and a second id). Does nothing if it's already open.
+  function openFeedback(kind, report) {
     css(); if (document.getElementById('fbpop')) return;
+    const rep = kind === 'report' && report && /^[a-z]{3,8}:[A-Za-z0-9_-]{1,40}(\/[A-Za-z0-9_-]{1,40})?$/.test(report.ref || '') ? report : null;
+    if (kind === 'report' && !rep) kind = 'other';
     const me = auth(), p = document.createElement('div');
     p.id = 'fbpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'fbtitle');
     p.innerHTML = `<form class="fbcard" novalidate>
-      <button type="button" class="fbx" aria-label="{{attr:common.feedback.close}}">×</button>
-      <h2 id="fbtitle">{{common.feedback.feedback}}</h2>
-      <p class="fbsub">{{common.feedback.foundABugOr}}</p>
+      <button type="button" class="fbx" aria-label="{{attr:common.feedback.close}}">${X}</button>
+      ${rep ? `<div class="fbhead"><h2 id="fbtitle">{{common.feedback.reportTitle}}</h2>
+      <p class="fbsub">{{common.feedback.reportSub}}</p></div>
+      <p class="fbwhat">{{common.feedback.reporting}} <b></b></p>` : `<div class="fbhead"><h2 id="fbtitle">{{common.feedback.feedback}}</h2>
+      <p class="fbsub">{{common.feedback.foundABugOr}}</p></div>
       <p class="fbbeta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.feedback}}</p>
-      <div class="fbkinds" role="radiogroup" aria-label="{{attr:common.feedback.whatIsIt}}">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>
-      <label class="fblbl" for="fbtext">{{common.feedback.whatHappenedOrWhat}}</label>
-      <textarea id="fbtext" rows="5" maxlength="4000" placeholder="{{attr:common.feedback.forABugWhat}}"></textarea>
+      <div class="fbkinds" role="radiogroup" aria-label="{{attr:common.feedback.whatIsIt}}">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>`}
+      <div class="fbfield"><label class="fblbl" for="fbtext">${rep ? '{{common.feedback.reportWhy}}' : '{{common.feedback.whatHappenedOrWhat}}'}</label>
+      <textarea id="fbtext" rows="5" maxlength="4000" placeholder="${rep ? '{{attr:common.feedback.reportHint}}' : '{{attr:common.feedback.forABugWhat}}'}"></textarea></div>
       ${me ? `<div class="fbshots"><div class="fbshotrow"><button type="button" class="btn fbadd"><span aria-hidden="true">📎</span> {{common.feedback.addShots}}</button><input type="file" class="fbfile" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
         <p class="fbshothint">{{common.feedback.shotsHint}}</p><ul class="fbthumbs" aria-label="{{attr:common.feedback.shotsList}}" hidden></ul></div>` : '<p class="fbshothint">{{common.feedback.shotsSignIn}}</p>'}
-      ${me ? '' : '<label class="fblbl" for="fbmail">{{common.feedback.yourEmail}} <span>{{common.feedback.optionalIfYouD}}</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com">'}
-      <label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>
+      ${me ? '' : '<div class="fbfield"><label class="fblbl" for="fbmail">{{common.feedback.yourEmail}} <span>{{common.feedback.optionalIfYouD}}</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com"></div>'}
+      ${rep ? '' : '<label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>'}
       <p class="fberr" role="alert" hidden></p>
       <div class="fbrow"><button type="button" class="btn fbcancel">{{common.feedback.cancel}}</button><button type="submit" class="btn primary fbsend">{{common.feedback.send}} <span aria-hidden="true">→</span></button></div>
       <p class="fbmailto">{{common.feedback.orEmail}}</p>
     </form>`;
+    if (rep) p.querySelector('.fbwhat b').textContent = String(rep.label || '').slice(0, 120) || '{{plain:common.feedback.reportPicture}}';   // as text, never HTML (R4)
     const close = window.popup(p);   // Tab stays inside, Escape closes, focus goes back on close (web/sw-register.js)
     // shows an error line under the form (empty text hides it)
     const err = t => { const e = p.querySelector('.fberr'); e.textContent = t || ''; e.hidden = !t; };
@@ -70,8 +83,8 @@
     });
     // The kind is a radio group: only the checked one is in the Tab order, and ← → ↑ ↓ move the choice (QA 26 Nov, #19)
     const pickKind = k => p.querySelectorAll('[data-kind]').forEach(b => { const on = b === k; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
-    pickKind(p.querySelector('[data-kind][aria-checked="true"]') || p.querySelector('[data-kind]'));
-    p.querySelector('.fbkinds').addEventListener('keydown', e => {
+    if (!rep) pickKind(p.querySelector('[data-kind][aria-checked="true"]') || p.querySelector('[data-kind]'));
+    if (!rep) p.querySelector('.fbkinds').addEventListener('keydown', e => {
       const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
       const l = [...p.querySelectorAll('[data-kind]')], i = l.indexOf(document.activeElement); if (i < 0) return;
       e.preventDefault(); const n = l[(i + d + l.length) % l.length]; pickKind(n); n.focus();
@@ -80,11 +93,11 @@
     // On success the card turns into a thank-you; on failure the button comes back with a reason (rate limit, offline).
     p.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
-      const text = p.querySelector('#fbtext').value.trim(), mail = p.querySelector('#fbmail'), dev = p.querySelector('#fbdev').checked;
+      const text = p.querySelector('#fbtext').value.trim(), mail = p.querySelector('#fbmail'), dev = !rep && p.querySelector('#fbdev').checked;
       if (text.length < 3) { p.querySelector('#fbtext').focus(); return err('{{plain:common.feedback.writeAFewWords}}'); }
       if (mail && mail.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.value.trim())) { mail.focus(); return err('{{plain:common.feedback.thatEmailDoesnT}}'); }
-      const body = { kind: (p.querySelector('[data-kind][aria-checked="true"]') || {}).dataset.kind || 'other', text,
-        contact: mail ? mail.value.trim() : '', page: dev ? location.pathname.slice(0, 300) : '',
+      const body = { kind: rep ? 'report' : (p.querySelector('[data-kind][aria-checked="true"]') || {}).dataset.kind || 'other', text,
+        contact: mail ? mail.value.trim() : '', page: rep ? 'report:' + rep.ref : dev ? location.pathname.slice(0, 300) : '',
         device: dev ? (navigator.userAgent.slice(0, 220) + ', ' + innerWidth + '×' + innerHeight + ', ' + (document.documentElement.getAttribute('data-skin') || 'pirate')).slice(0, 300) : '',
         author: me ? me.record.id : '' };
       const send = p.querySelector('.fbsend'); send.disabled = true; err('');
@@ -130,23 +143,24 @@
 
   // ── Support: one small dialog with every way to chip in ───────────────────────────────────────────────────
   // Any [data-donate] link (footer, home menu and coffee card, the sheet's ☰ menu) opens it; the link itself points at
-  // Buy Me a Coffee, so with scripts off (or a cmd/ctrl-click) it still works. Three big choices, each opening in a new
-  // tab: Buy Me a Coffee (card, Apple Pay, Google Pay: works for anyone), PayPal, Revolut. The addresses are texts
-  // (common.support.*), so they can be changed in the text editor; an empty one drops its button. Same card and
+  // Buy Me a Coffee, so with scripts off (or a cmd/ctrl-click) it still works. Big choices, each opening in a new tab:
+  // Patreon (monthly; hidden while common.support.patreon is empty) and Buy Me a Coffee (card, Apple Pay, Google Pay:
+  // works for anyone). PayPal and Revolut went for Patreon (#647, 3 Dec). The addresses are texts (common.support.*), so
+  // they can be changed in the text editor; an empty one drops its button, and "Pick whatever's easiest" shows only
+  // when there are two. Same card and
   // backdrop as the feedback dialog (.fbpop/.fbcard), its own .dn* classes in /feedback.css.
-  const WAYS = [['{{attr:common.support.url}}', '☕', '{{common.donate.coffee}}', '{{common.donate.coffeeSub}}'],
-    ['{{attr:common.support.paypal}}', '💳', '{{common.donate.paypal}}', '{{common.donate.paypalSub}}'],
-    ['{{attr:common.support.revolut}}', '⚡', '{{common.donate.revolut}}', '{{common.donate.revolutSub}}']].filter(w => /^https:\/\//.test(w[0]));
+  const WAYS = [['{{attr:common.support.patreon}}', '🛡️', '{{common.donate.patreon}}', '{{common.donate.patreonSub}}'],
+    ['{{attr:common.support.url}}', '☕', '{{common.donate.coffee}}', '{{common.donate.coffeeSub}}', '{{common.donate.coffeeSub2}}']].filter(w => /^https:\/\//.test(w[0]));
   function openDonate() {
     css(); if (document.getElementById('dnpop')) return;
     const p = document.createElement('div');
     p.id = 'dnpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'dntitle');
     p.innerHTML = `<div class="fbcard dncard">
-      <button type="button" class="fbx" aria-label="{{attr:common.donate.close}}">×</button>
+      <button type="button" class="fbx" aria-label="{{attr:common.donate.close}}">${X}</button>
       <h2 id="dntitle">{{common.donate.title}}</h2>
       <p class="fbsub">{{common.donate.text}}</p>
-      <p class="fbsub">{{common.donate.pick}}</p>
-      <div class="dnlist">${WAYS.map(([href, e, t, sub]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span></span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
+      ${WAYS.length > 1 ? '<p class="fbsub">{{common.donate.pick}}</p>' : ''}
+      <div class="dnlist">${WAYS.map(([href, e, t, sub, sub2]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span>${sub2 ? `<span>${sub2}</span>` : ''}</span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
       <p class="dnthanks">{{common.donate.thanks}}</p></div>`;
     const close = window.popup(p);   // Tab stays inside, Escape closes, focus goes back on close
     // the backdrop and × close; choosing a way opens it in a new tab and closes the dialog
@@ -186,7 +200,7 @@
     const p = document.createElement('div');
     p.id = 'inpop'; p.className = 'fbpop'; p.dataset.kind = kind; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'intitle');
     p.innerHTML = `<div class="fbcard incard">
-      <button type="button" class="fbx" aria-label="{{attr:common.install.close}}">×</button>
+      <button type="button" class="fbx" aria-label="{{attr:common.install.close}}">${X}</button>
       <div class="inhead"><span class="inlogo" aria-hidden="true"><svg viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/><polygon points="50,25 74,66 26,66"/><path d="M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66"/></g></svg></span><h2 id="intitle">{{common.install.title}}</h2></div>
       <p class="fbsub">{{common.install.text}}${ONLY_SHORTCUT.test(kind) ? '' : ' {{common.install.textApp}}'}</p>${note ? '<p class="fbsub innote">' + note + '</p>' : ''}
       <ol class="insteps">${steps}</ol>${kind === 'ios' ? '<p class="fbsub">{{common.install.iosBraveHint}}</p>' : ''}

@@ -2,7 +2,7 @@
 // 1 Dec 2026 (#546, Menno): link previews (Open Graph and Twitter card tags) set by staff in the Site admin's
 // "Link previews" tab, used at once when the server sends a page (server/link_previews.go).
 //
-//   • link_previews: one row per page that has its own settings (default, home, help, dm, legal, try, map, sheet).
+//   • link_previews: one row per page that has its own settings (default, home, help, dm, legal, support, try, map, sheet).
 //     An empty field falls back to the "default" row, then to what the build wrote into the page. Server-only: every
 //     rule is null, so nothing is readable or writable through the records API; only the Go routes for staff
 //     (/api/admin/previews) write it, and /og-image/{page} serves the picture (it is public anyway: chat apps fetch it).

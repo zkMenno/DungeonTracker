@@ -2,7 +2,9 @@
 
 How we build interfaces here, for every page: the front page, sign-in and account, the character sheet, the DM screen,
 staff pages, help, legal and the emails. The brand (logo, colours, type) is in the README's Brand section; the voice is
-in `CLAUDE.md`. These rules come from Menno's own calls and from Emil Kowalski's design-engineering skills (ui-craft,
+in `CLAUDE.md`. **Visual designs, mockups and the brand board live in the Figma file "Dungeon Tracker"** (Menno, 2 Dec
+2026; link in the README's Brand section): new screens are designed there, from its components, colour variables and
+text styles, never in a Claude Design canvas (those are archived). These rules come from Menno's own calls and from Emil Kowalski's design-engineering skills (ui-craft,
 added 10 Nov 2026; aiforui.dev/skills). When a rule here and a habit in the code disagree, the rule wins and the code
 gets a fix.
 
@@ -21,7 +23,10 @@ gets a fix.
 ## 2. Layout and copy (Menno's standing rules)
 
 - Primary button on the right. No lone word on a line (`text-wrap: balance` / `pretty`). No thick rounded left
-  borders. Metric first. Hover and press states on everything clickable.
+  borders. Imperial first (#969). Hover and press states on everything clickable.
+- **Whitespace** (Menno, 2 Dec, #578): the cards of a page sit `--space-section` apart (src/theme.css, 20 px; the
+  signed-in tabs and the staff dashboard), every tab's first title starts at the same height, and a card's title has
+  16 px under it. One token, no hand-typed gaps between cards.
 - **No "A · B · C" lists** (Menno, 10 Nov: "very AI coded"). Write it as a sentence or a phrase: commas, a colon,
   brackets, "and", or separate lines. Not swapped for another symbol (|, /, •).
 - Every text lives in `src/text/*.json`; D&D voice for actions ("Roll in", "Inscribe"), plain words for Delete,
@@ -105,6 +110,10 @@ every speed, a tap still skips to the result, and reduced motion plays none of t
 - Inner scroll areas `overscroll-behavior: contain`.
 - `theme-color` matches the top of the page in light and dark (and the sheet's look), set again when the look changes.
 - 44 px tap targets at the least.
+- The phone's text size setting (#967): every page has `<meta name="text-scale" content="scale">`, so Chrome grows
+  1rem with the OS font size. Text in rem (never px or `vw` alone), no root size in px (the sheet's is 112.5 %), and
+  boxes that hold text grow with it or wrap (`minmax(0,1fr)` columns, not `1fr`). The logo stays in px.
+  `tools/test/web/e2e-textscale.js` checks 130 % and 200 % at 390 px.
 - "Fixed" means checked on a real phone, not only in Chrome's device mode.
 
 ## 7. Accessibility
@@ -133,11 +142,25 @@ The front page has to work for one visitor, on a phone, mid-scroll, who has neve
   own further down. Choices between options are toggles or tabs, not rows of buttons.
 - **No small labels above or under headings** (no eyebrows, no all-caps kickers) and no decorative chips or badges.
   A section starts with its heading. Numbering only for real steps (How it works keeps I, II, III).
-- **No cards in a grid for features:** open items (a picture, a heading, a sentence), separated by space. No emoji
-  as icons, no cards inside cards, no hover lift on things you can't click.
+- **Feature cards carry a picture** (Menno's Figma design, 10 Dec, #841; replaces "no cards in a grid"): a painted 4:3
+  picture fading into the card, a heading and one line; phones two per row with a shorter line. No emoji as icons, no
+  cards inside cards.
+- **One content width for every page:** `.wrap` (src/app.css): 1320 px at most with 16 px padding each side, so 1288 px
+  of content. The front page's sections, the sign-in panel (picture + card from 1100 px), the footer and the sheet all
+  line up on it; designs are drawn on that 1288 px column.
+- **Equal space around every divider** on the front page: 48 px above and below each `.rule`, section titles centred
+  except How it works.
 - **Type:** on the front page the Alegreya family does the work (Alegreya SC for headings, Alegreya for text). IBM
   Plex Mono only where it reads as data (dice notation, numbers); Pirata One only for its flourish. Body text keeps
   one size for every paragraph and list; nothing under 13 px on the first screen.
+- **Front page type** (Menno, 17 Dec, #970: two body sizes, not three): a named scale in `web/home.css` `:root`, in rem
+  so the phone's text size setting scales it (#967). Every front-page text uses one of these:
+  `--read` 18 px for body text (paragraphs, lists, card lines, answers); `--small` 15 px for notes and promises (the
+  line under a gold button, the read-only note) and for the two-per-row feature cards on phones; `--h3` 22 px for card
+  and step titles; `--h2` 26 px on phones, 36 px from 521 px, for section titles. Outside the scale on purpose: the
+  hero title and the big sentence (display sizes), buttons (the button sizes), the footer, and the demo pieces that
+  copy the app's own look (the dice tray, the roll result card, the party nameplates). No `vw`-only font sizes: they
+  don't follow the text size setting.
 - **Copy:** lead with what the player gets, not the spec. No filler words (seamless, elevate, unlock), no stacked
   adjectives, no headline split over a line break, no em dashes in new copy.
 - **Pictures:** our own art or SVG; never a guessed outside image link. A picture not made yet is a dashed picture

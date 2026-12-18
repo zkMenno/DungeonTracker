@@ -17,9 +17,9 @@
 // Screenshots: boardroles-*.png in $OUT.
 // Run: node tools/test/web/e2e-boardroles.js [server URL], or through bash tools/verify.sh e2e-boardroles.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   try {
     const t = Date.now();
@@ -30,8 +30,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       return p;
     };
     const ready = p => p.waitForFunction(() => document.body.classList.contains('ready'));
-    const tok = p => p.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
-    const call = async (p, path, body) => p.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; }, [path, body, await tok(p)]);
+    const { call } = watch;
     const seat = async (p, ddb, code) => {
       await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/' + ddb); await p.click('#add button'); await watch.onboard(p);
       await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
@@ -82,6 +81,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const vis = async (p, s) => p.evaluate(s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none'; }, s);
     ok('the screen has the grid and cover tools', await watch.toolShown(tab, '#bgridbtn') && await watch.toolShown(tab, '#bcoverbtn'));
     ok('…not the maps panel, fog or the lock', !(await watch.toolShown(tab, '#bmapsbtn')) && !(await watch.toolShown(tab, '#bfogbtn')) && !(await watch.toolShown(tab, '#block')));
+    await watch.tool(tab, '#bgridbtn'); await tab.waitForSelector('#bpanel:not([hidden]) #bsq');
+    ok('…its Grid panel has the size, not the grid type (the DM\'s to switch; #776)', !(await tab.$('#bgt')), await tab.innerText('#bpanel'));
+    await tab.click('#bpanel [data-act="closepanel"]');
     await tab.click('.btok[data-id="rlgob"]'); await tab.waitForSelector('#bpop:not([hidden]) [data-act="scrhp"]');
     await tab.screenshot({ path: watch.shot('boardroles-screen-goblin-1024.png') });
     ok('the goblin\'s pop on the screen has Damage and Heal, and no HP numbers', await tab.$$eval('#bpop [data-act="scrhp"]', l => l.length) === 2 && !(await tab.$('#bpop .bphp .num')));

@@ -7,9 +7,25 @@
 // Also (#391): no visit statistics on /admin.html. Also (#108): the feedback page “front page”, the code-email count’s format, named search landmarks and an axe run per tab.
 // Run: node tools/test/web/e2e-admin.js [server URL], or as part of bash tools/test.sh web (needs the mail sink).
 const { chromium } = require('playwright'), fs = require('fs'), { createHmac } = require('crypto'), watch = require('./watch'), { auditFocus } = require('../focus-rings');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+const B = watch.B, MAIL = watch.MAIL;
+// The whitespace pass (#578, Menno 2 Dec): every tab's first title starts at the same height, the cards of a tab are
+// --space-section apart (src/theme.css) and a card's title has at least 16 px under it. Returns what's off, per tab.
+const SPACING = ([sel, attr]) => new Promise(async done => {
+  const bad = [], tops = {}, tok = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-section'));
+  for (const b of document.querySelectorAll(sel)) {
+    b.click(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const tab = document.querySelector('.htab:not([hidden])'), t = tab.querySelector('.sech'), k = b.getAttribute(attr);
+    if (!t) continue;
+    tops[k] = Math.round(t.getBoundingClientRect().top - tab.getBoundingClientRect().top);
+    const cards = [...tab.children].filter(e => e.offsetParent && e.getBoundingClientRect().height).map(e => e.getBoundingClientRect());
+    cards.slice(1).forEach((c, i) => { const g = Math.round(c.top - cards[i].bottom); if (Math.abs(g - tok) > 1) bad.push(k + ': ' + g + ' px between cards'); });
+    tab.querySelectorAll('.card > .sech').forEach(s => { const n = s.nextElementSibling; if (n && n.offsetParent && n.getBoundingClientRect().top - s.getBoundingClientRect().bottom < 15.5) bad.push(k + ': ' + s.textContent.trim().slice(0, 20) + ' has ' + Math.round(n.getBoundingClientRect().top - s.getBoundingClientRect().bottom) + ' px under it'); });
+  }
+  if (new Set(Object.values(tops)).size > 1) bad.push('first titles at ' + JSON.stringify(tops));
+  done({ bad, tok, n: Object.keys(tops).length });
+});
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const J = { 'content-type': 'application/json' }, t = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
   const su = { token: await watch.su(B) };
   const S = Object.assign({ Authorization: su.token }, J);
@@ -98,14 +114,23 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.selectOption(art+' [data-st]', 'planned'); await p.waitForFunction(sel => /Saved/.test(document.querySelector(sel+' [data-saved]').textContent), art);
   ok('…a new status saves at once', (await fbRec(fs2.id)).status === 'planned');
   await p.click(art+' .admfbn > summary'); await p.fill(art+' textarea[name=note]', 'Seen on iPhone SE too'); await p.fill(art+' input[name=issue]', '#188');
-  await p.click(art+' [data-note] button'); await p.waitForFunction(sel => document.querySelector(sel+' input[name=issue]').value === '188', art);
+  // #600: once under load this wait ran out (15 s); it now never throws, and the check's detail says what the card showed
+  await p.click(art+' [data-note] button'); const back = await watch.until(p, sel => document.querySelector(sel+' input[name=issue]').value === '188', art, 30000);
   const rn = await fbRec(fs2.id);
-  ok('…the staff note and the GitHub issue save (“#188” becomes 188)', rn.staff_note === 'Seen on iPhone SE too' && rn.issue === 188, { note: rn.staff_note, issue: rn.issue });
+  ok('…the staff note and the GitHub issue save (“#188” becomes 188)', back && rn.staff_note === 'Seen on iPhone SE too' && rn.issue === 188, { back, note: rn.staff_note, issue: rn.issue,
+    card: await p.evaluate(sel => { const c = document.querySelector(sel); return c ? { issue: c.querySelector('input[name=issue]').value, err: (c.querySelector('.admfberr') || {}).textContent, saved: (c.querySelector('[data-saved]') || {}).textContent, busy: c.querySelector('[data-note] button').disabled } : 'gone'; }, art) });
   await p.screenshot({ path: watch.shot('admin-feedback-390.png'), fullPage: true });
   await p.selectOption('#admfbkind', 'idea'); await p.waitForFunction(id => !document.querySelector('.admfbi[data-id="'+id+'"]'), fs2.id);
   ok('…the kind filter: Ideas hides the bug, shows the idea', !!await p.$('[data-del="'+fb.id+'"]'));
-  await p.selectOption('#admfbkind', 'all'); await p.selectOption('#admfbst', 'planned'); await p.waitForFunction(id => !document.querySelector('.admfbi[data-id="'+id+'"]'), fb.id);
-  ok('…the status filter: Planned shows only the planned note', !!await p.$(art));
+  // #600: two filters changed back to back send two loads; the older one's answer is held here until the newer one has
+  // come back (the order a busy server gave once), and the list must still show the newer filter's notes
+  const fbRoute = /\/api\/admin\/feedback\?/, newer = p.waitForEvent('requestfinished', q => fbRoute.test(q.url()) && /status=planned/.test(q.url()));
+  await p.route(fbRoute, async r => { if (/status=planned/.test(r.request().url())) return r.continue(); const res = await r.fetch(); await newer; await r.fulfill({ response: res }); });
+  const heldDone = p.waitForEvent('requestfinished', q => fbRoute.test(q.url()) && /status=open/.test(q.url()));
+  await p.selectOption('#admfbkind', 'all'); await p.selectOption('#admfbst', 'planned');
+  await newer; await heldDone; const held = await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));   // the older answer is in and handled
+  ok('…the status filter: Planned shows only the planned note, even when the older filter answers last', held && !await p.$('[data-del="'+fb.id+'"]') && !!await p.$(art));
+  await p.unroute(fbRoute);
   await p.selectOption(art+' [data-st]', 'done'); await p.waitForSelector(art+' .admfbgone');
   ok('…Done keeps the note and says when it goes (90 days)', /deleted with its screenshots on/.test(await p.textContent(art+' .admfbgone')) && (await fbRec(fs2.id)).status === 'done');
   await p.selectOption('#admfbst', 'open'); await p.waitForSelector('[data-del="'+fb.id+'"]');
@@ -119,11 +144,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('Players: no match says what to try and offers “Show everyone”', /part of a username or email/.test(await p.textContent('#admusers')));
   await p.click('[data-clear]'); await p.waitForSelector('#admusers .admu');
   ok('…which clears the search and shows the list, newest first', await p.inputValue('.admfind input') === '' && /Newest first/.test(await p.textContent('#admusers')));
+  const sp = await p.evaluate(SPACING, ['[data-admtab]', 'data-admtab']);
+  ok('#578 the staff dashboard\'s tabs: first titles at the same height, cards ' + sp.tok + ' px apart, room under each title (' + JSON.stringify(sp.bad) + ')', sp.n >= 5 && sp.tok >= 16 && !sp.bad.length, sp);
   await p.click('[data-admtab=overview]');
 
   // help a player
   ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));
-  ok('the tabs: Overview, Players, Feedback, Guide, Link previews, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews,staff,tools,art');
+  ok('the tabs: Overview, Players, Feedback, Guide, Link previews, Emails, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews,emails,staff,tools,art');
   await p.waitForSelector('#admcharts .admchart');
   // #108 (sweep #67 items 20 and 21): the code-email count reads “1 of 100 000”; the two search forms (landmarks) have
   // names of their own; axe on every tab finds no landmark-unique or label-content-name-mismatch (the rest is counted)
@@ -233,7 +260,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await m.route(u => u.pathname === '/api/admin/users' && u.searchParams.get('q') === '', async r => { await searchAnswered; await r.continue(); });
   await m.fill('#admtotp [name=code]', totp(mkey)); await m.click('#admtotp button'); await m.waitForSelector('#admsaved'); await m.click('#admsaved'); await m.waitForSelector('#admnums .admnum');
   ok('the moderator’s page: players, numbers and feedback; no Staff, log, recording or tools', await m.evaluate(() => !document.querySelector('#admstaff') && !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
-  ok('the moderator’s tabs: Overview, Players, Feedback, Guide and Link previews', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews');
+  ok('the moderator’s tabs: Overview, Players, Feedback, Guide, Link previews and Emails', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,guide,previews,emails');
   // the staff guide (#309): moderators get it too; its folds start closed, each has a heading and text, and the art part says it's admins only
   await m.click('[data-admtab=guide]');
   const gd = await m.evaluate(() => { const ds = [...document.querySelectorAll('[data-tab=guide] details.admguide')]; const shut = ds.every(d => !d.open); ds.forEach(d => d.open = true);

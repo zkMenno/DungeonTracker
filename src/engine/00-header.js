@@ -24,7 +24,11 @@
           Beyond changes that item too.
           S.plan = the player's plan on the Grow tab (§11b, §3 keepPlan): the ★ pathway and per-level picks, plain
           text, merged entry by entry across devices and kept through a sync (like S.addm).
-     ui = this device's view prefs (tab, roll mode, dice set, card and section order).
+          S.pref = the character's settings that follow it to every device (#630, §3 keepPref): every reorder and pin,
+          the coins in use, the table rolls go to; merged per setting, the later change wins, kept through a sync.
+          (#699 slice B: the look, dice, sounds and the roll and sort choices are the account's, §3 ACCT.)
+     ui = this device's view prefs (tab, roll mode, dice set, card and section order); the ones that sync are copied
+          to and from S.pref (§3 prefPull / prefApply), the rest (tab bar, filters, open tab) stay on the device.
      The Notes tab lists every difference between S and the synced numbers, to type into D&D Beyond.
      Wild Magic surge-table rows from the owner's own D&D Beyond sheet: this device only, key <PACK.id>-surge-<id>
      (SURGE_KEY, §2), written on the owner's sync, never in DATA (DATA reaches shared and copied sheets).
@@ -67,6 +71,7 @@
       07-boosts             inspiration and blessings        18-menu               ☰ menu, look picker, dice sets
                                                              18b-dice-maker        ☰ → Dice sets → Make your own
                                                              18c-drawers           drag, box sizing, scroll trap
+                                                             18c-portrait          ☰ → Customise → your own portrait
                                                              18d-quickroll         🎲 Quick roll, free roll
                                                              18e-rests             short and long rests
       08-roll-flow          hit → damage, riders, checks     19-ammo-coins-touch   arrows, coins, touch, keys

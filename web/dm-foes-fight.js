@@ -15,7 +15,8 @@
 //   two each with advantage or disadvantage, at most 20 dice a roll as the server takes) and each copy's bonus added
 //   here; pass or fail per row.
 //   Ability scores (ab) and saves (sv) are optional on a type; a save without its own bonus uses the score's modifier.
-//   The switches Behind the screen, Roll each and Roll their hit points are remembered on this device (dm-foes-prefs).
+//   The switches Behind the screen, Roll each and Roll their hit points are saved on the account (#699; dm-foes.js "The three
+//   switches", web/acct-prefs.js), with this device's copy in dm-foes-prefs.
 
   // ── Rolling ────────────────────────────────────────────────────────────────────────────
   // one roll through the server; returns {vals, d20, total} (or throws). Labels are cut like the DM tray's.
@@ -164,15 +165,8 @@
   // a copy alone is just its kind's name ("Goblin"); once there are two they're numbered (Goblin 1, Goblin 2), the
   // lowest free number first, and the one that was alone becomes "Goblin 1". A name the DM gave it (a nickname) is
   // never renumbered. The board shows these same names (its token pop renames a copy through the fight).
-  const autoName = (n, base) => n === base || (n.slice(0, base.length + 1) === base + ' ' && /^[1-9][0-9]{0,2}$/.test(n.slice(base.length + 1)));
-  function nextName(copies, base){
-    const auto = copies.filter(c => autoName(c.name, base));
-    if (!auto.length) return base;
-    const used = new Set(auto.map(c => (c.name === base ? 0 : +c.name.slice(base.length + 1))));
-    const free = () => { let k = 1; while (used.has(k)) k++; used.add(k); return k; };
-    for (const c of auto) if (c.name === base) c.name = base + ' ' + free();
-    return base + ' ' + free();
-  }
+  // (one source: server/pb_hooks/foes_utils.js nextName, #535)
+  const nextName = (copies, base) => FU.nextName(copies.map(c => ({ n: c.name, c })), base, (x, n) => { x.c.name = n; });
   // n copies of a type already in the fight's types; returns how many went in (0 when the fight is full)
   function deployType(tid, want){
     const f = S.fight, ty = f.types[tid]; if (!ty) return 0;
@@ -296,18 +290,25 @@
       + (res && D ? '<p class="small muted" role="status">{{home.dm.foes.gsResult ab=' + AB_LONG[D.ab] + ' dc=' + D.dc + '}}</p><ul class="foelist foesvl">' + res + '</ul>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="foegsclose">{{home.dm.foes.bookClose}}</button><button type="button" class="btn primary" id="foegsgo"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.gsRoll}}</button></div></div>';
   }
+  // the turn order's Roll initiative (#868, D3: next to New fight in dm.js's turn order card); none without enemies
+  const initBtn = () => { ensure(); const f = S.fight; if (!f.copies.length) return '';
+    const todo = f.copies.some(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
+    return '<button type="button" class="btn' + (todo ? ' primary' : '') + '" id="foeinit"' + (todo && !S.busy ? '' : ' disabled') + '>🎲 {{home.dm.foes.rollInit}}</button>'; };
+  // the enemies waiting for a fight to start (the Overview's "16 enemies ready", D4): those still up
+  const readyCount = () => { ensure(); return S.fight.copies.filter(alive).length; };
   function fightCard(){
-    const f = S.fight, todo = f.copies.filter(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
+    const f = S.fight;
     return '<section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
-      + (f.copies.length ? '<ul class="foelist">' + f.copies.map(rowHtml).join('') + '</ul>' : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
+      // D2: the Monster book in one tap, without scrolling past the fight
+      + '<div class="row saverow foeaddrow"><button type="button" class="btn" id="foeaddmore">➕ {{home.dm.foes.addMore}}</button></div>'
+      + (f.copies.length ? '<ul class="foelist foefightl">' + f.copies.map(rowHtml).join('') + '</ul>' : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
       + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '')
       + (S.info ? '<p class="small dmmsg" role="status">' + esc(S.info) + '</p>' : '')
       + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')
         + sw('foehid', S.hid, '{{home.dm.foes.hidTitle}}', '{{home.dm.foes.hidHelp}}') + sw('foeeach', S.each, '{{home.dm.foes.eachTitle}}', '{{home.dm.foes.eachHelp}}')
         + sw('foelair', f.lair, '{{home.dm.foes.lairTitle}}', '{{home.dm.foes.lairHelp}}')
         + sw('foehb', !!f.hb, '{{home.dm.foes.hbTitle}}', '{{home.dm.foes.hbHelp}}')
-        + '<p class="small muted">{{home.dm.foes.initHelp}}</p>'
         + (S.ask === 'clear' ? ask('foeaskc', '{{home.dm.foes.clearSure}}', 'foeaskno', 'id="foeclearyes"', '{{home.dm.foes.clear}}')
-          : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button><button type="button" class="btn primary" id="foeinit"' + (todo.length && !S.busy ? '' : ' disabled') + '>🎲 {{home.dm.foes.rollInit}}</button></div>') : '')
+          : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button></div>') : '')
       + '</section>';
   }

@@ -7,10 +7,12 @@
     "check": "bash tools/test.sh lint",
     "test": "bash tools/test.sh"
   },
+  "dependencies": {
+    "esbuild": "^0.25.12"
+  },
   "devDependencies": {
     "ajv": "^6.15.0",
     "axe-core": "4.11",
-    "esbuild": "^0.25.12",
     "eslint": "^9.0.0",
     "espree": "^10.4.0",
     "fast-check": "^4.11.0",

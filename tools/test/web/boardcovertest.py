@@ -10,27 +10,15 @@
 #   • moves, resizes and removals are in the shared Undo and Redo; Undo puts a removed cover back
 # Uses a code table and its own accounts (bcvd, bcva, bcvo).
 # Run: python3 tools/test/web/boardcovertest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh boardcovertest.
-import json, sys, urllib.error, urllib.request
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, json, sys, urllib.error, urllib.request
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import user, check, all_ok, _su   # the shared test helpers (#534)
+import _http
 import random
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
+req = functools.partial(_http.req, xff=ADDR)
 
-def req(method, path, body=None, tok=None):
-    data = json.dumps(body).encode() if body is not None else None
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, SU)
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
-
+SU = _su()
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'private'}, tok)[1]
 (td, idd), (ta, ia), (to, io_) = user('bcvd'), user('bcva'), user('bcvo')
 ca, co = mk(ta, ia, 900000002), mk(to, io_, 900000003)
@@ -119,4 +107,4 @@ req('PATCH', '/api/collections/boards/records/' + BID, {'covers': fill}, SU)
 check('30 covers on the board', len(covers()) == 30, len(covers()))
 s, r = cv(td, 'place', cover=ROOM()); check('a 31st is refused (400)', s == 400 and '30 covers' in json.dumps(r) and len(covers()) == 30, r)
 
-print('\nALL PASSED' if ok else '\nSOME FAILED'); sys.exit(0 if ok else 1)
+print('\nALL PASSED' if all_ok() else '\nSOME FAILED'); sys.exit(0 if all_ok() else 1)

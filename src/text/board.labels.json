@@ -30,10 +30,20 @@
     "reconnecting": "Pill while the connection is down",
     "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
     "leaveFullScreen": "The same button while the map is full screen",
-    "dmScreen": "Map top bar: the back button's name when it leads to the DM screen (← DM screen)",
+    "dmScreen": "Map top bar: the back button's name when it leads to the DM Tools (← DM Tools)",
     "home": "Map top bar: the back button's name when it leads to the home page (← Home)",
     "saved": "Top right, after a change: everything is saved",
     "saving": "Top right, while a change is on its way to the server"
+  },
+  "turnbar": {
+    "_": "The DM's turn strip on the board (DM and co-DM only, in a fight)",
+    "label": "Screen-reader name of the strip",
+    "back": "Button: one turn back",
+    "backLong": "Back button's full name (screen readers, hover)",
+    "next": "Button: the next turn",
+    "foe": "Line under the strip on an enemy's turn",
+    "tooFast": "Strip message: too many steps in a minute",
+    "notSent": "Strip message: no answer from the server"
   },
   "bar": {
     "_": [
@@ -44,6 +54,8 @@
     "fit": "Button: fit the map on screen",
     "follow": "Button: keep your own token in the middle",
     "showAll": "Button: fit every token and map",
+    "goTo": "Button (View): list of the maps to jump to",
+    "goToTitle": "Go to: the list's title",
     "freeMode": "Top right: tokens move freely (no turns)",
     "turnMode": "Top right: tokens move in turn order",
     "undo": "Button: undo the last move",
@@ -53,7 +65,8 @@
     "lock": "Table group: who may move tokens (off: every player moves their own; on: only the DM). Not the map's own lock.",
     "locked": "The same button while it's on",
     "cover": "DM button: the Cover panel (cover shapes over the map)",
-    "fog": "DM button: the Fog panel (fog of war: paint fog over the map, which hides the enemies under it from players)"
+    "fog": "DM button: the Fog panel (fog of war: paint fog over the map, which hides the enemies under it from players)",
+    "ribbon": "View button: shows or hides the party row"
   },
   "rail": {
     "_": [
@@ -118,7 +131,16 @@
       "The DM's tray",
       "Characters and enemies not on the map yet."
     ],
-    "place": "Before the list"
+    "place": "Before the list",
+    "party": "The tray's group of the heroes not on the map yet (shown as \"Party ×4\", #864)",
+    "everyone": "Tray button: puts every hero and every enemy not yet on the map in two groups in the middle of the screen (#864)",
+    "members": "Read-out name of the ▾ beside a tray group: shows its members to place one",
+    "more": "The tray's end while some of it is out of sight; tapping scrolls the rest in",
+    "full": "Toast: a group or Place everyone would pass the board's 60 tokens",
+    "backInTray": "Toast after the top bar's Undo took a placed group off the map ({what}: the group's name, or Everyone)",
+    "placed": "Toast after a group or Place everyone was put on the map",
+    "all": "The name Undo's toast uses for Place everyone's tokens",
+    "someLeft": "Toast when a group's cluster ran out of free room (12 squares out) for some tokens"
   },
   "pop": {
     "hidden": "Toast after the DM picks Hidden for an enemy in its map pop: its token leaves the map",
@@ -176,7 +198,38 @@
     "remove": "Button: delete the map",
     "scale": "Slider label",
     "dragHow": "How to move a map",
+    "lineup": "Button on the picked map: line it up on the grid",
+    "lineupHow": "Line up: how to drag the map and its size handle",
+    "corners": "Line up: button to start tapping a square's two corners",
+    "cornersHow": "Line up: how to tap the corners",
+    "cornersBad": "Message: the two corner taps were too close",
+    "cornersRange": "Message: the corners would make the map too small or too big",
+    "linedUp": "Message: the map was lined up by its corners",
+    "lineupDone": "Line up: button to finish",
     "limits": "The upload limits",
+    "ground": "Maps panel: the heading over the ground tiles",
+    "groundHow": "Maps panel: what a ground tile does",
+    "library": "Maps panel: the heading of the painted map library (#662)",
+    "libraryOpen": "Maps panel: button that opens the library; {n} is the number of maps",
+    "libraryHow": "Library: what picking a map does",
+    "libraryBack": "Library: button back to the Maps panel",
+    "librarySearch": "Library: label of the search box",
+    "librarySearchHint": "Library: placeholder in the search box",
+    "libraryLoading": "Library: while its list loads",
+    "libraryFailed": "Library: its list didn't load",
+    "libraryNoMatch": "Library: nothing matches the search",
+    "libraryCount": "Library: how many maps the search and filters leave; {n} is the number",
+    "libraryCountOne": "Library: when one map is left",
+    "libraryClear": "Library: button that clears the search and every filter",
+    "fSize": "Library filters: the size group's label",
+    "fWorld": "Library filters: the world group's label (Faerûn, other D&D worlds…)",
+    "fEnv": "Library filters: the environment group's label (tavern, cave, coast…)",
+    "fInout": "Library filters: the indoor/outdoor group's label",
+    "fVibe": "Library filters: the vibe group's label",
+    "fLight": "Library filters: the light group's label",
+    "fGeneric": "Library filters: the chip for the 40 generic maps (world: generic)",
+    "librarySize": "Library: a map's size under its name",
+    "libraryFull": "Library: the board already has 12 maps",
     "upload": "Button: upload",
     "uploading": "While sending",
     "added": "After a map is added",
@@ -318,6 +371,15 @@
     "notFlat": "Remove background dialog: the picture's edges aren't one colour (a photo), so nothing is removed",
     "done": "Remove background dialog: after the background was removed"
   },
+  "frame": {
+    "_": "The framing step (#694, web/token-frame.js), after Remove background: the DM moves and zooms the picture inside the round token before it uploads",
+    "title": "Framing step: its heading",
+    "label": "Framing step: screen-reader name of the round preview the DM drags",
+    "hint": "Framing step: the line under the preview, saying how to move and zoom (touch, mouse and keys)",
+    "zoom": "Framing step: label of the zoom slider",
+    "cancel": "Framing step: button that closes it without uploading",
+    "use": "Framing step: primary button, uploads the framed square"
+  },
   "cover": {
     "_": [
       "Cover panel",
@@ -382,7 +444,14 @@
     "reveal": "Switch per map: lift the fog around heroes as they move",
     "revealMap": "After the switch when the map has several maps: which one ({n} is its number)",
     "revealRadius": "Screen readers: the light radius choices",
-    "revealDv": "Switch: a hero's darkvision counts when it reaches further than the radius"
+    "revealDv": "Switch: a hero's darkvision counts when it reaches further than the radius",
+    "revealHere": "Map menu (right-click or long-press on a map, DM and co-DM): start one rectangle drag that clears fog (#866)",
+    "hideAgain": "Map menu: start one rectangle drag that fogs the area again (#866)",
+    "revealHint": "Toast while waiting for the Reveal here drag; has a ✕ to cancel",
+    "hideHint": "Toast while waiting for the Hide again drag; has a ✕ to cancel",
+    "revealed": "Toast after a Reveal here drag, next to its Undo button",
+    "hidden": "Toast after a Hide again drag, next to its Undo button",
+    "undo": "Button in that toast: puts the rectangle's cells back (8 s)"
   },
   "handouts": {
     "_": [
@@ -413,7 +482,8 @@
     "shown": "Toast after the DM shows one",
     "removed": "Toast after the DM removes one",
     "viewer": "Screen readers: the full-screen handout's name when it has no title",
-    "picFailed": "Full-screen handout: its picture couldn't be read"
+    "picFailed": "Full-screen handout: its picture couldn't be read",
+    "report": "Button beside Close in an uploaded handout picture’s window (board and sheet): opens the report dialog"
   },
   "draw": {
     "_": [
@@ -431,7 +501,6 @@
     "clearedMine": "Toast after Clear mine",
     "lock": "DM button: only the DM may draw",
     "unlock": "DM button while drawing is locked",
-    "done": "Button: put the tools away",
     "measure": [
       "Ruler readout",
       "{m} metres and {n} squares, e.g. \"9 m (6 squares)\""
@@ -467,7 +536,6 @@
     ],
     "button": "DM bar button: open the scenes panel",
     "title": "Panel heading",
-    "close": "Button: close the panel",
     "empty": "Panel, no scenes yet",
     "listLoading": "Panel, while the list loads",
     "holds": "Under a scene's name: what it holds",
@@ -506,14 +574,13 @@
     ],
     "button": "DM bar button",
     "title": "Panel heading",
-    "close": "Button: close the panel",
     "hint": "Panel, no sticker picked",
     "selected": "Above the buttons for the picked sticker",
     "smaller": "Button",
     "bigger": "Button",
     "turn": "Button: a quarter turn",
     "remove": "Button: take it off the map",
-    "set": "Heading: the built-in props",
+    "set": "Panel heading over the library (the drawn set and the art)",
     "own": "Heading: the DM's own pictures",
     "ownLoading": "While the DM's own load",
     "ownEmpty": "The DM has none of their own",
@@ -543,7 +610,34 @@
     "altar": "Prop name (button and screen readers)",
     "fountain": "Prop name (button and screen readers)",
     "lever": "Prop name (button and screen readers)",
-    "flip": "Map, Stickers panel: button that mirrors the selected sticker left-right"
+    "flip": "Map, Stickers panel: button that mirrors the selected sticker left-right",
+    "search": "Label over the library search box",
+    "searchHint": "Placeholder in the search box",
+    "cats": "Screen-reader name of the chip row",
+    "all": "Chip: every sticker",
+    "drawn": "Chip: the 20 drawn (emoji) stickers",
+    "noMatch": "The search found nothing",
+    "artLoading": "While the art list loads",
+    "artFailed": "The art list did not load",
+    "cEffects": "Chip: a category of the art stickers (#562)",
+    "cTavern": "Chip: a category of the art stickers (#562)",
+    "cDungeon": "Chip: a category of the art stickers (#562)",
+    "cNature": "Chip: a category of the art stickers (#562)",
+    "cTown": "Chip: a category of the art stickers (#562)",
+    "cArcane": "Chip: a category of the art stickers (#562)",
+    "cTemple": "Chip: a category of the art stickers (#562)",
+    "cWater": "Chip: a category of the art stickers (#562)",
+    "cCastle": "Chip: a category of the art stickers (#562)",
+    "cShip": "Chip: a category of the art stickers (#562)",
+    "cTraps": "Chip: a category of the art stickers (#562)",
+    "cDoors": "Chip: a category of the art stickers (#562)",
+    "cUnderdark": "Chip: a category of the art stickers (#562)",
+    "cPlanar": "Chip: a category of the art stickers (#562)",
+    "cCamp": "Chip: a category of the art stickers (#562)",
+    "cFarm": "Chip: a category of the art stickers (#562)",
+    "cLight": "Chip: a category of the art stickers (#562)",
+    "cTreasure": "Chip: a category of the art stickers (#562)",
+    "cMarkers": "Chip: a category of the art stickers (#562)"
   },
   "extras": {
     "_": [
@@ -701,7 +795,6 @@
     "edit": "Text: Edit",
     "tokenLights": "Text: Token lights",
     "finish": "Text: Finish",
-    "done": "Text: Done",
     "back": "Text: Back",
     "off": "Text: No light",
     "closed": "Text: Closed",
@@ -739,6 +832,7 @@
     "vttTooMuch": "Text: That map file has too much in it besides i…",
     "vttDone": "Text: Map in with its walls ({walls}), doors (…",
     "vttKept": "Text: The file had {of} walls and doors; the {…",
+    "vttLightsKept": "Text: The file had {of} lights; {n} are kept…",
     "vttDevice": "Text: This device can’t open the map file’s pi…",
     "vttBusy": "Text: Still bringing in the last map file."
   },
@@ -811,7 +905,11 @@
     "removed": "Toast after Remove; {what} is the thing's name",
     "putBack": "Toast after Undo put a removed token or sticker back; {what} is its name",
     "mapSure": "The menu's second step before a map is deleted (its file goes; Undo can't bring it back); {name} is the map's name",
-    "keep": "Second step: don't delete"
+    "keep": "Second step: don't delete",
+    "bringHere": "Map menu (the DM and co-DM, a shown map): every open board (phones, the tablet, a spectator) jumps to this map once (#696)",
+    "brought": "Toast on everyone else's board when the DM or co-DM brings the table to a map (neutral, so the DM isn't told they did it); {name} is the map's name (\"Map 2\") (#696)",
+    "report": "Menu item on someone else’s uploaded picture (map, sticker, portrait, enemy or NPC picture): opens the report dialog",
+    "reportSticker": "Report dialog: the name of an uploaded sticker, which has none of its own"
   },
   "edit": {
     "_": [
@@ -823,5 +921,52 @@
     "doneLong": "Done's hover text and screen-reader name",
     "editMap": "First item of the right-click / long-press menu on a sticker, cover, wall, door or map outside Edit map: opens its Build tool with it picked",
     "locked": "Toast the first time the DM drags a cover or sticker in Play (once per device)"
+  },
+  "cards": {
+    "_": [
+      "Cards on the map",
+      "Notes, NPC portraits and handouts the DM puts on the map (#697), hidden until the DM shows them. Players tap one to read it full screen."
+    ],
+    "note": "A note card's name (menu title, the viewer's hidden title)",
+    "card": "A card with no name (fallback)",
+    "handout": "A handout card whose handout has no title",
+    "hidden": "Small label on a card the players can't see yet (the DM's board only)",
+    "close": "The card viewer's close button",
+    "show": "Card menu: show the card to every player",
+    "showHelp": "Small line under \"Show to the table\": cards sit above the fog",
+    "hide": "Card menu: take a shown card off the players' boards",
+    "size": "Card menu: opens the size choices (also their menu's title)",
+    "small": "Card size choice",
+    "medium": "Card size choice",
+    "large": "Card size choice",
+    "remove": "Card menu: remove the card (Undo puts it back)",
+    "addNote": "Map menu in Edit map: put a note card where the menu opened",
+    "addNpc": "Map menu in Edit map (the DM only): pick one of your NPCs to put there; also the NPC list's title",
+    "addHandout": "Map menu in Edit map: pick one of the table's handouts to put there; also the list's title",
+    "newNote": "Title of the new-note window",
+    "noteLabel": "Label over the new note's text box",
+    "cancel": "New-note window: closes without placing",
+    "place": "New-note window: the primary button, places the card (hidden)",
+    "writeFirst": "New-note window: Place pressed with an empty box",
+    "placed": "Toast after a card is placed",
+    "noNpcs": "Toast: Add an NPC here, but the DM has no NPCs",
+    "noHandouts": "Toast: Add a handout here, but the table has none",
+    "npcGone": "Toast: Undo of a removed NPC card whose NPC belongs to someone else now"
+  },
+  "help": {
+    "_": [
+      "Help",
+      "The \"?\" in every board tool panel and in the Marks and Walls rows (#866): it shows or hides the how-to text in all of them."
+    ],
+    "label": "The \"?\" button's name, read out and shown on hover"
+  },
+  "ribbon": {
+    "_": [
+      "Party row",
+      "The slim row of the party's portraits along the top of the map (#939)."
+    ],
+    "label": "Party row: name for screen readers",
+    "hp": "Party row: a character's hit points",
+    "down": "Party row: a character at 0 HP"
   }
 }

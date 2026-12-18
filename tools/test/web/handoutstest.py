@@ -18,31 +18,20 @@ import os, sys
 import io, json, queue, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join   # #292: a screen comes in after Allow
 from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import functools
+from _http import B, user, check, all_ok, _su   # the shared test helpers (#534)
+import _http
 import random
 ADDR = '10.250.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For, trusted by the local server): its board calls, uploads and code tries don't share 127.0.0.1's allowances with the other tests' (#361, as #351)
+req = functools.partial(_http.req, xff=ADDR)
 
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
 def form(fields, files):
     k = uuid.uuid4().hex; out = b''
     for f, v in fields.items(): out += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (k, f, v)).encode()
     for name, data, t in files:
         out += ('--%s\r\nContent-Disposition: form-data; name="%s"; filename="a.bin"\r\nContent-Type: %s\r\n\r\n' % (k, name, t)).encode() + data + b'\r\n'
     return out + ('--%s--\r\n' % k).encode(), 'multipart/form-data; boundary=' + k
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-def user(n):
-    req('POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n}, SU)
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n + '@example.test', 'password': 'Passw0rd-' + n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name + ('' if cond or got is None else '  → ' + json.dumps(got, default=str)[:400]))
+SU = _su()
 def jpeg(w, h, exif=False):
     im = Image.new('RGB', (w, h), (120, 80, 40)); im.paste((240, 220, 180), (w // 4, h // 4, w * 3 // 4, h * 3 // 4)); b = io.BytesIO()
     if exif:
@@ -279,4 +268,4 @@ s, r = pt(td, 'edit', text='<img src=x>'); check('a correction with a tag is ref
 
 req('PATCH', '/api/collections/tables/records/' + CT['id'], {'dm': OLD_DM}, SU)
 req('DELETE', '/api/collections/staff/records/' + st['id'], tok=SU)   # admintest counts the staff list (as serverracetest)
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

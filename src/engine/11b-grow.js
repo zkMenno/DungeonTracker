@@ -17,7 +17,7 @@
    read-only to party viewers. Built lazily: only when the tab is opened (growDirty, like the Spells tab's spellsDirty).
    Defines: GROW_SRD, GROW_L1_2014, growL1, GROW_SPELLS, GROW_SPELLS_2014, GROW_SPELLS_SUB, growTable, GROW_PICK, growDirty, growOpen, growBase, growStep, growPath, growPaths, growPlanPath,
      growModAt, growAbTxt, growAsiChip, growAbPick, growSpellTxt, growHtml, growPanel, paintGrow, growRemote, growSet, growNote, growMark, growStar; a 'change' listener for the plan's text fields and the ASI's abilities list.
-   Relies on: DATA, D, S, save, VIEW, ui, saveUi, esc, sgn, ORD, slotsFor (§2–§3), fillTpl (§2), classEmo (§10), linkify,
+   Relies on: DATA, D, S, save, VIEW, ui, saveUi, esc, sgn, ORD, slotsFor (§2–§3), fillTpl (§2), classEmo (§10), classIc, classRows (§11), linkify,
      decorate (§16), ABIL, ABIL_NAME (§1), PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom (§3). Events: data-act grown, gstar, gmark (§20).
    ============================================================================ */
 // ── Rules data (SRD 5.2, CC-BY-4.0; summaries in our own words) ──────────────────────────────────────────────
@@ -318,7 +318,7 @@ function growHtml(){
     if (!bits.length) bits.push(...(st.asi ? ['{{sheet.grow.asiShort}}'] : []), ...(st.feats || []).slice(0, 2).map(f => esc(growName(f.n))));
     next = '<p class="grownext"><b>{{sheet.grow.next cls='+esc(st.name)+' level='+st.to+'}}</b>'+(bits.length ? ' '+bits.join(', ') : '')+'</p>'; }
   const top = '<section class="card growcard growtop"><h2><span class="emo" aria-hidden="true">📈</span>{{sheet.grow.title}}</h2>'
-    + '<p>{{sheet.grow.now level='+L+' classes='+esc(D.line)+'}}</p>' + next
+    + '<p>{{sheet.grow.now level='+L+'}}</p>' + classRows() + next
     // a shared sheet's viewer can't ★ (growPathHtml leaves the stars out), so their intro doesn't invite it
     + (left ? '<p class="small muted">'+(VIEW ? '{{sheet.grow.introView}}' : '{{sheet.grow.intro}}')+'</p>' + seg : '<p>{{sheet.grow.top}}</p>') + '</section>';
   const hint = old ? '<section class="card growcard"><p class="small" style="margin:0">{{sheet.grow.syncHint}}</p></section>' : '';
@@ -333,7 +333,7 @@ function growHtml(){
     ? '<section class="card growcard growplan"><div class="cardhead"><h2><span class="emo" aria-hidden="true">⭐</span>{{sheet.grow.myPlan}}: '+(plan.kind === 'mix' ? '{{sheet.grow.mix}}' : '{{sheet.grow.allIn cls='+esc(plan.cls)+'}}')+'</h2></div>'
       + '<p class="small muted">'+(VIEW ? '{{sheet.grow.planView}}' : '{{sheet.grow.planHow}}')+'</p><ol class="plan">'+plan.steps.map(st => growStepHtml(st, !VIEW)).join('')+'</ol>'+(VIEW ? '' : list)+'</section>'
     : base.map(k => { const p = paths.find(x => x.id === 'all:' + k.name); if (!p || !p.steps.length) return '';
-        return '<section class="card growcard"><h2><span class="emo" aria-hidden="true">'+classEmo(k.name)+'</span>{{sheet.grow.classCard cls='+esc(k.name)+' from='+k.level+' to='+p.steps[p.steps.length - 1].to+'}}</h2>'
+        return '<section class="card growcard"><h2><span class="emo">'+classIc(k.name)+'</span>{{sheet.grow.classCard cls='+esc(k.name)+' from='+k.level+' to='+p.steps[p.steps.length - 1].to+'}}</h2>'
           + (base.length > 1 ? '<p class="small muted">{{sheet.grow.ifAllIn cls='+esc(k.name)+'}}</p>' : '')
           + '<ol class="plan">'+p.steps.map(st => growStepHtml(st, false)).join('')+'</ol></section>'; }).join('');
   const ordered = plan ? [plan].concat(paths.filter(p => p !== plan)) : paths;

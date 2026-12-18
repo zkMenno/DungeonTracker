@@ -17,16 +17,12 @@
 // and gets it back within a second, without a reload (#277).
 // Run: node tools/test/web/e2e-board.js [server URL], or through bash tools/verify.sh e2e-board.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
-  const make = async (email, view, touch) => {
-    const ctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: view, colorScheme: 'light', reducedMotion: 'no-preference', locale: 'en-GB', hasTouch: !!touch, isMobile: !!touch });
-    const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx; p.errs = []; watch(p, p.errs);
-    await watch.signUp(p, B, email); return p;
-  };
+  const make = (email, view, touch) => watch.make(b, email, view, touch, { extraHTTPHeaders: watch.OWN });
   const player = async (email, link, view, touch) => {
     const p = await make(email, view, touch);
     await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
@@ -51,8 +47,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('both players are at the DM\'s table', !!tid && await h.evaluate(id => SR.table && SR.table.id === id, tid), tid);
 
   // a fight with one goblin (Small, 7 HP), the way the DM screen saves one
-  const tok = p => p.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
-  const call = async (p, path, body) => p.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; }, [path, body, await tok(p)]);
+  const { call } = watch;
   const made = (((await call(d, '/api/tables')).j || {}).tables || []).filter(x => x.dm && x.name === 'Board night').length;
   ok('a double tap on Create a table makes one table', made === 1, made);
   const fight = { types: { gob1: { id: 'gob1', name: 'Goblin', ac: 15, hp: 7, kind: 'Small humanoid (goblinoid)', atk: [] } }, copies: [{ id: 'gobc1', t: 'gob1', name: 'Goblin 1', max: 7, hp: 7, cond: [] }], num: { gob1: 1 }, init: {}, lair: false };
@@ -72,13 +67,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const off = await d.evaluate(() => !document.fullscreenElement), lab2 = await d.getAttribute('#bfs', 'aria-label');
     ok('the top bar has a full-screen button: in, then out again', fs0 && on && off && lab0 === 'Full screen' && lab1 === 'Leave full screen' && lab2 === 'Full screen', { fs0, on, off, lab0, lab1, lab2 }); }
   ok('no map yet: the DM is asked to drop or choose one', /Drop a map here/.test(await d.textContent('#bempty')) && await d.isVisible('#bempty [data-act="pickmap"]'));
-  ok('…and first reads what map mode is: a simple VTT for the table in the room (#477)', /^Map mode: a simple VTT for your in-person table\./.test((await d.textContent('#bempty')).trim()));
+  ok('…and first reads what map mode is: a simple VTT for the table in the room (#477)', /^Map Mode: a simple VTT for your in-person table\./.test((await d.textContent('#bempty')).trim()));
   { const f = watch.shot('board-dm-nomap.png'); await d.screenshot({ path: f }); }
   { const n = await d.evaluate(() => { const b = document.querySelector('#bempty [data-act="pickmap"]'), r = b.getBoundingClientRect(), p = document.querySelector('#bempty p').getBoundingClientRect();
       return { button: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b, text: !!document.elementFromPoint(p.left + 4, p.top + p.height / 2).closest('#bempty') }; });
     ok('…its button takes the tap, its words don\'t (a tap there reaches the board, #267)', n.button && !n.text, n); }
-  ok('QA 27 Nov: the tray\'s character dots show an initial or a picture, never a blank circle', await d.$$eval('#btray .btitem:not(.foe) .bdot', els => els.length === 2 && els.every(e => /^[A-Z?]$/.test(e.textContent) || e.classList.contains('pic'))));
-  ok('the tray offers both characters and the goblin', (await d.$$eval('#btray .btitem', els => els.map(e => e.textContent))).join('|').includes('Goblin 1') && await d.$$eval('#btray .btitem', els => els.length) === 3);
+  // #864 groups 2+ unplaced heroes into "Party ×2"; expand it to check each character's dot and place one by one
+  ok('the tray offers the party group and the goblin', await d.$$eval('#btray .btitem', els => { const tx = els.map(e => e.textContent).join('|'); return /Party ×2/.test(tx) && /Goblin 1/.test(tx); }));
+  await d.click('#btray .btgrp [data-gopen="party"]');
+  ok('QA 27 Nov: the tray\'s character dots show an initial or a picture, never a blank circle', await d.$$eval('#btray .btitem[data-place="c"] .bdot', els => els.length === 2 && els.every(e => /^[A-Z?]$/.test(e.textContent) || e.classList.contains('pic'))));
+  ok('the expanded tray offers both characters and the goblin', await d.$$eval('#btray .btitem[data-place]', els => els.length === 3 && els.map(e => e.textContent).join('|').includes('Goblin 1')));
 
   // ── A map: 1200 × 800, squares of 60 px starting at (10, 20) ──
   const png = Buffer.from((await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 800; const x = c.getContext('2d');
@@ -111,7 +109,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Tap two corners lines the grid up: 60 px squares at offset (10, 20), saved', Math.abs(g.sq - 60) <= 1 && Math.abs(g.ox - 10) <= 1 && Math.abs(g.oy - 20) <= 1, g);
 
   // ── Place two characters and the goblin from the tray, then set them apart with the arrow keys (no animation) ──
-  for (const label of [a.name, h.name, 'Goblin 1']) { await d.click('#btray .btitem:has-text("' + label + '")'); await d.waitForFunction(n => ![...document.querySelectorAll('#btray .btitem')].some(e => e.textContent.includes(n)), label, { timeout: 8000 }).catch(async e => { console.log('DEBUG tray', label, await d.textContent('#btoasts'), await d.evaluate(() => document.querySelector('#btray').outerHTML)); throw e; }); }
+  if (await d.$('#btray .btgrp [data-gopen="party"][aria-expanded="false"]')) await d.click('#btray .btgrp [data-gopen="party"]');
+  for (const label of [a.name, h.name, 'Goblin 1']) { await d.click('#btray .btitem[data-place]:has-text("' + label + '")'); await d.waitForFunction(n => ![...document.querySelectorAll('#btray .btitem[data-place]')].some(e => e.textContent.includes(n)), label, { timeout: 8000 }).catch(async e => { console.log('DEBUG tray', label, await d.textContent('#btoasts'), await d.evaluate(() => document.querySelector('#btray').outerHTML)); throw e; }); }
   let bd = await boardOf(d);
   ok('three tokens on the board: two characters and the goblin', bd.tokens.length === 3 && bd.tokens.filter(x => x.k === 'c').length === 2 && bd.tokens.some(x => x.k === 'f' && x.id === 'gobc1'), bd.tokens);
   ok('the goblin comes in at its size (Small: one square)', (bd.tokens.find(x => x.id === 'gobc1') || {}).sz === 1);
@@ -131,6 +130,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // the sheet's header with the 🗺️ button, at 390 and 320 px: nothing pushed off the row
   for (const w of [390, 320]) {
     await a.setViewportSize({ width: w, height: 844 }); await a.waitForFunction(() => document.querySelector('#boardbtn').getBoundingClientRect().width > 0);
+    // #640: the header fits its buttons to the new width in a ResizeObserver callback (src/engine/12-header.js fitHdr),
+    // after the resize: under load the check ran before it. Wait until it has fitted this width.
+    await a.waitForFunction(() => { const r = document.querySelector('.idrow'); return !!(fitHdr.last && fitHdr.last.row === r && fitHdr.last.key.startsWith(r.offsetWidth + '|')); });
     ok('the header row still fits at ' + w + ' px with the 🗺️ button', await a.evaluate(() => { const r = document.querySelector('.idrow').getBoundingClientRect(); return [...document.querySelectorAll('.idrow .hbtns > *')].filter(e => e.offsetParent).every(e => { const b = e.getBoundingClientRect(); return b.right <= r.right + 1 && b.left >= r.left - 1; }) && document.documentElement.scrollWidth <= innerWidth; }));
     await a.screenshot({ path: watch.shot('board-sheet-header-' + w + '.png'), clip: { x: 0, y: 0, width: w, height: 220 } });
   }
@@ -155,7 +157,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     return { ids, fx: fx && getComputedStyle(fx).pointerEvents, top: top && getComputedStyle(top).pointerEvents, frozen: Object.isFrozen(window.BOARD) && Object.isFrozen(window.BOARD.fx),
       api: !!window.BOARD && ['sqToWorld', 'toWorld', 'snap'].every(k => typeof BOARD.geom[k] === 'function') && BOARD.geom.sq > 0 && typeof BOARD.state === 'function' };
   });
-  ok('#bfx sits between the grid (and the covers, #291, the stickers, #344, and the fog, #338) and the tokens, #bfxtop over the tokens', layers.ids.join(',') === 'bpaper,bmaps,bgrid,bcovers,bstickers,bfog,bfx,btokens,bfxtop', layers.ids);
+  ok('#bfx sits between the grid (and the covers, #291, the stickers, #344, the fog, #338, and the cards, #697) and the tokens, #bfxtop over the tokens', layers.ids.join(',') === 'bpaper,bmaps,bgrid,bcovers,bstickers,bfog,bcards,bfx,btokens,bfxtop', layers.ids);
   ok('…both take no taps (pointer-events: none)', layers.fx === 'none' && layers.top === 'none', layers);
   ok('window.BOARD is frozen and has geom, view, fx and state()', layers.frozen && layers.api, layers);
   { const s0 = await d.evaluate(() => BOARD.state()); const g = s0.tokens.find(x => x.id === 'gobc1');
@@ -283,7 +285,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.reload(); await a.waitForFunction(() => document.body.classList.contains('ready'));
   await a.waitForSelector('#bempty:not([hidden])', { timeout: 10000 }).catch(() => {});
   const em = await a.evaluate(id => { const n = document.querySelector('#bempty'), t = document.querySelector('.btok[data-id="' + id + '"]'), top = document.querySelector('.btop');
-    const nr = n.getBoundingClientRect(), tr = t.getBoundingClientRect(), br = top.getBoundingClientRect(), x = nr.left + nr.width / 2, y = nr.top + nr.height / 2;
+    const nr = n.getBoundingClientRect(), tr = t.getBoundingClientRect(), br = { bottom: Math.max(top.getBoundingClientRect().bottom, document.querySelector('.btitle').getBoundingClientRect().bottom) }, x = nr.left + nr.width / 2, y = nr.top + nr.height / 2;
     return { shown: !n.hidden, noteTop: Math.round(nr.top), noteBottom: Math.round(nr.bottom), barBottom: Math.round(br.bottom), tokTop: Math.round(tr.top),
       tok: { x: tr.left + tr.width / 2, y: tr.top + tr.height / 2 }, noteTakesTaps: getComputedStyle(n).pointerEvents !== 'none', hitAtNote: !!document.elementFromPoint(x, y).closest('#bempty') }; }, a.cid);
   ok('no map on Pip\'s phone: the "no map yet" note shows, just under the top bar', em.shown && em.noteTop >= em.barBottom && em.noteTop - em.barBottom < 24, em);

@@ -3,7 +3,8 @@
 // tooltip on a word in the middle of a phone screen scrolls the page up, at most until the word sits under the sticky
 // header, and then fills most of the screen below it, still under its word; a short tooltip in the same place opens
 // without scrolling. Phone 390 × 800, on the invented trial-brute sheet.
-// Also: every item tooltip on the Gear tab opens with its painted token (#506, below).
+// Also: every item tooltip on the Gear tab opens with its painted token (#506, below), and every tack and vehicle
+// painting is some item's token, its small icon drawn or not (#667).
 // Run: node tools/test/tip-long.js (after the build), or via tools/test.sh sheets.
 const path = require('path');
 const { check, withBrowser, openSheet, OUT } = require('./lib');
@@ -30,6 +31,22 @@ withBrowser(async browser => {
   await p.screenshot({ path: path.join(OUT, 'tip-long-390.png') });
   const S = await open('short');
   check('a short tooltip (' + S.term + ') opens without scrolling', S.scrolled === 0, S);
+  // #805 (Menno, 9 Dec, Spells tab near the bottom: "At the end of the page, tooltips get smaller.. open them above it
+  // so they can be bigger"): the same long tooltip on a word at the very end of the page gets the same big bubble
+  // (a spacer under the page makes the room to scroll), and the spacer goes when it closes
+  const E = await p.evaluate(async term => {
+    closeTip('now'); showTab('combat'); const panel = document.querySelector('.panel.on');
+    const w = document.createElement('button'); w.type = 'button'; w.className = 'term'; w.dataset.term = term; w.textContent = term; w.id = 'endword'; panel.appendChild(w);
+    window.scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const h0 = document.documentElement.scrollHeight; toggleTip(w);
+    const bb = document.querySelector('.bubble'); await Promise.all(bb.getAnimations().map(a => a.finished.catch(() => {}))); await new Promise(r => requestAnimationFrame(r));
+    const br = bb.getBoundingClientRect(), wr = w.getBoundingClientRect(), hb = document.querySelector('.top').getBoundingClientRect().bottom;
+    const out = { h: Math.round(br.height), below: br.top >= wr.bottom - 2, bottom: Math.round(br.bottom), wordTo: Math.round(wr.top), hdr: Math.round(hb), spacer: !!document.getElementById('tipspace') };
+    closeTip('now'); await new Promise(r => requestAnimationFrame(r));
+    out.gone = !document.getElementById('tipspace') && document.documentElement.scrollHeight === h0; w.remove(); return out;
+  }, L.term);
+  check('#805: the long tooltip on a word at the very end of the page gets the same big bubble under its word', E.below && E.h >= 380 && E.bottom <= 800 && E.wordTo >= E.hdr - 2, E);
+  check('#805: the room made for it goes when the tooltip closes (page height as before)', E.spacer && E.gone, E);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
 
   // #506: an item's tooltip shows its painted token (src/engine/11-gear-and-traits.js itemArtOf, 16-glossary.js
@@ -41,6 +58,9 @@ withBrowser(async browser => {
     const r = await p.evaluate(async () => {
       // (the test page has no sheet-boot.js: its withV, plain addresses, as the try-out page)
       if (typeof window.withV !== 'function') window.withV = p => p;
+      // (the resize from setViewportSize lands first: it closes any open tooltip, §16. Since #621 the item index may
+      // already be in when this starts, so the loop no longer waits long enough for it by chance)
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       showTab('gear'); loadItemIcons(); for (let i = 0; i < 50 && !ITIC; i++) await new Promise(r => setTimeout(r, 100));
       const out = [];
       for (const t of [...document.querySelectorAll('[data-panel="gear"] .term[data-item], [data-panel="gear"] .term.iname')].filter(e => e.offsetParent)) {
@@ -66,4 +86,21 @@ withBrowser(async browser => {
     await p.screenshot({ path: path.join(OUT, 'tip-item-art-' + look + '.png') });
     check(look + ': no page errors', !p.errs.length, p.errs); await p.close2();
   }
+  // #667: the 17 tack and vehicle paintings (data/art/dm-library.json, tier "tack") each show for an item that names
+  // them (data/art/icons-items/index.json e[4]), the cart and saddle ones too though those small icons aren't drawn,
+  // and each file is there
+  { const fs = require('fs'), R = path.join(__dirname, '..', '..');
+    const tack = JSON.parse(fs.readFileSync(path.join(R, 'data', 'art', 'dm-library.json'), 'utf8')).items.filter(b => b.tier === 'tack').map(b => b.id);
+    const idx = JSON.parse(fs.readFileSync(path.join(R, 'data', 'art', 'icons-items', 'index.json'), 'utf8')).ids;
+    const names = Object.keys(idx).filter(n => tack.includes(idx[n][4]));
+    const p = await openSheet(browser, 'trial-brute', 390, 'dark');
+    const got = await p.evaluate(async names => {
+      if (typeof window.withV !== 'function') window.withV = p => p;
+      loadItemIcons(); for (let i = 0; i < 50 && !ITIC; i++) await new Promise(r => setTimeout(r, 100));
+      return Promise.all(names.map(async n => { const u = itemArtOf(n, true); return { n, u, st: u ? (await fetch(u)).status : 0 }; }));
+    }, names);
+    const shown = new Set(got.filter(x => x.st === 200).map(x => (/\/item-art\/([a-z0-9-]+)\.webp/.exec(x.u) || [])[1]));
+    const missing = tack.filter(t => !shown.has(t));
+    check('#667: every tack and vehicle painting shows for its items (' + tack.length + ' paintings, ' + names.length + ' items)', tack.length === 17 && !missing.length, { missing, got: got.filter(x => x.st !== 200) });
+    await p.close2(); }
 });

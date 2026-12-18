@@ -44,12 +44,26 @@
 .admshotview img{max-width:100%;max-height:calc(100dvh - 120px);object-fit:contain;border-radius:8px;background:#fff}
 .admfbn{margin:6px 0 0}
 .admfbn > summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent;user-select:none}
-.admfbn textarea{font:inherit;font-size:max(1rem,16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);line-height:1.45}
+.admfbn textarea,.admrm textarea{font:inherit;font-size:max(1rem,16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);line-height:1.45}
 .admfbnrow{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
 .admfbnrow label{display:flex;gap:6px;align-items:center;margin-right:auto}
 .admfbnrow input{width:7em;font-size:max(1rem,16px);font-variant-numeric:tabular-nums}
 .admfberr{margin:6px 0 0;color:var(--hp)}
 .admfbgone{display:block;margin:6px 0 0}
+/* a 🚩 Report note (#934): the resolved line, the picture with Remove (admins), the reason and the second step */
+.admrep{margin:8px 0}
+.admrep [hidden]{display:none}
+.admrepl{margin:0 0 8px;overflow-wrap:anywhere}
+.admreprow{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.admreprow .admshot{width:120px;height:120px}
+.admreprow .btn{width:auto}
+.admrm{margin-top:10px}
+.admrmrow{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.admrmrow .btn{width:auto}
+.admrmn{margin-right:auto;font-variant-numeric:tabular-nums}
+.admrmsure p{margin:0 0 8px;text-wrap:pretty}
+.admrepok{margin:6px 0 0;text-wrap:pretty}
+.admrepok:empty{display:none}
 /* tool links */
 .admlinks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .admlink{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid color-mix(in srgb,var(--brass) 40%,var(--line));color:var(--ink);text-decoration:none}
@@ -285,3 +299,17 @@
 .admcropz{display:flex!important;align-items:center;gap:10px}
 .admcropz input{flex:1;min-height:44px}
 .admcropsoft{color:var(--hp);margin:0}
+/* ✉️ Emails (#160): a row per event, its name and Off / Instant / Daily digest (.pwseg, web/home.css); the security
+   rows show "Always on". Name and choices side by side on a laptop, stacked on a phone. */
+.admnl{list-style:none;margin:0;padding:0}
+.admnr{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.admnl .admnr:first-child{border-top:0}
+.admnn{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.admnseg{flex:0 1 25rem;min-width:0;margin:0}
+.admnseg button{padding:8px 10px;font-size:.95rem}
+.admnfloor .chip{flex:none;white-space:nowrap}
+.admnfh{font-size:1rem;margin:16px 0 4px}
+.admnwhy{margin:4px 0 0;text-wrap:pretty}
+.admntest{justify-content:flex-end;margin-top:12px}
+.admnotifycard .admerr:empty,.admnotifycard .admok:empty{min-height:0;margin:0}   /* no blank lines above the button until there's something to say */
+@media (max-width:520px){ .admnseg{flex-basis:100%} }

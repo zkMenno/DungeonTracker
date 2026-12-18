@@ -19,6 +19,14 @@ ARG REG=
 # (Raspberry Pi 4 and earlier): build with --build-arg GOARM64=v8.0. On x86 servers it's ignored.
 ARG GOARM64=v8.2
 
+# 0. optional private modules (#651, tools/modules.js): their Go files, named for the server package. CI checks a module
+#    out into modules/ (deploy.yml); the public build has none, and then /gomods is empty.
+FROM ${REG}node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS mods
+WORKDIR /app
+COPY tools/modules.js ./tools/
+COPY modules ./modules
+RUN node tools/modules.js gocopy /gomods
+
 # 1. PocketBase v0.40.x from source (same as the official binary, plus our flags). The Go version must match server/go.mod.
 #    The tag names the patch release (#228): Go 1.27.3 or newer carries the fix for the eMudhra certificate authority
 #    compromise, which our outgoing TLS (D&D Beyond, mail) relies on; the root certificates below come from this image.
@@ -28,6 +36,7 @@ WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/*.go ./
+COPY --from=mods /gomods/ ./
 RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /pocketbase .
 
 # 1b. just that binary, for CI's tests (deploy.yml: --target pb-bin, exported to a folder; #34). Not in the image.
@@ -35,38 +44,37 @@ FROM scratch AS pb-bin
 COPY --from=pb /pocketbase /pocketbase
 
 # 2. the web app (engine + packs + pages) and the server hooks, with their texts (src/text/*.json, tools/text.js)
-#    filled in: the build writes dist/web and dist/pb_hooks. npm ci first: the build minifies the web app's
-#    JavaScript with esbuild (a devDependency; --ignore-scripts: nothing here needs an install script, esbuild's
-#    binary comes as its platform package)
+#    filled in: the build writes dist/web and dist/pb_hooks. npm ci --omit=dev installs only esbuild (the build minifier,
+#    kept in dependencies; --ignore-scripts: nothing here needs an install script, esbuild's binary comes as its platform package)
 FROM ${REG}node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit --no-fund
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY src ./src
 COPY packs ./packs
 COPY data ./data
 COPY web ./web
 COPY server/pb_hooks ./server/pb_hooks
-COPY tools/build.js tools/looks.js tools/text.js tools/text-placeholders.json ./tools/
+COPY modules ./modules
+COPY tools/build.js tools/looks.js tools/text.js tools/text-placeholders.json tools/modules.js ./tools/
 RUN node tools/build.js
 
 # 3. runtime: Alpine 3.24, supported until 1 June 2028 (alpinelinux.org/releases; 3.20 ran out in April 2026, #91)
 FROM ${REG}alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # HTTPS root certificates from the Go image (no package downloads needed at this stage)
 COPY --from=pb /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-RUN adduser -D -u 10001 pb
+RUN adduser -D -u 10001 pb && mkdir -p /pb/pb_data && chown pb:pb /pb /pb/pb_data
 WORKDIR /pb
-COPY --from=pb /pocketbase /pb/pocketbase
-COPY server/pb_migrations /pb/pb_migrations
-COPY --from=web /app/dist/pb_hooks /pb/pb_hooks
-COPY --from=web /app/dist/web /pb/pb_public
-RUN mkdir -p /pb/pb_data && chown -R pb:pb /pb
+COPY --chown=pb:pb --from=pb /pocketbase /pb/pocketbase
+COPY --chown=pb:pb server/pb_migrations /pb/pb_migrations
+COPY --chown=pb:pb --from=web /app/dist/pb_hooks /pb/pb_hooks
+COPY --chown=pb:pb --from=web /app/dist/web /pb/pb_public
 # GIT_SHA: the commit this image is built from (CI passes it), served as /version so a deploy can wait for the new build
 # to answer rather than any build (#91). No file extension: the server sends it with no-cache. Local builds: "dev".
-# Its own step after the chown, so only this tiny layer changes from one commit to the next.
+# Its own step after the COPYs, so only this tiny layer changes from one commit to the next.
+USER pb
 ARG GIT_SHA=dev
 RUN printf '%s\n' "$GIT_SHA" > /pb/pb_public/version
-USER pb
 EXPOSE 3000
 VOLUME /pb/pb_data
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3000/health || exit 1

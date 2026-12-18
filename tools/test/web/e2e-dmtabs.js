@@ -1,5 +1,5 @@
 // The DM screen's tabs (#357; spec: the project doc claude/dm-screen-spec.md, Menno's decisions 25 Nov): a header with
-// the table's name and kind, five tabs (Overview, Party, Combat, Rolls, Settings) that switch at once, ← → Home End on
+// the table's name and kind, seven tabs (Overview, Party, Combat, NPCs (#694), Items (#766), Rolls, Settings) that switch at once, ← → Home End on
 // the tab bar, the tab in the address (a reload keeps it), Overview first and Combat while a fight is on, the
 // Overview's initiative with Next turn and its last 3 rolls, and Your dice from any tab (phone: a round 🎲 that opens
 // them over the page; laptop: the header's button). Why: the DM screen was one long column where the turn order, the
@@ -8,9 +8,9 @@
 // (dmtabs-*.png) for the contact sheet.
 // Run: node tools/test/web/e2e-dmtabs.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce', locale: 'en-US' });
@@ -22,30 +22,35 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', NAME); await d.click('#dmmakego');
   await d.waitForSelector('.dmtabs');
+  // #787: the journal's and the NPCs' scripts (and their requests) wait for their tab's first open
+  const got = f => d.evaluate(f => performance.getEntriesByType('resource').some(e => new URL(e.name).pathname === f), f);
+  ok('first visit: dm-journal.js and dm-npcs.js not loaded yet (#787)', !(await got('/dm-journal.js')) && !(await got('/dm-npcs.js')));
   const sel = () => d.evaluate(() => ({ tab: (document.querySelector('[data-dmtab][aria-selected="true"]') || {}).dataset?.dmtab, shown: [...document.querySelectorAll('[data-dmpanel]')].filter(p => !p.hidden).map(p => p.dataset.dmpanel), hash: location.hash, focus: document.activeElement && document.activeElement.dataset && document.activeElement.dataset.dmtab }));
 
   // header and tabs
   const head = await d.evaluate(() => ({ name: document.querySelector('.dmname').textContent, kind: document.querySelector('.dmhead p').textContent, board: !!document.querySelector('.dmhead a[href^="/board/"]'), dice: !!document.querySelector('#dmdicebtn').offsetParent,
     tabs: [...document.querySelectorAll('[data-dmtab] .dmtl')].map(b => b.textContent.trim()) }));
   ok('header: the table\'s name, "Table with a code", Open board and (laptop) Your dice', head.name.replace(/\s+/g, ' ').trim().startsWith('Benachrichtigungseinstellungen of Saltreach') && /Table with a code/.test(head.kind) && head.board && head.dice, head);
-  ok('five tabs: Overview, Party, Combat, Rolls, Settings', JSON.stringify(head.tabs) === JSON.stringify(['Overview', 'Party', 'Combat', 'Rolls', 'Settings']), head.tabs);
+  ok('seven tabs: Overview, Party, Combat, NPCs, Items, Rolls, Settings', JSON.stringify(head.tabs) === JSON.stringify(['Overview', 'Party', 'Combat', 'NPCs', 'Items', 'Rolls', 'Settings']), head.tabs);
   let s = await sel();
   ok('no fight: it opens on the Overview, the only panel showing', s.tab === 'overview' && s.shown.join() === 'overview', s);
   ok('every card of the old screen is still on the page (in its tab)', await d.evaluate(() => ['#dmseated', '#dmparty', '#dmjournal', '#dmturns', '#dmfoes', '#dmtray', '#dmfeed', '.dmtable', '#dmboard', '#dmanother'].every(q => document.querySelector(q))));
   ok('cards sit in the plan\'s tabs', await d.evaluate(() => { const at = q => (document.querySelector(q).closest('[data-dmpanel]') || {}).dataset?.dmpanel;
     return at('#dmparty') === 'party' && at('#dmjournal') === 'party' && at('#dmturns') === 'combat' && at('#dmfoes') === 'combat' && at('#dmtray') === 'rolls' && at('#dmfeed') === 'rolls' && at('.dmtable') === 'settings' && at('#dmboard') === 'settings' && at('#dmanother') === 'settings'; }));
   const w = await d.evaluate(() => document.querySelector('main.dmmain').getBoundingClientRect().width);
-  ok('laptop: the page widens to about 1180 px', w >= 1100 && w <= 1180, w);
+  ok('laptop: the page widens to the unified site width (up to 1320 px)', w >= 1100 && w <= 1320, w);
 
   // keyboard path: Tab reaches the chosen tab, ← → (round the ends), Home, End; the address follows; focus moves
   await d.focus('[data-dmtab="overview"]');
   await d.keyboard.press('ArrowRight'); s = await sel();
   ok('→ from Overview: Party, at once, in the address, focus on it', s.tab === 'party' && s.shown.join() === 'party' && s.hash === '#party' && s.focus === 'party', s);
+  await d.waitForSelector('#dmjnew');   // the journal's own card replaced its stand-in
+  ok('Party opened: the journal loaded and drawn (#787)', await got('/dm-journal.js') && !(await got('/dm-npcs.js')));
   await d.keyboard.press('End'); s = await sel(); ok('End: Settings', s.tab === 'settings' && s.focus === 'settings', s);
   await d.keyboard.press('ArrowRight'); s = await sel(); ok('→ from Settings goes round to Overview', s.tab === 'overview', s);
   await d.keyboard.press('ArrowLeft'); s = await sel(); ok('← from Overview goes round to Settings', s.tab === 'settings', s);
   await d.keyboard.press('Home'); s = await sel(); ok('Home: Overview', s.tab === 'overview', s);
-  ok('only the chosen tab is in the Tab order', await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(b => b.tabIndex).join() === '0,-1,-1,-1,-1'));
+  ok('only the chosen tab is in the Tab order', await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(b => b.tabIndex).join() === '0,-1,-1,-1,-1,-1,-1'));
   await dmTab(d, 'settings'); await d.reload(); await d.waitForSelector('.dmtabs'); s = await sel();
   ok('a reload keeps the tab in the address (Settings)', s.tab === 'settings' && s.shown.join() === 'settings', s);
 
@@ -88,11 +93,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       for (const k of ['overview', 'combat']) { await dmTab(d, k); await d.evaluate(() => scrollTo(0, 0)); await d.screenshot({ path: watch.shot('dmtabs-' + k + '-' + wd + '-' + cs + '.png'), fullPage: wd !== 1280 }); } } };
   await shots(1280, 900);
 
-  // phone: one row of five tabs, the round 🎲 instead of the header button; it opens the tray over the page
+  // phone: one row of seven tabs, the round 🎲 instead of the header button; it opens the tray over the page
   await d.setViewportSize({ width: 390, height: 844 }); await d.emulateMedia({ colorScheme: 'dark' }); await d.evaluate(() => localStorage.setItem('dt-mode', 'dark')); await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'overview');
   const ph = await d.evaluate(() => { const tops = [...document.querySelectorAll('[data-dmtab]')].map(b => Math.round(b.getBoundingClientRect().top)), hs = [...document.querySelectorAll('[data-dmtab]')].map(b => b.getBoundingClientRect().height);
     return { row: new Set(tops).size === 1, tall: hs.every(x => x >= 44), fab: document.querySelector('#dmfab').getClientRects().length > 0, head: document.querySelector('#dmdicebtn').getClientRects().length > 0, wide: document.documentElement.scrollWidth <= innerWidth }; });
-  ok('390 px: the five tabs in one row, each 44 px tall or more; the round 🎲 shows, the header button doesn\'t; nothing sideways', ph.row && ph.tall && ph.fab && !ph.head && ph.wide, ph);
+  ok('390 px: the seven tabs in one row, each 44 px tall or more; the round 🎲 shows, the header button doesn\'t; nothing sideways', ph.row && ph.tall && ph.fab && !ph.head && ph.wide, ph);
   await d.click('#dmfab');
   await d.waitForFunction(() => { const s = document.querySelector('#dmsheet'); return s && getComputedStyle(s).opacity === '1'; });   // (its fade done)
   await d.screenshot({ path: watch.shot('dmtabs-dice-390-dark.png') });
@@ -106,6 +111,59 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await dmTab(d, 'rolls'); await d.click('#dmfab');
   ok('…in the Rolls tab the 🎲 goes to the tray there (nothing over the page)', await d.evaluate(() => !document.querySelector('#dmsheet') && document.activeElement.dataset.die === '4' && !!document.activeElement.closest('#dmp-rolls')));
   ok('…the last card keeps room under it for the 🎲', await d.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#dm')).paddingBottom) >= 72));
+
+  // #868 (UX audit D2–D4, D6): 16 enemies from the Monster book. A fight starts in one place (New fight and Roll
+  // initiative together, at the top of the turn order), a long fight scrolls in its own box, Add enemies jumps to the
+  // book, and the Overview says the enemies wait instead of "No fight yet"
+  await dmTab(d, 'combat'); await d.waitForSelector('[data-foebadd]'); await d.fill('#foebq', 'goblin');
+  for (let i = 0; i < 12 && await d.textContent('.foebn b') !== '8'; i++) await d.click('[data-foebn="1"]');   // 8 at a time (12 at most)
+  for (const n of [8, 16]) { await d.locator('[data-foebadd]').first().click(); await d.waitForFunction(n => document.querySelectorAll('#dmfight2 .foerow').length === n, n); }
+  const box = () => d.evaluate(() => { const l = document.querySelector('#dmfight2 .foelist'); return { rows: l.querySelectorAll('.foerow').length, h: l.clientHeight, sh: l.scrollHeight, y: l.scrollTop, vh: innerHeight }; });
+  let f = await box();
+  ok('16 goblins: all 16 rows, in a box of at most 60% of the screen that scrolls on its own (D2)', f.rows === 16 && f.h <= f.vh * 0.6 + 1 && f.sh > f.h, f);
+  ok('…the Monster book now starts within 2,500 px of the top on a phone (was ~3,500)', await d.evaluate(() => document.querySelector('#dmbook').getBoundingClientRect().top + scrollY < 2500), await d.evaluate(() => document.querySelector('#dmbook').getBoundingClientRect().top + scrollY));
+  await d.evaluate(() => { document.querySelector('#dmfight2 .foelist').scrollTop = 900; }); await d.click('#dmfight2 .foerow:nth-child(14) .foehead'); f = await box();
+  ok('…a tap on the 14th goblin opens it and the box keeps its place (no jump to the top on redraw)', f.y > 300 && await d.evaluate(() => document.querySelector('#dmfight2 .foerow:nth-child(14)').classList.contains('open')), f);
+  await d.click('#dmfight2 .foerow:nth-child(14) .foehead');
+  ok('New fight and Roll initiative side by side at the top of the turn order (D3)', await d.evaluate(() => { const t = document.querySelector('#dmturns'), a = t.querySelector('#dmfight'), r = t.querySelector('#foeinit'), l = t.querySelector('.dmturnl, p.muted:not(.small)');
+    return !!(a && r && l) && a.parentElement === r.parentElement && Math.abs(a.getBoundingClientRect().top - r.getBoundingClientRect().top) < 60 && a.getBoundingClientRect().top < l.getBoundingClientRect().top && !r.disabled && !document.querySelector('#dmfoes #foeinit'); }));
+  await d.evaluate(() => { scrollTo(0, 0); const a = document.querySelector('#foeaddmore'); if (a) a.click(); });
+  ok('Add enemies at the top of the fight: focus in the Monster book\'s search, on screen', await d.evaluate(() => { const q = document.activeElement, r = q.getBoundingClientRect(); return q.id === 'foebq' && r.top >= 0 && r.bottom <= innerHeight; }));
+  ok('…and with a field focused on a phone, the 🎲 dock steps away (the keyboard is up)', await d.evaluate(() => { const k = document.querySelector('.dmdock'); return !!k && getComputedStyle(k).visibility === 'hidden'; }));
+  await d.evaluate(() => document.activeElement.blur());
+  await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+  await dmTab(d, 'overview');
+  ok('Overview with 16 enemies waiting: "16 enemies ready. Roll initiative to start." (D4)', await d.evaluate(() => /16 enemies ready\. Roll initiative to start\./.test(document.querySelector('#dmoturns').textContent)));
+  await dmTab(d, 'combat'); await d.click('#foeinit', { timeout: 5000 }).catch(() => {});
+  await d.waitForFunction(() => /goblin/i.test(document.querySelector('#dmturns .dmturnl')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  ok('…Roll initiative from the turn order rolls the goblins in', await d.evaluate(() => { const l = document.querySelector('#dmturns .dmturnl'), r = document.querySelector('#foeinit'); return !!l && /goblin/i.test(l.textContent) && !!r && r.disabled; }));
+
+  // #867 (D1): no field, switch or number sits under the 🎲 on any tab at 320 or 390, at any scroll position (the
+  // part of the page above its dock; it used to float over initiative boxes, AC numbers and the Initiative switch)
+  const covered = () => d.evaluate(async () => {
+    const bad = [], fab = document.querySelector('#dmfab'), dock = document.querySelector('.dmdock');
+    const tabs = [...document.querySelectorAll('[data-dmtab]')].map(b => b.dataset.dmtab);
+    for (const k of tabs) { document.querySelector('[data-dmtab="' + k + '"]').click(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const max = document.documentElement.scrollHeight - innerHeight;
+      for (let y = 0; y <= max + 60; y += 60) { scrollTo(0, Math.min(y, max)); await new Promise(r => requestAnimationFrame(r));
+        if (!fab || !fab.getClientRects().length) continue;
+        const F = fab.getBoundingClientRect(), D = dock && dock.getClientRects().length ? dock.getBoundingClientRect().top : innerHeight;
+        for (const el of document.querySelectorAll('#dm input:not([type=hidden]):not([type=file]), #dm select, #dm textarea, #dm .dmsw, #dm .foehp, #dm .foeac, #dm .dmtt, #dm .dmopnum, #dm .dmopac')) {
+          const r = el.getBoundingClientRect(); if (!r.width || r.top < 0 || r.bottom > D) continue;
+          if (r.left < F.right && r.right > F.left && r.top < F.bottom && r.bottom > F.top) bad.push(k + '@' + Math.min(y, max) + ':' + (el.id || el.className)); } } }
+    scrollTo(0, 0); return [...new Set(bad)].slice(0, 8); });
+  for (const [w, h] of [[390, 844], [320, 568]]) { await d.setViewportSize({ width: w, height: h }); await dmTab(d, 'combat');
+    const c = await covered(); ok(w + ' px: nothing to type, flip or read sits under the 🎲 on any tab, at any scroll (D1)', !c.length, c);
+    await dmTab(d, 'combat'); }
+
+  // #868 (D6): at 1440 the turn order stays in view beside a long enemy list
+  await d.setViewportSize({ width: 1440, height: 900 }); await dmTab(d, 'combat');
+  await d.evaluate(() => scrollTo(0, document.querySelector('#dmbook').getBoundingClientRect().top + scrollY - 100));
+  ok('1440: scrolled down to the Monster book, the turn order is still in view beside it', await d.evaluate(() => { const r = document.querySelector('#dmturns').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2 && r.bottom > 0; }),
+    await d.evaluate(() => document.querySelector('#dmturns').getBoundingClientRect().top));
+  await d.screenshot({ path: watch.shot('dmtabs-combat16-1440-dark.png') });
+  await d.evaluate(() => scrollTo(0, 0));
+
   await shots(390, 844);
   await shots(320, 640);
   ok('320 px: nothing sideways', await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -8,15 +8,16 @@
 //      (also within the server's 5-minute memory of the old answer), and only your own characters can be refreshed
 //   5. the join box takes a D&D Beyond campaign link, a D&D Beyond join link, or a Dungeon Tracker table code
 //   6. a verified character is at its campaign's table with no second check (and the join box says so)
+//   1h. a character its owner sets Hidden (#806): their row says Hidden, and the other player's card loses it
 // Screens at 390 × 844 and 1280 × 800 (campaigns-*.png in $OUT). Uses the saved D&D Beyond answers plus one written here
 // (900000098, removed again at the end). Run: bash tools/verify.sh e2e-campaigns (a fresh local server).
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', 'ddb'), WREN = 900000098, CAMP = '900200001';
 const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.stringify({ id: WREN, success: true, message: 'Character successfully received.',
   data: { id: WREN, name: 'Wren Ashdown', campaign: campaign ? { id: +campaign, name: 'Saltreach Crossing' } : null } }));
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), J = { 'content-type': 'application/json' };
   const su = await watch.su(B);
   const api = async (p, body, tok, method) => { const r = await fetch(B + p, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign(tok ? { Authorization: tok } : {}, J), body: body ? JSON.stringify(body) : undefined });
@@ -72,6 +73,14 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     { const r = await api('/api/tables', null, ann.tok); const tb = (r.j.tables || []).find(x => x.kind === 'campaign');
       ok('6. …and the server has seated it', !!tb && tb.members.some(m => m.character === ann.chars[0].id), r.j); }
     await shot(a, 'verified-390');
+    // #806: Hal sets Corwin Hidden; his own row says so, and Ann's card no longer lists him at the table
+    await api('/api/collections/characters/records/' + hal.chars[0].id, { visibility: 'hidden' }, hal.tok, 'PATCH');
+    { const hp = await signedIn(hal.email);
+      ok('1h. Hidden: the owner\'s row says Hidden', /Hidden/.test(await hp.textContent('details.vismenu[data-vis="' + hal.chars[0].id + '"] summary')));
+      await hp.context().close(); }
+    await a.reload(); await a.waitForSelector('#add', { state: 'attached' }); await camps(a);
+    ok('1h. …and the other player\'s card no longer lists him', !/Corwin Tidewell/.test(await a.textContent('.campcard[data-camp="' + CAMP + '"]')));
+    await api('/api/collections/characters/records/' + hal.chars[0].id, { visibility: 'private' }, hal.tok, 'PATCH');
 
     // ── 3. an unverified copy in the same campaign: "Verify to join" on the card, which gives the code there ──
     const una = await account('cuna', [900000001]);   // a second Corwin, not verified

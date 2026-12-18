@@ -55,10 +55,14 @@ module.exports.layout = function layout(o) {
     + '<a href="' + SITE + '" style="color:' + C.muted + '">DungeonTracker.com</a><br>' + (o.foot || "{{emails.layout.footer}}")
     // the help line on its own, with some room above it (Menno, 31 Oct)
     + '<p style="margin:12px 0 0">{{emails.layout.help}}</p></td></tr>'
-    + "</table></td></tr></table></body></html>").replace(/(^|[^:">\w.-])(support|privacy)@dungeontracker\.com/g,
-      // a plain support@ or privacy@ address in the text becomes a link in the mail's own colours (mail apps otherwise
+    + "</table></td></tr></table></body></html>").replace(/(^|[^:">\w.-])(support|privacy|copyright)@dungeontracker\.com/g,
+      // a plain support@, privacy@ or copyright@ address in the text becomes a link in the mail's own colours (mail apps otherwise
       // turn it into a bright blue link of their own)
-      (m, pre, box) => pre + '<a href="mailto:' + box + '@dungeontracker.com" style="color:' + C.muted + '">' + box + '@dungeontracker.com</a>');
+      (m, pre, box) => pre + '<a href="mailto:' + box + '@dungeontracker.com" style="color:' + C.muted + '">' + box + '@dungeontracker.com</a>')
+    // the same for a plain site address in the text (staging.dungeontracker.com in the dashboard code mail, Menno 2 Dec):
+    // a gold link of our own, not the mail app's blue one. Addresses already in a link, a URL or a mail address are left.
+    .replace(/(^|[^:">\w.\/@-])((?:staging\.)?dungeontracker\.com)(?![\w.\/@-]*<\/a>)/g,
+      (m, pre, host) => pre + '<a href="https://' + host + '" style="color:' + C.gold + '">' + host + '</a>');
 };
 
 // A ready-to-send code mail for the account and admin routes: { subject, html }. what completes "Your code to …".
@@ -93,12 +97,13 @@ module.exports.suOtpTemplate = function suOtpTemplate(staging) {
 };
 
 // The note to the support address when someone sends feedback (feedback.pb.js): { subject, html }.
-// f: { kind: "bug"|"idea"|"other", text, from (plain text: who sent it), page, device, shots (how many screenshots
+// f: { kind: "bug"|"idea"|"other"|"report", text, from (plain text: who sent it), page, device, shots (how many screenshots
 // came with it: only the number, the pictures stay in the app, #188) }. Everything the sender typed
 // is escaped, and the subject loses line breaks and other control characters, so a message can't add mail headers or
 // markup. The sender's address, if any, goes in Reply-To (set by the hook), so replying answers them.
 module.exports.feedbackMail = function feedbackMail(f) {
-  const kinds = { bug: "{{plain:emails.feedback.kindBug}}", idea: "{{plain:emails.feedback.kindIdea}}", other: "{{plain:emails.feedback.kindOther}}" };
+  const kinds = { bug: "{{plain:emails.feedback.kindBug}}", idea: "{{plain:emails.feedback.kindIdea}}", other: "{{plain:emails.feedback.kindOther}}",
+    report: "{{plain:emails.feedback.kindReport}}" };
   const kind = kinds[f.kind] || kinds.other;
   const flat = String(f.text || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
   const start = flat.length > 60 ? flat.slice(0, 57).trim() + "…" : flat;
@@ -170,18 +175,13 @@ module.exports.allowMail = function allowMail(email, known) {
 // How many code emails went out in the last 24 hours, and the budget (for the Site admin numbers)
 module.exports.mailToday = () => ({ sent: String($app.store().get("mail-day") || "").split(",").map(Number).filter(t => t && Date.now() - t < 86400000).length, budget: MAIL_DAY });
 
-// Once the day's code emails reach 80 % of the budget: one email to every admin (staff), at most once in 24 hours,
+// Once the day's code emails reach 80 % of the budget: one alert to every admin (staff), at most once in 24 hours,
 // so there's time to act (a higher MAIL_DAY if the players are real, and more from Scaleway past 50,000 a month,
-// a quota shared with GardenLayer)
-// before players stop getting codes. Best effort.
+// a quota shared with GardenLayer) before players stop getting codes. Only queued (notify_utils.js "mail-budget",
+// #160): the code request that reaches 80 % never waits on staff mail; the alert follows within a minute.
 module.exports.budgetAlert = function budgetAlert(n) {
   const st = $app.store(), last = Number(st.get("mail-alert") || 0);
   if (Date.now() - last < 86400000) return;
   st.set("mail-alert", String(Date.now()));
-  try {
-    const meta = $app.settings().meta, admins = $app.findRecordsByFilter("staff", "role = 'admin'", "", 20, 0);
-    for (const a of admins) $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: a.email() }],
-      subject: "{{plain:emails.budget.subject}}", html: module.exports.layout({ title: "{{plain:emails.budget.title}}",
-        lead: "{{emails.budget.lead n=" + n + " max=" + MAIL_DAY + "}}", note: "{{emails.budget.note}}" }) }));
-  } catch (err) { $app.logger().warn("mail budget alert failed", "error", String(err)); }
+  require(`${__hooks}/notify_utils.js`).notify("mail-budget", { n });
 };

@@ -5,9 +5,9 @@
 // Run: node tools/test/web/e2e-slowfirst.js [server URL] against bash tools/devserver.sh reset fixtures, or as part of
 // bash tools/test.sh web. SHOTS=<dir> saves the two boot cards. Prints PASS/FAIL per check and exits non-zero on a failure.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [], email = 'slow' + Date.now() + '@example.test';
   const device = async () => { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     await ctx.addInitScript(() => { try { localStorage.setItem('umami.disabled', '1'); localStorage.setItem('dt-tips', '123'); } catch (_) {} });
@@ -22,13 +22,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', watch.PW); await p.click('#pwgo'); await p.waitForSelector('#add'); return p; };
   const LOOKUP = /\/api\/collections\/characters\/records(\?|$)/;
 
-  {   // slow: the first lookup answers after 9 s, the next ones at once
-    const p = await signIn(); let held = 0;
-    await p.route(LOOKUP, async r => { if (r.request().method() === 'GET' && !held++) await new Promise(ok => setTimeout(ok, 9000)); await r.continue().catch(() => {}); });
+  {   // slow: the first lookup answers after 9 s, the next ones once the test has read the message (#581: answered at
+    // once, the retry opened the sheet within moments, and under --parallel load the look came after it: "")
+    const p = await signIn(); let held = 0, seen; const read = new Promise(ok => { seen = ok; });
+    await p.route(LOOKUP, async r => { if (r.request().method() === 'GET' && !held++) await new Promise(ok => setTimeout(ok, 9000)); else if (r.request().method() === 'GET') await read; await r.continue().catch(() => {}); });
     await p.goto(url);
     const weak = await watch.until(p, () => /Weak connection, still opening/.test(document.body.textContent), null, 12000);
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/slowfirst-weak.png' });
-    const said = await p.evaluate(() => document.querySelector('.boot') ? document.querySelector('.boot').textContent : '');
+    const said = await p.evaluate(() => document.querySelector('.boot') ? document.querySelector('.boot').textContent : ''); seen();
     ok('a slow first open says the connection is weak, not “You’re offline”', weak && !/offline/i.test(said), said);
     ok('…and keeps trying until the sheet opens', await watch.until(p, () => !!document.querySelector('#vitals'), null, 30000));
     await p.context().close();

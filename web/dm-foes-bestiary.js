@@ -93,24 +93,27 @@
     }
     S.picBusy = false; H.repaint();
   }
-  // a picked file → the Remove background dialog (#278 job 3, web/bg-remove.js + .css, fetched on first use) → the
-  // upload. Cancel in the dialog uploads nothing. If the dialog can't load (offline, blocked), the file goes up as it is.
+  // a picked file → the Remove background dialog (#278 job 3, web/bg-remove.js + .css) → the framing step (#694,
+  // web/token-frame.js: move and zoom inside the round token) → the upload; both scripts fetched on first use. Cancel
+  // in either uploads nothing. If they can't load (offline, blocked), the file goes up as it is. Shared with the NPC
+  // profile (web/dm-npcs.js) as DMFoes.framedPic.
   let bgLoad = null;
+  const script = src => new Promise(done => { const s = document.createElement('script'); s.src = withV(src); s.onload = () => done(true); s.onerror = () => { s.remove(); done(false); }; document.head.appendChild(s); });
   function loadBg(){
-    if (window.BGRemove) return Promise.resolve(window.BGRemove);
+    if (window.BGRemove && window.TokenFrame) return Promise.resolve(true);
     if (bgLoad) return bgLoad;
-    bgLoad = new Promise(done => {
-      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = withV('/bg-remove.css'); document.head.appendChild(l);
-      const s = document.createElement('script'); s.src = withV('/bg-remove.js');
-      s.onload = () => done(window.BGRemove || null); s.onerror = () => { bgLoad = null; s.remove(); done(null); };
-      document.head.appendChild(s);
-    });
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = withV('/bg-remove.css'); document.head.appendChild(l);
+    bgLoad = Promise.all([script('/bg-remove.js'), script('/token-frame.js')]).then(r => { if (r.every(Boolean)) return true; bgLoad = null; l.remove(); return false; });
     return bgLoad;
+  }
+  async function framedPic(file){
+    if (!await loadBg()) return file;
+    const cut = await window.BGRemove.dialog(file);
+    return cut && window.TokenFrame.frame(cut);
   }
   async function choosePic(id, file){
     if (S.picBusy) return;
-    const bg = await loadBg();
-    const blob = bg ? await bg.dialog(file) : file;
+    const blob = await framedPic(file);
     if (blob) sendPic(id, blob); else H.repaint();   // Cancel: nothing sent
     const up = H.root.querySelector('#foepicup'); if (up) up.focus();   // the focus goes back where the choice started
   }
@@ -153,13 +156,12 @@
     const lib = S.lib;
     return '<section class="card dmlib" id="dmlib">' + H.secH('📖', '{{home.dm.foes.libTitle}}')
       + (S.form ? formHtml()
-        : (lib.length ? '<ul class="foelist">' + lib.map(t => '<li class="foetype"><div class="foetn"><b>' + esc(t.name) + '</b><span class="small muted">{{home.dm.foes.stats ac=' + (+t.ac) + ' hp=' + (+t.hp) + '}}</span></div>'
+        : (lib.length ? '<ul class="foelist">' + lib.map(t => '<li class="foetype"><div class="foetn"><b>' + lookSvg(t) + esc(t.name) + '</b><span class="small muted">{{home.dm.foes.stats ac=' + (+t.ac) + ' hp=' + (+t.hp) + '}}</span></div>'
             + '<div class="foetctl"><button type="button" class="btn small" data-foeedit="' + t.id + '">{{home.dm.foes.edit}}</button>'
             + '<span class="frmod"><button type="button" class="btn small" data-foedn="' + t.id + '" aria-label="{{attr:home.dm.foes.fewer}}">−</button><b>' + num(S.deploy[t.id], 1, MAX_DEPLOY, 1) + '</b><button type="button" class="btn small" data-foeup="' + t.id + '" aria-label="{{attr:home.dm.foes.more}}">+</button></span>'
             + '<button type="button" class="btn primary" data-foeadd="' + t.id + '">{{home.dm.foes.add}}</button></div></li>').join('') + '</ul>'
           + (lib.some(t => t.hpf) ? sw('foerollhp', S.rollHp, '{{home.dm.foes.rollHpTitle}}', '{{home.dm.foes.rollHpHelp}}') : '')
           : '<p class="muted">{{home.dm.foes.libEmpty}}</p>')
-        + (S.bookOpen ? bookHtml() : '')
-        + '<div class="row saverow">' + (S.bookOpen ? '' : '<button type="button" class="btn" id="foebook">{{home.dm.foes.bookOpen}}</button>') + '<button type="button" class="btn primary" id="foenew">{{home.dm.foes.new}}</button></div>')
+        + '<div class="row saverow"><button type="button" class="btn primary" id="foenew">{{home.dm.foes.new}}</button></div>')
       + '</section>';
   }

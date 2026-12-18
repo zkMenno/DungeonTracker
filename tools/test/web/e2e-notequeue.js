@@ -6,9 +6,9 @@
 // Run: node tools/test/web/e2e-notequeue.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). Prints PASS/FAIL per check, exits non-zero on a failure.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 400))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
@@ -25,7 +25,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
   // offline in both tabs: three notes in the first one wait in the shared queue
   await ctx.setOffline(true);
-  await p.evaluate(() => showTab('notes')); await p.waitForSelector('#note-text');   // eslint-disable-line no-undef
+  await p.evaluate(() => showTab('notes')); await p.waitForSelector('#note-text');
   const texts = ['Queue note one: the ferry', 'Queue note two: the toll', 'Queue note three: the bell'];
   for (let i = 0; i < texts.length; i++) {
     await p.fill('#note-text', texts[i]); await p.click('[data-act="addnote"]');

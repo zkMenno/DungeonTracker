@@ -6,10 +6,10 @@
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses fresh email addresses, so it can run more than once on the same server.
 const fs = require('fs'), { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
+const B = watch.B, MAIL = watch.MAIL;
 (async () => {
   // Prints PASS/FAIL for one check and marks the run failed if it didn't pass.
-  const ok = (n, c) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n); };
+  const { ok } = watch;   // the shared set-up (#534)
   // As the test superuser (made by tools/devserver.sh): point the server's mail at tools/mailsink.py.
   const su = { token: await watch.su(B) };
   await fetch(B+'/api/settings', { method:'PATCH', headers:{'content-type':'application/json', Authorization: su.token}, body: JSON.stringify({ meta:{ senderName:'Character sheets', senderAddress:'sheets@example.test' }, smtp:{ enabled:true, host:'127.0.0.1', port:watch.MAIL_PORT, tls:false } }) });
@@ -24,7 +24,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'First-pass-123'); await p.evaluate(watch.makeAccount); await p.click('#pwgo');
   // a problem adding shows right under the Add button (not a pop-up at the bottom): a link that isn't one, then a
   // character D&D Beyond doesn't give (no saved answer for 900000099); the next try clears it
-  await p.waitForSelector('#add'); await p.fill('#add input[name=url]', 'not a link'); await p.click('#add button.primary');
+  await p.waitForSelector('#add');
+  // #869 (UX audit A1): a brand-new account's first screen at 390 shows the DM's way in, without scrolling (it sat
+  // ~1,150 px down, under the whole how-to)
+  ok('new account, 390: "Running the game instead? Open the DM Tools" on the first screen', await p.evaluate(() => { const a = document.querySelector('a[href="/dm"]'), r = a && a.getBoundingClientRect();
+    return !!r && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && /Running the game/.test(a.parentElement.textContent); }));
+  await p.fill('#add input[name=url]', 'not a link'); await p.click('#add button.primary');
   const under = () => p.evaluate(() => { const e = document.querySelector('#adderr'), b = document.querySelector('#add button.primary');
     return !!e && e.previousElementSibling === b && !!e.textContent.trim() && !document.querySelector('#msg').textContent && getComputedStyle(e).borderLeftWidth === getComputedStyle(e).borderTopWidth; });
   ok('a wrong link: the message sits under the Add button, same edge all round, no pop-up', await under());
@@ -34,20 +39,32 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   if (process.env.OUT) await p.screenshot({ path: require('path').join(process.env.OUT, 'onboarding-add-error-390.png') });
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await p.click('#add button'); await watch.onboard(p);
   ok('…and gone once a character is added', !(await p.$('#adderr')));
-  await p.waitForSelector('#vitals'); await p.goto(B + '/'); await p.click('[data-hometab=account]'); await p.waitForSelector('#secem');
+  await p.waitForSelector('#vitals'); await p.goto(B + '/'); await p.waitForSelector('[data-hometab=account]');
+  ok('…an account with a character never sees that first step (nothing changes on its home)', !(await p.$('.onbdm')) && !(await p.$('#add.onb')));
+  await p.click('[data-hometab=account]'); await p.waitForSelector('#secem');
   // linked outside logins (security audit 1 Nov): none at first; one attached (here by the superuser, as if from a
-  // Google sign-in) shows with Remove, and Remove takes it off for good
+  // Google sign-in) shows with Disconnect, and Disconnect takes it off for good
   await p.waitForFunction(() => /None linked/.test((document.querySelector('#seclinktxt') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
-  ok('Account: no Google/Apple/Discord login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
+  ok('Account: no Google/Apple/Discord/Twitch login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
+  ok('…titled in plain words on one line, "Sign in with a social account" (no "Social Login (OAuth)", no provider list; #875, #969), with how linking works', await p.evaluate(() => { const t = document.querySelector('.secsocial').textContent;
+    const b = document.querySelector('.secsocial b'), lh = parseFloat(getComputedStyle(b).lineHeight) || 1.45 * parseFloat(getComputedStyle(b).fontSize), lines = b.getBoundingClientRect().height < 1.5 * lh;   // one line at 390 px (it sits in a grid cell, so its height tells)
+    return lines && getComputedStyle(document.querySelector('.secsocial'), '::before').height === '1px' && !/OAuth|Social Login/.test(t) && /Sign in with a social account/.test(t) && /email address/.test((document.querySelector('.seclinkhow') || {}).textContent || ''); }));
   { const su = { token: await watch.su(B) };
     const uid = await p.evaluate(() => pb.authStore.record.id), users = await (await fetch(B + '/api/collections/users', { headers: { Authorization: su.token } })).json();
     await fetch(B + '/api/collections/_externalAuths/records', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: su.token },
       body: JSON.stringify({ collectionRef: users.id, recordRef: uid, provider: 'google', providerId: 'g-' + Date.now() }) }); }
   await p.reload(); await p.click('[data-hometab=account]'); await p.waitForSelector('#seclinks [data-unlink]');
-  ok('…a linked Google login shows, with Remove', /Google/.test(await p.textContent('#seclinks')));
-  await p.click('#seclinks [data-unlink]'); await p.click('.askpop [data-a="1"]');
+  ok('…a linked Google login shows, with Disconnect (not Remove: Menno, 2 Dec)', /Google/.test(await p.textContent('#seclinks')) && (await p.textContent('#seclinks [data-unlink]')).trim() === 'Disconnect');
+  await p.click('#seclinks [data-unlink]'); await p.waitForSelector('.askpop');
+  ok('…Disconnect asks with a red yes, Cancel focused (#875)', await p.evaluate(() => { const y = document.querySelector('.askpop [data-a="1"]'); return /danger/.test(y.className) && !/primary/.test(y.className) && document.activeElement.dataset.a === '0'; }));
+  // #927: the text promised "your password still works" to accounts with no password; now it says what stays
+  const askTxt = await p.textContent('.askpop');
+  ok('…its text says the account and characters stay and emailed codes still work, no password promise (#927)', /account and characters stay/.test(askTxt) && /emailed codes still work/.test(askTxt) && !/password/i.test(askTxt), askTxt);
+  await p.waitForSelector('.askpop.show'); await p.waitForTimeout(400);   // (the box fades in: shoot it fully shown)
+  await p.screenshot({ path: watch.shot('account-disconnect-ask-390.png') });
+  await p.click('.askpop [data-a="1"]');
   await p.waitForFunction(() => !document.querySelector('#seclinks [data-unlink]'), null, { timeout: 5000 }).catch(() => {});
-  ok('…and Remove (after a yes) takes it off', !(await p.$('#seclinks [data-unlink]')) && await p.evaluate(async () => (await pb.collection('_externalAuths').getFullList()).length === 0));
+  ok('…and Disconnect (after a yes) takes it off', !(await p.$('#seclinks [data-unlink]')) && await p.evaluate(async () => (await pb.collection('_externalAuths').getFullList()).length === 0));
   await p.evaluate(() => { const d = document.querySelector('#donepop'); if (d) d.remove(); });
   // change email: wrong code refused, right code changes it
   await p.click('#secem'); await p.fill('#newemail', email2); await p.click('#emsend'); await p.waitForSelector('#emcode');
@@ -138,9 +155,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('sign out everywhere else ends the other session', !ref.ok);
   ok('…and keeps this one', await f.evaluate(async () => { try { await pb.collection('users').authRefresh(); return true; } catch (_) { return false; } }));
   // Remove password: back to codes only
-  await f.waitForSelector('#donepop', { state: 'detached' }); await f.click('#secpwrm'); await f.click('.askpop [data-a="1"]'); await f.waitForSelector('#donepop.show');
+  await f.waitForSelector('#donepop', { state: 'detached' }); await f.click('#secpw'); await f.click('#secpwrm'); await f.click('.askpop [data-a="1"]'); await f.waitForSelector('#donepop.show');
   ok('after Remove, the password no longer signs in', !(await signIn(email3, 'Fourth-pass-111')).ok);
   ok('the password row now offers Set a password', /Set a password/.test(await f.textContent('#secpw')));
+  await f.waitForSelector('#donepop', { state: 'detached' }).catch(() => {}); await f.click('#secpw');
+  ok('no password: Set a password\'s fold holds no Remove password (#875)', await f.evaluate(() => !document.querySelector('#secpwbox').hidden && !document.querySelector('#secpwrm')));
   ok('no script errors', !errs.length);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

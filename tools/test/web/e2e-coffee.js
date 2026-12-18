@@ -27,14 +27,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await setState({ days: 3, last: '2000-01-01' }); await home();
   const L = await p.evaluate(() => { const c = document.querySelector('#coffee'); if (!c) return null; const bs = [...c.querySelectorAll('.btnrow > *')].map(x => x.getBoundingClientRect());
     const go = c.querySelector('[data-coffee=go]'); return { right: go === c.querySelector('.btnrow').lastElementChild && bs.every(r => r.right <= go.getBoundingClientRect().right + 0.5),
-      href: go.getAttribute('href'), blank: go.target === '_blank', after: !!c.previousElementSibling && (c.previousElementSibling.classList.contains('addcard') || c.previousElementSibling.id === 'uname') }; });
-  ok('day 3: the card shows under My characters, Add a character and the username card (list first since 8 Nov), the coffee button last and on the right, opening Buy Me a Coffee in a new tab', L && L.right && L.after && L.blank && /buymeacoffee\.com/.test(L.href), L);
+      href: go.getAttribute('href'), blank: go.target === '_blank', after: !!c.previousElementSibling && c.previousElementSibling.classList.contains('addcard') }; });
+  ok('day 3: the card shows under My characters and Add a character (list first since 8 Nov; the username card left for Settings, #874), the coffee button last and on the right, opening Buy Me a Coffee in a new tab', L && L.right && L.after && L.blank && /buymeacoffee\.com/.test(L.href), L);
   await p.locator('#coffee').screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'home-coffee-card-390.png') });
   // the coffee button opens the support dialog (not straight to one site): three ways, each a new tab; Escape closes
   const dlg = () => p.evaluate(() => { const d = document.querySelector('#dnpop'); return d && { ways: [...d.querySelectorAll('.dnway')].map(a => a.getAttribute('href')), blank: [...d.querySelectorAll('.dnway')].every(a => a.target === '_blank' && /noopener/.test(a.rel)) }; });
   await p.click('#coffee [data-coffee=go]'); await p.waitForSelector('#dnpop.show');
   const D1 = await dlg();
-  ok('the coffee button opens the support dialog: Buy Me a Coffee, PayPal, Revolut, each in a new tab', D1 && D1.blank && D1.ways.length === 3 && /buymeacoffee\.com/.test(D1.ways[0]) && /paypal\.me\//.test(D1.ways[1]) && /revolut\.me\//.test(D1.ways[2]), D1);
+  ok('the coffee button opens the support dialog: Buy Me a Coffee in a new tab; no PayPal or Revolut (#647), no Patreon while its address is empty, no "Pick whatever’s easiest" for one way', D1 && D1.blank && D1.ways.length === 1 && /buymeacoffee\.com/.test(D1.ways[0]) && !(await p.evaluate(() => /easiest/.test(document.querySelector('#dnpop').textContent))), D1);
   ok('…and the card has gone (put off for 10 play days)', !(await p.$('#coffee')) && (await state()).next === 13, await state());
   await p.locator('#dnpop .fbcard').screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'support-dialog-390.png') });
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
@@ -42,19 +42,52 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // the sheet's ☰ menu row and the front page footer open the same dialog
   await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.evaluate(() => { menuOpen = true; paintMenu(); });
   await p.click('#menubox [data-donate]'); await p.waitForSelector('#dnpop.show');
-  ok('the sheet menu’s Support row opens it too', ((await dlg()) || {}).ways.length === 3);
+  ok('the sheet menu’s Support row opens it too', ((await dlg()) || {}).ways.length === 1);
   // on a computer the menu is a window that closes on a click outside it: a click on a way to pay must still open
   // that page straight away (it used to only close the menu, so it took two clicks)
   await p.setViewportSize({ width: 1280, height: 860 }); await p.goto(sheetUrl); await p.waitForSelector('#vitals');
-  await p.context().route(/buymeacoffee|paypal|revolut/, r => r.fulfill({ body: 'ok' }));
+  await p.context().route(/buymeacoffee/, r => r.fulfill({ body: 'ok' }));
   await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-donate]'); await p.waitForSelector('#dnpop.show');
   const [tab] = await Promise.all([p.context().waitForEvent('page', { timeout: 5000 }).catch(() => null), p.click('#dnpop .dnway')]);
   ok('desktop: one click on a way to pay opens it', !!tab); if (tab) await tab.close();
   await p.setViewportSize({ width: 390, height: 900 });
   await p.goto(B + '/legal.html'); await p.click('footer [data-donate]'); await p.waitForSelector('#dnpop.show');
-  ok('…and the footer’s coffee button', ((await dlg()) || {}).ways.length === 3);
+  ok('…and the footer’s coffee button', ((await dlg()) || {}).ways.length === 1);
+  // /support (#650): the pledge, the coffee button opening the same dialog, "opens soon" instead of a Patreon button
+  // while common.support.patreon is empty; the footer links to it
+  await p.goto(B + '/legal'); ok('the footer links to /support', !!(await p.$('footer a[href="/support"]')));
+  await p.goto(B + '/support'); await p.waitForSelector('main h1');
+  const S = await p.evaluate(() => ({ h1: document.querySelector('main h1').textContent, text: document.querySelector('main').textContent,
+    patreon: !!document.querySelector('main a[href*="patreon"]'), robots: !!document.querySelector('meta[name=robots]') }));
+  // (\s: the build keeps the last two words of a line together with a no-break space)
+  ok('/support: the heading, the free-every-feature pledge, "opens soon" and no Patreon button yet, indexable', /Support\sDungeon\sTracker/.test(S.h1) && /every\sfeature/.test(S.text) && /never\sa\sfeature/.test(S.text) && /opens\ssoon/.test(S.text) && !S.patreon && !S.robots, S);
+  await p.screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'support-page-390.png'), fullPage: true });
+  // desktop (/support): the title fits on one line without overflowing the card, and paragraphs keep normal spacing
+  for (const w of [960, 1280, 1440]) {
+    await p.setViewportSize({ width: w, height: 900 });
+    const g = await p.evaluate(() => {
+      const card = document.querySelector('.supportpanel .lostcard'), h1 = card.querySelector('h1');
+      const ps = [...card.querySelectorAll(':scope > p:not(.eyebrow)')].map(el => el.getBoundingClientRect());
+      const gaps = ps.slice(1).map((r, i) => Math.round(r.top - ps[i].bottom));
+      const hr = h1.getBoundingClientRect(), cr = card.getBoundingClientRect(), fs = parseFloat(getComputedStyle(h1).fontSize);
+      return { lines: Math.round(hr.height / (fs * 1.1)), overflow: hr.right > cr.right + 1 || document.documentElement.scrollWidth > innerWidth, gaps };
+    });
+    ok(`/support at ${w}px: title on one line, no overflow, normal paragraph gaps`, g.lines === 1 && !g.overflow && g.gaps.length >= 2 && g.gaps.every(x => x >= 10 && x <= 20), g);
+    if (w === 1280) await p.screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'support-page-1280.png'), fullPage: true });
+  }
+  await p.setViewportSize({ width: 390, height: 900 });
+  await p.click('main [data-donate]'); await p.waitForSelector('#dnpop.show');
+  ok('…its coffee button opens the support dialog', ((await dlg()) || {}).ways.length === 1);
   await setState(Object.assign(await state(), { days: 3, next: 3 })); await home();
+  // #969: Buy me a coffee alone on the top row, I already did and Not now on the row under it; one coffee at a time:
+  // the footer's coffee line hides while the card shows and comes back once it has gone
+  const R = await p.evaluate(() => { const rows = [...document.querySelectorAll('#coffee .btnrow')], box = s => document.querySelector(s).getBoundingClientRect(), f = document.querySelector('footer .foot-support');
+    return { rows: rows.map(r => [...r.children].map(x => x.dataset.coffee).join(' ')), under: box('#coffee [data-coffee=later]').top >= box('#coffee [data-coffee=go]').bottom,
+      footHidden: !!f && !f.getClientRects().length }; });
+  ok('#969: Buy me a coffee alone on top, I already did and Not now under it', R.rows.join('|') === 'go|done later' && R.under, R);
+  ok('#969: while the card shows, the footer has no coffee line', R.footHidden, R);
   await p.click('#coffee [data-coffee=later]');
+  ok('#969: …once Not now took the card away, the footer’s coffee line shows', await p.evaluate(() => !!document.querySelector('footer .foot-support').getClientRects().length));
   ok('Not now: the card goes, back in 10 play days', !(await p.$('#coffee')) && (await state()).next === 13, await state());
   await home(); ok('…and stays away on the next visit', !(await p.$('#coffee')));
   await setState(Object.assign(await state(), { days: 13 })); await home();

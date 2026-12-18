@@ -2,20 +2,24 @@
 // server/campaign_image.go, server/pb_migrations/1765090000_table_pics.js; pages: web/dm-campimg.js, web/dm.js,
 // web/index.js drawCampaigns). Why: it is a new upload path and new stored data. This checks Menno's decisions on a
 // real server, a D&D Beyond campaign table with a DM, a seated co-DM (Corwin's player) and a seated player (Pip's):
-//   1. the DM puts one up on the Settings tab (a big photo, made small on the page first): a banner over the header
+//   1. the DM puts one up on the Settings tab with the one uploader (#294, web/uploader.js): Hang a banner opens its
+//      picker, a 40 MB 7000 px photo goes up under 3 MB and at most 1600 px; then by drag and drop and by paste; the
+//      card's storage line holds the DM's own numbers (GET /api/storage)
 //   2. the seated player sees it on the campaign's card on the home page
 //   3. a seated player can't put one up or take it off; someone not at the table can't list, open or download it
 //      (a board tablet's session isn't a player's: the rule asks for one); the player and the co-DM can download it
 //   4. a fake file, a picture too big once decoded and an upload over 10 MB are refused; the stored file holds none of
 //      the upload's EXIF block
-//   5. the co-DM replaces it on their Table tab; the DM removes it (asks first): gone from the header and the card
+//   5. the co-DM replaces it on their Table tab, counted on the co-DM's own storage line (and off the DM's); the DM
+//      removes it (asks first): gone from the header and the card
+//   6. a full account (1 MB allowance, 2 MB used): the storage-full message with its quota, nothing stored
 // Screens (campimg-*.png in $OUT): the DM header and the Settings card at 320, 390 and 1280, light and dark, and the
-// home card at 390 and 1280, with a worst-case table name.
+// home card at 390 and 1280, with a worst-case table name; the card alone at 320, 390 and 1280, and full at 1280.
 // Run: bash tools/verify.sh e2e-campimg (a fresh local server with the saved D&D Beyond answers).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090', CAMP = '900200001';
+const B = watch.B, CAMP = '900200001';
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), J = { 'content-type': 'application/json' };
   const su = await watch.su(B);
   const api = async (p, body, tok, method) => { const r = await fetch(B + p, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign({}, watch.OWN, tok ? { Authorization: tok } : {}, body instanceof FormData ? {} : J),
@@ -53,6 +57,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', CAMP = '900200001';
   const withExif = jpg => { const app1 = Buffer.concat([Buffer.from('Exif\0\0II*\0\x08\0\0\0\0\0\0\0\0\0', 'latin1'), Buffer.from('GPS 45.3N 0.2E Pixel-9-Pro SECRET-TAG')]);
     const len = Buffer.alloc(2); len.writeUInt16BE(app1.length + 2); return Buffer.concat([jpg.subarray(0, 2), Buffer.from([0xFF, 0xE1]), len, app1, jpg.subarray(2)]); };
 
+  // the uploader in the card: its picker, and a file dropped on it or pasted into it (as a desktop or phone hands it over)
+  const ZONE = '#dmcampimg .upzone', pick = (p, buf, name) => p.setInputFiles(ZONE + ' [data-in="pick"]', { name: name || 'pic.jpg', mimeType: 'image/jpeg', buffer: buf });
+  const hand = (p, kind, buf) => p.evaluate(([sel, kind, bytes]) => { const el = document.querySelector(sel); el.focus();
+    const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(bytes)], kind + '.jpg', { type: 'image/jpeg' }));
+    el.dispatchEvent(kind === 'paste' ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }) : new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); }, [ZONE, kind, Array.from(buf)]);
+  const newBanner = (p, old) => watch.until(p, s => { const i = document.querySelector('.dmhead .dmban img'); return !!i && i.getAttribute('src') !== s && i.complete && i.naturalWidth > 0; }, old, 30000);
+  const src = p => p.getAttribute('.dmhead .dmban img', 'src').catch(() => null);
+  // the width and height in a JPEG's frame header (SOF0 or SOF2), found in an upload's body
+  const jpegSize = buf => { for (let i = buf.indexOf(Buffer.from([0xFF, 0xD8, 0xFF])) + 2; i > 1 && i < buf.length - 9;) { const m = buf[i + 1];
+    if (m === 0xC0 || m === 0xC2) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)]; i += 2 + buf.readUInt16BE(i + 2); } return null; };
+  // the storage line as the page writes it (web/uploader.js size()), from the account's own GET /api/storage
+  const mb = b => Math.round(b / (1 << 20)) + ' MB', usage = async a => (await api('/api/storage', null, a.tok)).j || {};
+  const lineSays = (p, u) => watch.until(p, t => ((document.querySelector('#dmcampuse') || {}).textContent || '') === t, 'Storage: ' + mb(u.used) + ' of ' + mb(u.quota) + ' used', 15000);
   let back = null;   // the table as it was: put back at the end, for the tests after this one on the same server (e2e-campaigns reads its name)
   try {
     // ── the table: Pip and Corwin verified in Saltreach Crossing (both seated), a DM and an outsider ──
@@ -75,9 +92,21 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', CAMP = '900200001';
     await d.goto(B + '/dm.html?table=' + tid); await d.waitForSelector('.dmtabs'); await dmTab(d, 'settings');
     ok('1. Settings has the campaign picture card with "Hang a banner"', /Hang a banner/.test(await d.textContent('#dmcampimg')) && !(await d.$('#dmcampdel')));
     await shot(d, 'card-empty-1280', '#dmcampimg');
-    await d.setInputFiles('#dmcampfile', { name: 'big-photo.jpg', mimeType: 'image/jpeg', buffer: photo });
-    ok('1. …the banner shows over the header', await loaded(d, '.dmhead .dmban img'));
+    ok('1. the card has the uploader and the DM\'s storage line', !!(await d.$(ZONE)) && await lineSays(d, await usage(dm)), await d.textContent('#dmcampimg'));
+    const sent = []; d.on('request', r => { if (r.method() === 'POST' && r.url().includes('/campimg/')) sent.push(r.postDataBuffer() || Buffer.alloc(0)); });
+    const huge = await picture(7000, 4000, 'image/jpeg'), padded = Buffer.concat([huge, Buffer.alloc((40 << 20) - huge.length)]);   // bytes after the JPEG's end: 40 MB, still one picture
+    const [chooser] = await Promise.all([d.waitForEvent('filechooser'), d.click('#dmcampup')]);
+    await chooser.setFiles({ name: 'big-photo.jpg', mimeType: 'image/jpeg', buffer: padded });
+    ok('1. …Hang a banner picks a 40 MB photo: the banner shows over the header', await newBanner(d, null));
+    const wh = sent[0] && jpegSize(sent[0]);
+    ok('1. …sent under 3 MB, at most 1600 px (the page made it small)', sent.length === 1 && sent[0].length < 3 << 20 && wh && Math.max(...wh) === 1600, [sent.map(x => x.length), wh]);
+    ok('1. …the storage line counts it', await lineSays(d, await usage(dm)), await d.textContent('#dmcampimg'));
     ok('1. …and the card says so, with a preview, Hang a new one and Remove', /The banner is up/.test(await d.textContent('#dmcampimg')) && await loaded(d, '#dmcampimg .dmcampprev img') && !!(await d.$('#dmcampdel')) && /Hang a new one/.test(await d.textContent('#dmcampup')));
+    for (const kind of ['drop', 'paste']) {
+      const old = await src(d); await hand(d, kind, await picture(1200, 500, 'image/jpeg'));
+      ok('1. a picture ' + (kind === 'drop' ? 'dropped on' : 'pasted into') + ' the uploader replaces it', await newBanner(d, old) && /The banner is up/.test(await d.textContent('#dmcampimg')));
+    }
+    ok('1. …one request each', sent.length === 3, sent.length);
     const rec = ((await api('/api/collections/table_pics/records?filter=' + encodeURIComponent('table="' + tid + '"'), null, dm.tok)).j.items || [])[0];
     ok('1. stored once, the big copy at most 1600 px (the page made it small first)', !!rec && rec.file && rec.small, rec);
     for (const [vp, nm] of [[{ width: 1280, height: 900 }, '1280'], [{ width: 390, height: 844 }, '390'], [{ width: 320, height: 700 }, '320']]) for (const sc of ['dark', 'light']) {
@@ -85,7 +114,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', CAMP = '900200001';
       const fits = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.dmban, #dmcampimg')].every(e => e.getBoundingClientRect().right <= innerWidth + .5));
       ok('1. ' + nm + ' ' + sc + ': nothing runs off the screen', fits);
       ok('1. ' + nm + ' ' + sc + ': the banner spans the whole header', await p.evaluate(() => Math.abs(document.querySelector('.dmban').getBoundingClientRect().width - document.querySelector('#dmhead').getBoundingClientRect().width) < 3));
-      await shot(p, 'dm-' + nm + '-' + sc); await p.context().close();
+      await shot(p, 'dm-' + nm + '-' + sc); await dmTab(p, 'settings'); await loaded(p, '#dmcampimg .dmcampprev img'); await shot(p, 'card-' + nm + '-' + sc, '#dmcampimg'); await p.context().close();
     }
 
     // ── 2. the seated player's campaign card ──
@@ -126,12 +155,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', CAMP = '900200001';
     ok('4. still one picture for the table, the replaced files gone', (await file(dm, rec)).s === 404);
 
     // ── 5. the co-DM replaces it on their Table tab; the DM removes it ──
+    await api('/api/collections/foe_pics/records', { owner: co.id, eid: 'co' + String(t).slice(-6), bytes: 5 << 20 }, su);   // 5 MB of the co-DM's own: their line isn't the DM's
     const c = await page(co, { width: 390, height: 844 }, 'light');
     await c.goto(B + '/dm.html?table=' + tid); await c.waitForSelector('.dmtabs'); await dmTab(c, 'settings');
-    const before = await c.getAttribute('.dmhead .dmban img', 'src');
-    await c.setInputFiles('#dmcampfile', { name: 'new.jpg', mimeType: 'image/jpeg', buffer: await picture(1600, 900, 'image/jpeg') });
-    await c.waitForFunction(s => { const i = document.querySelector('.dmhead .dmban img'); return i && i.getAttribute('src') !== s && i.complete && i.naturalWidth > 0; }, before).catch(() => {});
-    ok('5. the co-DM\'s Table tab replaces it: a new banner', (await c.getAttribute('.dmhead .dmban img', 'src')) !== before);
+    const coWas = await usage(co);
+    ok('5. the co-DM\'s card shows the co-DM\'s own storage', coWas.used === 5 << 20 && await lineSays(c, coWas), [coWas, await c.textContent('#dmcampimg')]);
+    const before = await src(c);
+    await pick(c, await picture(1600, 900, 'image/jpeg'), 'new.jpg');
+    ok('5. the co-DM\'s Table tab replaces it: a new banner', await newBanner(c, before));
+    const coNow = await usage(co), mine = ((await api('/api/collections/table_pics/records?filter=' + encodeURIComponent('table="' + tid + '"') + '&fields=bytes,by', null, su)).j.items || [])[0] || {};
+    ok('5. …counted on the co-DM\'s storage (and line), not the DM\'s', mine.by === co.id && coNow.used === coWas.used + mine.bytes && (await usage(dm)).used === 0 && await lineSays(c, coNow), [coWas, coNow, mine]);
     await loaded(c, '.dmhead .dmban img'); await shot(c, 'codm-390-light');
     await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'settings'); await loaded(d, '.dmhead .dmban img');
     await d.click('#dmcampdel');
@@ -142,6 +175,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', CAMP = '900200001';
     const p = await page(pl, { width: 390, height: 844 }); await p.goto(B + '/'); await p.click('[data-hometab=party]'); await p.waitForSelector('#shared[data-ready]');
     ok('5. …and from the player\'s card', !!(await p.$('.campcard[data-camp="' + CAMP + '"]')) && !(await p.$('.campcard[data-camp="' + CAMP + '"] .campban')));
     ok('5. nothing stored', ((await api('/api/collections/table_pics/records', null, dm.tok)).j.items || []).filter(x => x.table === tid).length === 0);
+
+    // ── 6. a full account: 1 MB allowance, 2 MB of handouts already ──
+    await api('/api/collections/foe_pics/records', { owner: dm.id, eid: 'dm' + String(t).slice(-6), bytes: 2 << 20 }, su);
+    await api('/api/collections/users/records/' + dm.id, { storage_mb: 1 }, su, 'PATCH');
+    await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'settings');
+    ok('6. the storage line says it\'s over: 2 MB of 1 MB', await lineSays(d, { used: 2 << 20, quota: 1 << 20 }), await d.textContent('#dmcampimg'));
+    await pick(d, await picture(1200, 500, 'image/jpeg'), 'full.jpg');
+    ok('6. a full account gets "Your storage is full (1 MB)"', await watch.until(d, () => /storage is full \(1 MB\)/.test(document.querySelector('#dmcampimg').textContent), null, 15000), await d.textContent('#dmcampimg'));
+    await shot(d, 'card-full-1280', '#dmcampimg');
+    ok('6. …nothing stored', ((await api('/api/collections/table_pics/records', null, dm.tok)).j.items || []).filter(x => x.table === tid).length === 0);
     for (const x of [d, c, p]) ok('no page errors (' + x.url().replace(B, '') + ')', !x.errs.length, x.errs);
   } catch (e) { ok('ran to the end', false, String(e && e.stack || e)); }
   if (back) await api('/api/collections/tables/records/' + back.id, { name: back.name, dm: '', codm: '' }, su, 'PATCH');

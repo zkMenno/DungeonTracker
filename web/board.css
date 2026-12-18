@@ -79,11 +79,22 @@ body.dm .bcover.lift{opacity:.6}
 .bmap{display:block;max-width:none;max-height:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
 body.mode-maps .bmap{pointer-events:auto;cursor:move}
 .bmap.hid{opacity:.45}
+.bmap:not([src]){background:rgba(127,127,127,.18)}   /* a far map whose picture isn't fetched yet (#692): its place shows */
 .bmap.sel{outline:3px solid var(--brass);outline-offset:-3px}
+/* Line up (#690): the map half see-through over the grid and the maps under it; a round handle on its corner scales it
+   (44 px on screen at any zoom: --iz, as the covers' handles) */
+.bmap.lineup{opacity:.5}
+.bmhandle{position:absolute;left:0;top:0;transform-origin:0 0;z-index:100;pointer-events:auto;touch-action:none;cursor:nwse-resize;width:calc(44px * var(--iz,1));height:calc(44px * var(--iz,1));margin:calc(-22px * var(--iz,1))}
+.bmhandle::after{content:"";position:absolute;inset:calc(12px * var(--iz,1));border-radius:50%;background:var(--surface);box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass);transition:transform var(--t-press) var(--ease-out)}
+@media (hover:hover) and (pointer:fine){.bmhandle:hover::after{transform:scale(1.15)}}
+.bmhandle:active::after{transform:scale(.9)}
 body.mode-grid .bgrid{background-color:var(--brass)}
 
 /* ── Tokens: round portraits, a 3 px ring in the player's colour (enemies red), HP bar, conditions ────── */
-.btok{padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1}
+.btok{padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1;
+  /* badges and condition icons (#865, M4): 12 px on screen at least (--iz is 1 ÷ the zoom, web/board.js applyView), at
+     most half a square so a far zoomed-out board isn't all badges */
+  --b12:min(calc(var(--sq) * .5),max(calc(12px * var(--iz,1)),calc(var(--sq) * .2)))}
 .btok.fixed{cursor:pointer}
 .btok.slide{transition:transform var(--b-slide,250ms) var(--ease-in-out)}
 .btok.lift{z-index:5;cursor:grabbing}
@@ -102,21 +113,24 @@ body.mode-grid .bgrid{background-color:var(--brass)}
    badge (crown, age, moon…) is filled with the enemy face's own colour */
 .blook.mon{width:74%;height:74%;margin-bottom:0;--tb:color-mix(in srgb,#B3261E 14%,var(--surface))}
 .btok.mon .bbadge{bottom:-10%}   /* the copy badge sits on the ring, clear of the drawing's face */
-.bbadge{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .3);line-height:1;
+.bbadge{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-family:var(--f-display,inherit);font-weight:700;font-size:min(calc(var(--sq) * .5),max(calc(12px * var(--iz,1)),calc(var(--sq) * .3)));line-height:1;
   padding:.12em .3em;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 calc(var(--sq) * .02 + 1px) var(--ring);white-space:nowrap;font-variant-numeric:tabular-nums}
 /* bloodied (below half): a red tint over the face, and the word in its label and pop (colour never alone) */
 .btok.bloodied .bface::after{content:"";position:absolute;inset:0;background:rgba(179,38,30,.38);border-radius:50%}
 /* down: grey and tilted 8°, and stays so; the tilt and fade take 300 ms (#239; the grey itself snaps: no filter motion) */
 .btok.down .bface{filter:grayscale(1);opacity:.7;transform:rotate(8deg)}
 .btok.active .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--brass),0 2px 6px rgba(0,0,0,.3)}
-.bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:max(6px,calc(var(--sq) * .08));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+/* turn markers (#939 G4): the ▶ on the token whose turn it is (colour never alone), a faint dashed ring on the next */
+.btok.active::before{content:"▶";position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:2px;z-index:2;font-size:max(calc(10px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none}
+.btok.next .bface{outline:max(1.5px,calc(var(--sq) * .02)) dashed color-mix(in srgb,var(--brass) 55%,transparent);outline-offset:max(2px,calc(var(--sq) * .03))}
+.bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:min(calc(var(--sq) * .16),max(calc(5px * var(--iz,1)),calc(var(--sq) * .08)));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center;transition:transform 300ms var(--ease-out)}
 .bhp.low i{background:#C0392B}
 /* its height (#479): "↑ 9 m" under the token, clear of the HP bar */
 .bht{position:absolute;left:50%;top:calc(100% + max(4px,calc(var(--sq) * .06)));transform:translateX(-50%);font-size:max(11px,calc(var(--sq) * .17));line-height:1.2;
   padding:1px 6px;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line);white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
 .bphv{min-width:6.5em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
-.bconds{position:absolute;top:-4%;right:-6%;font-size:max(12px,calc(var(--sq) * .2));line-height:1;padding:2px 4px;border-radius:99px;background:var(--surface);
+.bconds{position:absolute;top:-4%;right:-6%;font-size:var(--b12);line-height:1;padding:2px 4px;border-radius:99px;background:var(--surface);
   box-shadow:0 0 0 1px var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* ── Top bar ──────────────────────────────────────────────────────────────────────────────────────────── */
@@ -129,13 +143,22 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .bconn:not([hidden]) + .bfs{margin-left:0}
 .btitle{min-width:0;background:color-mix(in srgb,var(--surface) 88%,transparent);border-radius:12px;padding:4px 12px;box-shadow:0 0 0 1px var(--line)}
 .btitle h1{font-family:var(--f-display,inherit);font-size:1.125rem;overflow-wrap:anywhere;line-height:1.25}
-/* phones: a long table name keeps to two lines, so the title card never covers the "no map yet" note under it; the
-   whole name is its title (web/board.js) and on the DM screen (#368) */
-@media (max-width:640px){ .btitle h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden} }
+/* phones (#861, the #857 audit: at 320 the name stood one letter per line, in a fight the card grew over "← Home" and
+   the rail): ← Home and Undo, Redo, Full screen keep the first row; the title card gets its own row under them, right
+   of the rail, each line cut short on one line. The whole name is its title (web/board.js) and on the DM screen (#368). */
 .btitle p{margin:0}
+@media (max-width:640px){
+  .btop{gap:8px}
+  .bconn{padding:4px 10px;font-size:.75rem}
+
+  .btitle{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);width:fit-content;max-width:calc(100vw - 104px);box-sizing:border-box}
+  .btitle h1,.btitle p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btitle h1{font-size:1rem}
+}
 .bconn{margin-left:auto;background:#7A4B00;color:#FFF6E6;border-radius:999px;padding:6px 14px;font-weight:700;font-size:.875rem;flex:none}
 .blocknote{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);margin:0;background:var(--surface);border-radius:999px;padding:6px 14px;
   box-shadow:0 0 0 1px var(--line);z-index:9;font-size:.875rem;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
+@media (max-width:640px){ .blocknote{top:calc(env(safe-area-inset-top) + 104px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;border-radius:12px} }   /* under the title row (#861) */
 
 /* ── Left rail (#538, web/board-bar.js): one button per group (View, Mark, Build the map, Table) down the left, under
    the top bar; a group's tools open in a flyout beside it. Laptop: icon and a short label; phone: icon only (the label
@@ -180,12 +203,46 @@ body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
 .bconn:not([hidden]) + .bcl{margin-left:0}
 .bcl .bb{background:var(--surface);box-shadow:0 0 0 1px var(--line)}
 .bcl .bfs{margin-left:0}
-.bmode{font-size:.8125rem;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line);white-space:nowrap;flex:none}
-.bmode.turn{background:var(--brass);color:var(--sea-ink,#0b1a24)}
+/* the movement mode: plain text, not a pill (M12, #863: "In turns" read as a button); a halo keeps it readable on a map */
+.bmode{font-size:.8125rem;font-weight:700;padding:4px 2px;white-space:nowrap;flex:none;text-shadow:0 0 3px var(--surface),0 0 6px var(--surface)}
+.bmode[hidden]{display:none}
+/* The DM's turn strip (#863, web/board.js paintTurnbar): the round line, Back and Next turn on one card, in the top
+   cluster before Saved; its message and the DM Tools line hang under it, out of the top bar's flow (a tap goes through
+   them to the map). Phones: its own row under the title card, right-aligned, the round line cut with an ellipsis (the
+   whole line is its title). Next turn is the primary, on the right; Back is ‹ alone up to 900 px (its name stays). */
+.bturnbar{position:relative;flex:0 1 auto;min-width:0}
+.bturnbar[hidden]{display:none}
+.btbrow{display:flex;align-items:center;gap:6px;min-width:0;padding:2px;border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:0 0 0 1px var(--line)}
+.btbround{font-size:.875rem;font-weight:700;padding:0 6px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:260px;font-variant-numeric:tabular-nums}
+.bcl .btbrow .bb{box-shadow:none}
+.bcl .bb.btbnext{background:var(--sea);border-color:var(--sea);color:var(--sea-ink,#0b1a24)}
+.bcl .bb.btbnext .blab{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+@media (hover:hover) and (pointer:fine){ .bcl .bb.btbnext:not(:disabled):hover{filter:brightness(1.06)} }
+/* with the strip on, the top cluster shrinks too: the title card first, to one cut line (its title has the whole name, as
+   on phones, #861), then the round line, never under ~7 words' room; up to 1200 px Undo, Redo and Back show their
+   icons only (their names stay) */
+body:has(#bturnbar:not([hidden])) .bcl{flex:0 1 auto;min-width:0}
+body:has(#bturnbar:not([hidden])) .btitle{min-width:80px;flex-shrink:4}
+body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:641px){ .btbround{min-width:7.5em} }
+@media (max-width:1200px){ body:has(#bturnbar:not([hidden])) .bcl .bb:not(.btbnext) .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  body:has(#bturnbar:not([hidden])) .bcl .bb{padding:0 12px} }
+.btbnotes{position:absolute;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;width:max-content;max-width:min(360px,calc(100vw - 24px))}
+.btbnotes p{margin:0;padding:6px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--line);text-align:right;overflow-wrap:anywhere}
+.btbnotes p[hidden]{display:none}
+.btbmsg{font-weight:700}
 .bsave{padding:4px 10px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line);white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
 .bsave.on{color:var(--ink)}
 .bsave[hidden]{display:none}
 @media (max-width:640px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 10px;font-size:1.125rem} .bmode,.bsave{display:none} }
+@media (max-width:640px){
+  .bturnbar{position:fixed;top:calc(env(safe-area-inset-top) + 104px);right:calc(env(safe-area-inset-right) + 12px);max-width:calc(100vw - 104px - env(safe-area-inset-left) - env(safe-area-inset-right));z-index:9}
+  body:has(#bmove:not([hidden])) .bturnbar{top:calc(env(safe-area-inset-top) + 124px)}   /* the title card's move line */
+  .btbrow{flex-wrap:wrap;justify-content:flex-end;border-radius:16px;gap:2px 6px}
+  .btbround{flex:1 0 100%;max-width:none;box-sizing:border-box;padding:6px 10px 0;text-align:right}
+  .bcl .bb.btbnext{font-size:.9375rem}
+  .btbnotes{position:static;margin:6px 0 0 auto;max-width:100%}
+}
 @media (max-width:900px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 12px;font-size:1.125rem} }
 body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{opacity:.45}
 
@@ -196,10 +253,19 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
    top bar, clear of the middle where your own token is when the board follows you */
 .bempty button{pointer-events:auto}
 .bempty p{margin:0 0 8px}.bempty p:last-child{margin:0}
-@media (max-width:640px){ .bempty{top:calc(env(safe-area-inset-top) + 76px);transform:translateX(-50%);padding:10px 16px} }
+@media (max-width:640px){ .bempty{top:calc(env(safe-area-inset-top) + 104px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   overflow-x:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray > *{pointer-events:auto}
+/* #864 (M3): groups ("Goblin ×8") and their ▾, Place everyone first; on a tablet or computer the tray wraps onto two rows
+   and then scrolls inside itself, with "n more ›" at its end while some of it is out of sight (a phone: one row, sideways) */
+.btgrp{display:inline-flex;gap:2px;flex:none}
+.btgrp .grp{border-radius:999px 0 0 999px}
+.btopen{border-radius:0 999px 999px 0;padding:0 12px;min-width:44px;justify-content:center}
+.ball{font-weight:700;border-color:var(--brass)}
+.btmore{position:sticky;right:0;bottom:0;flex:none;align-self:flex-end;font:inherit;font-size:.8125rem;font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--brass);
+  background:var(--surface);color:var(--ink);cursor:pointer;pointer-events:auto}
+@media (min-width:641px){ .btray{flex-wrap:wrap;max-width:min(960px,calc(100vw - 200px));max-height:108px;overflow-y:auto;overflow-x:hidden;justify-content:center} }
 .btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
 .btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:pan-x}
 .btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -215,6 +281,11 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 @starting-style{.btoast{opacity:0;transform:translateY(8px)}}
 .btoast.out{opacity:0}
 .btoast.bad{background:#8C1D18;color:#FFF6E6}
+/* "Reveal here" (#866): the hint with its ✕, and the Undo after it; their buttons take taps (the toasts' box doesn't) */
+.btoast:has(button){display:flex;align-items:center;justify-content:center;gap:10px;text-align:left}
+.btoast button{pointer-events:auto;flex:none}
+.btoast .iconbtn{min-width:44px;min-height:44px}
+body.rooming .bstage{cursor:crosshair}
 
 /* ── The token pop and the DM's panels (popover on a computer, bottom sheet on a phone) ──────────────── */
 .bpop,.bpanel{position:fixed;z-index:25;background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);
@@ -226,10 +297,16 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
   transition:transform var(--t-sheet) var(--ease-drawer),opacity var(--t-sheet) var(--ease-drawer)}
 @starting-style{.bpop.sheet{transform:translateY(100%);opacity:1}}
 .bpop.sheet.shut{transform:translateY(100%);opacity:1}
+/* one place for every tool's options (#866, M8): a panel on the right under the top bar on a tablet or computer (the
+   map's left stays clear beside the rail, where a fitted map starts), a bottom sheet on a phone; Marks and Walls
+   (.bdtools) too. Closed by its ✕ or Escape (web/board-bar.js) */
 .bpanel{right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 64px);width:340px;transform-origin:top right}
 @media (max-width:640px){ .bpanel{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px);max-height:55dvh;transform-origin:bottom center} }
 .bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
+/* the "?" (#866): how-to text folds behind it, in every panel at once */
+body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
+.bhelpbtn[aria-expanded="true"]{background:var(--brass);color:var(--sea-ink,#0b1a24)}
 .bphp{font-size:1.125rem;margin:4px 0}
 /* renaming a token (#291): the field under the name */
 .bpname{margin:0 0 8px}
@@ -264,6 +341,15 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bcheck input{width:22px;height:22px}
 .bmlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .bmrow{border:1px solid var(--line);border-radius:12px;padding:8px}
+.bground .bskb img{width:100%;height:48px;object-fit:cover;border-radius:8px}   /* the Ground tiles (#538 job 5): a swatch, not an icon */
+.bmlib{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}   /* the battle map library (#662): a picture big enough to judge a map by */
+.bmlib .bskb{align-content:start}
+.bmlib .bskb img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:var(--line)}
+.bphead .btn.small{flex:none}
+.bmlrow{align-items:center;padding:2px 0 4px;margin:0}   /* one sideways row per filter group (#662 C), its name first */
+.bmlg{flex:none;min-width:4.5em}
+#bmlf{margin:6px 0 4px}
+.bmlcount{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:2px 0 6px;font-variant-numeric:tabular-nums}
 .bmrow.sel{border-color:var(--brass)}
 .bmpick{font:inherit;font-weight:700;background:none;border:0;color:var(--ink);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
 .bfail{max-width:420px;margin:20vh auto 0;padding:20px;background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line);text-align:center}
@@ -371,9 +457,23 @@ body.mode-fog .bstage{cursor:crosshair}
 .bdping.still b{animation:bddot 2000ms linear forwards}
 .bdtools{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:11;display:grid;justify-items:center;gap:6px;
   width:max-content;max-width:calc(100vw - 16px)}
+@media (min-width:641px){
+  .bdtools{left:auto;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 64px);bottom:auto;transform:none;justify-items:stretch;width:240px;max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain}
+  .bdtools .bdrow{position:relative;flex-direction:column;align-items:stretch;border-radius:16px;overflow:visible;padding-top:56px;background:var(--surface)}
+  .bdtools .bdrow .bb{justify-content:flex-start;width:100%}
+  .bdtools .bdrow .bwtl{width:100%}
+  .bdtools .bdsep{width:auto;height:1px;margin:2px 0}
+  .bdtools .bdrow .bdx,.bdtools .bdrow .bhelpbtn{position:absolute;top:6px;width:44px;justify-content:center}   /* ✕ and ? on the panel's top edge */
+  .bdtools .bdrow .bdx{right:6px} .bdtools .bdrow .bhelpbtn{right:54px}
+  .bdtools::before{content:attr(data-title);position:absolute;z-index:1;left:16px;right:104px;top:18px;font-weight:700;line-height:1.2;pointer-events:none;overflow-wrap:anywhere}   /* its name, as a panel's title */
+  .bdhint{border-radius:12px;text-align:left}
+}
+
 .bdrow{display:flex;align-items:center;gap:4px;padding:6px;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:999px;
   box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
 .bdrow::-webkit-scrollbar{display:none}
+/* a phone (M9): the row wraps instead of running past the edge at 320 px */
+@media (max-width:640px){ .bdtools .bdrow{flex-wrap:wrap;justify-content:center;border-radius:20px;overflow:visible} .bdtools .bdsep{display:none} }
 .bdsep{width:1px;align-self:stretch;background:var(--line);margin:0 2px;flex:none}
 .bdhint{margin:0;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 0 0 1px var(--line);
   text-align:center;text-wrap:balance;max-width:min(480px,calc(100vw - 32px))}
@@ -382,19 +482,33 @@ body.drawing .bstage{cursor:crosshair}
 .bdsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 
 /* #346: the "Your turn!" / "You're next" banner (web/board.js turnAlert), the same as the sheet's (src/app.css) */
-.turnalert{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
-  min-width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 8px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);
-  border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out);
-  -webkit-user-select:none;user-select:none}
-.turnalert.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent),0 8px 24px rgba(0,0,0,.25)}
-.turnalert.pre{opacity:0;transform:translateX(-50%) translateY(-8px)}
-.turnalert .emo{font-size:22px}
-.turnalert .tatxt{display:flex;flex-direction:column;flex:1;line-height:1.25}
-.turnalert .tatxt b{font-size:17px}
-.turnalert .x{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer;border-radius:10px}
-.turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
-@media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }
-@media (hover:hover) and (pointer:fine){ .turnalert .x:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)} }
+/*@include src/turnalert.css*/
+/* #861: on a phone it takes the title card's row (it says the same), so ← Home, Undo and Full screen stay free; wider, the
+   centred banner already falls between them */
+@media (max-width:640px){
+  .turnalert{top:calc(env(safe-area-inset-top) + 60px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);transform:none;min-width:0;max-width:none}
+  .turnalert.pre{transform:translateY(-8px)}
+}
+/* in a fight the title card has the turn lines too: the notes under it go lower (#861) */
+@media (max-width:640px){ body:has(#bround:not([hidden])) .bempty,body:has(#bround:not([hidden])) .blocknote{top:calc(env(safe-area-inset-top) + 140px)} }
+/* …and under the DM's turn strip (#863) */
+@media (max-width:640px){
+  body:has(#bturnbar:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 188px)}
+  body:has(#bturnbar:not([hidden]) .btbnotes p:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 248px)}
+  body:has(#bturnbar:not([hidden]) .btbmsg:not([hidden])):has(#bturnbar:not([hidden]) .btbfoe:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 308px)}
+}
+/* a small phone, so Full screen still fits the top row (#861's break-ui pass: at 320 it went off the right edge):
+   offline, "Reconnecting…" takes Undo and Redo's place (they can't work offline); with the DM's Done, ← stands alone
+   (its words stay its name) */
+@media (max-width:400px){
+  body.offline .bcl #bundo,body.offline .bcl #bredo{display:none}
+  body.editmap .bback .bbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  body.editmap .bback{min-width:44px;padding:0 12px}
+}
+@media (max-width:640px) and (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:none} }
+/* #861 (M6): the rail steps back behind a token's bottom sheet instead of covering its
+   name and HP; the part above the sheet still works (the menu's sheet already sits above it) */
+body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]))){z-index:24}   /* (its flyout open: in front again) */
 .bptms{margin-top:8px}
 .bptm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 .bptm .bstep{display:flex;align-items:center;gap:6px}
@@ -419,7 +533,7 @@ body.drawing .bstage{cursor:crosshair}
 .basklist .bad{color:var(--hp)}
 
 /* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
-.bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:max(12px,calc(var(--sq) * .2));font-weight:700;line-height:1;padding:3px 6px;
+.bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:var(--b12);font-weight:700;line-height:1;padding:3px 6px;
   border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring at 45°, whatever the size */
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds,.btok.tiny .bac{font-size:11px}
@@ -445,6 +559,7 @@ body.drawing .bstage{cursor:crosshair}
 /* ── Context menu (#538 job 2, web/board-bar.js BoardMenu): a right-click's menu at the pointer; a long press's as a
    sheet from the bottom. Occasional: the menu's own short fade and scale (DESIGN.md §4), a plain fade with reduced motion. */
 .bctx{position:fixed;z-index:35;display:flex;flex-direction:column;gap:2px;padding:6px;min-width:200px;max-width:min(320px,calc(100vw - 16px));box-sizing:border-box;
+  max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;   /* a long list (#697: Add an NPC here) scrolls */
   background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);transform-origin:left top;
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
 @starting-style{.bctx{opacity:0;transform:scale(.95)}}
@@ -459,6 +574,7 @@ body.drawing .bstage{cursor:crosshair}
 @starting-style{.bctx.sheet{opacity:0;transform:translateY(24px)}}
 .bctx.sheet .bctxi{min-height:48px;font-size:1rem}
 .bctxc{align-self:flex-end;margin-top:4px}
+.bctxsub{display:block;font-size:.8125rem;color:var(--muted);margin-top:2px}   /* an item's help line */
 @media (prefers-reduced-motion:reduce){ @starting-style{.bctx,.bctx.sheet{transform:none}} }
 /* Edit map (#538 job 3): the quiet chip and Done top right while a Build tool is open (phones: Done only) */
 .bedit{font-size:.8125rem;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;flex:none;color:var(--brass);background:var(--surface);
@@ -466,3 +582,48 @@ body.drawing .bstage{cursor:crosshair}
 .bedit[hidden],.bdone[hidden]{display:none}
 .bcl .bdone{box-shadow:0 0 0 1px var(--brass)}
 @media (max-width:640px){ .bedit,body.editmap .btitle{display:none} }   /* no room on a phone: Done alone, the name back after it */
+/* ── Cards on the map (#697, web/board-cards.js): notes, NPC portraits and handouts, over the fog and under the tokens.
+   Sizes are world pixels (they zoom with the map); --fs comes from the card's width. The DM sees a hidden card dimmed,
+   dashed and labelled (colour never alone). Press: the scale property, since transform holds the card's place. ── */
+.bcards{position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
+.bcard{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;gap:.4em;padding:.7em;box-sizing:border-box;min-width:0;
+  max-height:calc(var(--fs) * 24);overflow:hidden;border:0;border-radius:calc(var(--fs) * .6);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs);line-height:1.4;
+  text-align:left;cursor:pointer;box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--line),0 6px 18px rgba(0,0,0,.3);
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:scale var(--t-press) var(--ease-out),box-shadow var(--t-small) ease}
+.bcard:active{scale:.97}
+.bcard:focus-visible{outline:calc(3px * var(--iz,1)) solid var(--brass);outline-offset:calc(2px * var(--iz,1))}
+@media (hover:hover) and (pointer:fine){ .bcard:hover{box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass),0 6px 18px rgba(0,0,0,.3)} }
+.bcard.hid{opacity:.78;outline:calc(2px * var(--iz,1)) dashed var(--muted);outline-offset:calc(-1px * var(--iz,1))}
+.bcard.lift{opacity:.85;z-index:5}
+.bchid{align-self:flex-start;font-size:.7em;font-weight:700;padding:.1em .6em;border-radius:999px;background:color-mix(in srgb,var(--muted) 22%,transparent);color:var(--muted)}
+.bct{font-weight:700;overflow-wrap:anywhere;text-wrap:balance;min-width:0}
+.bcx{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:10;overflow:hidden}
+.bcard.npc .bcx{color:var(--muted);-webkit-line-clamp:3}
+.bcpic{display:grid;place-items:center;aspect-ratio:1;width:100%;border-radius:calc(var(--fs) * .4);overflow:hidden;font-size:3em;font-weight:700;color:var(--muted);
+  background:color-mix(in srgb,var(--brass) 14%,var(--surface))}
+.bcpic img{width:100%;height:100%;object-fit:cover}
+.bcpic.big{width:min(320px,60vw,calc(100dvh - 260px));font-size:4rem;border-radius:12px}
+.bcbtns{gap:8px}
+
+/* the line-up loupe (#939 G1, web/board.js loupe): a round 3× view under the finger, never takes taps, no motion */
+#bloupe{position:fixed;z-index:60;width:120px;height:120px;border-radius:50%;overflow:hidden;pointer-events:none;background:var(--bg,#1b2433);border:2px solid var(--brass);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#bloupe[hidden]{display:none}
+#bloupe .blin{position:absolute;left:0;top:0;transform-origin:0 0}
+#bloupe .blin img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none}
+#bloupe .blin img[hidden]{display:none}
+#bloupe .blin i{position:absolute;opacity:.85}
+#bloupe::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-5px 0 0 -5px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000}
+
+/* the party ribbon (#939 G3, web/board.js paintRibbon): one scrolling line under the top bar, never two */
+.bribbon{position:fixed;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px;max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 6px;border-radius:999px;background:color-mix(in srgb,var(--bg,#1b2433) 82%,transparent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.bribbon::-webkit-scrollbar{display:none}
+.bribbon[hidden]{display:none}
+.bribi{position:relative;flex:0 0 auto;width:36px;height:40px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:start center}
+.bribi img,.bribi span{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px var(--ring);object-fit:cover;display:grid;place-items:center;font-weight:700;background:var(--card,#243047);color:var(--ink,#fff)}
+@media (hover:hover) and (pointer:fine){.bribi:hover img,.bribi:hover span{box-shadow:0 0 0 3px var(--ring)}}
+.bribi:active img,.bribi:active span{transform:scale(.94)}
+.bribi.active img,.bribi.active span{box-shadow:0 0 0 3px var(--brass)}
+.bribi i{position:absolute;left:4px;right:4px;bottom:1px;height:4px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}
+.bribi i b{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
+.bribi.down img,.bribi.down span{filter:grayscale(1);opacity:.7}
+.bribi.down::after{content:"✕";position:absolute;right:0;top:-2px;font-size:11px;color:#B3261E;text-shadow:0 0 2px #fff}

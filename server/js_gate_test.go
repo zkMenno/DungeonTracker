@@ -41,7 +41,7 @@ func through(ctx context.Context, path string, do func() error) error {
 func TestGatePaths(t *testing.T) {
 	for path, want := range map[string]chan struct{}{
 		"/api/health": nil, "/api/realtime": nil, "/api/backups/x.zip": nil, "/": nil, "/henry/170557047": nil, "/sheet.html": nil,
-		"/api/oauth2-redirect": nil, "/api/ddb/900000003": ddbSlots, "/api/ddb/spells/1/3": ddbSlots,
+		"/api/oauth2-redirect": nil, "/api/storage": nil, "/api/ddb/900000003": ddbSlots, "/api/ddb/spells/1/3": ddbSlots,
 		"/api/collections/characters/records/abc": jsSlots, "/api/collections/play/records": jsSlots, "/api/tables/x": jsSlots,
 	} {
 		if got := gateFor(http.MethodGet, path); got != want {
@@ -147,7 +147,7 @@ func TestGateSlowBody(t *testing.T) {
 // The Go upload routes aren't gated (#311): they run no hook while the body arrives and have their own line and slot.
 // Only their POST: removing a map or a picture (DELETE) is a normal gated request.
 func TestGateUploadPaths(t *testing.T) {
-	for _, path := range []string{"/api/portrait/abc", "/api/feedback/shots", "/api/board/map/tbl123", "/api/foe-pic/gob1", "/api/admin/art/candidate"} {
+	for _, path := range []string{"/api/portrait/abc", "/api/feedback/shots", "/api/board/map/tbl123", "/api/board/map/npcpic/abc123def456ghi", "/api/foe-pic/gob1", "/api/admin/art/candidate"} {
 		if gateFor(http.MethodPost, path) != nil {
 			t.Errorf("POST %s waits at the JS gate", path)
 		}
@@ -165,7 +165,7 @@ func TestGateSlowUpload(t *testing.T) {
 	old := jsReadBy
 	jsReadBy = 200 * time.Millisecond
 	defer func() { jsReadBy = old }()
-	for _, path := range []string{"/api/board/map/tbl123", "/api/foe-pic/gob1", "/api/admin/art/candidate"} {
+	for _, path := range []string{"/api/board/map/tbl123", "/api/board/map/npcpic/abc123def456ghi", "/api/foe-pic/gob1", "/api/admin/art/candidate"} {
 		got := make(chan error, 1)
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			e := &core.RequestEvent{Event: router.Event{Request: r, Response: w}}

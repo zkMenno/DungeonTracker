@@ -9,7 +9,7 @@
     "open": "Filter: New, Seen and Planned together (the count follows)",
     "all": "Filter: every status",
     "kind": "Screen-reader label: the kind filter",
-    "allKinds": "Filter: bugs, ideas and other",
+    "allKinds": "Filter: every kind (bugs, ideas, other and picture reports)",
     "stNew": "Status: not looked at yet",
     "stSeen": "Status: read, nothing decided",
     "stPlanned": "Status: going to be done",
@@ -90,8 +90,10 @@
     "tipCharacters": "Chart tooltip for one day of new characters",
     "waysPassword": "Sign-in chart: players with a password",
     "sharePrivate": "Sharing chart",
+    "shareHidden": "Sharing chart: Hidden (only the owner and the campaign's DM read it)",
     "shareParty": "Sharing chart",
-    "sharePublic": "Sharing chart: shared with everyone signed in"
+    "sharePublic": "Sharing chart: shared with everyone signed in",
+    "report": "Kind chip and filter: a report of someone else’s picture (#934)"
   },
   "players": {
     "_": [
@@ -117,6 +119,7 @@
     "roleAdmin": "Text: Admin",
     "roleModerator": "Text: Moderator",
     "private": "Text: private",
+    "hidden": "Text: Hidden (only the owner and the campaign's DM read it)",
     "party": "Text: shared with the party",
     "everyone": "Text: shared with everyone",
     "password": "Text: a password",
@@ -234,7 +237,8 @@
     "staffReinvite": "Text: sent a new invite to",
     "staffRemove": "Text: removed",
     "preview": "Log: a link preview changed (the page follows)",
-    "previewReset": "Log: a link preview back to the default (the page follows)"
+    "previewReset": "Log: a link preview back to the default (the page follows)",
+    "removeUpload": "Admin log action: a reported picture removed (#934)"
   },
   "signin": {
     "_": [
@@ -346,7 +350,8 @@
     "password": "Table row: admins only",
     "staff": "Table row: admins only",
     "log": "Table row: admins only",
-    "tools": "Table row: admins only"
+    "tools": "Table row: admins only",
+    "removeUploads": "Roles table row: admins only (#934)"
   },
   "art": {
     "_": [
@@ -433,7 +438,7 @@
     "hArt": "Fold heading",
     "art1": "Fold text",
     "hReports": "Fold heading",
-    "reports1": "Fold text",
+    "reports1": "Fold text: how staff deal with a reported picture (#934; Menno 17 Dec: admins remove, admins and moderators look, the owner is emailed without the reporter’s name)",
     "hWatch": "Fold heading",
     "watch1": "Fold text",
     "hRules": "Fold heading",
@@ -453,6 +458,7 @@
     "pHelp": "Page picker",
     "pDm": "Page picker",
     "pLegal": "Page picker",
+    "pSupport": "Page picker",
     "pTry": "Page picker",
     "pMap": "Page picker",
     "pSheet": "Page picker",
@@ -480,5 +486,72 @@
     "resetDone": "After a reset",
     "save": "Primary button",
     "saved": "After saving"
+  },
+  "rep": {
+    "_": [
+      "Site admin: a 🚩 Report note in the Feedback tab",
+      "The reported picture, and for admins Remove with a reason and a second step (#934)"
+    ],
+    "picture": "Screen-reader label of the reported picture’s thumbnail",
+    "adminsOnly": "Moderators only, next to the picture: why there is no Remove",
+    "remove": "Button: open the reason box, then send it to the second step",
+    "reason": "Field label: the reason, at most 500 characters, sent to the owner",
+    "reasonHint": "Placeholder of the reason",
+    "reasonNeeded": "Error: Remove with an empty reason",
+    "cancel": "Button: close the reason box or go back from the second step",
+    "sure": "Second step before removing: deleted at once, no undo",
+    "yes": "Button: remove the picture for good",
+    "gone": "Instead of the picture: removed already, or no longer there",
+    "changed": "Instead of the picture: another file is there now (the server’s 409)"
+  },
+  "notify": {
+    "_": [
+      "Site admin: the ✉️ Emails tab",
+      "Each staff member picks which events email them: off, instant or in the daily digest (#160). Security text: keep it plain."
+    ],
+    "tab": "Tab name",
+    "title": "Card heading",
+    "intro": "Card intro: what instant and the digest mean",
+    "choose": "Screen-reader heading over the rows you can change",
+    "off": "Choice: no email for this event",
+    "now": "Choice: an email when it happens",
+    "day": "Choice: counted in the morning summary",
+    "floorHead": "Heading over the security rows that can't be switched off",
+    "alwaysOn": "Shown instead of the choices on a security row",
+    "floorWhy": "One line under the security rows: why they can't be switched off",
+    "saved": "After a choice is saved",
+    "test": "Button: send a test email to yourself",
+    "testSent": "After the test email went out",
+    "testMany": "Test email refused: the hourly limit is reached",
+    "ev": {
+      "_": [
+        "Event names",
+        "One per kind of event, as a row title. Plain words: no player names."
+      ],
+      "staffAdd": "Row title",
+      "staffRole": "Row title",
+      "staffRemove": "Row title",
+      "staffResetApp": "Row title",
+      "staffReinvite": "Row title",
+      "recoveryNew": "Row title",
+      "locked": "Row title",
+      "mailBudget": "Row title",
+      "wrongCode": "Row title",
+      "feedbackNew": "Row title",
+      "report": "Row title",
+      "appOn": "Row title",
+      "inviteUsed": "Row title",
+      "signin": "Row title",
+      "feedbackEdit": "Row title",
+      "feedback": "Row title",
+      "removeUpload": "Row title",
+      "logout": "Event name on the Emails tab",
+      "limits": "Event name on the Emails tab",
+      "storage": "Event name on the Emails tab",
+      "removePassword": "Event name on the Emails tab",
+      "email": "Event name on the Emails tab",
+      "unshare": "Event name on the Emails tab",
+      "art": "Event name on the Emails tab"
+    }
   }
 }

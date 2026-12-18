@@ -77,6 +77,8 @@ server.listen(0, '127.0.0.1', async () => {
       await c2.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
       const q = await c2.newPage(), qe = []; q.on('pageerror', e => qe.push(e.message));
       await q.goto(base + '/try.html?c=brute'); await q.waitForFunction(() => !!document.querySelector('#menubtn') && typeof showTab === 'function');
+      // (in metric, the widest values: "13.5 m"; imperial, the default since #969, reads "45 ft")
+      await q.evaluate(() => { ui.unitsPick = 'metric'; saveUi(); render(); });
       await q.evaluate(() => document.fonts.ready); await q.waitForTimeout(400);
       const t = await q.evaluate(() => { const v = [...document.querySelectorAll('#vitals .vt')].map(e => { const k = e.querySelector('.k'), val = e.querySelector('.v'), lab = [...k.children].find(c => c.offsetParent && getComputedStyle(c).position !== 'absolute') || k;
         return { label: lab.textContent.trim(), size: parseFloat(getComputedStyle(k).fontSize), kcut: k.scrollWidth > k.clientWidth + 1, value: val.textContent.replace(/\s+/g, ' ').trim(), vcut: val.scrollWidth > val.clientWidth + 1 }; });

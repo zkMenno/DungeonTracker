@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Account settings routes: set, change or remove a password, change the email, sign out everywhere else.
 // Called from the Account tab on the home page (web/index.js). All routes need a signed-in user.
-// Also: a Google/Apple/Discord sign-in is refused while signed in; ten password tries per account per 15 minutes
+// Also: a Google/Apple/Discord/Twitch sign-in is refused while signed in; ten password tries per account per 15 minutes
 // (three tries per sign-in code is in Go: otpTries in server/pocketbase-main.go).
 // Most players sign in with emailed codes and never had a password, so no change asks for the old one. Proof comes
 // from 6-digit codes instead: a password change sends one to the current email; an email change sends one to the new
@@ -11,7 +11,7 @@
 // Each handler runs in its own VM, so every constant and helper is defined inside the handler that uses it.
 // Every route that changes the password or email answers with a fresh token: PocketBase ends the old sessions.
 
-// ── Signing in with Google, Apple or Discord never links to a signed-in account ──────────────────────────────
+// ── Signing in with Google, Apple, Discord or Twitch never links to a signed-in account ──────────────────────────────
 // PocketBase attaches a provider login to whoever is signed in when the OAuth2 call arrives (its "fallback" record).
 // Someone holding a player's signed-in phone or token could so add their own Google login to that account: a way back
 // in that "sign out everywhere", a password change or removal don't end (security audit 1 Nov 2026). The app's

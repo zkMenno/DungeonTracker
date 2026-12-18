@@ -156,7 +156,7 @@ withBrowser(async browser => {
       const rolling = await p.evaluate(() => typeof FEATURES !== 'undefined' && FEATURES.throwDice);
       if (rolling) { await p.click('[data-act="menuview"][data-v="rolling"]'); await p.waitForTimeout(250); await p.click('[data-act="rollstyle"][data-m="throw"]'); await p.waitForTimeout(250); }
       const units = await p.evaluate(() => !!document.querySelector('[data-act="menuview"][data-v="units"]'));
-      if (units) { await p.click('[data-act="menuview"][data-v="units"]'); await p.waitForTimeout(250); await p.click('[data-act="units"][data-u="imperial"]'); await p.waitForTimeout(400); }
+      if (units) { await p.click('[data-act="menuview"][data-v="units"]'); await p.waitForTimeout(250); await p.click('[data-act="units"][data-u="metric"]'); await p.waitForTimeout(400); }   // (metric: imperial is the default since #969, so a tap on it would prove nothing)
       const snd = await p.evaluate(() => !!document.querySelector('[data-act="menuview"][data-v="sounds"]'));
       let sndWas = null;
       if (snd) { await openMenu(p); await p.click('[data-act="menuview"][data-v="sounds"]'); await p.waitForTimeout(250); sndWas = await p.evaluate(() => sndPrefs().on);
@@ -174,7 +174,7 @@ withBrowser(async browser => {
       check('390: the dice set picked is kept without any Aye', after.dice === k, { k, after });
       check('390: the dice sets\' new order is kept', JSON.stringify(after.order) === JSON.stringify(order), { order, after: after.order });
       if (rolling) check('390: Dice rolling is kept without any Aye', after.rolling === 'throw', after);
-      if (units) check('390: Units are kept without any Aye', after.units === 'imperial', after);
+      if (units) check('390: Units are kept without any Aye', after.units === 'metric', after);
       if (snd) check('390: the Sounds switch is kept without any Aye', after.snd === !sndWas, { sndWas, after });
       check('390: Tabs at the bottom is kept without any Aye', await p.evaluate(() => ui.tabBar === 'bottom' && document.body.classList.contains('tabsbottom')));
       check('390 (rows): no page errors', !p.errs.length, p.errs); await p.ctx.close();
@@ -231,7 +231,7 @@ withBrowser(async browser => {
     }
 
     // ── One look for every open drawer (Menno, 12 Nov): the header button that opened it (Conditions, Rest, ☰, Roll,
-    //    the stat tiles) gets the brass border, and the drawer itself the same rope border as the HP drawer ──────────
+    //    the stat tiles) gets the brass border, and the drawer itself the same 2 px brass edge (H11-2, Menno 2 Dec; it was rope) ──────────
     { const p = await sheet(browser, base, 390, 844, false), bad = [];
       const col = v => p.evaluate(v => { const s = document.createElement('span'); s.style.color = 'var(' + v + ')'; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }, v);
       const brass = await col('--brass'), rope = await col('--rope');
@@ -240,10 +240,10 @@ withBrowser(async browser => {
       for (const [btn, box, close] of [['#condbtn', '#hpedit', '#condbtn'], ['#restbtn', '#restbox', null], ['#menubtn', '#menubox', '#menubtn'], ['#rollbtn', '#rollbox', null], ['.hptile', '#hpedit', '.hptile']]) {
         if (!(await p.$(btn))) { bad.push({ btn, missing: true }); continue; }
         await p.click(btn); await p.waitForTimeout(450);
-        const l = await look(btn, box); if (!(l.open === 'true' && (btn === '.hptile' || l.btn === brass) && l.box === rope)) bad.push({ btn, l });   // the HP tile keeps its health colour and its own ring
+        const l = await look(btn, box); if (!(l.open === 'true' && (btn === '.hptile' || l.btn === brass) && l.box === brass)) bad.push({ btn, l });   // the HP tile keeps its health colour and its own ring
         if (close) await p.click(close); else await p.evaluate(() => { closeRest(); closeRollBox(); }); await p.waitForTimeout(400);
       }
-      check('390: every open drawer has a brass button and a rope border, like the HP drawer (Conditions, Rest, ☰, Roll; the HP drawer too)', !bad.length, { brass, rope, bad });
+      check('390: every open drawer has a brass button and the same brass edge (H11-2), like the HP drawer (Conditions, Rest, ☰, Roll; the HP drawer too)', !bad.length, { brass, rope, bad });
       check('drawers: no page errors', !p.errs.length, p.errs); await p.ctx.close();
     }
 

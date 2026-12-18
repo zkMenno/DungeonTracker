@@ -8,10 +8,10 @@
 // http://127.0.0.1:8090 (tools/devserver.sh, with fixtures). An invented account, deleted at the end.
 // Prints PASS/FAIL per check and exits non-zero on a failure.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const AXE = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 900))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
   const api = async (method, p, body) => { const r = await fetch(B + p, { method, headers: { 'content-type': 'application/json', Authorization: su },

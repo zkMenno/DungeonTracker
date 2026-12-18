@@ -10,7 +10,7 @@
  "counts": {
   "props": 473,
   "effects": 42,
-  "terrain": 30,
+  "terrain": 50,
   "items": 371
  },
  "props": [
@@ -4245,6 +4245,106 @@
    "id": "tile-road-dirt",
    "name": "Dirt road",
    "desc": "wagon-rutted dirt road"
+  },
+  {
+   "id": "tile-ship-deck",
+   "name": "Ship deck",
+   "desc": "tarred ship deck planks with rows of nail heads and rope scuffs"
+  },
+  {
+   "id": "tile-stone-bricks",
+   "name": "Brick floor",
+   "desc": "worn dungeon floor of small grey bricks in a running bond"
+  },
+  {
+   "id": "tile-wet-stone",
+   "name": "Wet stone",
+   "desc": "dark dungeon flagstones with shallow puddles and green moss in the cracks"
+  },
+  {
+   "id": "tile-ruin-moss",
+   "name": "Mossy ruin",
+   "desc": "old ruin flagstones half covered by moss and creeping grass"
+  },
+  {
+   "id": "tile-rubble",
+   "name": "Rubble",
+   "desc": "broken stone blocks, gravel and dust from a collapsed wall"
+  },
+  {
+   "id": "tile-tavern-floor",
+   "name": "Tavern floor",
+   "desc": "worn oak floorboards with ale stains and scattered straw"
+  },
+  {
+   "id": "tile-mosaic",
+   "name": "Temple mosaic",
+   "desc": "faded temple floor mosaic of small square tiles in a plain abstract pattern, no symbols"
+  },
+  {
+   "id": "tile-sewer",
+   "name": "Sewer",
+   "desc": "wet brick sewer floor with a thin film of murky water"
+  },
+  {
+   "id": "tile-metal-grate",
+   "name": "Iron grate",
+   "desc": "heavy iron floor grating over darkness, rusted bolts"
+  },
+  {
+   "id": "tile-cave-wet",
+   "name": "Wet cave",
+   "desc": "dark wet cave floor with small stalagmite stubs and pools"
+  },
+  {
+   "id": "tile-fungus",
+   "name": "Fungus floor",
+   "desc": "dark cave floor with clusters of softly glowing blue and violet mushrooms"
+  },
+  {
+   "id": "tile-autumn-leaves",
+   "name": "Autumn leaves",
+   "desc": "forest floor thick with orange and red fallen leaves"
+  },
+  {
+   "id": "tile-meadow",
+   "name": "Meadow",
+   "desc": "short meadow grass dotted with small wildflowers"
+  },
+  {
+   "id": "tile-farmland",
+   "name": "Farmland",
+   "desc": "tilled brown soil in straight furrows with young green shoots"
+  },
+  {
+   "id": "tile-jungle",
+   "name": "Jungle floor",
+   "desc": "jungle floor of roots, ferns and dark wet earth"
+  },
+  {
+   "id": "tile-rocky",
+   "name": "Rocky ground",
+   "desc": "hard rocky ground with flat stones and patches of dry grass"
+  },
+  {
+   "id": "tile-cracked-earth",
+   "name": "Cracked earth",
+   "desc": "dry desert earth broken into cracked plates"
+  },
+  {
+   "id": "tile-river-pebbles",
+   "name": "River pebbles",
+   "desc": "smooth rounded river pebbles in many greys and browns"
+  },
+  {
+   "id": "tile-tundra",
+   "name": "Tundra",
+   "desc": "frozen tundra of frost-covered low grass and hard ground"
+  },
+  {
+   "id": "tile-obsidian",
+   "name": "Obsidian",
+   "desc": "glossy black volcanic glass floor with faint red glints in the cracks"
   }
  ],
  "items": [

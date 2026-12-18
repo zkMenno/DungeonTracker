@@ -8,27 +8,11 @@
 # Uses the saved D&D Beyond answers for Corwin (900000001) and Pip (900000002). Own accounts (prv*): runs on the same fresh database as the
 # other server tests.
 # Run: python3 tools/test/web/playrevtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, sys, threading
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r, timeout=20) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# Signs up <n>@example.test and signs in: (token, user id).
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
+import os, urllib.request, urllib.error, sys, threading
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import user, check, all_ok   # the shared test helpers (#534)
+import _http
+req = functools.partial(_http.req, timeout=20)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 mk = lambda tok, owner, ddb=900000001: req('POST','/api/collections/characters/records',{'ddb_id':ddb,'owner':owner,'pack':'bare','data':{'id':900000001},'visibility':'private'},tok)[1]
 P = '/api/collections/play/records'
@@ -85,4 +69,4 @@ th = [threading.Thread(target=mkplay, args=(i,)) for i in range(2)]; [t.start() 
 check('two first-ever creates at once: one stored, one refused', sorted(x[0] for x in res) == [200, 400], [x[0] for x in res])
 s, lst = req('GET', P+'?filter='+urllib.request.quote("character='%s'" % C['id']), tok=ta)
 check('…and there is one tracker for that character, rev 0', s == 200 and lst['totalItems'] == 1 and lst['items'][0]['rev'] == 0, lst)
-sys.exit(0 if ok else 1)
+sys.exit(0 if all_ok() else 1)

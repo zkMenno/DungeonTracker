@@ -1,8 +1,8 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
-   Defines: hpColour(), ICON, hpTile(), hpMenu(), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
+   Defines: hpColour(), ICON, hpTile(), hpMenu(), placeDrawer() (where Conditions folds open, H12-2), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
-   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), boardTable() / boardBtn() / paintBoardBtn() (the 🗺️ Board button, #238), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
+   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), boardTable() / boardBtn() / paintBoardBtn() (the 🗺️ Board button, #238), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays), hdrCompact() (a top panel opens with the header compact, #966).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -60,7 +60,7 @@ function hpMenu(){
 // The last 3 amounts used with Damage, Heal or Temp HP (Menno, 8 Nov: the same 7 from the same goblin, again and again),
 // newest first, as buttons under the Amount box. A tap only fills the box (hpfill, §20): Damage, Heal or Temp HP still
 // decide what it does, so a tap can't hurt or heal by mistake. Kept per character on this device (ui.hpRecent[character
-// id], like ui.coinUse), not synced: they're a typing shortcut, not the character's state.
+// id]), not synced: they're a typing shortcut, not the character's state.
 const hpRecent = () => { const v = ui.hpRecent && ui.hpRecent[DATA.id]; return Array.isArray(v) ? v.filter(n => Number.isInteger(n) && n > 0).slice(0, 3) : []; };
 // remember n as the newest amount (a repeat moves to the front) and redraw the buttons in the open drawer
 function hpRemember(n){
@@ -73,8 +73,9 @@ function hpRecentHtml(){
   return '<div id="hprecent" class="hprecent" role="group" aria-labelledby="hprecentl"><span id="hprecentl" class="small muted">{{sheet.header.recent}}</span>'
     + ns.map(n => '<button type="button" class="btn small" data-act="hpfill" data-n="'+n+'" aria-label="{{attr:sheet.header.recentFill n='+n+'}}">'+n+'</button>').join('') + '</div>';
 }
-// a recent amount's button: put it in the Amount box (nothing is applied yet); the box flashes so the tap shows
-function hpFill(n){ hpSum(''); const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); i.classList.remove('filled'); void i.offsetWidth; i.classList.add('filled'); }
+// a recent amount's button: put it in the Amount box (nothing is applied yet); the number appearing there is the
+// answer (its 600 ms box-shadow flash went in the motion review, #151)
+function hpFill(n){ hpSum(''); const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); }
 
 // ── Rolling the amount (Menno, 18 Nov) ─────────────────────────────────────────────────────────────────────
 // "🎲 Roll" by the Amount box shows Quick roll's free roll (§18d freeBox, freeHp) under the row, with "Roll to" above
@@ -227,7 +228,9 @@ function openDrawer(kind){
   const a = document.activeElement, kb = !!(a && a.matches && a.matches(':focus-visible'));
   if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
+  if (!wasOpen) hdrCompact();
   const toTop = drawerKind !== kind;   // a new drawer starts at its top, not where the last was scrolled to (18 Nov; set once shown)
+  placeDrawer(box, kind);
   freeHp = false; drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (toTop) box.scrollTop = 0; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind === 'stats' ? '{{attr:sheet.header.coreStats}}' : kind.slice(5));
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
@@ -242,6 +245,14 @@ function openDrawer(kind){
   // Desktop: the window brings itself in with its CSS animation.
   if (wasOpen) { softIn(deskFine() ? box.lastElementChild : box.firstElementChild); foldOpen(box, false); return; }
   foldOpen(box, true);
+}
+// Conditions opens where Rest and ☰ do (Menno, 3 Dec, H12-2): phones, its fold moves up under the header buttons'
+// row, above the tiles; the tile drawers (HP, Core stats, Armour…) fold back under the tiles. Desktop: .kcond starts
+// its window under the name line like the ☰ menu (app.css).
+function placeDrawer(box, kind){
+  const cond = kind === 'cond', fold = box.closest('.fold'); box.classList.toggle('kcond', cond);
+  const at = cond ? $('#syncmsg') : $('#turnstrip'); if (!fold || !at) return;
+  if (cond ? fold.nextElementSibling !== at : fold.previousElementSibling !== at) at.parentNode.insertBefore(fold, cond ? at : at.nextSibling);
 }
 // close the open header drawer (animated shut on phones, winOut on desktop), then repaint the tiles
 function closeDrawer(){
@@ -453,7 +464,7 @@ document.addEventListener('webkitfullscreenchange', FS_CHANGE);
 //     shorten first: Rest drops its icon (.noico), then ⚠ its word (.nolab, Rest's icon back if that leaves room); only
 //     if the row still doesn't fit does the full-screen button go (.nofs; ☰ has it on phones anyway, §18);
 //   - the ⚠ Conditions button shows its word next to the icon where the word shows whole (the species-and-class
-//     line that shared that row moved to the Stats tab, Menno 10 Nov: whoLine, §10).
+//     line that shared that row moved to the Stats tab, Menno 10 Nov: whoShort, §10).
 //     Otherwise just the icon, with the count of active conditions, which always shows (a short "Cond." read worse
 //     than the icon alone, and the word is never cut mid-way).
 // Measured after render (§4 batchLayout), when the header changes width (watchTiles), when the count changes
@@ -544,5 +555,10 @@ function crestStep(){
   c.style.translate = p ? 'calc(var(--cdx) * ' + p.toFixed(3) + ') calc(var(--cdy) * ' + p.toFixed(3) + ')' : '';
   c.style.scale = p ? String((1 - (1 - crestS) * p).toFixed(3)) : '';
 }
+// Phones (#966, Menno 17 Dec): a top panel (Quick roll, Conditions, Rest, ☰, the tile drawers) opened while the page is
+// at its top would sit under the try-out banner, the big avatar and the name. Scroll on to where the header is compact
+// first, so the panel gets that room. At once, no glide: it opens often (DESIGN.md §3). Called before the panel is
+// placed, so its height fits the compact header. Desktop and short screens: nothing slides (hdrUp 0), nothing moves.
+function hdrCompact(){ const up = hdrUpNow(), to = hdrFrom + up; if (up && scrollY < to) scrollTo({ top: to, behavior: 'instant' }); }
 addEventListener('scroll', () => { if (crestFrame || (SCROLL_TL && !reduceMotion())) return; crestFrame = requestAnimationFrame(crestStep); }, { passive: true });
 addEventListener('resize', () => fitScrollHdr());

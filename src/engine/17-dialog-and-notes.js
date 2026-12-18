@@ -4,9 +4,11 @@
 // bootStore() connects that db at startup (called from §99): notes, plus the shared play state S (§3).
 // Defines: confirmBox, NOTES and the notes UI state, notesPanel, paintNotes, notesStore, addNote, setNoteScope,
 //   subscribeNotes, bootStore, takeRemote, paintRemote, PARTY_LOG, pendingIds.
-// Uses: STORE_SFX (§2); S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges (§3); changesHtml,
+// Uses: STORE_SFX (§2); S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges, ACCT, prefOld (§3); changesHtml,
 //   paintRes, paintCoins, paintVitals, paintChanges, addedChanged, linkify, decorate (other sections, called later).
 //   Without a db, notes stay on this device.
+// #699 slice B: bootStore starts the account's settings (§3 ACCT) once the stored record was read, and takeRemote keeps
+//   an older version's account settings from it (§3 prefOld) before they're dropped, for the account's one timed seed.
 // ── Confirm dialog ─────────────────────────────────────────────────────────────────────────────────────────
 // modalKeys(wrap, onEscape) → release(): a sheet window's keyboard (aria-modal; #525: copied by hand into two windows
 // and missing from five). Escape calls onEscape (the window decides: close, or a step back); Tab and Shift+Tab go round
@@ -44,6 +46,8 @@ function confirmBox(title, body, ok, danger, read, no){
 // NOTES: the notes on show; notesReady: loaded at least once; notesLocal: no db, kept on this device (NKEY);
 // noteKind / noteFilter: the composer's type and the list filter; editing: id of the note being edited.
 let NOTES = [], notesReady = false, notesLocal = false, noteKind = 'story', noteFilter = 'all', editing = null;
+// an edit the db refused (#611): {id, text, session, stitle}; the reopened editor shows it instead of the stored note
+let editDraft = null;
 // localStorage key for notes kept on this device (a private copy of a shared sheet keeps its notes here; STORE_SFX, §2)
 const NKEY = PACK.id+'-notes-' + DATA.id + STORE_SFX;
 // Session number: follows the highest session in the log unless you pick one with − / +; − below 1 means no number
@@ -97,8 +101,9 @@ function paintNotes(){
   if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+esc(FIRST_NAME)+'}}')+'</p>'; return; }
   list.innerHTML = shown.map(n => {
     const date = noteHead(n);
+    const d = editDraft && editDraft.id === n.id ? editDraft : n;
     const body = editing === n.id
-      ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(n.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
+      ? '<textarea id="note-edit" rows="4">'+esc(d.text)+'</textarea>'+(d === editDraft ? '<p class="small editmsg" role="alert" style="margin:6px 0 0">{{sheet.messages.couldnTSaveThat}}</p>' : '')+'<div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+d.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(d.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
       : '<div class="ntext">'+esc(n.text)+'</div>';
     return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'">'
       + (n.kind==='todo' && VIEW ? '<button class="check" disabled tabindex="-1" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
@@ -121,7 +126,7 @@ const PARTY_LOG = () => !!(window.SHEET.partyLog);
 const NOTE_COL = () => noteScope === 'party' ? 'partynotes' : 'notes';
 // switches between My notes and Party log: redraws the panel and subscribes to the other collection
 function setNoteScope(sc){
-  if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null;
+  if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null; editDraft = null;
   const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); markText(el); }
   if (sc === 'rolls') return;   // the Rolls list (§23) has its own feed
   paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB);
@@ -226,10 +231,13 @@ async function bootStore(){
   // show the cached copy straight away so the log never flashes empty
   const cached = ls.get(NCACHE); if (cached && cached.length && !NOTES.length) { NOTES = cached; notesReady = true; paintNotes(); }
   let db = null; try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch(_){}
-  if (!db) { notesLocal = true; NOTES = ls.get(NKEY) || []; if (!NOTES.length && cached) NOTES = cached; notesReady = true; paintNotes(); return; }
+  if (!db) { if (ACCT) ACCT.start(); notesLocal = true; NOTES = ls.get(NKEY) || []; if (!NOTES.length && cached) NOTES = cached; notesReady = true; paintNotes(); return; }
   DB = db;
   subscribeNotes(db);
+  // the account's settings (#699, §3 ACCT) start once the stored record was read or couldn't be (offline): its older
+  // version's settings are in PREF_OLD by then, for the account's one timed seed
   db.doc(PLAY_DOC).onSnapshot(snap => {
+    if (ACCT) ACCT.start();
     if (!snap.exists) { if (!VIEW) save(); return; }   // nothing stored yet: this device's tracker becomes the stored one
     if (snap.metadata.hasPendingWrites) return;
     const r = snap.data();
@@ -240,7 +248,7 @@ async function bootStore(){
     // the stored copy is from an older sync than this page (another device still on the old data saved it, or it
     // was never replaced after a sync): this page's fresh tracker takes its place
     // (all but the Grow tab's plan, which outlives a sync: its newer entries are merged in first, §3 planTake)
-    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) { planTake(r); growRemote(); save(); if (addedMoved()) addedChanged(); return; }
+    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) { planTake(r); growRemote(); save(); if (addedMoved() || fxMoved()) addedChanged(); return; }
     // the stored copy is from a later full sync (another device synced the whole character since this page loaded,
     // #312): reload to the new version now, not at this page's next save, which would throw that change away.
     // Not on a page opened from the device's offline copy (window.SHEET.fromCopy): its reloads are capped by the boot
@@ -254,25 +262,29 @@ async function bootStore(){
     // merge it in; when this device has something the db's copy lacks (changes made offline, or a write that
     // crossed another device's), send the merged tracker back
     if (takeRemote(r)) save();
-  }, () => {});
+  }, () => { if (ACCT) ACCT.start(); });
   paintRes();
 }
 // Takes in the db's tracker r (same sync as this page): merged with S field by field (mergeState, §3), so changes
 // made here and not yet stored stay, and repaints what changed. A shared sheet just shows r.
 // Returns true when the merged tracker differs from r, i.e. the db should get it back.
 function takeRemote(r){
+  if (!VIEW && r && typeof r === 'object') prefOld(r.pref, r.at);   // an older version's account settings, before they're dropped (#699, §3)
   r = normalizeState(JSON.parse(JSON.stringify(r)));
   if (VIEW) { if (!sameState(r, S)) { S = r; paintRemote(); } return false; }   // shown, never kept on this device (§3)
   stampChanges();   // anything changed here but not saved yet gets its time first
   seeTimes(r);
+  const yielded = prefYield(r);   // settings nobody changed here give way to the stored copy's (§3)
   const next = mergeState(S, r, BASE), changed = !sameState(next, S);
   setBase(r);   // the db holds r: the next merge counts from it
   if (changed) { S = next; PREV = JSON.parse(JSON.stringify(S)); ls.set(SKEY, S); paintRemote(); }
+  else if (yielded) { ls.set(SKEY, S); prefRemote(); }   // (only settings moved: onto this device)
   return !sameState(next, r);
 }
 // repaint after the tracker came in from another device
 function paintRemote(){
-  if (addedMoved() || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
+  prefRemote();   // the player's settings changed elsewhere: onto this device, the page redrawn (#630, §3)
+  if (addedMoved() || gearMoved() || fxMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device, or their effects changed (#627)
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
   growRemote();   // the Grow tab's plan may have changed (§11b)
 }

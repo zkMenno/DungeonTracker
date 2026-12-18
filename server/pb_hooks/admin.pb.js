@@ -178,7 +178,7 @@ routerAdd("POST", "/api/admin/recovery/new", (e) => {
   });
   if (!fresh) throw new BadRequestError("{{plain:server.admin.codeJustUsed}}");
   $app.store().remove("stepfail:" + s.id);
-  u.log(u.who(s), "recovery-new", "", "");
+  u.log(u.who(s), "recovery-new", "", "", "", u.acct(s));
   return e.json(200, { codes: r.codes });
 }, $apis.requireAuth("staff"));
 
@@ -221,8 +221,7 @@ routerAdd("POST", "/api/admin/staff", (e) => {
   const s = new Record($app.findCollectionByNameOrId("staff"));
   s.setEmail(email); s.set("name", name); s.set("role", role); s.setRandomPassword(); s.setVerified(true); $app.save(s);
   try { u.sendInvite(s, u.who(me)); } catch (err) { $app.logger().warn("staff invite failed", "error", String(err)); $app.delete(s); throw new BadRequestError("{{plain:server.admin.mailFailed}}"); }
-  u.log(u.who(me), "staff-add", email, role);
-  u.tellAdmins(me, email, role);
+  u.log(u.who(me), "staff-add", email, role, "", u.acct(s));   // mails every admin, the actor and the new account (notify_utils.js)
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
@@ -251,19 +250,18 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
   if (action === "role") {
     const was = s.getString("role");
     $app.runInTransaction(tx => keepAdmin(tx, f => { f.set("role", role); tx.save(f); }));
-    u.log(u.who(me), "staff-role", who, was + " → " + role);
-    if (role === "admin" && was !== "admin") try { u.tellAdmins(me, s.email(), role, s.id); } catch (_) {}   // a new admin: the other admins hear of it, as when one is added (review 30 Oct)
+    u.log(u.who(me), "staff-role", who, was + " → " + role, "", u.acct(s));
   } else if (action === "reset-app") {
     s.set("totp_secret", ""); s.set("totp_last", 0); s.set("recovery", []); s.refreshTokenKey(); $app.save(s);
     // a helper locked out by wrong codes (lost phone, then guessing) can sign in again at once: the admin vouched for
     // them with a fresh app code of their own (stepUp above), and the reset ends every session and ticket anyway
     u.failsClear(s.id); $app.store().remove("stepfail:" + s.id);
-    u.log(u.who(me), "staff-reset-app", who, "");
+    u.log(u.who(me), "staff-reset-app", who, "", "", u.acct(s));
   } else if (action === "reinvite") {
-    u.sendInvite(s, u.who(me)); u.log(u.who(me), "staff-reinvite", who, "");
+    u.sendInvite(s, u.who(me)); u.log(u.who(me), "staff-reinvite", who, "", "", u.acct(s));
   } else if (action === "remove") {
     $app.runInTransaction(tx => keepAdmin(tx, f => tx.delete(f)));
-    u.log(u.who(me), "staff-remove", who, "");
+    u.log(u.who(me), "staff-remove", who, "", "", u.acct(s));   // s was read before the delete: its owner is told too
   } else throw new NotFoundError("Not found.");
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
@@ -296,8 +294,9 @@ routerAdd("GET", "/api/admin/overview", (e) => {
   const social = p => n("_externalAuths", "collectionRef = {:c} AND provider = {:p}", { c: $app.findCollectionByNameOrId("users").id, p });   // n() takes SQL: AND/OR, not && / ||
   const charts = {
     from: since.slice(0, 10), signups: perDay("users"), characters: perDay("characters"),
-    ways: { password: n("users", "pw_set = 1"), google: social("google"), apple: social("apple"), discord: social("discord") },
-    sharing: { private: n("characters", "visibility = 'private' OR visibility = ''"), party: counts.sharedParty, public: counts.sharedAll },
+    ways: { password: n("users", "pw_set = 1"), google: social("google"), apple: social("apple"), discord: social("discord"), twitch: social("twitch") },
+    // fail-closed (#806): everything not shared and not Hidden counts as Private, so a new level never reads as shared
+    sharing: { private: n("characters", "visibility NOT IN ('party', 'public', 'hidden')"), party: counts.sharedParty, public: counts.sharedAll, hidden: n("characters", "visibility = 'hidden'") },
   };
   return e.json(200, { counts, charts });
 }, $apis.requireAuth("staff"));
@@ -310,14 +309,14 @@ routerAdd("GET", "/api/admin/overview", (e) => {
 
 // GET /api/admin/feedback?status=&kind=&page= → {items, page, more, open} — 30 a page, newest first.
 // status: open (new, seen and planned: the default) | new | seen | planned | done | wontdo | all; kind: all | bug |
-// idea | other. The filter is put together only from the fixed pieces below, never from what the browser sends.
+// idea | other | report (a 🚩 picture report, #934). The filter is put together only from the fixed pieces below, never from what the browser sends.
 // open: how many notes are still open, for the tab's count.
 routerAdd("GET", "/api/admin/feedback", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);
   const q = e.request.url.query(), PER = 30;
   const STATUS = { open: "(status = '' || status = 'new' || status = 'seen' || status = 'planned')", new: "(status = '' || status = 'new')",
     seen: "status = 'seen'", planned: "status = 'planned'", done: "status = 'done'", wontdo: "status = 'wontdo'", all: "" };
-  const KIND = { bug: "kind = 'bug'", idea: "kind = 'idea'", other: "kind = 'other'", all: "" };
+  const KIND = { bug: "kind = 'bug'", idea: "kind = 'idea'", other: "kind = 'other'", report: "kind = 'report'", all: "" };
   const status = Object.prototype.hasOwnProperty.call(STATUS, q.get("status")) ? q.get("status") : "open";
   const kind = Object.prototype.hasOwnProperty.call(KIND, q.get("kind")) ? q.get("kind") : "all";
   const page = Math.max(1, Math.min(1000, parseInt(q.get("page"), 10) || 1));
@@ -381,13 +380,13 @@ routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
 
 // GET /api/admin/users?q=&page=&show=&sort= → {items, page, more, show, sort} — 25 a page; q matches username or email.
 // show=all|week|unverified|password|social|chars|nochars narrows the list: new this week, email not yet confirmed,
-// has a password, signs in with Google/Apple/Discord, has characters, has none.
+// has a password, signs in with Google/Apple/Discord/Twitch, has characters, has none.
 // sort=joined|active|chars orders it (Menno, 8 Nov): newest account first (the default, as before), most recently
 // active first, most characters first (ties: newest account first).
 // Each item's "active" is when the player last did something the database dates, without a field of its own: the
 // latest of their last sign-in with an emailed code (users.otp_at), a change to one of their characters
 // (characters.updated: add, sync, sharing, ⭐), a save of a character's play state while playing (play.updated) and a
-// note they wrote (notes.created). Sign-ins with a password or Google/Apple/Discord leave no date (PocketBase's
+// note they wrote (notes.created). Sign-ins with a password or Google/Apple/Discord/Twitch leave no date (PocketBase's
 // sign-in alerts, which would, are off: schema migration), so it reads "last seen doing something", which almost
 // always follows a sign-in. users.updated is left out on purpose: staff actions (sign out everywhere, move to a new
 // email) change it too and would look like the player's own visit.
@@ -516,7 +515,9 @@ routerAdd("GET", "/api/admin/characters", (e) => {
 routerAdd("POST", "/api/admin/characters/{id}/unshare", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e);
   const c = $app.findRecordById("characters", e.request.pathValue("id")), was = c.getString("visibility") || "private";
-  if (was !== "private") require(`${__hooks}/ddb_utils.js`).charSet(c.id, { visibility: "private" });   // only the sharing, on the record as stored now (#362)
+  // only the sharing, on the record as stored now (#362); vis_set: a chosen Private, so a later campaign change doesn't
+  // share it again (#806, auto Campaign only in ddb.pb.js)
+  if (was !== "private") require(`${__hooks}/ddb_utils.js`).charSet(c.id, { visibility: "private", vis_set: true });
   let owner = ""; try { owner = $app.findRecordById("users", c.getString("owner")).getString("username"); } catch (_) {}
   u.log(u.who(me), "unshare", owner, c.getString("name") + " (D&D Beyond " + c.getInt("ddb_id") + "), was " + was, c.getString("owner"));
   return e.json(200, { ok: true });

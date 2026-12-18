@@ -1,13 +1,13 @@
 // The UX review's fixes (8 Nov 2026), so they stay fixed: small phones (320 px) without sideways scrolling or a
 // squeezed character row, 44 px header buttons that never wrap, the ✓ of a theme's OK button never alone on a line,
 // the front page's try-out link in the hero, its question for DMs, the DM feature card and the "need a D&D Beyond
-// character" question, My characters first on the home page, no maker's name in the footer, and the DM
+// character" question, My characters first on the home page, Menno named in the footer and nowhere else (#686), and the DM
 // screen asking before it takes a player off, makes a new table code or clears a running fight's turn order.
 // Run: node tools/test/web/e2e-ux.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), errs = [];
   const ctxAt = async w => { const ctx = await b.newContext({ viewport: { width: w, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' });
     await ctx.addInitScript(() => { try { localStorage.setItem('umami.disabled', '1'); localStorage.setItem('dt-tips', '123'); } catch (_) {} });
@@ -32,7 +32,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('a question says you need a D&D Beyond character, with the sample characters as the way to look first', await f.evaluate(() => [...document.querySelectorAll('.faqlist details')].some(d => /need a D&D\sBeyond\scharacter/.test(d.querySelector('summary').textContent) && !!d.querySelector('a[href="#try"]'))));
   ok('…and the FAQ structured data has it too', await f.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /need a D&D\sBeyond\scharacter/.test(s.textContent))));
   ok('How it works, step II says where the link comes from', /address from the browser/.test(await f.textContent('.how .steps')));
-  ok('the footer names no person', !/Menno/.test(await f.textContent('footer')));
+  // #686 (Menno, 8 Dec): the footer's "Made with 🎲 by Menno" and its links name him; no other place does.
+  const nameOutsideFooter = p => p.evaluate(() => { const c = document.body.cloneNode(true);
+    // the footer's band, and on /support the same Made with line in the page's card (Menno, 11 Dec), may name him
+    c.querySelectorAll('footer, .supportmain .foot-who, script, style, noscript, template').forEach(x => x.remove());
+    return [c.textContent, document.title, ...[...document.querySelectorAll('head meta[content]')].map(m => m.content), ...[...document.querySelectorAll('body [aria-label], body [title], body img[alt]')]
+      .filter(x => !x.closest('footer, .supportmain .foot-who')).map(x => [x.getAttribute('aria-label'), x.title, x.alt].join(' '))].join(' ').match(/.{0,40}menno.{0,40}/gi); });
+  ok('the footer says “Made with 🎲 by Menno”', /Made with\s.{0,4}\s?by Menno/.test(await f.textContent('footer')), await f.textContent('footer'));
+  for (const path of ['/', '/help', '/legal', '/support']) {
+    if (path !== '/') await f.goto(B + path, { waitUntil: 'networkidle' });
+    const hit = await nameOutsideFooter(f);
+    ok('no place but the footer (and the Support card\'s Made with line) names Menno (' + path + ')', !hit, hit);
+  }
 
   // ── Try-out sheet at 320 px: the HP drawer's OK keeps its ✓ on the same line ──
   await f.goto(B + '/try.html?c=brute', { waitUntil: 'networkidle' }); await f.waitForSelector('#vitals');
@@ -53,13 +64,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const k = await signUp('uxk' + t + '@example.test', 320, 'https://www.dndbeyond.com/characters/900000003');   // Kestra: the longest class line
   await k.goto(B + '/'); await k.waitForSelector('#mine .ch');
   const row = await k.evaluate(() => { const ch = document.querySelector('#mine .ch'), r = s => { const e = ch.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-    return { name: r('.open').width, sel: r('select').width, selH: r('select').height, selOneLine: r('select').height < 52, cont: !!ch.querySelector('.contbtn') }; });
-  ok('home at 320 px: the character row keeps the name wide and the who-can-see list readable, 44 px tall', row.name >= 170 && row.sel >= 90 && row.selH >= 44 && row.selOneLine, row);
+    return { name: r('.open').width, sel: r('.vismenu summary').width, selH: r('.vismenu summary').height, selOneLine: r('.vismenu summary').height < 52,   /* #548: the sharing menu's button, was a <select> */ cont: !!ch.querySelector('.contbtn') }; });
+  ok('home at 320 px: the character row keeps the name wide and the sharing button readable, 44 px tall', row.name >= 170 && row.sel >= 90 && row.selH >= 44 && row.selOneLine, row);
   ok('…with Continue → on the row (this sheet was the last one opened)', row.cont, row);
   ok('…and no sideways scroll', await noSideways(k));
-  // (Menno, 8 Nov: My characters first; Add a character and the player-xxxxx username card under it)
+  // (Menno, 8 Nov: My characters first, then Add a character; #874: the player-xxxxx username is a one-line nudge
+  // at the foot of Add a character, leading to Settings, instead of a card of its own)
   const order = await k.evaluate(() => [...document.querySelectorAll('.htab[data-tab=chars] > .card')].map(c => c.classList.contains('mycard') ? 'mine' : c.classList.contains('addcard') ? 'add' : c.id === 'uname' ? 'name' : 'other'));
-  ok('Characters tab: My characters first, then Add a character, then the username card (still player-xxxxx)', order.slice(0, 3).join() === 'mine,add,name' && !await k.$('#main > #uname'), order);
+  ok('Characters tab: My characters first, then Add a character with the username nudge (still player-xxxxx), no username card', order.slice(0, 2).join() === 'mine,add' && !order.includes('name') && !!await k.$('.htab[data-tab=chars] .addcard .unnudge') && !await k.$('.htab[data-tab=chars] #uname'), order);
   const menu = await k.evaluate(() => { const r = document.querySelector('#tmbtn').getBoundingClientRect(); return [r.width, r.height]; });
   ok('the ☰ menu button is a 44 px target', menu[0] >= 44 && menu[1] >= 44, menu);
 

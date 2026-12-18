@@ -2,24 +2,14 @@
 # player's own delete needed only a token: anyone holding a signed-in phone could delete everything for good.
 # Checks, on the server alone: the delete without a code is refused; a "delete" code mails the account's address and
 # a wrong one is refused; the right one allows exactly one delete, within 10 minutes, of this account only; a code
-# for another purpose doesn't; the superuser still deletes without one; and the account is then really gone.
+# for another purpose doesn't; the superuser still deletes without one; and the account is then really gone. And (#806)
+# a deleted DM's hides become the owner's to undo.
 # Run: python3 tools/test/web/accountdeletetest.py [server URL], or via bash tools/test.sh server (after the mail sink
 # starts). Reads codes from the mail sink file ($MAILSINK, default /tmp/mailsink.txt); needs the test superuser.
-import json, os, re, sys, time, urllib.request, urllib.error
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, re, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, check, all_ok, _su   # the shared test helpers (#534)
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    h = {'content-type': 'application/json', **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond, detail=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or detail is None else '  → '+json.dumps(detail)))
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 mp = int(os.environ.get('MAILSINK_PORT', '2525'))
 req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'senderAddress': 'sheets@example.test'}, 'smtp': {'enabled': True, 'host': '127.0.0.1', 'port': mp}}, SU)
 # the newest code mailed to addr (any subject: sign-in or account code), and that mail's text
@@ -84,4 +74,20 @@ check('"No, keep my account": answered', s == 200, [s, d])
 check('…and the delete is refused again', delete(io, to) == 400 and exists(io))
 check('…"keep" needs a signed-in player', req('POST', '/api/account/keep', {})[0] == 401)
 check('the superuser still deletes without a code', delete(io, SU) == 204 and not exists(io))
-sys.exit(0 if ok else 1)
+
+# A DM who deletes their account leaves the table without a DM (table_utils.js forgetDm), so their hides become the
+# owner's to undo (#806 D6 A; the superuser stands in for the hide route, slice 2)
+import urllib.parse
+from _http import user
+(tp, ip), (tdm, idm) = user('delhid' + t), user('deldm' + t)
+c = req('POST', '/api/collections/characters/records', {'ddb_id': 900000001, 'owner': ip, 'data': {}, 'visibility': 'party'}, tp)[1]
+req('PATCH', '/api/collections/characters/records/' + c['id'], {'verified': True}, SU)
+T = req('GET', '/api/collections/tables/records?filter=' + urllib.parse.quote("kind='campaign' && campaign='%s'" % c.get('campaign')), tok=SU)[1]['items'][0]['id']
+req('PATCH', '/api/collections/tables/records/' + T, {'dm': idm}, SU)
+req('PATCH', '/api/collections/characters/records/' + c['id'], {'visibility': 'hidden', 'hidden_by': 'dm'}, SU)
+s, _ = req('PATCH', '/api/collections/characters/records/' + c['id'], {'visibility': 'party'}, tp)
+check('(set-up) the DM hid a character: its owner can\'t share it again', s == 400, s)
+check('the DM\'s account is deleted', delete(idm, SU) == 204 and not exists(idm))
+s, v = req('PATCH', '/api/collections/characters/records/' + c['id'], {'visibility': 'party'}, tp)
+check('…now the owner may share it again (no DM at the table)', s == 200 and v.get('visibility') == 'party' and v.get('hidden_by') == '', [s, v])
+sys.exit(0 if all_ok() else 1)

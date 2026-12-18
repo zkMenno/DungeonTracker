@@ -5,20 +5,9 @@
 # site-wide caps (3,000 open, and 4 bare ones per address once 500 are bare) are pinned in realtime_guard_test.go.
 # Run: python3 tools/test/web/realtimeconntest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 # Needs a fresh-enough server with the test superuser. Prints PASS/FAIL per check, exits 1 if any failed.
-import json, re, socket, sys, time, urllib.request, urllib.error, urllib.parse
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, re, socket, sys, time, urllib.request, urllib.error, urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, check, all_ok   # the shared test helpers (#534)
 U = urllib.parse.urlsplit(B)
-ok = True
-# Prints PASS/FAIL for one check and remembers a failure.
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name)
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
 # Opens a live connection: (socket, client id), or (None, status line) when it's refused.
 def live():
     s = socket.create_connection((U.hostname, U.port or 80)); s.settimeout(10)
@@ -67,4 +56,4 @@ check('…a 25th sign-in on a live connection is refused as busy', sub(cid, ['PB
 check('…while an already signed-in connection still re-subscribes', sub(signed, ['PB_CONNECT', '@oauth2'], tok) == 204)
 for c in more: c.close()
 for c in players: c.close()
-print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

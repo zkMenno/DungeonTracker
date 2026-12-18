@@ -9,6 +9,8 @@
 //     Show again or Remove.
 //   • The DM uploads a picture with a long, unbreakable title: the tablet opens it with the picture loaded, the title
 //     wrapping inside the window. Show again opens the note again everywhere.
+//   • An art handout with a line (#695: the superuser writes one with a tag in it), shown again: Pip's sheet and the
+//     tablet's board show the line under the picture, as text.
 //   • The DM removes the note: it's gone from Pip's list and Corwin's panel, and Pip's open copy closes.
 //   • The DM journal on the DM screen: Inscribe, Pin, Edit, Delete. Pip's and Corwin's pages never receive its text
 //     (no answer to them carries it, and their pages never show it), and a player's own call to the journal gets 404.
@@ -16,9 +18,9 @@
 // 390, the tablet's picture at 1024, the DM journal at 1280 and 390, light, plus the phone viewer dark.
 // Run: node tools/test/web/e2e-handouts.js [server URL], or through bash tools/verify.sh e2e-handouts.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now(), SECRET = 'Mill-trap-' + t;
   // every answer a player's page gets is searched for the journal's text (it must never be there)
@@ -49,9 +51,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   }
   const tid = await a.evaluate(() => SR.table && SR.table.id);
   ok('both players are at the DM\'s table', !!tid && await h.evaluate(id => SR.table && SR.table.id === id, tid), tid);
-  const call = async (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
-    const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
-    let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+  // #777: a seated player's sheet opens with one read of the handouts and one of its tables (each was read twice: the
+  // handouts again on the first connect, the tables again by the Private-sheet card)
+  { const url = a.url(), seen = []; const log = r => { const u = r.url(); if (/board_handouts\/records\?|\/api\/tables\?character=/.test(u)) seen.push(u.includes('board_handouts') ? 'ho' : 'tables'); };
+    await a.goto('about:blank'); a.on('request', log); await a.goto(url); await a.waitForSelector('#vitals');
+    await a.waitForFunction(() => window.SHEET.pb.realtime.isConnected, null, { timeout: 15000 });
+    await a.waitForTimeout(600); a.off('request', log);   // live, then past the 120 ms re-read a first connect used to start
+    const n = k => seen.filter(x => x === k).length;
+    ok('a seated player\'s sheet open reads the handouts once and its tables once', n('ho') === 1 && n('tables') === 1, seen);
+    const pv = await a.evaluate(() => window.SHEET.character.visibility || 'private');
+    ok('…on a Private sheet, so the Private-at-a-table card asked too', pv === 'private' && await a.locator('#privnudge').count() === 1, pv); }
+  const { call } = watch;
   // #292: a screen that typed the code waits for Allow; the DM taps it, through the route the Allow card uses
   const allowScreen = async (pg, tid) => { for (let i = 0; i < 100; i++) { const r = (await call(pg, '/api/board/link/status', { table: tid })).j || {};
     const w = [].concat(...(r.links || []).map(l => l.waiting || []), r.waiting || []); if (w.length) return call(pg, '/api/board/link/allow', { table: tid, screen: w[0].id, ok: true });
@@ -61,6 +71,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── The boards: the DM, Corwin, and the tablet ──
   await d.goto(B + '/board/' + tid); await ready(d);
   await h.goto(B + '/board/' + tid); await ready(h);
+  // #788: a player's board opens with one read of the handout list (the first connect used to read it again)
+  { const seen = []; const log = r => { if (/board_handouts\/records\?/.test(r.url())) seen.push(1); };
+    await h.goto('about:blank'); h.on('request', log);
+    const live = h.waitForResponse(r => /\/api\/realtime$/.test(r.url()) && r.request().method() === 'POST', { timeout: 15000 });   // subscribed: connected
+    await h.goto(B + '/board/' + tid); await ready(h); await live;
+    await h.waitForTimeout(600); h.off('request', log);   // live, then past the 120 ms re-read a first connect used to start
+    ok('a player\'s board open reads the handout list once', seen.length === 1, seen.length); }
   const link = await call(d, '/api/board/link', { table: tid });
   const tctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
   const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
@@ -153,6 +170,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const [aa, at] = await Promise.all([picOn(a), picOn(tab)]);
     ok('the DM shows it: it opens with the picture on Pip\'s sheet and the tablet', aa !== null && at !== null && /reeds/.test(await a.textContent('.homodal')), { pip: aa, tablet: at, ms: Date.now() - t2 });
     await a.click('.homodal [data-ho="close"]'); await tab.click('#bhoview [data-ho="shut"]');
+    // #695: a picture's line (an NPC's public line; no route sets one yet, so the superuser writes it), shown again:
+    // both viewers show it under the picture, as text (R4: the tag stays letters, nothing runs)
+    const L = '<img src=x onerror="window.__hox=1">The goblin grins.';
+    const artH = ((await (await fetch(B + '/api/collections/board_handouts/records?filter=' + encodeURIComponent("table='" + tid + "' && kind='art'"), { headers: { Authorization: SU0 } })).json()).items || [])[0] || {};
+    await fetch(B + '/api/collections/board_handouts/records/' + artH.id, { method: 'PATCH', headers: Object.assign({ Authorization: SU0 }, J), body: JSON.stringify({ note: L }) });
+    await d.click('#bhopanel [data-ho="show"][data-id="' + artH.id + '"]');
+    const line = (p, sel) => watch.until(p, ([sel, L]) => { const e = document.querySelector(sel); return !!e && e.textContent === L && !e.querySelector('img') && !window.__hox; }, [sel, L], 5000);
+    ok('#695: the art\'s line shows under the picture as text on Pip\'s sheet and the tablet\'s board', await line(a, '.homodal .hopic + .holine') && await line(tab, '#bhoview .bhopic + .bholine'),
+      await Promise.all([a.evaluate(() => (document.querySelector('.homodal') || {}).innerHTML), tab.evaluate(() => (document.querySelector('#bhoview') || {}).innerHTML)]));
+    await picOn(a); await a.waitForFunction(() => document.querySelector('.homodal').getAnimations({ subtree: true }).every(x => x.playState !== 'running'));   // (the window's fade in: a screenshot moment)
+    await a.screenshot({ path: watch.shot('ho-sheet-line-390.png') });
+    await a.emulateMedia({ colorScheme: 'dark' }); await a.screenshot({ path: watch.shot('ho-sheet-line-390-dark.png') }); await a.emulateMedia({ colorScheme: 'light' });
+    await a.click('.homodal [data-ho="close"]'); await tab.click('#bhoview [data-ho="shut"]');
     await fetch(B + '/api/collections/staff/records/' + st0.id, { method: 'DELETE', headers: { Authorization: SU0 } });   // admintest counts the staff list
   }
 
@@ -168,6 +198,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.evaluate(() => toggleMenu()); await a.waitForSelector('#menubox [data-ho="list"]');
   ok('…and Pip\'s ☰ says Handouts (2)', /Handouts \(2\)/.test(await a.textContent('#menubox [data-ho="list"]')));
   await a.evaluate(() => toggleMenu());
+
+  // a note shown while Pip's sheet is offline reaches it once it's back (#777: the sheet reads again on every reconnect)
+  await a.evaluate(() => window.SHEET.pb.realtime.disconnect());
+  await d.fill('#bhotitle', 'While you were away'); await d.fill('#bhonote', 'The mill burned.'); await d.click('[data-ho="note"]');
+  ok('(set-up) Corwin gets it live while Pip\'s sheet is offline and hasn\'t', !!(await seen(h, '#bhoview', 'mill burned')) && await a.evaluate(() => !HO.items.some(x => /While you were away/.test(x.title || ''))));
+  await h.keyboard.press('Escape'); await a.evaluate(() => window.SHEET.pb.realtime.connect());
+  ok('…back online, Pip\'s sheet has it (read again on the reconnect)', await watch.until(a, () => HO.items.some(x => /While you were away/.test(x.title || '')), null, 15000));
 
   // ── Pip's board on the phone: the panel and the viewer ──
   await a.goto(B + '/board/' + tid); await ready(a);

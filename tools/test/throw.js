@@ -3,7 +3,8 @@
 // that waits, a mouse drag that throws, a tap and Enter that throw, "Roll for me" and Escape (they throw the waiting
 // dice from where they rest, no automatic overlay), the hint (what to do, the dice as the sheet writes them, the quick
 // way), the room between several dice (six fit a 390 × 844 phone), the damage step with several dice, and that
-// reduced motion and the Automatic setting never show the waiting dice.
+// reduced motion never shows the waiting dice, and a device with the old "Automatic" choice stored (gone 15 Dec 2026,
+// #924) throws its own dice.
 // The test sheets start with the feature off (tools/test/sheet-boot-test.js: rolls go automatically there); the test
 // checks that the switch hides it, then switches it on directly (FEATURES.throwDice = true), as the engine allows.
 // Run: node tools/test/throw.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
@@ -71,13 +72,14 @@ withBrowser(async browser => {
   await p.evaluate(() => { ui.rolling = 'throw'; saveUi(); });
   await p.evaluate(() => rollCheckMode('Strength', 3, 'norm'));
   check('gate: a stored "throw" setting does nothing while the feature is off', !(await everWaits(p, 2500)));
+  // a device that still has the old "Automatic" choice stored (gone 15 Dec 2026, #924)
   await waitCheck(p); await p.evaluate(() => { closeRoll(); ui.rolling = 'auto'; saveUi(); }); await p.waitForTimeout(500);
 
   // ── The setting ────────────────────────────────────────────────────────────────────────────────────────
   await p.evaluate(() => { FEATURES.throwDice = true; });
   await p.click('#menubtn'); await p.waitForTimeout(300); await p.click('[data-act="menuview"][data-v="rolling"]'); await p.waitForTimeout(200);
-  check('menu: Rolling shows Throw it yourself first, then Automatic (pressed: chosen above), then My own dice', await p.evaluate(() => {
-    const b = [...document.querySelectorAll('[data-act="rollstyle"]')]; return b.length === 3 && b[0].dataset.m === 'throw' && b[2].dataset.m === 'own' && b[1].getAttribute('aria-pressed') === 'true'; }));
+  check('menu: Rolling shows Throw it yourself (pressed: the old Automatic stored above reads as it), then My own dice; no Automatic', await p.evaluate(() => {
+    const b = [...document.querySelectorAll('[data-act="rollstyle"]')]; return b.length === 2 && b[0].dataset.m === 'throw' && b[1].dataset.m === 'own' && b[0].getAttribute('aria-pressed') === 'true' && throwOn(); }));
   check('default: with no choice saved, the dice wait to be thrown', await p.evaluate(() => { const was = ui.rolling; delete ui.rolling; const on = throwOn(); ui.rolling = was; return on; }));
   await p.click('[data-act="rollstyle"][data-m="throw"]'); await p.waitForTimeout(200);
   check('menu: picking Throw it yourself is saved on this device', await p.evaluate(() => ui.rolling === 'throw' && JSON.parse(localStorage.getItem(UI_KEY)).rolling === 'throw'
@@ -195,12 +197,9 @@ withBrowser(async browser => {
   await p.evaluate(() => rollCheckMode('Charisma', 2, 'norm'));
   check('reduced motion: no waiting dice, the result is in at once', !(await everWaits(p, 1200)) && await p.evaluate(() => checkRoll.veil === false));
   await p.evaluate(() => closeRoll()); await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.waitForTimeout(400);
-  await p.click('#menubtn'); await p.waitForTimeout(300); await p.click('[data-act="menuview"][data-v="rolling"]'); await p.waitForTimeout(200);
-  await p.click('[data-act="rollstyle"][data-m="auto"]'); await p.waitForTimeout(200);
-  await p.click('#menubox [data-act="menu"]'); await p.waitForTimeout(300);
-  await p.evaluate(() => rollCheckMode('Charisma', 2, 'norm'));
-  check('automatic: back on Automatic the dice roll by themselves', !(await everWaits(p, 2500)) && await p.evaluate(() => ui.rolling === 'auto'));
-  await waitCheck(p);
+  await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); rollCheckMode('Charisma', 2, 'norm'); });
+  check('old Automatic stored: the dice still wait to be thrown', await waitsForThrow(p));
+  await p.evaluate(() => closeRoll()); await waitCheck(p);
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
 });

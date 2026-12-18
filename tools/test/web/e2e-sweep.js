@@ -10,7 +10,7 @@
 // Lines marked KNOWN are known gaps with the Job issue that fixes them: they print but don't fail the run.
 // Run: node tools/test/web/e2e-sweep.js [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch');
-const B = process.argv[2] || 'http://127.0.0.1:8090';
+const B = watch.B;
 const api = async (method, path, body, tok) => {
   const r = await fetch(B + path, { method, headers: Object.assign({ 'content-type': 'application/json' }, tok ? { Authorization: tok } : {}), body: body ? JSON.stringify(body) : undefined });
   return { s: r.status, d: await r.json().catch(() => null) };

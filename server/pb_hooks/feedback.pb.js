@@ -7,19 +7,36 @@
 // also what the sign-in codes use. The box is limited per IP (5 per 10 minutes), but many IPs could still flood it. So at most MAX_A_DAY feedback mails go
 // out per day (UTC); after that, notes are only saved (Site admin still shows them). The count lives in the server's
 // memory, so a restart resets it: fine, since a restart is rare and the IP limit still holds.
-// A mail that fails to send never fails the feedback itself.
+// A mail that fails to send never fails the feedback itself. Picture reports (kind "report", #934) have a cap of their
+// own, also MAX_A_DAY (spec v2, attack 3), so a run of reports never stops the bug mail.
 // After the save, not on the request (#188, 14 Nov): notes with screenshots are saved by server/feedback_shots.go
 // with app.Save, which no request hook sees. The sender is the note's author (the records API's create rule and the
 // Go route both make that the signed-in player, never someone else); a note without one is from someone signed out.
 // The mail says how many screenshots came with it; the pictures themselves stay in the app (Privacy page).
 
+// A picture report (#934) is stamped as it is saved, whichever way it came in (the records API, or server/feedback_shots.go's
+// app.Save, which no request hook sees): its page gets the file name and its staff note the file and its owner, or
+// "not found" (admin_uploads_utils.js stamp, resolved as the note's author). The sender never reads either back: the
+// answer to the create leaves both out, so a found and a not-found report look the same to them (spec v2, attack 2).
+onRecordCreate((e) => {
+  if (e.record.getString("kind") === "report") require(`${__hooks}/admin_uploads_utils.js`).stamp(e.app, e.record);
+  e.next();
+}, "feedback");
+onRecordEnrich((e) => {
+  if (e.record.getString("kind") === "report" && !(e.requestInfo && e.requestInfo.hasSuperuserAuth())) e.record.hide("page", "staff_note");
+  e.next();
+}, "feedback");
+
 onRecordAfterCreateSuccess((e) => {
   e.next();   // saved first: everything below is best effort
+  // staff who chose it get a mail too (notify_utils.js, #160), queued apart from the support mailbox's cap below
+  // (notify has caps of its own); it never names the sender (D8)
+  require(`${__hooks}/notify_utils.js`).notify(e.record.getString("kind") === "report" ? "report" : "feedback-new", {});
   try {
     const MAX_A_DAY = 20, to = "{{plain:site.support}}";
     if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(to)) return;
     // counted in one step (setFunc), so feedback sent at the same moment can't slip past the cap
-    const key = "fbmail:" + new Date().toISOString().slice(0, 10);
+    const key = "fbmail:" + (e.record.getString("kind") === "report" ? "report:" : "") + new Date().toISOString().slice(0, 10);
     $app.store().setFunc(key, n => Number(n || 0) + 1);
     // a local test server with the limits switch on has no cap (server/limits_switch.go sets the key; #447)
     if (Number($app.store().get(key)) > MAX_A_DAY && $app.store().get("dt:testLimitsOff") !== true) return;
@@ -46,7 +63,7 @@ onRecordAfterCreateSuccess((e) => {
 // Privacy page promises both, src/text/legal.json stored.feedbackHowLong; #188): older notes go once a day, with their
 // screenshots. Deleted one record at a time through the app, not with one SQL DELETE (as before #188), so PocketBase
 // removes each note's files from the disk too. At most 20 × 200 a night; a longer backlog carries on the next night.
-// The day counters of the mail cap above (fbmail:<date>) go once their day is over (table_utils.js sweepStore).
+// The day counters of the mail caps above (fbmail:<date>, fbmail:report:<date>) go once their day is over (table_utils.js sweepStore).
 // The copy already emailed to the support mailbox is Proton's, not the app's: the Privacy page says so (where.mailbox).
 cronAdd("feedback-cleanup", "29 3 * * *", () => {
   const iso = d => new Date(Date.now() - d * 864e5).toISOString().replace("T", " ");
@@ -63,11 +80,13 @@ cronAdd("feedback-cleanup", "29 3 * * *", () => {
 // GET /api/account/feedback → {items} — the signed-in player's own feedback, for "Download my data" (web/index.js
 // exportData; #84). Players can't list the feedback collection itself (its rules are superuser-only). With each note's
 // status (an older note without one is "new") and how many screenshots it had, but not staff's own note or the issue
-// number. The screenshots themselves: `shots` names them, and the page fetches each from
+// number. A report's page shows only "report": the server rewrites a found report's ref and adds the file name, so more
+// would tell whether it found a picture (review, 17 Dec).
+// The screenshots themselves: `shots` names them, and the page fetches each from
 // GET /api/account/feedback/{id}/shots/{name} (server/feedback_shots.go) into the file (#381, DT-PRIV-001, Menno 26 Nov).
 routerAdd("GET", "/api/account/feedback", (e) => {
   const items = $app.findRecordsByFilter("feedback", "author = {:a}", "-created", 500, 0, { a: e.auth.id }).map(r => ({
-    kind: r.getString("kind"), text: r.getString("text"), page: r.getString("page"), device: r.getString("device"),
+    kind: r.getString("kind"), text: r.getString("text"), page: r.getString("kind") === "report" ? "report" : r.getString("page"), device: r.getString("device"),
     contact: r.getString("contact"), created: r.getString("created"), status: r.getString("status") || "new",
     screenshots: r.getStringSlice("shots").length, id: r.id, shots: r.getStringSlice("shots") }));
   return e.json(200, { items });

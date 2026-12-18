@@ -1,0 +1,12 @@
+#!/bin/bash
+# Git runs this before every push once `git config core.hooksPath .githooks` is set (tools/verify.sh sets it; README
+# "Secret scan"). It scans only the commits this push sends (.githooks/secret-scan.sh, #644) and stops the push on a leak.
+# git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
+z=0000000000000000000000000000000000000000
+while read -r _ lsha _ rsha; do
+  [ "$lsha" = $z ] && continue                                     # deleting a branch sends nothing
+  if [ "$rsha" = $z ]; then range="$lsha --not --remotes"   # a new branch: what the remote doesn't have yet
+  else range="$rsha..$lsha"; fi
+  bash "$(git rev-parse --show-toplevel)/.githooks/secret-scan.sh" $range || exit 1
+done
+exit 0

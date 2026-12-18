@@ -12,42 +12,21 @@
 #     (9,999 damage after a 2d6 is refused, however many rolls are typed; table_utils.js atkFollow)
 #   • Turn mode (Menno, 26 Nov): only the DM and the player whose turn it is Undo or Redo (403 for anyone else;
 #     board_hooks.js history)
+#   • a Hidden seat (#806 slice 3, D9 A): no seat, token, fog opening, picture, AC or HP on the board for a player,
+#     the central screen or a spectator; the DM's open answer lists it apart, name only (board_hooks.js partyToBoard)
 # The memory sweeps are tools/test/store-clean.js (plain node). Uses a code table and its own accounts (bpd, bpa, bpb, bpc).
 # Run against a fresh local server: python3 tools/test/web/boardpermstest.py [server URL], or bash tools/verify.sh boardpermstest
-import random, io, json, sys, time, urllib.error, urllib.parse, urllib.request, uuid
-from PIL import Image
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+import os, random, json, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import functools
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import _su, user, check, jpeg, b36, all_ok   # the shared test helpers (#534)
+import _http
 ADDR = '10.251.%d.%d' % tuple(random.randint(1, 250) for _ in range(2))   # this run's own address (X-Forwarded-For)
+req = functools.partial(_http.req, xff=ADDR)
 
-def req(method, path, body=None, tok=None, raw=None, ctype=None):
-    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-    h = {'content-type': ctype or 'application/json', 'X-Forwarded-For': ADDR, **({'Authorization': tok} if tok else {})}
-    r = urllib.request.Request(B + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
-    except urllib.error.HTTPError as e: s, b = e.code, e.read()
-    try: return s, json.loads(b or b'null')
-    except ValueError: return s, b
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
-    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
-    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
-def jpeg(w, h):
-    b = io.BytesIO(); Image.new('RGB', (w, h), (120, 140, 90)).save(b, 'JPEG', quality=60); return b.getvalue()
 def upmap(table, tok):
     k = uuid.uuid4().hex
     body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + jpeg(1000, 600) + ('\r\n--%s--\r\n' % k).encode()
     return req('POST', '/api/board/map/' + table, tok=tok, raw=body, ctype='multipart/form-data; boundary=' + k)
-def b36(n):
-    s = ''
-    while True:
-        n, r = divmod(n, 36); s = '0123456789abcdefghijklmnopqrstuvwxyz'[r] + s
-        if n == 0: return s
 CW, CH, C = 125, 75, 8   # a 1000 × 600 map: cells of 8 px (board_fog.js)
 def enc(f):
     runs, on, k = [], 0, 0
@@ -180,5 +159,49 @@ s, r = hist(td, 'redo'); check('…the DM can', s == 200, [s, r])
 req('POST', '/api/tables/turns', {'table': T, 'turns': None}, td)
 s, r = hist(tb, 'undo'); check('the fight over (free mode): anyone at the table Undoes again', s == 200, [s, r])
 
-print('ALL PASS' if ok else 'SOME FAILED')
-sys.exit(0 if ok else 1)
+# ── A Hidden seat (#806 slice 3, decision D9 A): no seat, token, fog opening, picture, AC or HP for anyone at the board;
+# the DM's own answer lists it (name only, D11: a code table's DM doesn't read the sheet) ───────────────────────────
+def screen(kind):
+    s, L = req('POST', '/api/board/link', dict({'table': T}, **({'kind': kind} if kind else {})), td)
+    s, J = req('POST', '/api/board/join', {'code': L.get('code', '')})
+    r = req('POST', '/api/board/link/status', {'table': T}, td)[1] or {}
+    w = [x['id'] for l in r.get('links', []) for x in l.get('waiting', [])] + [x['id'] for x in r.get('waiting', [])]
+    if w: req('POST', '/api/board/link/allow', {'table': T, 'screen': w[0], 'ok': True}, td)
+    return (req('POST', '/api/board/join/wait', {'wait': J.get('wait', '')})[1] or {}).get('token')
+SPC = screen('spectator')
+P = ca['id']
+req('PATCH', '/api/collections/characters/records/' + P, {'visibility': 'party'}, ta)
+k = uuid.uuid4().hex; PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
+up = req('POST', '/api/portrait/' + P, tok=ta, raw=('--%s\r\nContent-Disposition: form-data; name="file"; filename="p.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + PHOTO + ('\r\n--%s--\r\n' % k).encode(), ctype='multipart/form-data; boundary=' + k)[0]
+ftok = lambda tok: req('POST', '/api/files/token', tok=tok)[1]['token']
+def getpic(tok):
+    try:
+        with urllib.request.urlopen(_http.B + '/api/board/pic/%s/%s?token=%s' % (T, P, tok)) as f: return f.status
+    except urllib.error.HTTPError as e: return e.code
+opened = lambda tok: req('POST', '/api/board/open', {'table': T}, tok)[1] or {}
+lay({'place': [{'k': 'c', 'id': P, 'x': 2, 'y': 2}]})
+req('POST', '/api/board/fog', {'table': T, 'fog': {MID: '*'}, 'reveal': {MID: {'m': 9, 'dv': True}}}, td)
+o = opened(tb)
+check('set-up: Pip is shared Campaign only, with a portrait, a token and a seat everyone at the board sees',
+      up == 200 and getpic(ftok(tb)) == 200 and any(x['id'] == P for x in o['board']['tokens']) and any(x['id'] == P for x in o['board']['party']), [up, o.get('board', {}).get('party')])
+check('(set-up) Pip\'s player hides Pip', req('PATCH', '/api/collections/characters/records/' + P, {'visibility': 'hidden'}, ta)[0] == 200)
+for who, tok in (('a player', tb), ('the central screen', S), ('a spectator', SPC)):
+    o = opened(tok)
+    check('Hidden: %s\'s board open holds no trace of Pip (no seat, token, HP or AC)' % who, o.get('board') and P not in json.dumps(o), [x for x in o.get('board', {}).get('party', []) if x.get('id') == P])
+rec = req('GET', '/api/collections/boards/records/' + BID, tok=tb)[1] or {}
+check('Hidden: …nor the board record a player\'s page hears live', rec.get('id') == BID and P not in json.dumps(rec), [t for t in rec.get('tokens', []) if t.get('id') == P])
+check('Hidden: Pip\'s portrait is 404 for the other player, the screen and the DM; its owner still gets it',
+      [getpic(ftok(tb)), getpic(ftok(S)), getpic(ftok(td)), getpic(ftok(ta))] == [404, 404, 404, 200], [getpic(ftok(tb)), getpic(ftok(S)), getpic(ftok(td)), getpic(ftok(ta))])
+o = opened(td)
+check('Hidden: the DM\'s board open lists Pip apart, by name only, off the board, with no AC', [x.get('id') for x in o.get('hidden', [])] == [P]
+      and set(o['hidden'][0]) == {'id', 'n'} and P not in json.dumps(o.get('board')) and P not in (o.get('acs') or {}), o.get('hidden'))
+fog0 = (opened(td).get('board') or {}).get('fog')
+s, r = lay({'place': [{'k': 'c', 'id': P, 'x': 2, 'y': 2}]})
+check('Hidden: the DM can\'t put Pip back on the board (400), so no fog lifts around it', s == 400 and (opened(td).get('board') or {}).get('fog') == fog0, [s, r])
+s, r = lay({'place': [{'k': 'c', 'id': P, 'x': 2, 'y': 2}]}, S)
+check('Hidden: …nor the central screen', s in (400, 404) and P not in json.dumps(opened(td).get('board')), [s, r])
+req('PATCH', '/api/collections/characters/records/' + P, {'visibility': 'party'}, ta)
+check('shared again: Pip\'s seat is back for the other player (the DM places the token again)', any(x['id'] == P for x in opened(tb)['board']['party']) and not opened(td).get('hidden'))
+
+print('ALL PASS' if all_ok() else 'SOME FAILED')
+sys.exit(0 if all_ok() else 1)

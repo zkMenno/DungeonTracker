@@ -7,6 +7,7 @@
 // codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback workbench (statuses, staff notes, screenshots; #188), the 📖 Guide (map mode for staff, #309),
 // and for admins also Staff (add helpers, roles), the admin log, recording links, tool links and 🎨 Art (the art library, #279). Moderators see
 // Players (without the admin-only actions), the numbers, the inbox and the Guide; the server checks every action again.
+// Both roles get ✉️ Emails: which events email them (#160, loadNotify).
 // No inline scripts or handlers (CSP): everything is bound here. Styles: web/admin.css. QR codes: web/qrcode.js.
 (() => {
   const KEY = 'dt-staff';
@@ -152,6 +153,7 @@
         + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2>' + fbBar() + '<div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
         + '<div class="htab" data-tab="players">' + playersCard() + copiesCard() + '</div>'
         + '<div class="htab" data-tab="guide">' + guideCard() + '</div><div class="htab" data-tab="previews">' + (window.DTPreviews ? window.DTPreviews.html() : '') + '</div>'
+        + '<div class="htab" data-tab="emails">' + notifyCard() + '</div>'
         + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div><div class="htab" data-tab="art">' + artCard() + '</div>' : '');
       bindTabs(); bindPlayers(); bindFeedback(); loadFeedback(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
@@ -177,13 +179,14 @@
     // Overview (numbers, charts), Players, Feedback, Guide, and for admins Staff (staff, log) · Tools (links, recording). The chosen
     // one is kept for this browser tab (sessionStorage, like the sign-in). A proper tab widget, as on the home page:
     // each tab names its panel, only the chosen one is in the Tab order, ← → Home End move between them.
-    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}'], ['guide', '📖', '{{admin.guide.tab}}'], ['previews', '🔗', '{{admin.previews.tab}}']]
+    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}'], ['guide', '📖', '{{admin.guide.tab}}'], ['previews', '🔗', '{{admin.previews.tab}}'], ['emails', '✉️', '{{admin.notify.tab}}']]
       .concat(ADMIN ? [['staff', '🛡️', '{{admin.staff.staff}}'], ['tools', '🧰', '{{admin.panel.tools}}'], ['art', '🎨', '{{admin.art.tab}}']] : []);
     function bindTabs(){
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
         el.querySelectorAll('[data-admtab]').forEach(b => { const on = b.dataset.admtab === k; b.id = 'abtn-' + b.dataset.admtab; b.setAttribute('aria-controls', 'atab-' + b.dataset.admtab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
         try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {}
         if (k === 'art' && ADMIN && !ART.mons) loadArt();   // the art library loads when its tab is first opened (210 KB of prompts)
+        if (k === 'emails' && !el.querySelector('#admnotify .admnr')) loadNotify();   // ✉️ Emails: loaded when first opened
         if (k === 'previews' && window.DTPreviews && !el.querySelector('.admprevgrid')) window.DTPreviews.load({ api, token: () => (saved() || {}).token, esc, root: el }); };   // 🔗 Link previews (web/admin-previews.js, #546)
       el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
       el.querySelector('.admtabs').addEventListener('keydown', e => {
@@ -224,8 +227,8 @@
           + '</div></section>'; };
       box.innerHTML = columns('signups', '{{admin.panel.chartSignups}}', (d, v) => '{{plain:admin.panel.tipSignups day=' + d + ' n=' + v + '}}', c.signups)
         + columns('characters', '{{admin.panel.chartCharacters}}', (d, v) => '{{plain:admin.panel.tipCharacters day=' + d + ' n=' + v + '}}', c.characters)
-        + hbars('ways', '{{admin.panel.chartWays}}', [['{{admin.panel.waysPassword}}', c.ways.password], ['Google', c.ways.google], ['Apple', c.ways.apple], ['Discord', c.ways.discord]])
-        + hbars('sharing', '{{admin.panel.chartSharing}}', [['{{admin.panel.sharePrivate}}', c.sharing.private], ['{{admin.panel.shareParty}}', c.sharing.party], ['{{admin.panel.sharePublic}}', c.sharing.public]]);
+        + hbars('ways', '{{admin.panel.chartWays}}', [['{{admin.panel.waysPassword}}', c.ways.password]].concat(Object.entries(window.SIGNIN_NAMES || {}).map(([k, name]) => [name, c.ways[k] || 0])))
+        + hbars('sharing', '{{admin.panel.chartSharing}}', [['{{admin.panel.sharePrivate}}', c.sharing.private], ['{{admin.panel.shareHidden}}', c.sharing.hidden || 0], ['{{admin.panel.shareParty}}', c.sharing.party], ['{{admin.panel.sharePublic}}', c.sharing.public]]);
       // hover or tap a day: its count, above the column
       box.querySelectorAll('.admchart svg').forEach(svg => { const tipEl = svg.parentElement.querySelector('.admtip');
         const show = ev => { const r = ev.target.closest && ev.target.closest('.admhit'); if (!r) { tipEl.hidden = true; return; }
@@ -242,8 +245,14 @@
     // staff's own note and the GitHub issue number (Save), and Delete, which folds into an Undo line for a few seconds
     // first (one stray tap lost a message before). Done keeps the note: closed notes and their screenshots go 90 days
     // after closing (pb_hooks/feedback.pb.js). Changing the status leaves the note where it is until the list reloads.
+    // A 🚩 Report note (#934; kind "report", pb_hooks/admin_uploads.pb.js) also shows the line the server resolved
+    // (the staff note's first line: which file and whose) and the reported picture, fetched with the staff token from
+    // GET /api/admin/uploads/pic like the screenshots. Admins get Remove: a reason (required, at most 500 characters,
+    // the owner reads it), then a second step saying it deletes at once and can't be undone, then the server's answer
+    // (emailed or not, "may still show for up to 10 minutes", 409 when the picture was replaced since). Moderators see
+    // the picture without Remove (Menno, 17 Dec: admins remove, admins and moderators look; the server checks again).
     const FBST = [['new', '{{admin.fb.stNew}}'], ['seen', '{{admin.fb.stSeen}}'], ['planned', '{{admin.fb.stPlanned}}'], ['done', '{{admin.fb.stDone}}'], ['wontdo', '{{admin.fb.stWontdo}}']];
-    const FBKIND = { bug: '{{admin.panel.bug}}', idea: '{{admin.panel.idea}}', other: '{{admin.panel.other}}' };
+    const FBKIND = { bug: '{{admin.panel.bug}}', idea: '{{admin.panel.idea}}', other: '{{admin.panel.other}}', report: '{{admin.panel.report}}' };
     const fbq = { status: 'open', kind: 'all', page: 1 };
     const fbBar = () => '<div class="admfbbar"><label>{{admin.fb.show}} <select id="admfbst">' + [['open', '{{admin.fb.open}}']].concat(FBST, [['all', '{{admin.fb.all}}']])
         .map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>'
@@ -259,17 +268,31 @@
         + '<p class="admfbt">' + esc(f.text) + '</p>'
         + (f.contact ? '<p class="small">{{admin.panel.replyTo}} <a href="mailto:' + esc(f.contact) + '">' + esc(f.contact) + '</a></p>' : '')
         + (f.device ? '<p class="small muted">' + esc(f.device) + '</p>' : '')
+        + (f.kind === 'report' ? fbRep(f) : '')
         + ((f.shots || []).length ? '<div class="admshots">' + f.shots.map((n, i) => '<button type="button" class="admshot" data-shot="' + esc(n) + '" aria-label="{{attr:admin.fb.openShot}} ' + (i + 1) + '"><span class="admshotph" aria-hidden="true">🖼</span></button>').join('') + '</div>' : '')
         + '<details class="admfbn"' + (f.note ? ' open' : '') + '><summary>{{admin.fb.staffNote}}</summary><form data-note class="admform">'
         + '<label><span class="sr-only">{{admin.fb.staffNote}}</span><textarea name="note" rows="3" maxlength="2000" placeholder="{{attr:admin.fb.staffNoteHint}}">' + esc(f.note || '') + '</textarea></label>'
         + '<div class="admfbnrow"><label>{{admin.fb.issue}} <input name="issue" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="188" value="' + (f.issue ? Number(f.issue) : '') + '"></label>'
         + '<span class="small muted" data-saved role="status"></span><button class="btn small primary">{{admin.fb.save}}</button></div></form></details>'
         + '<p class="small admfberr" role="alert" hidden></p>' + (f.closed ? fbGone(f.closed) : '') + '</article>';
+    // a report's resolved line, its picture (only once a file was found: "@<file>" on the page) and, for admins, Remove
+    const fbRep = f => '<div class="admrep">' + (f.note ? '<p class="small admrepl">' + esc(f.note.split('\n')[0]) + '</p>' : '')
+      + (/@/.test(f.page) ? '<div class="admreprow"><button type="button" class="admshot" data-shot="report" data-rep aria-label="{{attr:admin.rep.picture}}"><span class="admshotph" aria-hidden="true">🖼</span></button>'
+        + (ADMIN ? '<button class="btn small danger" type="button" data-rmopen>{{admin.rep.remove}}</button>' : '<span class="small muted">{{admin.rep.adminsOnly}}</span>') + '</div>'
+        + (ADMIN ? '<form class="admform admrm" data-rm novalidate hidden><label>{{admin.rep.reason}} <textarea name="reason" rows="3" maxlength="500" required placeholder="{{attr:admin.rep.reasonHint}}"></textarea></label>'
+          + '<div class="admrmrow" data-rmstep1><span class="small muted admrmn" aria-hidden="true">0/500</span><button class="btn small" type="button" data-rmcancel>{{admin.rep.cancel}}</button><button class="btn small danger solid">{{admin.rep.remove}}</button></div>'
+          + '<div class="admrmsure" data-rmstep2 hidden><p class="small" role="alert">{{admin.rep.sure}}</p><div class="admrmrow"><button class="btn small" type="button" data-rmback>{{admin.rep.cancel}}</button><button class="btn small danger solid" type="button" data-rmyes>{{admin.rep.yes}}</button></div></div></form>' : '') : '')
+      + '<p class="small admrepok" role="status"></p></div>';
+    // Only the newest load paints: two filters changed quickly send two loads, and the older answer arriving last
+    // showed the wrong notes (#600)
+    let fbSeq = 0;
     async function loadFeedback(more){
       const box = el.querySelector('#admfb'); if (!box) return;
-      fbq.page = more ? fbq.page + 1 : 1;
-      let d; try { d = await api('/api/admin/feedback?status=' + fbq.status + '&kind=' + fbq.kind + '&page=' + fbq.page); }
-      catch (e) { box.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
+      const seq = ++fbSeq, page = more ? fbq.page + 1 : 1;
+      let d; try { d = await api('/api/admin/feedback?status=' + fbq.status + '&kind=' + fbq.kind + '&page=' + page); }
+      catch (e) { if (seq === fbSeq) box.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
+      if (seq !== fbSeq) return;
+      fbq.page = page;
       const op = el.querySelector('#admfbst option[value=open]'); if (op) op.textContent = '{{plain:admin.fb.open}} (' + (d.open || 0) + ')';
       const list = box.querySelector('.admfblist') || (box.innerHTML = '<div class="admfblist"></div><div class="row admfbmore"></div>', box.querySelector('.admfblist'));
       if (!more) list.innerHTML = '';
@@ -285,13 +308,29 @@
       b.dataset.loaded = '1'; const id = b.closest('.admfbi').dataset.id, key = id + '/' + b.dataset.shot, t = saved();
       try {
         if (!shotUrl.has(key)) {
-          const r = await fetch('/api/admin/feedback/' + encodeURIComponent(id) + '/shots/' + encodeURIComponent(b.dataset.shot), { headers: { Authorization: t.token }, credentials: 'omit' });
-          if (!r.ok) throw 0;
+          const r = await fetch('rep' in b.dataset ? '/api/admin/uploads/pic?feedback=' + encodeURIComponent(id) : '/api/admin/feedback/' + encodeURIComponent(id) + '/shots/' + encodeURIComponent(b.dataset.shot), { headers: { Authorization: t.token }, credentials: 'omit' });
+          if (!r.ok) throw r.status;
           const blob = await r.blob();
           shotUrl.set(key, await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); }));
         }
         b.innerHTML = '<img alt="" src="' + esc(shotUrl.get(key)) + '">';
-      } catch (_) { b.querySelector('.admshotph').textContent = '⚠'; }
+      } catch (s) { if ('rep' in b.dataset && (s === 404 || s === 409)) repGone(b.closest('.admfbi'), s === 409 ? '{{plain:admin.rep.changed}}' : '{{plain:admin.rep.gone}}');
+        else b.querySelector('.admshotph').textContent = '⚠'; }
+    }
+    // the reported picture can't be removed (any more): its thumbnail, Remove and the form make way for why
+    const repGone = (art, why) => { art.querySelectorAll('.admreprow, .admrm').forEach(n => n.remove()); art.querySelector('.admrepok').textContent = why; };
+    // Remove, after the second step: the server's answer under the note, which is Done now (and goes in 90 days)
+    async function repRemove(art, f){
+      const err = art.querySelector('.admfberr'); err.hidden = true; busy(f, true);
+      try {
+        const r = await api('/api/admin/uploads/remove', { method: 'POST', body: { feedback: art.dataset.id, reason: f.reason.value } });
+        repGone(art, r.message);
+        const s = art.querySelector('[data-st]'); s.value = s.dataset.was = 'done';
+        if (!art.querySelector('.admfbgone')) art.insertAdjacentHTML('beforeend', fbGone(new Date().toISOString()));
+      } catch (e) {
+        if (e.status === 404 || e.status === 409) repGone(art, e.status === 409 ? e.message : '{{plain:admin.rep.gone}}');
+        else { busy(f, false); err.textContent = e.message; err.hidden = false; }
+      }
     }
     // the big view: the picture on a dark backdrop; a tap, Close or Escape closes it, focus goes back to the thumbnail
     function viewShot(b){
@@ -324,11 +363,23 @@
       box.addEventListener('change', async e => { const s = e.target.closest('[data-st]'); if (!s) return;
         const art = s.closest('.admfbi'), was = s.dataset.was || [...s.options].find(o => o.defaultSelected).value;
         const it = await fbSave(art, { status: s.value }); if (it) s.dataset.was = it.status; else s.value = was; });
+      box.addEventListener('input', e => { const t = e.target.closest('[data-rm] textarea'); if (t) t.form.querySelector('.admrmn').textContent = t.value.length + '/500'; });
+      box.addEventListener('submit', e => { const f = e.target.closest('[data-rm]'); if (!f) return; e.preventDefault();
+        const err = f.closest('.admfbi').querySelector('.admfberr'); err.hidden = !!f.reason.value.trim();
+        if (!err.hidden) { err.textContent = '{{plain:admin.rep.reasonNeeded}}'; return f.reason.focus(); }
+        f.querySelector('[data-rmstep1]').hidden = true; f.querySelector('[data-rmstep2]').hidden = false; f.reason.readOnly = true; f.querySelector('[data-rmyes]').focus(); });
       box.addEventListener('submit', async e => { const f = e.target.closest('[data-note]'); if (!f) return; e.preventDefault();
         const b = f.querySelector('button'); b.disabled = true; const it = await fbSave(f.closest('.admfbi'), { note: f.note.value, issue: f.issue.value }); b.disabled = false;
         if (it) { f.note.value = it.note; f.issue.value = it.issue || ''; } });
       box.addEventListener('click', e => {
         const sh = e.target.closest('.admshot'); if (sh) return viewShot(sh);
+        const rm = e.target.closest('[data-rmopen], [data-rmcancel], [data-rmback], [data-rmyes]');
+        if (rm) { const art = rm.closest('.admfbi'), f = art.querySelector('[data-rm]'), open = art.querySelector('[data-rmopen]');
+          art.querySelector('.admfberr').hidden = true;
+          if ('rmopen' in rm.dataset) { open.hidden = true; f.hidden = false; return f.reason.focus(); }
+          if ('rmcancel' in rm.dataset) { f.hidden = true; open.hidden = false; return open.focus(); }
+          if ('rmback' in rm.dataset) { f.querySelector('[data-rmstep2]').hidden = true; f.querySelector('[data-rmstep1]').hidden = false; f.reason.readOnly = false; return f.reason.focus(); }
+          return repRemove(art, f); }
         const b = e.target.closest('[data-del]'); if (!b) return;
         b.disabled = true; const art = b.closest('.admfbi'), id = b.dataset.del; art.classList.add('gone');
         const u = document.createElement('p'); u.className = 'admundo small'; u.setAttribute('role', 'status');
@@ -414,7 +465,7 @@
     // last active: "today" / "yesterday" (by this computer's calendar), else the day as above
     const ago = iso => { const d = new Date(String(iso).replace(' ', 'T')), t = new Date(); t.setHours(0, 0, 0, 0);
       return d >= t ? '{{plain:admin.players.today}}' : d >= t - 864e5 ? '{{plain:admin.players.yesterday}}' : day(iso); };
-    const SHARE = { private: '{{admin.players.private}}', party: '{{admin.players.party}}', public: '{{admin.players.everyone}}' };
+    const SHARE = { private: '{{admin.players.private}}', hidden: '{{admin.players.hidden}}', party: '{{admin.players.party}}', public: '{{admin.players.everyone}}' };
     // one player: facts, characters and what can be done for them
     async function detail(id){
       uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
@@ -423,7 +474,7 @@
       try { [u, sins] = await Promise.all([api('/api/admin/users/' + encodeURIComponent(id)),
         api('/api/admin/users/' + encodeURIComponent(id) + '/signins').catch(() => null)]); }
       catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
-      const WAY = { password: '{{plain:admin.players.signinPassword}}', code: '{{plain:admin.players.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', other: '{{plain:admin.players.signinOther}}' };
+      const WAY = { password: '{{plain:admin.players.signinPassword}}', code: '{{plain:admin.players.signinCode}}', ...window.SIGNIN_NAMES, other: '{{plain:admin.players.signinOther}}' };
       const signins = !sins ? '<span class="muted">{{admin.players.signinsCouldnt}}</span>' : !sins.items.length ? '<span class="muted">{{admin.players.signinsNone}}</span>'
         : '<ul class="admsins">' + sins.items.map(x => '<li><span class="when">' + esc(when(x.created)) + '</span> <span class="muted">(' + esc(WAY[x.method] || WAY.other) + ')</span></li>').join('') + '</ul>';
       const ways = [u.pw ? '{{admin.players.password}}' : '', '{{admin.players.emailedCodes}}'].concat(u.social.map(esc)).filter(Boolean).join(', ');
@@ -437,7 +488,7 @@
           + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + fact('{{admin.players.recentSignins}}', signins)
           + fact('{{admin.players.storageUsed}}', esc('{{plain:admin.players.storageOf used=' + mbOf(st.used) + ' quota=' + mbOf(st.quota) + '}}')) + '</dl>')
         + sec('🎲', u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}',
-          u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b><span class="small muted">' + SHARE[c.visibility || 'private']
+          u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b><span class="small muted">' + (SHARE[c.visibility] || SHARE.private)
             + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '<p class="small muted">{{admin.players.noCharacters}}</p>')
         + sec('🛟', '{{admin.players.secAssist}}', '<p class="small muted">{{admin.players.helpTip}}</p>'
           + act('limits', '{{admin.players.letANewCode}}', '{{admin.players.letANewCodeWhy}}')
@@ -497,7 +548,7 @@
       if (!ddb) { box.innerHTML = ''; err('{{plain:server.admin.badDdb}}'); return; }
       let d; try { d = await api('/api/admin/characters?ddb=' + encodeURIComponent(ddb)); } catch (e) { err((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
       box.innerHTML = d.items.length ? '<ul class="admchars admcopies">' + d.items.map(c => '<li class="admact"><div><b>' + esc(c.name || '–') + '</b><span class="small muted">'
-          + '{{admin.copies.addedBy name=' + esc(c.owner || '–') + '}}, ' + SHARE[c.visibility] + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></div>'
+          + '{{admin.copies.addedBy name=' + esc(c.owner || '–') + '}}, ' + (SHARE[c.visibility] || SHARE.private) + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></div>'
           + (c.visibility !== 'private' && !c.verified ? '<div class="row"><button class="btn" type="button" data-unshare="' + esc(c.id) + '" data-nm="' + esc(c.owner || '') + '">{{admin.copies.makePrivate}}</button></div>' : '') + '</li>').join('') + '</ul>'
         : '<p class="muted">{{admin.copies.none}}</p>';
       box.querySelectorAll('[data-unshare]').forEach(b => b.onclick = async () => {
@@ -511,7 +562,7 @@
     const act = (a, t, why) => '<div class="admact"><div><b>' + t + '</b><span class="small muted">' + why + '</span></div><div class="row"><button class="btn" type="button" data-do="' + a + '">' + t + '</button></div></div>';
 
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
-    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', storage: '{{admin.log.storage}}', feedback: '{{admin.log.feedback}}', 'feedback-edit': '{{admin.log.feedbackEdit}}', unshare: '{{admin.log.unshare}}',
+    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', storage: '{{admin.log.storage}}', feedback: '{{admin.log.feedback}}', 'feedback-edit': '{{admin.log.feedbackEdit}}', 'remove-upload': '{{admin.log.removeUpload}}', unshare: '{{admin.log.unshare}}',
       signin: '{{admin.log.signin}}', 'app-on': '{{admin.log.appOn}}', 'recovery-new': '{{admin.log.recoveryNew}}', 'invite-used': '{{admin.log.inviteUsed}}', 'staff-add': '{{admin.log.staffAdd}}',
       'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}', preview: '{{admin.log.preview}}', 'preview-reset': '{{admin.log.previewReset}}' };
     const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
@@ -540,7 +591,7 @@
     // What each role may do, folded away under the explanation (Menno, 3 Nov). Keep it in step with the server's checks
     // in server/pb_hooks/admin.pb.js: requireStaff(e) = both roles; requireStaff(e, "admin") and ADMIN_ONLY = admins only.
     const ROLE_ROWS = [['{{admin.roles.overview}}', 1], ['{{admin.roles.findPlayers}}', 1], ['{{admin.roles.signOut}}', 1], ['{{admin.roles.newCode}}', 1],
-      ['{{admin.roles.feedback}}', 1], ['{{admin.roles.unshare}}', 1], ['{{admin.roles.email}}', 0], ['{{admin.roles.password}}', 0], ['{{admin.roles.staff}}', 0], ['{{admin.roles.log}}', 0], ['{{admin.roles.tools}}', 0]];
+      ['{{admin.roles.feedback}}', 1], ['{{admin.roles.removeUploads}}', 0], ['{{admin.roles.unshare}}', 1], ['{{admin.roles.email}}', 0], ['{{admin.roles.password}}', 0], ['{{admin.roles.staff}}', 0], ['{{admin.roles.log}}', 0], ['{{admin.roles.tools}}', 0]];
     const YES = '<span class="admyes" role="img" aria-label="{{attr:admin.roles.yes}}">✓</span>', NO = '<span class="admno" role="img" aria-label="{{attr:admin.roles.no}}">–</span>';
     const rolesTable = () => '<details class="admroles"><summary>{{admin.roles.title}}</summary><table><thead><tr><th scope="col">{{admin.roles.can}}</th>'
       + '<th scope="col">{{admin.players.roleModerator}}</th><th scope="col">{{admin.players.roleAdmin}}</th></tr></thead><tbody>'
@@ -585,6 +636,46 @@
         try { await api('/api/admin/staff', { method: 'POST', body: { email: f.email.value, name: f.name.value, role: f.role.value, code: f.code.value } }); f.reset(); setRole('moderator'); await draw(); ok('{{plain:admin.staff.inviteSent}}'); }
         catch (e) { fail(sec, e); } busy(f, false); };
       draw();
+    }
+
+    // ── ✉️ Emails (#160): which events email me, for both roles ─────────────────────────────────────────────────
+    // GET /api/admin/notify → {ev: {event: off|now|day}, allowed: [events this role may set, in display order], floor:
+    // [events that are always on]}. Each allowed row: Off, Instant, Daily digest, saved at once (POST {ev: {event:
+    // choice}}; an error puts the row back). Floor rows say "Always on", with one line why. "Send me a test email":
+    // POST /api/admin/notify/test (429 past the hourly cap). Only your own settings; the server checks every event
+    // again (server/pb_hooks/notify.pb.js). Event names come from src/text/admin.json; an unknown one shows its key.
+    const EVN = { 'staff-add': '{{admin.notify.ev.staffAdd}}', 'staff-role': '{{admin.notify.ev.staffRole}}', 'staff-remove': '{{admin.notify.ev.staffRemove}}',
+      'staff-reset-app': '{{admin.notify.ev.staffResetApp}}', 'staff-reinvite': '{{admin.notify.ev.staffReinvite}}', 'recovery-new': '{{admin.notify.ev.recoveryNew}}',
+      locked: '{{admin.notify.ev.locked}}', 'mail-budget': '{{admin.notify.ev.mailBudget}}', 'wrong-code': '{{admin.notify.ev.wrongCode}}',
+      'feedback-new': '{{admin.notify.ev.feedbackNew}}', report: '{{admin.notify.ev.report}}', 'app-on': '{{admin.notify.ev.appOn}}',
+      'invite-used': '{{admin.notify.ev.inviteUsed}}', signin: '{{admin.notify.ev.signin}}', 'feedback-edit': '{{admin.notify.ev.feedbackEdit}}',
+      feedback: '{{admin.notify.ev.feedback}}', 'remove-upload': '{{admin.notify.ev.removeUpload}}',
+      logout: '{{admin.notify.ev.logout}}', limits: '{{admin.notify.ev.limits}}', storage: '{{admin.notify.ev.storage}}',
+      'remove-password': '{{admin.notify.ev.removePassword}}', email: '{{admin.notify.ev.email}}', unshare: '{{admin.notify.ev.unshare}}', art: '{{admin.notify.ev.art}}' };
+    const NCH = [['off', '{{admin.notify.off}}'], ['now', '{{admin.notify.now}}'], ['day', '{{admin.notify.day}}']];
+    const notifyCard = () => card('✉️', '{{admin.notify.title}}', '<p class="small muted">{{admin.notify.intro}}</p><div id="admnotify"><p class="muted">{{admin.panel.loading}}</p></div>'
+      + errP + '<p class="small admok" role="status"></p><div class="row admntest"><button class="btn primary" type="button" id="admntest">{{admin.notify.test}}</button></div>', 'admnotifycard');
+    async function loadNotify(){
+      const sec = el.querySelector('.admnotifycard'), box = sec.querySelector('#admnotify'), okP = sec.querySelector('.admok');
+      const say = (m, bad) => { okP.textContent = bad ? '' : m; sec.querySelector('.admerr').textContent = bad ? m : ''; };
+      const name = k => EVN[k] || esc(k);
+      const draw = d => { const floor = d.floor || [], mine = (d.allowed || []).filter(k => !floor.includes(k));
+        box.innerHTML = (mine.length ? '<h3 class="sr-only">{{admin.notify.choose}}</h3><ul class="admnl">' + mine.map((k, i) => '<li class="admnr" data-ev="' + esc(k) + '"><span class="admnn" id="admnn-' + i + '">' + name(k) + '</span>'
+            + '<div class="pwseg admnseg" role="group" aria-labelledby="admnn-' + i + '">' + NCH.map(([v, t]) => '<button type="button" data-nv="' + v + '" aria-pressed="' + ((d.ev || {})[k] === v || (!(d.ev || {})[k] && v === 'off')) + '">' + t + '</button>').join('') + '</div></li>').join('') + '</ul>' : '')
+          + (floor.length ? '<h3 class="admnfh">{{admin.notify.floorHead}}</h3><ul class="admnl">' + floor.map(k => '<li class="admnr admnfloor" data-ev="' + esc(k) + '"><span class="admnn">' + name(k) + '</span><span class="chip">🔒 {{admin.notify.alwaysOn}}</span></li>').join('')
+            + '</ul><p class="small muted admnwhy">{{admin.notify.floorWhy}}</p>' : '');
+        box.querySelectorAll('.admnseg').forEach(g => g.querySelectorAll('[data-nv]').forEach(b => b.onclick = async () => {
+          if (b.getAttribute('aria-pressed') === 'true') return;
+          const was = g.querySelector('[aria-pressed="true"]'), pick = on => g.querySelectorAll('[data-nv]').forEach(x => x.setAttribute('aria-pressed', String(x === on)));
+          pick(b); say('');
+          try { await api('/api/admin/notify', { method: 'POST', body: { ev: { [g.closest('[data-ev]').dataset.ev]: b.dataset.nv } } }); say('{{plain:admin.notify.saved}}'); }
+          catch (e) { pick(was); say((e && e.message) || '{{plain:admin.players.thatDidnTWork}}', true); } })); };
+      try { draw(await api('/api/admin/notify')); } catch (e) { box.innerHTML = ''; say((e && e.message) || '{{plain:admin.players.thatDidnTWork}}', true); }
+      const t = sec.querySelector('#admntest');
+      t.onclick = async () => { t.disabled = true; say('');
+        try { await api('/api/admin/notify/test', { method: 'POST' }); say('{{plain:admin.notify.testSent}}'); }
+        catch (e) { say(e && e.status === 429 ? '{{plain:admin.notify.testMany}}' : (e && e.message) || '{{plain:admin.players.thatDidnTWork}}', true); }
+        t.disabled = false; };
     }
 
     // ── 🎨 Art (#279, admins only) ─────────────────────────────────────────────────────────────────────────────

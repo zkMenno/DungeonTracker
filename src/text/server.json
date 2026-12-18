@@ -17,7 +17,7 @@
     "codeGone": "That code was already used or has run out. Ask for a new one.",
     "tooManyPasswords": "Too many wrong passwords for this account. Wait 15 minutes, or sign in with an emailed code.",
     "signOutFirst": "Sign out first, then sign in with that account.",
-    "signUpWithCode": "New accounts start with an emailed code, or with Google, Apple or Discord. You can add a password afterwards under Account."
+    "signUpWithCode": "New accounts start with an emailed code, or with Google, Apple, Discord or Twitch. You can add a password afterwards under Account."
   },
   "admin": {
     "thatCodeIsnT": "That code isn’t right. Check it and type it again.",
@@ -70,6 +70,8 @@
     "couldnTPickA": "Couldn’t pick a username. Try again.",
     "badCharacterId": "That character link doesn’t look right. It looks like dndbeyond.com/characters/12345678.",
     "lotsOfPlayersAre": "Lots of players are syncing right now.",
+    "dmHidThis": "Your DM hid this character. Only the DM or co-DM can share it again; you can still set it to Private.",
+    "hiddenNoPartyLog": "Hidden characters can’t post to the party log.",
     "rulesOwnerOnly": "Rules text shows only to the sheet’s owner.",
     "dndBeyondDidnT": "D&D Beyond didn’t answer just now. Try again in a minute.",
     "thisCharacterSheetIsn": "This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings → Character Privacy (scroll all the way down) and pick Public. Then try again.",
@@ -90,7 +92,7 @@
     "signIn": "Sign in to roll with your table.",
     "tooMany": "That’s a lot of rolls at once. Wait a few seconds and roll again.",
     "tooManyJoins": "Too many tries at a table code. Wait 10 minutes, or ask for the new code.",
-    "tooManyDmSaves": "That’s a lot of saves from the DM screen at once. Wait a minute: your changes stay on this device.",
+    "tooManyDmSaves": "That’s a lot of saves from the DM Tools at once. Wait a minute: your changes stay on this device.",
     "busy": "Lots of rolls right now. Your roll stays on this device this time.",
     "notThere": "That table isn’t there any more, or this character isn’t at it. Reload to see your tables.",
     "noCharacter": "That character isn’t in your list.",
@@ -104,10 +106,18 @@
     "tooManyToday": "That’s 10 new tables today. Try again tomorrow.",
     "codeWrong": "That table code doesn’t work. Check it, or ask for the new one.",
     "tableFull": "That table is full: 12 characters at most. Ask whoever made it to make room, or make a new table.",
-    "deleteInstead": "You made this table: delete it instead (on the DM screen or under Notes → 🎲 Rolls → Manage).",
+    "deleteInstead": "You made this table: delete it instead (in the DM Tools or under Notes → 🎲 Rolls → Manage).",
     "tooManyClaims": "You have DM codes waiting for 5 campaigns already. Use one of them, or wait a day.",
     "codmBad": "Pick a player seated at this table. The DM can’t be their own co-DM.",
-    "journalDmOnly": "The DM journal is the DM’s own. As co-DM you run the fight, the turn order and the dice."
+    "hidePrivate": "A Private sheet can’t be hidden: only its player sees it now. Ask them to share it first.",
+    "ownerHid": "Its player hid this character. Only they can share it again.",
+    "journalDmOnly": "The DM journal is the DM’s own. As co-DM you run the fight, the turn order and the dice.",
+    "turnsMoved": "The turn moved on another screen.",
+    "turnsOff": "No fight is running at this table.",
+    "turnsOld": "Reload DM Tools once, then Next works here.",
+    "turnsLong": "Long order: move turns in DM Tools.",
+    "turnsFirst": "This is the first turn of the fight.",
+    "turnsLast": "Round 999 is the last round."
   },
   "portrait": {
     "tooBig": "That picture is over 5 MB. Try a smaller one.",
@@ -139,8 +149,9 @@
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
     "vttBad": "That map file can’t be read. Export it again as Universal VTT (.dd2vtt, .uvtt or .df2vtt).",
-    "vttBig": "That map file has too much in it to read: over 50,000 wall points, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
-    "mapFull": "This table has 5 maps already. Remove one first.",
+    "vttBig": "That map file has too much in it to read: over 50,000 wall points or doors, or over 2 MB besides its picture. Simplify its walls and lights and export it again.",
+    "mapFull": "This table has 12 maps already. Remove one first.",
+    "fogMaps": "Change the fog of one to 12 maps at a time.",
     "foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
     "fxFull": "This map has 12 spell areas already. End one first.",
     "fxCaster": "You have 4 spell areas on the map already. End one of yours first.",
@@ -157,7 +168,7 @@
     "nameNotYours": "Only the DM can rename that token. You can rename your own character and your own summons.",
     "nameEmpty": "A summon needs a name. Type one, or keep the one it has.",
     "handoutFull": "This table has 12 handouts already. Remove one first.",
-    "handoutQuota": "Your uploads fill your storage. Remove a map, scene, handout or sticker first.",
+    "handoutQuota": "Your uploads fill your storage. Delete a map, scene, handout or sticker, or an enemy, NPC, campaign or item picture first.",
     "handoutGone": "That handout isn’t there any more. Reload the map.",
     "handoutEmpty": "Write something to show first.",
     "handoutLong": "A handout note fits 1,000 characters. Shorten it a little.",
@@ -171,9 +182,9 @@
     "sceneName": "Give the scene a name first.",
     "sceneNotesLong": "Scene notes are 4,000 characters at most.",
     "sceneFull": "You have 30 scenes already. Delete one first.",
-    "sceneQuota": "That scene doesn’t fit in your storage. Delete an older scene, a map or some handouts first.",
-    "sceneUndoQuota": "Loading it keeps this map for Undo, and that copy doesn’t fit in your storage. Delete an older scene, a map or some handouts first.",
-    "sceneBig": "This map holds too much to save as one scene. Take a few enemies off and try again.",
+    "sceneQuota": "That scene doesn’t fit in your storage. Delete an older scene, a map, a handout or a sticker, or an enemy, NPC, campaign or item picture first.",
+    "sceneUndoQuota": "Loading it keeps this map for Undo, and that copy doesn’t fit in your storage. Delete an older scene, a map, a handout or a sticker, or an enemy, NPC, campaign or item picture first.",
+    "sceneBig": "This map holds too much to save as one scene. Take a few enemies, cards or maps off and try again.",
     "sceneNoUndo": "There is no load to undo here any more.",
     "stickerGone": "That sticker isn’t there any more.",
     "stickerFull": "You have 40 stickers of your own already. Remove one first.",
@@ -187,7 +198,13 @@
     "doorLocked": "Locked. Only the DM can open this door.",
     "noDoor": "That door isn’t there any more.",
     "wallsFull": "A map holds at most 400 walls and 40 lights.",
-    "tlightNotYours": "You can light your own character’s token. Ask the DM for the others."
+    "tlightNotYours": "You can light your own character’s token. Ask the DM for the others.",
+    "focusHidden": "Show this map to players first, then bring the table to it.",
+    "cardGone": "That card isn’t on the map any more. Reload the map.",
+    "cardFull": "This map has 40 cards already. Remove one first.",
+    "cardLong": "A card note fits 2,000 characters. Shorten it a little.",
+    "cardEmpty": "Write something on the note first.",
+    "cardBad": "That card can’t go there. Reload the map and try again."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a map. Check the 8 letters on the screen that showed it.",
@@ -206,7 +223,7 @@
     "end": "End map link",
     "ended": "Map link ended: the tablet has left the map.",
     "tabletTitle": "The table’s screen",
-    "tabletText": "Show the table’s battle map on this tablet or computer. On the DM screen, open ⚙️ Settings and tap Show map on a tablet; or tap 📺 Tablet at the bottom of the map. Then scan the QR or type the 8 letters here.",
+    "tabletText": "Show the table’s battle map on this tablet or computer. In the DM Tools, open ⚙️ Settings and tap Show map on a tablet; or tap 📺 Tablet at the bottom of the map. Then scan the QR or type the 8 letters here.",
     "codeLabel": "Code from the map’s screen",
     "playerHere": "Someone is signed in on this device. Opening the map as the table’s screen signs them out here (not on their own phone, and their sheet stays saved).",
     "open": "Open the map",
@@ -267,5 +284,44 @@
     "adding": "Adding your character…",
     "pasteWrong": "That doesn’t look like a D&D Beyond character link. It looks like dndbeyond.com/characters/12345678.",
     "addedElsewhere": "Added, but that character isn’t in this table’s D&D Beyond campaign."
+  },
+  "live": {
+    "tooMany": "Too many live topics.",
+    "notHere": "That live topic isn’t available."
+  },
+  "npc": {
+    "full": "You have 100 NPCs, the most a DM can keep. Delete one to add another.",
+    "changed": "This NPC was changed on another device or tab. Load it again, then make your change.",
+    "gone": "That NPC isn’t there any more. Reload to see your NPCs."
+  },
+  "prefs": {
+    "tooMany": "That’s a lot of settings changes at once. Wait a minute: your changes stay on this device."
+  },
+  "gift": {
+    "notThere": "That character or item isn’t there, or isn’t in your campaign.",
+    "gone": "That gift or request isn’t there any more. Reload to see what’s left.",
+    "noCampaign": "Join a D&D Beyond campaign to trade items.",
+    "fullContainer": "Empty the container before you give it away.",
+    "notThatMany": "You don’t have that many left to give.",
+    "capGive": "You have 20 gifts waiting to be accepted. Wait for some answers, or withdraw one, before you give more.",
+    "capTake": "That player has 20 gifts waiting already. Give it again once they’ve answered some.",
+    "capAsk": "You have 5 requests waiting. Wait for an answer, or cancel one, before you ask again.",
+    "youNoLonger": "You no longer have it, or not that many.",
+    "noLonger": "{name} no longer has it.",
+    "addedFull": "You have 50 added items, the most a sheet keeps. Enter some in D&D Beyond and sync, then accept.",
+    "tooBig": "This item has too many details to fit on another sheet, so it can’t be given.",
+    "slowDown": "Too many changes at once. Wait a minute, then try again."
+  },
+  "report": {
+    "picture": "Picture:",
+    "owner": "owner",
+    "noOwner": "(no account)",
+    "notFound": "Picture: not found (already gone, or the sender couldn’t see it).",
+    "changed": "That picture was replaced after the report. Nothing was removed.",
+    "reasonNeeded": "Write why it is removed. The owner gets this reason.",
+    "reasonLong": "Keep the reason under 500 characters.",
+    "removed": "Removed, and the owner was emailed. It may still show for up to 10 minutes.",
+    "removedNoMail": "Removed, but the email to the owner was not sent. It may still show for up to 10 minutes.",
+    "noMail": "email not sent"
   }
 }

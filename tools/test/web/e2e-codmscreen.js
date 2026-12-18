@@ -14,9 +14,9 @@
 // Screenshots: codmscreen-*.png in $OUT.
 // Run: node tools/test/web/e2e-codmscreen.js [server URL], or through bash tools/verify.sh e2e-codmscreen.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify';
+const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
 (async () => {
-  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const { ok } = watch;   // the shared set-up (#534)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   try {
     const t = Date.now();
@@ -27,8 +27,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
       await watch.signUp(p, B, email);
       return p;
     };
-    const tok = p => p.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
-    const call = async (p, path, body) => p.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; }, [path, body, await tok(p)]);
+    const { call } = watch;
     const seat = async (p, ddb, code) => {
       await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/' + ddb); await p.click('#add button'); await watch.onboard(p);
       await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
@@ -55,7 +54,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     // ── The co-DM's DM screen ───────────────────────────────────────────────────────────────────────────────
     await c.goto(B + '/dm.html'); await c.waitForSelector('.dmtabs', { timeout: 15000 });
     const tabs = await c.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab + ':' + x.textContent.trim()));
-    ok('co-DM: the table opens with Overview, Combat, Rolls and Table, no Party', tabs.length === 4 && !tabs.some(x => x.startsWith('party')) && /Table$/.test(tabs[3]), tabs);
+    ok('co-DM: the table opens with Overview, Combat, Items (#766), Rolls and Table, no Party', tabs.length === 5 && !tabs.some(x => x.startsWith('party')) && /Table$/.test(tabs[4]), tabs);
     ok('…and says co-DM under the table\'s name', /co-DM/.test(await c.textContent('#dmhead')), await c.textContent('#dmhead'));
     await dmTab(c, 'settings');
     ok('…its Table tab has no join code, seats or Delete', await c.evaluate(() => !!document.querySelector('#dmco') && !document.querySelector('.dmtable code, [data-kick], #dmleave, #dmlinkon, #dmjournal')));

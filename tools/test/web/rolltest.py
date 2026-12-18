@@ -4,27 +4,8 @@
 # Corwin (900000001) share the invented campaign Saltreach Crossing, Kestra (900000003) is in none. A superuser stands
 # in for "the D&D Beyond code was found" (verify).
 # Run: python3 tools/test/web/rolltest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, urllib.request, urllib.error, urllib.parse, sys, time
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
-def req(method, path, body=None, tok=None):
-    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
-    try:
-        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
-    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
-# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
-def _su(_c={}):
-    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
-    return _c['tok']
-# Signs up <n>@example.test with a password and signs in: (token, user id).
-def user(n):
-    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
-    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
-ok = True
-# Prints PASS/FAIL for one check (with what came back when it fails) and remembers a failure.
-def check(name, cond, got=None):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
+import os, urllib.request, urllib.error, urllib.parse, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, req, user, check, all_ok   # the shared test helpers (#534)
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 verify = lambda rid, v=True: req('PATCH','/api/collections/characters/records/'+rid,{'verified':v},SU)
 mk = lambda tok, owner, ddb: req('POST','/api/collections/characters/records',{'ddb_id':ddb,'owner':owner,'data':{'id':ddb},'visibility':'private'},tok)[1]
@@ -183,6 +164,23 @@ s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…the one who as
 s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=tx); check('the code is never sent to anyone', s==200 and 'dm_code' not in x and 'dm_claim' not in x and req('GET','/api/collections/dm_claims/records',tok=tx)[0]==403)
 s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=te); check('players can see the table, not its codes', s==200 and 'dm_code' not in x)
 
+# ── A Hidden character's rolls and turn (#806 D7 A) ─────────────────────────────────────────────────────────────
+# gus hides his Pip (Hidden: only he and the DM read it). Its rolls to the table go to the DM only, with no stub in the
+# table feed (a stub carries its name); its row in the turn order the players read goes too.
+s,_ = req('PATCH','/api/collections/characters/records/'+gpip['id'],{'visibility':'hidden'},tg); check('(set-up) gus hides his Pip', s==200)
+for to in ('table','dm'):
+    s,r = roll(tg, {'table':T['id'],'character':gpip['id'],'dice':[{'n':1,'s':20}],'label':'Hide in the reeds','kind':'skill','to':to})
+    s2,f = feed(T['feed'], te); s3,df = feed(D1[0]['dm_feed'], tx)
+    check('a Hidden character\'s roll to the %s: shared with the DM only, in full' % to, s==200 and r['shared'] is True and r['to']=='dm' and any(x['id']==r['id'] and x['l']=='Hide in the reeds' for x in df['rolls']), r)
+    check('…and nothing in the table feed, not even a stub', s2==200 and all(x['id']!=r['id'] for x in f['rolls']), f['rolls'][-3:])
+now = int(time.time()*1000)
+order = {'since':now,'at':now,'round':1,'cur':0,'list':[{'n':gpip['name'],'t':18,'c':gpip['id']},{'n':corwin['name'],'t':12,'c':corwin['id']}]}
+s,a = req('POST','/api/tables/turns',{'table':T['id'],'turns':order},tx)
+s2,x = req('GET','/api/collections/tables/records/'+T['id'],tok=te); L = ((x.get('turns') or {}).get('list') or [])
+check('the turn order the players read leaves the Hidden character\'s row out (its turn shows as a hidden row)', s==200 and s2==200 and corwin['id'] in [y.get('c') for y in L]
+    and gpip['id'] not in [y.get('c') for y in L] and all(y.get('n')!=gpip['name'] for y in L) and len(L)==2 and L[x['turns']['cur']].get('t') is None, [a, L])
+req('POST','/api/tables/turns',{'table':T['id'],'turns':None},tx); req('PATCH','/api/collections/characters/records/'+gpip['id'],{'visibility':'private'},tg)
+
 # ── Code tables (phase 2b) ──────────────────────────────────────────────────────────────────────────────────
 # yara makes a table with her character; zed joins with the code (no verification needed); quinn is an outsider.
 (ty,iy),(tz,iz),(tq,iq) = user('yara'), user('zed'), user('quinn')
@@ -243,5 +241,5 @@ check('one player shares at most 15 a minute at a table (the rest still roll, un
 s,f = feed(T['feed'], te); check('the feed keeps the last 30', s==200 and len(f['rolls'])<=30 and f['oldest']==f['rolls'][0]['at'])
 s,_ = req('POST','/api/crons/roll-cleanup',{},SU); check('the clean-up runs', s==204); time.sleep(1.5)   # it runs in the background
 s,f = feed(T['feed'], te); check('…and leaves today\'s rolls alone', s==200 and len(f['rolls'])>=10)
-print('ALL PASS' if ok else 'SOME FAILED')
-sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOME FAILED')
+sys.exit(0 if all_ok() else 1)

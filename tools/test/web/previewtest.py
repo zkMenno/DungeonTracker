@@ -2,11 +2,8 @@
 # made from an upload, the admin log, and the tags the served pages carry: settings → page, page → default → built,
 # public sheets' own previews (private ones tell nothing), escaping, and "back to default".
 # Run: python3 tools/test/web/previewtest.py [server URL]; needs the test superuser (tools/devserver.sh).
-import io, json, re, struct, sys, time, uuid, zlib, urllib.request, urllib.error, html
-B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
-ok = True
-def check(name, cond):
-    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name)
+import os, io, json, re, struct, sys, time, uuid, zlib, urllib.request, urllib.error, html
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import B, check, all_ok, _su   # the shared test helpers (#534)
 def raw(method, path, data=None, hdr=None):
     r = urllib.request.Request(B + path, method=method, data=data, headers=hdr or {})
     try:
@@ -36,7 +33,7 @@ def tags(path):
     s, b, _ = raw('GET', path)
     return s, {m.group(1): html.unescape(m.group(2)) for m in re.finditer(r'<meta (?:property|name)="((?:og|twitter):[a-z:_]+|description)" content="([^"]*)">', b.decode())}, b.decode()
 
-SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+SU = _su()
 n = str(int(time.time() * 1000))[-8:]
 # staff (both roles, set up) and a player: tokens by impersonation (the two-step sign-in has its own test, admintest)
 MADE = []   # the staff accounts this test makes: removed at the end (admintest counts the staff list)
@@ -51,20 +48,22 @@ for p in ['default', 'home', 'help', 'sheet']: req('DELETE', '/api/admin/preview
 
 # ── who may use the routes ──
 s, d = req('GET', '/api/admin/previews', tok=MOD)
-check('a moderator lists the 8 pages with what the build wrote', s == 200 and [p['page'] for p in d['pages']] == ['default', 'home', 'help', 'dm', 'legal', 'try', 'map', 'sheet'] and d['pages'][1]['built']['title'])
+check('a moderator lists the 9 pages with what the build wrote', s == 200 and [p['page'] for p in d['pages']] == ['default', 'home', 'help', 'dm', 'legal', 'support', 'try', 'map', 'sheet'] and d['pages'][1]['built']['title'])
 for who, t in [('signed out', None), ('a player', PLAYER), ('staff without the app set up', NEW)]:
     check(who + ' gets 404 (list, save, reset)', req('GET', '/api/admin/previews', tok=t)[0] == 404 and form('/api/admin/previews/home', t, {'title': 'x'})[0] == 404 and req('DELETE', '/api/admin/previews/home', tok=t)[0] == 404)
 check('an unknown page is 404', form('/api/admin/previews/admin', ADM, {'title': 'x'})[0] == 404)
 
 # ── built tags before any setting ──
 s, t0, page0 = tags('/help.html')
-check('without settings help.html keeps its built tags', s == 200 and t0.get('og:title') and t0.get('og:image', '').endswith('/media/share.png'))
+check('without settings help.html keeps its built tags', s == 200 and t0.get('og:title') and re.search(r'/media/og-image\.jpg\?v=[0-9a-f]{10}$', t0.get('og:image', '')) and t0.get('twitter:title') == t0.get('og:title') and t0.get('twitter:image') == t0.get('og:image'))
+s, ts, _ = tags('/support')
+check('/support has its own built title and description', s == 200 and ts.get('og:title') == 'Support - Dungeon Tracker' and ts.get('description') != t0.get('description'))
 
 # ── saving ──
 s, d = form('/api/admin/previews/help', MOD, {'title': 'Help me, Dungeon Tracker', 'description': 'All the answers', 'alt': 'A map'})
 check('a moderator saves help’s title and description', s == 200 and d['title'] == 'Help me, Dungeon Tracker')
 s, t, _ = tags('/help.html')
-check('help.html carries them at once, the built picture kept', t.get('og:title') == 'Help me, Dungeon Tracker' and t.get('og:description') == 'All the answers' and t.get('description') == 'All the answers' and t.get('og:image', '').endswith('/media/share.png'))
+check('help.html carries them at once, the built picture kept', t.get('og:title') == 'Help me, Dungeon Tracker' and t.get('og:description') == 'All the answers' and t.get('description') == 'All the answers' and t.get('twitter:title') == 'Help me, Dungeon Tracker' and re.search(r'/media/og-image\.jpg\?v=[0-9a-f]{10}$', t.get('og:image', '')))
 check('addresses use the host asked for', t.get('og:url', '').startswith(B))
 s, d = form('/api/admin/previews/default', ADM, {'description': 'Default words'}, png(500, 900))
 check('the default with a tall picture', s == 200 and d['image'].startswith('/og-image/default-'))
@@ -77,6 +76,18 @@ s, t, _ = tags('/help.html')
 check('help keeps its own description over the default, takes the default picture', t.get('og:description') == 'All the answers' and '/og-image/default-' in t.get('og:image', ''))
 s, t, _ = tags('/')
 check('the home page follows the default too', t.get('og:description') == 'Default words')
+# a repeat fetch of an unchanged page is a 304 with no body (#779): chat apps and returning visitors re-fetch often
+s, b1, h1 = raw('GET', '/help.html'); tag = h1.get('ETag') or ''
+s2, b2, h2 = raw('GET', '/help.html', hdr={'If-None-Match': tag})
+s3, _, h3 = raw('GET', '/help.html', hdr={'If-None-Match': 'W/"x", ' + tag, 'Accept-Encoding': 'gzip'})
+check('a preview page sends an ETag; the same tag back is a 304 with no body (gzip too, in a list)', s == 200 and tag.startswith('W/"') and s2 == 304 and b2 == b'' and h2.get('ETag') == tag and s3 == 304, (s, tag, s2, s3))
+# HEAD asks /help itself: /help.html is a 301 there, and Python 3.12's urllib follows a HEAD's redirect as a GET (CI, 10 Dec)
+hd = (raw('HEAD', '/help', hdr={'If-None-Match': tag})[0], raw('HEAD', '/help')[:2])
+check('HEAD with the tag is a 304 too, without it a 200 with no body', hd == (304, (200, b'')), hd)
+form('/api/admin/previews/help', MOD, {'title': 'Help me, Dungeon Tracker', 'description': 'All the answers, now more'})
+s4, b4, h4 = raw('GET', '/help.html', hdr={'If-None-Match': tag})
+check('a saved change: the old tag gets the new page and a new tag', s4 == 200 and b'now more' in b4 and h4.get('ETag') not in (None, tag), (s4, h4.get('ETag')))
+form('/api/admin/previews/help', MOD, {'title': 'Help me, Dungeon Tracker', 'description': 'All the answers'})
 _, _, m1 = tags('/map/AAAA1111'); _, t, m2 = tags('/map/BBBB2222')
 check('a table code never reaches another visitor’s /map page (kept pages use the built address)', 'AAAA1111' not in m2 and 'BBBB2222' not in m1 and t.get('og:url', '').endswith('/map'))
 
@@ -102,7 +113,10 @@ s, t, _ = tags('/pv%s/%d' % (n, pub['ddb_id']))
 check('a public sheet shows its character: name, species, classes, portrait as a small card', s == 200 and t.get('og:title') == pub['name'] and t.get('og:description') == 'Halfling Rogue 3 / Bard 2, level 5' and t.get('og:image') == 'https://www.dndbeyond.com/avatars/1/2.jpeg' and t.get('twitter:card') == 'summary')
 s, t, page = tags('/pv%s/%d' % (n, prv['ddb_id']))
 check('a private sheet tells nothing about its character', s == 200 and prv['name'] not in page and 'Halfling' not in page and 'Bard 2' not in page)
+sp = '/pv%s/%d' % (n, pub['ddb_id']); _, _, hp = raw('GET', sp); ptag = hp.get('ETag') or ''
+check('a public sheet: the same tag back is a 304 (#779)', ptag and raw('GET', sp, hdr={'If-None-Match': ptag})[0] == 304, ptag)
 req('PATCH', '/api/collections/characters/records/' + pub['id'], {'visibility': 'private'}, PLAYER)
+check('made private: its old tag gets a 200, not a 304 of the old preview', raw('GET', sp, hdr={'If-None-Match': ptag})[0] == 200)
 s, t, page = tags('/pv%s/%d' % (n, pub['ddb_id']))
 check('made private: its preview goes at once', pub['name'] not in page and 'Bard 2' not in page)
 form('/api/admin/previews/sheet', MOD, {'title': 'A hero’s sheet'})
@@ -121,4 +135,4 @@ check('a removed picture’s address is 404', raw('GET', d['image'] if d.get('im
 # leave no accounts behind (the staff list and player counts of later tests)
 for i in MADE: req('DELETE', '/api/collections/staff/records/' + i, tok=SU)
 req('DELETE', '/api/collections/users/records/' + u['id'], tok=SU)
-print('ALL PASS' if ok else 'SOMETHING FAILED'); sys.exit(0 if ok else 1)
+print('ALL PASS' if all_ok() else 'SOMETHING FAILED'); sys.exit(0 if all_ok() else 1)
