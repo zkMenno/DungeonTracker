@@ -52,13 +52,16 @@ r=$?
 # clone) nothing is checked. A hit names the terms file's line number, never the term, and stops the scan.
 TERMS=${PRIVATE_TERMS:-.private-terms}
 if [ -s "$TERMS" ]; then
-  # what would be published: lines a diff adds (+, also ++), its file names (diff --git, +++, rename), messages
-  pub(){ grep -vE '^(-|[[:space:]]|index |@@|(new|deleted) file mode|similarity index)'; }
+  # what would be published: the lines a diff adds (its "+" lines, "+++" headers aside), the names of files it adds,
+  # changes or renames to (never the old names of deleted or renamed files: removing a name must pass), and messages
+  plus(){ grep -E '^\+' | grep -vE '^\+\+\+ (b/|/dev/null)'; }
+  files(){ while IFS= read -r -d '' f; do echo "$f"; [ -f "$f" ] && cat -- "$f"; done; }
   case "${1:-}" in
-    --worktree) added=$( { git diff --cached; git diff; } | pub
-                git ls-files -z --others --exclude-standard | while IFS= read -r -d '' f; do echo "$f"; [ -f "$f" ] && cat -- "$f"; done ) ;;
-    --tree) added=$(git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do echo "$f"; [ -f "$f" ] && cat -- "$f"; done) ;;
-    *) added=$(git log --format='%B' "$@"; git log -p --format= "$@" | pub) ;;
+    --worktree) added=$( { git diff --cached; git diff; } | plus
+                { git diff --cached --name-only --diff-filter=ACMR; git diff --name-only --diff-filter=ACMR; }
+                git ls-files -z --others --exclude-standard | files ) ;;
+    --tree) added=$(git ls-files -z --cached --others --exclude-standard | files) ;;
+    *) added=$(git log --format='%B' "$@"; git log -p --format= "$@" | plus; git log --format= --name-only --diff-filter=ACMR "$@") ;;
   esac
   n=0
   while IFS= read -r t || [ -n "$t" ]; do n=$((n+1)); t=$(printf '%s' "$t" | sed 's/[[:space:]]*$//')

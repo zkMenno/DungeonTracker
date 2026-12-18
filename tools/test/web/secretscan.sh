@@ -49,23 +49,30 @@ git push -q origin side >"$W/out" 2>&1; check "a new branch without the token is
 # Private terms (#984): a git-ignored list of real names stops what would publish one (an added line, a file name, a
 # commit message, an untracked file), never prints the term, and lets everything else through. Made-up terms.
 git checkout -q main 2>/dev/null || git checkout -q -b main origin/main; git reset -q --hard origin/main
+k=0; pushnew(){ k=$((k+1)); git push -q origin HEAD:refs/heads/case-$k >"$W/out" 2>&1; }   # each case on its own new branch
 printf '# real names\n\nQuorvel Danbrig\n9876543210\n' > .private-terms; echo .private-terms > .gitignore; commit "ignore list"
 push; check "private terms: a clean push goes through" $?
 echo "// played by quorvel danbrig" > src/p.js; commit "a name in a line"
-push; r=$?; [ $r != 0 ]; check "private terms: an added line with a listed term (any case) stops the push" $?
+pushnew; r=$?; [ $r != 0 ]; check "private terms: an added line with a listed term (any case) stops the push" $?
 grep -q "line 3 of .private-terms" "$W/out"; check "…naming the term's line in the list" $?
 ! grep -qiF "quorvel" "$W/out"; check "…and never the term" $?
 git reset -q --hard HEAD~1
-echo x > "src/9876543210.json"; commit "a name in a file name"; push; r=$?; [ $r != 0 ]; check "private terms: a file name with a listed term stops the push" $?
+echo x > "src/9876543210.json"; commit "a name in a file name";pushnew; r=$?; [ $r != 0 ]; check "private terms: a file name with a listed term stops the push" $?
 git reset -q --hard HEAD~1
-echo y > src/q.js; git add -A; git commit -qm "fix for Quorvel Danbrig"; push; r=$?; [ $r != 0 ]; check "private terms: a commit message with a listed term stops the push" $?
+echo y > src/q.js; git add -A; git commit -qm "fix for Quorvel Danbrig";pushnew; r=$?; [ $r != 0 ]; check "private terms: a commit message with a listed term stops the push" $?
 git reset -q --hard HEAD~1
-echo '++Quorvel Danbrig' > src/r.txt; commit "a ++ line"; push; r=$?; [ $r != 0 ]; check "private terms: a line starting ++ is checked too" $?
+echo '++Quorvel Danbrig' > src/r.txt; commit "a ++ line";pushnew; r=$?; [ $r != 0 ]; check "private terms: a line starting ++ is checked too" $?
 git reset -q --hard HEAD~1
 echo 'Quorvel Danbrig' > src/new.txt; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; r=$?; [ $r != 0 ]; check "private terms: an untracked file is checked (--worktree)" $?
 rm src/new.txt; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; check "…and passes once it is gone" $?
 echo "Quorvel Danbrig" > src/s.js; commit "removed later"; git rm -q src/s.js; commit "removed"
 bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; check "private terms: removing a term passes (only what is added counts)" $?
+echo z > src/9876543210.txt; commit "listed file name"; git rm -q src/9876543210.txt; commit "deleted"
+bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; check "private terms: deleting a file with a listed name passes" $?
+echo z > src/9876543210.txt; commit "listed file name again"; git mv src/9876543210.txt src/plain.txt; commit "renamed"
+bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; check "private terms: renaming it away passes" $?
+git rm -q src/plain.txt; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; check "private terms: a staged deletion passes (--worktree)" $?
+git reset -q --hard HEAD
 
 # this checkout: its own list (if any) holds real names that older history has, so these two run without it
 cd "$ROOT" && PRIVATE_TERMS=/nonexistent bash .githooks/secret-scan.sh --tree >"$W/own" 2>&1; check "this checkout's own tree passes" $?
