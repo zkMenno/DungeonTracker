@@ -106,7 +106,8 @@
   // The start of a turn-order row's turn (dm.js, on Next turn): its copies get their legendary actions back and roll
   // to recharge what they spent
   async function turnStart(key){
-    ensure(); const ids = S.fight.init[key]; if (!Array.isArray(ids)) return;
+    ensure(); if (S.away) return;   // a tab that doesn't hold the table: its recharge rolls and spent actions would be lost (#504)
+    const ids = S.fight.init[key]; if (!Array.isArray(ids)) return;
     const list = ids.map(copyOf).filter(c => c && alive(c));
     let changed = false;
     list.forEach(c => { if (c.lu) { c.lu = 0; changed = true; } });
