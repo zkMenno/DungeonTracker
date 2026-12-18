@@ -17,6 +17,7 @@ function openRest(mode){
   if (rollBoxOpen) closeRollBox();
   const box = $('#restbox'); if (!box) return;
   const wasOpen = !box.hidden; clearTimeout(box._swipe);   // (a swipe-away still sliding out is cancelled)
+  if (!wasOpen) hdrCompact();   // (phones: the compact header first, #966)
   restMode = mode; if (mode !== 'short') restLog = mode === 'long' ? [] : restLog;
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
   box.style.transform = box.style.opacity = box.style.transition = '';
