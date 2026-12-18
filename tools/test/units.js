@@ -23,7 +23,7 @@ withBrowser(async browser => {
     for (let e = u.nextElementSibling; e && !e.matches('h3.mgroup'); e = e.nextElementSibling) if (e.matches('.menulink') || e.querySelector('.menulink')) return false;
     const bs = [...r.querySelectorAll('[data-act=units][data-u]')].map(b => b.dataset.u);
     return bs[0] === 'imperial' && bs[1] === 'metric' && r.querySelector('[data-u=imperial]').getAttribute('aria-pressed') === 'true'; }));
-  await p.click('#menubox [data-act=units][data-u=metric]'); await p.waitForTimeout(300);
+  await p.click('#menubox [data-act=units][data-u=metric]'); await p.waitForFunction(m => (document.querySelector('[data-term="Speed"] .num, [data-term="Speed"]').innerText.replace(/\s+/g, '')).includes(m + 'm'), metric.m).catch(() => {});
   check('Metric: the Speed tile in metres, saved for this device', (await tile()).includes(metric.m + 'm') && await p.evaluate(() => ui.unitsPick === 'metric'), await tile());
   await p.click('#menubox [data-act=units][data-u=imperial]'); await p.waitForTimeout(300);
   check('Imperial: the Speed tile in feet', (await tile()).includes(metric.ft + 'ft'), { tile: await tile(), ft: metric.ft });
