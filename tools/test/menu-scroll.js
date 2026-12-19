@@ -15,7 +15,7 @@
 //     underline; never the browser's blue) in all eight looks, light and dark.
 //   - #425 (27 Nov): on a computer the menu window starts under the name and class line, covering the tiles and tabs; the Fan Content notice at its end is small print with a 44 px link.
 // Screenshots (menu-scroll-*): the menu at the top and scrolled to the end, the Sync window, Quick roll at the end of
-// its list, at 390 px in the default look (pirate, Henry's) and Icewind, light and dark.
+// its list, at 390 px in the default look (pirate) and Icewind, light and dark.
 // Run: node tools/test/menu-scroll.js (after node tools/build.js), or via bash tools/test.sh sheets.
 // (Was tools/test/menu-foot.js, which checked the Aye footer this replaces.)
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -247,7 +247,7 @@ withBrowser(async browser => {
       check('drawers: no page errors', !p.errs.length, p.errs); await p.ctx.close();
     }
 
-    // ── Screenshots at 390 px: the default look (pirate, Henry's) and Icewind, light and dark ────────────────────
+    // ── Screenshots at 390 px: the default look (pirate) and Icewind, light and dark ────────────────────
     for (const look of ['pirate', 'icewind']) for (const mode of ['dark', 'light']) {
       const p = await sheet(browser, base, 390, 844, true, look, mode), tag = look + '-' + mode;
       await openMenu(p); await shot(p, 'menu-scroll-' + tag + '-menu-top');

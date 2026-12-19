@@ -15,7 +15,7 @@ const OUT = process.env.OUT || path.join(os.tmpdir(), 'sheet-tests');   // scree
 const DIST = path.join(OUT, 'sheets');   // the built test sheets, one per character in BUILT (below)
 fs.mkdirSync(DIST, { recursive: true });
 // A file server for a built web app (web: its dist/web) on 127.0.0.1: /try.html?t=<path> and /t/<path> are tdir/<path>, /sheet-boot-test.js
-// this folder's, /packs/<name>.js the web app's or else this checkout's packs/ (wick and tester2 are test-only packs),
+// this folder's, /packs/<name>.js the web app's or else this checkout's packs/ (quillfeather and stoutreed are test-only packs),
 // /sw.js nothing (no service worker in tests), the rest the web app. → { url(file in tdir), up (a promise) }.
 // The sheet tests use one for this checkout (url, serverUp below); tools/test/engine-diff.js one per ref.
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
@@ -63,7 +63,8 @@ function sheetHtml(pack, data, tryHtml = TRY) {
       + '<script id="pack"></script>\n<script src="/sheet-boot-test.js" data-pack="' + pack + '" data-id="' + id + '"></script>');
 }
 // The built test sheets (what dist/claude had): pack, data file, file name in DIST.
-const BUILT = [['henry', 'henry', 'henry.html'], ['wick', 'wick', 'wick.html'], ['tester2', 'tester2', 'apptester2.html'],
+// All invented characters, never a real player's (#984).
+const BUILT = [['quillfeather', 'quillfeather', 'quillfeather.html'], ['stoutreed', 'stoutreed', 'stoutreed.html'],
   ['trial-brute', 'trial-brute', 'trial-brute.html'], ['trial-mage', 'trial-mage', 'trial-mage.html']];
 for (const [pack, data, out] of BUILT) fs.writeFileSync(path.join(DIST, out), sheetHtml(pack, fs.readFileSync(path.join(ROOT, 'data', data + '.json'), 'utf8').trim()));
 // Fixture sheets: a made-up character in tools/test/fixtures/sheets/<name>.json, for class features no built sheet
@@ -102,7 +103,7 @@ function fixtureSheet(name, edit, as) {
   return f;
 }
 // The test names for the sheets: built ones (the output names in tools/build.js) and fixture sheets (absolute paths).
-const SHEETS = { tester2: 'apptester2.html', 'trial-brute': 'trial-brute.html', 'trial-mage': 'trial-mage.html',
+const SHEETS = { stoutreed: 'stoutreed.html', 'trial-brute': 'trial-brute.html', 'trial-mage': 'trial-mage.html',
   'rogue-fighter': fixtureSheet('rogue-fighter'), 'sorc-warlock-bard': fixtureSheet('sorc-warlock-bard'),
   'cleric-wizard': fixtureSheet('cleric-wizard'), 'druid-sorc': fixtureSheet('druid-sorc'), 'warlock-high': fixtureSheet('warlock-high'), 'legacy-2014': fixtureSheet('legacy-2014'),
   'wild-sorc': fixtureSheet('wild-sorc'), 'soulknife': fixtureSheet('soulknife'), 'bard-lore': fixtureSheet('bard-lore'), 'paladin-barb': fixtureSheet('paladin-barb'), 'wild-barb': fixtureSheet('wild-barb') };

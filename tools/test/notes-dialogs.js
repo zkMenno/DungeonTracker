@@ -10,7 +10,7 @@ const path = require('path');
 const { check, withBrowser, openSheet, offlineExternal, DIST, url } = require('./lib');
 
 withBrowser(async browser => {
-  const p = await openSheet(browser, 'henry.html', 390, 'dark');
+  const p = await openSheet(browser, 'quillfeather.html', 390, 'dark');
 
   // ── 1. moveLocalNotes ──
   const mv = await p.evaluate(async () => {
@@ -62,7 +62,7 @@ withBrowser(async browser => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx);
   await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
   const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message)); v.setDefaultTimeout(8000);
-  await v.goto(url(path.join(DIST, 'henry.html'))); await v.waitForFunction(() => typeof paintNotes === 'function' && typeof showTab === 'function' && document.readyState === 'complete');
+  await v.goto(url(path.join(DIST, 'quillfeather.html'))); await v.waitForFunction(() => typeof paintNotes === 'function' && typeof showTab === 'function' && document.readyState === 'complete');
   const btns = await v.evaluate(() => { NOTES = [{ id: 'a', text: 'story', kind: 'story', at: 1 }, { id: 'b', text: 'todo', kind: 'todo', done: false, at: 2 }];
     notesReady = true; showTab('notes'); paintNotes();
     return { notes: document.querySelectorAll('#notelist article').length,

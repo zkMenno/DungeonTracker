@@ -6,7 +6,7 @@
 const { check, withBrowser, openSheet } = require('./lib');
 
 withBrowser(async browser => {
-  const p = await openSheet(browser, 'henry.html', 390, 'dark');
+  const p = await openSheet(browser, 'quillfeather.html', 390, 'dark');
   await p.evaluate(() => { NOTES = []; notesReady = true; notesLocal = true; showTab('notes'); });
   await p.waitForSelector('#sesstitle');
   const today = await p.evaluate(() => noteDate(Date.now()));

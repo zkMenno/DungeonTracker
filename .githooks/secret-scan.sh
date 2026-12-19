@@ -45,5 +45,31 @@ case "${1:-}" in
   *) run --log-opts="$*" ;;
 esac
 r=$?
+# Private terms (#984): real players' names, D&D Beyond ids and table names never go in this public repo. Each line of
+# the git-ignored file .private-terms (or $PRIVATE_TERMS) is one term, matched case-blind as plain text; # starts a
+# comment. Case-blind for plain letters only: list an accented name in each case it may appear (Jö…, jö…). What this scan would publish is checked: added lines, file names and commit messages (a range), staged,
+# unstaged and new untracked files (--worktree), every file and its name (--tree). Without the file (CI, a fresh
+# clone) nothing is checked. A binary file's content is read by --tree only (CI's scan). A hit names the terms file's line number, never the term, and stops the scan.
+TERMS=${PRIVATE_TERMS:-.private-terms}
+if [ -s "$TERMS" ]; then
+  # what would be published: the lines a diff adds (its "+" lines, "+++" headers aside), the names of files it adds,
+  # changes or renames to (never the old names of deleted or renamed files: removing a name must pass), and messages
+  plus(){ grep -E '^\+' | grep -vE '^\+\+\+ (b/|/dev/null)'; }
+  files(){ while IFS= read -r -d '' f; do echo "$f"; [ -f "$f" ] && cat -- "$f"; done; }
+  case "${1:-}" in
+    --worktree) added=$( { git diff --cached; git diff; } | plus
+                { git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR; git -c core.quotePath=false diff --name-only --diff-filter=ACMR; }
+                git ls-files -z --others --exclude-standard | files ) ;;
+    --tree) added=$(git ls-files -z --cached --others --exclude-standard | files) ;;
+    *) added=$(git log --format='%B' "$@"; git log -p --cc --format= "$@" | plus; git -c core.quotePath=false log --cc --format= --name-only --diff-filter=ACMR "$@") ;;
+  esac
+  n=0
+  while IFS= read -r t || [ -n "$t" ]; do n=$((n+1)); t=$(printf '%s' "$t" | sed 's/[[:space:]]*$//')
+    case "$t" in ''|'#'*|[[:space:]]'#'*) continue ;; esac
+    if printf '%s\n' "$added" | grep -qiF -- "$t"; then echo "private terms: line $n of $TERMS appears in what this scan covers"; pr=1; fi
+  done < "$TERMS"
+  [ "${pr:-0}" = 1 ] && echo "private terms: a real name or id is about to go public. Use an invented one (tools/test/lib.js lists them). Never push with --no-verify."
+fi
 [ $r = 1 ] && echo "secret scan: a secret is about to leave this machine. Take it out of the commit (amend or a new branch), and if it was ever pushed anywhere, rotate it. Never push with --no-verify to get past this."
+[ $r = 0 ] && [ "${pr:-0}" = 1 ] && r=1
 exit $r

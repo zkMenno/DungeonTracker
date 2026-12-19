@@ -431,7 +431,7 @@ withBrowser(async browser => {
       await p.close2();
     }
     {
-      // the "where the roll went" lines on a roll card (§23 srMark; Menno, 8 Nov: "🎲 Shared with The Bluff" was pale grey
+      // the "where the roll went" lines on a roll card (§23 srMark; Menno, 8 Nov: "🎲 Shared with The Wharf" was pale grey
       // on the cream card, 1.35:1): every kind, on a check's card, in every look, light and dark, is 4.5:1 or more
       // against the card (whose colours are the page's turned round), and the Bardic Inspiration die chips too
       const lines = p => p.evaluate(() => new Promise(done => {
@@ -441,8 +441,8 @@ withBrowser(async browser => {
         rollCheck('Wisdom check', 2);
         setTimeout(() => {
           const card = document.querySelector('#dock .roll'), bg = getComputedStyle(card).backgroundColor;
-          card.insertAdjacentHTML('beforeend', '<div class="bd" id="pf-sr">' + [{ shared: true, table: 'The Bluff' }, { to: 'dm', shared: true }, { to: 'self' },
-            { own: true, table: 'The Bluff' }, { local: true }, { many: true }, {}].map(srMark).join('')
+          card.insertAdjacentHTML('beforeend', '<div class="bd" id="pf-sr">' + [{ shared: true, table: 'The Wharf' }, { to: 'dm', shared: true }, { to: 'self' },
+            { own: true, table: 'The Wharf' }, { local: true }, { many: true }, {}].map(srMark).join('')
             + '<div class="bardseg"><button data-act="x" aria-pressed="false">d6</button></div></div>');
           const out = [...card.querySelectorAll('#pf-sr .srmark, #pf-sr .bardseg button')].map(e => ({ t: e.textContent.trim().slice(0, 26), r: +ratio(getComputedStyle(e).color, bg).toFixed(2) }));
           done({ bg, out, worst: Math.min(...out.map(x => x.r)) });

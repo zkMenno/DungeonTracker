@@ -217,7 +217,7 @@ const CLASS_MODULES = {
         note: (c.mode === 'adv' && c.t ? 'You had advantage, so it counts. ' : '')+'It needs advantage, an ally within 1.5 m of the target, or one-on-one in melee.' }];
     }
   },
-  // ---- Martial classes (built around AppTester-02: Barbarian / Paladin / Monk / Ranger) ----
+  // ---- Martial classes (built around Dagny Stoutreed: Barbarian / Paladin / Monk / Ranger) ----
   Barbarian: {
     subs: ['Berserker', 'Wild Magic'],   // subclasses with their own tracking (subclassNote, §11); others show as text
     // Rage uses (from D&D Beyond, or by level), rage damage +2/+3/+4, Berserker subclass, Extra Attack at 5.

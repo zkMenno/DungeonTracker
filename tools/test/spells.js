@@ -2,13 +2,13 @@
 // spell tag icons explain themselves (tap on phones, hover on desktop), only useful spell filters, combo favourites.
 // Run: node tools/test/spells.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // test sheets (the web app's sheet) through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
-// All on AppTester-02, at phone and desktop width. Then the tracker buttons that move uses between trackers on the
+// All on Dagny Stoutreed, at phone and desktop width. Then the tracker buttons that move uses between trackers on the
 // class fixtures: Flexible Casting both ways, Sorcerous Restoration, Arcane Recovery's slot picker and budget,
 // Magical Cunning, Mystic Arcanum, and the 2014 Ki Points / Divine Sense / half hit dice.
 const { check, withBrowser, openSheet, shot } = require('./lib');
 withBrowser(async browser => {
   for (const width of [390, 1400]) {
-    const p = await openSheet(browser, 'tester2', width), at = '@'+width+' ';
+    const p = await openSheet(browser, 'stoutreed', width), at = '@'+width+' ';
     await p.evaluate(() => document.querySelector('[data-tab="spells"]').click()); await p.waitForTimeout(300);
     // Concentration: folded away when not concentrating; pick, change and end without spending a slot; a CON save
     // button while concentrating; no picking while raging.
@@ -38,7 +38,7 @@ withBrowser(async browser => {
       check(at+'tapping the ⚡ Bonus action tag opens its tooltip', await p.evaluate(() => /Bonus action/.test((document.querySelector('#bubble')||{}).innerText||'')));
     }
     // Spell filters: only the ones at least one prepared spell matches.
-    check(at+'only filters the spells can match (no 🎯 Attack on AppTester-02)', await p.evaluate(() => { const ks = [...document.querySelectorAll('[data-act="spf"]')].map(c => c.dataset.f);
+    check(at+'only filters the spells can match (no 🎯 Attack on Dagny Stoutreed)', await p.evaluate(() => { const ks = [...document.querySelectorAll('[data-act="spf"]')].map(c => c.dataset.f);
       return !ks.includes('atk') && !ks.includes('react') && ks.includes('save') && ks.every(k => k === 'all' || DATA.spells.some(x => x.prepared && spellFlags(x).split(' ').includes(k))); }));
     // Combos: starring one adds Favourites on top and an "All combos" heading over the rest
     await p.evaluate(() => document.querySelector('[data-tab="combos"]').click()); await p.waitForTimeout(200);
@@ -123,7 +123,7 @@ withBrowser(async browser => {
   // #198 item 17: the Cast button is the row's own right column on every spell (a stray </div> in a comment once put
   // it, and the next rows, inside the details text), never under the text, at 390 px and on a laptop
   for (const width of [390, 1280]) {
-    const p = await openSheet(browser, 'tester2', width), at = '@'+width+' ';
+    const p = await openSheet(browser, 'stoutreed', width), at = '@'+width+' ';
     await p.evaluate(() => { ui.tab = 'spells'; render(); });
     const r = await p.evaluate(() => [...document.querySelectorAll('.splist .spell')].map(sp => { const b = sp.querySelector(':scope > .spbtn'), t = [...sp.children].filter(c => c !== b);
       const br = b && b.getBoundingClientRect(), right = Math.max(...t.map(c => c.getBoundingClientRect().right));
