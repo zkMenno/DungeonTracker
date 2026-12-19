@@ -188,7 +188,8 @@
         if (k === 'art' && ADMIN && !ART.mons) loadArt();   // the art library loads when its tab is first opened (210 KB of prompts)
         if (k === 'emails' && !el.querySelector('#admnotify .admnr')) loadNotify();   // ✉️ Emails: loaded when first opened
         if (k === 'previews' && window.DTPreviews && !el.querySelector('.admprevgrid')) window.DTPreviews.load({ api, token: () => (saved() || {}).token, esc, root: el }); };   // 🔗 Link previews (web/admin-previews.js, #546)
-      el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
+      // on phones the tabs are one row that scrolls sideways (web/admin.css, #991): a half-shown tab slides fully in
+      el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => { show(b.dataset.admtab); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
       el.querySelector('.admtabs').addEventListener('keydown', e => {
         const l = [...el.querySelectorAll('[data-admtab]')], i = l.indexOf(document.activeElement); if (i < 0) return;
         const j = e.key === 'ArrowRight' ? (i + 1) % l.length : e.key === 'ArrowLeft' ? (i - 1 + l.length) % l.length : e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : -1;
