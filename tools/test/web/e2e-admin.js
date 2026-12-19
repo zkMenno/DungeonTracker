@@ -227,6 +227,9 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   ok('…the last tab, tapped, is fully in view and open', await p.evaluate(() => { const n = document.querySelector('.admtabs'), b = n.querySelector('[data-admtab]:last-child'), r = b.getBoundingClientRect(), q = n.getBoundingClientRect();
     return b.getAttribute('aria-selected') === 'true' && r.left >= q.left - 1 && r.right <= q.right + 1; }));
   await p.screenshot({ path: watch.shot('admin-tabs-390.png') });
+  await p.reload(); await p.waitForSelector('.admtabs [data-admtab]:last-child[aria-selected="true"]');
+  ok('…and after a reload the reopened last tab is still in view (review nit, #991)', await p.evaluate(() => { const n = document.querySelector('.admtabs'), r = n.querySelector('[data-admtab]:last-child').getBoundingClientRect(), q = n.getBoundingClientRect();
+    return r.left >= q.left - 1 && r.right <= q.right + 1; }));   // the page's own scroll is the browser's to restore
   await p.click('.admtabs [data-admtab=players]');
 
   // invite a moderator
