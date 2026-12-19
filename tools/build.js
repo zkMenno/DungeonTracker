@@ -101,7 +101,7 @@ fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+
 { const N = JSON.parse(fs.readFileSync(path.join(__dirname,'..','data','art','npcs.json'),'utf8'));   // 📖 the DM's monster book finds the everyday NPC roles (#293, tools/art/npcs.py): name and borrowed stat block per book only
   fs.writeFileSync(out+'/web/npc-roles.json', JSON.stringify({ r: N.roles.map(r => ({ i: r.i, n: r.n, s: r.stats })) })); }
 // Packs: only the ones the web app can load: bare (everyone) and the try-out characters' (web/try-boot.js). A character's
-// own pack comes from a private module (tools/modules.js copies its packs/*.js here). The others (quillfeather, stoutreed)
+// own pack comes from a private module (tools/modules.js copies its packs/*.js here, under a new random name each build). The others (quillfeather, stoutreed)
 // are for the tests only (tools/test/lib.js serves them).
 { const WEB_PACKS = ['bare', 'trial-brute', 'trial-mage'];
   for (const n of WEB_PACKS) { if (!fs.existsSync(path.join(__dirname,'..','packs',n+'.js'))) { console.error('❌ the web app needs packs/'+n+'.js'); process.exit(1); }

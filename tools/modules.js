@@ -8,13 +8,14 @@
 //   pb_hooks/*.js the server's JS hooks, copied to dist/pb_hooks as mod-<name>-<file> (build, from tools/build.js);
 //                 a hook requires its own helpers by that name: require(`${__hooks}/mod-<name>-<file>`)
 //   web/…         copied to dist/web/modules/<name>/, minified and stamped with the rest of the web app
-//   packs/*.js    character packs (packs/bare.js's header says what one holds), copied to dist/web/packs/; and
+//   packs/*.js    character packs (packs/bare.js's header says what one holds), copied to dist/web/packs/ as
+//                 <name>-<random>.js, a new name every build, so only a sheet's own record leads to it; and
 //   packs/ids.json { "<D&D Beyond character id>": "<pack name>" }: which characters get them. All modules' ids are
 //                 joined into dist/pb_hooks/module_packs.js, which server/pb_hooks/ddb_utils.js reads (packFor). In the
 //                 public build that file holds {}, so every character gets bare (#984: no real player in the core).
 // dist/web/modules/index.json always lists the modules with a web/main.js (an empty list in the public build), for
 // web/modules.js. usage: node tools/modules.js list | overlay <file> | gocopy <folder>; require('./modules.js').build({ out })
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), { randomBytes } = require('crypto');
 const ROOT = path.join(__dirname, '..');
 const NAME = /^[a-z][a-z0-9-]{1,30}$/;
 
@@ -46,14 +47,21 @@ function build({ out }) {
       fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(m.dir, 'web', f), to);
     }
     if (web.includes('main.js')) withMain.push(m.name);
-    for (const f of files(path.join(m.dir, 'packs')).filter(f => /^[a-z0-9-]+\.js$/.test(f)))
-      fs.copyFileSync(path.join(m.dir, 'packs', f), path.join(out, 'web', 'packs', f));
+    // A module pack is served as packs/<name>-<16 random hex>.js, a new suffix every build: only the server's
+    // module_packs.js knows it, and a sheet learns it from its own record (characters.pack), so nobody without a sheet
+    // that uses it can guess the address (audit 19 Dec). The pack's own id: inside the file is unchanged (play state).
+    const served = {};
+    for (const f of files(path.join(m.dir, 'packs')).filter(f => /^[a-z0-9-]+\.js$/.test(f))) {
+      if (f.length > 26) throw new Error('module ' + m.name + ': packs/' + f + ': a pack name has at most 23 characters (characters.pack holds 40 with the suffix)');
+      served[f.slice(0, -3)] = f.slice(0, -3) + '-' + randomBytes(8).toString('hex');
+      fs.copyFileSync(path.join(m.dir, 'packs', f), path.join(out, 'web', 'packs', served[f.slice(0, -3)] + '.js'));
+    }
     const ids = path.join(m.dir, 'packs', 'ids.json');
     if (fs.existsSync(ids)) for (const [id, pack] of Object.entries(JSON.parse(fs.readFileSync(ids, 'utf8')))) {
-      if (!/^\d+$/.test(id) || !NAME.test(pack) || !fs.existsSync(path.join(m.dir, 'packs', pack + '.js')))
+      if (!/^\d+$/.test(id) || !NAME.test(pack) || !served[pack])
         throw new Error('module ' + m.name + ': packs/ids.json maps ' + id + ' to ' + pack + ', which needs a number and a packs/' + pack + '.js');
-      if (packs[id] && packs[id] !== pack) throw new Error('two modules give character ' + id + ' a pack');
-      packs[id] = pack;
+      if (packs[id] && packs[id] !== served[pack]) throw new Error('two modules give character ' + id + ' a pack');
+      packs[id] = served[pack];
     }
   }
   fs.writeFileSync(path.join(out, 'pb_hooks', 'module_packs.js'), '// Written by tools/modules.js: D&D Beyond character id → its own pack, from the private modules ({} without them).\nmodule.exports = ' + JSON.stringify(packs) + ';\n');

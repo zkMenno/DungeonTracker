@@ -207,6 +207,7 @@ The core repository is AGPL and runs complete on its own (#651). Optional extras
   - `server/*.go` (`package main`, compiled via Go `-overlay`; registers itself via `dtModule(name, setup)` in `init()`, see `server/modules.go`; Go migrations register in `init()`).
   - `pb_hooks/*.js` (copied to `dist/pb_hooks/mod-<name>-*`; require helpers by their copied name `${__hooks}/mod-<name>-<file>`).
   - `web/` (copied to `dist/web/modules/<name>/`; pages opting in with `<script src="/modules.js" defer>` load its `main.js`).
+  - `packs/*.js` and `packs/ids.json` (a character's own pack; name at most 23 characters). Served as `/packs/<name>-<16 random hex>.js`, a new name every build, so only a sheet's own record leads to it. At boot `ddb.pb.js` points stored sheets at the new name.
   - Full details: `tools/modules.js`.
 - **Build:** `tools/build.js` copies hooks and web files (`require('./modules.js').build`). For a local Go binary with modules:
   ```bash
