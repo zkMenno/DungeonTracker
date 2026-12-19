@@ -46,6 +46,14 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     await scale(1);
   };
   await check('front page', async () => { await p.goto(B + '/'); await p.waitForSelector('.hero'); });
+  // #1010: at 200 % the headline's longest word ("ADVANTAGE.") stays whole on one line (the title is capped at 11vw)
+  await scale(2); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.waitForTimeout(300);
+  const split = await p.evaluate(() => { const t = document.querySelector('.hero-title'), out = [];
+    const w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+      const tops = new Set([...r.getClientRects()].map(x => Math.round(x.top))); if (tops.size > 1) out.push(m[0]); }
+    return out; });
+  ok('front page at 200 %: no headline word split over two lines', !split.length, split); await scale(1);
   await check('sign-in card', async () => { await p.goto(B + '/#signin'); await p.waitForSelector('input[name=email]'); });
   await check('try-out sheet', async () => { await p.goto(B + '/try?c=mage'); await p.waitForSelector('#vitals'); });
   // signed in: an invented player with Pip (the coffee test's way in)
