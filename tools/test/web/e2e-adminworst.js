@@ -59,6 +59,9 @@ const answer = p => /\/signins$/.test(p) ? { items: [] } : /\/users\/u1$/.test(p
   ok('a short note has no Show all', !F[1].btn && !F[1].cut, F[1]);
   ok('nothing is cut off without a Show all', F.every(x => !x.cut || x.btn), F);
   await p.click('[data-id=f1] .admfbfull');
+  // on a phone the date, sender and page get their own line under the kind and the buttons
+  const hd = await p.evaluate(() => { const h = document.querySelector('[data-id=f1] .admfbh'), m = h.querySelector(':scope > .small'), c = h.querySelector('.chip'); return { mTop: Math.round(m.getBoundingClientRect().top), cBottom: Math.round(c.getBoundingClientRect().bottom), mW: Math.round(m.getBoundingClientRect().width), hW: Math.round(h.getBoundingClientRect().width) }; });
+  ok('feedback meta line sits on its own full line on a phone', hd.mTop >= hd.cBottom && hd.mW >= hd.hW - 2, hd);
   const op = await p.evaluate(() => { const a = document.querySelector('[data-id=f1]'), t = a.querySelector('.admfbt'), bt = a.querySelector('.admfbfull'); return { exp: bt.getAttribute('aria-expanded'), cut: t.scrollHeight > t.clientHeight + 2 }; });
   ok('Show all opens the whole note (aria-expanded true)', op.exp === 'true' && !op.cut, op);
 
@@ -72,6 +75,7 @@ const answer = p => /\/signins$/.test(p) ? { items: [] } : /\/users\/u1$/.test(p
   const wide = (await f())[2]; await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
   F = await f();
   ok('after the window narrows, no note is cut off without a Show all', F.every(x => !x.cut || x.btn), { wide, narrow: F[2] });
+  ok('…and the note that fitted on the laptop gets its Show all on the phone (re-measured on resize)', !wide.btn && F[2].btn, { wide, narrow: F[2] });
   await p.context().close();
 
   // 200 % text: no sideways scroll on Staff and on a player's page

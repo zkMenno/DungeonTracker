@@ -234,8 +234,8 @@
         return '<section class="card admchart" data-chart="' + key + '"><h2 class="sech">' + title + '</h2><div class="admhbars" style="--numw:' + wide + 'ch">' + rows.map(([t, v]) =>
           '<div class="admhrow"><span class="admhl">' + t + '</span><span class="admhtrack"><span class="admhbar" style="width:' + (v ? Math.max(1.5, v / max * 100) : 0) + '%"></span></span><b class="num">' + grp(v) + '</b></div>').join('')
           + '</div></section>'; };
-      box.innerHTML = columns('signups', '{{admin.panel.chartSignups}}', (d, v) => '{{plain:admin.panel.tipSignups day=' + d + ' n=' + v + '}}', c.signups)
-        + columns('characters', '{{admin.panel.chartCharacters}}', (d, v) => '{{plain:admin.panel.tipCharacters day=' + d + ' n=' + v + '}}', c.characters)
+      box.innerHTML = columns('signups', '{{admin.panel.chartSignups}}', (d, v) => '{{plain:admin.panel.tipSignups day=' + d + ' n=' + grp(v) + '}}', c.signups)
+        + columns('characters', '{{admin.panel.chartCharacters}}', (d, v) => '{{plain:admin.panel.tipCharacters day=' + d + ' n=' + grp(v) + '}}', c.characters)
         + hbars('ways', '{{admin.panel.chartWays}}', [['{{admin.panel.waysPassword}}', c.ways.password]].concat(Object.entries(window.SIGNIN_NAMES || {}).map(([k, name]) => [name, c.ways[k] || 0])))
         + hbars('sharing', '{{admin.panel.chartSharing}}', [['{{admin.panel.sharePrivate}}', c.sharing.private], ['{{admin.panel.shareHidden}}', c.sharing.hidden || 0], ['{{admin.panel.shareParty}}', c.sharing.party], ['{{admin.panel.sharePublic}}', c.sharing.public]]);
       // hover or tap a day: its count, above the column
