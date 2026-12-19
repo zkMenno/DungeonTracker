@@ -25,7 +25,9 @@
       "Bash(git checkout * .)",
       "Bash(git checkout -f*)",
       "Bash(git -c core.hooksPath*)",
-      "Bash(git * --no-verify*)",
+      "Bash(git -c core.hookspath*)",
+      "Bash(git config core.hooksPath*)",
+      "Bash(git * --no-veri*)",
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/hooks/**)",
       "Edit(/.claude/check.sh)"

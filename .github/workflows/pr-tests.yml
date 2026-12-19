@@ -1,6 +1,7 @@
-# Tests for every pull request into staging or main (Menno, 19 Dec 2026). Test only: no image, no deploy, no secrets.
+# Tests for every pull request into staging or main (Menno, 19 Dec 2026). Test only: no image, no deploy, no deploy
+# secrets. One secret: PRIVATE_TERMS for the secrets gate (audit 19 Dec), which a fork's PR doesn't get (it warns).
 # Why a separate file: deploy.yml holds the deploy keys and must never run on pull_request (README, Shipping). This
-# workflow has a read-only token and no secrets, so a PR, a fork's included, can't reach the server or the registry.
+# workflow has a read-only token and no deploy secrets, so a PR, a fork's included, can't reach the server or the registry.
 # The repo is public, so its runs are free (GitHub's billing docs, checked 8 Dec 2026). The steps match deploy.yml's
 # `test` job (build + lint, gitleaks, the server tests) without the private modules, which need a secret.
 # Keep the two in step: a change to deploy.yml's test steps belongs here too.
