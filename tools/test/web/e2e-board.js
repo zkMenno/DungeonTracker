@@ -233,9 +233,11 @@ const B = watch.B;
   const pipBox = await a.$eval('.btok[data-id="' + a.cid + '"]', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   await a.mouse.click(pipBox.x, pipBox.y); await a.waitForSelector('#bpop:not([hidden]) #bpamt');
   ok('on the phone the token pop is a bottom sheet', await a.$eval('#bpop', e => e.classList.contains('sheet')));
+  // #992: listen for the save before the tap that makes it (set up after, a quick save was missed)
+  const hpSaved = a.waitForResponse(r => /\/api\/collections\/play\/records\//.test(r.url()) && r.request().method() === 'PATCH');
   await a.fill('#bpamt', '3'); await a.click('#bpop [data-act="hp"][data-d="-1"]');
   await a.waitForFunction(id => /\d+ of \d+ HP/.test(document.querySelector('.btok[data-id="' + id + '"]').getAttribute('aria-label')), a.cid);
-  await a.waitForResponse(r => /\/api\/collections\/play\/records\//.test(r.url()) && r.request().method() === 'PATCH');
+  await hpSaved;
   const hp1 = await pipHp();
   ok('Damage 3 from the board lowers Pip\'s HP on the server by 3', hp1 === hp0 - 3, { hp0, hp1 });
   { const e = await fxOf(a, 'hp', a.cid); ok('BOARD.fx says hp on Pip\'s board: before and after, 3 apart', e.length >= 1 && e[e.length - 1].before - e[e.length - 1].after === 3, e); }
