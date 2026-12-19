@@ -128,6 +128,14 @@
 /* signed in: the header card, the tab row and the chosen tab's cards, with room between them */
 #admin{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}   /* minmax(0,…): a long name can't stretch the column past the screen */
 .admtabs{margin-top:4px}
+/* Phones (#991, design audit 19 Dec): the staff tabs stay one sticky row that scrolls sideways; wrapped, the nine tabs
+   took five rows (about 230 px of an 844 px screen) and stayed pinned over the cards. admin.js scrolls the open tab
+   into view. */
+@media (max-width:600px){
+.admtabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:999px}
+.admtabs::-webkit-scrollbar{display:none}
+.admtabs button{flex:0 0 auto}
+}
 /* Overview charts (web/admin.js paintCharts): one hue, the chart brass, checked with the dataviz validator against
    each theme's card colour (light #875B0D on #F6EFDD; dark #BD8A2C on #122030: the dark theme's own brass is too light
    for a mark). Grid and axis text stay recessive; numbers wear text colours. */
