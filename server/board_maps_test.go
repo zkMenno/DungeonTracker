@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const mapPeakMax = 120 << 20 // heap growth allowed while one map at the limit is made
+const mapPeakMax = 95 << 20 // heap growth allowed while one map at the limit is made: ~75 MB measured (#981), one more 32 MB copy fails
 
 func pngOf(w, h int) []byte {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
