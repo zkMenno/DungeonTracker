@@ -45,7 +45,7 @@ checklist and "What the reviewer looks for"); his pasted findings, tagged as bel
 
 Each finding gets a tag, so Menno only reads what needs him:
 - **Important:** must be fixed before it lands.
-- **Nit:** better but optional; the builder decides.
+- **Nit:** better but optional; the builder decides. Report at most 5 Nits per review: more invites endless fix rounds.
 - **Already there:** a problem that was in `staging` before this change. Its own `Job:` issue; not this change's fault.
 
 Write each finding in plain English for a non-coder, with file and line and four short parts: **what this is**, **what
