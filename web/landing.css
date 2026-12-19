@@ -11,7 +11,7 @@
 /* the sideways clip starts 32 px left of the text (margin and padding), so the gold button's glow isn't cut off at its
    left edge (Menno, 10 Dec) */
 .hero{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:32px 0 16px 32px;margin-left:-32px;position:relative;overflow-x:clip}
-.hero-title{font-family:var(--f-display);font-weight:700;font-size:clamp(2.125rem,4.4vw,3.25rem);line-height:1.06;margin:0 0 12px;max-width:680px;color:var(--ink);text-wrap:balance}
+.hero-title{font-family:var(--f-display);font-weight:700;font-size:min(clamp(2.125rem,4.4vw,3.25rem),11vw);line-height:1.06;margin:0 0 12px;max-width:680px;color:var(--ink);text-wrap:balance}   /* 11vw: with the phone's text at 200 % the longest word ("ADVANTAGE.") still fits one line (#1010); at normal sizes the clamp is smaller */
 /* two lines on a laptop, split at the comma (H14-3, Menno 9 Dec: "make this fit on 2 lines, split at the comma, extend
    the container"): the text column takes 1.3 of the hero, each line stays whole, and the size follows the screen so the
    longer line ("Your D&D Beyond character,") always fits its column; phones wrap as before (the <br> hidden) */
@@ -63,7 +63,7 @@
    the 🇪🇺 emoji as the letters "EU") */
 .rule-trust{margin:64px auto 32px}
 @media (max-width:860px){
-.hero{grid-template-columns:1fr;gap:8px}
+.hero{grid-template-columns:minmax(0,1fr);gap:8px}   /* minmax: at 200 % text the gold button wraps instead of widening the page (#1010) */
 .hero-art{--pw:min(260px,34vh);--pm:64px;--pg:.044;min-height:0;width:100%;overflow:hidden;order:-1;margin:0 auto 4px;padding:12px 0 10px}
 .d20-big{width:240px;height:240px}
 }
