@@ -1,6 +1,6 @@
 // The phone's text size setting (#967): every page has <meta name="text-scale" content="scale">, so Chrome on Android
 // grows the root size (1rem) with the OS font size instead of autosizing text. This checks that the layout holds it:
-// the front page, the sign-in card, a try-out sheet, the signed-in home page and the player's own sheet at a 390 px
+// the front page, the sign-in card, a try-out sheet, the signed-in home page, its Account tab and the player's own sheet at a 390 px
 // phone, with the text size at 130 % and 200 %: no sideways scroll, and no button whose text is cut off or that
 // sticks out of the screen. The OS setting can't be set in a test, so the browser's default font size is raised
 // instead (CDP Page.setFontSizes): the same thing the meta does, the root's starting size times the scale.
@@ -56,6 +56,9 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   await p.waitForSelector('#vitals'); const sheet = p.url();
   await check('own sheet', async () => { await p.goto(sheet); await p.waitForSelector('#vitals'); });
   await check('signed-in home', async () => { await p.goto(B + '/'); await p.waitForSelector('#mine .ch'); });
+  // Account: the username box and the Units and Light/dark switches pushed the page 36 px sideways at 200 % (break-ui, 19 Dec)
+  await check('account', async () => { await p.goto(B + '/'); await p.waitForSelector('[role=tab]');
+    await p.evaluate(() => [...document.querySelectorAll('[role=tab]')].find(e => /Account/.test(e.textContent)).click()); await p.waitForSelector('#uname input'); });
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });

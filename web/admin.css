@@ -34,8 +34,8 @@
 .admfbh > .small{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere}
 /* on a phone: kind and actions on one line, the date, sender and page on their own full line under them (break-ui 19 Dec) */
 @media (max-width:520px){ .admfbh > .small{flex-basis:100%;order:3} }
-.admfbt{margin:6px 0 2px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
-.admfbt.full{display:block;overflow:visible}
+.admfbt{margin:6px 0 2px;white-space:pre-wrap;overflow-wrap:anywhere}
+.admfbt.fold:not(.full){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
 .admfbfull{width:auto;margin:2px 0 6px}
 .admshots{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .admshot{width:88px;height:88px;padding:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--raised);cursor:zoom-in;transition:transform var(--t-press) var(--ease-out),border-color .15s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}

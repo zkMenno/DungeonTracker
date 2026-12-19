@@ -310,18 +310,19 @@
       box.querySelector('.admfbmore').innerHTML = d.more ? '<button class="btn small" type="button" id="admfbmorebtn">{{admin.fb.more}}</button>' : '';
       const mb = box.querySelector('#admfbmorebtn'); if (mb) mb.onclick = () => { mb.disabled = true; loadFeedback(true); };
       list.querySelectorAll('.admshot:not([data-loaded])').forEach(loadShot);
-      // a long note shows its first lines (web/admin.css .admfbt); Show all opens the rest (break-ui 19 Dec: a 4,000-letter
-      // note filled five phone screens). The button only appears when there is more to show.
       foldNotes();
     }
-    // a long note shows its first lines (web/admin.css .admfbt); Show all opens the rest (break-ui 19 Dec: a 4,000-letter
-    // note filled five phone screens). Measured only while the Feedback tab shows (a hidden tab has no height), so it
-    // runs after a load and again when the tab opens; the button appears only when there is more to show.
+    // a long note shows its first 8 lines (.admfbt.fold, web/admin.css); Show all opens the rest (break-ui 19 Dec: a
+    // 4,000-letter note filled five phone screens). Only a note that overflows gets the fold and the button, so nothing is
+    // ever cut off without one. Measured while the Feedback tab shows (a hidden tab has no height): after a load, when
+    // the tab opens, and when the window changes width (a 7-line note on a laptop wraps past 8 on a phone; review 19 Dec).
     function foldNotes(){
-      el.querySelectorAll('.admfbfull[hidden]:not([data-bound])').forEach(b => { const t = b.previousElementSibling;
-        if (!t.clientHeight || t.scrollHeight <= t.clientHeight + 2) return; b.dataset.bound = '1'; b.hidden = false;
+      el.querySelectorAll('.admfbfull[hidden]').forEach(b => { const t = b.previousElementSibling; if (!t.clientHeight) return;
+        t.classList.add('fold'); if (t.scrollHeight <= t.clientHeight + 2) { t.classList.remove('fold'); return; }
+        b.hidden = false;
         b.onclick = () => { const on = t.classList.toggle('full'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? '{{plain:admin.fb.showLess}}' : '{{plain:admin.fb.showAll}}'; }; });
     }
+    let foldRaf = 0; if (!el.dataset.foldOn) { el.dataset.foldOn = '1'; addEventListener('resize', () => { cancelAnimationFrame(foldRaf); foldRaf = requestAnimationFrame(foldNotes); }); }
     // one screenshot into its thumbnail button (and kept for the big view)
     const shotUrl = new Map();
     async function loadShot(b){
