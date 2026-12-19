@@ -9,7 +9,8 @@
 //   prefYield, prefRemote (the settings that follow the player, S.pref, #630), PREF_ACCT, PREF_CH, keepAcct, PREF_OLD, prefOld,
 //   ACCT, prefNow, prefLast (#699 slice B: the account's settings, below), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
 //   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm),
-//   IFX_MAX, IFX0, keepIfx, keepIfxEntry (the item effects the player turned on, S.ifx, #627), mapTake (one kept map merged entry by entry).
+//   IFX_MAX, IFX0, keepIfx, keepIfxEntry (the item effects the player turned on, S.ifx, #627), mapTake (one kept map merged entry by entry),
+//   CMB_MAX, CMB_X, CMB_ID, keepCmb, keepCmbEntry, cmbLive, CMB0 (the player's own combos, S.cmb, #932).
 // Uses (settings, at run time): Skin (web/sw-register.js), sndPrefs, SND_KEY, sndP (§6d), cdLoad, cdEntry, cdSave,
 //   CD_MAX (§6), rollSpeed (§5), render (§13), paintMenu, menuOpen (§18).
 // Uses: DATA, D, RES, DDB_INV, useKey (§11, at run time), ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily
@@ -125,6 +126,44 @@ function keepIfx(m){
   Object.keys(m).filter(k => /^\d{1,12}$/.test(k)).sort().slice(0, 400).forEach(k => { if (Object.keys(out).length >= IFX_MAX.n) return; const e = keepIfxEntry(m[k]); if (e) out[k] = e; });
   return out;
 }
+// ── The player's own combos (§9b, #932): S.cmb ──
+// Menno, 16 Dec: "make it so that a user can create their own: pick an action, bonus action and reaction and have it
+// be a set." Per combo, by its id "my-" + 6 letters or digits (never an automatic or pack id): {t: the player's own
+// title or "" (the card names it from its picks then; never stored unless renamed, D3), a, b, r: the Action, Bonus
+// action and Reaction pick, each [kind, name] or null, c: when it was made}. Kinds: w a weapon, s a spell, a a D&D
+// Beyond action, x a basic one (CMB_X). Picks go by name, like favourites. Like the item effects it isn't play to
+// reset: a sync keeps it, merged per combo between devices (MAP_KEYS), the later change winning. A deleted combo is
+// "" (like a cleared plan mark), so the delete merges too; deletes are never trimmed (an id is only made by New), but
+// the map holds at most CMB_MAX.keys ids (New is refused past it). Spec: project doc claude/custom-combos-spec.md.
+const CMB_MAX = { n: 12, t: 40, name: 60, keys: 200 };
+const CMB_X = ['dash', 'disengage', 'dodge', 'help', 'potion'];
+const CMB_ID = /^my-[a-z0-9]{6}$/;
+// a plain one-line text of at most n characters with no "<" (the server refuses tag-like text), else undefined
+const cmbTxt = (v, n) => typeof v === 'string' && v.length <= n && !/[<\n\r]/.test(v) && v.trim() === v ? v : undefined;
+// a clean combo from anything; "" (deleted) stays ""; null when it is junk
+function keepCmbEntry(e){
+  if (e === '') return '';
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+  const pick = v => { if (v == null) return null;
+    if (!Array.isArray(v) || v.length !== 2 || !['w', 's', 'a', 'x'].includes(v[0])) return undefined;
+    const n = cmbTxt(v[1], CMB_MAX.name); return n && (v[0] !== 'x' || CMB_X.includes(n)) ? [v[0], n] : undefined; };
+  const t = e.t == null ? '' : cmbTxt(e.t, CMB_MAX.t), a = pick(e.a), b = pick(e.b), r = pick(e.r), c = +e.c;
+  if (t === undefined || a === undefined || b === undefined || r === undefined || !(Number.isFinite(c) && c > 0)) return null;
+  if ([a, b, r].filter(Boolean).length < 2) return null;   // at least two of the three (D4)
+  return { t, a, b, r, c };
+}
+// a clean map: known ids only, at most CMB_MAX.keys of them, at most CMB_MAX.n live combos (the oldest kept: the same
+// cut on every device, by time made, then id)
+function keepCmb(m){
+  const out = {}; if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
+  const ok = Object.keys(m).filter(k => CMB_ID.test(k)).sort().map(k => [k, keepCmbEntry(m[k])]).filter(([, e]) => e !== null);
+  let live = 0;
+  ok.sort(([ka, a], [kb, b]) => (a === '') - (b === '') || (a.c || 0) - (b.c || 0) || (ka < kb ? -1 : 1))
+    .forEach(([k, e]) => { if (Object.keys(out).length >= CMB_MAX.keys) return; if (e !== '') { if (live >= CMB_MAX.n) return; live++; } out[k] = e; });
+  return out;
+}
+// the live combos of map m, oldest first: [[id, combo], …]
+const cmbLive = m => Object.keys(m || {}).filter(k => m[k] && typeof m[k] === 'object').sort((a, b) => m[a].c - m[b].c || (a < b ? -1 : 1)).map(k => [k, m[k]]);
 // may plan p take a new mark k with text v? No when it is full of marks with text (cleared ones make room)
 const planRoom = (p, k, v) => !v || !!(p && p[k]) || Object.keys(p || {}).filter(x => x !== k && p[x]).length < PLAN_MAX.n;
 // ── The player's settings: S.pref (#630) ──
@@ -202,7 +241,7 @@ function keepPref(p){
   return out;
 }
 // This page's tracker replaces an older sync's stored copy (bootStore §17): the plan, the settings (S.pref, above) and
-// the item effects (S.ifx, #627) are the parts that aren't reset by a sync, so the stored copy's entries are merged in
+// the item effects (S.ifx, #627) and the player's own combos (S.cmb, #932) are the parts that aren't reset by a sync, so the stored copy's entries are merged in
 // first, each the newer of the two by change time (an entry only one side has: kept unless the other side cleared it
 // later), so an edit made on another device since this one last saw it isn't lost (review of 4 Nov). r: the stored
 // tracker; changes S in place.
@@ -214,6 +253,7 @@ function planTake(r){
   prefOld(r.pref, ra);   // (#699: an older version's account keys, before they're dropped)
   S.pref = keepPref(mapTake(r, ra, 'pref', keepPref(r.pref)));
   S.ifx = keepIfx(mapTake(r, ra, 'ifx', keepIfx(r.ifx)));
+  S.cmb = keepCmb(mapTake(r, ra, 'cmb', keepCmb(r.cmb)));   // the player's own combos (#932)
   addTake(r); PREV = JSON.parse(JSON.stringify(S));
   prefRemote();   // settings from the stored copy reach this device (below)
 }
@@ -263,6 +303,12 @@ const IFX0 = (() => { if (VIEW) return { ifx: {}, at: {} };
     Object.keys(s.at && typeof s.at === 'object' ? s.at : {}).forEach(f => { const t = +s.at[f]; if (/^ifx\.\d{1,12}$/.test(f) && Number.isFinite(t) && t > 0) at[f] = t; });
     return { ifx, at };
   } catch (_) { return { ifx: {}, at: {} }; } })();
+// the same for the player's own combos (#932): this character's saved map and its change times
+const CMB0 = (() => { if (VIEW) return { cmb: {}, at: {} };
+  try { const s = JSON.parse(localStorage.getItem(SKEY)) || {}, cmb = keepCmb(s.cmb), at = {};
+    Object.keys(cmb).forEach(k => { const t = s.at && +s.at['cmb.' + k]; if (Number.isFinite(t) && t > 0) at['cmb.' + k] = t; });
+    return { cmb, at };
+  } catch (_) { return { cmb: {}, at: {} }; } })();
 // Play state as D&D Beyond has it right now (the reset point).
 function freshState(){
   // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
@@ -273,8 +319,8 @@ function freshState(){
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
     hdl: Object.fromEntries(D.hitDice.map(h => [h.cls + '|@', { e: 0, n: h.used }])),   // the hit dice ledger (below)
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: addRows(ADDM0.addm, true), addm: JSON.parse(JSON.stringify(ADDM0.addm)), gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), pref: JSON.parse(JSON.stringify(PLAN0.pref)), ifx: JSON.parse(JSON.stringify(IFX0.ifx)),
-    at: Object.assign({}, PLAN0.at, IFX0.at, ADDM0.at) };   // (ifx: the item effects, kept like the plan, #627; addm: this device's added items, with their change times: a sync keeps them, §2 ADDM0)
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: addRows(ADDM0.addm, true), addm: JSON.parse(JSON.stringify(ADDM0.addm)), gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), pref: JSON.parse(JSON.stringify(PLAN0.pref)), cmb: JSON.parse(JSON.stringify(CMB0.cmb)), ifx: JSON.parse(JSON.stringify(IFX0.ifx)),
+    at: Object.assign({}, PLAN0.at, IFX0.at, CMB0.at, ADDM0.at) };   // (ifx: the item effects, kept like the plan, #627; addm: this device's added items, with their change times: a sync keeps them, §2 ADDM0)
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
@@ -413,6 +459,7 @@ function normalizeState(s){
   Object.keys(s.at).forEach(f => { const m = f.slice(0, 5) === 'plan.' && f.slice(5).match(PLAN_KEY); if (m && planReached(m)) delete s.at[f]; });
   s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
   s.ifx = keepIfx(s.ifx);   // the item effects the player turned on (above, #627)
+  s.cmb = keepCmb(s.cmb);   // the player's own combos (above, #932)
   // the change list's snapshot from the last Clear (§10 baseline): a plain object with clean maps, or none (independent
   // review, 3 Nov 2026: junk there broke the change list, and with it every repaint, until the next sync)
   if (s.base != null) { if (typeof s.base !== 'object' || Array.isArray(s.base)) delete s.base;
@@ -488,7 +535,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'ctm', 'pet', 'gear', 'plan', 'pref', 'addm', 'ifx'];   // ifx: the item effects, per item (#627); pref: the player's settings, per setting (#630, above); addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
+const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'ctm', 'pet', 'gear', 'plan', 'pref', 'addm', 'ifx', 'cmb'];   // cmb: the player's own combos, per combo (#932); ifx: the item effects, per item (#627); pref: the player's settings, per setting (#630, above); addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => (v === null || typeof v !== 'object') ? JSON.stringify(v) : JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 // Structural equality matching canon(a) === canon(b) without allocating JSON strings in the common case
