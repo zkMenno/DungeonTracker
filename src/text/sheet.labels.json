@@ -114,7 +114,75 @@
     "dragToReorder": "Text: drag to reorder",
     "holdAndDragTo": "Text: hold and drag to reorder",
     "allCombos": "Text: All combos",
-    "roll": "Button: 🎲 Roll"
+    "roll": "Button: 🎲 Roll",
+    "my": {
+      "_": [
+        "My combos",
+        "The player's own combos on the Combos tab, and the dialog that makes them (#932)."
+      ],
+      "title": "Heading: My combos",
+      "new": "Button: ＋ New combo",
+      "edit": "Button: Edit (on your own combo card)",
+      "empty": "Text: shown under My combos before you made one",
+      "full": [
+        "Text: you have 12 combos…",
+        "{n} is the most a character keeps."
+      ],
+      "newTitle": "Dialog title: New combo",
+      "editTitle": "Dialog title: Edit combo",
+      "close": "Button label (×): Close",
+      "action": "Picker label: Action",
+      "bonus": "Picker label: Bonus action",
+      "reaction": "Picker label: Reaction",
+      "none": "Picker option: None",
+      "name": "Field label: Name",
+      "namePh": "Placeholder of the name box when nothing is picked yet",
+      "needTwo": "Message: fewer than two picks",
+      "save": "Button: save the combo (Inscribe)",
+      "delete": "Button: Delete",
+      "deleteQ": "Confirm title: delete the combo?",
+      "deleteBody": "Confirm text under it",
+      "attack": [
+        "Picker option: Attack with a weapon",
+        "{weapon}: its name."
+      ],
+      "opportunity": [
+        "Picker option: Opportunity attack",
+        "{weapon}: its name."
+      ],
+      "cast": [
+        "Picker option: Cast a spell",
+        "{name}: the spell."
+      ],
+      "dash": "Picker option: Dash",
+      "disengage": "Picker option: Disengage",
+      "dodge": "Picker option: Dodge",
+      "help": "Picker option: Help",
+      "potion": "Picker option: Drink a potion",
+      "attackStep": [
+        "Combo step: attack with a weapon",
+        "{weapon}: its name."
+      ],
+      "attackStepN": [
+        "Combo step: attack with Extra Attack",
+        "{weapon}: its name; {n}: how many attacks."
+      ],
+      "oppStep": [
+        "Combo step: the reaction's opportunity attack",
+        "{weapon}: its name."
+      ],
+      "castStep": [
+        "Combo step: cast a spell",
+        "{name}: the spell."
+      ],
+      "gone": [
+        "Combo step or option: a pick the sheet no longer has",
+        "{what}: the pick, e.g. Cast Shield."
+      ],
+      "attackBtn": "Button: roll the reaction's attack",
+      "bonusLabel": "Roll step label: the bonus action's attack",
+      "noneYet": "Text: a shared sheet with no combos at all"
+    }
   },
   "stats": {
     "_": [
