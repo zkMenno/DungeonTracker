@@ -371,6 +371,10 @@ code{font-size:1rem;overflow-wrap:anywhere}   /* a long username in a link sampl
 }
 html.home-app #landing,body.front #main:empty,body.front #msg:empty{display:none}
 html.home-app #who{visibility:hidden}
+/* First paint of /#signin, ?next= and a signed-in home (#990, design audit 19 Dec): until web/index.js draws into the
+   empty #main, the footer and the background dice wait, so nothing already on screen jumps when the card arrives (a
+   slow phone saw the footer alone, then a 0.84 layout shift). Only index.html has an empty #main. */
+html.home-app body:has(#main:empty) :is(.foot,.bgdice),body:has(#landing[hidden]):has(#main:empty) :is(.foot,.bgdice){visibility:hidden}
 .auth a,.onb a,.foot a{color:var(--ink)}
 @media (hover:hover) and (pointer:fine){
 .auth a:hover,.onb a:hover,.foot a:hover{color:var(--brass)}

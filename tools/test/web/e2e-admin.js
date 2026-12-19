@@ -219,6 +219,18 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   await p.click('.askpop [data-a="1"]'); await p.waitForFunction(() => /signed out everywhere/.test((document.querySelector('.admok') || {}).textContent || ''));
   ok('…and says it’s done', true);
   await p.screenshot({ path: watch.shot('admin-player-390.png'), fullPage: true });
+  // #991 (design audit 19 Dec): on a phone the nine staff tabs are one row that scrolls sideways, not five sticky rows
+  const tabs = await p.evaluate(() => { const n = document.querySelector('.admtabs'), r = n.getBoundingClientRect(), bs = [...n.querySelectorAll('[data-admtab]')];
+    return { w: innerWidth, h: Math.round(r.height), n: bs.length, scrolls: n.scrollWidth > n.clientWidth, tops: new Set(bs.map(b => Math.round(b.getBoundingClientRect().top))).size, small: bs.filter(b => b.getBoundingClientRect().height < 44).length }; });
+  ok('Staff tabs on a 390 px phone: one row of 44 px tabs, at most 64 px tall, scrolling sideways (#991)', tabs.w <= 400 && tabs.n >= 9 && tabs.tops === 1 && tabs.h <= 64 && tabs.scrolls && !tabs.small, tabs);
+  const last = await p.$('.admtabs [data-admtab]:last-child'); await last.click();
+  ok('…the last tab, tapped, is fully in view and open', await p.evaluate(() => { const n = document.querySelector('.admtabs'), b = n.querySelector('[data-admtab]:last-child'), r = b.getBoundingClientRect(), q = n.getBoundingClientRect();
+    return b.getAttribute('aria-selected') === 'true' && r.left >= q.left - 1 && r.right <= q.right + 1; }));
+  await p.screenshot({ path: watch.shot('admin-tabs-390.png') });
+  await p.reload(); await p.waitForSelector('.admtabs [data-admtab]:last-child[aria-selected="true"]');
+  ok('…and after a reload the reopened last tab is still in view (review nit, #991)', await p.evaluate(() => { const n = document.querySelector('.admtabs'), r = n.querySelector('[data-admtab]:last-child').getBoundingClientRect(), q = n.getBoundingClientRect();
+    return r.left >= q.left - 1 && r.right <= q.right + 1; }));   // the page's own scroll is the browser's to restore
+  await p.click('.admtabs [data-admtab=players]');
 
   // invite a moderator
   const mod = 'mo'+t+'@example.test';
