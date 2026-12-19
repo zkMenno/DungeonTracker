@@ -59,7 +59,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     // DM Tools sends after each initiative roll (1, 2, then 3 rows): wait until the server holds all three rows and no
     // send is open, so the board's steps below move the whole order, never a partial one (#1001: under load the 3-row
     // send came late, the step moved the 2-row order and every later check was one row off)
-    let got = false; for (let i = 0; i < 150 && !got; i++) { got = (((await api('/api/collections/tables/records/' + tid)).j.turns || {}).list || []).length === names.length; if (!got) await d.waitForTimeout(100); }
+    let got = false; for (let i = 0; i < 150 && !got; i++) { got = ((((await api('/api/collections/tables/records/' + tid)).j || {}).turns || {}).list || []).length === names.length; if (!got) await d.waitForTimeout(100); }
     await quiet();
     ok('DM Tools sends its whole order (GET /api/tables/turns/dm names the turn)', got && (await dmNow()).n === names[0], [await dmNow(), names]);
 
