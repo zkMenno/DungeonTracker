@@ -18,7 +18,7 @@ sensitive). A job with one tier 2 part is tier 2; one sensitive part makes it se
 | 2 | Spec | builder chat, `dt-spec` | `## Spec` on the Job issue: acceptance checks and slices | every check is a test or a screenshot | skip | in the issue | issue + `claude/<name>-spec.md` |
 | 3 | Spec attack | fresh `dt-attack` | `Attack:` line on the issue, spec fixed | verdict "Spec holds" | skip | 1 round, Sonnet | up to 2 rounds, Opus |
 | 4 | Build | builder chat, `dt-build` per slice, own worktree | one job branch from `origin/staging` | slices' checks pass in `tools/verify.sh` | inline | sub-agents | sub-agents |
-| 5 | Review | fresh `dt-review` (and `dt-judge` on UI jobs with an Eval), run by the builder | `Review:` (and `Judge:`) line in the Ready issue or fast-lane PR | no open Important; every named rubric line ≥ 4 | light | adversarial | security |
+| 5 | Review | fresh `dt-review` (and `dt-judge` on UI jobs), run by the builder | `Review:` (and `Judge:`) line in the Ready issue or fast-lane PR | no open Important; every named rubric line ≥ 4 | light | adversarial | security |
 | 6 | Gates | the landing chat | tests, secrets, coverage, review, all green | `tools/gates.sh` and `tools/test.sh` green | yes | yes | yes, plus `all` |
 | 7 | Release | fast lane, merge chat, scheduled merge run | staging, then live | staging green; live = that commit | auto | auto | Menno's "ship it" |
 
@@ -96,7 +96,7 @@ What it does: a reader who didn't build it tries to break it, once per piece of 
   restart"). Nits get fixed or a one-line reason.
 - The result goes in the Ready issue or PR body: `Review: <mode>, <n> important fixed, <n> nits left with reasons;
   Re-ran: <commands → result>`.
-- **The judge (UI jobs with an Eval block; DESIGN.md §11, spec `claude/ui-evals-spec.md`):** after `tools/verify.sh`,
+- **The judge (UI jobs; DESIGN.md §11, spec `claude/ui-evals-spec.md`):** after `tools/verify.sh`,
   beside the fresh review, the builder starts a fresh `dt-judge` with only the screenshots of the states the Eval names
   (from verify's run, plus any state it doesn't cover), the rubric line IDs, the reference and the anti-reference. Never
   the code, the diff, the spec's reasoning or the builder's notes. Copy-only jobs: the R8 line only, with the changed
@@ -104,6 +104,9 @@ What it does: a reader who didn't build it tries to break it, once per piece of 
   round; two failed judge rounds: a fresh branch from the latest staging (CLAUDE.md "Verification"). The
   result goes beside the review line: `Judge: <line scores>; PASS`. An Eval with "Approval: Menno's contact sheet" (new
   screens or flows) also waits for Menno's yes on that sheet; polish and fixes land on the judge's pass.
+  **A UI job without an Eval block doesn't skip the judge:** before building, the builder writes a short one (Job, the
+  States it touches, 2–3 rubric lines, "Approval: judge only") into its PR or Ready issue. Exempt until the January
+  prune: the Feedback hub's small fixes (Menno, 19 Dec).
 - The merge chat doesn't review again. Only if resolving a conflict changed code lines (not just merging staging in)
   does it run a fresh `dt-review` on those lines.
 
