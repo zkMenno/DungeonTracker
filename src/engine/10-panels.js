@@ -21,15 +21,22 @@ const classEmo = name => CLASS_EMOJI[name] || '🎖️';
 const cbFavs = () => Array.isArray(ui.cbFav) ? [...new Set(ui.cbFav.map(id => /^auto-b-(?!heal$|other$)/.test(id) ? (/heal/.test(id) ? 'auto-b-heal' : 'auto-b-other') : id))] : [];
 // star or unstar a combo and repaint the Combos tab
 function toggleCbFav(id){ const f = cbFavs().slice(), i = f.indexOf(id); if (i < 0) f.push(id); else f.splice(i, 1); ui.cbFav = f; saveUi(); paintCombos(); }
-// Combos tab: ⭐ favourites on top (starred order, drag to reorder), then the pack's own layout (PACK.panels.combos,
-// sections and extra cards) or a plain list of combo cards
+// Combos tab: ⭐ favourites on top (starred order, drag to reorder), then the player's own (§9b, #932: ＋ New combo,
+// outside any pack layout), then the pack's own layout (PACK.panels.combos, sections and extra cards) or a plain list
 function combosPanel(){
-  const all = combos(), favs = cbFavs().map(id => all.find(c => c.id === id)).filter(Boolean);
+  const mine = myCombos(), all = combos(), favs = cbFavs().map(id => all.find(c => c.id === id) || mine.find(c => c.id === id)).filter(Boolean);
   const favSec = favs.length ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">⭐</span>{{sheet.combos.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{sheet.combos.dragToReorder}}' : '{{sheet.combos.holdAndDragTo}}')+'</span>' : '')+'</h2></section>'
     + '<div class="combos cbfavlist">'+favs.map(comboCard).join('')+'</div>' : '';
   // with favourites on top, the plain list gets its own heading so both read as sections (a pack layout brings its own)
-  const allHead = favs.length ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">💥</span>{{sheet.combos.allCombos}}</h2></section>' : '';
-  return favSec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos">'+all.map(comboCard).join('')+'</div>');
+  const full = !VIEW && !cmbRoom();
+  // (a shared sheet with no combos at all: one line, not an empty tab; review nit)
+  if (VIEW && !mine.length && !all.length) return '<section class="card sechead"><p class="small muted">{{sheet.combos.my.noneYet}}</p></section>';
+  const mySec = VIEW && !mine.length ? '' : '<section class="card sechead"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛠️</span>{{sheet.combos.my.title}}</h2>'
+    + (VIEW ? '' : '<button type="button" class="btn small" data-act="cbnew"'+(full ? ' disabled aria-describedby="cbfull"' : '')+'>{{sheet.combos.my.new}}</button>')+'</div>'
+    + (full ? '<p class="small muted" id="cbfull">{{sheet.combos.my.full n='+CMB_MAX.n+'}}</p>' : !mine.length ? '<p class="small muted">{{sheet.combos.my.empty}}</p>' : '')+'</section>'
+    + (mine.length ? '<div class="combos mycombos">'+mine.map(comboCard).join('')+'</div>' : '');
+  const allHead = favs.length || mySec ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">💥</span>{{sheet.combos.allCombos}}</h2></section>' : '';
+  return favSec + mySec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos">'+all.map(comboCard).join('')+'</div>');
 }
 // repaint the Combos tab in place, keeping the scroll position
 function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY; el.innerHTML = combosPanel(); markText(el); window.scrollTo(0, y); }
@@ -630,8 +637,11 @@ function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); m
 // a glossary term), and the damage throw
 function comboCard(cb){
   const fav = cbFavs().includes(cb.id);
-  return '<section class="card combo'+(fav?' fav':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(cb.roll ? '<button class="btn primary" data-combo="'+esc(cb.id)+'">{{sheet.combos.roll}}</button>' : '')+'</div>'
-    + '<div class="why">'+esc(cb.when)+'</div><ol class="steps">'+cb.steps.map(([k,t,btn])=>'<li'+(btn?' class="hasbtn"':'')+'><button class="tag term '+k+'" data-term="'+({A:'Action',B:'Bonus action',F:G['Free']?'Free':'Free / once per turn',M:'Move',R:'Reaction'})[k]+'">'+({A:'Action',B:'Bonus',F:'Free',M:'Move',R:'Reaction'})[k]+'</button><span>'+esc(t)+'</span>'+(btn||'')+'</li>').join('')+'</ol>'
+  // (the player's own combos, §9b: an Edit button beside 🎲 Roll, not on a shared sheet; no "when" line)
+  const edit = cb.my && !VIEW ? '<button class="btn small" data-act="cbedit" data-k="'+esc(cb.id)+'">{{sheet.combos.my.edit}}</button>' : '';
+  const roll = cb.roll ? '<button class="btn primary" data-combo="'+esc(cb.id)+'">{{sheet.combos.roll}}</button>' : '';
+  return '<section class="card combo'+(fav?' fav':'')+(cb.my?' my':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(edit ? '<span class="cbbtns">'+edit+roll+'</span>' : roll)+'</div>'
+    + (cb.when ? '<div class="why">'+esc(cb.when)+'</div>' : '')+'<ol class="steps">'+cb.steps.map(([k,t,btn])=>'<li'+(btn?' class="hasbtn"':'')+'><button class="tag term '+k+'" data-term="'+({A:'Action',B:'Bonus action',F:G['Free']?'Free':'Free / once per turn',M:'Move',R:'Reaction'})[k]+'">'+({A:'Action',B:'Bonus',F:'Free',M:'Move',R:'Reaction'})[k]+'</button><span>'+esc(t)+'</span>'+(btn||'')+'</li>').join('')+'</ol>'
     + (cb.formula ? '<div class="dmg"><span class="dmgthrow">'+throwHtml(cb.formula)+'</span></div>' : '')+'</section>';
 }
 
