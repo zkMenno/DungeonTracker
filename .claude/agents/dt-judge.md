@@ -10,7 +10,8 @@ path the brief gives; read nothing else in the repo.
 
 ## What the brief gives you
 - **Screenshots:** file paths, one per state the Eval names (width, text size, theme, data). For R9: focus screenshots
-  (Tab stop by stop) and the accessibility tree as text (role and name per control).
+  (Tab stop by stop, each labelled with the name of the control that has focus) and the accessibility tree as text
+  (role and name per control).
 - **Rubric lines:** the IDs to score (R1–R9) and any job-specific lines (J1…) in full.
 - **Reference:** the screen it should match (a screenshot path or a named app screen), or none.
 - **Anti-reference:** what it must not look like, or none.
