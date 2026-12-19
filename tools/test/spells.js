@@ -45,7 +45,8 @@ withBrowser(async browser => {
     await p.click('[data-act="cbfav"][data-k="auto-rage"]'); await p.waitForTimeout(300);
     check(at+'combos: Favourites and All combos headings', await p.evaluate(() => { const h = [...document.querySelectorAll('[data-panel="combos"] .sechead h2')].map(x => x.textContent); return h.some(t => /Favourites/.test(t)) && h.some(t => /All combos/.test(t)); }));
     await p.click('.cbfavlist [data-act="cbfav"][data-k="auto-rage"]'); await p.waitForTimeout(300);
-    check(at+'combos: no headings with no favourites', await p.evaluate(() => !document.querySelector('[data-panel="combos"] .sechead')));
+    // (#932: My combos always has its heading now, with All combos under it; no Favourites heading once unstarred)
+    check(at+'combos: no Favourites heading with no favourites', await p.evaluate(() => { const h = [...document.querySelectorAll('[data-panel="combos"] .sechead h2')].map(x => x.textContent); return !h.some(t => /Favourites/.test(t)) && h.some(t => /My combos/.test(t)) && !document.querySelector('.cbfavlist'); }));
     check(at+'no page errors', !p.errs.length, p.errs); await p.close2();
   }
   // ── Tracker buttons that move uses (src/classes.js: gain, make, choices, recover), on the class fixtures ──────

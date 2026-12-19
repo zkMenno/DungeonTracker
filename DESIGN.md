@@ -24,6 +24,10 @@ gets a fix.
 
 - Primary button on the right. No lone word on a line (`text-wrap: balance` / `pretty`). No thick rounded left
   borders. Imperial first (#969). Hover and press states on everything clickable.
+- **Arrows on things that go somewhere** (Menno, 19 Dec: "clearer than no arrow"): → on a link or button that moves
+  forward to another page or step ("Roll in →", "Start →", "Or try a sample character first →"), ← on one that goes
+  back ("← Roll back to home"), → in menu paths (☰ → Customise). Never on a button that acts in place (Save, Roll,
+  Delete). The arrow sits in its own `aria-hidden` span, as in the header's Roll in.
 - **Whitespace** (Menno, 2 Dec, #578): the cards of a page sit `--space-section` apart (src/theme.css, 20 px; the
   signed-in tabs and the staff dashboard), every tab's first title starts at the same height, and a card's title has
   16 px under it. One token, no hand-typed gaps between cards.
@@ -136,12 +140,17 @@ every speed, a tap still skips to the result, and reduced motion plays none of t
 From Google's gemini-frontend-design skill, kept as the `landing-hero-design` skill; this file wins where they differ.
 The front page has to work for one visitor, on a phone, mid-scroll, who has never heard of us.
 
-- **The hero is one column:** the stacked logo big, the headline, one or two lines (about 25 words at most), one gold
-  button. The proof video sits under it as the stage. No split layout, no list, no second link or form in the hero.
-- **One primary button per section.** Second ways in (the sample character, pasting a link) get a section of their
-  own further down. Choices between options are toggles or tabs, not rows of buttons.
-- **No small labels above or under headings** (no eyebrows, no all-caps kickers) and no decorative chips or badges.
-  A section starts with its heading. Numbering only for real steps (How it works keeps I, II, III).
+- **The hero as it is** (Figma, 10 Dec, #841; Menno, 19 Dec: "really happy with the landing page as it is now"): the
+  headline, the "Free & open source" line under it, a short line of what you get, one gold button, and the sample
+  character as a quiet text link beside it; the drawn archer and the phone with the proof video on the right (under
+  it on phones). Changes here are small tweaks, asked for by Menno.
+- **One primary button per section.** The sample character may sit beside the gold button as a text link (it is the
+  no-commitment way in); other second ways in (pasting a link) get a section of their own further down. Choices
+  between options are toggles or tabs, not rows of buttons.
+- **Small labels:** the kicker style (Figma text style Kicker/14, `.eyebrow`) stays where it is now: under the hero
+  title, and above the titles of the sign-in, 404, return-from-sign-in and Support cards (Menno, 19 Dec). No new
+  ones without asking, and no decorative chips or badges. Other sections start with their heading. Numbering only for
+  real steps (How it works keeps I, II, III).
 - **Feature cards carry a picture** (Menno's Figma design, 10 Dec, #841; replaces "no cards in a grid"): a painted 4:3
   picture fading into the card, a heading and one line; phones two per row with a shorter line. No emoji as icons, no
   cards inside cards.
@@ -168,3 +177,39 @@ The front page has to work for one visitor, on a phone, mid-scroll, who has neve
   don't go live. 🟡 Mind the launch plan: TTRPG Reddit dislikes AI art, so check which pictures go out at launch.
 - **Before calling it done:** screenshots at 390 × 844 and 1280 px, first screen and scrolled, nothing cut off or
   overlapping.
+
+## 10. Design review and the Figma sync (19 Dec 2026)
+
+Menno, 19 Dec: use the design-review and design-figma skills, keep Figma in step with the site, and write down what
+each review teaches. **What shipped (the CSS) is the truth for tokens; Figma is where new screens are designed.**
+
+**Design review** (skill `design-review`):
+- **Every visual change:** the matching playbook for what changed (break-ui for device-only UI, fix-layout-shift when
+  something moves while loading, polish before a launch-facing batch). Findings go in the Ready issue or the PR.
+- **Whole site, monthly** (with the first-of-month prune) **and before a launch:** `tools/check-pages.js` on staging,
+  the same on a local server with invented characters, `e2e-a11ypages`, `e2e-admin`, `e2e-accountux` and
+  `e2e-firstpaint`; then the critique and audit playbooks. Report to the project doc `claude/design-audit-<date>.md`
+  (scores, findings P0–P3 with evidence, what wasn't checked). Fixes become `Job:` issues; taste and rule questions go
+  to Menno as decisions, recommended option first.
+- **Check intent before flagging:** read this file, the Figma notes and the code comment at the spot. Two of the eight
+  findings on 19 Dec were deliberate (emoji turn into our icons by `web/icons.js`; the party scrolls sideways on
+  phones, 17 Dec).
+
+**Figma sync** (skill `design-figma`, file in README "Brand"), after a batch that changes colours, spacing, motion or
+type, and in the monthly review:
+1. Compare `src/theme.css` (light and dark) and the type scale in `web/home.css` with the Figma collections *Theme*
+   (modes Day and Night), *Colour* (the day/ and night/ values behind Theme) and *Tokens* (spacing, radius, motion,
+   front-page type sizes). Each variable's code syntax names its CSS variable, so a mismatch is a lookup, not a guess.
+2. Change Figma to match the CSS; never the other way round in a sync. A Figma design that should change the CSS is a
+   `Job:` issue.
+3. Refresh the section *Site now · <date>* on the BRAND DESIGN SYSTEM page with phone and laptop screenshots of what
+   shipped (front page, sign-in, home, account, sheet, staff), and compare proposals with it, not with older proposals.
+4. Save a named version in Figma's history. Never delete Figma variables or frames without Menno's yes; mark them
+   unused instead.
+
+**Learned on 19 Dec** (from `claude/design-audit-2026-12-19.md`):
+- Screenshots miss what happens while a page loads. A page whose first paint is drawn by a script gets a layout-shift
+  check on a slowed phone (390 px, CPU 4x), like `tools/test/web/e2e-firstpaint.js`; the target is under 0.1.
+- A sticky bar on a phone is at most one row (about 64 px); more tabs scroll sideways.
+- A change that departs from this file changes this file in the same PR. The front page's hero (Figma, 10 Dec) and §9
+  disagreed for nine days.

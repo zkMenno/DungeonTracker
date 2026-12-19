@@ -3127,3 +3127,12 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body:has(#hpedit:not([hidden])) #privnudge{display:none}   /* #369: one card at a time, the verify card first */
 body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
 
+/* the player's own combos (§9b, #932): Edit beside 🎲 Roll; the dialog's message line */
+.combo .cbbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.sechead .cardhead .btn[data-act="cbnew"]{min-height:44px}
+.mbox p.cbmsg{margin:-4px 0 10px;color:var(--hp)}
+.mbox p.cbmsg:empty{display:none}
+/* long, unbreakable names (a homebrew spell, a player's title) wrap inside the card and the dialog's pickers */
+.combo .cardhead h3,.steps li > span{min-width:0;overflow-wrap:anywhere}
+.cbbox .ifield select{width:100%;min-width:0;max-width:100%}
+.cbbox .ifield,.cbbox .ifield select{overflow:hidden;text-overflow:ellipsis}

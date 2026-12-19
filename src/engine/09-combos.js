@@ -2,7 +2,7 @@
    §9  COMBOS — turn recipes: the pack's own (PACK.combos()) or automatic ones built from the sheet. Each "🎲 Roll"
    queues the combo's attacks through the roll flow (§8).
    A combo: { id, title, when, steps: [[A/B/F/M/R tag, text, button?]], formula, mode, roll: [{w, label, mode, …}] }.
-   Defines: SIG_W (also the default favourite attack, §10), combos(), autoCombos(), rollCombo().
+   Defines: SIG_W (also the default favourite attack, §10), combos(), autoCombos(), rollCombo() (also the player's own, §9b myCombos).
    Relies on: PACK, DATA, D, RES, resBy, itemSpellOn (§2), parseDice (§4), startAttack / findW (§8), spell helpers (§8b).
    SIG_W is worked out as this file loads and again when the gear changes (sigWeapon, from §11 addedChanged; #392).
    The Combos tab itself is in §10.
@@ -118,7 +118,7 @@ function autoCombos(){
 }
 // 🎲 Roll on a combo card: queue its attacks through the roll flow (steps without a weapon use SIG_W)
 function rollCombo(id){
-  const cb = combos().find(x=>x.id===id); if (!cb) return;
+  const cb = combos().find(x=>x.id===id) || myCombos().find(x=>x.id===id); if (!cb || !cb.roll) return;   // (myCombos: the player's own, §9b)
   const mode = cb.mode || 'adv';
   // Step 1 uses the combo's mode (default advantage); later steps use their own `mode`, else advantage.
   const specs = cb.roll.map((o,i) => ({ w:o.w || SIG_W, mode: o.mode || (i===0 ? mode : 'adv'), sneak:o.sneak, savage:o.savage, noMod:o.noMod, label:o.label }));

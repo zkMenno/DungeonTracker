@@ -184,6 +184,11 @@
     function bindTabs(){
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
         el.querySelectorAll('[data-admtab]').forEach(b => { const on = b.dataset.admtab === k; b.id = 'abtn-' + b.dataset.admtab; b.setAttribute('aria-controls', 'atab-' + b.dataset.admtab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+        // on phones the tabs are one row that scrolls sideways (web/admin.css, #991): the open tab slides fully into
+        // view, after a tap and when a reload reopens the last tab; only the row scrolls, never the page
+        const row = el.querySelector('.admtabs'), sel = row && row.querySelector('[data-admtab="' + k + '"]');
+        if (sel && row.scrollWidth > row.clientWidth) { const n = row.getBoundingClientRect(), r = sel.getBoundingClientRect();
+          if (r.left < n.left) row.scrollLeft -= n.left - r.left + 8; else if (r.right > n.right) row.scrollLeft += r.right - n.right + 8; }
         try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {}
         if (k === 'art' && ADMIN && !ART.mons) loadArt();   // the art library loads when its tab is first opened (210 KB of prompts)
         if (k === 'emails' && !el.querySelector('#admnotify .admnr')) loadNotify();   // ✉️ Emails: loaded when first opened

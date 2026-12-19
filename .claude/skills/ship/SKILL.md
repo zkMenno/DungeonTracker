@@ -9,8 +9,9 @@ The full flow, issue template and merge-chat steps are in README "Deploy › Shi
 the rules a chat needs at the moment it ships. Reasons are given so you can judge edge cases.
 
 ## Lanes
-Merging is the bottleneck, not building, so work travels in two lanes. Only a push to `staging` or `main` starts CI;
-branch pushes and PRs start nothing. One push per batch keeps waits short.
+Merging is the bottleneck, not building, so work travels in two lanes. A push to `staging` or `main` runs the deploy
+workflow; a PR into either runs `pr-tests.yml` (tests only, no deploy); branch pushes start nothing. One push per batch
+keeps waits short.
 
 - **Every builder** works on `<topic>-<date>` from the latest `staging` and pushes it. It doesn't rebase onto other
   builders' work. It runs `npm run check` and `tools/verify.sh` with only the tests for its area.

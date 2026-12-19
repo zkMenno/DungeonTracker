@@ -118,6 +118,11 @@ pics = lambda n: req('GET', '/api/collections/item_pics/records?filter=' + q('it
 check('3 …Pip (seated) may read it (D10a), an outsider may not', len(pics('pip')) == 1 and len(pics('out')) == 0, [len(pics('pip')), len(pics('out'))])
 check('3 …the co-DM\'s upload for the item works too, a player\'s 404', req('POST', '/api/board/map/itempic/hb/' + FID, tok=tok('codm'), raw=body, ctype=ct)[0] == 200
       and req('POST', '/api/board/map/itempic/hb/' + FID, tok=tok('pip'), raw=body, ctype=ct)[0] == 404)
+# #960: an item enabled at T with no gift anywhere: only the tables clause can let a seated player read its picture
+H2 = req('POST', '/api/collections/homebrew_items/records', {'owner': uid('dm'), 'tables': [T], 'name': 'Quiet lamp', 'filter': 'Other Gear'}, SU)[1].get('id', 'x' * 15)
+r = req('POST', '/api/board/map/itempic/hb/' + H2, tok=tok('dm'), raw=body, ctype=ct)
+pics2 = lambda n: req('GET', '/api/collections/item_pics/records?filter=' + q('item="h%s"' % H2), tok=tok(n))[1].get('items', [])
+check('3 an item enabled at T, no gift: Bree (seated) reads its picture, an outsider doesn\'t (#960)', r[0] == 200 and len(pics2('bree')) == 1 and len(pics2('out')) == 0, [r[0], len(pics2('bree')), len(pics2('out'))])
 
 # ── 4 caps and races ──
 seed = lambda to, n: [req('POST', '/api/collections/dm_gifts/records', {'table': T, 'to': to, 'hb': FID, 'state': 'pending', 'qty': 1, 'item': {'name': 'Seed'}}, SU)[1].get('id') for _ in range(n)]

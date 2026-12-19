@@ -76,8 +76,11 @@ try:
     pattern = lambda: next((f.get('pattern') for f in json.loads(sql("SELECT fields FROM _collections WHERE name = 'item_pics'")[0][0]) if f.get('name') == 'item'), None)
     # `migrate down 1` reverts the newest APPLIED migration: make the homebrew one the newest on the copy first, as
     # uploadreporttest does (later migrations, e.g. #160's 1765500000_staff_notify.js, were applied after it)
-    c = sqlite3.connect(tmp + '/pb_data/data.db')
-    c.execute("UPDATE _migrations SET applied = (SELECT MAX(applied) FROM _migrations) + 1 WHERE file = '1765420000_homebrew.js'"); c.commit(); c.close()
+    # A rollback takes the newer migrations that edit its rule down first, newest first: #960's 1765710000_hb_pics_tables.js
+    newest = lambda f: (lambda c: (c.execute("UPDATE _migrations SET applied = (SELECT MAX(applied) FROM _migrations) + 1 WHERE file = ?", (f,)), c.commit(), c.close()))(sqlite3.connect(tmp + '/pb_data/data.db'))
+    newest('1765710000_hb_pics_tables.js'); r0 = pb('down', '1')
+    check('2 #960\'s rule change goes down first', r0.returncode == 0, r0.stdout + r0.stderr)
+    newest('1765420000_homebrew.js')
     r = pb('down', '1')
     check('2 migrate down 1 runs', r.returncode == 0, r.stdout + r.stderr)
     check('2 …homebrew_items and dm_gifts are gone', not has('homebrew_items') and not has('dm_gifts'))
