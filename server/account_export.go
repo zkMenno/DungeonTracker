@@ -10,7 +10,8 @@
 //	                                                  (and cards, #698: on the boards of tables they run, as maps;
 //	                                                  itemGifts, #801: given, received and asked-for items of its characters;
 //	                                                  homebrew, homebrewGiven, homebrewReceived, #766: its DM homebrew
-//	                                                  library, the DM gifts it handed out and those its characters got)
+//	                                                  library, the DM gifts it handed out and those its characters got;
+//	                                                  chests, #297: the treasure chests of the tables it is the DM of)
 //	GET /api/account/files/{col}/{id}/{name}       → one of those files, for the page to put into the file as a picture
 //
 // Only the account's own records; another account's, or none, is the same 404, so the answer doesn't say which exist.
@@ -176,6 +177,19 @@ func accountDmData(e *core.RequestEvent) error {
 			delete(r, "by")
 		}
 		data[c.key] = rows
+	}
+	// treasure chests (#297): every chest of the tables this account is the DM of (tables.dm), contents, picks and what
+	// was left included (character ids, as homebrewGiven's to); without by (the account that made it: a co-DM's)
+	chests := []*core.Record{}
+	err = e.App.RecordQuery("table_chests").
+		InnerJoin("tables", dbx.NewExp("[[tables.id]] = [[table_chests.table]]")).
+		AndWhere(dbx.HashExp{"tables.dm": me}).OrderBy("table_chests.created ASC").Limit(exportRowsMax).All(&chests)
+	if err != nil {
+		return e.InternalServerError("", err)
+	}
+	data["chests"] = rowsOf(chests)
+	for _, r := range data["chests"].([]map[string]any) {
+		delete(r, "by")
 	}
 	e.Response.Header().Set("Cache-Control", "private, no-store")
 	return e.JSON(http.StatusOK, data)

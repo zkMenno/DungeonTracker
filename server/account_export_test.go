@@ -92,6 +92,7 @@ func exportTestApp(t testing.TB) (*tests.TestApp, map[string]*core.Record, strin
 		{"npcs", []core.Field{&core.TextField{Name: "owner"}}, true},
 		{"homebrew_items", []core.Field{&core.TextField{Name: "owner"}, &core.TextField{Name: "by"}, &core.TextField{Name: "name"}}, true},
 		{"dm_gifts", []core.Field{&core.TextField{Name: "to"}, &core.TextField{Name: "by"}, &core.TextField{Name: "hb"}, &core.TextField{Name: "state"}}, true},
+		{"table_chests", []core.Field{&core.TextField{Name: "table"}, &core.TextField{Name: "by"}, &core.TextField{Name: "name"}, &core.JSONField{Name: "items", Hidden: true}}, true},
 	} {
 		c := core.NewBaseCollection(spec.name)
 		c.Fields.Add(spec.fields...)
@@ -316,5 +317,54 @@ func TestAccountExportHomebrew(t *testing.T) {
 	o := callAccountDmData(t, app, who["other"])
 	if got := ids(o, "homebrewReceived"); len(got) != 1 || got[0] != given {
 		t.Fatalf("other's gifts received = %v, want [%s]", got, given)
+	}
+}
+
+// Treasure chests (#297): the chests of the tables the account is the DM of, hidden contents included, without by
+// (the account that made it: a co-DM's); the co-DM and another account get none of them.
+func TestAccountExportChests(t *testing.T) {
+	app, who, tbl, _, _ := exportTestApp(t)
+	defer app.Cleanup()
+	col, err := app.FindCollectionByNameOrId("table_chests")
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(table, by, name string) string {
+		r := core.NewRecord(col)
+		r.Set("table", table)
+		r.Set("by", by)
+		r.Set("name", name)
+		r.Set("items", []map[string]any{{"k": "srd", "item": map[string]any{"name": "Rope"}, "qty": 2}})
+		if err := app.Save(r); err != nil {
+			t.Fatal(err)
+		}
+		return r.Id
+	}
+	byDm, byCodm := add(tbl, who["dm"].Id, "Dragon hoard"), add(tbl, who["codm"].Id, "Codm chest")
+	add("zzzzzzzzzzzzzzz", who["other"].Id, "Not this table")
+	got := func(auth *core.Record) map[string]map[string]any {
+		raw, ok := callAccountDmData(t, app, auth)["chests"].([]any)
+		if !ok {
+			t.Fatal("chests missing or wrong type")
+		}
+		out := map[string]map[string]any{}
+		for _, x := range raw {
+			m := x.(map[string]any)
+			if _, has := m["by"]; has {
+				t.Fatalf("a chest row holds by: %v", m)
+			}
+			out[m["id"].(string)] = m
+		}
+		return out
+	}
+	d := got(who["dm"])
+	if len(d) != 2 || d[byDm] == nil || d[byCodm] == nil {
+		t.Fatalf("DM's chests = %v, want %s and %s", d, byDm, byCodm)
+	}
+	if b, _ := json.Marshal(d[byDm]["items"]); string(b) == "null" || !json.Valid(b) || len(b) < 10 {
+		t.Fatalf("DM's chest without its items: %s", b)
+	}
+	if c, o := got(who["codm"]), got(who["other"]); len(c) != 0 || len(o) != 0 {
+		t.Fatalf("co-DM's chests = %v, other's = %v, want none", c, o)
 	}
 }

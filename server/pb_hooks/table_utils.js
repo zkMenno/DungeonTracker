@@ -629,6 +629,9 @@ module.exports.forgetDm = function forgetDm(userId, app) {
     for (const p of app.findRecordsByFilter("table_pics", "table = {:t}", "", 0, 0, { t: T.id })) app.delete(p);
     // and its homebrew items' pictures (#637), for the same reason
     for (const p of app.findRecordsByFilter("item_pics", "table = {:t}", "", 0, 0, { t: T.id })) app.delete(p);
+    // and its chests' drafts (#297): with no DM nobody can reach them (a co-DM isn't dmLike without one); placed, open
+    // and done chests stay for the players until a new DM claims the table
+    for (const c of app.findRecordsByFilter("table_chests", "table = {:t} && state = 'draft'", "", 0, 0, { t: T.id })) app.delete(c);
     module.exports.dropIfEmpty(T, app);
   }
   // and the campaign and item pictures they uploaded on any other table (one they stepped down from, or co-DM'd): a

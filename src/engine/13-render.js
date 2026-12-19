@@ -104,7 +104,7 @@ function renderPage(msg){
     + '<nav class="tabs" id="tabs" role="tablist" aria-label="{{attr:sheet.page.sheetSections}}">'+TABS.map(([k,l])=>'<button class="tab" role="tab" data-tab="'+k+'" aria-selected="'+(ui.tab===k)+'"><span class="emo" aria-hidden="true">'+TAB_EMO[k]+'</span>'+l+'</button>').join('')+'</nav>'
     + '<button class="tabarrow r" data-act="tabr" aria-label="{{attr:sheet.page.showMoreTabs}}" tabindex="-1">›</button>'
     + '<button class="iconbtn tabstep tsr" data-act="tabnext" aria-label="{{attr:sheet.page.nextSectionRightArrow}}" title="{{attr:sheet.page.nextSection}}">›</button></div></div></div></header>'
-    + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div class="grid">'
+    + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div id="chestbox" class="chestwrap">'+chCard()+'</div><div class="grid">'
     + '<aside class="col-stats" aria-label="{{attr:sheet.page.statsAside}}">'+statsCards()+'</aside><aside class="col-skills" aria-label="{{attr:sheet.page.skillsAside}}">'+skillsCard()+'</aside>'
     + '<div id="panes" class="panes">'
     + PANEL_ORDER.map(k => '<div class="panel" data-panel="'+k+'">'+(panelFn(k) ? panelSafe(k) : '')+'</div>').join('')
