@@ -101,7 +101,7 @@ What it does: a reader who didn't build it tries to break it, once per piece of 
   (from verify's run, plus any state it doesn't cover), the rubric line IDs, the reference and the anti-reference. Never
   the code, the diff, the spec's reasoning or the builder's notes. Copy-only jobs: the R8 line only, with the changed
   texts and no screenshots. **Gate:** every named line scores 4 or more. A line under 4 gets fixed and a fresh judge
-  round; two failed judge rounds: a fresh branch from the latest staging (CLAUDE.md "Two failures, then restart"). The
+  round; two failed judge rounds: a fresh branch from the latest staging (CLAUDE.md "Verification"). The
   result goes beside the review line: `Judge: <line scores>; PASS`. An Eval with "Approval: Menno's contact sheet" (new
   screens or flows) also waits for Menno's yes on that sheet; polish and fixes land on the judge's pass.
 - The merge chat doesn't review again. Only if resolving a conflict changed code lines (not just merging staging in)
