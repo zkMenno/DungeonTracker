@@ -28,6 +28,8 @@
     "saved": "After a change is saved",
     "goesOn": "Under a closed note: when it goes",
     "more": "Button: the next 30 notes",
+    "showAll": "Button: open the rest of a long feedback note",
+    "showLess": "Button: fold a long feedback note back to its first lines",
     "nothingHere": "Empty list with filters on"
   },
   "panel": {
