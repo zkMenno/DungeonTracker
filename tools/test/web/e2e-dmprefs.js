@@ -6,7 +6,7 @@
 //   • B's storage cleared: the switches come back from the account (failed before #699: B fell back to the defaults)
 //   • A offline, a switch flipped, back online: B gets it
 //   • a key the account refuses leaves dt-prefs' pend (never sent again), and a 429 backs off as long as Retry-After says
-//   • two tabs on one device each flip a switch while offline: both reach the account
+//   • two tabs on one device (on two tables: one tab per table, #504) each flip a switch while offline: both reach the account
 //   • a shared laptop: account X flips a switch and signs out, account Y signs in THROUGH THE HOME PAGE and opens the DM
 //     screen: Y's record isn't seeded with X's switches, even with X's cache left behind (claimLocal's "no cache seed")
 //   • a forced sign-out of the same account keeps the waiting settings (counted by Sign out); another account drops them (D6)
@@ -41,7 +41,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
       await p.goto(B + '/#front'); await p.evaluate(([a, pre]) => { localStorage.setItem('pocketbase_auth', JSON.stringify({ token: a.token, record: a.record }));
         for (const [k, v] of Object.entries(pre || {})) localStorage.setItem(k, v); }, [who, pre]); return p; };
     const tab = async ctx => { const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs); return p; };
-    const dm = async p => { await p.goto(B + '/dm.html?table=' + tid); await p.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(p, 'combat'); await p.waitForSelector('#foehid'); };
+    const dm = async (p, at = tid) => { await p.goto(B + '/dm.html?table=' + at); await p.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(p, 'combat'); await p.waitForSelector('#foehid'); };
     const sw = (p, id) => p.evaluate(id => { const e = document.querySelector('#' + id); return e ? e.getAttribute('aria-checked') : null; }, id);
     const shows = (p, id, v) => watch.until(p, ([id, v]) => { const e = document.querySelector('#' + id); return !!e && e.getAttribute('aria-checked') === v; }, [id, v], 10000);
     const copy = p => p.evaluate(() => JSON.parse(localStorage.getItem('dt-prefs') || 'null'));
@@ -92,7 +92,11 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     ok('…and the account has it', await settled(A) && (await prefs(D)).p.foeHid === true, await prefs(D));
 
     // ── 5. Two tabs on one device, each flips a switch offline: both arrive ─────────────────────────────────────────
-    const A2 = await tab(A.context()); await dm(A2);
+    // A2 on the DM's second table: one tab runs a table's fight at a time (#504), a second tab on the same table waits
+    // without the switches
+    const [, T2] = await api('POST', '/api/tables', { name: 'Prefs night 2 ' + t, dm: true }, D.token), tid2 = T2 && T2.table && T2.table.id;
+    await api('POST', '/api/foes/fight', { table: tid2, fight: { types: { gob1: ty }, copies: [{ id: 'gobc2', t: 'gob1', name: 'Goblin', max: 7, hp: 7, cond: [] }], num: { gob1: 1 } } }, D.token);
+    const A2 = await tab(A.context()); await dm(A2, tid2);
     await A.context().setOffline(true);
     await A.click('#foehid'); await A2.click('#foeeach');
     ok('each tab shows the other\'s flip at once', await shows(A, 'foeeach', 'true') && await shows(A2, 'foehid', 'false'), [await sw(A, 'foeeach'), await sw(A2, 'foehid')]);
