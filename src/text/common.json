@@ -2,7 +2,7 @@
   "_about": "Bits several pages share: page titles, the test-site banner, the try-out sheets, the feedback box, opening a sheet, the footer, and the app’s name on a home screen. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "titles": {
     "page": "{what} - Dungeon Tracker",
-    "home": "Dungeon Tracker: your D&D Beyond character, on a mobile-first sheet"
+    "home": "Dungeon Tracker: your D&D Beyond character, now with advantage"
   },
   "staging": {
     "staging": "🧪 Staging",
@@ -103,7 +103,7 @@
   },
   "pages": {
     "brand": "Dungeon Tracker",
-    "description": "Stop digging through menus. A mobile-first, intuitive play sheet for your D&D Beyond character: rules, combos, 3D dice, and a table map. Free and open source.",
+    "description": "Play your D&D Beyond character with advantage, at the table or online: bonuses added up, any rule in a tap, 3D dice and a map. Free and open source.",
     "helpDescription": "How Dungeon Tracker works, from linking your D&D Beyond character and rolling 3D dice to tracking HP, spell slots, and running a table.",
     "legalDescription": "How Dungeon Tracker handles your data: free, open source, no ads or tracking cookies, hosted in the EU under GDPR.",
     "supportDescription": "Dungeon Tracker is free, open source, and ad-free, with every feature open to everyone. Support the project to help keep the servers running.",
@@ -113,8 +113,8 @@
     "help": "Help",
     "opening": "Unfolding your character scroll…",
     "back": "‹ Back",
-    "shareTitle": "Dungeon Tracker: your D&D Beyond character, on a mobile-first sheet",
-    "shareImageAlt": "Dungeon Tracker: two fantasy adventurers beside a mobile character sheet with a 3D d20 and the words “Your D&D Beyond character, on a mobile-first sheet.”",
+    "shareTitle": "Dungeon Tracker: your D&D Beyond character, now with advantage",
+    "shareImageAlt": "Dungeon Tracker: two fantasy adventurers beside a mobile character sheet with a 3D d20 and the words “Your D&D Beyond character, now with advantage.”",
     "skip": "Skip to content",
     "navLabel": "Site",
     "notFound": "Page not found",
