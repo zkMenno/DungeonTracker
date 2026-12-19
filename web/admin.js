@@ -184,12 +184,16 @@
     function bindTabs(){
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
         el.querySelectorAll('[data-admtab]').forEach(b => { const on = b.dataset.admtab === k; b.id = 'abtn-' + b.dataset.admtab; b.setAttribute('aria-controls', 'atab-' + b.dataset.admtab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+        // on phones the tabs are one row that scrolls sideways (web/admin.css, #991): the open tab slides fully into
+        // view, after a tap and when a reload reopens the last tab; only the row scrolls, never the page
+        const row = el.querySelector('.admtabs'), sel = row && row.querySelector('[data-admtab="' + k + '"]');
+        if (sel && row.scrollWidth > row.clientWidth) { const n = row.getBoundingClientRect(), r = sel.getBoundingClientRect();
+          if (r.left < n.left) row.scrollLeft -= n.left - r.left + 8; else if (r.right > n.right) row.scrollLeft += r.right - n.right + 8; }
         try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {}
         if (k === 'art' && ADMIN && !ART.mons) loadArt();   // the art library loads when its tab is first opened (210 KB of prompts)
         if (k === 'emails' && !el.querySelector('#admnotify .admnr')) loadNotify();   // ✉️ Emails: loaded when first opened
         if (k === 'previews' && window.DTPreviews && !el.querySelector('.admprevgrid')) window.DTPreviews.load({ api, token: () => (saved() || {}).token, esc, root: el }); };   // 🔗 Link previews (web/admin-previews.js, #546)
-      // on phones the tabs are one row that scrolls sideways (web/admin.css, #991): a half-shown tab slides fully in
-      el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => { show(b.dataset.admtab); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+      el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
       el.querySelector('.admtabs').addEventListener('keydown', e => {
         const l = [...el.querySelectorAll('[data-admtab]')], i = l.indexOf(document.activeElement); if (i < 0) return;
         const j = e.key === 'ArrowRight' ? (i + 1) % l.length : e.key === 'ArrowLeft' ? (i - 1 + l.length) % l.length : e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : -1;

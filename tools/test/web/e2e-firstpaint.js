@@ -34,7 +34,10 @@ const ok = (name, pass, info) => { console.log((pass ? 'PASS ' : 'FAIL ') + name
   // /#signin
   let p = await page();
   await p.goto(B + '/#signin', { waitUntil: 'load' });
-  await p.waitForSelector('#main input[type=email]', { timeout: 30000 }); await p.waitForTimeout(1500);
+  await p.waitForSelector('#main input[type=email]', { timeout: 30000 });
+  // a fixed pause on purpose (REVIEW.md R13 asks why): a jump has no event to wait for, so the observer gets 1.5 s to
+  // record any late one after the card is in
+  await p.waitForTimeout(1500);
   let m = await p.evaluate(() => ({ cls: window.__cls, src: window.__src, early: window.__footSeen.filter(Boolean).length, frames: window.__footSeen.length,
     footNow: getComputedStyle(document.querySelector('.foot')).visibility, diceNow: getComputedStyle(document.querySelector('.bgdice')).visibility }));
   ok('/#signin: layout shift under 0.1 on a slow phone (#990)', m.cls < 0.1, m);
@@ -46,7 +49,8 @@ const ok = (name, pass, info) => { console.log((pass ? 'PASS ' : 'FAIL ') + name
 
   // the front page
   p = await page();
-  await p.goto(B + '/', { waitUntil: 'load' }); await p.waitForTimeout(2500);
+  await p.goto(B + '/', { waitUntil: 'load' });
+  await p.waitForTimeout(2500);   // fixed on purpose, as above: time for late jumps (fonts, pictures) to be recorded
   m = await p.evaluate(() => ({ cls: window.__cls, src: window.__src, foot: getComputedStyle(document.querySelector('.foot')).visibility }));
   ok('/: the front page keeps its footer and shifts less than 0.1', m.foot === 'visible' && m.cls < 0.1, m);
   ok('no page errors (/)', !p.errs.length, p.errs);
