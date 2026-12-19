@@ -56,7 +56,7 @@
     "dmWhatParty": "Also your campaign’s party log, whatever your sheets are set to.",
     "dmWhy": "Also readable, read-only, by the DM of that D&D Beyond campaign’s table, once D&D Beyond shows they are the campaign’s DM.",
     "dmWhyPrivate": "Private sheets stay private. You, the campaign’s DM or a co-DM can make a shared sheet <i>Hidden</i>. If the DM or a co-DM hid it, you can’t share it again yourself, but you can always make it <i>Private</i>; their hide ends if the character leaves the campaign on D&D Beyond.",
-    "dmWhyMap": "The DM can’t change the sheet itself; on a table’s map the DM, and a co-DM they name, can change a shared character’s HP and conditions, as at a real table.",
+    "dmWhyMap": "The DM can’t change the sheet itself; on a table’s map the DM, and a co-DM they name, can change a shared character’s HP and conditions, as at a real table. When the DM hands out a chest, the items a player took and their share of its coins are added to their sheet; a private sheet gets the items only.",
     "dmWhyVerify": "A verified character in a D&D Beyond campaign joins that campaign’s table here and is shared this way (“Campaign only”) when you verify it, and when it later joins or changes campaign on D&D Beyond, unless you chose <i>Private</i> for it yourself. Undo, or its row on your home page, switches it back. Characters that aren’t verified never join a campaign by themselves.",
     "dmHowLong": "Only while they hold the campaign’s DM seat here: it ends as soon as the seat moves.",
     "previewTitle": "Link previews of Public sheets",

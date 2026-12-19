@@ -12,6 +12,7 @@
 //	dt/handouts/<table id>    a table's handouts (board_handouts, #339): the boards, the tablet and the seated sheets
 //	dt/cards/<board id>       a board's cards (board_cards, #697): the board pages
 //	dt/prefs/<account id>     a player's settings on the account (user_prefs, #699): only that account's own pages
+//	dt/chests/<table id>      a table's treasure chests (table_chests, #297): the DM screen and the seated sheets
 //
 // The ping carries no content: {"ping":"<topic>"}. The page then reloads its list through the normal list rule
 // (web/sheet-boot.js liveNotes, web/dm-foes.js), so who can read which note is decided exactly where it was. A client
@@ -61,7 +62,7 @@ func subscribedAs(c subscriptions.Client, topic string) []string {
 var pendingDeletes sync.Map
 
 func registerLivePings(app core.App) {
-	cols := []string{"notes", "foe_types", "board_handouts", "board_cards", "user_prefs"}
+	cols := []string{"notes", "foe_types", "board_handouts", "board_cards", "user_prefs", "table_chests"}
 	send := func(e *core.RecordEvent) error {
 		sendPings(pingTargets(e.App, e.Record))
 		return e.Next()
@@ -133,6 +134,10 @@ func pingTopic(r *core.Record) string {
 	case "board_cards":
 		if b := r.GetString("board"); b != "" {
 			return "dt/cards/" + b
+		}
+	case "table_chests":
+		if t := r.GetString("table"); t != "" {
+			return "dt/chests/" + t
 		}
 	}
 	return ""

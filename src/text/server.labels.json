@@ -387,5 +387,23 @@
     "removed": "Answer after a removal, email sent",
     "removedNoMail": "Answer after a removal, email not sent",
     "noMail": "Admin log: the email didn’t go"
+  },
+  "chest": {
+    "_": [
+      "Treasure chest messages",
+      "Answers the server gives about treasure chests (#297)."
+    ],
+    "gone": "Text: a chest that isn’t there, isn’t yours to see, or a table you aren’t at (404)",
+    "slowDown": "Text: more than 120 chest changes in a minute from one account",
+    "notDraft": "Text: changing or placing a chest that is already placed",
+    "full": "Text: a 21st chest at one table",
+    "isOpen": "Text: removing a chest that is open",
+    "notOpen": "Text: picking from, or handing out, a chest nobody has opened yet",
+    "handedOut": "Text: picking from, or handing out again, a chest whose loot was handed out (409)",
+    "took": "Text: picking the last one of an item that someone else just took (409)",
+    "noPicks": "Text: a pick past the party’s N picks (Choose N)",
+    "oneEach": "Text: a second pick by one character from a One each chest",
+    "itemGone": "Text: picking a homebrew item that is no longer there",
+    "coinLog": "Coin log line on a sheet when a chest’s coins are handed out; {coins} is like “+5 gp, +3 sp”, {chest} the chest’s name"
   }
 }

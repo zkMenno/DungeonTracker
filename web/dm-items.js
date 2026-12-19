@@ -17,7 +17,7 @@
 // What was typed stays in S.F (readForm takes it from the page before every redraw), so a failed save keeps it.
 // Loaded by dm.js at the Items tab's first open (lazy(), #787): window.DMItems.init(o) → {card(), load()}, o: {pb, esc,
 // secH, root, table() (the table showing), repaint()}. Every value from the server or the DM goes through esc().
-// Texts: src/text/home.json "dm.items".
+// Texts: src/text/home.json "dm.items". The Chests card (#297) is web/dm-chests.js's, drawn under the library.
 (() => {
   window.DMItems = { init(o) {
     const E = o.esc;
@@ -37,13 +37,15 @@
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
     const fail = (e, off) => e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.items.failed}}') : off || '{{plain:home.dm.items.offline}}';
     const paint = () => { readForm(); o.repaint(); };
+    // 🧰 Chests under the library (#297, web/dm-chests.js): it shares this tab's hooks and the library loaded here
+    const chests = window.DMChests ? window.DMChests.init(Object.assign({}, o, { lib: () => S.list, repaint: () => paint() })) : null;
 
     async function load(){
       const t = o.table(); if (!t) return;
       if (S.tid !== t.id) { S.tid = t.id; S.F = null; S.list = null; S.err = false; }   // another table: its own library and seats
       try { const j = await api('/api/homebrew?table=' + encodeURIComponent(t.id), 'GET'); S.list = j.items || []; S.waiting = j.waiting || []; S.seats = j.seats || []; S.err = false; }
       catch (_) { if (S.list === null) S.err = true; }
-      paint();
+      paint(); if (chests) chests.load();
     }
     // the book's weapons and armour, for "Based on" (the ➕ Add item list, /items.json)
     function book(){
@@ -198,7 +200,7 @@
             + '<div class="row saverow"><button type="button" class="btn primary" id="hbgive"' + b + '><span aria-hidden="true">🎁</span> {{home.dm.items.give}}</button></div>')
         + '</section>';
     }
-    const card = () => '<div class="dmcols dmcols-npcs dmcols-items' + (S.F ? ' open' : '') + '" id="dmitems"><div class="dmcol">' + listCard() + waitCard() + '</div><div class="dmcol">' + (S.F ? form() : '') + '</div></div>';
+    const card = () => '<div class="dmcols dmcols-npcs dmcols-items' + (S.F ? ' open' : '') + '" id="dmitems"><div class="dmcol">' + listCard() + (chests ? chests.card() : '') + waitCard() + '</div><div class="dmcol">' + (S.F ? form() : '') + '</div></div>';
 
     // ── Taps and typing inside the tab (dm.js's own listener knows none of these ids) ──
     o.root.addEventListener('click', e => {

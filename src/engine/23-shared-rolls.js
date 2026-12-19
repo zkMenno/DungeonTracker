@@ -23,7 +23,7 @@
    Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownUndo, ownDone, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
    esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table), hoListen and hoMenuRow
-   (§23c: its handouts, #339).
+   (§23c: its handouts, #339), chListen (§23d: its chests, #297).
    ============================================================================ */
 // var, not const: the notes panel (§17) and the menu (§18) can be drawn before this section has run, and they look at SR
 var SR = { tables: [], table: null, pic: '', feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false, flying: 0 };
@@ -257,6 +257,7 @@ function srListen(){
   if (SR.unsub) { try { SR.unsub(); } catch (_) {} SR.unsub = null; }
   trWatch();   // the table's turn order (§23b) follows the table too
   hoListen();  // and its handouts (§23c, #339)
+  chListen();  // and its treasure chests (§23d, #297)
   srPic();     // and its campaign picture (#554)
   if (!SR.table || !SR.table.feed) return;
   let first = true;

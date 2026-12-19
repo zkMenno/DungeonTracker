@@ -528,5 +528,38 @@
     "loading": "Party view: while the party's gear loads",
     "offline": "Party view: the party's gear could not be loaded (offline or refused)",
     "nothing": "Party view: a party member's card with no items"
+  },
+  "chest": {
+    "_": [
+      "Treasure chests",
+      "The DM's chest on a seated player's sheet (#297): closed, open with its items, handed out."
+    ],
+    "open": "Chest card: the button that opens a placed chest for the whole table",
+    "closed": "Chest card: the line under a closed chest's name",
+    "modeEach": "Chest card: the share mode One each",
+    "modeParty": "Chest card: the share mode Party loot",
+    "modeChoose": [
+      "Chest card: the share mode Choose N",
+      "{n}: picks the party shares; {left}: picks not used yet"
+    ],
+    "take": [
+      "Chest card: an item's name for screen readers when you haven't taken it",
+      "{item}: the item's name"
+    ],
+    "putBack": [
+      "Chest card: an item's name for screen readers when you took it",
+      "{item}: the item's name"
+    ],
+    "taken": "Chest card: who took an item when their character is hidden",
+    "gone": "Chest card: a DM library item that isn't there any more",
+    "coins": [
+      "Chest card: the coins in the chest",
+      "{coins}: e.g. 50 gp, 10 sp"
+    ],
+    "offline": "Chest card and toast: opening and picking need a connection",
+    "handedOut": [
+      "Chest card: the one line after the DM's Hand out",
+      "{name}: the chest's name"
+    ]
   }
 }
