@@ -9,6 +9,8 @@ pb_data/
 
 # Secrets never go in git (the server's settings live in AppInfra's /srv/infra/.env)
 .env
+# Real players' names and ids that must never be pushed (.githooks/secret-scan.sh reads it; #984)
+.private-terms
 
 # Editors and OS
 .DS_Store

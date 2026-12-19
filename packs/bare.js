@@ -1,6 +1,6 @@
 /* ============================================================================
    CHARACTER PACK — the plain pack every web-app character gets unless the server picks another one
-   (PACKS in server/pb_hooks/ddb_utils.js). Pirate look, the six core tabs, no character-specific hooks.
+   (packFor in server/pb_hooks/ddb_utils.js, from a private module's packs/ids.json). Pirate look, the six core tabs, no character-specific hooks.
    Storage prefix "sheet".
    A pack holds everything that is about one character or campaign; #main is the generic engine. The engine reads
    PACK.* and degrades gracefully when an optional hook is missing.
@@ -33,6 +33,7 @@
    NEW CHARACTER: copy this script, change the id/theme/tabs, add the hooks you want (PACK may also be built by a
    function, const PACK = (() => { … return { id, theme, tabs, combos, … }; })(), so hooks can share helpers),
    and put that character's compact D&D Beyond JSON in #<id>-data (Sync fills it in after the first load).
-   Then add it to SHEETS in tools/build.js (claude.ai sheet) and/or PACKS in server/pb_hooks/ddb_utils.js (web app).
+   A real character's pack goes in a private module (packs/<name>.js and packs/ids.json; tools/modules.js), never in
+   this public repo (#984).
    ============================================================================ */
 const PACK = { id:"sheet", theme:"pirate", tabs:[["combat","Combat","⚔️"],["spells","Spells","🪄"],["stats","Stats","📊"],["gear","Gear","🎒"],["traits","Traits","✨"],["notes","Notes","📜"]] };

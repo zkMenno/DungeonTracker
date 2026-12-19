@@ -23,7 +23,7 @@ async function owner(browser, sent, block) {
   });
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
   await covPage(p);
-  await p.goto(url(path.join(DIST, 'apptester2.html')));
+  await p.goto(url(path.join(DIST, 'stoutreed.html')));
   await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn'));
   p.done = async () => { if (p.covDone) await p.covDone(); await ctx.close(); };
   return p;

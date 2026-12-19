@@ -10,7 +10,7 @@
 //     ability + level formula; the dip card's note; the dips' 2014 level 1, without Weapon Mastery), no subclass yet (the choice level), level
 //     18 (capped at 20) and 20 (the top), multiclass prerequisites met / not met (and the current classes' own), an
 //     older saved sheet without the next levels (says ☰ → Sync, still counts HP and ASI levels);
-//   • Henry's pack: no Brew or Grow of its own, the universal Grow tab once, after Traits (on invented data);
+//   • a character's own pack (the test-only packs/quillfeather.js): the universal Grow tab once, after Traits (invented data);
 //   • the plan: ★ / un-★ a pathway, marks per level (ASI or feat, the ASI's abilities (#22), feat, subclass, aims), kept over a reload and over a
 //     D&D Beyond sync (a new syncedAt resets the tracker but not the plan), two devices' plans merged entry by entry,
 //     junk and oversized input cleaned, escaping, a shared sheet (VIEW) shows the plan but can't change it
@@ -263,19 +263,19 @@ withBrowser(async browser => {
     check('old sheet: no page errors', !p.errs.length, p.errs); await p.close2();
   }
 
-  // ── Henry's pack, on invented data ───────────────────────────────────────────────────────────────────────
+  // ── a character's own pack (test-only quillfeather), on invented data ───────────────────────────────────────────────────────────────────────
   {
     const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), data = fs.readFileSync(path.join(__dirname, 'fixtures', 'sheets', 'rogue-fighter.json'), 'utf8').trim();
-    const pack = fs.readFileSync(path.join(__dirname, '..', '..', 'packs', 'henry.js'), 'utf8'), f = path.join(OUT, 'fixture-grow-henry-pack.html');
-    fs.writeFileSync(f, src.replace(/<script id="trial-brute-data" type="application\/json">[\s\S]*?<\/script>/, () => '<script id="henry-data" type="application/json">' + data + '</script>')
+    const pack = fs.readFileSync(path.join(__dirname, '..', '..', 'packs', 'quillfeather.js'), 'utf8'), f = path.join(OUT, 'fixture-grow-own-pack.html');
+    fs.writeFileSync(f, src.replace(/<script id="trial-brute-data" type="application\/json">[\s\S]*?<\/script>/, () => '<script id="quillfeather-data" type="application/json">' + data + '</script>')
       .replace(/<script id="pack">[\s\S]*?<\/script>/, () => '<script id="pack">' + pack + '</script>'));
     const p = await openSheet(browser, f);
     const r = await p.evaluate(() => ({ id: PACK.id, tabs: [...document.querySelectorAll('[data-tab]')].map(t => t.dataset.tab), panels: Object.keys(PACK.panels || {}) }));
-    check('Henry’s pack: no Brew tab, one Grow tab after Traits, no Grow or Brew panel of its own', r.id === 'henry' && !r.tabs.includes('brew') && r.tabs.filter(t => t === 'grow').length === 1
+    check('own pack: no Brew tab, one Grow tab after Traits, no Grow or Brew panel of its own', r.id === 'quillfeather' && !r.tabs.includes('brew') && r.tabs.filter(t => t === 'grow').length === 1
       && r.tabs.indexOf('grow') === r.tabs.indexOf('traits') + 1 && !r.panels.includes('grow') && !r.panels.includes('brew'), r);
     await openGrow(p);
-    check('Henry’s pack: the universal Grow tab (The road ahead, Pathways)', /The road ahead/.test(await growText(p)) && /Pathways/.test(await growText(p)));
-    check('Henry’s pack: no page errors', !p.errs.length, p.errs); await p.close2();
+    check('own pack: the universal Grow tab (The road ahead, Pathways)', /The road ahead/.test(await growText(p)) && /Pathways/.test(await growText(p)));
+    check('own pack: no page errors', !p.errs.length, p.errs); await p.close2();
   }
 
   // ── the plan ─────────────────────────────────────────────────────────────────────────────────────────────

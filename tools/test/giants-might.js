@@ -1,6 +1,6 @@
 // Giant's Might (Rune Knight) on the damage step (Menno, 25 Nov: "My Giant's Might doesn't translate into dmg rolls.
 // No option to add a d6"). On the invented rogue-fighter fixture synced to Rune Knight, with D&D Beyond's Giant's Might
-// action (3 uses):
+// action (3 uses), on the public try-out pack (the engine's class module, src/classes.js; #984):
 //   • its tracker has a 🗿 Grow button; off, a weapon's damage step offers no Giant's Might;
 //   • Grow spends one use and switches it on; a weapon attack's damage step then offers "+1d6 Giant's Might" (once per
 //     turn, not automatic), a crit doubles it, a spell attack gets none, and the Giant's Might combo's own 1d6 isn't
@@ -12,7 +12,6 @@ const fs = require('fs'), path = require('path');
 const { check, withBrowser, openSheet, OUT, DIST } = require('./lib');
 
 const BASE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sheets', 'rogue-fighter.json'), 'utf8'));
-const PACK_SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'packs', 'henry.js'), 'utf8');
 const SRC = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8');
 const action = (name, extra) => Object.assign({ src:'class', name, max:null, used:0, reset:null, act:1, statUses:null, pbUses:false, pbOp:null, text:'' }, extra);
 function sheet(){
@@ -21,8 +20,7 @@ function sheet(){
   d.actions = d.actions.filter(a => !/^Superiority Dice|^Maneuver:/.test(a.name)).concat([action('Giant’s Might', { max:3, reset:2, act:3 })]);
   d.maneuvers = [];
   const f = path.join(OUT, 'fixture-giants-might.html');
-  fs.writeFileSync(f, SRC.replace(/<script id="trial-brute-data" type="application\/json">[\s\S]*?<\/script>/, () => '<script id="henry-data" type="application/json">' + JSON.stringify(d) + '</script>')
-    .replace(/<script id="pack">[\s\S]*?<\/script>/, () => '<script id="pack">' + PACK_SRC + '</script>'));
+  fs.writeFileSync(f, SRC.replace(/(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/, (m, a, b) => a + JSON.stringify(d) + b));
   return f;
 }
 

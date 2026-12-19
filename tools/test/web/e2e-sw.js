@@ -123,7 +123,7 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
     const c3 = (await cached(q))['sheets-' + swB.version] || [], shellS = group(swB, 2).filter(f => swB.files.find(x => x[0] === f)[2] === 3 || usedS.has(f));
     ok('sheet visit: the sheet\'s app shell is saved (' + shellS.length + ' files, the engine among them)', shellS.includes('/engine/main.js') && shellS.every(f => c3.includes(f)), shellS.filter(f => !c3.includes(f)));
     { const home = ['/home-dice.js', '/index.js', '/home.css'].filter(f => c3.includes(f)); ok('…and not the front page\'s dice tray, script or styles', !home.length, home); }
-    ok('…nor packs other than bare (henry, the try-outs\' own are saved on use)', !c3.some(f => /^\/packs\/(?!bare\.js|trial-brute\.js)/.test(f)), c3.filter(f => /^\/packs\//.test(f)));
+    ok('…nor packs other than bare (a module\'s own, the try-outs\' own are saved on use)', !c3.some(f => /^\/packs\/(?!bare\.js|trial-brute\.js)/.test(f)), c3.filter(f => /^\/packs\//.test(f)));
     // Opened once, then aeroplane mode: the same sheet opens again from the saved copies and still plays (#24).
     q.errs = []; watch(q, q.errs);
     await ctx2.setOffline(true);

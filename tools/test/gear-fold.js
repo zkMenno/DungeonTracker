@@ -1,4 +1,4 @@
-// Folded "what it does" lines on the Gear tab (#276, feedback H4-8). On Henry's Gear tab, at phone (390 px) and computer
+// Folded "what it does" lines on the Gear tab (#276, feedback H4-8). On Jory's Gear tab, at phone (390 px) and computer
 // (1280 px) width, light and dark: every item's "what it does" text (USES, src/engine/11-gear-and-traits.js useFold)
 // starts folded to one line with a chevron, in a <details> whose whole line is a 44 px tap target; a tap opens it and
 // shows the whole text; a reload keeps it open (ui.tipOpen "g:<item>", this device) and a second tap folds it again,
@@ -21,11 +21,11 @@ const center = p => p.evaluate(s => { const d = document.querySelector(s); if (d
 withBrowser(async browser => {
   for (const width of [390, 1280]) for (const scheme of ['light', 'dark']) {
     const at = '@' + width + ' ' + scheme + ': ';
-    const p = await openSheet(browser, 'henry.html', width, scheme);
+    const p = await openSheet(browser, 'quillfeather.html', width, scheme);
     await gear(p);
     let v = await look(p);
     const rope = () => v.find(t => t.k === 'g:Rope');
-    check(at + 'Henry\'s Gear tab has "what it does" lines (Rope among them)', v.length >= 5 && !!rope(), v.map(t => t.k));
+    check(at + 'Jory\'s Gear tab has "what it does" lines (Rope among them)', v.length >= 5 && !!rope(), v.map(t => t.k));
     check(at + 'every one starts folded to one line with a chevron', v.every(t => t.details && !t.open && t.chev && t.lines === 1), v.filter(t => !(t.details && !t.open && t.chev && t.lines === 1)));
     check(at + 'each folded line is one tap target at least 44 px high', v.every(t => t.tapH >= 44), v.map(t => t.tapH));
     check(at + 'short names keep their buttons beside them (Rope, Backpack; and Rations, two buttons, from 1280 px: at 390 px the item picture leaves them no room)', (width < 1000 ? ['Rope', 'Backpack'] : ['Rope', 'Rations', 'Backpack']).every(n => (v.find(t => t.name === n) || {}).beside), v.map(t => [t.name, t.beside]));

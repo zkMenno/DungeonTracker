@@ -1,6 +1,6 @@
 // Advantage and disadvantage from passive features (#189, Menno 17 Nov: "auto advantage / disadvantage from passive
 // features"), on an invented character: tools/test/fixtures/raw/thistledown.json (a Halfling with Brave and Danger
-// Sense) with the Rune Knight modifiers Henry's real sheet has (Cloud Rune: advantage on Sleight of Hand and
+// Sense) with the Rune Knight modifiers a real Rune Knight sheet has (Cloud Rune: advantage on Sleight of Hand and
 // Deception; Stone Rune: Insight; D&D Beyond's restriction "" on all three) added here. Never the real player's sheet.
 // What it pins:
 //   compact keeps each advantage / disadvantage modifier's restriction (rs) and who gives it (the option's name);
@@ -29,7 +29,7 @@ function rawSheet(name, edit){
   fs.writeFileSync(f, src.replace(re, (m, a, b) => a + JSON.stringify(raw).replace(/<\//g, '<\\/') + b));
   return f;
 }
-// Henry's three rune modifiers (shape and restriction as D&D Beyond sends them, 17 Nov), on invented option ids
+// three rune modifiers (shape and restriction as D&D Beyond sends them, 17 Nov), on invented option ids
 const runes = d => {
   const mod = (sub, comp, name) => ({ type: 'advantage', subType: sub, restriction: '', componentId: comp, friendlySubtypeName: name, availableToMulticlass: true, isGranted: true });
   d.modifiers.class.push(mod('sleight-of-hand', 990001, 'Sleight of Hand'), mod('deception', 990001, 'Deception'), mod('insight', 990002, 'Insight'));

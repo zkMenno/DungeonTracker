@@ -6,7 +6,7 @@ const { check, withBrowser, openSheet } = require('./lib');
 
 withBrowser(async browser => {
   for (const [w, scheme] of [[390, 'dark'], [390, 'light'], [1400, 'dark']]) {
-    const p = await openSheet(browser, 'henry.html', w, scheme), tag = w + ' px ' + scheme + ': ';
+    const p = await openSheet(browser, 'quillfeather.html', w, scheme), tag = w + ' px ' + scheme + ': ';
     const r = await p.evaluate(async () => { hpRemember(7); openDrawer('hp'); await new Promise(r => setTimeout(r, 600));
       const sec = document.querySelector('#hpedit .hpamtsec'), inp = document.querySelector('#hpamt');
       if (!sec) return { sec: false };

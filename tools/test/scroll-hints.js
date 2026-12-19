@@ -18,7 +18,7 @@ const state = (p, sel) => p.evaluate(async sel => {
 const scrollBox = (p, sel, to) => p.evaluate(([sel, to]) => { const b = document.querySelector(sel); b.scrollTop = to === 'end' ? b.scrollHeight : to; b.dispatchEvent(new Event('scroll')); }, [sel, to]);
 
 withBrowser(async browser => {
-  const p = await openSheet(browser, 'henry.html', 390, 'dark'); await p.setViewportSize({ width: 390, height: 600 });
+  const p = await openSheet(browser, 'quillfeather.html', 390, 'dark'); await p.setViewportSize({ width: 390, height: 600 });
   for (const [name, sel, open] of [['Quick roll', '#rollbox', () => openRollBox()], ['☰ menu', '#menubox', () => toggleMenu()],
       ['Stats drawer', '#hpedit', () => openDrawer('stats')], ['Conditions drawer', '#hpedit', () => openDrawer('cond')]]) {
     await p.evaluate(open);
