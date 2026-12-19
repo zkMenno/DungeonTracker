@@ -18,7 +18,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 
 withBrowser(async browser => {
   // the stored sheet: compact() of the answer, as a sync stores it
-  const p0 = await openSheet(browser, 'tester2');
+  const p0 = await openSheet(browser, 'stoutreed');
   const data = await p0.evaluate(raw => JSON.stringify(Object.assign(compact(raw), { syncedAt: '2026-11-01T09:00:00.000Z' })), RAW);
   await p0.close2();
   const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), F = path.join(OUT, 'fixture-sync-live.html');

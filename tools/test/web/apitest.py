@@ -125,10 +125,10 @@ r = urllib.request.Request(B+'/api/collections/play/records/'+pa['id'], method='
 try: urllib.request.urlopen(r); s=200
 except urllib.error.HTTPError as e: s=e.code
 check('a tag spelled with \\u003c is refused too', s==400)
-s,x = req('PATCH','/api/collections/characters/records/'+wa['id'],{'pack':'henry'},ta); check('the pack is the server\'s choice', s==200 and x['pack']=='bare')
+s,x = req('PATCH','/api/collections/characters/records/'+wa['id'],{'pack':'pirate'},ta); check('the pack is the server\'s choice', s==200 and x['pack']=='bare')
 # The same when a character is added: whatever pack the browser sends, the server stores its own (bare for the
-# invented characters; PACKS in ddb_utils.js).
-s,x = mk(tc,ic,900000001,'private',{'pack':'henry'}); check('a new character gets the server\'s pack, whatever the browser sends', s==200 and x['pack']=='bare')
+# invented characters; packFor in ddb_utils.js, fed only by a private module).
+s,x = mk(tc,ic,900000001,'private',{'pack':'pirate'}); check('a new character gets the server\'s pack, whatever the browser sends', s==200 and x['pack']=='bare')
 s,x = req('PATCH','/api/collections/characters/records/'+wa['id'],{'visibility':'public'},ta); check('a sharing change still works', s==200 and x['visibility']=='public')
 # ── Verify reads only the player's own text ─────────────────────────────────────────────────────────────────
 # Verify reads only the player's own text (Notes, Backstory, traits), never the campaign block, where other

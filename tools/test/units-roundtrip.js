@@ -47,7 +47,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'src', 'text')).filter(f => f.end
   w(JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'text', f), 'utf8')), '');
 }
 
-const SHEETS = ['tester2', 'wick.html', 'henry.html', 'trial-brute', 'trial-mage', 'rogue-fighter', 'sorc-warlock-bard', 'cleric-wizard', 'druid-sorc',
+const SHEETS = ['stoutreed', 'quillfeather.html', 'trial-brute', 'trial-mage', 'rogue-fighter', 'sorc-warlock-bard', 'cleric-wizard', 'druid-sorc',
   'warlock-high', 'legacy-2014', 'wild-sorc', 'soulknife', 'bard-lore', 'paladin-barb', 'wild-barb'];
 const METRIC_LEFT = /\b\d+(?:[.,]\d+)?\s?(?:m|km|kg|metres?|kilometres?|kilograms?)\b(?![²³'’])/;
 const IMPERIAL_LEFT = /\b\d+(?:[.,]\d+)?\s?(?:ft|feet|lb|lbs|miles?)\b|\b\d+-foot\b/;

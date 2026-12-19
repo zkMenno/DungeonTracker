@@ -67,8 +67,8 @@ Start with [`CLAUDE.md`](CLAUDE.md) (or [`AGENTS.md`](AGENTS.md) for non-Claude 
 | `src/` | The sheet engine: `head.html`, `theme.css`, `app.css`, `themes.js`, `classes.js` (class/species modules: numbers, trackers, damage riders), `legal.html` + `site.json` (Privacy & terms page), and `engine/` (main script, one file per section, joined in name order by the build; map in `engine/00-header.js`). |
 | `src/looks/` | Themes players pick in *☰ → Theme* (web app only), one file per look: colours, fonts, textures, words, and dice. |
 | `src/text/` | Every user-facing string, one JSON file per screen, each paired with a `.labels.json` for the text editor. |
-| `packs/` | Per-character packs (`henry.js` is the full pirate pack; `bare.js` for everyone else, with the list of pack fields in its header). |
-| `data/` | Synced D&D Beyond data for test sheets (Henry, Wick, AppTester-02) and try-out characters; `items.json` (SRD 5.2 items for *➕ Add item*, built by `tools/items.py`); `monsters-2024.json` and `monsters-2014.json` (DM monster book: SRD 5.2 and 5.1, built by `tools/monsters.py` from the 5e-bits database, checked by `tools/test/monsters-check.js`). |
+| `packs/` | Character packs: `bare.js` for everyone (the list of pack fields is in its header), the try-out characters' packs, and the test-only `quillfeather.js` and `stoutreed.js`. A character's own pack (theme, wording) comes from a private module ("Open core"). |
+| `data/` | Data for the invented test sheets (Jory Quillfeather, Dagny Stoutreed) and the try-out characters, never a real player's; `items.json` (SRD 5.2 items for *➕ Add item*, built by `tools/items.py`); `monsters-2024.json` and `monsters-2014.json` (DM monster book: SRD 5.2 and 5.1, built by `tools/monsters.py` from the 5e-bits database, checked by `tools/test/monsters-check.js`). |
 | `web/` | Web app pages, DM screen, Map mode (VTT), service worker, artwork, and self-hosted assets (details below). |
 | `server/` | PocketBase Go binary source, migrations, JS hooks, and Go tests (details below). |
 | `tools/` | Build scripts (`build.js`, `looks.js`, `text.js`, `modules.js`), asset generators (`make-icons.js`), data refresh (`refresh.js`), dev server (`devserver.sh`), test runner (`test.sh`, `verify.sh`), and tests in `tools/test/` (sheet tests) and `tools/test/web/` (server and web app). |
@@ -115,7 +115,7 @@ The PocketBase server binary must be built from `server/` (`cd server && go buil
 ```bash
 bash tools/devserver.sh reset            # fresh local server
 bash tools/devserver.sh reset fixtures   # same, with D&D Beyond served from tools/test/fixtures/ddb (no network)
-node tools/refresh.js tester2 apptester2.html <ddb id>  # pull fresh D&D Beyond data into data/tester2.json
+node tools/refresh.js <data name> <out html> <ddb id>  # re-shape a test sheet's data from D&D Beyond (never commit a real player's data)
 ```
 
 Paths and ports are configurable via environment variables (`PB_BIN`, `APP_DIR`, `PB_WORK`, `PB_PORT`, `CHROMIUM`, `OUT`, `MAILSINK`, `MAILSINK_PORT` — see the top of `tools/devserver.sh` and `tools/test.sh`).
@@ -155,7 +155,7 @@ Every test run writes `test-timings.tsv` and prints its 15 slowest tests. Known 
 - `900000040` link to Odessa Brightscale (`fixtures/raw/sage-trio.json`, Cleric 3, Life Domain)
 - `always-prepared/<subclass id>-<level>.json` — invented Life Domain subclass spell response (missing file simulates a failed read, which the sheet must survive).
 
-**Sheet test fixtures (`tools/test/lib.js`):** serves built `dist/web/try.html` with `tools/test/sheet-boot-test.js` on `127.0.0.1` (no PocketBase) using test characters (Henry, Wick, AppTester-02, Torgan, Vexa) plus `tools/test/fixtures/sheets`:
+**Sheet test fixtures (`tools/test/lib.js`):** serves built `dist/web/try.html` with `tools/test/sheet-boot-test.js` on `127.0.0.1` (no PocketBase) using test characters (Jory Quillfeather, Dagny Stoutreed, Torgan, Vexa) plus `tools/test/fixtures/sheets`:
 - Pip Marrowby and compacted Kestra (`900000003`)
 - Four class-module sheets: `cleric-wizard`, `druid-sorc`, `warlock-high`, `legacy-2014` (2014 rules)
 - Five class-extras sheets (`tools/test/class-extras.js`): `wild-sorc` (Wild Magic Surge, Tides of Chaos), `soulknife` (Psychic Blades, Psionic Energy), `bard-lore` (giving Bardic Inspiration), `paladin-barb` (Sacred Weapon, Reckless Attack), and `wild-barb` (2014 Path of Wild Magic Barbarian: Wild Surge, Magic Awareness, Bolstering Magic). Their D&D Beyond action names follow D&D Beyond's style (see top of `src/classes.js`). Wild Magic surge tables are publisher text and are never stored here; tests use invented placeholder rows.

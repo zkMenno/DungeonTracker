@@ -1,5 +1,6 @@
 #!/bin/bash
-# Open core (#651): an invented module ("testmod": one Go route, one JS hook route, one web file) is built into a real
+# Open core (#651): an invented module ("testmod": one Go route, one JS hook route, one web file, one character pack,
+# #984) is built into a real
 # server through tools/modules.js and server/modules.go, and each part answers; the same server built without modules
 # (the public build) has none of them, and its module list is empty. Runs on its own port and folder, never the shared
 # test server. Needs Go and a built dist/ (node tools/build.js). Run: bash tools/test/web/moduletest.sh
@@ -11,7 +12,7 @@ trap '[ -n "$pid" ] && kill $pid 2>/dev/null; rm -rf "$W"' EXIT
 [ -d dist/pb_hooks ] || { echo "FAIL no dist/pb_hooks: run node tools/build.js first"; exit 1; }
 
 # the invented module, outside the checkout (as a private repo's checkout would be)
-M=$W/testmod; mkdir -p "$M/server" "$M/pb_hooks" "$M/web"
+M=$W/testmod; mkdir -p "$M/server" "$M/pb_hooks" "$M/web" "$M/packs"
 echo '{"name": "testmod"}' > "$M/module.json"
 cat > "$M/server/route.go" <<'EOF'
 package main
@@ -34,6 +35,10 @@ func init() {
 EOF
 echo 'routerAdd("GET", "/api/mod-test/js", (e) => e.string(200, "js ok"));' > "$M/pb_hooks/route.pb.js"
 echo 'window.modTest = 1;' > "$M/web/main.js"
+# a character's own pack (#984): the server picks it for invented character 900000001; the route asks the server's packFor
+echo 'const PACK = { id:"testpack", theme:"pirate", tabs:[["combat","Combat","⚔️"]] };' > "$M/packs/testpack.js"
+echo '{ "900000001": "testpack" }' > "$M/packs/ids.json"
+echo 'routerAdd("GET", "/api/mod-test/pack/{id}", (e) => e.string(200, require(`${__hooks}/ddb_utils.js`).packFor(Number(e.request.pathValue("id")))));' > "$M/pb_hooks/pack.pb.js"
 
 # build: a copy of dist with the module's parts (what tools/build.js does through its hook), and the server with the overlay
 start(){ # start <binary> <dist copy>: a fresh database, the dist copy's hooks and web files
@@ -60,6 +65,9 @@ start "$W/pb-with" "$W/with"; check "…and starts" $?
 [ "$(get /api/mod-test/js)" = 200 ] && grep -q 'js ok' "$W/body"; check "the module's JS hook route answers" $? "$(head -c 120 "$W/body")"
 [ "$(get /modules/index.json)" = 200 ] && grep -q '"testmod"' "$W/body"; check "the module list names it" $? "$(head -c 120 "$W/body")"
 [ "$(get /modules/testmod/main.js)" = 200 ] && grep -q modTest "$W/body"; check "its web file is served" $?
+[ "$(get /packs/testpack.js)" = 200 ] && grep -q '"testpack"' "$W/body"; check "its character pack is served" $?
+[ "$(get /api/mod-test/pack/900000001)" = 200 ] && grep -qx testpack "$W/body"; check "the server gives the module's character its pack" $? "$(head -c 120 "$W/body")"
+[ "$(get /api/mod-test/pack/900000002)" = 200 ] && grep -qx bare "$W/body"; check "…and every other character bare" $? "$(head -c 120 "$W/body")"
 grep -q 'modules: \[testmod\]' "$W/pb.log"; check "the server logs which modules are in" $?
 [ "$(get /api/health)" = 200 ]; check "the core still answers" $?
 stop
@@ -75,8 +83,11 @@ start "$W/pb-pub" "$W/pub"; up=$?; check "…and starts" $up
 [ $up = 0 ] && [ "$(get /api/mod-test/js)" = 404 ]; check "no module route in the public build (JS)" $?
 [ "$(get /modules/index.json)" = 200 ] && grep -q '"modules":\[\]' "$W/body"; check "the public module list is empty" $? "$(head -c 120 "$W/body")"
 ! grep -q 'modules:' "$W/pb.log"; check "the public server logs no modules" $?
+grep -q '= {};' "$W/pub/pb_hooks/module_packs.js" && [ "$(ls "$W/pub/web/packs")" = "$(printf 'bare.js\ntrial-brute.js\ntrial-mage.js')" ]; check "the public build gives no character its own pack: bare and the try-outs' only (#984)" $? "$(ls "$W/pub/web/packs" | tr '\n' ' ')"
 stop
 
 bad=$W/bad; mkdir -p "$bad" && echo '{"name": "Bad Name"}' > "$bad/module.json"
 DT_MODULES=$bad node tools/modules.js list >/dev/null 2>&1; [ $? != 0 ]; check "a module with a bad name stops the build" $?
+nopack=$W/nopack; mkdir -p "$nopack/packs" "$W/np/pb_hooks" "$W/np/web/packs" && echo '{"name": "nopack"}' > "$nopack/module.json" && echo '{ "900000001": "gone" }' > "$nopack/packs/ids.json"
+DT_MODULES=$nopack node -e 'require("./tools/modules.js").build({ out: process.argv[1] })' "$W/np" >/dev/null 2>&1; [ $? != 0 ]; check "a pack id with no pack file stops the build" $?
 [ $fails = 0 ]

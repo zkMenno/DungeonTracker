@@ -1,5 +1,5 @@
 // Fixes from the pre-launch engine review (29 Oct 2026), on the test sheets (tools/test/lib.js):
-//   • a magic item counts only while equipped (and attuned when it needs it): tester2's Ring of Protection
+//   • a magic item counts only while equipped (and attuned when it needs it): stoutreed's Ring of Protection
 //   • compact() skips entries without a definition instead of throwing (a broken item, feat, trait, class feature)
 //   • Champion: Improved Critical crits on 19, Superior Critical on 18 (D.critMin)
 //   • a long rest ends on/off states (Rage); dropping to 0 HP ends concentration
@@ -7,7 +7,7 @@
 const { check, withBrowser, openSheet } = require('./lib');
 
 withBrowser(async browser => {
-  const p = await openSheet(browser, 'tester2');
+  const p = await openSheet(browser, 'stoutreed');
   const ring = await p.evaluate(() => {
     // (the test sheet was compacted before items kept their ids: give the ring the id its modifiers name)
     const it = DATA.inventory.find(i => /Ring of Protection/.test(i.name)), m = DATA.mods.find(x => x.src === 'item' && x.sub === 'armor-class');

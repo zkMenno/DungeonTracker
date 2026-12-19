@@ -1,6 +1,6 @@
 // The hit → damage flow and its extras: Sneak Attack / Menacing / Precision (the Rogue / Fighter fixture), no to-hit
 // riders for a character without them (Cleric / Wizard), Rage /
-// Smite / Colossus Slayer / Frenzy, Flurry, Lay on Hands, no spells while raging, magic arrows (AppTester-02),
+// Smite / Colossus Slayer / Frenzy, Flurry, Lay on Hands, no spells while raging, magic arrows (Dagny Stoutreed),
 // damage-type tooltip over the roll sheet (the Sorcerer / Warlock / Bard fixture). Attack rolls at once (8 Nov): normal,
 // or with the advantage / disadvantage the conditions or Reckless Attack already give, "Roll again with advantage /
 // disadvantage" on the hit card (crits and fumbles follow the kept die, damage doubles), the second d20 linked to the
@@ -67,10 +67,10 @@ withBrowser(async browser => {
     check(at+'Rogue/Fighter: no Menacing on an attack that used Precision', !(await riders(p)).includes('menacing'));
     check(at+'Rogue/Fighter: no page errors', !p.errs.length, p.errs); await p.close2();
 
-    // ── AppTester-02: Rage, Smite, Colossus Slayer, GWF, Frenzy ────────────────────────────────────────────
+    // ── Dagny Stoutreed: Rage, Smite, Colossus Slayer, GWF, Frenzy ────────────────────────────────────────────
     // Rage spends a use and adds itself; Frenzy, Smite, Hunter's Mark and Colossus Slayer are offered; Great Weapon
     // Fighting counts 1s and 2s as 3s; Smite spends the right slot and gives it back when swapped; no spells while raging.
-    p = await openSheet(browser, 'tester2', width);
+    p = await openSheet(browser, 'stoutreed', width);
     await tapRes(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(600);
     check(at+'Rage: switched on and one use spent', await p.evaluate(() => S.active.rage === true && S.rage === 3));
     await p.click('#dock [data-act="close"]'); await p.waitForTimeout(500);
@@ -82,7 +82,7 @@ withBrowser(async browser => {
     check(at+'Smite with a 2nd-level slot: 3d8, slot spent', await p.evaluate(() => cur.dmg.rid.smite2.vals.length === (curCrit() ? 6 : 3) && S.sl2 === 3));
     await p.click('#dock [data-act="rider"][data-k="smite1"]'); await settled(p);
     check(at+'Smite 1st replaces 2nd and the 2nd-level slot comes back', await p.evaluate(() => !cur.dmg.rid.smite2 && !!cur.dmg.rid.smite1 && S.sl2 === 2 && S.sl1 === 3));
-    await shot(p, 'tester2-damage-'+width);
+    await shot(p, 'stoutreed-damage-'+width);
     await p.click('#dock [data-act="close"]'); await p.waitForTimeout(500);
     await p.evaluate(() => castSpell('Bless')); await p.waitForTimeout(400);
     check(at+'No spells while raging', /can’t cast spells while raging/.test(await p.evaluate(() => document.querySelector('#dock').innerText)));
@@ -120,12 +120,12 @@ withBrowser(async browser => {
     const plain0 = await p.evaluate(() => arrowsLeft());
     await p.evaluate(() => attackSetup('Longbow, +1')); await p.waitForTimeout(400);
     await p.click('#dock [data-act="ammo"][data-n="Arrows, +2"]'); await p.waitForTimeout(300);
-    await shot(p, 'tester2-ammo-'+width);
+    await shot(p, 'stoutreed-ammo-'+width);
     await p.click('#dock .atkopt.norm'); await wait(p);
     check(at+'+2 arrows: +13 to hit, one used, plain arrows untouched', await p.evaluate(n => cur.w.hit === 13 && S.spent['Arrows, +2'] === 1 && arrowsLeft() === n && changes().some(c => c.t === 'Arrows, +2 4 → 3'), plain0));
     await p.click('#dock [data-act="rolldmg"]'); await wait(p);
     check(at+'+2 arrows: +7 damage', await p.evaluate(() => cur.dmg.flat === 7));
-    check(at+'AppTester-02: no page errors', !p.errs.length, p.errs); await p.close2();
+    check(at+'Dagny Stoutreed: no page errors', !p.errs.length, p.errs); await p.close2();
 
     // ── Kestra Galeborn: damage-type tooltip ──────────────────────────────────────────────────────────────────
     // The damage-type tooltip opens on top of the roll sheet, not behind it (a spell attack; Kestra is the

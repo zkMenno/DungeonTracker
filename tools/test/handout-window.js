@@ -17,7 +17,7 @@ withBrowser(async browser => {
     handoutPic: async h => { if (h.id === 'h3') throw new Error('gone'); return pic; } }; }, PIC);
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
   await covPage(p);
-  await p.goto(url(path.join(DIST, 'apptester2.html')));
+  await p.goto(url(path.join(DIST, 'stoutreed.html')));
   await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn'));
   await p.evaluate(() => { window.__fb = []; window.openFeedback = (k, o) => window.__fb.push([k, o]);
     HO.table = 'tbl000000000001';

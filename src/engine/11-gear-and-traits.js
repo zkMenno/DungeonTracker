@@ -805,7 +805,7 @@ const ITEM_TIPS = new Set();
 // item name → its own entry, for an item whose name the glossary explains as something else (the Shield spell, the
 // Light cantrip, a rule): its name on the Gear tab and in Lost or left behind opens this one (itemName, §16 toggleTip)
 const ITEM_G = new Map();
-// true when G's entry for name n is about that item itself: the pack's (Henry's Oil) or a tool proficiency's
+// true when G's entry for name n is about that item itself: the pack's (a pack's own oil, say) or a tool proficiency's
 // (Thieves' Tools), so the item's name keeps opening it
 const itemAbout = n => G_PACK.has(n) || PROF_KEYS.has(n) || ((D.profs || {}).tools || []).some(x => profKey(x) === profKey(n));
 // Add a glossary entry for every item name on the sheet: D&D Beyond's items (dropped ones included, for the Lost or
@@ -1197,7 +1197,7 @@ function refreshCharges(){
 // What you can carry: STR × 15 lb, twice that with Powerful Build (or a Large species). Weight counts what the
 // inventory lists minus what was used at the table, plus coins (50 to the pound, as the rules say). What's inside a
 // container counts times that container's weight multiplier from D&D Beyond (wm: 0 for a Bag of Holding, so nothing;
-// homebrew containers set up that way too, e.g. Henry's Infernal Puzzle Box, Menno 4 Nov). Older saved sheets have no
+// homebrew containers set up that way too, e.g. a homebrew puzzle box, Menno 4 Nov). Older saved sheets have no
 // multiplier, so for them a Bag of Holding, Handy Haversack or Portable Hole still counts as 0 by name. The container
 // itself always weighs its own weight. Returns pounds.
 const carryCap = () => (D.score.str||10) * 15 * ((DATA.race && (DATA.race.traits||[]).some(t => /^Powerful Build$/i.test(t.name))) || /large/i.test(String(DATA.race && DATA.race.size || '')) ? 2 : 1);

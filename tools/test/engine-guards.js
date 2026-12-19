@@ -37,7 +37,7 @@ withBrowser(async browser => {
   await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
   const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e => v.errs.push(e.message));
   const reqs = []; v.on('request', r => { if (r.method() !== 'GET') reqs.push(r.method() + ' ' + r.url()); });
-  await v.goto(url(path.join(DIST, 'apptester2.html'))); await v.waitForTimeout(900);
+  await v.goto(url(path.join(DIST, 'stoutreed.html'))); await v.waitForTimeout(900);
   await v.evaluate(() => showTab('notes')); await v.waitForTimeout(400);
   const r = await v.evaluate(async () => {
     const before = NOTES.length, box = !!document.querySelector('#note-text, .composer');

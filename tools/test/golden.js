@@ -3,9 +3,9 @@
 // Why: the class modules, multiclass rules and D&D Beyond's data all feed the same few numbers (AC, to-hit, damage,
 // save DCs, spell slots, resources, carrying capacity); a fix in one place can quietly move a number on another
 // character, and no other test compares every number on every character.
-// Characters: AppTester-02 (data/tester2.json), AppTester-03's and -04's shapes (invented: fixtures/raw/sage-trio.json,
-// thistledown.json, compacted by the engine as on a first open), Wick, Henry, the two try-out characters and the 11
-// invented fixture sheets (fixtures/sheets). AppTester-01 has no sheet in the repo. Never a real player's D&D Beyond data.
+// Characters: Dagny Stoutreed (data/stoutreed.json, invented), AppTester-03's and -04's shapes (invented: fixtures/raw/sage-trio.json,
+// thistledown.json, compacted by the engine as on a first open), Jory Quillfeather (data/quillfeather.json, invented), the two try-out characters and the 11
+// invented fixture sheets (fixtures/sheets). Never a real player's D&D Beyond data.
 // Approving a change: GOLDEN_UPDATE=1 node tools/test/golden.js rewrites the file; review its git diff (every
 // moved number shows as one changed line) and commit it with the change that moved it.
 // Run: node tools/test/golden.js (after node tools/build.js); in bash tools/test.sh sheets (#792).
@@ -21,8 +21,8 @@ function rawSheet(name) {
   fs.writeFileSync(f, src.replace(re, (m, a, b) => a + JSON.stringify(JSON.parse(raw)).replace(/<\//g, '<\\/') + b));
   return f;
 }
-const SHEETS = [['AppTester-02', 'tester2'], ['AppTester-03 shape (sage-trio)', rawSheet('sage-trio')], ['AppTester-04 shape (thistledown)', rawSheet('thistledown')],
-  ['Wick', 'wick.html'], ['Henry', 'henry.html'], ['Torgan (try-out)', 'trial-brute'], ['Vexa (try-out)', 'trial-mage'],
+const SHEETS = [['Dagny Stoutreed', 'stoutreed'], ['AppTester-03 shape (sage-trio)', rawSheet('sage-trio')], ['AppTester-04 shape (thistledown)', rawSheet('thistledown')],
+  ['Jory Quillfeather', 'quillfeather.html'], ['Torgan (try-out)', 'trial-brute'], ['Vexa (try-out)', 'trial-mage'],
   ...['rogue-fighter', 'sorc-warlock-bard', 'cleric-wizard', 'druid-sorc', 'warlock-high', 'legacy-2014', 'wild-sorc', 'soulknife', 'bard-lore', 'paladin-barb', 'wild-barb'].map(n => [n, n])];
 
 // Runs in the page: the numbers, one flat "label: value" map (flat, so a diff names exactly what moved)

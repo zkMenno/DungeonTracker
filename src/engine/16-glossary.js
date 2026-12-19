@@ -88,7 +88,7 @@ function ruleTips(){
 // everything added after this line only fills gaps (if (!G[k])).
 const PACK_G = PACK.glossary ? PACK.glossary() : {};
 const G = Object.assign({}, ruleTips(), PACK_G, abilityTips(), skillTips(), PROF_INFO());
-// the pack's own terms (an item's entry there, like Henry's Oil, stays that item's tooltip on the Gear tab, §11 itemTips)
+// the pack's own terms (an item's entry there, like a pack's own oil, stays that item's tooltip on the Gear tab, §11 itemTips)
 const G_PACK = new Set(Object.keys(PACK_G));
 // every spell on the sheet: "3rd-level Evocation · Sorcerer" and its spell text
 const SPELL_TIPS = new Set();

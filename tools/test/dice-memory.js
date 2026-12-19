@@ -10,7 +10,7 @@ const { check, withBrowser, openSheet } = require('./lib');
 const ROLLS = +process.env.ROLLS || 40;   // the suite's quick run; ROLLS=200 for the Ready issue's numbers
 
 withBrowser(async browser => {
-  const p = await openSheet(browser, 'henry.html', 390, 'dark');
+  const p = await openSheet(browser, 'quillfeather.html', 390, 'dark');
   const cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   // feet, so the units observer is on; quick rolls
   await p.evaluate(() => { ui.rollSpeed = 'quick'; ui.unitsPick = 'imperial'; saveUi(); render(); unitWatch(); });
