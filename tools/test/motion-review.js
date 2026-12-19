@@ -9,7 +9,7 @@ const { check, withBrowser, openSheet } = require('./lib');
 const panelAnims = p => p.evaluate(() => document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.panel')).length);
 
 withBrowser(async browser => {
-  const p = await openSheet(browser, 'tester2', 390);
+  const p = await openSheet(browser, 'stoutreed', 390);
   // ‹ › with the keyboard: no animation, the tab moves
   const t0 = await p.evaluate(() => ui.tab);
   const next = p.locator('[data-act="tabnext"]:visible').first();   // the bar's › at a laptop width, the pager's "Next ›" under the panel on a phone

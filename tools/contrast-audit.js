@@ -264,7 +264,7 @@ const SHEET_SCREENS = [
     await click(q, '#dock .roll [data-act=rolldmg]'); await settle(q); }],
   // the line under a result that says where the roll went (§23 srMark: shared with the table, DM only, just you, typed,
   // not shared). The try-out sheet has no table, so every kind is drawn into the landed card directly (Menno, 8 Nov:
-  // "🎲 Shared with The Bluff" was pale grey on the cream damage card).
+  // "🎲 Shared with The Wharf" was pale grey on the cream damage card).
   ['attack damage shared lines', '#dock', async q => { await q.evaluate(() => { showTab('combat'); ui.askAdv = true; }); await click(q, '[data-hit]'); await wait(q, 200); await click(q, '#dock .roll [data-act=atkmode]'); await settle(q);
     await click(q, '#dock .roll [data-act=rolldmg]'); await settle(q); await q.evaluate(() => srMarkAll('#dock .roll .bd')); }],
   ['check result shared lines', '#dock', async q => { await q.evaluate(() => rollCheck('Wisdom check', 2)); await wait(q, 200); await click(q, '#dock .roll [data-act=chkmode]'); await settle(q);
@@ -382,7 +382,7 @@ async function runLook(b, look, mode){
     await ctx.addInitScript(PAGE); await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
     // every kind of "where the roll went" line (§23 srMark), added under a landed result for the "shared lines" screens
     await ctx.addInitScript(() => { window.srMarkAll = sel => { const b = document.querySelector(sel); if (b) b.insertAdjacentHTML('beforeend',
-      [{ shared: true, table: 'The Bluff' }, { to: 'dm', shared: true }, { to: 'self' }, { own: true, table: 'The Bluff' }, { own: true }, { local: true }, { many: true }, {}].map(srMark).join('')); }; });
+      [{ shared: true, table: 'The Wharf' }, { to: 'dm', shared: true }, { to: 'self' }, { own: true, table: 'The Wharf' }, { own: true }, { local: true }, { many: true }, {}].map(srMark).join('')); }; });
     await q.goto(B + '/try?c=' + c); await q.waitForSelector('#vitals');
     await q.evaluate(([l, m]) => { window.Skin.set(l, m); ui.dicePrompted = true; saveUi(); }, [look, mode]);
     await q.reload(); await q.waitForSelector('#vitals'); await wait(q, 600);

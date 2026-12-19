@@ -144,7 +144,7 @@
 // leads with the name and the one-line pitch). Pages call pageTitle() instead of setting document.title by hand;
 // tools/build.js uses the same pattern (TITLE) for the titles written into the built pages.
 //   pageTitle("Sign In") → "Sign In - Dungeon Tracker"; pageTitle() → the front page's title.
-// Also used for possessives: possessive("Henry Gibbs") → "Henry Gibbs's".
+// Also used for possessives: possessive("Jory Quillfeather") → "Jory Quillfeather's".
 window.possessive = n => String(n || '') + "'s";
 // The outside sign-ins we offer, in Menno's button order, with the names every page shows for them (#783: one list for
 // the sign-in buttons, linked logins and recent sign-ins in web/index.js, and the staff panel in web/admin.js).
@@ -217,7 +217,7 @@ window.sheetCache = (() => {
     // no usable D&D Beyond id (one over 12 digits; none can be made today, ddb_id is required): only the record-id keys
     // below can be named, and Remove still takes those (#780)
     if (!/^\d{1,12}$/.test(String(ddb || ''))) ddb = null;
-    // the prefix is a pack id (bare, henry, trial-brute…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
+    // the prefix is a pack id (bare, trial-brute, a module's own…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
     // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
     const re = ddb && new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
       + (keepUnsent ? '' : '|surge-' + ddb + '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // on Remove only: the surge table (only a sync brings it back, review 2 Dec) and the old local notes with their marks

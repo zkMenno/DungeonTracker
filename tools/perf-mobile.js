@@ -6,7 +6,7 @@
 //   node tools/perf-mobile.js http://127.0.0.1:8090        (a running tools/devserver.sh with fixtures: see below)
 //   PERF_JSON=/tmp/now.json PERF_RUNS=3 node tools/perf-mobile.js <url>
 // The server: bash tools/devserver.sh reset fixtures (the saved D&D Beyond answers). Two characters on a fresh account:
-//   • Henry Gibbs (data/henry.json, Rogue 3 / Fighter 3): written over the saved answer 900000001, so the sheet opens
+//   • Jory Quillfeather (data/quillfeather.json, invented, Rogue 3 / Fighter 3): written over the saved answer 900000001, so the sheet opens
 //     with his data and no D&D Beyond call
 //   • the worst case: Kestra Galeborn (900000003, Sorcerer 8 / Warlock 6 / Bard 6, level 20, the most spells and gear)
 // The phone, as in tools/perf.js: Chromium at 390 × 844 (touch), CPU slowed 4× (a mid-range Android), 1.6 Mb/s down,
@@ -29,7 +29,7 @@ const CHROMIUM = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 const NET = { offline: false, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8, latency: 150 }, CPU = 4;
 const TRACE = ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'toplevel'].join(',');
 
-// ── Setup: an account with Henry and Kestra ────────────────────────────────────────────────────────────────
+// ── Setup: an account with Jory and Kestra ────────────────────────────────────────────────────────────────
 async function api(method, path, body, token) {
   const r = await fetch(PB + path, { method, headers: Object.assign({ 'content-type': 'application/json' }, token ? { Authorization: token } : {}), body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => null); if (!r.ok) throw new Error(method + ' ' + path + ' → ' + r.status + ' ' + JSON.stringify(j)); return j;
@@ -41,8 +41,8 @@ async function account() {
   await api('POST', '/api/collections/users/records', { email, password: pw, passwordConfirm: pw }, su);
   const a = await api('POST', '/api/collections/users/auth-with-password', { identity: email, password: pw });
   const h = await api('POST', '/api/collections/characters/records', { ddb_id: 900000001, owner: a.record.id, data: {}, visibility: 'private' }, a.token);
-  const henry = Object.assign({}, require('../data/henry.json'), { id: 900000001, syncedAt: new Date().toISOString() });
-  await api('PATCH', '/api/collections/characters/records/' + h.id, { data: henry }, a.token);
+  const jory = Object.assign({}, require('../data/quillfeather.json'), { id: 900000001, syncedAt: new Date().toISOString() });
+  await api('PATCH', '/api/collections/characters/records/' + h.id, { data: jory }, a.token);
   await api('POST', '/api/collections/characters/records', { ddb_id: 900000003, owner: a.record.id, data: {}, visibility: 'private' }, a.token);
   return JSON.stringify({ token: a.token, record: a.record });
 }
@@ -203,7 +203,7 @@ const median = xs => { const s = xs.filter(x => x != null).sort((a, b) => a - b)
     const auth = await account();
     // each character opened once untimed: the first open stores the compact sheet (Kestra comes from the saved answer)
     for (const id of [900000001, 900000003]) { const { ctx, p } = await phone(browser, auth); await p.goto(PB + '/' + id); await p.waitForFunction(tiles, null, { timeout: 120000 }); await p.waitForTimeout(1500); await ctx.close(); }
-    for (let i = 0; i < N; i++) runs.push({ Henry: await character(browser, auth, 900000001), Kestra: await character(browser, auth, 900000003) });
+    for (let i = 0; i < N; i++) runs.push({ Jory: await character(browser, auth, 900000001), Kestra: await character(browser, auth, 900000003) });
   } finally { await browser.close(); }
   // medians over the runs
   const R = {};

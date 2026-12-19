@@ -8,6 +8,10 @@
 //   pb_hooks/*.js the server's JS hooks, copied to dist/pb_hooks as mod-<name>-<file> (build, from tools/build.js);
 //                 a hook requires its own helpers by that name: require(`${__hooks}/mod-<name>-<file>`)
 //   web/…         copied to dist/web/modules/<name>/, minified and stamped with the rest of the web app
+//   packs/*.js    character packs (packs/bare.js's header says what one holds), copied to dist/web/packs/; and
+//   packs/ids.json { "<D&D Beyond character id>": "<pack name>" }: which characters get them. All modules' ids are
+//                 joined into dist/pb_hooks/module_packs.js, which server/pb_hooks/ddb_utils.js reads (packFor). In the
+//                 public build that file holds {}, so every character gets bare (#984: no real player in the core).
 // dist/web/modules/index.json always lists the modules with a web/main.js (an empty list in the public build), for
 // web/modules.js. usage: node tools/modules.js list | overlay <file> | gocopy <folder>; require('./modules.js').build({ out })
 const fs = require('fs'), path = require('path');
@@ -32,7 +36,7 @@ const files = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true })
 
 // Copies each module's hooks and web files into the build (out = dist). Called by tools/build.js before minifying.
 function build({ out }) {
-  const mods = list(), withMain = [];
+  const mods = list(), withMain = [], packs = {};
   for (const m of mods) {
     for (const f of files(path.join(m.dir, 'pb_hooks')).filter(f => !f.includes('/') && f.endsWith('.js')))
       fs.copyFileSync(path.join(m.dir, 'pb_hooks', f), path.join(out, 'pb_hooks', 'mod-' + m.name + '-' + f));
@@ -42,7 +46,17 @@ function build({ out }) {
       fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(m.dir, 'web', f), to);
     }
     if (web.includes('main.js')) withMain.push(m.name);
+    for (const f of files(path.join(m.dir, 'packs')).filter(f => /^[a-z0-9-]+\.js$/.test(f)))
+      fs.copyFileSync(path.join(m.dir, 'packs', f), path.join(out, 'web', 'packs', f));
+    const ids = path.join(m.dir, 'packs', 'ids.json');
+    if (fs.existsSync(ids)) for (const [id, pack] of Object.entries(JSON.parse(fs.readFileSync(ids, 'utf8')))) {
+      if (!/^\d+$/.test(id) || !NAME.test(pack) || !fs.existsSync(path.join(m.dir, 'packs', pack + '.js')))
+        throw new Error('module ' + m.name + ': packs/ids.json maps ' + id + ' to ' + pack + ', which needs a number and a packs/' + pack + '.js');
+      if (packs[id] && packs[id] !== pack) throw new Error('two modules give character ' + id + ' a pack');
+      packs[id] = pack;
+    }
   }
+  fs.writeFileSync(path.join(out, 'pb_hooks', 'module_packs.js'), '// Written by tools/modules.js: D&D Beyond character id → its own pack, from the private modules ({} without them).\nmodule.exports = ' + JSON.stringify(packs) + ';\n');
   fs.mkdirSync(path.join(out, 'web', 'modules'), { recursive: true });
   fs.writeFileSync(path.join(out, 'web', 'modules', 'index.json'), JSON.stringify({ modules: withMain }) + '\n');
   if (mods.length) console.log('modules: ' + mods.map(m => m.name).join(', '));

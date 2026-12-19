@@ -7,7 +7,7 @@
     ],
     "page": [
       "Browser tab title of a page",
-      "{what} is the page, e.g. \"Henry’s Character Sheet\"."
+      "{what} is the page, e.g. \"Jory’s Character Sheet\"."
     ],
     "home": [
       "Browser tab title of the home page"
@@ -108,7 +108,7 @@
     "dndBeyondDidnT": "Text: D&D Beyond didn’t answer. Is the character public?",
     "pageTitle": [
       "Browser tab title of a sheet",
-      "{name} is e.g. \"Henry’s\"."
+      "{name} is e.g. \"Jory’s\"."
     ],
     "pageTitleNoName": [
       "Browser tab title of a sheet without a name yet"

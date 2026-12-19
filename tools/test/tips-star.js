@@ -1,11 +1,20 @@
-// Folded tip boxes and the attack star (#209). On Henry's Combat tab, at phone (390 px) and computer (1280 px) width,
+// Folded tip boxes and the attack star (#209). On Jory's Combat tab, at phone (390 px) and computer (1280 px) width,
 // light and dark: every tip box starts folded to one line with a chevron (a <details>, src/engine/10-panels.js
 // foldTips); a tap opens it and shows the whole text; a reload keeps it open (ui.tipOpen, this device) and a second
 // tap folds it again, also kept. Every attack card has its ☆ / ★ in the header before the name: never inside a tip,
 // never over the card's text, never in the column of the floating ↕ Sections button; tapping it still stars the
 // attack. Screenshots: tips-star-<width>-<scheme>.png (the Spear card, folded and open).
 // Run: node tools/test/tips-star.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
-const { check, withBrowser, openSheet, settled, shot } = require('./lib');
+const fs = require('fs'), path = require('path');
+const { check, withBrowser, openSheet, settled, shot, OUT, DIST } = require('./lib');
+// Jory's sheet with a pack that has weapon tips (the engine's PACK.weaponTip, §10): the test-only pack plus an invented
+// tip on every versatile weapon, long enough to fold (the real pack with tips lives in a private module, #984)
+const SHEET = path.join(OUT, 'tips-star-jory.html');
+fs.writeFileSync(SHEET, fs.readFileSync(path.join(DIST, 'quillfeather.html'), 'utf8').replace('<script id="pack"></script>', () => '<script id="pack">'
+  + fs.readFileSync(path.join(__dirname, '..', '..', 'packs', 'quillfeather.js'), 'utf8')
+  + "PACK.weaponTip = w => w.versatile ? '<p class=\"tip\">Tip: with your bow in the other hand the ' + esc(w.name.toLowerCase()) + ' rolls ' + esc(w.dice)"
+  + " + '. Put the bow on your back and hold it in both hands in melee to roll ' + esc(w.versatile) + ' instead, at the cost of the free hand you need for a potion.</p>' : '';"
+  + '</script>'));
 // boxes overlap (by more than half a pixel)?
 const hit = (a, b) => a && b && a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5;
 // what the Combat tab shows: each tip (open, line count, height) and each attack card's star and text boxes
@@ -28,11 +37,11 @@ const look = p => p.evaluate(() => {
 withBrowser(async browser => {
   for (const width of [390, 1280]) for (const scheme of ['light', 'dark']) {
     const at = '@' + width + ' ' + scheme + ': ';
-    const p = await openSheet(browser, 'henry.html', width, scheme);
+    const p = await openSheet(browser, SHEET, width, scheme);
     await p.evaluate(() => showTab('combat')); await p.waitForTimeout(300);
     let v = await look(p);
     const spear = () => v.tips.find(t => t.k === 'w:Spear');
-    check(at + 'Henry has tip boxes on the Combat tab (Spear and the other two-handed-capable weapons)', v.tips.length >= 1 && !!spear(), v.tips.map(t => t.k));
+    check(at + 'Jory has tip boxes on the Combat tab (Spear and the other two-handed-capable weapons)', v.tips.length >= 1 && !!spear(), v.tips.map(t => t.k));
     check(at + 'every tip starts folded to one line with a chevron', v.tips.every(t => t.details && !t.open && t.chev && t.lines === 1), v.tips);
     check(at + 'a folded tip is one tap target at least 44 px high', v.tips.every(t => t.tapH >= 44), v.tips.map(t => t.tapH));
     check(at + 'the folded line starts with the tip text', /^Tip: with your bow/.test(spear().full));

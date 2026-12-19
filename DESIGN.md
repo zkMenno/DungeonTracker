@@ -24,6 +24,10 @@ gets a fix.
 
 - Primary button on the right. No lone word on a line (`text-wrap: balance` / `pretty`). No thick rounded left
   borders. Imperial first (#969). Hover and press states on everything clickable.
+- **Arrows on things that go somewhere** (Menno, 19 Dec: "clearer than no arrow"): → on a link or button that moves
+  forward to another page or step ("Roll in →", "Start →", "Or try a sample character first →"), ← on one that goes
+  back ("← Roll back to home"), → in menu paths (☰ → Customise). Never on a button that acts in place (Save, Roll,
+  Delete). The arrow sits in its own `aria-hidden` span, as in the header's Roll in.
 - **Whitespace** (Menno, 2 Dec, #578): the cards of a page sit `--space-section` apart (src/theme.css, 20 px; the
   signed-in tabs and the staff dashboard), every tab's first title starts at the same height, and a card's title has
   16 px under it. One token, no hand-typed gaps between cards.
@@ -136,12 +140,17 @@ every speed, a tap still skips to the result, and reduced motion plays none of t
 From Google's gemini-frontend-design skill, kept as the `landing-hero-design` skill; this file wins where they differ.
 The front page has to work for one visitor, on a phone, mid-scroll, who has never heard of us.
 
-- **The hero is one column:** the stacked logo big, the headline, one or two lines (about 25 words at most), one gold
-  button. The proof video sits under it as the stage. No split layout, no list, no second link or form in the hero.
-- **One primary button per section.** Second ways in (the sample character, pasting a link) get a section of their
-  own further down. Choices between options are toggles or tabs, not rows of buttons.
-- **No small labels above or under headings** (no eyebrows, no all-caps kickers) and no decorative chips or badges.
-  A section starts with its heading. Numbering only for real steps (How it works keeps I, II, III).
+- **The hero as it is** (Figma, 10 Dec, #841; Menno, 19 Dec: "really happy with the landing page as it is now"): the
+  headline, the "Free & open source" line under it, a short line of what you get, one gold button, and the sample
+  character as a quiet text link beside it; the drawn archer and the phone with the proof video on the right (under
+  it on phones). Changes here are small tweaks, asked for by Menno.
+- **One primary button per section.** The sample character may sit beside the gold button as a text link (it is the
+  no-commitment way in); other second ways in (pasting a link) get a section of their own further down. Choices
+  between options are toggles or tabs, not rows of buttons.
+- **Small labels:** the kicker style (Figma text style Kicker/14, `.eyebrow`) stays where it is now: under the hero
+  title, and above the titles of the sign-in, 404, return-from-sign-in and Support cards (Menno, 19 Dec). No new
+  ones without asking, and no decorative chips or badges. Other sections start with their heading. Numbering only for
+  real steps (How it works keeps I, II, III).
 - **Feature cards carry a picture** (Menno's Figma design, 10 Dec, #841; replaces "no cards in a grid"): a painted 4:3
   picture fading into the card, a heading and one line; phones two per row with a shorter line. No emoji as icons, no
   cards inside cards.

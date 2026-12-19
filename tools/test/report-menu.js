@@ -12,7 +12,7 @@ async function viewer(browser, extra) {
   await ctx.addInitScript(x => { window.SHEET = Object.assign({ mine: false, character: { id: 'viewtest' } }, x); }, extra);
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
   await covPage(p);
-  await p.goto(url(path.join(DIST, 'apptester2.html')));
+  await p.goto(url(path.join(DIST, 'stoutreed.html')));
   await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn'));
   // a stand-in for web/feedback.js's dialog: records what the sheet asks it to open
   await p.evaluate(() => { window.__fb = []; window.openFeedback = (k, o) => window.__fb.push([k, o]); });
@@ -53,7 +53,7 @@ withBrowser(async browser => {
   p = await viewer(browser, { portrait: 'face.jpg', visitor: true });
   check('a signed-out visitor: no Report row', !(await rows(p)).length);
   await p.done();
-  const o = await openSheet(browser, 'tester2', 390, 'light');
+  const o = await openSheet(browser, 'stoutreed', 390, 'light');
   await o.evaluate(() => { window.openFeedback = window.openFeedback || (() => {}); window.SHEET.portrait = 'face.jpg'; });
   check('the owner: no Report row', !(await rows(o)).length);
   await o.close2();
