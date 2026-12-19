@@ -168,3 +168,39 @@ The front page has to work for one visitor, on a phone, mid-scroll, who has neve
   don't go live. 🟡 Mind the launch plan: TTRPG Reddit dislikes AI art, so check which pictures go out at launch.
 - **Before calling it done:** screenshots at 390 × 844 and 1280 px, first screen and scrolled, nothing cut off or
   overlapping.
+
+## 10. Design review and the Figma sync (19 Dec 2026)
+
+Menno, 19 Dec: use the design-review and design-figma skills, keep Figma in step with the site, and write down what
+each review teaches. **What shipped (the CSS) is the truth for tokens; Figma is where new screens are designed.**
+
+**Design review** (skill `design-review`):
+- **Every visual change:** the matching playbook for what changed (break-ui for device-only UI, fix-layout-shift when
+  something moves while loading, polish before a launch-facing batch). Findings go in the Ready issue or the PR.
+- **Whole site, monthly** (with the first-of-month prune) **and before a launch:** `tools/check-pages.js` on staging,
+  the same on a local server with invented characters, `e2e-a11ypages`, `e2e-admin`, `e2e-accountux` and
+  `e2e-firstpaint`; then the critique and audit playbooks. Report to the project doc `claude/design-audit-<date>.md`
+  (scores, findings P0–P3 with evidence, what wasn't checked). Fixes become `Job:` issues; taste and rule questions go
+  to Menno as decisions, recommended option first.
+- **Check intent before flagging:** read this file, the Figma notes and the code comment at the spot. Two of the eight
+  findings on 19 Dec were deliberate (emoji turn into our icons by `web/icons.js`; the party scrolls sideways on
+  phones, 17 Dec).
+
+**Figma sync** (skill `design-figma`, file in README "Brand"), after a batch that changes colours, spacing, motion or
+type, and in the monthly review:
+1. Compare `src/theme.css` (light and dark) and the type scale in `web/home.css` with the Figma collections *Theme*
+   (modes Day and Night), *Colour* (the day/ and night/ values behind Theme) and *Tokens* (spacing, radius, motion,
+   front-page type sizes). Each variable's code syntax names its CSS variable, so a mismatch is a lookup, not a guess.
+2. Change Figma to match the CSS; never the other way round in a sync. A Figma design that should change the CSS is a
+   `Job:` issue.
+3. Refresh the section *Site now · <date>* on the BRAND DESIGN SYSTEM page with phone and laptop screenshots of what
+   shipped (front page, sign-in, home, account, sheet, staff), and compare proposals with it, not with older proposals.
+4. Save a named version in Figma's history. Never delete Figma variables or frames without Menno's yes; mark them
+   unused instead.
+
+**Learned on 19 Dec** (from `claude/design-audit-2026-12-19.md`):
+- Screenshots miss what happens while a page loads. A page whose first paint is drawn by a script gets a layout-shift
+  check on a slowed phone (390 px, CPU 4x), like `tools/test/web/e2e-firstpaint.js`; the target is under 0.1.
+- A sticky bar on a phone is at most one row (about 64 px); more tabs scroll sideways.
+- A change that departs from this file changes this file in the same PR. The front page's hero (Figma, 10 Dec) and §9
+  disagreed for nine days.
