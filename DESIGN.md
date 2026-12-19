@@ -218,3 +218,32 @@ type, and in the monthly review:
   done. A text box or a two-way switch in a row needs `max-width:100%` and wrapping, or 200 % text pushes the page sideways.
 - **Charts (dataviz, 19 Dec):** an SVG drawn at a fixed width shrinks with its card, and so does its text: size axis
   text to the card (container queries in `web/admin.css`), put grid lines on clean numbers, group big numbers.
+
+## 11. The UI rubric: is it good, not only does it work (19 Dec 2026, #1014)
+
+A UI job's Eval block names 3–5 of these lines by ID, plus job-specific lines (J1, J2…) if it needs them. The `dt-judge`
+agent scores each named line from screenshots alone (PIPELINE.md step 5); the gate is every named line at 4 or more.
+Each line points to the rule it checks; the rule wins where they differ. Spec and pilot: project doc
+`claude/ui-evals-spec.md`. The monthly prune cuts lines that caught nothing and adds lines for repeating misses.
+
+- **R1 Flow:** every window, panel and button in one flow has the same size, border and place (Sync → pick → Replace?
+  are one family). §1 "Familiar beats clever".
+- **R2 Edges:** text, icons, chips and buttons line up on shared edges; gaps come from the tokens, no stray offsets. §2
+  "Whitespace", §9 "One content width".
+- **R3 Stable:** nothing jumps, shifts or re-scrolls when something opens, loads, collapses or a keyboard appears
+  (layout shift under 0.1). §4 "Folds", §10 "Learned on 19 Dec".
+- **R4 Table:** readable and usable standing at the table, one hand, on a 320–390 px phone, with worst-case data and
+  200 % text. §1, §2 "Worst-case data", §6.
+- **R5 Targets:** tap targets 44 px at the least; a press state on every control, hover on pointer screens, a visible
+  focus ring. §2, §4 "Press", §6, §7.
+- **R6 Themes:** light and dark both right, the same contrast in both (text 4.5:1, large text 3:1), colour never the only
+  signal. §6 `theme-color`, §7.
+- **R7 Primary action:** the main action is obvious within 3 seconds and on the right; secondary actions don't compete.
+  §1 "Simplicity", §2, §9 "One primary button per section".
+- **R8 Voice:** plain labels a new player understands, the app's voice, arrows only on things that go somewhere, no
+  "A · B · C" lists, no lone word on a line. §2, §9 "Copy", CLAUDE.md "Voice and design".
+- **R9 Access:** the Tab order follows the screen's reading order and every stop shows its focus ring; every control has
+  a name a screen reader says (a word, not "button"). §7. The judge reads it from the focus screenshots and the
+  accessibility tree (role and name per control); `e2e-a11ypages` stays the automatic check.
+
+**Scores:** 5 no issue; 4 a nit only; 3 a visible flaw; 2 broken in some states; 1 broken.

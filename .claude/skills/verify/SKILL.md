@@ -16,6 +16,8 @@ Passing tests aren't the proof; a running app is. Menno can't read code, so the 
 3. **Look:** open `/tmp/verify/contact-signed-in.png` (and `contact-public.png` if public pages changed) with Read. Check
    the screens you changed at 390 px and 1280 px. If your screen isn't in check-pages' list, add it there in the same
    change, so the next chat sees it too.
+   A UI job with an Eval block: take a shot of each state it names (a scratch script for states check-pages
+   doesn't cover) and hand them to a fresh `dt-judge` (PIPELINE.md step 5, rubric in DESIGN.md §11).
 4. **Failures:** fix the cause. Never re-run until green, add sleeps or skip a test. After **three rounds** of fixes
    on the same failure, stop and report to Menno in one message: what fails, what you tried, your best guess.
    A test that fails without a cause in your change (it fails on a clean `staging` checkout too) is a flake: open a

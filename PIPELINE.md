@@ -18,7 +18,7 @@ sensitive). A job with one tier 2 part is tier 2; one sensitive part makes it se
 | 2 | Spec | builder chat, `dt-spec` | `## Spec` on the Job issue: acceptance checks and slices | every check is a test or a screenshot | skip | in the issue | issue + `claude/<name>-spec.md` |
 | 3 | Spec attack | fresh `dt-attack` | `Attack:` line on the issue, spec fixed | verdict "Spec holds" | skip | 1 round, Sonnet | up to 2 rounds, Opus |
 | 4 | Build | builder chat, `dt-build` per slice, own worktree | one job branch from `origin/staging` | slices' checks pass in `tools/verify.sh` | inline | sub-agents | sub-agents |
-| 5 | Review | fresh `dt-review`, run by the builder | `Review:` line in the Ready issue or fast-lane PR | no open Important | light | adversarial | security |
+| 5 | Review | fresh `dt-review` (and `dt-judge` on UI jobs with an Eval), run by the builder | `Review:` (and `Judge:`) line in the Ready issue or fast-lane PR | no open Important; every named rubric line ≥ 4 | light | adversarial | security |
 | 6 | Gates | the landing chat | tests, secrets, coverage, review, all green | `tools/gates.sh` and `tools/test.sh` green | yes | yes | yes, plus `all` |
 | 7 | Release | fast lane, merge chat, scheduled merge run | staging, then live | staging green; live = that commit | auto | auto | Menno's "ship it" |
 
@@ -96,6 +96,14 @@ What it does: a reader who didn't build it tries to break it, once per piece of 
   restart"). Nits get fixed or a one-line reason.
 - The result goes in the Ready issue or PR body: `Review: <mode>, <n> important fixed, <n> nits left with reasons;
   Re-ran: <commands → result>`.
+- **The judge (UI jobs with an Eval block; DESIGN.md §11, spec `claude/ui-evals-spec.md`):** after `tools/verify.sh`,
+  beside the fresh review, the builder starts a fresh `dt-judge` with only the screenshots of the states the Eval names
+  (from verify's run, plus any state it doesn't cover), the rubric line IDs, the reference and the anti-reference. Never
+  the code, the diff, the spec's reasoning or the builder's notes. Copy-only jobs: the R8 line only, with the changed
+  texts and no screenshots. **Gate:** every named line scores 4 or more. A line under 4 gets fixed and a fresh judge
+  round; two failed judge rounds: a fresh branch from the latest staging (CLAUDE.md "Two failures, then restart"). The
+  result goes beside the review line: `Judge: <line scores>; PASS`. An Eval with "Approval: Menno's contact sheet" (new
+  screens or flows) also waits for Menno's yes on that sheet; polish and fixes land on the judge's pass.
 - The merge chat doesn't review again. Only if resolving a conflict changed code lines (not just merging staging in)
   does it run a fresh `dt-review` on those lines.
 
@@ -142,7 +150,7 @@ Menno, 5 Dec 2026, for GardenLayer and 8 Dec for here: "for now, no users". Revi
 1. The chat is the lead: it plans, starts the agents, joins their results and is the only voice Menno hears. Agents
    can't ask Menno; they return open questions and the lead asks (CLAUDE.md standing rule 2).
 2. Each step's agent gets that step's input only: the attacker the spec and named files, the builder its slice, the
-   reviewer the diff and the spec. Never another agent's chat or reasoning.
+   reviewer the diff and the spec, the judge only screenshots and rubric lines. Never another agent's chat or reasoning.
 3. Same-model agents share blind spots: Menno's periodic Gemini review over landed work adds findings; it never replaces
    `dt-review` and no job waits for it (Menno, 8 Dec).
 4. One round of attack and of review; a second only after an Important finding; then stop and report.
@@ -161,7 +169,7 @@ account or a plugin: a chat has them only when its host offers them, and they ne
 | 2 Spec | agent `dt-spec`; `claude/dm-screen-spec.md` as the shape | superpowers `writing-plans` (slicing) |
 | 3 Spec attack | agent `dt-attack` | ui-craft `break-ui` (worst-case data); superpowers `systematic-problem-solving` |
 | 4 Build | skill `ponytail`; agent `dt-build`; skill `verify` (`tools/verify.sh`); `DESIGN.md` | superpowers `parallel-work`, `executing-plans`; ui-craft `animate`, `gestures`, `mobile-native` |
-| 5 Review | agent `dt-review`; `REVIEW.md` | superpowers `two-stage-review`; ui-craft `review-animations`, `emil-design-eng`; `ponytail-review` for on-demand reviews |
+| 5 Review | agents `dt-review` and `dt-judge`; `REVIEW.md`; `DESIGN.md` §11 | superpowers `two-stage-review`; ui-craft `review-animations`, `emil-design-eng`; `ponytail-review` for on-demand reviews |
 | 6 Gates | `tools/gates.sh`, `tools/test.sh`, `tools/coverage.js`, `.githooks/` | superpowers `verification-before-completion` |
 | 7 Release | `tools/release-eligible.js`; README "Shipping" | |
 | Prose that goes out | | anthropic `unslop` |
