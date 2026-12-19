@@ -61,6 +61,8 @@ try { PACKS = require(`${__hooks}/module_packs.js`); }
 catch (e) { if (typeof __hooks !== "undefined") console.log("packs: no module_packs.js (" + e + "): every character gets bare"); }   // a build always writes it; unbuilt runs (node) stay quiet
 // The pack file name (packs/<name>.js) for a D&D Beyond character id.
 module.exports.packFor = id => PACKS[id] || "bare";
+// Every module pack: { "<D&D Beyond character id>": "<served name>" } (ddb.pb.js points stored sheets at it at boot).
+module.exports.modulePacks = () => Object.assign({}, PACKS);
 
 // ── D&D Beyond ─────────────────────────────────────────────────────────────────────────────────────────────
 // Every fetch comes from this server's one IP, to an unofficial endpoint whose limits nobody knows, so it is careful:

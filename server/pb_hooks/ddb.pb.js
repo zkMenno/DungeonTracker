@@ -25,6 +25,18 @@ onBootstrap((e) => {
   if (url && s.meta.appURL !== url) { s.meta.appURL = url; e.app.save(s); }
 });
 
+// ── Module pack names ───────────────────────────────────────────────────────────────────────────────────
+// A module pack's file name changes every build (tools/modules.js), so at boot every sheet of a character with its own
+// pack is pointed at this build's name. Without it a sheet would ask for last build's file until its next sync, get
+// 404 and show bare (with bare's play state). Plain SQL: no hooks, no "updated" change, only rows that differ.
+onBootstrap((e) => {
+  e.next();
+  try {
+    for (const [id, pack] of Object.entries(require(`${__hooks}/ddb_utils.js`).modulePacks()))
+      e.app.db().newQuery("UPDATE characters SET pack = {:p} WHERE ddb_id = {:d} AND pack != {:p}").bind({ p: pack, d: Number(id) }).execute();
+  } catch (err) { console.log("packs: stored sheets not pointed at this build's pack names: " + err); }
+});
+
 // ── Email templates ─────────────────────────────────────────────────────────────────────────────────────────
 // PocketBase's own mails for the users collection (the sign-in code above all), and the dashboard's own sign-in code
 // (the _superusers OTP, #412), get the site's email layout from mail_utils.js at boot, so that file is the one place emails are designed. Saves only when something changed.
