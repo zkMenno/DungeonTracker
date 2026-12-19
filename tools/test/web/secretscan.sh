@@ -85,6 +85,27 @@ bash .githooks/secret-scan.sh HEAD~1..HEAD >"$W/out" 2>&1; check "…and a clean
 git rm -q src/plain.txt; bash .githooks/secret-scan.sh --worktree >"$W/out" 2>&1; check "private terms: a staged deletion passes (--worktree)" $?
 git reset -q --hard HEAD
 
+# CI's gate (audit 19 Dec): the workflows' "Secrets gate" step, as written in deploy.yml and pr-tests.yml, run here
+# with the terms in TERMS (the PRIVATE_TERMS secret); --tree reads one temp file, binary files' bytes included
+step=$(awk '/name: Secrets gate \(gitleaks\)/{f=1} f&&/^        run: \|/{r=1; next} r&&/^          /{sub(/^          /, ""); print; next} r{exit}' "$ROOT/.github/workflows/deploy.yml")
+step2=$(awk '/name: Secrets gate \(gitleaks\)/{f=1} f&&/^        run: \|/{r=1; next} r&&/^          /{sub(/^          /, ""); print; next} r{exit}' "$ROOT/.github/workflows/pr-tests.yml")
+[ -n "$step" ] && [ "$step" = "$step2" ] && grep -q 'secret-scan.sh --tree' <<<"$step"; check "CI gate: deploy.yml and pr-tests.yml run the same step, the whole-tree scan" $?
+TERMS= bash -c "$step" >"$W/out" 2>&1; r=$?; [ $r = 0 ] && grep -q 'No PRIVATE_TERMS secret' "$W/out"; check "CI gate: without the secret it warns and passes" $?
+TERMS=$'Zyx Fakename\nQuorvel Danbrig' bash -c "$step" >"$W/out" 2>&1; check "CI gate: with terms that are nowhere it passes" $?
+echo "// Quorvel Danbrig" > src/ci.js; commit "a term for CI"
+TERMS=$'Zyx Fakename\nQuorvel Danbrig' bash -c "$step" >"$W/out" 2>&1; r=$?; [ $r = 1 ] && grep -q 'line 2 of' "$W/out"; check "CI gate: a listed term in the tree fails the step, naming its line" $?
+! grep -qiF quorvel "$W/out"; check "…and never prints it" $?
+git reset -q --hard HEAD~1
+printf '%s\n' '-Wexl Morandi' > "$W/dash"; echo 'by -wexl morandi' > src/d.txt; commit "a term starting with -"
+PRIVATE_TERMS=$W/dash bash .githooks/secret-scan.sh --tree >"$W/out" 2>&1; [ $? = 1 ]; check "--tree: a term starting with - is found" $?
+git reset -q --hard HEAD~1
+printf '\x89PNG\x00\x01Quorvel Danbrig\x00\xff' > src/pic.png; commit "a term inside a binary file"
+bash .githooks/secret-scan.sh --tree >"$W/out" 2>&1; [ $? = 1 ]; check "--tree: a term inside a binary file is found" $?
+git reset -q --hard HEAD~1
+printf 'Q\0u\0o\0r\0v\0e\0l\0 \0D\0a\0n\0b\0r\0i\0g\0' > src/meta.bin; commit "a UTF-16 term"
+bash .githooks/secret-scan.sh --tree >"$W/out" 2>&1; [ $? = 1 ]; check "--tree: a term saved as UTF-16 (zero bytes between letters) is found" $?
+git reset -q --hard HEAD~1
+
 # this checkout: its own list (if any) holds real names that older history has, so these two run without it
 cd "$ROOT" && PRIVATE_TERMS=/nonexistent bash .githooks/secret-scan.sh --tree >"$W/own" 2>&1; check "this checkout's own tree passes" $?
 PRIVATE_TERMS=/nonexistent bash .githooks/secret-scan.sh HEAD >"$W/own" 2>&1; r=$?; check "this checkout's own history passes" $r

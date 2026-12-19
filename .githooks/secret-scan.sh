@@ -56,18 +56,23 @@ if [ -s "$TERMS" ]; then
   # changes or renames to (never the old names of deleted or renamed files: removing a name must pass), and messages
   plus(){ grep -E '^\+' | grep -vE '^\+\+\+ (b/|/dev/null)'; }
   files(){ while IFS= read -r -d '' f; do echo "$f"; [ -f "$f" ] && cat -- "$f"; done; }
+  # into one temp file, so each term is one grep over a file, not a copy of the whole tree through a pipe (CI's --tree
+  # reads about 180 MB: review 19 Dec measured 4 s a term that way, 73 ms this way). Zero bytes go, as the old
+  # $(…) did, so a name saved as UTF-16 (a zero between letters) still matches.
+  at=$(mktemp)
   case "${1:-}" in
-    --worktree) added=$( { git diff --cached; git diff; } | plus
+    --worktree) { { git diff --cached; git diff; } | plus
                 { git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR; git -c core.quotePath=false diff --name-only --diff-filter=ACMR; }
-                git ls-files -z --others --exclude-standard | files ) ;;
-    --tree) added=$(git ls-files -z --cached --others --exclude-standard | files) ;;
-    *) added=$(git log --format='%B' "$@"; git log -p --cc --format= "$@" | plus; git -c core.quotePath=false log --cc --format= --name-only --diff-filter=ACMR "$@") ;;
+                git ls-files -z --others --exclude-standard | files; } | tr -d '\0' > "$at" ;;
+    --tree) git ls-files -z --cached --others --exclude-standard | files | tr -d '\0' > "$at" ;;
+    *) { git log --format='%B' "$@"; git log -p --cc --format= "$@" | plus; git -c core.quotePath=false log --cc --format= --name-only --diff-filter=ACMR "$@"; } | tr -d '\0' > "$at" ;;
   esac
   n=0
   while IFS= read -r t || [ -n "$t" ]; do n=$((n+1)); t=$(printf '%s' "$t" | sed 's/[[:space:]]*$//')
     case "$t" in ''|'#'*|[[:space:]]'#'*) continue ;; esac
-    if printf '%s\n' "$added" | grep -qiF -- "$t"; then echo "private terms: line $n of $TERMS appears in what this scan covers"; pr=1; fi
+    if grep -qaiF -- "$t" "$at"; then echo "private terms: line $n of $TERMS appears in what this scan covers"; pr=1; fi
   done < "$TERMS"
+  rm -f "$at"
   [ "${pr:-0}" = 1 ] && echo "private terms: a real name or id is about to go public. Use an invented one (tools/test/lib.js lists them). Never push with --no-verify."
 fi
 [ $r = 1 ] && echo "secret scan: a secret is about to leave this machine. Take it out of the commit (amend or a new branch), and if it was ever pushed anywhere, rotate it. Never push with --no-verify to get past this."
