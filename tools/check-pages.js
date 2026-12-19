@@ -49,6 +49,7 @@ const SHOTS = [
   ['coins', 'SHEET', async p => { await p.evaluate(() => showTab('gear')); await p.waitForTimeout(300); await p.fill('#coin-amt', '2.5');
     await p.evaluate(() => { const b = [...document.querySelectorAll('[data-act]')].find(x => /spend/i.test(x.dataset.act || '')); if (b) b.click(); }); }, { signed: true }],
   ['temphp', 'SHEET', p => p.evaluate(() => { S.temp = 12; save(); paintVitals(); }), { signed: true, after: p => p.evaluate(() => { S.temp = 0; save(); }) }],
+  ['mycombos', 'SHEET', p => p.evaluate(() => { showTab('combos'); cbDialog(); }), { signed: true, after: p => p.evaluate(() => { const x = document.querySelector('.cbmodal [data-i="close"]'); if (x) x.click(); }) }],   // the player's own combos: ＋ New combo (#932)
   ['offline', 'SHEET', async p => { await p.context().setOffline(true); await p.waitForTimeout(1500); }, { signed: true, after: p => p.context().setOffline(false) }],
   // the PocketBase dashboard's sign-in code email as stored at boot (#412), rendered on a blank page (local only: the
   // test superuser reads it; outside pictures refused, so the logo's alt text shows)

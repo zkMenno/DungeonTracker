@@ -52,7 +52,7 @@ Menno can't read every change, so evidence decides what reaches him.
    (sign-in, permissions, data or the data model, money, DNS or keys, deploy files), legal or privacy text, AppInfra,
    or anything hard to undo waits for his "merge". Urgent security fixes: merge and tell him.
 2. **Decisions that wait:** for a reversible choice with a written recommendation, go with the recommendation if Menno
-   hasn't answered in 30 minutes (builder chats) or 3 days (other chats), and tell him what was chosen. Ask as a plain
+   hasn't answered in 30 minutes (every chat), and tell him what was chosen. Ask as a plain
    message: recommended option first, one-line consequence per option. Never for the data model or stored data, URLs,
    accounts and sign-in, permissions, payments and prices, deleting anything, legal or privacy text, anything public
    that's hard to take back, or what he said he decides himself: park the job instead.
