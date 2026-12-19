@@ -248,7 +248,7 @@ The core repository is AGPL and runs complete on its own (#651). Optional extras
 ## Brand
 
 All brand and design work lives in the **Figma file ["Dungeon Tracker"](https://www.figma.com/design/YW7SgtMdRKfDmxVHpqp2jM/Dungeon-Tracker)** (Menno, 2 Dec 2026):
-- **BRAND DESIGN SYSTEM:** logo set, colours, typography, components (`Logo/d20`, `Logo/Stacked`, `Logo/Horizontal`, `Button/*`, 204 `Icon/<name>` (every symbol in `src/icons.svg`, plus the dice and look glyphs)), colour variables (collection *Theme*, modes *Day* and *Night*), and text styles.
+- **BRAND DESIGN SYSTEM:** logo set, colours, typography, components (`Logo/d20`, `Logo/Stacked`, `Logo/Horizontal`, `Button/*`, 204 `Icon/<name>` (every symbol in `src/icons.svg`, plus the dice and look glyphs)), colour variables (collection *Theme*, modes *Day* and *Night*; each names its CSS variable), the *Tokens* collection (spacing, radius, motion, front-page type sizes), text styles, and the *Site now* screenshots of what shipped. Sync steps: `DESIGN.md` §10.
 - **APP ARCHITECTURE:** how the app and its server work.
 - *(Old Claude Design canvases — "Dungeon Tracker brand", its backup options, and "How Dungeon Tracker works" — are archives: never edit or treat them as current.)*
 
