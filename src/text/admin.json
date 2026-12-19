@@ -24,6 +24,8 @@
     "saved": "Saved.",
     "goesOn": "Closed: deleted with its screenshots on {date}.",
     "more": "Show more",
+    "showAll": "Show all",
+    "showLess": "Show less",
     "nothingHere": "Nothing here with these filters."
   },
   "panel": {

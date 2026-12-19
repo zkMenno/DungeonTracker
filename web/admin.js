@@ -16,6 +16,8 @@
   // the staff session {token, record, until}, or null when missing or past its time (tokens last 2 hours)
   const saved = () => { try { const t = JSON.parse(sessionStorage.getItem(KEY)); return t && t.until > Date.now() ? t : null; } catch (_) { return null; } };
   const keep = t => { try { t ? sessionStorage.setItem(KEY, JSON.stringify(t)) : sessionStorage.removeItem(KEY); } catch (_) {} };
+  // 128404 → "128 404" (a no-break space between thousands, the European way; break-ui 19 Dec: big counts were hard to read)
+  const grp = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
   // "23 Oct, 14:05"
   const when = iso => { const d = new Date(String(iso).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 
@@ -167,12 +169,11 @@
           try { const r = await api('/api/admin/recovery/new', { method: 'POST', body: { code: f.code.value } }); const s2 = saved(); if (s2) { s2.record.recoveryLeft = r.codes.length; keep(s2); } paintCodes(r.codes); }
           catch (e) { busy(f, false); fail(rb, e); } }; };
       // the code emails today: the server sends "1 / 100000"; shown as "1 of 100 000" (#108, sweep #67 item 21)
-      const grp = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
       const mailOf = v => { const m = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(String(v == null ? '' : v)); return m ? '{{admin.panel.ofBudget sent='+grp(m[1])+' budget='+grp(m[2])+'}}' : (v == null ? v : esc(v)); };
       let o; try { o = await api('/api/admin/overview'); } catch (e) { const b = el.querySelector('#admnums'); if (b) b.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
       const c = o.counts || {}, N = [['{{admin.panel.accounts}}', c.users], ['{{admin.panel.verifiedEmails}}', c.verified], ['{{admin.panel.newThisWeek}}', c.newUsers7d], ['{{admin.panel.characters}}', c.characters],
         ['{{admin.panel.sharedWithParty}}', c.sharedParty], ['{{admin.panel.sharedWithAll}}', c.sharedAll], ['{{admin.panel.notes}}', c.notes], ['{{admin.panel.feedback}}', c.feedback], ['{{admin.panel.emailsToday}}', mailOf(c.mailToday)]];
-      el.querySelector('#admnums').innerHTML = N.map(([k, v]) => '<div class="admnum"><b class="num">' + (v == null ? '–' : v) + '</b><span>' + k + '</span></div>').join('');
+      el.querySelector('#admnums').innerHTML = N.map(([k, v]) => '<div class="admnum"><b class="num">' + (v == null ? '–' : typeof v === 'number' ? grp(v) : v) + '</b><span>' + k + '</span></div>').join('');
       paintCharts(o.charts);
     }
     // ── Tabs ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -191,6 +192,7 @@
           if (r.left < n.left) row.scrollLeft -= n.left - r.left + 8; else if (r.right > n.right) row.scrollLeft += r.right - n.right + 8; }
         try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {}
         if (k === 'art' && ADMIN && !ART.mons) loadArt();   // the art library loads when its tab is first opened (210 KB of prompts)
+        if (k === 'feedback') foldNotes();
         if (k === 'emails' && !el.querySelector('#admnotify .admnr')) loadNotify();   // ✉️ Emails: loaded when first opened
         if (k === 'previews' && window.DTPreviews && !el.querySelector('.admprevgrid')) window.DTPreviews.load({ api, token: () => (saved() || {}).token, esc, root: el }); };   // 🔗 Link previews (web/admin-previews.js, #546)
       el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
@@ -211,27 +213,29 @@
       const d0 = new Date(c.from + 'T00:00:00Z'), dayAt = i => new Date(d0.getTime() + i * 864e5);
       const short = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
       const sum = a => a.reduce((t, n) => t + n, 0);
+      // the grid's middle line on a clean number, 1, 2, 2.5 or 5 times a power of ten (198 → 200, 2 105 → 2 500; dataviz pass, 19 Dec)
+      const niceStep = v => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, v)))); return Math.max(1, [1, 2, 2.5, 5, 10].map(m => m * p).find(x => x >= v && Number.isInteger(x))); };
       // a 30-day column chart: 4 px rounded tops on a zero baseline, 2 px gaps, a recessive grid at 0 and the top
       const columns = (key, title, tip, vals) => {
-        const W = 600, H = 170, L = 26, B = 22, T = 8, max = Math.max(1, ...vals), top = Math.max(2, Math.ceil(max / 2) * 2), step = (W - L) / vals.length, bw = Math.max(2, step - 2);
+        const W = 600, H = 170, B = 22, T = 8, max = Math.max(1, ...vals), top = 2 * niceStep(max / 2), L = 14 + 10 * grp(top).length, step = (W - L) / vals.length, bw = Math.max(2, step - 2);
         const y = v => T + (H - T - B) * (1 - v / top), base = y(0);
         const bars = vals.map((v, i) => { const x = L + i * step + 1, h = base - y(v), r = Math.min(4, h, bw / 2);
           return (v ? '<path class="admbar" d="M' + x + ' ' + base + 'V' + (base - h + r) + 'q0 -' + r + ' ' + r + ' -' + r + 'H' + (x + bw - r) + 'q' + r + ' 0 ' + r + ' ' + r + 'V' + base + 'Z"/>' : '')
             + '<rect class="admhit" x="' + (L + i * step) + '" y="' + T + '" width="' + step + '" height="' + (H - T - B) + '" data-tip="' + esc(tip(short(dayAt(i)), v)) + '"/>'; }).join('');
-        const grid = [0, top / 2, top].map(v => '<line class="admgrid" x1="' + L + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="admax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>').join('');
+        const grid = [0, top / 2, top].map(v => '<line class="admgrid" x1="' + L + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="admax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + grp(v) + '</text>').join('');
         const ticks = [0, 14, vals.length - 1].map(i => '<text class="admax" x="' + (L + i * step + step / 2) + '" y="' + (H - 6) + '" text-anchor="' + (i ? i === vals.length - 1 ? 'end' : 'middle' : 'start') + '">' + short(dayAt(i)) + '</text>').join('');
         return '<section class="card admchart" data-chart="' + key + '"><h2 class="sech">' + title + '</h2>'
-          + '<p class="small muted admtotal">{{plain:admin.panel.chartTotal n=' + sum(vals) + '}}</p>'
+          + '<p class="small muted admtotal">{{plain:admin.panel.chartTotal n=' + grp(sum(vals)) + '}}</p>'
           + '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(title) + '">' + grid + bars + ticks + '</svg><div class="admtip" hidden></div>'
           + '<table class="sr-only"><caption>' + title + '</caption><tbody>' + vals.map((v, i) => '<tr><th scope="row">' + short(dayAt(i)) + '</th><td>' + v + '</td></tr>').join('') + '</tbody></table></section>';
       };
       // horizontal bars, each with its label on the left and its number at the end
-      const hbars = (key, title, rows) => { const max = Math.max(1, ...rows.map(r => r[1]));
-        return '<section class="card admchart" data-chart="' + key + '"><h2 class="sech">' + title + '</h2><div class="admhbars">' + rows.map(([t, v]) =>
-          '<div class="admhrow"><span class="admhl">' + t + '</span><span class="admhtrack"><span class="admhbar" style="width:' + (v ? Math.max(1.5, v / max * 100) : 0) + '%"></span></span><b class="num">' + v + '</b></div>').join('')
+      const hbars = (key, title, rows) => { const max = Math.max(1, ...rows.map(r => r[1])), wide = Math.max(...rows.map(r => grp(r[1]).length));
+        return '<section class="card admchart" data-chart="' + key + '"><h2 class="sech">' + title + '</h2><div class="admhbars" style="--numw:' + wide + 'ch">' + rows.map(([t, v]) =>
+          '<div class="admhrow"><span class="admhl">' + t + '</span><span class="admhtrack"><span class="admhbar" style="width:' + (v ? Math.max(1.5, v / max * 100) : 0) + '%"></span></span><b class="num">' + grp(v) + '</b></div>').join('')
           + '</div></section>'; };
-      box.innerHTML = columns('signups', '{{admin.panel.chartSignups}}', (d, v) => '{{plain:admin.panel.tipSignups day=' + d + ' n=' + v + '}}', c.signups)
-        + columns('characters', '{{admin.panel.chartCharacters}}', (d, v) => '{{plain:admin.panel.tipCharacters day=' + d + ' n=' + v + '}}', c.characters)
+      box.innerHTML = columns('signups', '{{admin.panel.chartSignups}}', (d, v) => '{{plain:admin.panel.tipSignups day=' + d + ' n=' + grp(v) + '}}', c.signups)
+        + columns('characters', '{{admin.panel.chartCharacters}}', (d, v) => '{{plain:admin.panel.tipCharacters day=' + d + ' n=' + grp(v) + '}}', c.characters)
         + hbars('ways', '{{admin.panel.chartWays}}', [['{{admin.panel.waysPassword}}', c.ways.password]].concat(Object.entries(window.SIGNIN_NAMES || {}).map(([k, name]) => [name, c.ways[k] || 0])))
         + hbars('sharing', '{{admin.panel.chartSharing}}', [['{{admin.panel.sharePrivate}}', c.sharing.private], ['{{admin.panel.shareHidden}}', c.sharing.hidden || 0], ['{{admin.panel.shareParty}}', c.sharing.party], ['{{admin.panel.sharePublic}}', c.sharing.public]]);
       // hover or tap a day: its count, above the column
@@ -270,7 +274,7 @@
         + (f.issue ? ', <a href="https://github.com/zkMenno/DungeonTracker/issues/' + Number(f.issue) + '" target="_blank" rel="noopener">#' + Number(f.issue) + '</a>' : '') + '</span>'
         + '<span class="admfbact"><label class="admfbs"><span class="sr-only">{{admin.fb.status}}</span><select data-st>' + FBST.map(([v, t]) => '<option value="' + v + '"' + (v === f.status ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>'
         + '<button class="btn small" type="button" data-del="' + esc(f.id) + '">{{admin.fb.delete}}</button></span></div>'
-        + '<p class="admfbt">' + esc(f.text) + '</p>'
+        + '<p class="admfbt">' + esc(f.text) + '</p><button class="btn small admfbfull" type="button" aria-expanded="false" hidden>{{admin.fb.showAll}}</button>'
         + (f.contact ? '<p class="small">{{admin.panel.replyTo}} <a href="mailto:' + esc(f.contact) + '">' + esc(f.contact) + '</a></p>' : '')
         + (f.device ? '<p class="small muted">' + esc(f.device) + '</p>' : '')
         + (f.kind === 'report' ? fbRep(f) : '')
@@ -306,7 +310,19 @@
       box.querySelector('.admfbmore').innerHTML = d.more ? '<button class="btn small" type="button" id="admfbmorebtn">{{admin.fb.more}}</button>' : '';
       const mb = box.querySelector('#admfbmorebtn'); if (mb) mb.onclick = () => { mb.disabled = true; loadFeedback(true); };
       list.querySelectorAll('.admshot:not([data-loaded])').forEach(loadShot);
+      foldNotes();
     }
+    // a long note shows its first 8 lines (.admfbt.fold, web/admin.css); Show all opens the rest (break-ui 19 Dec: a
+    // 4,000-letter note filled five phone screens). Only a note that overflows gets the fold and the button, so nothing is
+    // ever cut off without one. Measured while the Feedback tab shows (a hidden tab has no height): after a load, when
+    // the tab opens, and when the window changes width (a 7-line note on a laptop wraps past 8 on a phone; review 19 Dec).
+    function foldNotes(){
+      el.querySelectorAll('.admfbfull[hidden]').forEach(b => { const t = b.previousElementSibling; if (!t.clientHeight) return;
+        t.classList.add('fold'); if (t.scrollHeight <= t.clientHeight + 2) { t.classList.remove('fold'); return; }
+        b.hidden = false;
+        b.onclick = () => { const on = t.classList.toggle('full'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? '{{plain:admin.fb.showLess}}' : '{{plain:admin.fb.showAll}}'; }; });
+    }
+    let foldRaf = 0; if (!el.dataset.foldOn) { el.dataset.foldOn = '1'; addEventListener('resize', () => { cancelAnimationFrame(foldRaf); foldRaf = requestAnimationFrame(foldNotes); }); }
     // one screenshot into its thumbnail button (and kept for the big view)
     const shotUrl = new Map();
     async function loadShot(b){
@@ -613,7 +629,7 @@
       const ok = m => { const p = sec.querySelector('.admok'); if (p) p.textContent = m; };
       const draw = async () => {
         let d; try { d = await api('/api/admin/staff'); } catch (e) { fail(sec, e); return; }
-        box.innerHTML = '<ul class="admstaffl">' + d.items.map(s => '<li class="admst" data-id="' + esc(s.id) + '"><div class="admsthead"><span class="admstav" aria-hidden="true">' + esc((s.name || s.email).slice(0, 1).toUpperCase()) + '</span>'
+        box.innerHTML = '<ul class="admstaffl">' + d.items.map(s => '<li class="admst" data-id="' + esc(s.id) + '"><div class="admsthead"><span class="admstav" aria-hidden="true">' + esc(([...(s.name || s.email)].find(ch => /[\p{L}\p{N}]/u.test(ch)) || '?').toUpperCase()) + '</span>'
           + '<div class="admstwho"><div class="admun"><b>' + esc(s.name || s.email) + '</b><span class="chip">' + ROLE[s.role] + '</span>' + (s.self ? '<span class="small muted">{{admin.staff.you}}</span>' : '') + '</div>'
           + '<span class="small muted">' + esc(s.email) + '</span></div>'
           + '<span class="chip admstate' + (s.app ? ' ok' : '') + '">' + (s.app ? '🔐 {{admin.staff.appOn}}' : s.invited ? '✉️ {{admin.staff.invited}}' : '{{admin.staff.noAppYet}}') + '</span></div>'
