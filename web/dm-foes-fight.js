@@ -106,7 +106,8 @@
   // The start of a turn-order row's turn (dm.js, on Next turn): its copies get their legendary actions back and roll
   // to recharge what they spent
   async function turnStart(key){
-    ensure(); const ids = S.fight.init[key]; if (!Array.isArray(ids)) return;
+    ensure(); if (S.away) return;   // a tab that doesn't hold the table: its recharge rolls and spent actions would be lost (#504)
+    const ids = S.fight.init[key]; if (!Array.isArray(ids)) return;
     const list = ids.map(copyOf).filter(c => c && alive(c));
     let changed = false;
     list.forEach(c => { if (c.lu) { c.lu = 0; changed = true; } });
@@ -291,7 +292,7 @@
       + '<div class="row saverow"><button type="button" class="btn" id="foegsclose">{{home.dm.foes.bookClose}}</button><button type="button" class="btn primary" id="foegsgo"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.gsRoll}}</button></div></div>';
   }
   // the turn order's Roll initiative (#868, D3: next to New fight in dm.js's turn order card); none without enemies
-  const initBtn = () => { ensure(); const f = S.fight; if (!f.copies.length) return '';
+  const initBtn = () => { ensure(); const f = S.fight; if (!f.copies.length || S.away) return '';   // a tab that doesn't hold the table rolls nothing (#504)
     const todo = f.copies.some(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
     return '<button type="button" class="btn' + (todo ? ' primary' : '') + '" id="foeinit"' + (todo && !S.busy ? '' : ' disabled') + '>🎲 {{home.dm.foes.rollInit}}</button>'; };
   // the enemies waiting for a fight to start (the Overview's "16 enemies ready", D4): those still up

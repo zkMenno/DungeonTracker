@@ -75,6 +75,7 @@
   // Returns {n: copies added (0 or 1), msg: the line to show, '' with no table}.
   async function addNpc(npc){
     ensure(); if (!S.tid || !npc) return { n: 0, msg: '' };
+    if (S.away) return { n: 0, msg: '{{plain:home.dm.foes.away}}' };   // another tab holds this fight (#504): nothing is added here
     const name = Array.from(txt(npc.name, 60) || '?').slice(0, 56).join(''), bk = /^book:(2014|2024):([a-z0-9-]{1,40})$/.exec(npc.foe || '');
     const own = npc.role ? { name, role: npc.role, sp: npc.sp, age: npc.age } : { name };   // no role: the type's own stays
     let base;
