@@ -6,11 +6,13 @@ explain outcomes and prove them with tests and screenshots. Code map: `claude/sh
 build, tests and deploy: `README.md`. Every code file opens with a header saying what it does and why. Lean coding
 rules: `.claude/skills/ponytail/SKILL.md`; this file, `REVIEW.md` and `DESIGN.md` win over any global Ponytail hook.
 
-## Guardrails that run by themselves
-`.claude/settings.json` denies reading `.env` files, discarding work (`reset --hard`, `clean`, `restore`, stash drops),
-force pushes, and edits to the guardrail files. In cloud sessions a Stop hook runs `.claude/check.sh` (build + lint)
-and sends you back while it fails, up to 3 tries. If a guardrail blocks something the job really needs, stop and tell
-Menno; don't route around it.
+## Guardrails
+Before you say a job is done, run `bash .claude/check.sh` (build + lint, about 20 seconds) and fix what fails; three rounds at most, then
+report what still fails. Never read `.env` files, discard uncommitted work (`reset --hard`, `clean`, `restore`, stash
+drops), force-push, or edit `.claude/` unless Menno asks: those can't be undone, or would let a change loosen its own checks.
+`.claude/settings.json` enforces all of this in Claude Code started from the repo root (deny rules, and a Stop hook that
+runs `check.sh` in cloud sessions). Cowork chats don't load that file, so there these rules are yours to keep. If one
+blocks something the job really needs, stop and tell Menno.
 
 ## Start and end of every session
 At the start, before any push to `staging` or `main`, and before finishing, check open `handoff` issues
