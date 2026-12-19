@@ -213,3 +213,8 @@ type, and in the monthly review:
 - A sticky bar on a phone is at most one row (about 64 px); more tabs scroll sideways.
 - A change that departs from this file changes this file in the same PR. The front page's hero (Figma, 10 Dec) and §9
   disagreed for nine days.
+- **Worst-case data (break-ui, 19 Dec):** demo data hid six breaks on the staff and Account pages. Feed a screen its
+  limits (a 4,000-letter note, a 120-letter name, 6-digit counts, an emoji first letter, 200 % text) before calling it
+  done. A text box or a two-way switch in a row needs `max-width:100%` and wrapping, or 200 % text pushes the page sideways.
+- **Charts (dataviz, 19 Dec):** an SVG drawn at a fixed width shrinks with its card, and so does its text: size axis
+  text to the card (container queries in `web/admin.css`), put grid lines on clean numbers, group big numbers.
