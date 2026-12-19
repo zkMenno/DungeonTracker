@@ -9,12 +9,13 @@ import (
 	"image/color"
 	"image/png"
 	"runtime"
+	"runtime/debug"
 	"sync/atomic"
 	"testing"
 	"time"
 )
 
-const mapPeakMax = 120 << 20 // heap growth allowed while one map at the limit is made
+const mapPeakMax = 95 << 20 // heap growth allowed while one map at the limit is made: ~75 MB measured (#981), one more 32 MB copy fails
 
 func pngOf(w, h int) []byte {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -28,8 +29,12 @@ func pngOf(w, h int) []byte {
 	return b.Bytes()
 }
 
-// peak heap growth (bytes) while f runs, sampled every millisecond
+// peak heap growth (bytes) while f runs, sampled every millisecond. HeapAlloc counts garbage not yet collected, and at
+// the default GOGC=100 the heap may grow to twice the live size before a collection: the reading swung from 85 to 130 MB
+// with when a GC cycle ended (a starved GC under tools/test.sh --parallel, or GOMAXPROCS=1; #981). A 10% target while
+// measuring keeps the reading near the live memory makeMap needs, the same under any load.
 func peakDuring(f func()) uint64 {
+	defer debug.SetGCPercent(debug.SetGCPercent(10))
 	runtime.GC()
 	var base runtime.MemStats
 	runtime.ReadMemStats(&base)
