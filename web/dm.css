@@ -423,3 +423,23 @@ details.hbmore>summary:focus-visible{outline:2px solid var(--brass);outline-offs
 .hbpic{display:flex;align-items:center;gap:12px;min-width:0}
 .hbpic img{flex:none;border-radius:12px;border:1px solid var(--line);object-fit:cover}
 .hbpic p{margin:0;text-wrap:pretty}
+/* ── 🧰 Chests (#297, web/dm-chests.js): the card under the homebrew library. A chest per row (its name, a state line,
+   what's in it once open, what stayed after Hand out, its buttons on the right); the form opens in the card. Long
+   names wrap whole (40 characters, a homebrew item's 60). */
+.chests{display:grid;gap:12px}
+.chests .dmmsg:empty{display:none}
+.chlist,.chitems,.chwhy,.chlines,.chfound{list-style:none;margin:0;padding:0;display:grid;gap:4px;min-width:0}
+.chlist{gap:12px}
+.chrow{display:grid;gap:8px;min-width:0;padding:12px 0 0;border-top:1px solid var(--line)}
+.chrow:first-child{border-top:0;padding-top:0}
+.chhead{display:grid;min-width:0}
+.chname,.chitems li,.chwhy li,.chln{overflow-wrap:anywhere;min-width:0;text-wrap:pretty}
+.chsub{margin:0;font-weight:600}
+.chform{display:grid;gap:12px;min-width:0;padding-top:12px;border-top:1px solid var(--line)}
+.chline{display:flex;align-items:center;gap:8px;min-width:0}
+.chln{flex:1 1 auto}
+.chline input{font:inherit;padding:10px 8px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:4.5rem;flex:none;font-variant-numeric:tabular-nums}
+.chline .btn.small{flex:none;min-height:44px;min-width:44px}
+.chcoins{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}   /* the five on one row, 320 px too */
+.chform .dmfield{min-width:0}
+.chcoins input{min-width:0;width:100%;padding:10px 6px;font-variant-numeric:tabular-nums}

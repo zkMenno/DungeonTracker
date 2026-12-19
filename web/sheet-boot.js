@@ -253,6 +253,26 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
       const conn = window.onReconnect(pb, () => { if (live) soon(); }, sub.ready);
       return () => { live = false; clearTimeout(timer); sub.stop(); conn(); };
     },
+    // Treasure chests (#297, engine §23d; routes: server/pb_hooks/chests.pb.js): the owner's sheet at a table only.
+    // watch(table, cb): cb(chests) now, on every ping on dt/chests/<table> (server/live_pings.go; the ping carries
+    // nothing) and after a reconnect, as handouts() above; returns a function that stops it. open and pick send this
+    // character; each answers {chest}. A refusal keeps the last list (the next ping or reconnect reads again).
+    chests: mine && !visitor ? {
+      watch(id, cb) {
+        let live = true, timer = null, busy = false, again = false;
+        const read = () => { if (busy) { again = true; return; } busy = true;
+          pb.send('/api/chests?table=' + encodeURIComponent(id), { requestKey: null })
+            .then(r => { if (live) cb((r && r.chests) || []); }, () => {})
+            .finally(() => { busy = false; if (again && live) { again = false; read(); } }); };
+        const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };
+        read();
+        const sub = window.liveSub(pb, () => pb.realtime.subscribe('dt/chests/' + id, soon));
+        const conn = window.onReconnect(pb, () => { if (live) soon(); }, sub.ready);
+        return () => { live = false; clearTimeout(timer); sub.stop(); conn(); };
+      },
+      open: id => pb.send('/api/chests/' + encodeURIComponent(id) + '/open', { method: 'POST', body: { char: ch.id }, requestKey: null }),
+      pick: (id, i, on) => pb.send('/api/chests/' + encodeURIComponent(id) + '/pick', { method: 'POST', body: { char: ch.id, i, on }, requestKey: null }),
+    } : null,
     // a handout's picture as an address for <img>: an upload through a file token (the phone copy unless big), an art-library
     // picture fetched with the sign-in header (GET /api/art/… needs it) as a data: address (the CSP allows no blob:
     // pictures), kept while the page is open (artPics)

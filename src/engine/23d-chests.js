@@ -1,0 +1,95 @@
+/* ============================================================================
+   §23d TREASURE CHESTS — the DM's chest on your sheet (web app; #297; spec: project doc claude/treasure-chests-spec.md
+   rev 3; routes: server/pb_hooks/chests.pb.js; the DM's side: web/dm-chests.js)
+   Menno: "the DM fills a chest … players open it together … makes loot a shared table moment." At a table (§23's
+   SR.table) the owner's sheet listens to the table's chests (window.SHEET.chests, web/sheet-boot.js: the server's ping
+   dt/chests/<table>, then GET /api/chests). A placed chest shows as a card above the tabs' content: closed (its name and
+   Open), then, once anyone at the table opens it, a short opening (under 300 ms, none with reduced motion) and its
+   contents. A tap on an item takes one (one of a stack), a tap again puts it back; everyone's picks show live, a Hidden
+   character's as "Taken". Nothing reaches the sheet here: the DM's Hand out writes the items (accepted DM gifts and
+   their added items) and the coins into the play record on the server, and the sheet picks them up through its normal
+   load and sync (§21, §11 giftsLoad). After Hand out the card says so in one line until the page is left.
+   Opening and picking need a connection (the server checks stock and the share mode in one transaction).
+   Defines: CH, chListen, chCard, chPaint. Relies on: SR, srActive (§23), window.SHEET.chests, esc, $ (§2), gearToast,
+   giftsLoad (§11), reduceMotion (§4). Called from srListen (§23) whenever the table changes; drawn by render (§13).
+   ============================================================================ */
+// var, not const: render() (§13) draws the card's box and may run before this section has
+var CH = { table: '', list: [], first: true, unsub: null, busy: false, anim: new Set(), done: new Set() };
+// the table this sheet rolls to changed (or was just found): listen to its chests instead
+function chListen(){
+  const api = window.SHEET.chests, want = api && srActive() ? SR.table.id : '';
+  if (want === CH.table) return;
+  if (CH.unsub) { try { CH.unsub(); } catch (_) {} CH.unsub = null; }
+  CH.table = want; CH.list = []; CH.first = true; CH.anim.clear(); CH.done.clear(); chPaint();
+  if (want) CH.unsub = api.watch(want, list => { if (CH.table === want) chTake(list); });
+}
+// a fresh list (or one chest from a route's answer): placed → open plays the opening, a chest handed out while this
+// page watched keeps its one line, and the gifts are read again (their added items come with the play record)
+function chTake(list){
+  const was = new Map(CH.list.map(c => [c.id, c.state]));
+  let handed = false;
+  list.forEach(c => { const w = was.get(c.id); if (CH.first || !w) return;
+    if (w === 'placed' && c.state === 'open' && !reduceMotion()) CH.anim.add(c.id);
+    if (w !== 'done' && c.state === 'done') { CH.done.add(c.id); handed = true; } });
+  CH.list = list; CH.first = false; chPaint();
+  if (handed && typeof giftsLoad === 'function') giftsLoad();
+}
+const chOne = c => chTake(CH.list.map(x => x.id === c.id ? c : x));
+const chOnline = () => navigator.onLine;
+// one item row: its name with "×3" for a stack, who took it, tap to take, tap again to put back
+function chItem(c, e){
+  const picks = c.picks.filter(p => p.i === e.i), mine = picks.some(p => p.mine), nm = String((e.item || {}).name || '');
+  const name = e.gone || !nm ? '{{gear.chest.gone}}' : esc(nm) + (e.qty > 1 ? '&nbsp;<span class="chqty">×' + e.qty + '</span>' : '');
+  const who = picks.map(p => p.who ? esc(p.who) : '{{gear.chest.taken}}').join(', ');
+  // the share mode's limit (One each: yours is taken; Choose N: the party's picks are used) turns the others off too
+  const full = c.mode === 'each' ? c.picks.some(p => p.mine) : c.mode === 'choose' && c.picks.length >= c.n;
+  const off = !chOnline() || CH.busy || e.gone || (!mine && (!(e.left > 0) || full));
+  const lbl = mine ? '{{attr:gear.chest.putBack item=' + esc(nm) + '}}' : '{{attr:gear.chest.take item=' + esc(nm) + '}}';
+  return '<li><button type="button" class="chitem' + (mine ? ' mine' : '') + '" data-ch="pick" data-id="' + esc(c.id) + '" data-i="' + e.i + '" aria-pressed="' + mine + '"'
+    + (off ? ' disabled' : '') + (e.gone ? '' : ' aria-label="' + lbl + '"') + '><span class="chname">' + name + '</span>'
+    + (who ? '<span class="chwho">' + who + '</span>' : '') + '</button></li>';
+}
+// the share mode in plain words, with what's left of a Choose N
+function chMode(c){
+  if (c.mode === 'each') return '{{gear.chest.modeEach}}';
+  if (c.mode === 'party') return '{{gear.chest.modeParty}}';
+  const left = Math.max(0, c.n - c.picks.length);
+  return '{{gear.chest.modeChoose n=' + c.n + ' left=' + left + '}}';
+}
+const chCoins = co => COINS.map(([k]) => k).filter(k => (co || {})[k] > 0).map(k => co[k] + ' ' + k).join(', ');
+function chHtml(c){
+  if (c.state === 'done') return '<p class="chdone" role="status"><span class="emo" aria-hidden="true">💰</span> {{gear.chest.handedOut name=' + esc(c.name) + '}}</p>';
+  const open = c.state === 'open', net = chOnline();
+  const head = '<div class="chhead"><h2><span class="emo" aria-hidden="true">💰</span><span class="chtitle">' + esc(c.name) + '</span></h2>'
+    + (open ? '' : '<button type="button" class="btn primary chopen" data-ch="open" data-id="' + esc(c.id) + '"' + (net && !CH.busy ? '' : ' disabled') + '>{{gear.chest.open}}</button>') + '</div>';
+  const body = open ? '<div class="chbody"><p class="chmode">' + chMode(c) + '</p><ul class="chitems">' + (c.items || []).map(e => chItem(c, e)).join('') + '</ul>'
+    + (chCoins(c.coins) ? '<p class="chcoins">{{gear.chest.coins coins=' + esc(chCoins(c.coins)) + '}}</p>' : '') + '</div>'
+    : '<p class="chmode">{{gear.chest.closed}}</p>';
+  return '<section class="card chestcard' + (CH.anim.has(c.id) ? ' opening' : '') + '" data-chest="' + esc(c.id) + '">' + head + body
+    + (net ? '' : '<p class="chnet">{{gear.chest.offline}}</p>') + '</section>';
+}
+// every chest this sheet shows: placed, open, and the ones handed out while this page watched
+function chCard(){
+  if (!CH || !CH.table) return '';
+  return CH.list.filter(c => c.state === 'placed' || c.state === 'open' || (c.state === 'done' && CH.done.has(c.id))).map(chHtml).join('');
+}
+function chPaint(){
+  const el = $('#chestbox'); if (!el) return;
+  el.innerHTML = chCard(); CH.anim.clear();   // the opening plays once
+}
+// a route's refusal in words: offline (no answer) or the server's own message
+const chErr = e => !e || !e.status ? '{{plain:gear.chest.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
+async function chDo(b){
+  const api = window.SHEET.chests, c = CH.list.find(x => x.id === b.dataset.id);
+  if (!api || !c || CH.busy) return;
+  if (!chOnline()) return gearToast('{{plain:gear.chest.offline}}');
+  const i = +b.dataset.i, on = b.dataset.ch === 'pick' ? !c.picks.some(p => p.i === i && p.mine) : null;
+  CH.busy = true;
+  let r = null;
+  try { r = b.dataset.ch === 'open' ? await api.open(c.id) : await api.pick(c.id, i, on); } catch (e) { gearToast(chErr(e)); }
+  CH.busy = false;
+  if (r && r.chest) chOne(r.chest); else chPaint();
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#chestbox [data-ch]'); if (b && !b.disabled) chDo(b); });
+// the buttons follow the connection
+addEventListener('online', chPaint); addEventListener('offline', chPaint);

@@ -8,7 +8,7 @@
 // name as an SRD one ("Spellcasting" of an Eldritch Knight) still counts as paid.
 // Names are stored normalised (norm below; the same rule as normName in server/rules_text.go): lower case, curly
 // apostrophes straight, spaces squeezed, a trailing "(…)" left out ("Action Surge (2 uses)" → "action surge").
-// Source: 5e-bits/5e-database (github.com/5e-bits/5e-database, src/2014/en and src/2024/en).
+// Source: 5e-bits/5e-database (github.com/5e-bits/5e-database, src/2014/en and src/2024/en), plus data/items.json's names.
 // usage: git clone --depth 1 https://github.com/5e-bits/5e-database /tmp/5e-database
 //        node tools/srd-names.js /tmp/5e-database
 'use strict';
@@ -54,6 +54,10 @@ for (const ed of ['2014', '2024']) {
   // a subclass with no features of its own listed still counts as the SRD's (its name is what's checked)
   for (const s of J(ed, 'Subclasses')) { const cls = s.class.name, sub = subName[s.index]; const per = out.subclasses[ed][cls] = out.subclasses[ed][cls] || {}; per[sub] = per[sub] || new Set(); }
 }
+// and every item of the app's own book list (data/items.json, the ➕ Add item list and the DM's chests, #297): its
+// source is the SRD 5.2.1 (CC-BY-4.0), which adds a few names the 5e-database lists lack (Airship, Spell Scroll,
+// Level 2 to 9), so a chest can hold any item a player can add
+for (const x of JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'items.json'), 'utf8')).items) add(out.items, x.n);
 const sorted = s => [...s].sort();
 const json = { source: out.source };
 for (const k of ['spells', 'species', 'items', 'feats', 'traits', 'backgrounds', 'monsters', 'options']) json[k] = sorted(out[k]);

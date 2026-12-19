@@ -2307,6 +2307,30 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
    left and Refuse / Accept (the primary one last, on the right) beside them, or under them when there's no room */
 .giftrow{align-items:center}
 .giftrow .n{flex:1 1 12em;text-wrap:pretty;overflow-wrap:anywhere}
+/* Treasure chests on the sheet (#297, engine §23d): a card above the page's columns while a chest is placed or open.
+   The opening is a one-shot flourish (rare: once a chest), under 300 ms with the motion tokens; none with reduced motion. */
+.chestwrap{display:grid;gap:14px;margin-bottom:14px;min-width:0} .chestwrap:empty{display:none}
+.chestcard{border-color:var(--brass)}
+.chhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chhead h2{flex:1 1 12em;min-width:0;margin:0;overflow-wrap:anywhere;text-wrap:balance}
+.chhead .chopen{min-height:44px;padding-inline:22px;margin-left:auto}
+.chestcard .chmode,.chestcard .chcoins,.chestcard .chnet{margin:8px 0 0;text-wrap:pretty}
+.chestcard .chnet{color:var(--muted);font-weight:700}
+.chitems{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
+.chitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:8px 12px;text-align:left;
+  border:1px solid var(--line);border-radius:10px;background:var(--raised);color:var(--ink);font:inherit;cursor:pointer;
+  transition:border-color .15s ease,background-color .15s ease,transform var(--t-press) var(--ease-out)}
+.chitem .chname{font-weight:700;overflow-wrap:anywhere;min-width:0;max-width:100%}
+.chitem .chqty{font-variant-numeric:tabular-nums;color:var(--muted)}
+.chitem .chwho{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere;max-width:100%}
+.chitem.mine{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,transparent)}
+.chitem.mine .chwho{color:var(--ink)}
+.chitem:disabled{cursor:default;opacity:.6}
+@media (hover:hover) and (pointer:fine){ .chitem:not(:disabled):hover{border-color:var(--sea)} }
+.chdone{margin:0;padding:10px 14px;border:1px solid var(--rope);border-radius:var(--r);background:var(--surface);text-wrap:pretty}
+.chestcard.opening .chbody{animation:chopen var(--t-sheet) var(--ease-out)}
+@keyframes chopen{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){ .chestcard.opening .chbody{animation:none} }
 .gbtns{display:flex;gap:8px;margin-left:auto;flex-wrap:nowrap}
 .gbtns .btn{min-height:44px;padding:6px 14px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .gbtns .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
