@@ -1,6 +1,7 @@
-# Tests for every pull request into staging or main (Menno, 19 Dec 2026). Test only: no image, no deploy, no secrets.
+# Tests for every pull request into staging or main (Menno, 19 Dec 2026). Test only: no image, no deploy, no deploy
+# secrets. One secret: PRIVATE_TERMS for the secrets gate (audit 19 Dec), which a fork's PR doesn't get (it warns).
 # Why a separate file: deploy.yml holds the deploy keys and must never run on pull_request (README, Shipping). This
-# workflow has a read-only token and no secrets, so a PR, a fork's included, can't reach the server or the registry.
+# workflow has a read-only token and no deploy secrets, so a PR, a fork's included, can't reach the server or the registry.
 # The repo is public, so its runs are free (GitHub's billing docs, checked 8 Dec 2026). The steps match deploy.yml's
 # `test` job (build + lint, gitleaks, the server tests) without the private modules, which need a secret.
 # Keep the two in step: a change to deploy.yml's test steps belongs here too.
@@ -35,8 +36,15 @@ jobs:
       # script, on every file git tracks or would add (a few seconds, no extra job). The repo is public, so this is the
       # backstop behind the pre-push hook and GitHub's push protection. Its cached binary also lets tools/test.sh's
       # secretscan test run here instead of skipping.
+      # Private terms too (audit 19 Dec): the PRIVATE_TERMS secret holds the same lines as a local .private-terms, so a
+      # real player's name or id stops the run here as well, from any chat (cloud chats have no local file). The terms
+      # go to a temp file and are never printed (a hit names a line number only). Unset: a warning, gitleaks still runs.
       - name: Secrets gate (gitleaks)
-        run: bash .githooks/secret-scan.sh --tree
+        env: { TERMS: "${{ secrets.PRIVATE_TERMS }}" }
+        run: |
+          if [ -n "$TERMS" ]; then f=$(mktemp); printf '%s\n' "$TERMS" > "$f"; export PRIVATE_TERMS="$f"
+          else echo "::warning::No PRIVATE_TERMS secret: real names and ids are not checked"; fi
+          bash .githooks/secret-scan.sh --tree
       # PocketBase: the Dockerfile's `pb` stage, exported through `pb-bin` (just the binary), read from the image build's
       # layer cache (scope dnd) when server/ is unchanged; only read from, so it never evicts the image build's layers.
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
