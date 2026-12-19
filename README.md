@@ -288,7 +288,7 @@ Since this repo went public (29 Nov), its runs on GitHub's standard runners (the
 
 ### Shipping
 
-Because `deploy.yml` triggers only on pushes to `staging` or `main` (plus Sunday schedule and manual dispatch) and has **no `pull_request` trigger**, branch pushes and PRs cost zero Actions minutes. **Never add a `pull_request` trigger to `deploy.yml` without telling Menno.**
+Because `deploy.yml` triggers only on pushes to `staging` or `main` (plus Sunday schedule and manual dispatch) and has **no `pull_request` trigger**, branch pushes cost nothing and PRs never deploy. **Never add a `pull_request` trigger to `deploy.yml`**: it holds the deploy keys. Pull requests into `staging` or `main` run `.github/workflows/pr-tests.yml` instead (Menno, 19 Dec 2026): the same tests as deploy.yml's `test` job, read-only token, no secrets, no image, no deploy; free since the repo is public.
 
 Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md) (idea, spec, spec attack, build, review, gates, release; Menno, 5 Dec 2026). It ships through **two lanes** (Menno, 28 Nov: merging is the bottleneck, not building):
 
