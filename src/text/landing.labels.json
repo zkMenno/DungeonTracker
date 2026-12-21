@@ -70,7 +70,8 @@
     "bardAlt": "Party: the bard picture, for screen readers",
     "barbarianAlt": "Party: the barbarian picture, for screen readers",
     "pirateAlt": "Party: the pirate picture, for screen readers",
-    "paladinAlt": "Party: the paladin picture, for screen readers"
+    "paladinAlt": "Party: the paladin picture, for screen readers",
+    "more": "Party: the arrow on phones that scrolls to more heroes, for screen readers"
   },
   "features": {
     "_": [

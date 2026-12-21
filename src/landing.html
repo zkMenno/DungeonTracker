@@ -48,8 +48,9 @@
   <section class="bring" aria-labelledby="bring-h">
     <h2 id="bring-h" class="reveal">{{landing.party.title}}</h2>
     <p class="bringsub reveal">{{landing.party.subline}}</p>
-    <!-- phones: the party zooms in and scrolls sideways, so faces and plates are readable (Menno, 17 Dec) -->
-    <div class="partyscroll"><div class="party reveal">
+    <!-- phones: the party zooms in and scrolls sideways, so faces and plates are readable (Menno, 17 Dec); the arrow on
+         the right shows there is more and scrolls on (Menno, 19 Dec) -->
+    <div class="partywrap"><div class="partyscroll"><div class="party reveal">
       <figure class="pc pc-wizard" tabindex="0"><img src="/media/party/wizard.webp" srcset="/media/party/wizard-sm.webp 1x, /media/party/wizard.webp 2x" alt="{{attr:landing.party.wizardAlt}}" width="423" height="660" loading="lazy" decoding="async" draggable="false"></figure>
       <figure class="pc pc-paladin" tabindex="0"><img src="/media/party/paladin.webp" srcset="/media/party/paladin-sm.webp 1x, /media/party/paladin.webp 2x" alt="{{attr:landing.party.paladinAlt}}" width="405" height="600" loading="lazy" decoding="async" draggable="false"></figure>
       <figure class="pc pc-bard" tabindex="0"><img src="/media/party/bard.webp" srcset="/media/party/bard-sm.webp 1x, /media/party/bard.webp 2x" alt="{{attr:landing.party.bardAlt}}" width="425" height="600" loading="lazy" decoding="async" draggable="false"></figure>
@@ -63,6 +64,7 @@
       <li><span class="bk">{{landing.party.paladinSpecies}}</span><span class="bt">{{landing.party.paladinClass}}</span>{{landing.party.paladinSub}}</li>
       </ul>
     </div></div>
+    <button type="button" class="partymore" aria-label="{{attr:landing.party.more}}"><span aria-hidden="true">→</span></button></div>
     <form id="quicklink" class="quicklink">
       <label for="ql-url">{{landing.quick.label}}</label>
       <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
