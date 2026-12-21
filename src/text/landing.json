@@ -46,7 +46,8 @@
     "bardAlt": "A dragonborn bard playing a lute",
     "barbarianAlt": "A half-orc barbarian with a greataxe on his back",
     "pirateAlt": "A tiefling pirate captain with a flintlock pistol",
-    "paladinAlt": "A dwarf paladin resting a warhammer on his shoulder"
+    "paladinAlt": "A dwarf paladin resting a warhammer on his shoulder",
+    "more": "See more of the party"
   },
   "features": {
     "title": "Built for the table",

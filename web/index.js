@@ -91,6 +91,12 @@ $('#msg').addEventListener('click', () => msg(''));
 document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault();
   if (pb.authStore.isValid) { history.replaceState(null, '', '/'); renderHome(); window.scrollTo(0, 0); return; }   // signed in: Get started = your characters
   renderLogin(a.dataset.go); });
+// Phones: the arrow on the party's right edge scrolls on by most of a screen, and fades once the last hero is in view.
+document.querySelectorAll('.partywrap').forEach(w => { const s = w.querySelector('.partyscroll');
+  const end = () => w.classList.toggle('atend', s.scrollLeft + s.clientWidth >= s.scrollWidth - 8);
+  s.addEventListener('scroll', end, { passive: true }); addEventListener('resize', end); end();
+  w.querySelector('.partymore').addEventListener('click', () => s.scrollBy({ left: s.clientWidth * .7,
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); });
 // "Have your character link ready?": keep it (this tab only) for after sign-in, or add it now when signed in.
 // (one box, under the party; How it works, step II links to it)
 document.querySelectorAll('form.quicklink').forEach(f => f.addEventListener('submit', e => {
