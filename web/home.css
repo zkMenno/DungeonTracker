@@ -1232,6 +1232,8 @@ select option:disabled{color:var(--muted)}
 }
 /* a big text size on a phone (#1015): who can see it drops under Verify instead of cutting its word ("Priv…") */
 @media (max-width:17em){ .ch > .chctl{flex-wrap:wrap} }
+/* a big text size on a phone (#1013): the gold button's words stay on one line, with the d20 beside them */
+@media (max-width:19em){ .btn.cta{font-size:min(1.25rem,7vw);padding-left:20px;padding-right:20px} .foot-links{font-size:min(.875rem,6vw)} }
 /* Front page "How it works", phones: the Roman numeral sits in line with the heading and everything below it
    (bullets, the link box, notes) runs the full width of the box instead of hanging under an empty column */
 @media (max-width:560px){

@@ -59,10 +59,13 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   await check('front page', async () => { await p.goto(B + '/'); await p.waitForSelector('.hero'); });
   await p.setViewportSize({ width: 320, height: 640 });
   await check('front page 320', async () => { await p.goto(B + '/'); await p.waitForSelector('.hero'); });
+  await p.emulateMedia({ reducedMotion: 'reduce' });   // the big sentence as whole words (web/home-anim.js types it letter by letter)
   for (const w of [320, 390]) for (const s of SCALES) { await p.setViewportSize({ width: w, height: 844 }); await scale(s); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.evaluate(() => document.fonts.ready);
     const C = await cuts(), at = 'front page ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
     ok(at + 'no text cut off by its card or the screen', !C.cut.length, C.cut); ok(at + 'no word broken over two lines', !C.split.length, C.split);
-    ok(at + 'nothing in the header lies over the logo or the BETA pill', !C.over); }
+    ok(at + 'nothing in the header lies over the logo or the BETA pill', !C.over);
+    if (s === 2) ok(at + '"Open my character" is on the first screen, on one line', await p.evaluate(() => { const c = document.querySelector('.hero .btn.cta'), r = c.getBoundingClientRect(); return r.bottom <= innerHeight && r.height < 1.8 * parseFloat(getComputedStyle(c).fontSize) + 40; })); }
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
   // #1010: at 200 % the headline's longest word ("ADVANTAGE.") stays whole on one line (the title is capped at 11vw)
   await scale(2); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.waitForTimeout(300);
   const split = await p.evaluate(() => { const t = document.querySelector('.hero-title'), out = [];

@@ -124,7 +124,7 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .vt .v .ico .thin{stroke-width:1.6}
 .hptile .v .ico{fill:currentColor;stroke:none;opacity:.85}
 .vitals .vt{background:var(--raised)}
-.vitals .vt .v{white-space:nowrap}
+.vitals .vt .v{white-space:nowrap;height:1.5rem;line-height:1.5rem}   /* (a fixed line: a value made smaller to fit keeps its label level with the others, #1015) */
 /* a value that doesn't fit its tile: first the row drops its icons (.tight), then fitTiles (§12) sets a smaller size
    on that value only (Speed "13.5 m" showed as "13 ." at 390 px; UX review, 8 Nov 2026) */
 .vitals.tight .vt .v .ico{display:none}
@@ -293,7 +293,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .atklist{display:grid;gap:8px}
 .cardhead:has(.atktools){flex-wrap:nowrap;align-items:center}
 .atktools{white-space:nowrap;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
-@media (max-width:380px){ .cardhead:has(.atktools){flex-wrap:wrap;row-gap:6px} .atktools{flex-wrap:nowrap} .atktools .helpq{order:1} }   /* no lone "?" above the title (#181) */
+@media (max-width:380px),(max-width:19em){ .cardhead:has(.atktools){flex-wrap:wrap;row-gap:6px} .atktools{flex-wrap:nowrap} .atktools .helpq{order:1} }   /* no lone "?" above the title (#181) */
 /* action economy: the Action / Bonus / Reaction / Free / Move tags */
 .econ{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 /* "Yer turn at a glance": stacked rows with numbered options */
@@ -1501,7 +1501,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @media (max-width:1039px){
   .idrow > .sync{margin-left:-18px}
   .idrow > .tbtns{margin-left:-6px}
-  .hbtns .menubtn{width:44px;padding:0}
+  .hbtns .menubtn{width:max(44px,1.72rem);padding:0}
   .hbtns .condbtn,.hbtns #restbtn{padding-left:10px;padding-right:10px;white-space:nowrap}   /* (nowrap: over() in fitHdr then sees a real overflow, not a button grown to two lines) */
   .idrow.noico .rico{display:none}
   .idrow.noico .hbtns .condbtn,.idrow.noico .hbtns #restbtn{padding-left:8px;padding-right:8px}   /* (with the word kept at 360 px: 5 px short at 10) */
@@ -1616,6 +1616,8 @@ body.paneopen .jumpbtn{opacity:0;pointer-events:none}   /* any open drawer or pa
   transition:opacity .15s,background .15s,color .15s,transform .15s,box-shadow .15s}
 body.tipopen .jumpbtn{opacity:0;pointer-events:none}
 /* ↕ Sections steps aside while you scroll down (it would cover what you read) and comes back on the way up (§14) */
+/* at 200 % text on a phone it is a round ↕ only: with its word it covered a third of the line under it (#1015) */
+@media (max-width:14em){ .jumpbtn{width:52px;height:52px;padding:0;font-size:26px} .jumpbtn .jw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 body.jumpaway .jumpbtn:not(:focus-visible){opacity:0;transform:translateY(12px);pointer-events:none}   /* (reached with Tab it shows, #1032) */
 .jumpbtn[aria-expanded="true"]{background:var(--brass);color:var(--bg)}
 /* wide screens: ↕ Sections sits just outside the sheet's right edge, not in the window's corner */
@@ -3051,6 +3053,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .rollpill::after,.pip::after,.chip.term::after,.tag.term::after,.term.modeinfo::after,.chip.toggle::after,.spstar::after,.tabarrow::after,.favbtn::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 .hbtns .btn,.pager .btn{min-height:44px;min-width:44px}
+.hbtns .btn{min-height:max(44px,1.72rem)}   /* one height for the row at a big text size (#1015) */
 /* save and skill rows are 44 px apart (min-height on .row), so their pills' tap areas meet without overlapping; a pip's
    tap area sits over the label under it ("d8 · 4 of 4 left", plain text) */
 .pip::after,.tag.term::after{z-index:1}   /* (an action tag's box stays on top of a short glossary word's grown box below it, #108) */
