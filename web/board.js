@@ -3022,8 +3022,9 @@
         if (b.dataset.placeall) placeAll();
         if (b.dataset.gopen) { const k = b.dataset.gopen; if (trayOpen.has(k)) trayOpen.delete(k); else trayOpen.add(k); paintTray();
           // an opened group shows its first members at once (#1027: on a phone they were all out of sight)
-          const box = $('#btray .btrayin'), g = trayOpen.has(k) && box && [...box.querySelectorAll('[data-gopen]')].find(x => x.dataset.gopen === k), one = g && g.closest('.btgrp').nextElementSibling;
-          if (one) { const r = one.getBoundingClientRect(), o = box.getBoundingClientRect(); box.scrollLeft += r.left - o.left; if (r.bottom > o.bottom + 1) box.scrollTop += r.top - o.top; } }
+          // (two frames on: "n more" takes its room first)
+          requestAnimationFrame(() => requestAnimationFrame(() => { const box = $('#btray .btrayin'), g = trayOpen.has(k) && box && [...box.querySelectorAll('[data-gopen]')].find(x => x.dataset.gopen === k), one = g && g.closest('.btgrp').nextElementSibling;
+          if (one) { const r = one.getBoundingClientRect(), o = box.getBoundingClientRect(); box.scrollLeft += r.left - o.left; if (r.bottom > o.bottom + 1) box.scrollTop += r.top - o.top; } })); }
     }
   }
   // ── Full screen (#406, Menno 26 Nov: "map mode doesnt have a button to enter / exit full screen?") ──────────────
