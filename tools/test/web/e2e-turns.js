@@ -53,7 +53,7 @@ const B = watch.B;
   await d.click('#dmfight');
   const seenA = await waitStrip(a, /Round 1.*Roll Initiative/), seenH = await waitStrip(h, /Round 1.*Roll Initiative/);
   ok('New fight: both sheets show "Round 1 · Roll Initiative!" within a few seconds', seenA && seenH, { a: await strip(a), h: await strip(h), ms: Date.now() - t0 });
-  ok('…and the DM screen says the next step (#1024)', /Add enemies/.test(await d.textContent('#dmturns')));
+  ok('…and the DM screen says the next step (#1024)', /add enemies/.test(await d.textContent('#dmturns')));
 
   // Initiative: Pip in the open, Corwin to the DM only, the DM's boss behind the screen
   const init = async (p, to) => {

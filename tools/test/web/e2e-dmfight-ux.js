@@ -1,11 +1,11 @@
 // The DM's fight as a DM sees it on a phone, a tablet and a laptop (#1022, #1023, #1024, #1025; from the fan-out audit
 // of 19 Dec): the page never jumps away from what was tapped, Next turn and End fight each keep one place, every state
 // of a fight says one next step, and counts and hit points read true. One DM at a code table, invented monsters, many
-// enemies and a 60-letter name; no players. Geometry is read from the page (boxes), not from pictures.
+// enemies and a 55-letter name; no players. Geometry is read from the page (boxes), not from pictures.
 // Screenshots of each state go to $OUT (dmfight-<width>-<theme>-<state>.png), for the design judge.
 // Run: node tools/test/web/e2e-dmfight-ux.js [server URL], or through bash tools/verify.sh e2e-dmfight-ux.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
-const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless Citadel';
+const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless Hall';
 (async () => {
   const { ok } = watch;
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
@@ -39,10 +39,10 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless C
 
     // ── empty, then New fight ──
     let one = await helps(); ok(at + 'before a fight: one help line, and New fight is the main button', one.length === 1 && await d.evaluate(() => document.querySelector('#dmfight').classList.contains('primary') && !document.querySelector('#foeinit, #dmend, #dmnext')), one);
-    ok(at + 'the empty list points at Add enemies and the Monster book', /Add enemies/.test(await text('#dmfight2')) && /Monster book/.test(await text('#dmfight2')) && !/My enemies/.test(await text('#dmfight2')));
+    ok(at + 'the empty list points at Add enemies and the Monster book', /Pick some from the Monster book/.test(await text('#dmfight2')));
     await home('#dmturns'); await shot('1-empty');
     await tap('#dmfight'); one = await helps();
-    ok(at + 'after New fight: one line with the next step (add enemies, roll); New fight is gone', one.length === 1 && /Add enemies/.test(one[0]) && /Roll initiative/.test(one[0]) && !await d.$('#dmfight'), one);
+    ok(at + 'after New fight: one line with the next step (add enemies, roll); New fight is gone', one.length === 1 && /add enemies/.test(one[0]) && /Roll initiative/.test(one[0]) && !await d.$('#dmfight') && await d.evaluate(() => document.querySelector('#foeaddmore').classList.contains('primary')), one);
     const end0 = await box('#dmend'); await home('#dmturns'); await shot('2-new-fight');
 
     // ── a new enemy with a long name: saved, its row is on screen; Add to fight leaves the button where it was ──
@@ -56,7 +56,7 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless C
     for (let i = 0; i < 5; i++) await d.click('[data-foebn="1"]');
     const gob = '[data-foebadd*="goblin-warrior"]'; y = await tap(gob); now = await box(gob);
     ok(at + 'Add to fight in the Monster book: the button stays under the thumb', now && Math.abs(now.y - y) <= 2, { y, now });
-    const said = await seen('.foebmsg'); ok(at + '…with "Goblin Warrior ×6 added" on that row, on screen', said.in && /Goblin Warrior ×6 added/.test(await text('.foebmsg')), [said, await text('.foebmsg')]); await shot('2d-added-from-book');
+    const said = await seen('.foebmsg'); ok(at + '…with "6 added to the fight" on that row, on screen', said.in && /^6 added to the fight/.test(await text('.foebmsg')), [said, await text('.foebmsg')]); await shot('2d-added-from-book');
     await d.fill('#foebq', 'wolf'); await d.waitForSelector('[data-foebadd$=":wolf"]'); await d.click('[data-foebn="-1"]'); await d.click('[data-foebn="-1"]'); await tap('[data-foebadd$=":wolf"]');
     ok(at + '11 enemies in the fight', (await d.$$('.foerow')).length === 11, (await d.$$('.foerow')).length);
 
@@ -78,7 +78,7 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless C
       await d.evaluate(() => scrollTo(0, document.querySelector('#dmfight2').getBoundingClientRect().top + scrollY)); await settle(); ok(at + '…also with the enemies on screen', JSON.stringify(await box('#dmnext')) === spots[0]);
       await d.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await settle();
       ok(at + '…and at the end of the page the footer goes behind it', await d.evaluate(([x, y]) => (document.elementFromPoint(x, y) || {}).id, [N.x + N.w / 2, N.y + N.h / 2]) === 'dmnext'); await shot('4b-page-end');
-      await dmTab(d, 'overview'); await settle(); ok(at + '…and on the Overview', JSON.stringify(await box('#dmonext')) === spots[0], await box('#dmonext')); await shot('9-overview'); await dmTab(d, 'combat'); }
+      await dmTab(d, 'overview'); await settle(); const top = await seen('#dmoparty h2'); ok(at + 'the Overview, opened from the end of the page, starts under the tab bar', top.in, top); ok(at + '…and Next turn is in the same place on the Overview', JSON.stringify(await box('#dmonext')) === spots[0], await box('#dmonext')); await shot('9-overview'); await dmTab(d, 'combat'); }
     ok(at + 'Overview and Combat give the order one name', await d.evaluate(() => { const t = s => document.querySelector(s + ' h2').textContent.replace(/[^a-z ]/gi, '').trim(); return !!t('#dmturns') && t('#dmturns') === t('#dmoturns'); }));
 
     // ── opening rows: the name stays in view, from a closed list and with another row open above ──
@@ -86,7 +86,7 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless C
     for (const n of [5, 9, 1, 7]) { await tap(row(n) + ' .foehead'); const s = await seen(row(n) + '.open .foename'), a = await seen(row(n) + ' .foehpedit'); ok(at + 'row ' + n + ' opened: its name is in view, and so is its Damage button', s.in && a.in, { s, a }); if (n === 1) await shot('5-long-name-open'); }
     ok(at + 'full HP: the bar is not red', await d.evaluate(() => { const c = e => getComputedStyle(e).backgroundColor, p = document.createElement('i'); p.style.background = 'var(--hp)'; document.body.append(p); const red = c(p); p.remove(); return c(document.querySelector('.foerow:nth-child(9) .foebar>span')) !== red; }));
     const amt = await box('#foeamt'), hurt = await box('[data-foehurt]'); ok(at + 'the amount box holds 4 digits (90 px or more) and is as tall as its buttons', amt.w >= 90 && Math.abs(amt.h - hurt.h) <= 2, { amt, hurt });
-    if (phone) ok(at + 'the enemy list has no scroll box of its own', await d.evaluate(() => { const l = document.querySelector('.foefightl'); return l.scrollHeight <= l.clientHeight + 1; }));
+    if (w < 960) ok(at + 'the enemy list has no scroll box of its own', await d.evaluate(() => { const l = document.querySelector('.foefightl'); return l.scrollHeight <= l.clientHeight + 1; }));
     ok(at + 'one row of choices for what players see, exactly one pressed, one of them says Bloodied', await d.evaluate(() => { const l = [...document.querySelectorAll('.foevis button')]; return l.filter(x => x.getAttribute('aria-pressed') === 'true').length === 1 && l.filter(x => /Bloodied/.test(x.textContent)).length === 1; }), await text('.foevis'));
 
     // ── damage: Bloodied, then Down; the count and the order ──

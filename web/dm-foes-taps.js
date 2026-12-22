@@ -25,9 +25,9 @@
     }
     function show(n, end){
       const into = (hi, lo, by) => { const name = top(n) - hi, d = name < 0 ? name : Math.max(0, Math.min(bottom(end) - lo, name)); if (Math.abs(d) >= 1) by(d); };
-      const l = scroller(n), bar = box.querySelector('.hometabs'), dock = box.querySelector('.dmdock');
+      const l = scroller(n), dock = box.querySelector('.dmdock');
       if (l) into(top(l), bottom(l), d => { l.scrollTop += d; });
-      into((bar ? bottom(bar) : 0) + 8, (dock && dock.getClientRects().length ? top(dock) : innerHeight) - 8, d => scrollBy(0, d));
+      into(H.barEnd() + 8, (dock && dock.getClientRects().length ? top(dock) : innerHeight) - 8, d => scrollBy(0, d));
     }
     escapeKey = () => {
       ensure();

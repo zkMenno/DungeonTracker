@@ -185,12 +185,12 @@
     }
     S.msg = ''; saveFight(); return n;
   }
-  const addedMsg = (n, name) => { const what = name + (n > 1 ? ' ×' + n : ''); return '{{plain:home.dm.foes.bookAdded what=' + what + '}}'; };   // a count, not a plural we can't make ("6 Wolf", #1025)
+  const addedHere = n => '{{plain:home.dm.foes.added n=' + n + '}}';   // said on the row that was tapped, so without the name
   function deployTypes(tid){
     const ty = S.lib.find(t => t.id === tid); if (!ty) return;
     S.fight.types[tid] = Object.assign({}, ty);
     const n = deployType(tid, S.deploy[tid]);
-    S.added = { id: tid, msg: n ? addedMsg(n, ty.name) : S.msg };   // said on the row that was tapped (#1022)
+    S.added = { id: tid, msg: n ? addedHere(n) : S.msg };
   }
   function setHp(c, delta){
     c.hp = num(c.hp + delta, 0, c.max, c.hp); saveFight();
@@ -306,7 +306,8 @@
   // goes by its own name. The label itself (the players' strip, the board, the server) stays as it was rolled.
   function label(name){
     ensure(); const m = /^(.*) ×(\d+)( \(.+\))?$/.exec(name), ids = S.fight.init[name.toLowerCase()]; if (!m || !Array.isArray(ids)) return name;
-    const up = ids.map(copyOf).filter(c => c && alive(c)); if (!up.length || up.length === +m[2]) return name;
+    const up = ids.map(copyOf).filter(c => c && alive(c)); if (up.length === +m[2]) return name;
+    if (!up.length) return m[1] + (m[3] || '');   // all down: ×N is only ever a count of those still up
     return up.length === 1 ? up[0].name + (m[3] || '') : m[1] + ' ×' + up.length + (m[3] || '');
   }
   // the enemies waiting for a fight to start (the Overview's "16 enemies ready", D4): those still up
@@ -315,7 +316,7 @@
     const f = S.fight;
     return '<section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
       // D2: the Monster book in one tap, without scrolling past the fight
-      + '<div class="row saverow foeaddrow"><button type="button" class="btn" id="foeaddmore">➕ {{home.dm.foes.addMore}}</button></div>'
+      + '<div class="row saverow foeaddrow"><button type="button" class="btn' + (!f.copies.length && H.fightOn() ? ' primary' : '') + '" id="foeaddmore">➕ {{home.dm.foes.addMore}}</button></div>'
       + (f.copies.length ? '<ul class="foelist foefightl">' + f.copies.map(rowHtml).join('') + '</ul>' : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
       + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '')
       + (S.info ? '<p class="small dmmsg" role="status">' + esc(S.info) + '</p>' : '')
