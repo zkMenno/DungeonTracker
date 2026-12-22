@@ -36,7 +36,7 @@ const OUT = process.env.OUT || '/tmp/verify';
     await d.reload(); await d.waitForSelector('.dmtabs');
     ok('the DM has an Items tab between NPCs and Rolls', JSON.stringify(await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab))) === '["overview","party","combat","npcs","items","rolls","settings"]');
     await dmTab(d, 'items'); await d.waitForSelector('#hbnew:not([disabled])');
-    ok('the note says gifts stay in Dungeon Tracker (Q0)', /don’t go back to D&D Beyond/.test(await d.textContent('.hbq0')), await d.textContent('.hbq0'));
+    ok('the note says gifts stay in Dungeon Tracker (Q0)', /don’t go back to D&D\sBeyond/.test(await d.textContent('.hbq0')), await d.textContent('.hbq0'));
 
     // ── 2. a new item ──
     await d.click('#hbnew');

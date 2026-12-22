@@ -217,8 +217,9 @@ body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
 .bconn:not([hidden]) + .bcl{margin-left:0}
 .bcl .bb{background:var(--surface);box-shadow:0 0 0 1px var(--line)}
 .bcl .bfs{margin-left:0}
-/* the movement mode: plain text, not a pill (M12, #863: "In turns" read as a button); a flat backing keeps it readable on a dark map (#1027: a halo didn't) */
-.bmode{font-size:.8125rem;font-weight:700;padding:4px 8px;border-radius:6px;white-space:nowrap;flex:none;background:color-mix(in srgb,var(--surface) 88%,transparent)}
+/* the movement mode: plain text, not a pill (M12, #863: "In turns" read as a button); a halo keeps it readable on a map, thick enough for a dark one (#1027) */
+.bmode{font-size:.8125rem;font-weight:700;padding:4px 2px;white-space:nowrap;flex:none;
+  text-shadow:0 0 1px var(--surface),0 0 2px var(--surface),0 0 2px var(--surface),0 0 3px var(--surface),0 0 3px var(--surface),0 0 4px var(--surface),0 0 6px var(--surface),0 0 8px var(--surface)}
 .bmode[hidden]{display:none}
 /* The DM's turn strip (#863, web/board.js paintTurnbar): the round line, Back and Next turn on one card, in the top
    cluster before Saved; its message and the DM Tools line hang under it, out of the top bar's flow (a tap goes through

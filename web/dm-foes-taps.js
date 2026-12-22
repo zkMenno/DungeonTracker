@@ -8,12 +8,34 @@
   function bind(box){
     const amt = () => { const el = box.querySelector('#foeamt'); return el ? num(String(el.value).replace(/\D/g, ''), 0, 9999, 0) : 0; };
     const focus = sel => { const el = box.querySelector(sel); if (el) el.focus(); };
+    // Keeping the DM's place (#1022). A redraw changes what stands above the tapped thing (a row that closes, enemies
+    // that join the fight), so the page used to jump, and a tapped row's name could end under the sticky tab bar.
+    // hold: draws, puts sel back at the height it had on the screen, and focuses it without scrolling (still: leaves the focus).
+    // show: the least scroll that brings n under the tab bar, and end (below n) above the phone's dock when both fit.
+    // Both move a list with its own scroll box first (the laptop's fight list, the book), then the page.
+    const top = el => el.getBoundingClientRect().top, bottom = el => el.getBoundingClientRect().bottom;
+    const scroller = n => { const l = n.closest('.foelist'); return l && l.scrollHeight > l.clientHeight + 1 ? l : null; };
+    function hold(sel, draw, still){
+      const a = box.querySelector(sel), y = a && top(a);
+      draw(); const n = box.querySelector(sel); if (!n) return null;
+      if (!still) n.focus({ preventScroll: true });
+      const l = a && scroller(n); if (l) l.scrollTop += top(n) - y;
+      if (a) scrollBy(0, top(n) - y);
+      return n;
+    }
+    function show(n, end){
+      const into = (hi, lo, by) => { const name = top(n) - hi, d = name < 0 ? name : Math.max(0, Math.min(bottom(end) - lo, name)); if (Math.abs(d) >= 1) by(d); };
+      const l = scroller(n), dock = box.querySelector('.dmdock');
+      if (l) into(top(l), bottom(l), d => { l.scrollTop += d; });
+      into(H.barEnd() + 8, (dock && dock.getClientRects().length ? top(dock) : innerHeight) - 8, d => scrollBy(0, d));
+    }
     escapeKey = () => {
       ensure();
       if (S.ask) { const a = S.ask; S.ask = ''; H.repaint(); focus(a === 'clear' ? '#foeclear' : a === 'del' ? '#foedel' : '[data-foeremove="' + a + '"]'); return true; }
-      if (S.open) { const id = S.open; S.open = ''; S.amt = ''; H.repaint(); focus('[data-foe="' + id + '"]'); return true; }
+      if (S.open) { const id = S.open; S.open = ''; S.amt = ''; const n = hold('[data-foe="' + id + '"]', H.repaint); if (n) show(n, n); return true; }
       return false;
     };
+    const hurt = (c, by) => hold('[data-foe="' + c.id + '"]', () => setHp(c, by), true);   // the turn order above it may change (Down)
     const redrawRes = () => { const el = box.querySelector('#foebres'); if (el && S.book.data[S.book.ed]) el.innerHTML = bookRows(); };
     box.addEventListener('input', e => {
       if (e.target.id === 'foeamt') S.amt = e.target.value;
@@ -31,14 +53,15 @@
       if (e.target.id === 'foebsz') { S.book.sz = SIZES.includes(e.target.value) ? e.target.value : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); focus('#foebsz'); } });
     // a painted token that didn't load (#537): its rows draw the icon instead (errors don't bubble: caught on the way down)
     box.addEventListener('error', e => { const im = e.target; if (!im || !im.classList || !im.classList.contains('foeart')) return; im.hidden = true; artBad.add(im.dataset.art); artRedraw(); }, true);
-    box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'foeamt') { e.preventDefault(); const c = copyOf(S.open); if (c && amt()) { setHp(c, -amt()); S.amt = ''; H.repaint(); } } });
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'foeamt') { e.preventDefault(); const c = copyOf(S.open); if (c && amt()) { const a = amt(); S.amt = ''; hurt(c, -a); } } });
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b || b.disabled || !(b.closest('#dmfoes') || b.id === 'foeinit')) return;   // (Roll initiative sits in dm.js's turn order, #868)
-      ensure(); const d = b.dataset;
+      ensure(); const d = b.dataset; S.added = null;
       if (S.form && b.closest('#dmlib')) readForm(box);
       // the row's button keeps the focus (Enter opened it and the next Tab goes into it; #107)
-      if (d.foe) { S.open = S.open === d.foe ? '' : d.foe; S.amt = ''; S.ask = ''; H.repaint(); return focus('[data-foe="' + d.foe + '"]'); }
-      if (d.foehurt || d.foeheal) { const c = copyOf(d.foehurt || d.foeheal), a = amt(); if (!c || !a) return; S.amt = ''; return setHp(c, d.foehurt ? -a : a); }
+      if (d.foe) { S.open = S.open === d.foe ? '' : d.foe; S.amt = ''; S.ask = '';
+        const n = hold('[data-foe="' + d.foe + '"]', H.repaint); if (n) show(n, n.parentElement.querySelector('.foehpedit') || n); return; }
+      if (d.foehurt || d.foeheal) { const c = copyOf(d.foehurt || d.foeheal), a = amt(); if (!c || !a) return; S.amt = ''; return hurt(c, d.foehurt ? -a : a); }
       if (d.foeatk) { const [id, i] = d.foeatk.split(':'), c = copyOf(id); if (c) attack(c, +i); return; }
       if (d.foedmg) { const c = copyOf(d.foedmg); if (c) damage(c); return; }
       if (d.foerch) { const c = copyOf(d.foerch); if (c) recharge(c); return; }
@@ -54,12 +77,16 @@
       if (d.foeaskyes) return removeCopy(d.foeaskyes);
       if (d.foeedit) { const t = S.lib.find(x => x.id === d.foeedit); if (t) { S.form = formFrom(t); S.ask = ''; S.picMsg = ''; H.repaint(); focus('#foename'); loadPics(); } return; }
       if (d.foedn || d.foeup) { const id = d.foedn || d.foeup; S.deploy[id] = num((S.deploy[id] || 1) + (d.foeup ? 1 : -1), 1, MAX_DEPLOY, 1); return H.repaint(); }
-      if (d.foeadd) { deployTypes(d.foeadd); return H.repaint(); }
+      if (d.foeadd) { hold('[data-foeadd="' + d.foeadd + '"]', () => { deployTypes(d.foeadd); S.book.msg = ''; H.repaint(); }); return; }
       if (d.foestat) { S.stat = S.stat === d.foestat ? '' : d.foestat; return H.repaint(); }
       if (d.foeed) { S.book.ed = d.foeed === '2014' ? '2014' : '2024'; S.book.shown = 40; S.book.msg = ''; H.repaint(); loadBook(S.book.ed); return focus('[data-foeed="' + S.book.ed + '"]'); }
       if (d.foety !== undefined) { S.book.ty = LOOKS.includes(d.foety) ? d.foety : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); return focus('[data-foety="' + S.book.ty + '"]'); }
       if (d.foebn) { S.book.n = num(S.book.n + (+d.foebn > 0 ? 1 : -1), 1, MAX_DEPLOY, 1); S.book.msg = ''; H.repaint(); return focus('[data-foebn="' + d.foebn + '"]'); }
-      if (d.foebadd || d.foebsave) { S.book.msg = ''; fromBook(d.foebadd || d.foebsave, !!d.foebadd); H.repaint(); if (d.foebadd) H.order(); return focus('[data-' + (d.foebadd ? 'foebadd' : 'foebsave') + '="' + (d.foebadd || d.foebsave) + '"]'); }
+      if (d.foebadd || d.foebsave) { const key = d.foebadd || d.foebsave; S.book.msg = ''; S.book.at = key;
+        const n = hold('[data-' + (d.foebadd ? 'foebadd' : 'foebsave') + '="' + key + '"]', () => { fromBook(key, !!d.foebadd); H.repaint(); if (d.foebadd) H.order(); });
+        // the message over the button may be cut off by the top of the book's own list: the list lets it in, the button stays
+        const m = n && n.closest('.foetype').querySelector('.foebmsg'), l = m && scroller(m), cut = l ? top(l) + 8 - top(m) : 0;
+        if (cut > 0) { l.scrollTop -= cut; scrollBy(0, cut); } return; }
       switch (b.id) {
         case 'foehid': S.hid = !S.hid; savePrefs(); H.repaint(); return focus('#foehid');
         case 'foeeach': S.each = !S.each; savePrefs(); H.repaint(); return focus('#foeeach');
@@ -83,7 +110,8 @@
         case 'foepicup': pickFor = (S.form && S.form.id) || ''; picIn.click(); return;
         case 'foepicdel': if (S.form && S.form.id) dropPic(S.form.id); return;
         case 'foecancel': S.form = null; S.ask = ''; return H.repaint();
-        case 'foesave': saveForm(); return H.repaint();
+        case 'foesave': { const id = saveForm(); H.repaint(); const n = id && box.querySelector('[data-foeedit="' + id + '"]');   // saved: its row, not the page's foot
+          if (n) { n.focus({ preventScroll: true }); show(n.closest('.foetype'), n.closest('.foetype')); } return; }
         case 'foedel': S.ask = 'del'; H.repaint(); return focus('#foeaskno');
         case 'foedelyes': S.lib = S.lib.filter(t => t.id !== S.form.id); saveLib(); S.form = null; S.ask = ''; return H.repaint();
       }

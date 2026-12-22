@@ -55,7 +55,7 @@ const B = watch.B;
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 1, null, { timeout: 15000 });
   const row = await d.evaluate(() => ({ n: document.querySelector('#dmturns .dmtn').textContent, t: +document.querySelector('#dmturns .dmtt').textContent }));
   ok('Roll initiative: one row for the three goblins (d20 + 2)', /Goblin ×3/.test(row.n) && row.t >= 3 && row.t <= 22, row);
-  ok('…and the button is spent (nothing left to roll)', await d.evaluate(() => document.querySelector('#foeinit').disabled));
+  ok('…and the button is gone (nothing left to roll, #1023)', !await d.$('#foeinit'));
 
   // ── hit points ──
   await d.evaluate(() => document.querySelector('.foerow .foehead').click());   // Goblin 1
@@ -101,13 +101,13 @@ const B = watch.B;
     if (!open) await d.evaluate(i => document.querySelectorAll('.foerow .foehead')[i].click(), i);
     await d.fill('#foeamt', '50'); await d.click('[data-foehurt]');
   }
-  ok('all three Down: the goblins leave the turn order', await d.evaluate(() => document.querySelectorAll('.foerow.down').length === 3 && document.querySelectorAll('#dmturns .dmturnl li').length === 0));
+  ok('all three Down: the goblins\' row is struck through, and nobody has the turn (#1024)', await d.evaluate(() => document.querySelectorAll('.foerow.down').length === 3 && document.querySelectorAll('#dmturns .dmturnl li.down').length === 1 && !document.querySelector('#dmturns .dmturnl li:not(.down), #dmturns .dmturnl li.on')));
   await d.evaluate(() => document.querySelector('.foerow .foehead').click());
   await d.fill('#foeamt', '4'); await d.click('[data-foeheal]');
-  ok('healing one back up puts the group back in the order', await d.evaluate(() => document.querySelectorAll('.foerow.down').length === 2 && document.querySelectorAll('#dmturns .dmturnl li').length === 1));
+  ok('healing one back up puts the group back in the order', await d.evaluate(() => document.querySelectorAll('.foerow.down').length === 2 && document.querySelectorAll('#dmturns .dmturnl li:not(.down)').length === 1));
 
   // ── a second fight, and a monster called "constructor" ──
-  await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+  if (await d.$('#dmend')) await d.click('#dmend'); await d.click('#dmfight');
   ok('New fight: the enemies stay and Roll initiative is ready again', await d.evaluate(() => document.querySelectorAll('.foerow').length === 3 && !document.querySelector('#foeinit').disabled));
   await d.evaluate(() => { document.querySelector('#dmtray'); });
   await d.click('#foenew'); await d.fill('#foename', 'constructor'); await d.fill('#foehp', '5'); await d.click('#foesave'); await d.waitForSelector('[data-foeadd]');
@@ -156,7 +156,7 @@ const B = watch.B;
   await d.selectOption('#foebcr', ''); await d.fill('#foebq', 'goblin warrior');
   await d.click('[data-foebn="1"]'); await d.click('[data-foebadd]');
   await d.waitForSelector('.foerow');
-  ok('Add to fight puts the chosen number of copies in, numbered, with a message', await d.evaluate(() => { const r = [...document.querySelectorAll('.foename')].map(e => e.textContent); return r.length === 2 && /Goblin Warrior 1/.test(r[0]) && /Goblin Warrior 2/.test(r[1]) && /2 Goblin Warrior added/.test(document.querySelector('.foebook').textContent); }));
+  ok('Add to fight puts the chosen number of copies in, numbered, with a message', await d.evaluate(() => { const r = [...document.querySelectorAll('.foename')].map(e => e.textContent); return r.length === 2 && /Goblin Warrior 1/.test(r[0]) && /Goblin Warrior 2/.test(r[1]) && /2 added to the fight/.test(document.querySelector('.foebook').textContent); }));
   ok('#537: the fight rows show the painted token', await d.evaluate(() => [...document.querySelectorAll('.foerow .foename')].every(e => e.querySelector('img.foeart[src*="goblin-warrior.webp"]'))));
   await d.click('.foehead'); await d.waitForSelector('[data-foeatk]');
   ok('a book monster brings its attacks with their bonus', await d.evaluate(() => /Scimitar \+4/.test(document.querySelector('.foeatks').textContent)));
@@ -247,7 +247,7 @@ const B = watch.B;
   await d.emulateMedia({ reducedMotion: 'reduce' });
 
   // the turn order: the dragon rolls initiative, the Lair row sits at 20 and loses ties
-  await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+  if (await d.$('#dmend')) await d.click('#dmend'); await d.click('#dmfight');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 2, null, { timeout: 15000 });
   await d.click('#foelair'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3);
   const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(li => ({ n: li.querySelector('.dmtn').textContent, t: +li.querySelector('.dmtt').textContent.replace(/\D/g, ''), lair: li.classList.contains('lair') })));
@@ -317,7 +317,7 @@ const B = watch.B;
   await pl.waitForSelector('#turnstrip .turnbar', { timeout: 15000 }); await pl.click('#turnstrip .turnbar'); await pl.waitForSelector('#turnlist');
   ok('phase 3: the player sees the rats in the order, not bloodied yet', /Old Rat/.test(await strip()) && !/Bloodied/.test(await strip()), await strip());
   // the roll has finished: the button is spent (no primary: nothing left to roll), not just busy (#946; it never comes back on)
-  await m.waitForSelector('#foeinit[disabled]:not(.primary)', { state: 'attached' });
+  await m.waitForSelector('#foeinit', { state: 'detached' });
   await m.evaluate(() => document.querySelector('.foerow .foehead').click()); await m.fill('#foeamt', '5'); await m.click('[data-foehurt]');   // Old Rat 1: 5 / 10, half
   // #711: guard #turnlist against transient null during SSE redraw so waitForFunction doesn't throw and bail early
   const bled = await pl.waitForFunction(() => { const el = document.querySelector('#turnlist'); return !!el && /Bloodied/.test(el.textContent); }, null, { timeout: 15000 }).then(() => true, () => false);
@@ -375,7 +375,7 @@ const B = watch.B;
   const onName = () => q.evaluate(() => { const li = document.querySelector('#dmturns li.on .dmtn'); return li ? li.textContent : ''; });
   const before = await onName(), top = await q.evaluate(() => document.querySelector('#dmturns li .dmtn').textContent);
   await q.evaluate(n => [...document.querySelectorAll('.foerow .foehead')].find(h => h.querySelector('.foename').textContent === n).click(), top);
-  await q.fill('#foeamt', '99'); await q.click('[data-foehurt]'); await q.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 2);
+  await q.fill('#foeamt', '99'); await q.click('[data-foehurt]'); await q.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li:not(.down)').length === 2);
   ok('#64: an enemy above the current turn goes Down: the highlight stays on the same one', await onName() === before && before !== '', { before, after: await onName(), top });
   // typed text: the New enemy form open with a name half typed, then a roll redraws the cards (an attack, clicked
   // without moving the focus, as a live update does)
@@ -401,8 +401,9 @@ const B = watch.B;
   ok('#107: Escape closes the Remove question (focus back on Remove), then the open row (focus back on the row)', e1.a === 'remove' && !e1.ask && e1.open && e2.a === 'row:false' && !e2.open, { e1, e2 });
   await q.click('#foeclear'); await q.waitForSelector('#foeclearyes'); await q.keyboard.press('Escape');
   ok('#107: Escape answers "Clear enemies?" with no, focus back on Clear enemies', !await q.$('#foeclearyes') && await act() === 'foeclear' && (await q.$$('.foerow')).length > 0);
-  await q.click('#dmfight'); await q.waitForSelector('#dmfightyes'); await q.keyboard.press('Escape');
-  ok('#107: Escape answers "New fight?" with no (the order stays), focus back on New fight', !await q.$('#dmfightyes') && await act() === 'dmfight' && (await q.$$('#dmturns .dmturnl li')).length > 0);
+  const orderNow = () => q.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(x => x.textContent).join('|')), was = await orderNow();
+  await q.focus('#dmend'); await q.keyboard.press('Enter'); const onUndo = await act() === 'dmundo'; await q.keyboard.press('Enter');
+  ok('#1023: End fight by keyboard puts the focus on Undo; Enter there brings the order back, focus on End fight', onUndo && was.length > 0 && await orderNow() === was && await act() === 'dmend', { onUndo, act: await act() });
   ok('#64: no page errors', !q.errs.length, q.errs);
 
   ok('no page errors or CSP blocks', !d.errs.length, d.errs);

@@ -3188,7 +3188,7 @@
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
     // the tray's height, so toasts stand above it when it has two rows (#1029)
-    if (window.ResizeObserver) new ResizeObserver(() => document.body.style.setProperty('--trayh', $('#btray').offsetHeight + 'px')).observe($('#btray'));
+    if (window.ResizeObserver) { const tr = $('#btray'); new ResizeObserver(() => document.body.style.setProperty('--trayh', tr.offsetHeight + 'px')).observe(tr); }
     // #862 (the #857 audit, M7): a turned tablet or phone (portrait ↔ landscape) or a big resize (the width by a fifth or
     // more) refits like Fit; Follow me keeps following. A height change alone (a phone's keyboard) never refits.
     let lastW = innerWidth, lastH = innerHeight;

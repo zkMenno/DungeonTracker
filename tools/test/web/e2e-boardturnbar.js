@@ -146,7 +146,7 @@ const B = watch.B, { ok, call } = watch;
       ok('…the whole name is its hover text', w.title.indexOf('Keeper of the Drowned') > 0, w); }
     await shots('turns');
     { await d.setViewportSize({ width: 320, height: 640 });
-      const fit = await d.evaluate(() => { const r = e => e.getBoundingClientRect(), bar = r(document.querySelector('#bturnbar')), round = document.querySelector('#bturnbar .btbround');
+      const fit = await d.evaluate(() => { const r = e => e.getBoundingClientRect(), bar = r(document.querySelector('#bturnbar')), round = document.querySelector('#bturnbar .btbround .turnnm');   // (only the name in it is cut, #1030)
         const tops = [...document.querySelectorAll('.btop > *:not([hidden])')].map(r).filter(x => x.width).map(x => x.bottom);
         return { right: Math.round(bar.right), left: Math.round(bar.left), w: innerWidth, top: Math.round(bar.top), topBar: Math.round(Math.max(...tops)), cut: round.scrollWidth > round.clientWidth,
           ell: getComputedStyle(round).textOverflow, side: document.documentElement.scrollWidth <= innerWidth }; });
