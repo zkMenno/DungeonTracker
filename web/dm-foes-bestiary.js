@@ -16,7 +16,7 @@
     F.atk = F.atk.map((a, i) => ({ n: v('foean' + i), hit: v('foeah' + i), dmg: v('foead' + i), rc: v('foear' + i) }));
     if (el('foeab0')) { F.ab = ABS.map((_, i) => v('foeab' + i)); F.sv = ABS.map((_, i) => v('foesv' + i)); }   // only while shown
   }
-  function saveForm(){
+  function saveForm(){   // the saved enemy's id; nothing when the form stays open with an error
     const F = S.form; if (!F) return;
     if (!txt(F.name, 60)) { F.err = '{{plain:home.dm.foes.errName}}'; return; }
     if (!(+F.hp >= 1)) { F.err = '{{plain:home.dm.foes.errHp}}'; return; }
@@ -27,7 +27,7 @@
     if (isNew && S.lib.length >= MAX_LIB) { F.err = '{{plain:home.dm.foes.libFull}}'; return; }
     const t = cleanType({ x: F.keep.x, src: F.keep.src, cr: F.keep.cr, kind: F.keep.kind, role: F.keep.role, sp: F.sp, age: F.age, look: F.look, id: F.id || newId(), name: F.name, ac: F.ac, hp: F.hp, hpf: F.hpf, ib: F.ib, la: F.la, notes: F.notes, atk: F.atk, ab: F.ab, sv: F.sv });
     if (isNew) S.lib.push(t); else S.lib = S.lib.map(x => x.id === t.id ? t : x);
-    saveLib(); S.form = null;
+    saveLib(); S.form = null; return t.id;
   }
   // The token's look on the map board (#278): from the creature type (book monsters have one), the initial only, or a
   // creature type's icon the DM picks (a renamed enemy needn't give itself away: only the icon reaches the players)
@@ -156,7 +156,7 @@
     const lib = S.lib;
     return '<section class="card dmlib" id="dmlib">' + H.secH('📖', '{{home.dm.foes.libTitle}}')
       + (S.form ? formHtml()
-        : (lib.length ? '<ul class="foelist">' + lib.map(t => '<li class="foetype"><div class="foetn"><b>' + lookSvg(t) + esc(t.name) + '</b><span class="small muted">{{home.dm.foes.stats ac=' + (+t.ac) + ' hp=' + (+t.hp) + '}}</span></div>'
+        : (lib.length ? '<ul class="foelist">' + lib.map(t => '<li class="foetype"><div class="foetn"><b>' + lookSvg(t) + esc(t.name) + '</b>' + (S.added && S.added.id === t.id ? '<span class="small dmmsg" role="status">' + esc(S.added.msg) + '</span>' : '<span class="small muted">{{home.dm.foes.stats ac=' + (+t.ac) + ' hp=' + (+t.hp) + '}}</span>') + '</div>'
             + '<div class="foetctl"><button type="button" class="btn small" data-foeedit="' + t.id + '">{{home.dm.foes.edit}}</button>'
             + '<span class="frmod"><button type="button" class="btn small" data-foedn="' + t.id + '" aria-label="{{attr:home.dm.foes.fewer}}">−</button><b>' + num(S.deploy[t.id], 1, MAX_DEPLOY, 1) + '</b><button type="button" class="btn small" data-foeup="' + t.id + '" aria-label="{{attr:home.dm.foes.more}}">+</button></span>'
             + '<button type="button" class="btn primary" data-foeadd="' + t.id + '">{{home.dm.foes.add}}</button></div></li>').join('') + '</ul>'
