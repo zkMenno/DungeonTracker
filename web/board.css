@@ -343,11 +343,12 @@ body.rooming .bstage{cursor:crosshair}
 /* a token's name (#1027): two lines at most, its number kept; a tap shows it whole */
 .bphead .bpname2{display:flex;align-items:flex-end;cursor:pointer;text-wrap:wrap}
 .bpnm{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.bpname2.full .bpnm{-webkit-line-clamp:none}
+.bphead .bpname2.full{display:block}.bpname2.full .bpnm{display:inline}   /* whole, its number right after it */
 /* the "?" (#866): how-to text folds behind it, in every panel at once */
 body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bhelpbtn[aria-expanded="true"]{background:var(--brass);color:var(--sea-ink,#0b1a24)}
 .bphp{font-size:1.125rem;margin:4px 0}
+.bpac{float:right;font-weight:700}   /* the DM's card: the AC, also when the token is too small for its tag (#1027) */
 /* renaming a token (#291): the field under the name */
 .bpname{margin:0 0 8px}
 .bpname label{display:grid;gap:4px;font-size:.875rem}
@@ -586,7 +587,7 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 /* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
 .bac{position:absolute;left:0;top:14.6%;transform:translateY(-50%);white-space:nowrap;font-size:var(--b12);font-weight:700;line-height:1;padding:3px 6px;
   border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring's top left, inside its own square: further out it covered the neighbour (#1027) */
-#btokens.acs .btok:not(.open) .bac{display:none}   /* no room for "AC 12"; a bare "12" read as the enemy's number (#1027) */
+#btokens.acs .bac{display:none}   /* no room for "AC 12"; a bare "12" read as the enemy's number (#1027). The card has it */
 .btok.open{z-index:3}
 /* tiny squares (#1029): in a crowd the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
 #btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}

@@ -493,7 +493,7 @@
   // labels by a square's size on screen: on tiny ones (under 28 px) copies standing against each other
   // carry their number alone in the middle, where the row below can't cover it, and under 14 px none do (#1029); and
   // the DM's AC badges by a square's size on screen (#1027: touching tokens' labels ran into each other): shown from
-  // 56 px, where they fit; the token whose card is open always has its own (board.css)
+  // 56 px, where they fit; the token's card has it at any size
   function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); b.classList.toggle('dots', s < 14); } }
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
@@ -2362,7 +2362,7 @@
     const i = info(t), off = !st.live, canName = mayRename(t, i);
     if (st.pop.naming && !canName) st.pop.naming = false;
     const hpRow = i.readable && i.max != null
-      ? '<div class="bphp"><b class="num">' + i.hp + '</b> <span class="muted">{{board.pop.of max=' + i.max + '}}</span>' + (i.temp ? ' <span class="muted">{{board.pop.temp n=' + i.temp + '}}</span>' : '') + '</div>'
+      ? '<div class="bphp"><b class="num">' + i.hp + '</b> <span class="muted">{{board.pop.of max=' + i.max + '}}</span>' + (i.temp ? ' <span class="muted">{{board.pop.temp n=' + i.temp + '}}</span>' : '') + (st.isDm && i.ac != null ? '<span class="bpac">{{board.tokens.acTag n=' + i.ac + '}}</span>' : '') + '</div>'
         + '<div class="bhpbar" aria-hidden="true"><i style="transform:scaleX(' + Math.max(0, Math.min(1, i.hp / i.max)) + ')"></i></div>'
       : '<div class="bphp">' + (i.down ? '<b>{{sheet.header.down}}</b>' : i.bloodied ? '<b class="bld">{{board.token.bloodied}}</b>' : i.foe ? '<span class="muted">{{board.pop.foeUnhurt}}</span>' : '<span class="muted">{{board.pop.notShared}}</span>') + '</div>'
         + (i.bar != null ? '<div class="bhpbar" aria-hidden="true"><i style="transform:scaleX(' + i.bar + ')"></i></div>' : '');   // an enemy's HP bar the DM shows players (#263): no numbers

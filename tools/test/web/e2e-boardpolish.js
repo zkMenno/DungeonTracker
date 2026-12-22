@@ -74,9 +74,9 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
     await d.evaluate(() => { const s = BOARD.state().tokens.find(t => t.foe), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z: 1, cx: c.x, cy: c.y, sx: 640, sy: 400 }); });
     await d.click('.btok.foe .bface'); await d.waitForSelector('#bpop:not([hidden]) .bpnm');
     const card = () => d.evaluate(() => { const e = document.querySelector('#bpop .bpnm'), lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.3; return { lines: Math.round(e.getBoundingClientRect().height / lh), num: document.querySelector('#bpop .nmn').getBoundingClientRect().width > 0, cut: e.scrollHeight > e.clientHeight + 2 }; });
-    ok('zoomed far out, the open token still shows its AC', await d.evaluate(() => { const v = BOARD.view.get(); BOARD.view.set({ z: 0.3, cx: 0, cy: 0, sx: 300, sy: 300 }); const r = document.querySelector('.btok.open .bac').getBoundingClientRect(), t = document.querySelector('.btok.open .bac').textContent; BOARD.view.set({ z: v.z, cx: 0, cy: 0, sx: v.x, sy: v.y }); return r.width > 0 && t === 'AC 12'; }));
+    ok('the DM\'s card shows the enemy\'s AC', await d.$eval('#bpop .bpac', e => e.textContent) === 'AC 12');
     const c1 = await card(); ok('the token\'s card: the long name on two lines at most, its number showing', c1.lines <= 2 && c1.num, c1);
-    await d.click('#bpop [data-act=popname]'); const c2 = await card(); ok('…a tap shows it whole', !c2.cut, c2);
+    await d.click('#bpop [data-act=popname]'); const c2 = await card(); ok('…a tap shows it whole, no line limit', !c2.cut && await d.$eval('#bpop .bpnm', e => getComputedStyle(e).display === 'inline'), c2);
     await d.click('#bpop [data-act=closepop]');
 
     // ── Fog (#1028) ──
