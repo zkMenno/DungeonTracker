@@ -4,8 +4,7 @@
 //      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
 //      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
 //   2. The table: who's at it, a picker when you run several, and "Stop being the DM". A code table (phase 2b) also
-//      shows its code, a new code and ✕ to take a character off (both ask first, in place, as does New fight once a fight
-//      has rolls); "Run a table without a campaign" makes one.
+//      shows its code, a new code and ✕ to take a character off (both ask first, in place); "Run a table without a campaign" makes one.
 //   ⚔️ Turn order: the initiative rolls since "New fight", highest first; Next turn, the round and End fight are kept on
 //      this device first, then sent to the server (POST /api/tables/turns), so the players at the table see the order on
 //      their sheets, live (engine §23b). A roll behind the screen goes out with its name but without its number.
