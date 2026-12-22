@@ -44,6 +44,9 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
         const q = [...r.getClientRects()]; if (q.some(x => x.right > R + 1)) cut.push(m[0]); if (new Set(q.map(x => Math.round(x.top))).size > 1) split.push(m[0]); } }
     const top = [...document.querySelectorAll('.top .brand,.top .betatag,.top .toplogin')].map(e => e.getBoundingClientRect()).filter(r => r.width);
     return { cut, split, over: top.some((r, i) => i && r.left < top[i - 1].right) }; });
+  // how many lines a button's words take
+  await p.addInitScript(() => { window.lines = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), tops = new Set(); let n;
+    while ((n = w.nextNode())) if (n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) tops.add(Math.round(q.top / 8)); } return tops.size; }; });
   const check = async (what, open) => {
     for (const s of SCALES) {
       await scale(s); await open(); await p.waitForTimeout(500);
@@ -64,7 +67,10 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     const C = await cuts(), at = 'front page ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
     ok(at + 'no text cut off by its card or the screen', !C.cut.length, C.cut); ok(at + 'no word broken over two lines', !C.split.length, C.split);
     ok(at + 'nothing in the header lies over the logo or the BETA pill', !C.over);
-    if (s === 2) ok(at + '"Open my character" is on the first screen, and every gold button on one line', await p.evaluate(() => document.querySelector('.hero .btn.cta').getBoundingClientRect().bottom <= innerHeight && [...document.querySelectorAll('#landing .btn.cta')].filter(c => c.getClientRects().length).every(c => c.offsetHeight < 1.8 * parseFloat(getComputedStyle(c).fontSize) + 40))); }
+    if (s === 2) ok(at + '"Open my character" is on the first screen, and every gold button on one line', await p.evaluate(() => document.querySelector('.hero .btn.cta').getBoundingClientRect().bottom <= innerHeight && [...document.querySelectorAll('#landing .btn.cta')].filter(c => c.getClientRects().length).every(c => lines(c) === 1))); }
+  for (const w of [320, 768]) { await p.setViewportSize({ width: w, height: 844 }); await scale(1); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.evaluate(() => document.fonts.ready);
+    const two = await p.evaluate(() => [...document.querySelectorAll('#landing .btn.cta,.foot .btn.coffee')].filter(c => c.getClientRects().length && lines(c) > 1).map(c => c.textContent.trim() + ' ' + c.offsetHeight));
+    ok('front page ' + w + ' px at the normal size: the gold and coffee buttons stay on one line', !two.length, two); }
   await p.setViewportSize({ width: 1280, height: 800 }); await scale(2); await p.goto(B + '/'); await p.waitForSelector('.hero-title');
   ok('front page 1280 px at 200 %: "Open my character" is on the first screen', await p.evaluate(() => document.querySelector('.hero .btn.cta').getBoundingClientRect().bottom <= innerHeight));
   await p.setViewportSize({ width: 390, height: 844 });

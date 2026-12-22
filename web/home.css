@@ -99,7 +99,7 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 .brandrow .betatag:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 /* footer links are short: never split one over two lines ("Privacy / & Terms") */
 footer.foot a{white-space:nowrap}
-footer.foot :is(.foot-links a,.btn.coffee){white-space:normal;text-align:center}   /* (each has a line of its own by the time it is too wide, #1013) */
+@media (max-width:19em){ footer.foot :is(.foot-links a,.btn.coffee){white-space:normal;text-align:center} }   /* (each has a line of its own by the time it is too wide, #1013) */
 /* button rows: the main action always sits on the right, with the way out (Not now, Cancel) to its left */
 .btnrow{justify-content:flex-end}
 /* the coffee card (web/index.js coffeeCard): a soft brass wash so it reads as a note, not a warning; Buy on the right */
@@ -211,8 +211,8 @@ body:has(#coffee) .foot-support{display:none}
 .top .brand{font-size:17px;gap:6px} .top .brandrow .betatag{display:none} #who .btn.toplogin{padding:8px 10px}
 }
 /* the BETA pill also steps out when the phone's text size makes Roll in too wide to sit beside it (#1013): the logo and
-   pill keep their px (278 px with the edge and the gap), the button is about 43 px + 3.2em at the setting's size */
-@media (max-width:calc(321px + 3.2em)){ .top .brandrow .betatag{display:none} }
+   pill keep their px (266 px with the edge), the button is about 43 px + 3.2em at the setting's size */
+@media (max-width:calc(309px + 3.2em)){ .top .brandrow .betatag{display:none} }
 #main .btn{font-size:1rem}
 #main{font-size:var(--read)}
 #main input,#main select{font-size:1rem}
