@@ -125,6 +125,8 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .hptile .v .ico{fill:currentColor;stroke:none;opacity:.85}
 .vitals .vt{background:var(--raised)}
 .vitals .vt .v{white-space:nowrap;height:1.5rem;line-height:1.5rem}   /* (a fixed line: a value made smaller to fit keeps its label level with the others, #1015) */
+/* at 200 % text on a phone "/45" and "ft" go under their number, so the number itself can grow with the rest (#1015) */
+@media (max-width:14em){ .vitals .vt .v{height:1.9rem;line-height:1} .vitals .vt .v > small:not(.tmp){display:block;line-height:1.1} }
 /* a value that doesn't fit its tile: first the row drops its icons (.tight), then fitTiles (§12) sets a smaller size
    on that value only (Speed "13.5 m" showed as "13 ." at 390 px; UX review, 8 Nov 2026) */
 .vitals.tight .vt .v .ico{display:none}

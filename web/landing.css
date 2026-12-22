@@ -492,6 +492,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .bring .ql-msg{grid-row:5}
 .setname{white-space:normal}
 }
+@media (max-width:19em){ .tagline-text{font-size:min(2.25rem,12vw)} .tryrow .btn.trybtn{font-size:min(1.125rem,6.2vw);padding:14px 16px} }
 @media (max-width:15em){ .tagline-text{font-size:min(2.25rem,11vw)} }   /* as --read in home.css: no word breaks in two */
 
 /* Built for the table: picture on top fading into the card (4:3 on wide screens; phones crop it shorter), title and
