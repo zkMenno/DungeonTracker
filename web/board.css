@@ -588,11 +588,11 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 #btokens.acs .btok:not(.open) .bac span,#btokens.acx .btok:not(.open) .bac{display:none}
 #btokens.acs .btok:not(.open) .bac{padding:3px 4px}
 .btok.open{z-index:3}
-/* tiny squares (#1029): the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
+/* tiny squares (#1029): in a crowd the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
 #btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}
 #btokens.acx .btok.numd :is(.bbadge span,.bface img,.blook){display:none}
-#btokens.dots .btok :is(.bbadge,.bini){display:none}
-#btokens.dots .bface{background:var(--ring)}   /* a dot in its ring's colour: dark on dark vanished */
+#btokens.dots .btok:is(.numd,:not(:has(.bbadge:not([hidden])))) :is(.bbadge,.bini){display:none}
+#btokens.dots .btok:is(.numd,:not(:has(.bbadge:not([hidden])))) .bface{background:var(--ring)}   /* a dot in its ring's colour: dark on dark vanished */
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds,.btok.tiny .bac{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}

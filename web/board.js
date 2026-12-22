@@ -490,8 +490,8 @@
   // 250 ms (--ease-in-out, Follow me) instead of jumping, so a screen-space layer can ease the same way
   const viewSubs = new Set();
   let viewSave = 0;
-  // labels by a square's size on screen: tiny ones (under 28 px) carry a copy's number alone in the middle of the token,
-  // where the row below can't cover it, and under 14 px none (#1029); and
+  // labels by a square's size on screen: on tiny ones (under 28 px) copies standing against each other
+  // carry their number alone in the middle, where the row below can't cover it, and under 14 px none do (#1029); and
   // the DM's AC badges by a square's size on screen (#1027: touching tokens' labels ran into each other): "AC 12" from
   // 56 px, "12" from 28, none under that; the token whose card is open always has its whole label (board.css)
   function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); b.classList.toggle('dots', s < 14); } }
@@ -1088,6 +1088,10 @@
   // the server's board_utils.js npcOf. /npc-icons/index.json maps a role to [family, accent] and a species or age to its
   // mark (web/foe-icons.js npcIcon).
   const npcOf = f => typeof f.nr === 'string' && /^[a-z0-9-]{1,40}$/.test(f.nr) ? { r: f.nr, s: typeof f.ns === 'string' ? f.ns : '', a: typeof f.na === 'string' ? f.na : '' } : null;
+  // a copy of the same enemy stands against this one (Goblin 3 beside Goblin 4): on tiny squares the picture tells them
+  // nothing and the next row covers the label (#1029); any other token keeps its picture and badge at any size
+  const kindOf = t => info(t).name.replace(/\s\d{1,2}$/, '');
+  const crowded = t => (st.board.tokens || []).some(o => o.id !== t.id && o.k === t.k && Math.abs(o.x + o.sz / 2 - t.x - t.sz / 2) < (o.sz + t.sz) / 2 + 0.05 && Math.abs(o.y + o.sz / 2 - t.y - t.sz / 2) < (o.sz + t.sz) / 2 + 0.05 && kindOf(o) === kindOf(t));
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, bx = tokBox(t), tiny = t.ti === true && t.sz === 1, o = tokOff(t);
     // Tiny (#347): half a square, in the middle of its square (areas, reach and the ruler still use the whole square);
@@ -1122,6 +1126,7 @@
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
     // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
     const useBadge = useLook || (i.foe && hasPic);
+    el.classList.toggle('numd', useBadge && !!copyNo(i.name) && crowded(t));
     look.toggleAttribute('hidden', !useLook); badge.hidden = !useBadge; if (!useLook) el.classList.remove('mon');   // (an <svg> has no .hidden property: the attribute)
     if (useLook) { const href = mic ? mic.href : TOKEN_ICONS + '#t-' + i.look, mk = look.lastChild, mkHref = mic ? mic.mark : '';
       if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
@@ -1129,7 +1134,7 @@
       for (const [u, h] of [[mk, mkHref], [mk2, mk2Href]]) if ((u.getAttribute('href') || '') !== h) { if (h) u.setAttribute('href', h); else u.removeAttribute('href'); }
       look.classList.toggle('mon', !!mic); el.classList.toggle('mon', !!mic); if (mic) look.style.setProperty('--ia', mic.acc); else look.style.removeProperty('--ia'); }
     if (useBadge) { badge.textContent = copyNo(i.name); const w = document.createElement('span'); w.textContent = initialOf(i.name); badge.prepend(w);   // the letter apart: tiny squares show the number alone (acFit)
-      el.classList.toggle('numd', !!copyNo(i.name)); }
+    }
     // minis mode (#478): its quiet face, a ring with the initial and copy number ("G2"), so a mini can stand on it
     const mini = i.emo || (initialOf(i.name) + copyNo(i.name));
     if (el.dataset.mini !== mini) el.dataset.mini = mini;
