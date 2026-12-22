@@ -76,6 +76,8 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless C
     ok(at + 'End fight: its place in the card has not moved since New fight, and it never overlaps Next turn', E.x === end0.x && E.w === end0.w && (E.x + E.w <= N.x - 60 || E.y + E.h <= N.y - 60 || E.y >= N.y + N.h + 60 || (phone && E.y + E.h <= N.y)), { E, N, end0 });
     if (phone) { const f = await box('#dmfab'); ok(at + 'Next turn sits in the dock beside the dice, not over them', N.y >= h - 64 && N.x + N.w <= f.x, { N, f });
       await d.evaluate(() => scrollTo(0, document.querySelector('#dmfight2').getBoundingClientRect().top + scrollY)); await settle(); ok(at + '…also with the enemies on screen', JSON.stringify(await box('#dmnext')) === spots[0]);
+      await d.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await settle();
+      ok(at + '…and at the end of the page the footer goes behind it', await d.evaluate(([x, y]) => (document.elementFromPoint(x, y) || {}).id, [N.x + N.w / 2, N.y + N.h / 2]) === 'dmnext'); await shot('4b-page-end');
       await dmTab(d, 'overview'); await settle(); ok(at + '…and on the Overview', JSON.stringify(await box('#dmonext')) === spots[0], await box('#dmonext')); await shot('9-overview'); await dmTab(d, 'combat'); }
     ok(at + 'Overview and Combat give the order one name', await d.evaluate(() => { const t = s => document.querySelector(s + ' h2').textContent.replace(/[^a-z ]/gi, '').trim(); return !!t('#dmturns') && t('#dmturns') === t('#dmoturns'); }));
 
