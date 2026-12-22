@@ -21,6 +21,7 @@ p{text-wrap:pretty}
   transition:transform var(--t-press) var(--ease-out),background-color var(--t-small) ease,border-color var(--t-small) ease}
 .btn{font-weight:700;padding:10px 16px;border-radius:999px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;box-sizing:border-box}
 .btn.small{padding:6px 12px;min-height:36px;font-size:.875rem}
+.btn.danger:not(:disabled){color:var(--hp);border-color:color-mix(in srgb,var(--hp) 60%,transparent)}
 .btn.primary{background:var(--sea);border-color:var(--sea);color:var(--sea-ink,#0b1a24)}
 .iconbtn{width:44px;height:44px;border-radius:999px;display:inline-grid;place-items:center;font-size:1rem;flex:none}
 .btn:active,.bb:active,.iconbtn:active,.chip:active,.btitem:active{transform:scale(.97)}
@@ -78,7 +79,10 @@ body.dm .bcover.lift{opacity:.6}
   -webkit-mask-image:linear-gradient(transparent,transparent);mask-image:linear-gradient(transparent,transparent)}   /* nothing shows until board.js sets the lines */
 .bmap{display:block;max-width:none;max-height:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
 body.mode-maps .bmap{pointer-events:auto;cursor:move}
-.bmap.hid{opacity:.45}
+.bmap.hid{opacity:.6}
+/* a hidden map on the DM's board (#1028): dashed frame and label, the same size on screen at any zoom (--iz) */
+.bmhid{position:absolute;left:0;top:0;transform-origin:0 0;z-index:98;pointer-events:none;box-sizing:border-box;outline:calc(2px * var(--iz,1)) dashed var(--brass)}
+.bmhid span{position:absolute;left:calc(8px * var(--iz,1));top:calc(8px * var(--iz,1));transform:scale(var(--iz,1));transform-origin:0 0;padding:3px 10px;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--brass);font-size:.8125rem;font-weight:700;white-space:nowrap}
 .bmap:not([src]){background:rgba(127,127,127,.18)}   /* a far map whose picture isn't fetched yet (#692): its place shows */
 .bmap.sel{outline:3px solid var(--brass);outline-offset:-3px}
 /* Line up (#690): the map half see-through over the grid and the maps under it; a round handle on its corner scales it
@@ -439,6 +443,15 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .btok.fogd{opacity:.5}
 .btok.fogd .bface{outline:2px dashed rgba(255,255,255,.75);outline-offset:-2px}
 body.mode-fog .bstage{cursor:crosshair}
+/* the Fog panel (#1028): the tools first, on one left edge; Clear all fog last, apart. Up to 900 px it lies along the
+   bottom, low enough to leave the map free, and scrolls inside itself */
+.bfogtools{display:grid;gap:8px}
+.fogp .bprow{justify-content:flex-start;margin:0}
+.fogp .bfogend{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
+@media (max-width:900px){
+  .bpanel.fogp{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:clamp(180px,32dvh,264px);padding:8px 16px 12px;transform-origin:bottom center}
+  .bfogtools{display:flex;flex-wrap:wrap;gap:8px 20px}
+}
 
 /* ── Marks (#343, web/board-draw.js): ruler, pings and drawn lines. World space inside #bworld, never taking taps;
    lines fade by an opacity animation over their last 15 s of 60; the ping is a two-beat pulse (no loop). ── */
