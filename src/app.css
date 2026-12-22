@@ -100,22 +100,22 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
   border-color:color-mix(in srgb,var(--rope) 70%,var(--line));container-type:inline-size}   /* a size container: its label swaps by its own width (below) */
 .vt .k{text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font-size:.556rem;letter-spacing:.03em}   /* 10 px (11 px from 440 px wide); a word that doesn't fit its tile at that size swaps to its short one (.ks, container queries below) */
+  font-size:min(.556rem,29cqi);letter-spacing:.03em}   /* 10 px (11 px from 440 px wide), and never so big that a five-letter word outgrows its tile (29cqi: the phone's text size setting, #1015); a word that doesn't fit its tile at that size swaps to its short one (.ks, container queries below) */
 .vt .ks{display:none}
-@media (min-width:440px){ .vt .k{font-size:.611rem} }
+@media (min-width:440px){ .vt .k{font-size:min(.611rem,29cqi)} }
 /* Each tile is a size container: a label swaps to its short word (HP, AC, Init) only when its own tile is narrower than the
    whole word, measured with the web fonts on 11 Nov at 10 px (from 440 px wide: 11 px), plus about 1 px of room: "Hit points"
    56 (61), "Initiative" 54 (59), "Armour" 43 (47), "Core stats" 58 (64, #77: else "Stats"). The HP tile is wider, so on most phones it keeps "Hit points" while
-   Initiative already says "Init". The full word stays in the page for screen readers (.kl clipped, .ks aria-hidden). */
-@container (width < 57px){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-@container (width < 56px){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-@container (width < 44px){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-@container (width < 59px){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+   Initiative already says "Init". The widths are in rem (57 px = 3.17rem), so they grow with the text (#1015). The full word stays in the page for screen readers (.kl clipped, .ks aria-hidden). */
+@container (width < 3.167rem){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 3.111rem){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 2.444rem){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 3.278rem){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 @media (min-width:440px){
-  @container (width < 63px){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-  @container (width < 61px){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-  @container (width < 48px){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-  @container (width < 65px){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 3.500rem){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 3.389rem){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 2.667rem){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 3.611rem){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 }
 .vt .v{font-family:var(--f-num);font-size:1.25rem;font-weight:500;line-height:1.2}
 .vt .v small{font-size:.6em;color:var(--muted)}
@@ -279,8 +279,9 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .favbtn:active{transform:scale(.9)}
 .atk .t{font-weight:700;font-size:1.05rem}
 .atk .wrange{margin:1px 0 4px}
-.atkhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.atkhead .t{min-width:0;overflow-wrap:anywhere;hyphens:auto}   /* worst-case names wrap, never under the button (DESIGN.md §2) */
+.atkhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.atkhead .t{flex:1 1 5.9rem;min-width:0;overflow-wrap:anywhere;hyphens:auto}   /* worst-case names wrap, never under the button (DESIGN.md §2) */
+.atkhead .atkgo{margin-left:auto;min-width:min-content}   /* the button keeps its width beside the name, and drops under it at a big text size (#1015) */
 .atkhead .atkbtn{flex:none;font-size:1rem;min-height:44px;padding:8px 18px}
 .atk .stats{display:flex;gap:16px;flex-wrap:wrap;font-size:1rem}
 .atk .stats b{font-family:var(--f-num);font-weight:500;font-size:1.05rem}
@@ -948,7 +949,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* the crest: initials struck into a brass coin. They take the page colour, which is the brass's opposite in both modes
    (4.5:1 against it, tools/looks.js); the coin's shine stays up in the corner and its rim leans toward ink (away from the letters),
    since wide initials reach it */
-.crest,button.crest{width:48px;height:48px;color:var(--bg);font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;
+.crest,button.crest{width:48px;height:48px;color:var(--bg);font-family:var(--f-pirate);font-weight:400;font-size:min(1.35rem,28px);
   background:radial-gradient(circle at 27% 20%,color-mix(in srgb,var(--brass) 70%,#fff6d8) 0 4%,var(--brass) 16% 55%,color-mix(in srgb,var(--brass) 75%,#000) 100%);
   box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--brass) 75%,#000),inset 0 0 0 5px color-mix(in srgb,var(--brass) 80%,var(--ink)),0 2px 6px rgba(0,0,0,.25);
   text-shadow:0 1px 1px color-mix(in srgb,var(--ink) 45%,transparent)}
@@ -1988,6 +1989,10 @@ h3 .emo{font-size:.9em}
 .wgrid{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:12px;row-gap:4px;align-items:baseline;margin:2px 0}
 .wgrid .wl{font-size:1rem;color:var(--muted);white-space:nowrap}
 .wgrid .wm{font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the narrowest phones, or a big text size (#1015): the damage type goes under its dice instead of being cut ("pie…"), and at
+   200 % the dice go under their label instead of off the card */
+@media (max-width:340px),(max-width:19em){ .wgrid{grid-template-columns:auto minmax(0,1fr)} .wgrid .wm{grid-column:2} .wgrid .wm:empty{display:none} }
+@media (max-width:14em){ .wgrid{grid-template-columns:minmax(0,1fr);row-gap:0} .wgrid .wm{grid-column:1} }
 .srbtns .pipwrap{align-items:flex-end}
 
 /* ── Desktop: a roomier roll card, the three mode options in one row ───────────────────────────────────── */

@@ -80,7 +80,25 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForSelector('#vitals'); const sheet = p.url();
   await check('own sheet', async () => { await p.goto(sheet); await p.waitForSelector('#vitals'); });
+  // #1015: stat labels whole, and a long weapon name never under its Attack button, with the numbers inside the card
+  for (const w of [320, 390]) for (const s of SCALES) { await p.setViewportSize({ width: w, height: 844 }); await scale(s); await p.goto(sheet); await p.waitForSelector('#vitals'); await p.evaluate(() => document.fonts.ready);
+    const S = await p.evaluate(() => { D.weapons.find(x => x.equipped).name = 'Sentinel Greatsword of the Unforgiving Benachrichtigungseinstellungen'; goTab('combat'); paintCombat();
+      const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); }, hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const cards = [...document.querySelectorAll('.panel.on .atk')].filter(c => c.querySelector('.atkbtn'));
+      return { long: cards.some(c => /Unforgiving/.test(c.textContent)),
+        labels: [...document.querySelectorAll('.vitals .vt .k')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
+        over: cards.filter(c => hit(box(c.querySelector('.atkhead .t')), c.querySelector('.atkbtn').getBoundingClientRect())).length,
+        out: cards.flatMap(c => [...c.querySelectorAll('.atkbtn,.throw,.dtag')].filter(e => e.getBoundingClientRect().right > c.getBoundingClientRect().right || e.scrollWidth > e.clientWidth + 1 && e.matches('.dtag')).map(e => e.textContent)) }; });
+    const at = 'own sheet ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
+    ok(at + 'every stat label reads in full', !S.labels.length, S.labels); ok(at + 'the Attack button never lies over a long weapon name', S.long && !S.over, S);
+    ok(at + 'to hit, damage and its type stay whole inside the weapon card', !S.out.length, S.out); }
+  await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   await check('signed-in home', async () => { await p.goto(B + '/'); await p.waitForSelector('#mine .ch'); });
+  // #1015: who can see it: the choice reads whole and its open menu stays on the screen
+  for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/'); await p.click('.vismenu summary'); await p.waitForSelector('.vismenu[open] .visfold');
+    const V = await p.evaluate(() => { const l = document.querySelector('.vismenu .vislbl'), r = document.querySelector('.visfold').getBoundingClientRect(); return { cut: l.scrollWidth - l.clientWidth, left: r.left, right: r.right, W: innerWidth }; });
+    ok('who can see it at ' + w + ' px and 200 %: the choice reads whole, the open menu stays on the screen', V.cut <= 0 && V.left >= 0 && V.right <= V.W, V); }
+  await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   // Account: the username box and the Units and Light/dark switches pushed the page 36 px sideways at 200 % (break-ui, 19 Dec)
   await check('account', async () => { await p.goto(B + '/'); await p.waitForSelector('[role=tab]');
     await p.evaluate(() => [...document.querySelectorAll('[role=tab]')].find(e => /Account/.test(e.textContent)).click()); await p.waitForSelector('#uname input'); });

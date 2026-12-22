@@ -1230,6 +1230,8 @@ select option:disabled{color:var(--muted)}
 .ch > .chctl .btn{padding-left:10px;padding-right:10px}
 .ch > .contbtn{grid-row:3;grid-column:1/-1;justify-self:stretch;justify-content:center}
 }
+/* a big text size on a phone (#1015): who can see it drops under Verify instead of cutting its word ("Priv…") */
+@media (max-width:17em){ .ch > .chctl{flex-wrap:wrap} }
 /* Front page "How it works", phones: the Roman numeral sits in line with the heading and everything below it
    (bullets, the link box, notes) runs the full width of the box instead of hanging under an empty column */
 @media (max-width:560px){
