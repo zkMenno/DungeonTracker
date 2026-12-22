@@ -67,7 +67,7 @@
     const f = S.fight; let tid = Object.keys(f.types).find(t => same(f.types[t]));
     if (!tid) { if (Object.keys(f.types).length >= MAX_LIB) { B.msg = '{{plain:home.dm.foes.full}}'; return; } tid = ty.id; f.types[tid] = ty; }
     const n = deployType(tid, B.n);
-    if (n) B.msg = '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}';
+    if (n) B.msg = addedMsg(n, ty.name);
   }
   // A named NPC into this table's fight (#694; web/dm-npcs.js): npc = {name, role, sp, age, foe, sz, ti}, foe its linked type,
   // an own My-enemies id or "book:<2014|2024>:<slug>". Only the fight changes, as fromBook(…, true): never My enemies.
@@ -93,7 +93,7 @@
     const f = S.fight; let tid = Object.keys(f.types).find(t => same(f.types[t]));
     if (!tid) { if (Object.keys(f.types).length >= MAX_LIB) return { n: 0, msg: '{{plain:home.dm.foes.full}}' }; tid = ty.id; f.types[tid] = ty; }
     const n = deployType(tid, 1); H.repaint();
-    return { n, msg: n ? '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}' : '{{plain:home.dm.foes.full}}' };
+    return { n, msg: n ? addedMsg(n, ty.name) : '{{plain:home.dm.foes.full}}' };
   }
   const bookRows = () => {
     const B = S.book, all = found(), list = all.slice(0, B.shown), lic = B.data[B.ed] && B.data[B.ed].lic ? '<p class="small muted">' + esc(B.data[B.ed].lic) + '</p>' : '';
@@ -101,9 +101,9 @@
     // the token as the fight row will show it (an NPC role: its role icon; a monster: its painted token, else its icon)
     const tok = m => '<span class="foetok">' + lookSvg({ src: B.ed + ':' + m.i, kind: kindOf(m), role: m.role }) + '</span>';
     return '<ul class="foelist">' + list.map(m => '<li class="foetype foebk">' + tok(m) + '<div class="foetn"><b>' + esc(m.n) + '</b><span class="small muted">' + (m.role ? '{{home.dm.foes.bookNpc via=' + esc(m.via) + '}} ' : '') + '{{home.dm.foes.bookMeta cr=' + esc(m.cr) + ' kind=' + esc(kindOf(m)) + ' ac=' + (+m.ac) + ' hp=' + (+m.hp) + '}}</span></div>'
+      + (B.msg && B.at === bookKey(m) ? '<p class="small dmmsg foebmsg" role="status">' + esc(B.msg) + '</p>' : '')   // right over the button that was tapped (#1022)
       + '<div class="foetctl"><button type="button" class="btn small" data-foebsave="' + esc(bookKey(m)) + '">{{home.dm.foes.bookSave}}</button>'
-      + '<button type="button" class="btn primary" data-foebadd="' + esc(bookKey(m)) + '">{{home.dm.foes.bookAdd}}</button></div>'
-      + (B.msg && B.at === bookKey(m) ? '<p class="small dmmsg foebmsg" role="status">' + esc(B.msg) + '</p>' : '') + '</li>').join('') + '</ul>'
+      + '<button type="button" class="btn primary" data-foebadd="' + esc(bookKey(m)) + '">{{home.dm.foes.bookAdd}}</button></div></li>').join('') + '</ul>'
       + (all.length > list.length ? '<div class="row saverow"><button type="button" class="btn" id="foebmore">{{home.dm.foes.bookMore left=' + (all.length - list.length) + '}}</button></div>' : '') + lic;
   };
   function bookCard(){

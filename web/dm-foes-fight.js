@@ -32,8 +32,10 @@
   // never shares a turn-order row (keyed by name) with the visible copies of its type
   const groupName = (ty, list) => list.length > 1 ? ty.name + ' ×' + list.length + (allHidden(list) ? ' (' + '{{plain:home.dm.foes.visH}}' + ')' : '') : list[0].name;
 
+  // the enemies still up without an initiative yet; one that is down rolls when it's healed back up (#1024)
+  const unrolled = f => f.copies.filter(c => alive(c) && !Object.values(f.init).some(ids => ids.includes(c.id)));
   async function rollInitiative(){
-    const f = S.fight, todo = f.copies.filter(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
+    const f = S.fight, todo = unrolled(f);
     if (!todo.length || S.busy) return;
     // grouped by type, and Hidden copies apart from the others (#334): a group rolls in the open unless all of it is
     // Hidden, so a mixed "Raider ×2" would tell the players about the Hidden one. A Hidden group of several gets its
@@ -183,11 +185,12 @@
     }
     S.msg = ''; saveFight(); return n;
   }
+  const addedMsg = (n, name) => { const what = name + (n > 1 ? ' ×' + n : ''); return '{{plain:home.dm.foes.bookAdded what=' + what + '}}'; };   // a count, not a plural we can't make ("6 Wolf", #1025)
   function deployTypes(tid){
     const ty = S.lib.find(t => t.id === tid); if (!ty) return;
     S.fight.types[tid] = Object.assign({}, ty);
     const n = deployType(tid, S.deploy[tid]);
-    S.added = { id: tid, msg: n ? '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}' : S.msg };   // said on the row that was tapped (#1022)
+    S.added = { id: tid, msg: n ? addedMsg(n, ty.name) : S.msg };   // said on the row that was tapped (#1022)
   }
   function setHp(c, delta){
     c.hp = num(c.hp + delta, 0, c.max, c.hp); saveFight();
@@ -203,12 +206,13 @@
   // What the players see of this copy (#263; Menno 19 Nov: the DM changes it any moment mid-session, so it's one tap on
   // the open row): the board and the players' turn strip follow within a second (the fight's send waits 400 ms)
   function setVis(c, v){
-    if (!VIS.includes(v) || visOf(c) === v) return;
-    if (v === 'b') delete c.vis; else c.vis = v;
+    if (!VIS.includes(v) || levelOf(c) === v) return;
+    delete c.hb; if (v === 'b') delete c.vis; else c.vis = v;
     saveFight(); H.repaint(); H.order();   // the players' strip: a Hidden row leaves it, "bloodied" follows the level
   }
   // #347: hide this enemy's Bloodied mark from the players (board and turn strip); Down still shows
-  function toggleHb(c){ if (c.hb) delete c.hb; else c.hb = true; saveFight(); H.repaint(); H.order(); }
+  // One of the "Players see" choices since #1025 (Down only): picking another level ends it (setVis)
+  function toggleHb(c){ if (levelOf(c) === 'd') delete c.hb; else { c.hb = true; delete c.vis; } saveFight(); H.repaint(); H.order(); }
   function toggleCond(c, name){
     if (!CEMO[name]) return;
     c.cond = c.cond.includes(name) ? c.cond.filter(n => n !== name) : CONDS.map(x => x[0]).filter(n => n === name || c.cond.includes(n));
@@ -241,11 +245,11 @@
     return '<p class="small foecondfx">' + parts.map(esc).join('<br>') + '</p>';
   }
   const atkLabel = a => esc(a.n) + (a.hit !== null ? ' ' + sgn(a.hit) : '') + (a.rc ? ' <span class="foerc">(' + (a.rc === 6 ? '{{home.dm.foes.rc6}}' : '{{home.dm.foes.rc lo=' + a.rc + '}}') + ')</span>' : '');
-  const VIS_WORD = { h: '🙈 {{home.dm.foes.visH}}', n: '{{home.dm.foes.visN}}', b: '{{home.dm.foes.visB}}', p: '{{home.dm.foes.visP}}' };
+  const VIS_WORD = { h: '🙈 {{home.dm.foes.visH}}', n: '{{home.dm.foes.visN}}', d: '{{home.dm.foes.hbCopy}}', b: '{{home.dm.foes.visB}}', p: '{{home.dm.foes.visP}}' };
   function rowHtml(c){
-    const ty = S.fight.types[c.t], open = S.open === c.id, down = !alive(c), tags = tagLine(c, ty);
-    let h = '<li class="foerow' + (down ? ' down' : '') + (open ? ' open' : '') + '"><button type="button" class="foehead' + (tags ? ' hastags' : '') + '" data-foe="' + c.id + '" aria-expanded="' + open + '">'
-      + '<span class="foename">' + lookSvg(ty) + esc(c.name) + '</span><span class="foeac">{{home.dm.foes.acShort ac=' + (+ty.ac) + '}}</span>'
+    const ty = S.fight.types[c.t], open = S.open === c.id, down = !alive(c), blood = !down && c.hp * 2 <= c.max, tags = tagLine(c, ty);
+    let h = '<li class="foerow' + (down ? ' down' : '') + (blood ? ' blood' : '') + (open ? ' open' : '') + '"><button type="button" class="foehead' + (tags ? ' hastags' : '') + '" data-foe="' + c.id + '" aria-expanded="' + open + '">'
+      + '<span class="foename">' + lookSvg(ty) + esc(c.name) + '</span><span class="foeac">{{home.dm.foes.acShort ac=' + (+ty.ac) + '}}' + (blood ? ' <b class="foebl">{{home.dm.foes.visB}}</b>' : '') + '</span>'
       + '<span class="foehp">' + (down ? '<b>{{home.dm.foes.down}}</b>' : '<b>' + (+c.hp) + '</b> / ' + (+c.max)) + '</span>' + tags
       + '<span class="foebar" aria-hidden="true"><span style="transform:scaleX(' + (c.hp / c.max).toFixed(3) + ')"></span></span></button>';
     if (open) {
@@ -263,9 +267,10 @@
         + '<button type="button" class="btn small" data-foelegr="' + c.id + '"' + (c.lu ? '' : ' disabled') + '>{{home.dm.foes.legReset}}</button>'
         + '<button type="button" class="btn small" data-foeleg="' + c.id + '"' + (c.lu < ty.la ? '' : ' disabled') + '>{{home.dm.foes.legUse}}</button></div>';
       h += '<div class="foevis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span>'
-        + VIS.map(v => '<button type="button" class="btn small foecond' + (visOf(c) === v ? ' on' : '') + '" data-foevis="' + c.id + '" data-v="' + v + '" aria-pressed="' + (visOf(c) === v) + '">' + VIS_WORD[v] + '</button>').join('')
-        // #347: this enemy's Bloodied hidden from players (only where they see the mark: Bloodied/down; an HP bar the DM chose stays a bar)
-        + (visOf(c) === 'b' && !S.fight.hb ? '<button type="button" class="btn small foecond' + (c.hb ? ' on' : '') + '" data-foehb="' + c.id + '" aria-pressed="' + !!c.hb + '">{{home.dm.foes.hbCopy}}</button>' : '') + '</div>';
+        // one choice, from least to most (#1025: "Bloodied" and "Hide Bloodied" used to stand side by side). Down only is
+        // #347's hide-Bloodied for this enemy (c.hb); with the switch for all of them on, nobody's Bloodied is on offer
+        + ['h', 'n', 'd', 'b', 'p'].filter(v => v !== 'b' || !S.fight.hb).map(v => { const on = levelOf(c) === v;
+          return '<button type="button" class="btn small foecond' + (on ? ' on' : '') + '" ' + (v === 'd' ? 'data-foehb="' + c.id + '"' : 'data-foevis="' + c.id + '" data-v="' + v + '"') + ' aria-pressed="' + on + '">' + VIS_WORD[v] + '</button>'; }).join('') + '</div>';
       h += '<div class="row saverow"><button type="button" class="btn" data-foecond="' + c.id + '" aria-expanded="' + (S.cond === c.id) + '">⚠️ {{home.dm.foes.condTitle}}' + (c.cond.length ? ' (' + c.cond.length + ')' : '') + '</button></div>';
       if (S.cond === c.id) h += '<div class="foeconds" role="group" aria-label="{{attr:home.dm.foes.condTitle}}">' + CONDS.map(([n, e]) => '<button type="button" class="btn small foecond' + (c.cond.includes(n) ? ' on' : '') + '" data-foect="' + c.id + '" data-n="' + n + '" aria-pressed="' + c.cond.includes(n) + '"><span aria-hidden="true">' + e + '</span> ' + n + '</button>').join('') + '</div>';
       if (ty.notes) h += '<p class="small muted foenotes">' + esc(ty.notes) + '</p>';
@@ -292,10 +297,18 @@
       + (res && D ? '<p class="small muted" role="status">{{home.dm.foes.gsResult ab=' + AB_LONG[D.ab] + ' dc=' + D.dc + '}}</p><ul class="foelist foesvl">' + res + '</ul>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="foegsclose">{{home.dm.foes.bookClose}}</button><button type="button" class="btn primary" id="foegsgo"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.gsRoll}}</button></div></div>';
   }
-  // the turn order's Roll initiative (#868, D3: next to New fight in dm.js's turn order card); none without enemies
-  const initBtn = () => { ensure(); const f = S.fight; if (!f.copies.length || S.away) return '';   // a tab that doesn't hold the table rolls nothing (#504)
-    const todo = f.copies.some(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
-    return '<button type="button" class="btn' + (todo ? ' primary' : '') + '" id="foeinit"' + (todo && !S.busy ? '' : ' disabled') + '>🎲 {{home.dm.foes.rollInit}}</button>'; };
+  // the turn order's Roll initiative (#868, D3; dm.js puts it in its card's row of buttons): only while an enemy still has
+  // to roll (#1023). toRoll: 'first' when none has rolled yet, 'more' for later arrivals, '' for nothing to roll
+  const toRoll = () => { ensure(); const f = S.fight; return S.away || !unrolled(f).length ? '' : Object.keys(f.init).length ? 'more' : 'first'; };   // a tab that doesn't hold the table rolls nothing (#504)
+  const initBtn = main => toRoll() ? '<button type="button" class="btn' + (main ? ' primary' : '') + '" id="foeinit"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.rollInit}}</button>' : '';
+  const allDown = () => { ensure(); return S.fight.copies.length > 0 && !S.fight.copies.some(alive); };
+  // a turn-order row's name on the DM's own screen (#1025): "Wolf ×4" with one down reads "Wolf ×3", and the last one up
+  // goes by its own name. The label itself (the players' strip, the board, the server) stays as it was rolled.
+  function label(name){
+    ensure(); const m = /^(.*) ×(\d+)( \(.+\))?$/.exec(name), ids = S.fight.init[name.toLowerCase()]; if (!m || !Array.isArray(ids)) return name;
+    const up = ids.map(copyOf).filter(c => c && alive(c)); if (!up.length || up.length === +m[2]) return name;
+    return up.length === 1 ? up[0].name + (m[3] || '') : m[1] + ' ×' + up.length + (m[3] || '');
+  }
   // the enemies waiting for a fight to start (the Overview's "16 enemies ready", D4): those still up
   const readyCount = () => { ensure(); return S.fight.copies.filter(alive).length; };
   function fightCard(){

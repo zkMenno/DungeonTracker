@@ -53,7 +53,7 @@ const B = watch.B;
   await d.click('#dmfight');
   const seenA = await waitStrip(a, /Round 1.*Roll Initiative/), seenH = await waitStrip(h, /Round 1.*Roll Initiative/);
   ok('New fight: both sheets show "Round 1 · Roll Initiative!" within a few seconds', seenA && seenH, { a: await strip(a), h: await strip(h), ms: Date.now() - t0 });
-  ok('…and the DM screen says the players see it', /see this order on their sheets/.test(await d.textContent('#dmturns')));
+  ok('…and the DM screen says the next step (#1024)', /Add enemies/.test(await d.textContent('#dmturns')));
 
   // Initiative: Pip in the open, Corwin to the DM only, the DM's boss behind the screen
   const init = async (p, to) => {
@@ -99,6 +99,7 @@ const B = watch.B;
 
   // Next turn until it's Pip's: "Your turn!" on Pip's sheet (and said), "Pip's turn" on Corwin's
   const pipAt = want.indexOf(a.name);
+  ok('with rolls in it, the DM screen says the players see it', /see this order on their sheets/.test(await d.textContent('#dmturns')));
   for (let i = 0; i < pipAt; i++) { await d.click('#dmnext'); await d.waitForTimeout(150); }
   if (pipAt === 0) { for (let i = 0; i < 3; i++) { await d.click('#dmnext'); await d.waitForTimeout(150); } }   // round 2, Pip again
   t0 = Date.now();

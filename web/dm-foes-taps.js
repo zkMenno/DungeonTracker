@@ -83,7 +83,10 @@
       if (d.foety !== undefined) { S.book.ty = LOOKS.includes(d.foety) ? d.foety : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); return focus('[data-foety="' + S.book.ty + '"]'); }
       if (d.foebn) { S.book.n = num(S.book.n + (+d.foebn > 0 ? 1 : -1), 1, MAX_DEPLOY, 1); S.book.msg = ''; H.repaint(); return focus('[data-foebn="' + d.foebn + '"]'); }
       if (d.foebadd || d.foebsave) { const key = d.foebadd || d.foebsave; S.book.msg = ''; S.book.at = key;
-        hold('[data-' + (d.foebadd ? 'foebadd' : 'foebsave') + '="' + key + '"]', () => { fromBook(key, !!d.foebadd); H.repaint(); if (d.foebadd) H.order(); }); return; }
+        const n = hold('[data-' + (d.foebadd ? 'foebadd' : 'foebsave') + '="' + key + '"]', () => { fromBook(key, !!d.foebadd); H.repaint(); if (d.foebadd) H.order(); });
+        // the message over the button may be cut off by the top of the book's own list: the list lets it in, the button stays
+        const m = n && n.closest('.foetype').querySelector('.foebmsg'), l = m && scroller(m), cut = l ? top(l) + 8 - top(m) : 0;
+        if (cut > 0) { l.scrollTop -= cut; scrollBy(0, cut); } return; }
       switch (b.id) {
         case 'foehid': S.hid = !S.hid; savePrefs(); H.repaint(); return focus('#foehid');
         case 'foeeach': S.each = !S.each; savePrefs(); H.repaint(); return focus('#foeeach');
