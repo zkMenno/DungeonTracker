@@ -492,8 +492,8 @@
   let viewSave = 0;
   // labels by a square's size on screen: on tiny ones (under 28 px) copies standing against each other
   // carry their number alone in the middle, where the row below can't cover it, and under 14 px none do (#1029); and
-  // the DM's AC badges by a square's size on screen (#1027: touching tokens' labels ran into each other): "AC 12" from
-  // 56 px, "12" from 28, none under that; the token whose card is open always has its whole label (board.css)
+  // the DM's AC badges by a square's size on screen (#1027: touching tokens' labels ran into each other): shown from
+  // 56 px, where they fit; the token whose card is open always has its own (board.css)
   function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); b.classList.toggle('dots', s < 14); } }
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
@@ -1104,7 +1104,7 @@
     // the AC badge (#347, decision 1): the DM's board only; a player's board never has an enemy's AC to show
     const acEl = el.querySelector('.bac'), showAc = st.isDm && i.ac != null;
     const acText = showAc ? '{{plain:board.tokens.acTag n=' + i.ac + '}}' : '';
-    acEl.hidden = !showAc; if (showAc && acEl.textContent !== acText) { acEl.textContent = i.ac; const w = document.createElement('span'); w.textContent = acText.slice(0, acText.indexOf(i.ac)); acEl.prepend(w); }   // "AC " apart: small squares show the number alone (acFit)
+    acEl.hidden = !showAc; if (showAc && acEl.textContent !== acText) acEl.textContent = acText;
     el.classList.toggle('open', !!st.pop && st.pop.id === t.id);
     // the size handle (#347): on the token whose menu is open, for whoever may resize it
     el.querySelector('.bsz').hidden = !(st.pop && st.pop.id === t.id && maySize(t, i));

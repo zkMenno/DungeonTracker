@@ -63,7 +63,7 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
       const r = await d.evaluate(z => { const s = BOARD.state().tokens.find(t => t.foe), g = BOARD.geom, c = g.sqToWorld(s.x, s.y); BOARD.view.set({ z, cx: c.x, cy: c.y, sx: 640, sy: 400 });
         const l = [...document.querySelectorAll('.btok .bac')].map(e => e.getBoundingClientRect()).filter(r => r.width); let hit = 0;
         l.forEach((a, i) => l.slice(i + 1).forEach(b => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hit++; })); return { shown: l.length, hit }; }, z);
-      ok('zoom ' + z + ': no two AC labels overlap', r.hit === 0 && (z < 0.28 || r.shown >= 11), r);
+      ok('zoom ' + z + ': no two AC labels overlap', r.hit === 0 && (z < 0.56 ? r.shown === 0 : r.shown >= 11), r);
     }
     const tiny = await d.evaluate(() => { const s = BOARD.state().tokens.find(t => t.foe), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z: 0.2, cx: c.x, cy: c.y, sx: 640, sy: 400 });
       return [...document.querySelectorAll('.btok.foe')].map(e => { const b = e.querySelector('.bbadge:not([hidden])') || e.querySelector('.bini'), r = b.getBoundingClientRect(); return { t: b.innerText.trim(), x: r.x, y: r.y, r: r.right, b: r.bottom }; }); });
@@ -71,6 +71,7 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
     await d.evaluate(() => { const s = BOARD.state().tokens.find(t => t.foe), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z: 1, cx: c.x, cy: c.y, sx: 640, sy: 400 }); });
     await d.click('.btok.foe .bface'); await d.waitForSelector('#bpop:not([hidden]) .bpnm');
     const card = () => d.evaluate(() => { const e = document.querySelector('#bpop .bpnm'), lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.3; return { lines: Math.round(e.getBoundingClientRect().height / lh), num: document.querySelector('#bpop .nmn').getBoundingClientRect().width > 0, cut: e.scrollHeight > e.clientHeight + 2 }; });
+    ok('zoomed far out, the open token still shows its AC', await d.evaluate(() => { const v = BOARD.view.get(); BOARD.view.set({ z: 0.3, cx: 0, cy: 0, sx: 300, sy: 300 }); const r = document.querySelector('.btok.open .bac').getBoundingClientRect(), t = document.querySelector('.btok.open .bac').textContent; BOARD.view.set({ z: v.z, cx: 0, cy: 0, sx: v.x, sy: v.y }); return r.width > 0 && t === 'AC 12'; }));
     const c1 = await card(); ok('the token\'s card: the long name on two lines at most, its number showing', c1.lines <= 2 && c1.num, c1);
     await d.click('#bpop [data-act=popname]'); const c2 = await card(); ok('…a tap shows it whole', !c2.cut, c2);
     await d.click('#bpop [data-act=closepop]');

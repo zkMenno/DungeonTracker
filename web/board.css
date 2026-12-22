@@ -585,9 +585,7 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 /* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
 .bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:var(--b12);font-weight:700;line-height:1;padding:3px 6px;
   border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring at 45°, whatever the size */
-.bac span{white-space:pre}
-#btokens.acs .btok:not(.open) .bac span,#btokens.acx .btok:not(.open) .bac{display:none}
-#btokens.acs .btok:not(.open) .bac{padding:3px 4px}
+#btokens.acs .btok:not(.open) .bac{display:none}   /* no room for "AC 12"; a bare "12" read as the enemy's number (#1027) */
 .btok.open{z-index:3}
 /* tiny squares (#1029): in a crowd the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
 #btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}
