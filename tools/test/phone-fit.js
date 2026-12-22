@@ -131,7 +131,7 @@ withBrowser(async browser => {
       check('…while the roll pills and pips keep their size (under 36 px drawn)', look.pill < 36 && look.pip < 36, look);
       const look2 = await p.evaluate(() => { showTab('gear'); const st = document.querySelector('.cstep .iconbtn').getBoundingClientRect();
         showTab('notes'); const ss = document.querySelector('.sess .iconbtn').getBoundingClientRect(); return { coinStep: Math.round(st.height), session: Math.round(ss.height) }; });
-      check('…and the coin ± and session − + buttons too (34 and 32 px drawn)', look2.coinStep < 36 && look2.session < 36, look2);
+      check('…and the session − + buttons too (32 px drawn); the coin ± buttons are drawn 44 px (#1032)', look2.coinStep >= 44 && look2.session < 36, look2);
       await p.screenshot({ path: path.join(OUT, 'phone-fit-notes-390.png') });
       await p.close2(); }
 
