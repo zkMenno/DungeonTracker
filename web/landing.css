@@ -492,7 +492,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .bring .ql-msg{grid-row:5}
 .setname{white-space:normal}
 }
-@media (max-width:19em){ .tagline-text{font-size:min(2.25rem,12vw)} .tryrow .btn.trybtn{font-size:min(1.125rem,6.2vw);padding:14px 16px} .finalcta .btn.cta{padding-left:14px;padding-right:14px} }
+@media (max-width:19em){ .tagline-text{font-size:min(2.25rem,12vw)} .tryrow .btn.trybtn{font-size:min(1.125rem,6.2vw);padding:14px 16px} .finalcta .btn.cta{max-width:calc(100% - 24px);padding-left:14px;padding-right:14px} }
 @media (max-width:15em){ .tagline-text{font-size:min(2.25rem,11vw)} }   /* as --read in home.css: no word breaks in two */
 
 /* Built for the table: picture on top fading into the card (4:3 on wide screens; phones crop it shorter), title and
@@ -583,7 +583,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .finalcta h2{color:var(--ink)}
 .finaltext{color:var(--ink)}
 .finalcta .risk{color:var(--muted)}
-.finalcta .btn.cta{width:auto;max-width:calc(100% - 40px);justify-self:center}
+.finalcta .btn.cta{width:auto;justify-self:center}
 }
 .tryrow-usp{margin-top:44px}
 @media (min-width:53.8125em){ .faqgrid .faqmore{text-align:left;margin-top:24px} }
