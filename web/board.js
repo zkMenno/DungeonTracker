@@ -1344,7 +1344,7 @@
     // the DM's tray when it shows
     if (innerWidth < 600) { const tr = $('#btray'), th = tr && !tr.hidden ? innerHeight - tr.getBoundingClientRect().top + 8 : 0;
       el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (12 + th) + 'px)'; }
-    else { const top = $('.btop'); el.style.bottom = 'auto'; el.style.top = ((top ? top.getBoundingClientRect().bottom : 56) + 4) + 'px'; }
+    else { const tb0 = $('#bturnbar'), top = innerWidth <= 900 && tb0 && !tb0.hidden ? tb0 : $('.btop'); el.style.bottom = 'auto'; el.style.top = ((top ? top.getBoundingClientRect().bottom : 56) + 4) + 'px'; }
     const html = toks.map(t => { const i = info(t), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
       const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '');
       return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (activeChar() === t.id ? ' active' : '') + '" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
@@ -3169,6 +3169,8 @@
       if (rvd.revealdv) { revealSend(rvd.revealdv, Object.assign({}, revealOf(rvd.revealdv), { dv: e.target.checked })); return; } if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
+    // the tray's height, so toasts stand above it when it has two rows (#1029)
+    if (window.ResizeObserver) new ResizeObserver(() => document.body.style.setProperty('--trayh', $('#btray').offsetHeight + 'px')).observe($('#btray'));
     // #862 (the #857 audit, M7): a turned tablet or phone (portrait ↔ landscape) or a big resize (the width by a fifth or
     // more) refits like Fit; Follow me keeps following. A height change alone (a phone's keyboard) never refits.
     let lastW = innerWidth, lastH = innerHeight;

@@ -110,7 +110,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
   box-shadow:0 0 0 calc(var(--sq) * .03 + 1px) var(--ring),0 2px 6px rgba(0,0,0,.3);transition:transform 300ms var(--ease-out),opacity 300ms var(--ease-out)}
 .bface img{max-width:none;width:100%;height:100%;object-fit:cover;display:block}
 .bini{font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .4);line-height:1;color:var(--ink)}
-.bini.long{font-size:calc(var(--sq) * .3)}   /* F11 */
+.bini.long{font-size:calc(var(--sq) * .34)}   /* F11 */
 .btok.foe .bface{background:color-mix(in srgb,#B3261E 14%,var(--surface))}
 /* an enemy's look (#278): its creature type's icon (web/token-icons.svg), and its initial and copy number in a badge on
    the face's bottom edge, a third of a square high (it scales with the board's zoom like the token), so copies stay apart (Goblin 1 and 2: G1, G2) */
@@ -257,6 +257,14 @@ body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:
   .bcl .bb.btbnext{font-size:.9375rem}
   .btbnotes{position:static;margin:6px 0 0 auto;max-width:100%}
 }
+/* a tablet upright (641–900 px): the strip on its own row under the top bar, as on phones (#1029: it squeezed the name to
+   one letter and Undo lay over Next turn); what sits there moves one row down */
+@media (min-width:641px) and (max-width:900px){
+  .bturnbar{position:fixed;top:calc(var(--topin) + 64px);right:calc(env(safe-area-inset-right) + 12px);max-width:calc(100vw - 120px)}
+  .btbround{max-width:420px}
+  body:has(#bturnbar:not([hidden])) :is(.bpanel:not(.fogp),.bdtools,.blocknote){top:calc(var(--topin) + 124px)}
+  body:has(#bturnbar:not([hidden])) :is(.bpanel:not(.fogp),.bdtools){max-height:calc(100dvh - 180px - var(--stagebar,0px))}
+}
 @media (max-width:900px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 12px;font-size:1.125rem} }
 body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{opacity:.45}
 
@@ -296,7 +304,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .btitem.hid .bdot{opacity:.5}
 .bdot{width:28px;height:28px;border-radius:50%;flex:none;background:var(--surface);box-shadow:inset 0 0 0 3px var(--ring);display:grid;place-items:center;font-size:.8125rem;font-weight:700;color:var(--muted)}
 .bdot.pic{background-size:cover;background-position:center;color:transparent}   /* the picture over the initial */
-.btoasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);display:grid;gap:6px;justify-items:center;z-index:20;pointer-events:none;width:min(480px,calc(100vw - 32px))}
+.btoasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + max(76px,var(--trayh,0px) + 20px));display:grid;gap:6px;justify-items:center;z-index:20;pointer-events:none;width:min(480px,calc(100vw - 32px))}
 .btoast{background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center;overflow-wrap:anywhere;
   transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
 @starting-style{.btoast{opacity:0;transform:translateY(8px)}}
