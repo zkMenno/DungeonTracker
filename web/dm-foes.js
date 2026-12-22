@@ -137,6 +137,8 @@
   // only, b Bloodied/down (the default, stored as no vis at all), p HP bar (tenths, never numbers)
   const VIS = ['h', 'n', 'b', 'p'];
   const visOf = c => c && VIS.includes(c.vis) ? c.vis : 'b';
+  // the same as the DM picks it (#1025): d, Down only, is level b with its Bloodied mark hidden (#347: this copy's hb, or the switch for all)
+  const levelOf = c => visOf(c) === 'b' && (c.hb || S.fight.hb) ? 'd' : visOf(c);
   // a copy players don't see at all: Hidden (#263), or standing under the board's fog of war (#338)
   const unseen = c => visOf(c) === 'h' || (!!c && S.fogged.has(c.id));
   // the server's list of enemies under fog for table tid (GET or POST /api/foes/fight, the live fight record): a change
@@ -580,10 +582,12 @@
 
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); if (S.away) return; S.fight.init = Object.create(null); saveFight(); H.repaint(); };
+  // the fight is over (dm.js End fight): the enemies stay, every open row and box closes (#1024)
+  const endFight = () => { ensure(); S.open = ''; S.amt = ''; S.ask = ''; S.cond = ''; S.stat = ''; S.gs.open = false; H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
   // for the NPC profile (web/dm-npcs.js, #694): the fight add, the picture's upload steps, a role's drawing, and the
   // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
   const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
   const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
-  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, away: () => !!S.away, ready: readyCount, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, toRoll, allDown, label, endFight, away: () => !!S.away, ready: readyCount, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();

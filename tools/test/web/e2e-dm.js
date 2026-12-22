@@ -192,7 +192,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.setViewportSize({ width: 1024, height: 900 });
   await dmTab(d, 'combat');
   await d.click('#dmfight'); await d.waitForFunction(() => /line up here/.test(document.querySelector('#dmturns').textContent));
-  ok('QA 27 Nov: empty turn order points at 🎲 Your dice, not "the dice below"', await d.evaluate(() => { const t = document.querySelector('#dmturns').textContent; return /Your dice/.test(t) && !/dice below/.test(t); }));
+  ok('an empty turn order says the next step: Add enemies, Roll initiative (#1024), not "the dice below"', await d.evaluate(() => { const t = document.querySelector('#dmturns').textContent; return /Add enemies/.test(t) && /Roll initiative/.test(t) && !/dice below/.test(t); }));
   ok('⚔️ Turn order: a new fight starts empty', true);
   await a.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await a.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
   const pipInit = await a.evaluate(() => checkRoll.t.pick + D.initiative); await a.evaluate(() => closeRoll());
@@ -273,7 +273,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.fill('#dmname', 'Side quest'); await d.click('#dmmakego');
   await d.waitForFunction(() => /Side quest/.test((document.querySelector('.dmname') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
   await dmTab(d, 'party');
-  ok('📚 Party sheets on a code table: no sheets, "a table without a D&D Beyond campaign"', await d.evaluate(() => { const c = document.querySelector('#dmparty'); return !!c && !c.querySelector('a') && /without a D&D Beyond campaign/.test(c.textContent); }));
+  ok('📚 Party sheets on a code table: no sheets, "a table without a D&D Beyond campaign"', await d.evaluate(() => { const c = document.querySelector('#dmparty'); return !!c && !c.querySelector('a') && /without a D&D\sBeyond campaign/.test(c.textContent); }));
   await dmTab(d, 'settings');
   await d.route('**/api/tables/delete', r => r.abort('failed'));   // no answer at all (the connection dropped)
   await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});

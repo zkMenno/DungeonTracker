@@ -86,6 +86,11 @@ body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:foc
 .dmfab[hidden]{display:none}
 .dmfab:active{transform:scale(.97)}
 .dmfab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+/* Next turn (#1023): in the dock beside the dice, so it's one tap in one place, however long the order is */
+.dmnextp{position:fixed;z-index:31;left:16px;right:calc(80px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));min-height:48px;margin:0;transition:visibility 0s linear 250ms}
+.dmnextp:not(.primary){background:var(--surface)}
+.dmoturns .saverow{display:contents}
+body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:focus) .dmnextp{visibility:hidden;transition-delay:0s}
 body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmhead{grid-template-columns:minmax(0,1fr) !important}
 .dmheadb{justify-content:flex-start}
@@ -181,7 +186,7 @@ details.dmbecome:not([open]){gap:0}
 .dmturnl li.npc .dmtn{font-style:italic}
 .dmturnl li.lair .dmtn{font-style:normal;color:var(--muted)}   /* the Lair row (dm-foes.js): not a creature */
 .dmturnl li.on{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent);font-weight:700}
-.dmturnl li.on .dmtn::before{content:"▶ ";color:var(--brass)}
+.dmturnl li.on .dmtn::before{content:"▶ ";color:var(--brass);margin-right:4px}
 /* Party sheets (#39, dm.js partyCard): one link a sheet; the name wraps whole, the race and classes under it */
 .dmpartyl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 .dmpartya{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "s s";gap:2px 12px;align-items:baseline;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .12s ease,transform var(--t-press) var(--ease-out)}
@@ -198,17 +203,31 @@ details.dmbecome:not([open]){gap:0}
 .dmtn{min-width:0;overflow-wrap:anywhere}
 .dmtt{font-family:var(--f-num);font-size:1.2rem;white-space:nowrap}
 .dmthid{font-family:var(--f-body,inherit);font-size:.9rem;cursor:help}
-/* during a fight: "your players see this…" (or "not sent yet" while offline) */
-.dmturnsays{margin:8px 0 0}
+/* where the fight stands, one line in every state (#1024), with Undo beside "Fight over" */
+.dmturnsays{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.dmturnsays p{margin:0;flex:1 1 140px;min-width:0;text-wrap:pretty}
+.dmround{margin:12px 0 0;font-weight:700;font-variant-numeric:tabular-nums}
+.dmturnl li.down{border-style:dashed}
+.dmturnl li.down .dmtnn{text-decoration:line-through}
+.dmturnl li.down .dmtt{color:var(--muted)}
+/* the row of buttons over the order (#1023): End fight keeps the left edge, the next step the right one */
+.dmendb{margin-right:auto}
+.dmnextp:disabled{color:var(--muted);border-style:dashed;cursor:default}
+@media (max-width:360px){
+.dmturntop .btn{padding-left:10px;padding-right:10px}
+}
 /* DM screen: enemies (web/dm-foes.js) — the fight list, a row's HP bar, the attack buttons, My enemies and its form.
    Every grid here has one minmax(0,1fr) column: an auto column would take the width of the longest unbroken word (an
    enemy called Benachrichtigungseinstellungendrache) and push the card past a 320 px screen (UI craft port, 11 Nov). */
 .foelist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 .foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
 .foerow.open{border-color:var(--brass)}
-/* a long fight scrolls in its own box (#868, D2: 16 goblins pushed the Monster book 3,500 px down a phone); at its
-   ends the page scrolls on (no overscroll-behavior: the box mustn't trap a thumb mid-page) */
+/* a long fight scrolls in its own box (#868, D2); at its ends the page scrolls on (no overscroll-behavior: the box
+   mustn't trap a thumb mid-page). Not on a phone (#1025): the box cut the open row off there, and Add enemies jumps to
+   the Monster book however long the list is */
+@media (min-width:720px){
 .foefightl{max-height:min(60vh,560px);grid-auto-rows:max-content;overflow-y:auto;scrollbar-width:thin}
+}
 .foeaddrow{margin-top:0}
 .foerow.down .foename{text-decoration:line-through;opacity:.7}
 /* the enemy's token look in its row (#289: its own monster icon, else #278's type icon), the size of two lines of text */
@@ -226,11 +245,17 @@ details.dmbecome:not([open]){gap:0}
 .foehp b{font-size:1.2rem}
 .foerow.down .foehp b{color:var(--hp,#c0392b);font-size:1rem}
 .foebar{grid-area:bar;display:block;height:6px;border-radius:999px;background:var(--surface);overflow:hidden}
-.foebar>span{display:block;height:100%;background:var(--hp,#c0392b);transform-origin:left center;transition:transform .2s var(--ease-out,ease)}
+.foerow.blood .foebar>span{background:var(--hp,#c0392b)}   /* red from half its HP down, with the word Bloodied (#1025) */
+.foebl{color:var(--hp,#c0392b);margin-left:8px}
+.foebar>span{display:block;height:100%;background:var(--good,#3c8d5a);transform-origin:left center;transition:transform .2s var(--ease-out,ease)}
 .foebody{display:grid;gap:10px;padding:4px 12px 12px;grid-template-columns:minmax(0,1fr)}
 .foehpedit{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center}
 .foehpedit label{grid-column:1/-1}
-.foehpedit input{min-width:0;min-height:44px;font-variant-numeric:tabular-nums}
+.foehpedit input{min-width:0;box-sizing:border-box;height:48px;padding:0 12px;font-variant-numeric:tabular-nums}
+.foehpedit .btn{min-height:48px}
+@media (max-width:360px){
+.foehpedit{grid-template-columns:repeat(2,minmax(0,1fr))} .foehpedit input{grid-column:1/-1}
+}   /* the amount on a line of its own: beside the two buttons it had 46 px (#1025) */
 .foeatks{display:flex;flex-wrap:wrap;gap:6px}
 .foeres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
 .foeres.nat20 .foetot{color:var(--brass)}
@@ -263,7 +288,7 @@ details.dmbecome:not([open]){gap:0}
 .foebk{grid-template-columns:52px minmax(0,1fr);column-gap:12px}
 .foebk .foetn,.foebk .foetctl,.foebmsg{grid-column:2}
 .foetype .dmmsg{margin:0}
-.foetok{grid-row:1/span 2;align-self:center;width:52px;height:52px;display:grid;place-items:center}
+.foetok{grid-row:1/span 3;align-self:center;width:52px;height:52px;display:grid;place-items:center}
 .foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
 .foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
