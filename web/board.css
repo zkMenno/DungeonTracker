@@ -472,11 +472,12 @@ body.mode-fog .bstage{cursor:crosshair}
 /* the Fog panel (#1028): the tools first, on one left edge; Clear all fog last, apart. Up to 900 px it lies along the
    bottom, low enough to leave the map free, and scrolls inside itself */
 .bfogtools{display:grid;gap:8px}
-.fogp .bphead{position:sticky;top:0;z-index:1;margin:-8px 0 0;padding:8px 0;background:var(--surface)}   /* title and ✕ stay while it scrolls */
+.bpanel.fogp{--pp:12px;padding-top:var(--pp)}
+.fogp .bphead{position:sticky;top:calc(-1 * var(--pp));z-index:1;margin:calc(-1 * var(--pp)) 0 0;padding:var(--pp) 0 8px;background:var(--surface)}   /* title and ✕ stay while it scrolls */
 .fogp .bprow{justify-content:flex-start;margin:0}
 .fogp .bfogend{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
 @media (max-width:900px){
-  .bpanel.fogp{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:clamp(180px,32dvh,264px);padding:8px 16px 12px;transform-origin:bottom center}
+  .bpanel.fogp{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:clamp(180px,32dvh,264px);--pp:8px;padding:var(--pp) 16px 12px;transform-origin:bottom center}
   .bfogtools{display:flex;flex-wrap:wrap;gap:8px 20px}
 }
 
@@ -591,6 +592,7 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 #btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}
 #btokens.acx .btok.numd :is(.bbadge span,.bface img,.blook){display:none}
 #btokens.dots .btok :is(.bbadge,.bini){display:none}
+#btokens.dots .bface{background:var(--ring)}   /* a dot in its ring's colour: dark on dark vanished */
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds,.btok.tiny .bac{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
