@@ -276,7 +276,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .bempty button{pointer-events:auto}
 .bempty p{margin:0 0 8px}.bempty p:last-child{margin:0}
 @media (max-width:640px){ .bempty{top:calc(var(--topin) + 104px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
-.btray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
+.btray{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray[hidden]{display:none}
 /* the chips scroll in their own box, so "n more" stands beside them, never on them (#1029) */
