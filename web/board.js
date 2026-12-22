@@ -285,13 +285,14 @@
   // ── Your turn on your phone (#346) ───────────────────────────────────────────────────────────────
   // The same as the sheet's (src/engine/23b-turns.js turnAlert): on your character's turn a buzz where the phone allows
   // and a banner; "You're next" once per coming turn of yours (fight + the round it falls in), so a Hidden enemy's turn
-  // showing up in between never buzzes again. Only on a player's own board with a character here (not the DM's, not a
+  // showing up in between never buzzes again. Only on a player's own board with a character here (not the DM's, who
+  // runs every creature and has the turn strip, not even with a character of their own, #1029; not a
   // tablet), only while on screen, never on the first read; ☰ → Your turn alerts on the sheet turns it off
   // (localStorage dt-turn-alert). The order is the players' view the server keeps (Hidden rows already left out).
   const alertSeen = { mine: '', next: '', started: false };
   function turnAlertKeys() {
     const T = st.turns, L = T && Array.isArray(T.list) ? T.list : [], n = L.length, me = st.mine;
-    if (!turnsOn() || !n || !me || TABLET) return { mine: '', next: '' };
+    if (!turnsOn() || !n || !me || TABLET || st.isDm) return { mine: '', next: '' };
     const cur = Math.min(n - 1, Math.max(0, Math.floor(+T.cur) || 0)), round = Math.max(1, Math.floor(+T.round) || 1);
     const mine = L[cur] && L[cur].c === me ? T.since + ':' + round + ':' + cur : '';
     const next = !mine && n > 1 && L[(cur + 1) % n] && L[(cur + 1) % n].c === me ? T.since + ':' + (round + (cur + 1 >= n ? 1 : 0)) : '';
@@ -507,6 +508,8 @@
     z = clampZ(z); const w = toWorld(sx, sy);
     placeAt(sx, sy, w.x, w.y, z); applyView();
   }
+  // the test copy's Staging bar over the page (web/sw-register.js): 0 on live
+  const stageBar = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stagebar')) || 0;
   // fit a world rectangle on screen, with room for the top and bottom bars
   function fitRect(r, glide) {
     if (!r) return;
@@ -515,7 +518,7 @@
     // a fifth (e2e-tokenart: icons under 14 px); it only covers the top-left corner, so a fitted map may run under it.
     const rail = $('#bbar'), rr = rail && innerWidth >= 600 ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;
     const pr = st.panel && $('#bpanel') ? $('#bpanel').getBoundingClientRect() : null, low = pr && pr.left < innerWidth / 4 && pr.top > innerHeight / 3 ? innerHeight - pr.top : 0;   // a panel along the bottom (Fog, any panel on a phone): the map fits above it
-    const top = 64, bottom = 24 + low, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
+    const top = 64 + stageBar(), bottom = 24 + low, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
     const z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
     glide = glideOn(glide);
     placeAt(left + W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView(glide);
@@ -1391,13 +1394,20 @@
     for (const [t, ids] of by) if (ids.length > 1) { const ty = st.fight && st.fight.types && st.fight.types[t]; out.push({ key: 't:' + t, name: String((ty && ty.name) || '?'), foe: true, ids }); }
     return out;
   }
-  // the "more" cue (#864): while the tray holds more than it shows, "n more" at its end scrolls the rest in
+  // the "more" cue (#864): while the tray holds more than it shows, "n more" beside it scrolls the rest in, and at the
+  // end back to the start
   function trayMore() {
-    const tr = $('#btray'); if (!tr) return; let m = tr.querySelector('.btmore'); if (m) m.remove();
-    requestAnimationFrame(() => {
-      const box = tr.getBoundingClientRect(), hid = [...tr.querySelectorAll('.btitem')].filter(b => { const r = b.getBoundingClientRect(); return r.right > box.right + 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1; }).length;
-      if (!hid) return; m = document.createElement('button'); m.type = 'button'; m.className = 'btmore'; m.textContent = '{{plain:board.tray.more n=' + hid + '}}';
-      m.addEventListener('click', () => tr.scrollBy({ left: tr.clientWidth * 0.8, top: tr.clientHeight * 0.8, behavior: REDUCE.matches ? 'auto' : 'smooth' })); tr.appendChild(m); });
+    const tr = $('#btray'), box = tr && tr.querySelector('.btrayin'); if (!box) return;
+    cancelAnimationFrame(trayMore.f); trayMore.f = requestAnimationFrame(() => {
+      const old = tr.querySelector('.btmore'), over = box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1;
+      if (!over) { if (old) old.remove(); return; }
+      const m = old || document.createElement('button');
+      if (!old) { m.type = 'button'; m.className = 'btmore'; tr.appendChild(m);
+        m.addEventListener('click', () => { const end = box.scrollLeft + box.clientWidth >= box.scrollWidth - 2 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
+          box.scrollTo({ left: end ? 0 : box.scrollLeft + box.clientWidth * 0.8, top: end ? 0 : box.scrollTop + box.clientHeight * 0.8, behavior: REDUCE.matches ? 'auto' : 'smooth' }); }); }
+      // counted with the button in place: it takes room from the chips
+      const r0 = box.getBoundingClientRect(), hid = [...box.querySelectorAll('.btitem')].filter(b => { const r = b.getBoundingClientRect(); return r.right > r0.right + 1 || r.bottom > r0.bottom + 1 || r.left < r0.left - 1 || r.top < r0.top - 1; }).length;
+      m.textContent = '{{plain:board.tray.more n=' + hid + '}}'; });
   }
   function paintTray() {
     const tr = $('#btray'); if (!tr) return;
@@ -1415,8 +1425,9 @@
     const foeItem = c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
         + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
         + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + nameCut(c.name, 'nmh') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>';
-    tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
-      + (chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character))).length + foes.filter(c => visOf(c) !== 'h').length > 1 ? '<button type="button" class="btitem ball" data-placeall="1">{{board.tray.everyone}}</button>' : '')
+    // (the chips' box stays, so a repaint keeps its scroll)
+    let inn = tr.querySelector('.btrayin'); if (!inn) { tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span><div class="btrayin"></div>'; inn = tr.lastChild; inn.addEventListener('scroll', trayMore, { passive: true }); }
+    inn.innerHTML = (chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character))).length + foes.filter(c => visOf(c) !== 'h').length > 1 ? '<button type="button" class="btitem ball" data-placeall="1">{{board.tray.everyone}}</button>' : '')
       + groups.map(g => '<span class="btgrp"><button type="button" class="btitem grp' + (g.foe ? ' foe' : '') + '" data-group="' + esc(g.key) + '"><span class="bdot" style="--ring:' + (g.foe ? '#B3261E' : 'var(--brass)') + '"></span><span class="btn-n">' + nameCut(g.name + ' ×' + g.ids.length, 'nmh') + '</span></button>'
         + '<button type="button" class="btitem btopen" data-gopen="' + esc(g.key) + '" aria-expanded="' + trayOpen.has(g.key) + '" aria-label="' + esc('{{plain:board.tray.members name=' + g.name + '}}') + '">' + (trayOpen.has(g.key) ? '▴' : '▾') + '</button></span>'
         + (trayOpen.has(g.key) ? g.ids.map(id => one(g.foe ? 'f' : 'c', id)).join('') : '')).join('')
@@ -2382,7 +2393,7 @@
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
       const el = document.querySelector('.btok[data-id="' + t.id + '"]'), r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 2, bottom: innerHeight / 2 };
       const w = 320, h = p.offsetHeight || 260, right = r.right + 12 + w < innerWidth - 8;
-      const left = right ? r.right + 12 : Math.max(8, r.left - 12 - w), top = Math.max(64, Math.min(innerHeight - h - 96, (r.top + r.bottom) / 2 - h / 2));
+      const left = right ? r.right + 12 : Math.max(8, r.left - 12 - w), top = Math.max(64 + stageBar(), Math.min(innerHeight - h - 96, (r.top + r.bottom) / 2 - h / 2));
       p.style.left = left + 'px'; p.style.top = top + 'px'; p.style.transformOrigin = (right ? 'left' : 'right') + ' center';
     } else { p.style.left = p.style.top = ''; p.style.transformOrigin = ''; }
   }

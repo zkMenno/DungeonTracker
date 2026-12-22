@@ -1,7 +1,7 @@
 /* ── "Your turn!" / "You're next": the one source for the sheet (src/app.css) and the board (web/board.css) ─────────
    tools/build.js puts this file where either says @include src/turnalert.css (#533: it was copied word for word).
    Code: src/engine/23b-turns.js turnAlert (#346): a banner across the top, under the notch, gold-edged when it's yours. */
-.turnalert{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+.turnalert{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + var(--stagebar,0px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
   min-width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 8px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);
   border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out);
   -webkit-user-select:none;user-select:none}
