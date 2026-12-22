@@ -95,17 +95,14 @@ const B = watch.B;
   ok('New code asks first too', /new table code/i.test(await d.textContent('.dmask')));
   await d.click('#dmaskyes'); await d.waitForFunction(old => { const c = document.querySelector('.dmtable .dmcode code'); return c && c.textContent !== old; }, code, { timeout: 10000 }).catch(() => {});
   ok('…and Make a new code makes one', (await d.textContent('.dmtable .dmcode code')) !== code);
-  // a fight with Kestra's Initiative in it: New fight asks before clearing it
+  // a fight with Kestra's Initiative in it can't be cleared by a slip
   await dmTab(d, 'combat');
   await d.click('#dmfight'); await d.waitForTimeout(300);
   ok('New fight with nothing in it starts at once', !await d.$('.dmask'));
   await k.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await k.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {}); await k.waitForTimeout(500); await k.evaluate(() => closeRoll());
   await d.waitForFunction(() => document.querySelectorAll('.dmturnl li').length > 0, null, { timeout: 10000 }).catch(() => {});
   ok('after New code, the DM screen still gets the players’ rolls live (no reload)', await d.evaluate(() => document.querySelectorAll('.dmturnl li').length > 0));
-  await d.click('#dmfight'); await d.waitForSelector('#dmturns .dmask', { timeout: 3000 }).catch(() => {});
-  ok('…but with Initiative rolls in it, it asks first', !!await d.$('#dmturns .dmask'));
-  await d.click('#dmaskno');
-  ok('…Cancel keeps the order', await d.evaluate(() => document.querySelectorAll('.dmturnl li').length > 0));
+  ok('…and a fight that is on has no New fight button to clear it by mistake (#1023)', !await d.$('#dmfight') && !!await d.$('#dmend'));
   await dmTab(d, 'settings'); await d.click('[data-kick]'); await d.click('#dmaskyes'); await d.waitForFunction(() => !document.querySelector('[data-kick]'), null, { timeout: 10000 }).catch(() => {});
   ok('✕ then Take off: she is off the table', !await d.$('[data-kick]'));
   ok('the DM screen fits 320 px', await (async () => { await d.setViewportSize({ width: 320, height: 800 }); await d.waitForTimeout(200); return noSideways(d); })());
