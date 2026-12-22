@@ -391,7 +391,8 @@
       wanted = { tid: m.give, to: m.to, at: Date.now() };
       if (own !== m.give || !ask) return;
       // a turn that is starting here (its recharge roll on the way) is finished and saved first (#1007)
-      const me = ask, go = () => { if (S.starting) return setTimeout(go, 50); if (me === ask) { lost(me); letGo(me); } }; go();
+      // (10 s at most: a roll that hangs doesn't keep the fight here; this tab can't save its late result any more)
+      const me = ask, till = Date.now() + 10000, go = () => { if (S.starting && Date.now() < till) return setTimeout(go, 50); if (me === ask) { lost(me); letGo(me); } }; go();
     };
     // adopt another tab's stored entry for tid when this tab isn't busy or holding its own unsent edit for tid (#504)
     const syncF = tid => {
