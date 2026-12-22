@@ -99,7 +99,7 @@
     "placedOne": "{name} is on the map.",
     "noRoom": "No free space on the map. Move a token first.",
     "all": "Everyone",
-    "someLeft": "{n} placed; {left} didn’t fit on the map and wait in the tray."
+    "someLeft": "{n} placed. No room on the map for {left} more."
   },
   "pop": {
     "hidden": "{name} is hidden from the players. It waits in the tray.",

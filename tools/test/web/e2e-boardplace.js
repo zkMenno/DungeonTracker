@@ -114,7 +114,7 @@ const B = watch.B, { ok, call } = watch;
       await addMap(w, h); await reload();
       await d.click('[data-placeall]'); await until(async () => (await tokens()).length > 0);
       const r = await bad(); ok(name + ': Place everyone puts every token inside the map on its own spot', fine(r) && (all20 ? r.n === 20 : r.n > 8 && r.n < 20), r);
-      if (!all20) ok('…and the toast says the rest wait in the tray', await d.evaluate(() => /wait in the tray/.test(document.querySelector('#btoasts').textContent)));
+      if (!all20) ok('…and the toast says how many had no room', await d.evaluate(() => /No room on the map for \d+ more/.test(document.querySelector('#btoasts').textContent)));
       await d.click(undoBtn); ok('…the toast\'s Undo takes them all back in one tap', await until(async () => (await tokens()).length === 0));
       // one by one: taps (the middle of the screen each time), then a drop far off the map's right edge
       for (let i = 1; i <= 3; i++) { await d.click('#btray [data-place=f]'); await until(async () => (await tokens()).length === i); }

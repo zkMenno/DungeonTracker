@@ -466,13 +466,13 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bfogmap{position:absolute;left:0;top:0;transform-origin:0 0;display:block;image-rendering:pixelated}
 .bfogrect{position:absolute;left:0;top:0;transform-origin:0 0;background:rgba(0,0,0,.45);outline:2px dashed var(--brass)}
 .bfogrect.clear{background:rgba(255,255,255,.18)}
-.btok.fogd{opacity:.5}
+.btok.fogd{opacity:.78}   /* (.5 left dark tokens unreadable under the stripes, #1028) */
 .btok.fogd .bface{outline:2px dashed rgba(255,255,255,.75);outline-offset:-2px}
 body.mode-fog .bstage{cursor:crosshair}
 /* the Fog panel (#1028): the tools first, on one left edge; Clear all fog last, apart. Up to 900 px it lies along the
    bottom, low enough to leave the map free, and scrolls inside itself */
 .bfogtools{display:grid;gap:8px}
-.fogp .bphead{position:sticky;top:-12px;z-index:1;margin:0;padding:4px 0 8px;background:var(--surface)}   /* title and ✕ stay while it scrolls */
+.fogp .bphead{position:sticky;top:0;z-index:1;margin:-8px 0 0;padding:8px 0;background:var(--surface)}   /* title and ✕ stay while it scrolls */
 .fogp .bprow{justify-content:flex-start;margin:0}
 .fogp .bfogend{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
 @media (max-width:900px){
