@@ -487,6 +487,9 @@
   // 250 ms (--ease-in-out, Follow me) instead of jumping, so a screen-space layer can ease the same way
   const viewSubs = new Set();
   let viewSave = 0;
+  // the DM's AC badges by a square's size on screen (#1027: touching tokens' labels ran into each other): "AC 12" from
+  // 56 px, "12" from 28, none under that; the token whose card is open always has its whole label (board.css)
+  function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); } }
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px)' + (st.view.r ? ' rotate(' + (st.view.r * 90) + 'deg)' : '') + ' scale(' + st.view.z + ')';
@@ -494,7 +497,7 @@
     if (growNow() !== grown && st.board) drawTokens();
     if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
     if (st.lineup) { const bm = $('#bmaps'); if (bm) bm.style.setProperty('--iz', String(1 / st.view.z)); }
-    nearSoon();
+    nearSoon(); acFit();
     // the view is kept for the next visit, once the gesture rests (#265: not a JSON write to storage on every frame)
     // (not in minis mode: leaving it puts back the view from before, web/board-minis.js)
     clearTimeout(viewSave); if (!st.zLock) viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight, fa: focusSeen }), 250);
@@ -1025,7 +1028,7 @@
       if (st.dragging && st.dragging.id === t.id && st.dragging.moved) continue;   // under the finger: the drag places it
       paintToken(el, t);
     }
-    noticeChanges();
+    acFit(); noticeChanges();
     fxEmit('draw', {});   // phase 2's effects layer redraws its areas from BOARD.state() (web/board-fx.js)
     loadFx();
     paintRibbon();
@@ -1041,6 +1044,10 @@
     l.rel = 'stylesheet'; l.href = v('/board-fx.css'); document.head.appendChild(l);
     s.src = v('/board-fx.js'); s.onerror = () => { fxLoaded = false; }; document.head.appendChild(s);
   }
+  // a name with its copy number or count kept apart ("… Third 7", "Goblin ×8"), so a cut name never loses it (#1027);
+  // cls: the class of the part that may be cut
+  const nameCut = (n, cls) => { const m = /^(.*\S)(\s×?\d{1,3})$/.exec(String(n || '?').trim()); return '<span class="' + cls + '">' + esc(m ? m[1] : n || '?') + '</span>' + (m ? '<span class="nmn">' + esc(m[2]) + '</span>' : ''); };
+  const copyNo = n => (/\s(\d{1,2})$/.exec(String(n || '').trim()) || [])[1] || '';
   const initialOf = n => Array.from(String(n || '').trim() || '?')[0].toUpperCase();
   // the enemy looks (#278): web/token-icons.svg's symbols t-<look>, game-icons.net (CC BY 3.0, credited on /legal).
   // Same list as server/pb_hooks/board_utils.js LOOKS; the server sends a copy's key (ic), never its creature type.
@@ -1067,7 +1074,8 @@
     // the AC badge (#347, decision 1): the DM's board only; a player's board never has an enemy's AC to show
     const acEl = el.querySelector('.bac'), showAc = st.isDm && i.ac != null;
     const acText = showAc ? '{{plain:board.tokens.acTag n=' + i.ac + '}}' : '';
-    acEl.hidden = !showAc; if (showAc && acEl.textContent !== acText) acEl.textContent = acText;
+    acEl.hidden = !showAc; if (showAc && acEl.textContent !== acText) { acEl.textContent = i.ac; const w = document.createElement('span'); w.textContent = acText.slice(0, acText.indexOf(i.ac)); acEl.prepend(w); }   // "AC " apart: small squares show the number alone (acFit)
+    el.classList.toggle('open', !!st.pop && st.pop.id === t.id);
     // the size handle (#347): on the token whose menu is open, for whoever may resize it
     el.querySelector('.bsz').hidden = !(st.pop && st.pop.id === t.id && maySize(t, i));
     el.classList.toggle('foe', i.foe); el.classList.toggle('bloodied', i.bloodied && !i.down); el.classList.toggle('down', i.down);
@@ -1083,7 +1091,8 @@
     const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== key && !wait);
     const mic = hasPic ? null : (i.npc ? npcIcon(i.npc) : null) || monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → role icon (an NPC) → own icon → type icon
     if (hasPic) { if (img.dataset.k !== key) { img.src = i.pic; img.dataset.k = key; } img.hidden = false; ini.textContent = ''; }
-    else { img.hidden = true; img.removeAttribute('src'); img.dataset.k = ''; ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
+    else { img.hidden = true; img.removeAttribute('src'); img.dataset.k = ''; ini.textContent = useLook ? '' : i.emo || initialOf(i.name) + (i.foe ? copyNo(i.name) : ''); }   // (an enemy with no picture or type icon: F1, F2… as the badge says, #1027)
+    ini.classList.toggle('long', ini.textContent.length > 2);
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
     // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
     const useBadge = useLook || (i.foe && hasPic);
@@ -1093,9 +1102,9 @@
       const mk2 = mk.previousSibling, mk2Href = mic && mic.mark2 ? mic.mark2 : '';   // an NPC's age mark (#332), beside its species mark
       for (const [u, h] of [[mk, mkHref], [mk2, mk2Href]]) if ((u.getAttribute('href') || '') !== h) { if (h) u.setAttribute('href', h); else u.removeAttribute('href'); }
       look.classList.toggle('mon', !!mic); el.classList.toggle('mon', !!mic); if (mic) look.style.setProperty('--ia', mic.acc); else look.style.removeProperty('--ia'); }
-    if (useBadge) { badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
+    if (useBadge) { badge.textContent = initialOf(i.name) + copyNo(i.name); }
     // minis mode (#478): its quiet face, a ring with the initial and copy number ("G2"), so a mini can stand on it
-    const mini = i.emo || (initialOf(i.name) + ((/\s(\d{1,2})$/.exec(String(i.name || '').trim()) || [])[1] || ''));
+    const mini = i.emo || (initialOf(i.name) + copyNo(i.name));
     if (el.dataset.mini !== mini) el.dataset.mini = mini;
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
@@ -1387,10 +1396,10 @@
     const charItem = m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(&quot;' + esc(pic) + '&quot;)' : '') + '" aria-hidden="true">' + esc(initialOf(m.name)) + '</span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; };
     const foeItem = c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
         + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
-        + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>';
+        + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + nameCut(c.name, 'nmh') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>';
     tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
       + (chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character))).length + foes.filter(c => visOf(c) !== 'h').length > 1 ? '<button type="button" class="btitem ball" data-placeall="1">{{board.tray.everyone}}</button>' : '')
-      + groups.map(g => '<span class="btgrp"><button type="button" class="btitem grp' + (g.foe ? ' foe' : '') + '" data-group="' + esc(g.key) + '"><span class="bdot" style="--ring:' + (g.foe ? '#B3261E' : 'var(--brass)') + '"></span><span class="btn-n">' + esc(g.name) + ' ×' + g.ids.length + '</span></button>'
+      + groups.map(g => '<span class="btgrp"><button type="button" class="btitem grp' + (g.foe ? ' foe' : '') + '" data-group="' + esc(g.key) + '"><span class="bdot" style="--ring:' + (g.foe ? '#B3261E' : 'var(--brass)') + '"></span><span class="btn-n">' + nameCut(g.name + ' ×' + g.ids.length, 'nmh') + '</span></button>'
         + '<button type="button" class="btitem btopen" data-gopen="' + esc(g.key) + '" aria-expanded="' + trayOpen.has(g.key) + '" aria-label="' + esc('{{plain:board.tray.members name=' + g.name + '}}') + '">' + (trayOpen.has(g.key) ? '▴' : '▾') + '</button></span>'
         + (trayOpen.has(g.key) ? g.ids.map(id => one(g.foe ? 'f' : 'c', id)).join('') : '')).join('')
       + chars.filter(m => !inGroup.has(m.character)).map(charItem).join('')
@@ -2344,7 +2353,7 @@
     // lost focus, so Enter did nothing and a phone's keyboard closed (#617). The name only: the HP box keeping focus
     // after a tap would hold an iPhone's keyboard open over the board
     const fo = document.activeElement, keep = fo && fo.id === 'bpname' && p.contains(fo) ? [fo.id, fo.selectionStart, fo.selectionEnd] : null;
-    p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2>'
+    p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2 class="bpname2' + (st.pop.full ? ' full' : '') + '" data-act="popname" title="' + esc(i.name) + '">' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + nameCut(i.name, 'bpnm') + '</h2>'
       + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
       + '<button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + sizeRow(t, i, off) + heightRow(t, off) + dmTools;
@@ -2399,6 +2408,7 @@
   function popAct(act, btn) {
     const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (!t) return;
     if (act === 'closepop') { closePop(); return; }
+    if (act === 'popname') { st.pop.full = !st.pop.full; paintPop(); return; }   // a long name whole, or cut again (#1027)
     if (act === 'namecancel') { st.pop.naming = false; st.pop.nm = null; paintPop(); return; }
     if (!st.live) return;
     if (act === 'rename') { st.pop.naming = true; st.pop.nm = null; paintPop(); const f = $('#bpname'); if (f) { f.focus({ preventScroll: true }); f.select(); } return; }
