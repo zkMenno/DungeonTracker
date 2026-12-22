@@ -43,13 +43,15 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
     for (const [i, c] of ['#1c1a18', '#e3d6b4'].entries()) { await d.setInputFiles('#bfile', { name: 'm.png', mimeType: 'image/png', buffer: await pic(c) }); await until(n => { const l = [...document.querySelectorAll('#bmaps img')]; return l.length === n && l.every(e => e.complete && e.naturalWidth); }, i + 1, 20000); }
 
     // ── The tray (#1027, #1029) ──
-    await d.click('#btray [data-gopen^="t:"]'); await d.waitForSelector('#btray .btmore');
+    await d.click('#btray [data-gopen^="t:"]'); await d.waitForSelector('#btray [data-place=f]'); await size(1280, 800);
+    ok('1280: the whole group fits, no "n more"', !(await d.$('#btray .btmore')));
+    await size(820, 800); await d.waitForSelector('#btray .btmore');
     const tray = await d.evaluate(() => { const chips = [...document.querySelectorAll('#btray [data-place=f]')], m = document.querySelector('#btray .btmore').getBoundingClientRect(), box = document.querySelector('#btray .btrayin').getBoundingClientRect();
       return { seen: chips.map(c => { const n = c.querySelector('.nmn'), r = n && n.getBoundingClientRect(), o = c.getBoundingClientRect(); return n && r.right <= o.right && r.width > 0 ? n.textContent.trim() : ''; }), cues: document.querySelectorAll('.btmore').length, apart: m.left >= box.right - 1, m: [m.left, box.right] }; });
     ok('the tray\'s 11 chips each show their own number', new Set(tray.seen.filter(Boolean)).size === 11, tray.seen);
     ok('toasts stand above the tray, never on its chips', await d.evaluate(() => { const l = [...document.querySelectorAll('.btoast')]; return l.length > 0 && l.every(e => e.getBoundingClientRect().bottom <= document.querySelector('#btray').getBoundingClientRect().top); }));
     for (const w of [820, 390, 1280]) { await size(w, 800); for (let i = 0; i < 2; i++) await d.click('#btray [data-gopen^="t:"]');
-    ok(w + ': opening the group brings its first member into view', await until(() => { const r = document.querySelector('#btray [data-place=f]').getBoundingClientRect(), o = document.querySelector('.btrayin').getBoundingClientRect(); return r.left >= o.left - 1 && r.bottom <= o.bottom + 1 && r.top >= o.top - 1; }, null, 3000)); }
+    ok(w + ': opening the group shows its first member, its own chip and ▴', await until(() => { const o = document.querySelector('.btrayin').getBoundingClientRect(); return ['[data-place=f]', '[data-gopen^="t:"]', '.grp.foe'].every(s => { const r = document.querySelector('#btray ' + s).getBoundingClientRect(); return r.left >= o.left - 1 && r.right <= o.right + 1 && r.bottom <= o.bottom + 1 && r.top >= o.top - 1; }); }, null, 3000)); }
     ok('one "n more", beside the chips', tray.cues === 1 && tray.apart, tray);
     await d.screenshot({ path: watch.shot('boardpolish-tray.png') });
     await d.click('[data-placeall]'); await until(() => document.querySelectorAll('.btok.foe').length === 11);
@@ -63,6 +65,10 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
         l.forEach((a, i) => l.slice(i + 1).forEach(b => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hit++; })); return { shown: l.length, hit }; }, z);
       ok('zoom ' + z + ': no two AC labels overlap', r.hit === 0 && (z < 0.28 || r.shown >= 11), r);
     }
+    const tiny = await d.evaluate(() => { const s = BOARD.state().tokens.find(t => t.foe), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z: 0.2, cx: c.x, cy: c.y, sx: 640, sy: 400 });
+      return [...document.querySelectorAll('.btok.foe')].map(e => { const b = e.querySelector('.bbadge:not([hidden])') || e.querySelector('.bini'), r = b.getBoundingClientRect(); return { t: b.innerText.trim(), x: r.x, y: r.y, r: r.right, b: r.bottom }; }); });
+    ok('20 px squares: 11 labels, none over another', new Set(tiny.map(x => x.t)).size === 11 && !tiny.some((a, i) => tiny.slice(i + 1).some(b => a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1)), tiny);
+    await d.evaluate(() => { const s = BOARD.state().tokens.find(t => t.foe), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z: 1, cx: c.x, cy: c.y, sx: 640, sy: 400 }); });
     await d.click('.btok.foe .bface'); await d.waitForSelector('#bpop:not([hidden]) .bpnm');
     const card = () => d.evaluate(() => { const e = document.querySelector('#bpop .bpnm'), lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.3; return { lines: Math.round(e.getBoundingClientRect().height / lh), num: document.querySelector('#bpop .nmn').getBoundingClientRect().width > 0, cut: e.scrollHeight > e.clientHeight + 2 }; });
     const c1 = await card(); ok('the token\'s card: the long name on two lines at most, its number showing', c1.lines <= 2 && c1.num, c1);

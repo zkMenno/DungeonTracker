@@ -298,6 +298,10 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .btitem .btn-n:has(.nmh){display:flex}   /* a cut name keeps its number: "Bartholo… 7" (#1027) */
 .nmh{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nmn{flex:none;white-space:pre}
+.btitem.short{min-width:64px}
+.btitem.short .nmh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.btitem.short .nmn{font-weight:700}
+@media (max-width:640px){ .btgrp.open .grp{max-width:128px} .btray:has(.btgrp.open) .btraylab{display:none} }   /* room for the first numbers */
 .btitem.ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.3)}
 /* a foe the DM hid from the players (#263): dashed, a little faded, still draggable (putting it on the map reveals it) */
 .btitem.hid{border-style:dashed;color:var(--muted)}
@@ -468,6 +472,7 @@ body.mode-fog .bstage{cursor:crosshair}
 /* the Fog panel (#1028): the tools first, on one left edge; Clear all fog last, apart. Up to 900 px it lies along the
    bottom, low enough to leave the map free, and scrolls inside itself */
 .bfogtools{display:grid;gap:8px}
+.fogp .bphead{position:sticky;top:-12px;z-index:1;margin:0;padding:4px 0 8px;background:var(--surface)}   /* title and ✕ stay while it scrolls */
 .fogp .bprow{justify-content:flex-start;margin:0}
 .fogp .bfogend{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
 @media (max-width:900px){
@@ -582,6 +587,10 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 #btokens.acs .btok:not(.open) .bac span,#btokens.acx .btok:not(.open) .bac{display:none}
 #btokens.acs .btok:not(.open) .bac{padding:3px 4px}
 .btok.open{z-index:3}
+/* tiny squares (#1029): the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
+#btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}
+#btokens.acx .btok.numd :is(.bbadge span,.bface img,.blook){display:none}
+#btokens.dots .btok :is(.bbadge,.bini){display:none}
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds,.btok.tiny .bac{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}

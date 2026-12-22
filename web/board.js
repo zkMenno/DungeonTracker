@@ -488,9 +488,11 @@
   // 250 ms (--ease-in-out, Follow me) instead of jumping, so a screen-space layer can ease the same way
   const viewSubs = new Set();
   let viewSave = 0;
+  // labels by a square's size on screen: tiny ones (under 28 px) carry a copy's number alone in the middle of the token,
+  // where the row below can't cover it, and under 14 px none (#1029); and
   // the DM's AC badges by a square's size on screen (#1027: touching tokens' labels ran into each other): "AC 12" from
   // 56 px, "12" from 28, none under that; the token whose card is open always has its whole label (board.css)
-  function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); } }
+  function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); b.classList.toggle('dots', s < 14); } }
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px)' + (st.view.r ? ' rotate(' + (st.view.r * 90) + 'deg)' : '') + ' scale(' + st.view.z + ')';
@@ -1124,7 +1126,8 @@
       const mk2 = mk.previousSibling, mk2Href = mic && mic.mark2 ? mic.mark2 : '';   // an NPC's age mark (#332), beside its species mark
       for (const [u, h] of [[mk, mkHref], [mk2, mk2Href]]) if ((u.getAttribute('href') || '') !== h) { if (h) u.setAttribute('href', h); else u.removeAttribute('href'); }
       look.classList.toggle('mon', !!mic); el.classList.toggle('mon', !!mic); if (mic) look.style.setProperty('--ia', mic.acc); else look.style.removeProperty('--ia'); }
-    if (useBadge) { badge.textContent = initialOf(i.name) + copyNo(i.name); }
+    if (useBadge) { badge.textContent = copyNo(i.name); const w = document.createElement('span'); w.textContent = initialOf(i.name); badge.prepend(w);   // the letter apart: tiny squares show the number alone (acFit)
+      el.classList.toggle('numd', !!copyNo(i.name)); }
     // minis mode (#478): its quiet face, a ring with the initial and copy number ("G2"), so a mini can stand on it
     const mini = i.emo || (initialOf(i.name) + copyNo(i.name));
     if (el.dataset.mini !== mini) el.dataset.mini = mini;
@@ -1428,19 +1431,20 @@
     // groups (#864, M3): the unplaced heroes as "Party ×4", two or more unplaced copies of one enemy type as "Goblin ×8"
     // (a Hidden copy stays on its own: putting it on the map reveals it); ▾ opens a group's members to place one
     const groups = trayGroups(chars, foes), inGroup = new Set(groups.flatMap(g => g.ids));
-    const one = (kind, id) => kind === 'c' ? charItem(chars.find(m => m.character === id)) : foeItem(foes.find(c => c.id === id));
+    const one = (g, id) => g.foe ? foeItem(foes.find(c => c.id === id), g.name) : charItem(chars.find(m => m.character === id));
     const charItem = m => { const pic = trayPic(m.character); return '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot' + (pic ? ' pic' : '') + '" style="--ring:' + ringOf(m.character) + (pic ? ';background-image:url(&quot;' + esc(pic) + '&quot;)' : '') + '" aria-hidden="true">' + esc(initialOf(m.name)) + '</span><span class="btn-n">' + esc(m.name || '?') + '</span></button>'; };
-    const foeItem = c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
+    // (in an open group a copy named after its type shows its number alone: the group's chip beside it has the name)
+    const foeItem = (c, of) => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + (typeof of === 'string' && copyNo(c.name) && of.startsWith(c.name.replace(/\s\d+$/, '')) ? ' short' : '') + '" aria-label="' + esc(c.name || '?') + (visOf(c) === 'h' ? ' ({{plain:board.tray.hidden}})' : '') + '"  data-place="f" data-id="' + esc(c.id) + '"'
         + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
         + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + nameCut(c.name, 'nmh') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>';
     // (the chips' box stays, so a repaint keeps its scroll)
     let inn = tr.querySelector('.btrayin'); if (!inn) { tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span><div class="btrayin"></div>'; inn = tr.lastChild; inn.addEventListener('scroll', trayMore, { passive: true }); }
     inn.innerHTML = (chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character))).length + foes.filter(c => visOf(c) !== 'h').length > 1 ? '<button type="button" class="btitem ball" data-placeall="1">{{board.tray.everyone}}</button>' : '')
-      + groups.map(g => '<span class="btgrp"><button type="button" class="btitem grp' + (g.foe ? ' foe' : '') + '" data-group="' + esc(g.key) + '"><span class="bdot" style="--ring:' + (g.foe ? '#B3261E' : 'var(--brass)') + '"></span><span class="btn-n">' + nameCut(g.name + ' ×' + g.ids.length, 'nmh') + '</span></button>'
+      + groups.map(g => '<span class="btgrp' + (trayOpen.has(g.key) ? ' open' : '') + '"><button type="button" class="btitem grp' + (g.foe ? ' foe' : '') + '" data-group="' + esc(g.key) + '"><span class="bdot" style="--ring:' + (g.foe ? '#B3261E' : 'var(--brass)') + '"></span><span class="btn-n">' + nameCut(g.name + ' ×' + g.ids.length, 'nmh') + '</span></button>'
         + '<button type="button" class="btitem btopen" data-gopen="' + esc(g.key) + '" aria-expanded="' + trayOpen.has(g.key) + '" aria-label="' + esc('{{plain:board.tray.members name=' + g.name + '}}') + '">' + (trayOpen.has(g.key) ? '▴' : '▾') + '</button></span>'
-        + (trayOpen.has(g.key) ? g.ids.map(id => one(g.foe ? 'f' : 'c', id)).join('') : '')).join('')
+        + (trayOpen.has(g.key) ? g.ids.map(id => one(g, id)).join('') : '')).join('')
       + chars.filter(m => !inGroup.has(m.character)).map(charItem).join('')
-      + foes.filter(c => !inGroup.has(c.id)).map(foeItem).join('');
+      + foes.filter(c => !inGroup.has(c.id)).map(c => foeItem(c)).join('');
     trayMore();
   }
 
@@ -3021,10 +3025,10 @@
         if (b.dataset.group && !b._dragged) placeGroup(b.dataset.group);
         if (b.dataset.placeall) placeAll();
         if (b.dataset.gopen) { const k = b.dataset.gopen; if (trayOpen.has(k)) trayOpen.delete(k); else trayOpen.add(k); paintTray();
-          // an opened group shows its first members at once (#1027: on a phone they were all out of sight)
-          // (two frames on: "n more" takes its room first)
-          requestAnimationFrame(() => requestAnimationFrame(() => { const box = $('#btray .btrayin'), g = trayOpen.has(k) && box && [...box.querySelectorAll('[data-gopen]')].find(x => x.dataset.gopen === k), one = g && g.closest('.btgrp').nextElementSibling;
-          if (one) { const r = one.getBoundingClientRect(), o = box.getBoundingClientRect(); box.scrollLeft += r.left - o.left; if (r.bottom > o.bottom + 1) box.scrollTop += r.top - o.top; } })); }
+          // an opened group's members come into view with its own chip and ▴ still there (#1029): a phone's row slides to the
+          // chip; two rows scroll only when the members start under the fold (two frames on: "n more" takes its room first)
+          requestAnimationFrame(() => requestAnimationFrame(() => { const box = $('#btray .btrayin'), g = trayOpen.has(k) && box && [...box.querySelectorAll('[data-gopen]')].find(x => x.dataset.gopen === k), grp = g && g.closest('.btgrp'), one = grp && grp.nextElementSibling;
+            if (!one) return; const o = box.getBoundingClientRect(), r = grp.getBoundingClientRect(); box.scrollLeft += r.left - o.left; if (one.getBoundingClientRect().bottom > o.bottom + 1) box.scrollTop += r.top - o.top; })); }
     }
   }
   // ── Full screen (#406, Menno 26 Nov: "map mode doesnt have a button to enter / exit full screen?") ──────────────
