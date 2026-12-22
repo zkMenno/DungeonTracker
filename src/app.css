@@ -955,8 +955,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
   text-shadow:0 1px 1px color-mix(in srgb,var(--ink) 45%,transparent)}
 
 /* ── Purse and quiver (§19) ────────────────────────────────────────────────────────────────────────────── */
-.purse{display:grid;gap:8px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
-.coin{display:grid;justify-items:center;gap:2px;padding:10px 6px;border-radius:var(--r);border:1px solid var(--line);background:var(--raised);
+.purse{display:grid;gap:8px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(max(103px,4.1rem),1fr))}   /* 103 px: room for two 44 px buttons (#1032) */
+.coin{display:grid;justify-items:center;gap:2px;padding:10px 4px;border-radius:var(--r);border:1px solid var(--line);background:var(--raised);
   cursor:pointer;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .coin .cv{font-size:1.35rem;line-height:1.1}
 .coin .cpick{appearance:none;background:none;border:0;padding:0;margin:0;font-family:inherit;color:inherit;cursor:pointer;text-align:center;min-width:44px;min-height:44px}   /* a 44 px tap area ("Tap areas"); no background, so it looks the same */
@@ -972,8 +972,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coinlog li{white-space:nowrap}
 .coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}   /* a step toward ink: 4.5:1 on a selected coin's tint too */
 /* coin ± buttons and the amount box */
-.cstep{display:grid;grid-template-columns:1fr 1fr;gap:10px 5px;margin-top:4px;width:100%;max-width:96px}
-.cstep .iconbtn{width:auto;height:34px;font-family:var(--f-num);font-size:.85rem;padding:0}
+.cstep{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;width:100%;max-width:96px}
+.cstep .iconbtn{width:auto;height:44px;font-family:var(--f-num);font-size:.85rem;padding:0}
 /* d20 roll pills on list rows */
 .row .nm .term{text-align:left}
 .rollpill{display:inline-flex;align-items:center;gap:5px;min-width:64px;justify-content:center;padding:5px 10px;border-radius:999px;
@@ -1007,8 +1007,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coin:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 .amtlabel{display:flex;align-items:center;gap:6px;font-size:1rem;color:var(--muted)}
 .amtlabel b{color:var(--ink)}
-.amtrow{display:flex;gap:8px;align-items:center}
-.amtrow input{flex:1 1 60px;min-width:0;max-width:120px}
+.amtrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.amtrow input{flex:1 1 60px;min-width:3.2rem;max-width:120px}
 .amtrow .btn{flex:none}
 
 /* ── Panels: pager dots and the ‹ › step buttons ───────────────────────────────────────────────────────── */
@@ -1616,7 +1616,7 @@ body.paneopen .jumpbtn{opacity:0;pointer-events:none}   /* any open drawer or pa
   transition:opacity .15s,background .15s,color .15s,transform .15s,box-shadow .15s}
 body.tipopen .jumpbtn{opacity:0;pointer-events:none}
 /* ↕ Sections steps aside while you scroll down (it would cover what you read) and comes back on the way up (§14) */
-body.jumpaway .jumpbtn{opacity:0;transform:translateY(12px);pointer-events:none}
+body.jumpaway .jumpbtn:not(:focus-visible){opacity:0;transform:translateY(12px);pointer-events:none}   /* (reached with Tab it shows, #1032) */
 .jumpbtn[aria-expanded="true"]{background:var(--brass);color:var(--bg)}
 /* wide screens: ↕ Sections sits just outside the sheet's right edge, not in the window's corner */
 @media (min-width:1560px){ .jumpbtn{right:auto;left:calc(50% + 652px)} }
@@ -3055,20 +3055,19 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
    tap area sits over the label under it ("d8 · 4 of 4 left", plain text) */
 .pip::after,.tag.term::after{z-index:1}   /* (an action tag's box stays on top of a short glossary word's grown box below it, #108) */
 /* The last small ones (sheet polish report, 8 Nov): Short / Long rest in the resources card, Spend / Gain under the
-   coins, Add item, Add note and the note type (Story / To do) simply become 44 px tall. The coin ± buttons (43 × 34,
-   the arrows' too) and the session − + (32 px) keep their look with the same invisible box; the ± rows sit 10 px apart,
-   so a box never reaches the button under it. A coin's amount (its pick button, plain text) gets a 44 px box of its
+   coins, Add item, Add note and the note type (Story / To do) simply become 44 px tall. The coin ± buttons (the
+   arrows' too) are drawn 44 px (#1032); the session − + (32 px) keep their look with the same invisible box. A coin's amount (its pick button, plain text) gets a 44 px box of its
    own: it has no background, so nothing shows. A note's ✓ box, Edit and Delete get the box too (Edit and Delete 12 px
    apart: their boxes just meet, and the pair still fits beside the date on a phone). Checked in tools/test/phone-fit.js. */
 .rest .btn,.amtrow .btn,.amtrow input,.addcard .btn[data-act="additem"],.addcard .btn[data-act="foundloot"],.btn[data-act="addnote"],#notekinds button{min-height:44px;box-sizing:border-box}
 .nact .linkbtn:first-child::after{z-index:1}   /* where Edit's and Delete's boxes meet, Edit's is on top */
-.cstep .iconbtn,.sess .iconbtn,.nt .check,.nact .linkbtn{position:relative}
+.sess .iconbtn,.nt .check,.nact .linkbtn{position:relative}
 /* #368 sweep: the drawers' × (34 px), the menu's switches (30 px tall), a rest's "?" (28 px) get the same invisible box;
    (the HP amount box is 44 px tall in its own rule, .hpedit input) */
 .x2,.qbtn.term{position:relative}
 .x2::after,.qbtn.term::after,.srmenu .sw::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
-.cstep .iconbtn::after,.sess .iconbtn::after,.nt .check::after,.nact .linkbtn::after{content:"";position:absolute;
+.sess .iconbtn::after,.nt .check::after,.nact .linkbtn::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 
 
