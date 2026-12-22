@@ -103,6 +103,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
   box-shadow:0 0 0 calc(var(--sq) * .03 + 1px) var(--ring),0 2px 6px rgba(0,0,0,.3);transition:transform 300ms var(--ease-out),opacity 300ms var(--ease-out)}
 .bface img{max-width:none;width:100%;height:100%;object-fit:cover;display:block}
 .bini{font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .4);line-height:1;color:var(--ink)}
+.bini.long{font-size:calc(var(--sq) * .3)}   /* F11 */
 .btok.foe .bface{background:color-mix(in srgb,#B3261E 14%,var(--surface))}
 /* an enemy's look (#278): its creature type's icon (web/token-icons.svg), and its initial and copy number in a badge on
    the face's bottom edge, a third of a square high (it scales with the board's zoom like the token), so copies stay apart (Goblin 1 and 2: G1, G2) */
@@ -269,6 +270,9 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
 .btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:pan-x}
 .btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btitem .btn-n:has(.nmh){display:flex}   /* a cut name keeps its number: "Bartholo… 7" (#1027) */
+.nmh{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nmn{flex:none;white-space:pre}
 .btitem.ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.3)}
 /* a foe the DM hid from the players (#263): dashed, a little faded, still draggable (putting it on the map reveals it) */
 .btitem.hid{border-style:dashed;color:var(--muted)}
@@ -304,6 +308,10 @@ body.rooming .bstage{cursor:crosshair}
 @media (max-width:640px){ .bpanel{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px);max-height:55dvh;transform-origin:bottom center} }
 .bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
+/* a token's name (#1027): two lines at most, its number kept; a tap shows it whole */
+.bphead .bpname2{display:flex;align-items:flex-end;cursor:pointer;text-wrap:wrap}
+.bpnm{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.bpname2.full .bpnm{-webkit-line-clamp:none}
 /* the "?" (#866): how-to text folds behind it, in every panel at once */
 body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bhelpbtn[aria-expanded="true"]{background:var(--brass);color:var(--sea-ink,#0b1a24)}
@@ -535,6 +543,10 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 /* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
 .bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:var(--b12);font-weight:700;line-height:1;padding:3px 6px;
   border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring at 45°, whatever the size */
+.bac span{white-space:pre}
+#btokens.acs .btok:not(.open) .bac span,#btokens.acx .btok:not(.open) .bac{display:none}
+#btokens.acs .btok:not(.open) .bac{padding:3px 4px}
+.btok.open{z-index:3}
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds,.btok.tiny .bac{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
