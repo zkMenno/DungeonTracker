@@ -100,22 +100,22 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
   border-color:color-mix(in srgb,var(--rope) 70%,var(--line));container-type:inline-size}   /* a size container: its label swaps by its own width (below) */
 .vt .k{text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font-size:.556rem;letter-spacing:.03em}   /* 10 px (11 px from 440 px wide); a word that doesn't fit its tile at that size swaps to its short one (.ks, container queries below) */
+  font-size:min(.556rem,29cqi);letter-spacing:.03em}   /* 10 px (11 px from 440 px wide), and never so big that a five-letter word outgrows its tile (29cqi: the phone's text size setting, #1015); a word that doesn't fit its tile at that size swaps to its short one (.ks, container queries below) */
 .vt .ks{display:none}
-@media (min-width:440px){ .vt .k{font-size:.611rem} }
+@media (min-width:440px){ .vt .k{font-size:min(.611rem,29cqi)} }
 /* Each tile is a size container: a label swaps to its short word (HP, AC, Init) only when its own tile is narrower than the
    whole word, measured with the web fonts on 11 Nov at 10 px (from 440 px wide: 11 px), plus about 1 px of room: "Hit points"
    56 (61), "Initiative" 54 (59), "Armour" 43 (47), "Core stats" 58 (64, #77: else "Stats"). The HP tile is wider, so on most phones it keeps "Hit points" while
-   Initiative already says "Init". The full word stays in the page for screen readers (.kl clipped, .ks aria-hidden). */
-@container (width < 57px){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-@container (width < 56px){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-@container (width < 44px){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-@container (width < 59px){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+   Initiative already says "Init". The widths are in rem (57 px = 3.17rem), so they grow with the text (#1015). The full word stays in the page for screen readers (.kl clipped, .ks aria-hidden). */
+@container (width < 3.167rem){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 3.111rem){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 2.444rem){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 3.278rem){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 @media (min-width:440px){
-  @container (width < 63px){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-  @container (width < 61px){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-  @container (width < 48px){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
-  @container (width < 65px){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 3.500rem){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 3.389rem){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 2.667rem){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 3.611rem){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 }
 .vt .v{font-family:var(--f-num);font-size:1.25rem;font-weight:500;line-height:1.2}
 .vt .v small{font-size:.6em;color:var(--muted)}
@@ -124,7 +124,9 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .vt .v .ico .thin{stroke-width:1.6}
 .hptile .v .ico{fill:currentColor;stroke:none;opacity:.85}
 .vitals .vt{background:var(--raised)}
-.vitals .vt .v{white-space:nowrap}
+.vitals .vt .v{white-space:nowrap;height:1.5rem;line-height:1.5rem}   /* (a fixed line: a value made smaller to fit keeps its label level with the others, #1015) */
+/* at 200 % text on a phone "/45" and "ft" go under their number, so the number itself can grow with the rest (#1015) */
+@media (max-width:14em){ .vitals .vt .v{height:1.9rem;line-height:1} .vitals .vt .v > small:not(.tmp){display:block;line-height:1.1} }
 /* a value that doesn't fit its tile: first the row drops its icons (.tight), then fitTiles (§12) sets a smaller size
    on that value only (Speed "13.5 m" showed as "13 ." at 390 px; UX review, 8 Nov 2026) */
 .vitals.tight .vt .v .ico{display:none}
@@ -279,8 +281,9 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .favbtn:active{transform:scale(.9)}
 .atk .t{font-weight:700;font-size:1.05rem}
 .atk .wrange{margin:1px 0 4px}
-.atkhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.atkhead .t{min-width:0;overflow-wrap:anywhere;hyphens:auto}   /* worst-case names wrap, never under the button (DESIGN.md §2) */
+.atkhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.atkhead .t{flex:1 1 5.9rem;min-width:0;overflow-wrap:anywhere;hyphens:auto}   /* worst-case names wrap, never under the button (DESIGN.md §2) */
+.atkhead .atkgo{margin-left:auto;min-width:min-content}   /* the button keeps its width beside the name, and drops under it at a big text size (#1015) */
 .atkhead .atkbtn{flex:none;font-size:1rem;min-height:44px;padding:8px 18px}
 .atk .stats{display:flex;gap:16px;flex-wrap:wrap;font-size:1rem}
 .atk .stats b{font-family:var(--f-num);font-weight:500;font-size:1.05rem}
@@ -292,7 +295,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .atklist{display:grid;gap:8px}
 .cardhead:has(.atktools){flex-wrap:nowrap;align-items:center}
 .atktools{white-space:nowrap;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
-@media (max-width:380px){ .cardhead:has(.atktools){flex-wrap:wrap;row-gap:6px} .atktools{flex-wrap:nowrap} .atktools .helpq{order:1} }   /* no lone "?" above the title (#181) */
+@media (max-width:380px),(max-width:19em){ .cardhead:has(.atktools){flex-wrap:wrap;row-gap:6px} .atktools{flex-wrap:nowrap} .atktools .helpq{order:1} }   /* no lone "?" above the title (#181) */
 /* action economy: the Action / Bonus / Reaction / Free / Move tags */
 .econ{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 /* "Yer turn at a glance": stacked rows with numbered options */
@@ -948,14 +951,14 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* the crest: initials struck into a brass coin. They take the page colour, which is the brass's opposite in both modes
    (4.5:1 against it, tools/looks.js); the coin's shine stays up in the corner and its rim leans toward ink (away from the letters),
    since wide initials reach it */
-.crest,button.crest{width:48px;height:48px;color:var(--bg);font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;
+.crest,button.crest{width:48px;height:48px;color:var(--bg);font-family:var(--f-pirate);font-weight:400;font-size:min(1.35rem,28px);
   background:radial-gradient(circle at 27% 20%,color-mix(in srgb,var(--brass) 70%,#fff6d8) 0 4%,var(--brass) 16% 55%,color-mix(in srgb,var(--brass) 75%,#000) 100%);
   box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--brass) 75%,#000),inset 0 0 0 5px color-mix(in srgb,var(--brass) 80%,var(--ink)),0 2px 6px rgba(0,0,0,.25);
   text-shadow:0 1px 1px color-mix(in srgb,var(--ink) 45%,transparent)}
 
 /* ── Purse and quiver (§19) ────────────────────────────────────────────────────────────────────────────── */
-.purse{display:grid;gap:8px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
-.coin{display:grid;justify-items:center;gap:2px;padding:10px 6px;border-radius:var(--r);border:1px solid var(--line);background:var(--raised);
+.purse{display:grid;gap:8px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(max(103px,4.1rem),1fr))}   /* 103 px: room for two 44 px buttons (#1032) */
+.coin{display:grid;justify-items:center;gap:2px;padding:10px 4px;border-radius:var(--r);border:1px solid var(--line);background:var(--raised);
   cursor:pointer;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .coin .cv{font-size:1.35rem;line-height:1.1}
 .coin .cpick{appearance:none;background:none;border:0;padding:0;margin:0;font-family:inherit;color:inherit;cursor:pointer;text-align:center;min-width:44px;min-height:44px}   /* a 44 px tap area ("Tap areas"); no background, so it looks the same */
@@ -971,8 +974,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coinlog li{white-space:nowrap}
 .coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}   /* a step toward ink: 4.5:1 on a selected coin's tint too */
 /* coin ± buttons and the amount box */
-.cstep{display:grid;grid-template-columns:1fr 1fr;gap:10px 5px;margin-top:4px;width:100%;max-width:96px}
-.cstep .iconbtn{width:auto;height:34px;font-family:var(--f-num);font-size:.85rem;padding:0}
+.cstep{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;width:100%;max-width:96px}
+.cstep .iconbtn{width:auto;height:44px;font-family:var(--f-num);font-size:.85rem;padding:0}
 /* d20 roll pills on list rows */
 .row .nm .term{text-align:left}
 .rollpill{display:inline-flex;align-items:center;gap:5px;min-width:64px;justify-content:center;padding:5px 10px;border-radius:999px;
@@ -1006,8 +1009,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coin:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 .amtlabel{display:flex;align-items:center;gap:6px;font-size:1rem;color:var(--muted)}
 .amtlabel b{color:var(--ink)}
-.amtrow{display:flex;gap:8px;align-items:center}
-.amtrow input{flex:1 1 60px;min-width:0;max-width:120px}
+.amtrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.amtrow input{flex:1 1 60px;min-width:3.2rem;max-width:120px}
 .amtrow .btn{flex:none}
 
 /* ── Panels: pager dots and the ‹ › step buttons ───────────────────────────────────────────────────────── */
@@ -1502,7 +1505,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @media (max-width:1039px){
   .idrow > .sync{margin-left:-18px}
   .idrow > .tbtns{margin-left:-6px}
-  .hbtns .menubtn{width:44px;padding:0}
+  .hbtns .menubtn{width:max(44px,1.72rem);padding:0}
   .hbtns .condbtn,.hbtns #restbtn{padding-left:10px;padding-right:10px;white-space:nowrap}   /* (nowrap: over() in fitHdr then sees a real overflow, not a button grown to two lines) */
   .idrow.noico .rico{display:none}
   .idrow.noico .hbtns .condbtn,.idrow.noico .hbtns #restbtn{padding-left:8px;padding-right:8px}   /* (with the word kept at 360 px: 5 px short at 10) */
@@ -1617,7 +1620,9 @@ body.paneopen .jumpbtn{opacity:0;pointer-events:none}   /* any open drawer or pa
   transition:opacity .15s,background .15s,color .15s,transform .15s,box-shadow .15s}
 body.tipopen .jumpbtn{opacity:0;pointer-events:none}
 /* ↕ Sections steps aside while you scroll down (it would cover what you read) and comes back on the way up (§14) */
-body.jumpaway .jumpbtn{opacity:0;transform:translateY(12px);pointer-events:none}
+/* at 200 % text on a phone it is a round ↕ only: with its word it covered a third of the line under it (#1015) */
+@media (max-width:14em){ .jumpbtn{width:52px;height:52px;padding:0;font-size:26px} .jumpbtn .jw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+body.jumpaway .jumpbtn:not(:focus-visible){opacity:0;transform:translateY(12px);pointer-events:none}   /* (reached with Tab it shows, #1032) */
 .jumpbtn[aria-expanded="true"]{background:var(--brass);color:var(--bg)}
 /* wide screens: ↕ Sections sits just outside the sheet's right edge, not in the window's corner */
 @media (min-width:1560px){ .jumpbtn{right:auto;left:calc(50% + 652px)} }
@@ -1917,7 +1922,7 @@ h3 .emo{font-size:.9em}
 .hpnum{font-family:var(--f-num);font-weight:700;font-size:1.5rem;line-height:1.1;text-align:center;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){ .hpfill,.hptmp{transition:none} }
 /* the small "?" that opens Help at this topic in a new tab (#115, helpQ in §18): a 26 px brass ring, a 44 px tap area */
-.helpq{position:relative;flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--brass) 70%,var(--line));
+.helpq{position:relative;flex:none;display:inline-grid;place-items:center;width:max(26px,1.45rem);height:max(26px,1.45rem);border-radius:50%;border:1.5px solid color-mix(in srgb,var(--brass) 70%,var(--line));
   color:var(--brass);font:700 .95rem/1 var(--f-body,inherit);text-decoration:none;align-self:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   transition:background-color .15s,color .15s,transform var(--t-press) var(--ease-out)}
 .helpq::before{content:"";position:absolute;inset:-10px}   /* a 44 px tap area round the 26 px circle (its 1.5 px border inside it); -9 px left 42 (sheet-a11y, #397) */
@@ -1990,6 +1995,10 @@ h3 .emo{font-size:.9em}
 .wgrid{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:12px;row-gap:4px;align-items:baseline;margin:2px 0}
 .wgrid .wl{font-size:1rem;color:var(--muted);white-space:nowrap}
 .wgrid .wm{font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the narrowest phones, or a big text size (#1015): the damage type goes under its dice instead of being cut ("pie…"), and at
+   200 % the dice go under their label instead of off the card */
+@media (max-width:340px),(max-width:19em){ .wgrid{grid-template-columns:auto minmax(0,1fr)} .wgrid .wm{grid-column:2} .wgrid .wm:empty{display:none} }
+@media (max-width:14em){ .wgrid{grid-template-columns:minmax(0,1fr);row-gap:0} .wgrid .wm{grid-column:1} }
 .srbtns .pipwrap{align-items:flex-end}
 
 /* ── Desktop: a roomier roll card, the three mode options in one row ───────────────────────────────────── */
@@ -3050,24 +3059,24 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 .rollpill::after,.pip::after,.chip.term::after,.tag.term::after,.term.modeinfo::after,.chip.toggle::after,.spstar::after,.tabarrow::after,.favbtn::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 .hbtns .btn,.pager .btn{min-height:44px;min-width:44px}
+.hbtns .btn{min-height:max(44px,1.72rem)}   /* one height for the row at a big text size (#1015) */
 /* save and skill rows are 44 px apart (min-height on .row), so their pills' tap areas meet without overlapping; a pip's
    tap area sits over the label under it ("d8 · 4 of 4 left", plain text) */
 .pip::after,.tag.term::after{z-index:1}   /* (an action tag's box stays on top of a short glossary word's grown box below it, #108) */
 /* The last small ones (sheet polish report, 8 Nov): Short / Long rest in the resources card, Spend / Gain under the
-   coins, Add item, Add note and the note type (Story / To do) simply become 44 px tall. The coin ± buttons (43 × 34,
-   the arrows' too) and the session − + (32 px) keep their look with the same invisible box; the ± rows sit 10 px apart,
-   so a box never reaches the button under it. A coin's amount (its pick button, plain text) gets a 44 px box of its
+   coins, Add item, Add note and the note type (Story / To do) simply become 44 px tall. The coin ± buttons (the
+   arrows' too) are drawn 44 px (#1032); the session − + (32 px) keep their look with the same invisible box. A coin's amount (its pick button, plain text) gets a 44 px box of its
    own: it has no background, so nothing shows. A note's ✓ box, Edit and Delete get the box too (Edit and Delete 12 px
    apart: their boxes just meet, and the pair still fits beside the date on a phone). Checked in tools/test/phone-fit.js. */
 .rest .btn,.amtrow .btn,.amtrow input,.addcard .btn[data-act="additem"],.addcard .btn[data-act="foundloot"],.btn[data-act="addnote"],#notekinds button{min-height:44px;box-sizing:border-box}
 .nact .linkbtn:first-child::after{z-index:1}   /* where Edit's and Delete's boxes meet, Edit's is on top */
-.cstep .iconbtn,.sess .iconbtn,.nt .check,.nact .linkbtn{position:relative}
+.sess .iconbtn,.nt .check,.nact .linkbtn{position:relative}
 /* #368 sweep: the drawers' × (34 px), the menu's switches (30 px tall), a rest's "?" (28 px) get the same invisible box;
    (the HP amount box is 44 px tall in its own rule, .hpedit input) */
 .x2,.qbtn.term{position:relative}
 .x2::after,.qbtn.term::after,.srmenu .sw::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
-.cstep .iconbtn::after,.sess .iconbtn::after,.nt .check::after,.nact .linkbtn::after{content:"";position:absolute;
+.sess .iconbtn::after,.nt .check::after,.nact .linkbtn::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 
 

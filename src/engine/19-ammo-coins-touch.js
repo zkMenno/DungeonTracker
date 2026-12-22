@@ -88,6 +88,7 @@ function paintCoins(msg){
 
     + (S.coinLog && S.coinLog.length ? '<ul class="coinlog">'+S.coinLog.slice(-5).reverse().map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '');
   if (top0 !== null) holdPurse(top0);
+  jumpClear();   // (the purse may have grown under the ↕ Sections button, §14)
 }
 // The coins stay where they were on the screen when the purse repaints (Menno, 2 Dec, H11-11: Spend / Gain with a typed
 // amount made the page jump): the new amount box isn't focused, so a phone's keyboard closes and the page moves under

@@ -117,7 +117,9 @@ every speed, a tap still skips to the result, and reduced motion plays none of t
 - The phone's text size setting (#967): every page has `<meta name="text-scale" content="scale">`, so Chrome grows
   1rem with the OS font size. Text in rem (never px or `vw` alone), no root size in px (the sheet's is 112.5 %), and
   boxes that hold text grow with it or wrap (`minmax(0,1fr)` columns, not `1fr`). The logo stays in px.
-  `tools/test/web/e2e-textscale.js` checks 130 % and 200 % at 390 px.
+  `tools/test/web/e2e-textscale.js` checks 130 % and 200 % at 390 px, and the front page at 320 px too. The public pages' width
+  breakpoints are in em, so a big text size gets the narrower layout by itself; under 15em (200 % at 320 to 390 px) their
+  sizes stop at a share of the width, so no word breaks in two (#1013).
 - "Fixed" means checked on a real phone, not only in Chrome's device mode.
 
 ## 7. Accessibility

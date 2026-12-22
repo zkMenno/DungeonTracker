@@ -2,7 +2,8 @@
 // grows the root size (1rem) with the OS font size instead of autosizing text. This checks that the layout holds it:
 // the front page, the sign-in card, a try-out sheet, the signed-in home page, its Account tab and the player's own sheet at a 390 px
 // phone, with the text size at 130 % and 200 %: no sideways scroll, and no button whose text is cut off or that
-// sticks out of the screen. The OS setting can't be set in a test, so the browser's default font size is raised
+// sticks out of the screen. The front page also at 320 px, where no text may be cut by its card and no word broken in
+// two, and nothing in its header may lie over the BETA pill (#1013). The OS setting can't be set in a test, so the browser's default font size is raised
 // instead (CDP Page.setFontSizes): the same thing the meta does, the root's starting size times the scale.
 // Board and DM screen are left out (their CSS is still px-based: claude/ notes on #967).
 // Run: node tools/test/web/e2e-textscale.js [server URL], or as part of bash tools/test.sh web. Screenshots in $OUT.
@@ -33,6 +34,19 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
       const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' || (r.left < -1 || r.right > W + 1) && !scrolls(e); });
     return { sw: document.documentElement.scrollWidth, W, wide: wide.slice(0, 6).map(name), btns: btns.slice(0, 6).map(name) };
   });
+  // text cut off by a box around it or by the screen, words broken over two lines, and header controls over each other
+  // (.setname and the party's nameplates cut or scroll on purpose)
+  const cuts = () => p.evaluate(() => { const cut = [], split = [], w = document.createTreeWalker(document.querySelector('#landing'), NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { const e = n.parentElement; if (!n.textContent.trim() || !e.getClientRects().length || e.closest('[hidden],[aria-hidden=true],script,style,dialog:not([open]),.vh,details:not([open]) > :not(summary),.setname,.plates')) continue;
+      let R = innerWidth, seen = true; for (let a = e; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') { const b = a.getBoundingClientRect(); if (b.width <= 1) seen = false; R = Math.min(R, b.right); }
+      if (!seen) continue;   // (the big sentence's copy for screen readers)
+      for (const m of n.textContent.matchAll(/[^\s\u00a0-]+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+        const q = [...r.getClientRects()]; if (q.some(x => x.right > R + 1)) cut.push(m[0]); if (new Set(q.map(x => Math.round(x.top))).size > 1) split.push(m[0]); } }
+    const top = [...document.querySelectorAll('.top .brand,.top .betatag,.top .toplogin')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+    return { cut, split, over: top.some((r, i) => i && r.left < top[i - 1].right) }; });
+  // how many lines a button's words take
+  await p.addInitScript(() => { window.lines = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), tops = new Set(); let n;
+    while ((n = w.nextNode())) if (n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) tops.add(Math.round(q.top / 8)); } return tops.size; }; });
   const check = async (what, open) => {
     for (const s of SCALES) {
       await scale(s); await open(); await p.waitForTimeout(500);
@@ -46,6 +60,21 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     await scale(1);
   };
   await check('front page', async () => { await p.goto(B + '/'); await p.waitForSelector('.hero'); });
+  await p.setViewportSize({ width: 320, height: 640 });
+  await check('front page 320', async () => { await p.goto(B + '/'); await p.waitForSelector('.hero'); });
+  await p.emulateMedia({ reducedMotion: 'reduce' });   // the big sentence as whole words (web/home-anim.js types it letter by letter)
+  for (const w of [320, 390]) for (const s of SCALES) { await p.setViewportSize({ width: w, height: 844 }); await scale(s); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.evaluate(() => document.fonts.ready);
+    const C = await cuts(), at = 'front page ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
+    ok(at + 'no text cut off by its card or the screen', !C.cut.length, C.cut); ok(at + 'no word broken over two lines', !C.split.length, C.split);
+    ok(at + 'nothing in the header lies over the logo or the BETA pill', !C.over);
+    if (s === 2) ok(at + '"Open my character" is on the first screen, and every gold button on one line', await p.evaluate(() => document.querySelector('.hero .btn.cta').getBoundingClientRect().bottom <= innerHeight && [...document.querySelectorAll('#landing .btn.cta')].filter(c => c.getClientRects().length).every(c => lines(c) === 1))); }
+  for (const w of [320, 768]) { await p.setViewportSize({ width: w, height: 844 }); await scale(1); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.evaluate(() => document.fonts.ready);
+    const two = await p.evaluate(() => [...document.querySelectorAll('#landing .btn.cta,.foot .btn.coffee')].filter(c => c.getClientRects().length && lines(c) > 1).map(c => c.textContent.trim() + ' ' + c.offsetHeight));
+    ok('front page ' + w + ' px at the normal size: the gold and coffee buttons stay on one line', !two.length, two); }
+  await p.setViewportSize({ width: 1280, height: 800 }); await scale(2); await p.goto(B + '/'); await p.waitForSelector('.hero-title');
+  ok('front page 1280 px at 200 %: "Open my character" is on the first screen', await p.evaluate(() => document.querySelector('.hero .btn.cta').getBoundingClientRect().bottom <= innerHeight));
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
   // #1010: at 200 % the headline's longest word ("ADVANTAGE.") stays whole on one line (the title is capped at 11vw)
   await scale(2); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.waitForTimeout(300);
   const split = await p.evaluate(() => { const t = document.querySelector('.hero-title'), out = [];
@@ -63,7 +92,26 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForSelector('#vitals'); const sheet = p.url();
   await check('own sheet', async () => { await p.goto(sheet); await p.waitForSelector('#vitals'); });
+  // #1015: stat labels whole, and a long weapon name never under its Attack button, with the numbers inside the card
+  for (const w of [320, 390]) for (const s of SCALES) { await p.setViewportSize({ width: w, height: 844 }); await scale(s); await p.goto(sheet); await p.waitForSelector('#vitals'); await p.evaluate(() => document.fonts.ready);
+    const S = await p.evaluate(() => { D.weapons.find(x => x.equipped).name = 'Sentinel Greatsword of the Unforgiving Benachrichtigungseinstellungen'; goTab('combat'); paintCombat();
+      const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); }, hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const cards = [...document.querySelectorAll('.panel.on .atk')].filter(c => c.querySelector('.atkbtn'));
+      return { long: cards.some(c => /Unforgiving/.test(c.textContent)),
+        labels: [...document.querySelectorAll('.vitals .vt .k')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
+        over: cards.filter(c => hit(box(c.querySelector('.atkhead .t')), c.querySelector('.atkbtn').getBoundingClientRect())).length,
+        out: cards.flatMap(c => [...c.querySelectorAll('.atkbtn,.throw,.dtag')].filter(e => e.getBoundingClientRect().right > c.getBoundingClientRect().right || e.scrollWidth > e.clientWidth + 1 && e.matches('.dtag')).map(e => e.textContent)) }; });
+    const at = 'own sheet ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
+    ok(at + 'every stat label reads in full', !S.labels.length, S.labels); ok(at + 'the Attack button never lies over a long weapon name', S.long && !S.over, S);
+    ok(at + 'to hit, damage and its type stay whole inside the weapon card', !S.out.length, S.out); }
+  await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   await check('signed-in home', async () => { await p.goto(B + '/'); await p.waitForSelector('#mine .ch'); });
+  // #1015: who can see it: the choice reads whole and its open menu stays on the screen
+  for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/'); await p.click('.vismenu summary'); await p.waitForSelector('.vismenu[open] .visfold');
+    const V = await p.evaluate(() => { const l = document.querySelector('.vismenu .vislbl'), r = document.querySelector('.visfold').getBoundingClientRect(); const h = [...document.querySelectorAll('.card h2')].filter(e => e.getClientRects().length).filter(e => { const q = document.createRange(); q.selectNodeContents(e); return q.getBoundingClientRect().right > e.closest('.card').getBoundingClientRect().right; }).map(e => e.textContent);
+      return { h, cut: l.scrollWidth - l.clientWidth, left: r.left, right: r.right, W: innerWidth }; });
+    ok('who can see it at ' + w + ' px and 200 %: the choice reads whole, the open menu stays on the screen, the card titles inside their cards', !V.h.length && V.cut <= 0 && V.left >= 0 && V.right <= V.W, V); }
+  await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   // Account: the username box and the Units and Light/dark switches pushed the page 36 px sideways at 200 % (break-ui, 19 Dec)
   await check('account', async () => { await p.goto(B + '/'); await p.waitForSelector('[role=tab]');
     await p.evaluate(() => [...document.querySelectorAll('[role=tab]')].find(e => /Account/.test(e.textContent)).click()); await p.waitForSelector('#uname input'); });
