@@ -10,6 +10,9 @@
 // - a drop on the ogre leaves it where it is, the goblins around it; a Hidden goblin stays out of "Goblin ×7";
 // - the heroes' dots keep their initial (a picture's address escaped);
 // - a hex grid: Place everyone puts every token on its own cell;
+// - #1026, with a map: on a small map (6 × 4 squares), hex, no grid and a wide map, Place everyone and one-by-one put
+//   every token whole inside the map on a spot of its own (what doesn't fit waits in the tray, and the toast says so);
+//   a drop beside the map lands inside it; the toast's Undo takes one token, or everyone, back in one tap;
 // - 390: the tray scrolls sideways with an "n more" cue while some of it is out of sight.
 // Screenshots: boardplace-tray-1440.png, boardplace-all-1440.png, boardplace-tray-390.png in $OUT.
 // Run: node tools/test/web/e2e-boardplace.js [server URL], or through bash tools/verify.sh e2e-boardplace.
@@ -91,6 +94,52 @@ const B = watch.B, { ok, call } = watch;
     const hex = await until(async () => { const l = await tokens(); return l.length === 20 ? l : null; });
     const cells = hex ? new Set(hex.map(x => Math.round(x.x * 10) + ',' + Math.round(x.y * 10))) : new Set();
     ok('hex: Place everyone puts every token on its own cell', hex && cells.size === 20, hex && hex.map(x => [x.id, x.x, x.y]));
+
+    // ── With a map (#1026) ──
+    const shown = () => d.evaluate(() => BOARD.state().tokens);   // (the page's own board: the server counts how often a board is opened)
+    const clear = async () => { const l = await shown(); if (l.length) await call(d, '/api/board/layout', { table: tid, remove: l.map(x => x.id) }); };
+    const reload = async () => { await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelector('[data-placeall]') && [...document.querySelectorAll('#bmaps img')].every(i => i.style.width)); };
+    // the tokens that aren't whole inside a map, and the pairs that touch the same spot
+    const bad = async () => { const { board, maps } = await d.evaluate(() => ({ board: BOARD.state(), maps: [...document.querySelectorAll('#bmaps img')].map(i => { const m = /translate\(([-\d.]+)px(?:, ?([-\d.]+)px)?/.exec(i.style.transform); return { x: +m[1], y: +m[2] || 0, w: parseFloat(i.style.width), h: parseFloat(i.style.height) }; }) }));
+      const g = board.grid, l = await shown(), sq = (g.t || 's') === 's';
+      const out = l.filter(t => !maps.some(m => g.ox + t.x * g.sq >= m.x - 3 && g.oy + t.y * g.sq >= m.y - 3 && g.ox + (t.x + t.sz) * g.sq <= m.x + m.w + 3 && g.oy + (t.y + t.sz) * g.sq <= m.y + m.h + 3)).map(t => t.id);
+      const hit = []; l.forEach((a, i) => l.slice(i + 1).forEach(b => { if (sq ? Math.abs(a.x + a.sz / 2 - b.x - b.sz / 2) < (a.sz + b.sz) / 2 - 0.05 && Math.abs(a.y + a.sz / 2 - b.y - b.sz / 2) < (a.sz + b.sz) / 2 - 0.05 : Math.hypot(a.x + a.sz / 2 - b.x - b.sz / 2, a.y + a.sz / 2 - b.y - b.sz / 2) < (a.sz + b.sz) / 2 - 0.1) hit.push([a.id, b.id]); }));
+      return { n: l.length, out, hit }; };
+    const fine = r => !r.out.length && !r.hit.length;
+    const mapPic = (w, h) => d.evaluate(([w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#7a8a5a'; x.fillRect(0, 0, w, h); return c.toDataURL('image/png').split(',')[1]; }, [w, h]).then(b => Buffer.from(b, 'base64'));
+    const addMap = async (w, h) => { await d.setInputFiles('#bfile', { name: 'm.png', mimeType: 'image/png', buffer: await mapPic(w, h) }); await d.waitForSelector('#bmaps img', { state: 'attached' }); };
+    const dropMaps = () => d.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; for (const i of document.querySelectorAll('#bmaps img')) await fetch('/api/board/map/' + i.dataset.id, { method: 'DELETE', headers: { Authorization: tk } }); });
+    const undoBtn = '#btoasts .btoast button.small';
+    for (const [name, w, h, t, all20] of [['a small map', 600, 400, 's', false], ['a wide map', 3000, 600, 's', true], ['hexes', 1400, 900, 'hp', true], ['no grid', 1430, 870, 'n', true]]) {
+      await clear(); await dropMaps(); await call(d, '/api/board/layout', { table: tid, grid: { sq: 100, ox: 0, oy: 0, show: true, t } }); await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready'));
+      await addMap(w, h); await reload();
+      await d.click('[data-placeall]'); await until(async () => (await shown()).length > 0);
+      const r = await bad(); ok(name + ': Place everyone puts every token inside the map on its own spot', fine(r) && (all20 ? r.n === 20 : r.n > 8 && r.n < 20), r);
+      if (!all20) ok('…and the toast says how many had no room', await d.evaluate(() => /No room on the map for \d+ more/.test(document.querySelector('#btoasts').textContent)));
+      await d.click(undoBtn); ok('…the toast\'s Undo takes them all back in one tap', await until(async () => (await shown()).length === 0));
+      // one by one: taps (the middle of the screen each time), then a drop far off the map's right edge
+      for (let i = 1; i <= 3; i++) { await d.click('#btray [data-place=f]'); await until(async () => (await shown()).length === i); }
+      const it = await d.evaluate(() => { const e = document.querySelector('#btray [data-place=f], #btray [data-group="t:gobt"]').getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; });
+      await d.mouse.move(it.x, it.y); await d.mouse.down(); await d.mouse.move(it.x, it.y - 40, { steps: 4 }); await d.mouse.move(1430, 300, { steps: 8 }); await d.mouse.up();
+      await until(async () => (await shown()).length > 3);
+      const r1 = await bad(); ok(name + ': one by one, and a drop beside the map, too', fine(r1) && r1.n > 3, r1);
+    }
+    await clear(); await reload(); await d.click('#btray [data-place=f]'); await until(async () => (await shown()).length === 1);
+    ok('a single placing: the toast names the token and has Undo', await d.evaluate(s => { const b = document.querySelector(s); return !!b && /is on the map/.test(b.parentNode.textContent); }, undoBtn));
+    await d.click('#btray [data-place=f]'); await until(async () => (await shown()).length === 2);
+    ok('a second placing: only its own toast has Undo (the first one\'s would do nothing)', await d.evaluate(s => document.querySelectorAll(s).length === 1, undoBtn));
+    await d.click(undoBtn); await until(async () => (await shown()).length === 1); await call(d, '/api/board/layout', { table: tid, remove: (await shown()).map(x => x.id) }); await reload(); await d.click('#btray [data-place=f]'); await until(async () => (await shown()).length === 1); await d.waitForSelector(undoBtn);
+    await d.click(undoBtn); ok('…one tap puts it back in the tray', await until(async () => (await shown()).length === 0));
+    await d.click('#btray [data-place=f]'); await until(async () => (await shown()).length === 1); await d.click('#bundo'); ok('…and so does the top bar\'s ↶', await until(async () => (await shown()).length === 0));
+    // a Hidden enemy placed by mistake: Undo hides it again
+    const vis = async () => ((await call(d, '/api/foes/fight?table=' + tid)).j.fight.copies.find(c => c.id === 'ogre1') || {}).vis;
+    await call(d, '/api/foes/fight', { table: tid, fight: { types, copies: copies.map(c => c.id === 'ogre1' ? Object.assign({}, c, { vis: 'h' }) : c), num: f2.num } }); await reload();
+    await d.click('#btray [data-id=ogre1]'); await until(async () => (await shown()).length === 1); ok('a Hidden ogre placed is revealed', (await vis()) !== 'h', await vis());
+    await d.waitForSelector(undoBtn); await d.click(undoBtn); ok('…and its Undo hides it again', await until(async () => (await shown()).length === 0 && (await vis()) === 'h'), await vis());
+    await call(d, '/api/foes/fight', { table: tid, fight: { types, copies, num: f2.num } });
+    // a Large token on a map one square wide
+    await clear(); await dropMaps(); await addMap(100, 300); await reload(); await d.click('#btray [data-id=ogre1]'); ok('a token bigger than the map can still be placed', await until(async () => (await shown()).length === 1));
+    await clear(); await dropMaps(); await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelector('[data-placeall]'));
 
     // 390: one row that scrolls, with the "more" cue
     await call(d, '/api/board/layout', { table: tid, remove: (await tokens()).map(x => x.id) });

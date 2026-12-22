@@ -40,7 +40,7 @@
 @media (hover:hover) and (pointer:fine){ .bhoopen:hover,.bholibb:hover{border-color:var(--brass)} }
 :is(.bhoopen,.bholibb):focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
-.bhoview{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px);
+.bhoview{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:calc(var(--topin) + 16px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px);
   background:rgba(10,8,6,.62);transition:opacity 150ms var(--ease-out)}
 .bhoview[hidden]{display:none}
 @starting-style{.bhoview{opacity:0}}

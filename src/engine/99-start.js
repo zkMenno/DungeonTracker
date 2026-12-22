@@ -61,9 +61,19 @@ var tipWaiting = new Set();   // parts met while another part or a window was sh
 // The player meets part n: show it once (after part 1, and when nothing else is up), else keep it for later.
 function tipsMeet(n){
   if (!tipsOk() || tipsSeen().includes(String(n))) return;
-  if (tipPart || (n > 1 && !tipsSeen().includes('1')) || $('#syncnudge') || document.querySelector('.modal') || (typeof menuOpen !== 'undefined' && menuOpen)) { tipWaiting.add(n); return; }
-  tipWaiting.delete(n); showTips(n, 0);
+  if (tipPart || tipsFight() || (n > 1 && !tipsSeen().includes('1')) || $('#syncnudge') || document.querySelector('.modal') || (typeof menuOpen !== 'undefined' && menuOpen)) { tipWaiting.add(n); return; }
+  tipWaiting.delete(n); showTips(n, tipAt[n] || 0);
 }
+// During a fight the tips wait (#1029: a card lay over skills and notes mid-turn), and a card that's up steps aside for a
+// fight or the menu, to come back at the same step. A replay (☰ → Tips) was asked for: only the menu closes it.
+function tipsFight(){ return !!(typeof TR !== 'undefined' && TR && TR.turns); }
+var tipAt = {};   // part → the step it stepped aside at
+function tipsAside(menu){
+  const box = $('#tips'); if (!box || !tipPart || (box.dataset.replay && !menu)) return;
+  if (!box.dataset.replay) { tipWaiting.add(tipPart); tipAt[tipPart] = +box.dataset.step || 0; }
+  tipPart = 0; box.remove(); document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null);
+}
+function tipsBack(){ const n = [...tipWaiting].filter(x => !tipsSeen().includes(String(x))).sort()[0]; if (n) setTimeout(() => tipsMeet(n), 900); }
 // Part n, step i (i past the last step ends the part). replay: from ☰ → Tips (no waiting part follows it).
 function showTips(n, i, replay){
   let box = $('#tips'); const [, steps] = TIP_PARTS[n];
@@ -73,7 +83,7 @@ function showTips(n, i, replay){
     if (!replay) { const next = [...tipWaiting].sort()[0]; if (next) setTimeout(() => tipsMeet(next), 900); } return; }
   tipPart = n;
   if (!box) { box = document.createElement('section'); box.id = 'tips'; box.className = 'tipcard'; enterPre(box); document.body.appendChild(box); enterGo(box); }
-  box.setAttribute('aria-label', TIP_PARTS[n][0]); box.dataset.part = n;
+  box.setAttribute('aria-label', TIP_PARTS[n][0]); box.dataset.part = n; box.dataset.step = i; box.dataset.replay = replay ? '1' : '';
   const [t, body, target] = steps[i], last = i === steps.length - 1;
   box.innerHTML = '<div class="tiphead"><b>' + esc(t) + '</b><span class="small muted">' + (i + 1) + ' {{sheet.tips.of}} ' + steps.length + '</span></div><p>' + body + '</p>'
     + '<div class="tipfoot"><button type="button" class="linkbtn small" data-tip="end">{{sheet.tips.skip}}</button><button type="button" class="btn primary" data-tip="' + (i + 1) + '">' + (last ? '{{sheet.tips.done}}' : '{{sheet.tips.next}} →') + '</button></div>';

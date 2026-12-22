@@ -272,6 +272,7 @@ function winSwipeOut(box, dir, done){
 // Opens or closes the ☰ menu. Opening closes the rest window, Quick roll and the HP drawer. Phones: it folds open
 // and shut (§4 foldOpen / foldShut); desktop: a window.
 function toggleMenu(){
+  if (menuOpen && typeof tipsBack === 'function') tipsBack();   // closing: a tip that waited comes back
   if (!menuOpen) helpWarm();   // (Help offline, above)
   const mb = $('#menubox');
   // (closing sends focus that was inside the menu back to ☰: Escape left a keyboard player on the page itself, #215)
@@ -281,6 +282,7 @@ function toggleMenu(){
     return foldShut(mb, () => { if (!menuOpen) { paintMenu(); refocus('#menubtn'); } });
   }
   menuOpen = !menuOpen;
+  if (menuOpen && typeof tipsAside === 'function') tipsAside(true);   // the tips card never lies over the menu (#1029)
   // opened again while its close is still running (#285; the box is still shown): start at the main list as a finished
   // close would have (paintMenu resets the view only once the fold or fade has ended), and stop the laptop's fade, whose
   // end hides the box. (An open from shut keeps a view set just before it: the theme reload's restore, above.)

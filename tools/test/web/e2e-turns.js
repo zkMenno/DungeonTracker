@@ -88,7 +88,7 @@ const B = watch.B;
   // a 60-character name in the strip (drawn on this sheet only, then the real order back): cut with …, the header stays put
   ok('…the strip is no wider than the phone, even with a 60-character name in it', await a.evaluate(rec => {
     trSet(Object.assign({}, rec, { cur: 0, list: [{ n: 'Bartholomew Quillfeather the Unreasonably Long-Named Wanderer', t: 9 }].concat(rec.list) }), true);
-    const r = document.querySelector('#turnstrip .turnstrip').getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), w = document.querySelector('.turnwho');
+    const r = document.querySelector('#turnstrip .turnstrip').getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), w = document.querySelector('.turnwho .turnnm');   // (only the name is cut, #1030)
     const fits = r.right <= innerWidth && m.right <= innerWidth && w.scrollWidth > w.clientWidth;   // cut, not pushed out
     trSet(rec, true); return fits; }, tableRec));
   ok('the open order says whose turn it is (aria-current) and the strip says it\'s open', await a.evaluate(() => !!document.querySelector('#turnlist li.on[aria-current="true"]') && document.querySelector('.turnbar').getAttribute('aria-expanded') === 'true'));

@@ -117,10 +117,11 @@ const B = watch.B;
   // one key press, then wait for the board's save counter to move on (the page shows the server's answer)
   const keyMove = async (p, id, key, n) => { for (let i = 0; i < n; i++) { const was = (await boardOf(p)).v; await p.focus('.btok[data-id="' + id + '"]');
     const done = p.waitForResponse(r => r.url().endsWith('/api/board/move')); await p.keyboard.press(key); await done; if ((await boardOf(p)).v <= was) throw new Error('key move not saved'); } };
+  const from = Object.fromEntries(bd.tokens.map(x => [x.id, x]));   // (each on a square of its own since #1026)
   await keyMove(d, 'gobc1', 'ArrowRight', 3); await keyMove(d, h.cid, 'ArrowLeft', 2);
   bd = await boardOf(d);
   const gob0 = bd.tokens.find(x => x.id === 'gobc1'), pip0 = bd.tokens.find(x => x.id === a.cid);
-  ok('arrow keys move the focused token one square each', gob0.x === pip0.x + 3 && gob0.y === pip0.y, { gob0, pip0 });
+  ok('arrow keys move the focused token one square each', gob0.x === from.gobc1.x + 3 && gob0.y === from.gobc1.y && bd.tokens.find(x => x.id === h.cid).x === from[h.cid].x - 2 && pip0.x === from[a.cid].x, { gob0, pip0, from });
   ok('a token is a button that says who it is (screen readers)', /Goblin 1/.test(await d.getAttribute('.btok[data-id="gobc1"]', 'aria-label')));
 
   // ── Pip's phone: the sheet's 🗺️ button opens the board, Follow me on ──

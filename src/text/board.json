@@ -12,6 +12,7 @@
     "sheet": "Sheet",
     "yourTable": "Your table",
     "round": "Round {n}, {who}’s turn",
+    "group": "group",
     "reconnecting": "Reconnecting…",
     "fullScreen": "Full screen",
     "leaveFullScreen": "Leave full screen",
@@ -94,9 +95,11 @@
     "more": "{n} more ›",
     "full": "A board holds 60 tokens at most. Take some off first.",
     "backInTray": "{what} went back to the tray.",
-    "placed": "{n} placed. Undo takes them back.",
+    "placed": "{n} placed on the map.",
+    "placedOne": "{name} is on the map.",
+    "noRoom": "No free space on the map. Move a token first.",
     "all": "Everyone",
-    "someLeft": "{n} placed; {left} didn’t fit near the drop and wait in the tray."
+    "someLeft": "{n} placed. No room on the map for {left} more."
   },
   "pop": {
     "hidden": "{name} is hidden from the players. It waits in the tray.",
@@ -137,6 +140,7 @@
     "none": "No maps yet.",
     "mapN": "Map {n}",
     "hiddenNote": "(only you see it)",
+    "hiddenTag": "Hidden from players",
     "hide": "Hide",
     "show": "Show",
     "remove": "Delete",
