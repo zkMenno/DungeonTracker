@@ -30,7 +30,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
 
   const bram = { name: 'Bram', role: 'innkeeper', sp: 'dwarf', age: 'old', foe: 'book:2024:commoner' };
   const r1 = await add(bram), r2 = await add(bram);
-  ok('Bram from the book, twice: one copy each, "1 Bram added to the fight."', r1.n === 1 && r2.n === 1 && r2.msg === '1 Bram added to the fight.', [r1, r2]);
+  ok('Bram from the book, twice: one copy each, "Bram added to the fight."', r1.n === 1 && r2.n === 1 && r2.msg === 'Bram added to the fight.', [r1, r2]);
   let f = await fight();
   const brams = f.copies.filter(c => /^Bram/.test(c.name)), ty = f.types[brams[0] && brams[0].t] || {};
   ok('…the fight holds "Bram 1" and "Bram 2" of one type', JSON.stringify(brams.map(c => c.name).sort()) === '["Bram 1","Bram 2"]' && brams[1].t === brams[0].t, f.copies);
