@@ -1232,6 +1232,7 @@ select option:disabled{color:var(--muted)}
 }
 /* a big text size on a phone (#1013): the gold button's words stay on one line, with the d20 beside them */
 @media (max-width:19em){ .btn.cta{font-size:min(1.25rem,7vw);padding-left:20px;padding-right:20px} .foot-links{font-size:min(.875rem,6vw)} }
+@media (max-width:19em){ .ch > .open > .chpic ~ span{clear:left} }   /* race and class start on one edge under the portrait, not half beside it (#1015) */
 @media (max-width:15em){ #main .card h2{font-size:min(1.5rem,9.5vw)} .ch .open b{font-size:min(1.125rem,7vw)} }   /* the home page's titles and names, like --read above */
 /* Front page "How it works", phones: the Roman numeral sits in line with the heading and everything below it
    (bullets, the link box, notes) runs the full width of the box instead of hanging under an empty column */
