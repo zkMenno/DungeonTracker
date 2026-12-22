@@ -2,7 +2,8 @@
 // grows the root size (1rem) with the OS font size instead of autosizing text. This checks that the layout holds it:
 // the front page, the sign-in card, a try-out sheet, the signed-in home page, its Account tab and the player's own sheet at a 390 px
 // phone, with the text size at 130 % and 200 %: no sideways scroll, and no button whose text is cut off or that
-// sticks out of the screen. The OS setting can't be set in a test, so the browser's default font size is raised
+// sticks out of the screen. The front page also at 320 px, where no text may be cut by its card and no word broken in
+// two, and nothing in its header may lie over the BETA pill (#1013). The OS setting can't be set in a test, so the browser's default font size is raised
 // instead (CDP Page.setFontSizes): the same thing the meta does, the root's starting size times the scale.
 // Board and DM screen are left out (their CSS is still px-based: claude/ notes on #967).
 // Run: node tools/test/web/e2e-textscale.js [server URL], or as part of bash tools/test.sh web. Screenshots in $OUT.
@@ -33,6 +34,16 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
       const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' || (r.left < -1 || r.right > W + 1) && !scrolls(e); });
     return { sw: document.documentElement.scrollWidth, W, wide: wide.slice(0, 6).map(name), btns: btns.slice(0, 6).map(name) };
   });
+  // text cut off by a box around it or by the screen, words broken over two lines, and header controls over each other
+  // (.setname and the party's nameplates cut or scroll on purpose)
+  const cuts = () => p.evaluate(() => { const cut = [], split = [], w = document.createTreeWalker(document.querySelector('#landing'), NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { const e = n.parentElement; if (!n.textContent.trim() || !e.getClientRects().length || e.closest('[hidden],[aria-hidden=true],script,style,dialog:not([open]),.vh,details:not([open]) > :not(summary),.setname,.plates')) continue;
+      let R = innerWidth, seen = true; for (let a = e; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') { const b = a.getBoundingClientRect(); if (b.width <= 1) seen = false; R = Math.min(R, b.right); }
+      if (!seen) continue;   // (the big sentence's copy for screen readers)
+      for (const m of n.textContent.matchAll(/[^\s\u00a0-]+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+        const q = [...r.getClientRects()]; if (q.some(x => x.right > R + 1)) cut.push(m[0]); if (new Set(q.map(x => Math.round(x.top))).size > 1) split.push(m[0]); } }
+    const top = [...document.querySelectorAll('.top .brand,.top .betatag,.top .toplogin')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+    return { cut, split, over: top.some((r, i) => i && r.left < top[i - 1].right) }; });
   const check = async (what, open) => {
     for (const s of SCALES) {
       await scale(s); await open(); await p.waitForTimeout(500);
@@ -46,6 +57,12 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     await scale(1);
   };
   await check('front page', async () => { await p.goto(B + '/'); await p.waitForSelector('.hero'); });
+  await p.setViewportSize({ width: 320, height: 640 });
+  await check('front page 320', async () => { await p.goto(B + '/'); await p.waitForSelector('.hero'); });
+  for (const w of [320, 390]) for (const s of SCALES) { await p.setViewportSize({ width: w, height: 844 }); await scale(s); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.evaluate(() => document.fonts.ready);
+    const C = await cuts(), at = 'front page ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
+    ok(at + 'no text cut off by its card or the screen', !C.cut.length, C.cut); ok(at + 'no word broken over two lines', !C.split.length, C.split);
+    ok(at + 'nothing in the header lies over the logo or the BETA pill', !C.over); }
   // #1010: at 200 % the headline's longest word ("ADVANTAGE.") stays whole on one line (the title is capped at 11vw)
   await scale(2); await p.goto(B + '/'); await p.waitForSelector('.hero-title'); await p.waitForTimeout(300);
   const split = await p.evaluate(() => { const t = document.querySelector('.hero-title'), out = [];

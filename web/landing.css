@@ -79,7 +79,7 @@
 .hero-pc-l{left:-14.5%;right:auto;width:54.5%;height:auto;bottom:-4px;transform:none;z-index:3}
 }
 /* the perks list with d20 bullets, Get started "or" Log in */
-.perks{list-style:none;padding:0;margin:0 0 48px;display:grid;gap:8px;max-width:34em;font-size:var(--read);line-height:1.45}
+.perks{list-style:none;padding:0;margin:0 0 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:34em;font-size:var(--read);line-height:1.45}
 .perks li{position:relative;padding-left:32px}
 .perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;transform:rotate(-18deg);   /* tilted like the logo's d20 */
  
@@ -100,7 +100,7 @@
 .dicebox{box-sizing:border-box;margin:0 auto 88px;display:grid;align-items:center;padding:36px 36px 28px;
   border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
   background:radial-gradient(ellipse 60% 80% at 85% 20%,color-mix(in srgb,var(--brass) 12%,transparent),transparent 70%),var(--surface);
-  grid-template-columns:1fr;gap:16px}
+  grid-template-columns:minmax(0,1fr);gap:16px}   /* minmax: wraps at a big text size (#1013) */
 .dice-text h2{font-family:var(--f-display);margin:0 0 12px}
 .dice-text p:last-child{margin:0;color:var(--muted)}
 .setname{min-height:1.5em;line-height:1.4;margin:16px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* one line, cut with … (H13-12) */
@@ -108,7 +108,7 @@
 .setname b{font-family:var(--f-display);font-size:1.25rem}
 .setname span{color:var(--muted)}
 @media (max-width:860px){
-.dicebox{grid-template-columns:1fr;gap:16px;padding:28px 20px 24px;margin:0 0 64px}
+.dicebox{gap:16px;padding:28px 20px 24px;margin:0 0 64px}
 }
 .srow{display:grid;grid-template-columns:repeat(4,84px);gap:12px 16px}
 @media (max-width:520px){
@@ -349,6 +349,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .faqlist details[open]{border-color:var(--brass)}
 .faqlist summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-radius:16px;
   font-family:var(--f-display);font-weight:700;font-size:var(--read);line-height:1.4;transition:color var(--t-fade) var(--ease)}
+.faqlist summary > span:first-child{min-width:0;overflow-wrap:anywhere}   /* a long word at a big text size never pushes the arrow out (#1013) */
 .faqlist summary::-webkit-details-marker{display:none}
 @media (hover:hover) and (pointer:fine){
 .faqlist summary:hover{color:var(--brass)}
@@ -383,7 +384,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 
 /* ── Dungeon Master Tools cards (H13-15, Menno 8 Dec): a title on one line, a text of three lines at most ────────── */
 .dmtools li,.dmtools ol,.dmtools ul{min-width:0}   /* (a one-line title may not widen the card past a 320 px screen) */
-@media (min-width:360px){   /* (a 320 px phone lets them wrap: cutting would hide words there) */
+@media (min-width:22.5em){   /* (360 px at the normal text size: a 320 px phone, or a larger text size (#1013), lets them wrap: cutting would hide words there) */
   .dmtools h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dmtools .steps p,.dmtools li > p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 }
@@ -482,6 +483,14 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .bring .ql-note{grid-column:1;grid-row:3;margin:0}
 .bring .ql-msg{grid-row:4;margin-top:8px}
 }
+/* a big text size on a phone (#1013): Start under the note, and the dice set's name on as many lines as it needs */
+@media (max-width:17em){
+.bring .quicklink{grid-template-columns:minmax(0,1fr)}
+.bring .ql-row .btn{grid-column:1;grid-row:4;justify-self:end;margin-top:14px}
+.bring .ql-msg{grid-row:5}
+.setname{white-space:normal}
+}
+@media (max-width:15em){ .tagline-text{font-size:min(2.25rem,14vw)} }   /* as --read in home.css: no word breaks in two */
 
 /* Built for the table: picture on top fading into the card (4:3 on wide screens; phones crop it shorter), title and
    one line; phones two cards per row with the shorter line */
@@ -504,7 +513,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .table .features p{margin:0 7px 14px;font-size:clamp(15px,4vw,18px);line-height:1.35}   /* two lines */
 .table .features .long{display:none} .table .features .short{display:inline}
 }
-@media (max-width:369px){ .table .features{grid-template-columns:1fr} .table .features h3{font-size:var(--h3)} .table .features p{font-size:var(--read)} }   /* one card per row: room for full size */
+@media (max-width:369px),(max-width:17em){ .table .features{grid-template-columns:minmax(0,1fr)} .table .features h3{font-size:var(--h3);white-space:normal} .table .features p{font-size:var(--read)} }   /* one card per row: room for full size, also at a big text size (#1013) */
 
 /* How it works: the phone tilts left; Pip (the artificer) stands behind step I, his lantern above its top edge */
 .howgrid .clipphone{transform:rotate(-4deg)}
@@ -554,7 +563,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 
 /* Closing card: the campfire behind the text (21:9), darkened in the middle where the text sits; phones show the 16:9
    picture on top of the card instead, fading into it */
-.finalcta{box-sizing:border-box;margin:0 auto 64px;display:grid;justify-items:center;text-align:center;overflow:hidden;box-shadow:var(--shadow);position:relative;isolation:isolate;padding:96px 32px 104px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.finalcta{box-sizing:border-box;margin:0 auto 64px;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;overflow:hidden;box-shadow:var(--shadow);position:relative;isolation:isolate;padding:96px 32px 104px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
 .finalart img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .finalcta::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(ellipse 52% 40% at 50% 56%,rgba(12,20,28,.6),rgba(12,20,28,.35) 55%,rgba(12,20,28,.1))}
@@ -571,7 +580,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .finalcta h2{color:var(--ink)}
 .finaltext{color:var(--ink)}
 .finalcta .risk{color:var(--muted)}
-.finalcta .btn.cta{width:auto;justify-self:center}
+.finalcta .btn.cta{width:auto;max-width:calc(100% - 40px);justify-self:center}
 }
 .tryrow-usp{margin-top:44px}
 @media (min-width:861px){ .faqgrid .faqmore{text-align:left;margin-top:24px} }
