@@ -94,9 +94,11 @@
     "more": "{n} more ›",
     "full": "A board holds 60 tokens at most. Take some off first.",
     "backInTray": "{what} went back to the tray.",
-    "placed": "{n} placed. Undo takes them back.",
+    "placed": "{n} placed on the map.",
+    "placedOne": "{name} is on the map.",
+    "noRoom": "No free space on the map. Move a token first.",
     "all": "Everyone",
-    "someLeft": "{n} placed; {left} didn’t fit near the drop and wait in the tray."
+    "someLeft": "{n} placed; {left} didn’t fit on the map and wait in the tray."
   },
   "pop": {
     "hidden": "{name} is hidden from the players. It waits in the tray.",
