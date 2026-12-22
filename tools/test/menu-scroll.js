@@ -53,6 +53,9 @@ const scrollEnd = (p, sel) => p.evaluate(sel => { const b = document.querySelect
 // phone; its synthesizeScrollGesture does nothing in headless Chromium here); dy > 0 swipes up, i.e. scrolls the content
 // down. (Checked by hand, 4 Nov: the same swipe on a plain scrolling box without the fix moves the sheet by 300+ px.)
 async function swipe(p, sel, dy){
+  // Only once the app has fitted the box to the screen (fitBox, on the scroll event): measured before that, its bottom
+  // edge was still below the screen, and the finger landed on the fitted box's 2 px border, which scrolls the page (#1009).
+  await p.waitForFunction(sel => document.querySelector(sel).getBoundingClientRect().bottom <= innerHeight, sel, { timeout: 15000 });
   const r = await p.evaluate(sel => { const b = document.querySelector(sel).getBoundingClientRect(); return { x: b.left + b.width / 2, top: Math.max(0, b.top), bottom: Math.min(innerHeight, b.bottom) }; }, sel);
   dy = Math.sign(dy) * Math.min(Math.abs(dy), 300);   // the finger starts inside the box and stays on the screen
   const x = Math.round(r.x), y = Math.round(dy > 0 ? r.bottom - 12 : r.top + 12), n = 12;
