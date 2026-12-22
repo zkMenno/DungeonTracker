@@ -121,7 +121,7 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
     await d.evaluate(() => { localStorage.setItem('dt-board-ribbon', 'true'); });
     await size(659, 900); await d.reload(); await ready().catch(() => {}); await d.waitForSelector('#bribbon:not([hidden])');
     await watch.tool(d, '#bcoverbtn'); await d.waitForSelector('#bpanel:not([hidden])');
-    ok('659: the party ribbon lies under an open panel', await d.evaluate(() => +getComputedStyle(document.querySelector('#bribbon')).zIndex < +getComputedStyle(document.querySelector('#bpanel')).zIndex));
+    ok('659: the party ribbon stands beside an open panel and under it', await d.evaluate(() => { const r = document.querySelector('#bribbon'), q = document.querySelector('#bpanel'); return +getComputedStyle(r).zIndex < +getComputedStyle(q).zIndex && r.getBoundingClientRect().right <= q.getBoundingClientRect().left; }));
     ok('659: the table\'s name on one line', await d.evaluate(() => { const e = document.querySelector('#bname'); return e.getBoundingClientRect().height < 40; }));
     const key = await d.evaluate(() => localStorage.getItem('pocketbase_auth')), sp = await d.context().newPage(); watch(sp, d.errs); await sp.goto(SB + '/tablet').catch(() => {});
     await sp.evaluate(k => localStorage.setItem('pocketbase_auth', k), key);

@@ -64,7 +64,7 @@ body.dm .bcover.lift{opacity:.6}
 .bcover.circle .bch.nw,.bcover.circle .bch.ne,.bcover.circle .bch.sw,.bcover.circle .bch.se{margin:calc(-22px * var(--iz,1))}
 @media (hover:hover) and (pointer:fine){ .bcover.mov{cursor:grab} .bcover.mov:hover{box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass)} }
 .bvh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.bcvshapes .btn{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.bcvshapes .btn{flex:auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px}
 .bcvi{display:inline-block;width:18px;height:12px;background:currentColor;opacity:.8;flex:none}
 .bcvi.square{width:14px;height:14px}.bcvi.circle{width:14px;height:14px;border-radius:50%}
 .bcvcols{gap:8px;flex-wrap:wrap}
@@ -676,6 +676,8 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 /* the party ribbon (#939 G3, web/board.js paintRibbon): one scrolling line under the top bar, never two; under every panel, menu and the top bar's cards (#1029) */
 .bribbon{position:fixed;left:50%;transform:translateX(-50%);z-index:8;display:flex;gap:6px;max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 6px;border-radius:999px;background:color-mix(in srgb,var(--bg,#1b2433) 82%,transparent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .bribbon::-webkit-scrollbar{display:none}
+/* an upright tablet: from the left, clear of where the panels open (#1029) */
+@media (min-width:641px) and (max-width:900px){ .bribbon{left:92px;transform:none;max-width:calc(100vw - 92px - 364px);box-sizing:border-box} }
 .bribbon[hidden]{display:none}
 .bribi{position:relative;flex:0 0 auto;width:36px;height:40px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:start center}
 .bribi img,.bribi span{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px var(--ring);object-fit:cover;display:grid;place-items:center;font-weight:700;background:var(--card,#243047);color:var(--ink,#fff)}
