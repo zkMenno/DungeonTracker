@@ -5,6 +5,9 @@
    under 300 ms; a token slides 250 ms --ease-in-out when someone else moved it (remote moves, undo, redo), never when
    you dragged it or used the arrow keys; the other board animations are #239's. Hover only with a mouse (§6). */
 
+/* the top of the free screen: under the notch and, on the test copy, under the Staging bar (web/sw-register.js), which
+   covered the board's top bar and took the taps meant for Next turn (#1029) */
+:root{--topin:calc(env(safe-area-inset-top,0px) + var(--stagebar,0px))}
 html{-webkit-tap-highlight-color:transparent}
 a,button,[role="button"],.btn,.chip,input{touch-action:manipulation}
 button,[role="button"],.btn,.chip,.bb,.btok,.btitem{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -139,7 +142,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
   box-shadow:0 0 0 1px var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* ── Top bar ──────────────────────────────────────────────────────────────────────────────────────────── */
-.btop{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) 8px calc(env(safe-area-inset-left) + 12px);
+.btop{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:calc(var(--topin) + 8px) calc(env(safe-area-inset-right) + 12px) 8px calc(env(safe-area-inset-left) + 12px);
   pointer-events:none;z-index:10}
 .btop > *{pointer-events:auto}
 .bback{background:var(--surface);flex:none}
@@ -156,19 +159,19 @@ body.mode-grid .bgrid{background-color:var(--brass)}
   .btop{gap:8px}
   .bconn{padding:4px 10px;font-size:.75rem}
 
-  .btitle{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);width:fit-content;max-width:calc(100vw - 104px);box-sizing:border-box}
+  .btitle{position:fixed;top:calc(var(--topin) + 64px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);width:fit-content;max-width:calc(100vw - 104px);box-sizing:border-box}
   .btitle h1,.btitle p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .btitle h1{font-size:1rem}
 }
 .bconn{margin-left:auto;background:#7A4B00;color:#FFF6E6;border-radius:999px;padding:6px 14px;font-weight:700;font-size:.875rem;flex:none}
-.blocknote{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);margin:0;background:var(--surface);border-radius:999px;padding:6px 14px;
+.blocknote{position:fixed;top:calc(var(--topin) + 64px);left:50%;transform:translateX(-50%);margin:0;background:var(--surface);border-radius:999px;padding:6px 14px;
   box-shadow:0 0 0 1px var(--line);z-index:9;font-size:.875rem;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
-@media (max-width:640px){ .blocknote{top:calc(env(safe-area-inset-top) + 104px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;border-radius:12px} }   /* under the title row (#861) */
+@media (max-width:640px){ .blocknote{top:calc(var(--topin) + 104px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;border-radius:12px} }   /* under the title row (#861) */
 
 /* ── Left rail (#538, web/board-bar.js): one button per group (View, Mark, Build the map, Table) down the left, under
    the top bar; a group's tools open in a flyout beside it. Laptop: icon and a short label; phone: icon only (the label
    is its hover text and screen-reader name). Nothing scrolls sideways at any width. ─────────────────────────── */
-.bbar{position:fixed;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 72px);display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px;
+.bbar{position:fixed;left:calc(env(safe-area-inset-left) + 10px);top:calc(var(--topin) + 72px);display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:18px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);z-index:28;box-sizing:border-box}
 .brg{position:relative;display:flex}
 .brg[hidden]{display:none}
@@ -198,7 +201,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .bb.bdmo{display:none}
 body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
 @media (max-width:640px){
-  .bbar{left:calc(env(safe-area-inset-left) + 6px);top:calc(env(safe-area-inset-top) + 76px);padding:4px;border-radius:16px}
+  .bbar{left:calc(env(safe-area-inset-left) + 6px);top:calc(var(--topin) + 76px);padding:4px;border-radius:16px}
   .brgb{min-width:48px;min-height:48px;padding:4px}
   .brgl,.brgb.bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .bfly{left:calc(100% + 8px);max-width:calc(100vw - 80px)}
@@ -241,8 +244,8 @@ body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:
 .bsave[hidden]{display:none}
 @media (max-width:640px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 10px;font-size:1.125rem} .bmode,.bsave{display:none} }
 @media (max-width:640px){
-  .bturnbar{position:fixed;top:calc(env(safe-area-inset-top) + 104px);right:calc(env(safe-area-inset-right) + 12px);max-width:calc(100vw - 104px - env(safe-area-inset-left) - env(safe-area-inset-right));z-index:9}
-  body:has(#bmove:not([hidden])) .bturnbar{top:calc(env(safe-area-inset-top) + 124px)}   /* the title card's move line */
+  .bturnbar{position:fixed;top:calc(var(--topin) + 104px);right:calc(env(safe-area-inset-right) + 12px);max-width:calc(100vw - 104px - env(safe-area-inset-left) - env(safe-area-inset-right));z-index:9}
+  body:has(#bmove:not([hidden])) .bturnbar{top:calc(var(--topin) + 124px)}   /* the title card's move line */
   .btbrow{flex-wrap:wrap;justify-content:flex-end;border-radius:16px;gap:2px 6px}
   .btbround{flex:1 0 100%;max-width:none;box-sizing:border-box;padding:6px 10px 0;text-align:right}
   .bcl .bb.btbnext{font-size:.9375rem}
@@ -258,19 +261,23 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
    top bar, clear of the middle where your own token is when the board follows you */
 .bempty button{pointer-events:auto}
 .bempty p{margin:0 0 8px}.bempty p:last-child{margin:0}
-@media (max-width:640px){ .bempty{top:calc(env(safe-area-inset-top) + 104px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
+@media (max-width:640px){ .bempty{top:calc(var(--topin) + 104px);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
-  overflow-x:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
-.btray > *{pointer-events:auto}
+  background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
+.btray[hidden]{display:none}
+/* the chips scroll in their own box, so "n more" stands beside them, never on them (#1029) */
+.btrayin{display:flex;gap:6px;align-items:center;min-width:0;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+.btrayin::-webkit-scrollbar{display:none}
+.btrayin > *,.btmore{pointer-events:auto}
 /* #864 (M3): groups ("Goblin ×8") and their ▾, Place everyone first; on a tablet or computer the tray wraps onto two rows
    and then scrolls inside itself, with "n more ›" at its end while some of it is out of sight (a phone: one row, sideways) */
 .btgrp{display:inline-flex;gap:2px;flex:none}
 .btgrp .grp{border-radius:999px 0 0 999px}
 .btopen{border-radius:0 999px 999px 0;padding:0 12px;min-width:44px;justify-content:center}
 .ball{font-weight:700;border-color:var(--brass)}
-.btmore{position:sticky;right:0;bottom:0;flex:none;align-self:flex-end;font:inherit;font-size:.8125rem;font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--brass);
+.btmore{flex:none;white-space:nowrap;font:inherit;font-size:.8125rem;font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--brass);
   background:var(--surface);color:var(--ink);cursor:pointer;pointer-events:auto}
-@media (min-width:641px){ .btray{flex-wrap:wrap;max-width:min(960px,calc(100vw - 200px));max-height:108px;overflow-y:auto;overflow-x:hidden;justify-content:center} }
+@media (min-width:641px){ .btray{max-width:min(960px,calc(100vw - 200px))} .btrayin{flex-wrap:wrap;max-height:96px;overflow-y:auto;overflow-x:hidden;justify-content:center} }
 .btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
 .btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:pan-x}
 .btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -297,7 +304,7 @@ body.rooming .bstage{cursor:crosshair}
 
 /* ── The token pop and the DM's panels (popover on a computer, bottom sheet on a phone) ──────────────── */
 .bpop,.bpanel{position:fixed;z-index:25;background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);
-  padding:12px 16px 16px;box-sizing:border-box;width:320px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain;
+  padding:12px 16px 16px;box-sizing:border-box;width:320px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 120px - var(--stagebar,0px));overflow:auto;overscroll-behavior:contain;
   transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
 @starting-style{.bpop,.bpanel{opacity:0;transform:scale(.95)}}
 .bpop.shut{opacity:0;transform:scale(.95);pointer-events:none}
@@ -308,7 +315,7 @@ body.rooming .bstage{cursor:crosshair}
 /* one place for every tool's options (#866, M8): a panel on the right under the top bar on a tablet or computer (the
    map's left stays clear beside the rail, where a fitted map starts), a bottom sheet on a phone; Marks and Walls
    (.bdtools) too. Closed by its ✕ or Escape (web/board-bar.js) */
-.bpanel{right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 64px);width:340px;transform-origin:top right}
+.bpanel{right:calc(env(safe-area-inset-right) + 12px);top:calc(var(--topin) + 64px);width:340px;transform-origin:top right}
 @media (max-width:640px){ .bpanel{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px);max-height:55dvh;transform-origin:bottom center} }
 .bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
@@ -479,7 +486,7 @@ body.mode-fog .bstage{cursor:crosshair}
 .bdtools{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:11;display:grid;justify-items:center;gap:6px;
   width:max-content;max-width:calc(100vw - 16px)}
 @media (min-width:641px){
-  .bdtools{left:auto;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 64px);bottom:auto;transform:none;justify-items:stretch;width:240px;max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain}
+  .bdtools{left:auto;right:calc(env(safe-area-inset-right) + 12px);top:calc(var(--topin) + 64px);bottom:auto;transform:none;justify-items:stretch;width:240px;max-height:calc(100dvh - 120px - var(--stagebar,0px));overflow:auto;overscroll-behavior:contain}
   .bdtools .bdrow{position:relative;flex-direction:column;align-items:stretch;border-radius:16px;overflow:visible;padding-top:56px;background:var(--surface)}
   .bdtools .bdrow .bb{justify-content:flex-start;width:100%}
   .bdtools .bdrow .bwtl{width:100%}
@@ -507,16 +514,16 @@ body.drawing .bstage{cursor:crosshair}
 /* #861: on a phone it takes the title card's row (it says the same), so ← Home, Undo and Full screen stay free; wider, the
    centred banner already falls between them */
 @media (max-width:640px){
-  .turnalert{top:calc(env(safe-area-inset-top) + 60px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);transform:none;min-width:0;max-width:none}
+  .turnalert{top:calc(var(--topin) + 60px);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);transform:none;min-width:0;max-width:none}
   .turnalert.pre{transform:translateY(-8px)}
 }
 /* in a fight the title card has the turn lines too: the notes under it go lower (#861) */
-@media (max-width:640px){ body:has(#bround:not([hidden])) .bempty,body:has(#bround:not([hidden])) .blocknote{top:calc(env(safe-area-inset-top) + 140px)} }
+@media (max-width:640px){ body:has(#bround:not([hidden])) .bempty,body:has(#bround:not([hidden])) .blocknote{top:calc(var(--topin) + 140px)} }
 /* …and under the DM's turn strip (#863) */
 @media (max-width:640px){
-  body:has(#bturnbar:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 188px)}
-  body:has(#bturnbar:not([hidden]) .btbnotes p:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 248px)}
-  body:has(#bturnbar:not([hidden]) .btbmsg:not([hidden])):has(#bturnbar:not([hidden]) .btbfoe:not([hidden])) :is(.bempty,.blocknote){top:calc(env(safe-area-inset-top) + 308px)}
+  body:has(#bturnbar:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 188px)}
+  body:has(#bturnbar:not([hidden]) .btbnotes p:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 248px)}
+  body:has(#bturnbar:not([hidden]) .btbmsg:not([hidden])):has(#bturnbar:not([hidden]) .btbfoe:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 308px)}
 }
 /* a small phone, so Full screen still fits the top row (#861's break-ui pass: at 320 it went off the right edge):
    offline, "Reconnecting…" takes Undo and Redo's place (they can't work offline); with the DM's Done, ← stands alone
@@ -537,7 +544,7 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 /* #346: the Ask for saves panel (web/board.js paintAsk); the bar's look comes from .bfxbar (web/board-fx.css) when it's loaded */
 .bsaves{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:27;box-sizing:border-box;width:min(560px,calc(100vw - 16px));
   display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--surface);color:var(--ink);
-  box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain}
+  box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);max-height:calc(100dvh - 120px - var(--stagebar,0px));overflow:auto;overscroll-behavior:contain}
 .bsaves .bfxtxt{flex:1 1 200px;min-width:0;display:grid;gap:2px}
 .bsaves .bfxforms{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
 .bsaves .bfxforms .chip,.bsaves .btn{min-height:44px}
@@ -639,8 +646,8 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 #bloupe .blin i{position:absolute;opacity:.85}
 #bloupe::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-5px 0 0 -5px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000}
 
-/* the party ribbon (#939 G3, web/board.js paintRibbon): one scrolling line under the top bar, never two */
-.bribbon{position:fixed;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px;max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 6px;border-radius:999px;background:color-mix(in srgb,var(--bg,#1b2433) 82%,transparent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+/* the party ribbon (#939 G3, web/board.js paintRibbon): one scrolling line under the top bar, never two; under every panel, menu and the top bar's cards (#1029) */
+.bribbon{position:fixed;left:50%;transform:translateX(-50%);z-index:8;display:flex;gap:6px;max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 6px;border-radius:999px;background:color-mix(in srgb,var(--bg,#1b2433) 82%,transparent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .bribbon::-webkit-scrollbar{display:none}
 .bribbon[hidden]{display:none}
 .bribi{position:relative;flex:0 0 auto;width:36px;height:40px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:start center}

@@ -47,9 +47,10 @@ function trWatch(){
 // sheet, isn't said: the strip shows it). key = fight + round + whose turn, so Next turn round the table to you
 // again is said again, but a redraw for someone else's new Initiative roll isn't.
 function trSet(v, quiet){
-  const t = trClean(v), was = TR.key;
+  const t = trClean(v), was = TR.key, had = !!TR.turns;
   TR.turns = t; TR.key = t && trMine(t) ? t.since + ':' + t.round + ':' + t.cur : '';
   if (!t) TR.open = false;
+  if (t && typeof tipsAside === 'function') tipsAside(); else if (had && typeof tipsBack === 'function') tipsBack();   // the tips wait for the fight to end (§99, #1029)
   const now = !!TR.key && TR.key !== was && !quiet;
   trPaint(now);
   if (now) say('{{plain:sheet.turns.sayYourTurn n=' + t.round + '}}');
