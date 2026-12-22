@@ -860,7 +860,7 @@
     for (let y = 0, k = 0; y < g.h; y++) for (let x = 0; x < g.w; x++, k++) {
       if (!bits[k]) continue;
       if ((x > 0 && !bits[k - 1]) || (x < g.w - 1 && !bits[k + 1]) || (y > 0 && !bits[k - g.w]) || (y < g.h - 1 && !bits[k + g.w])) set(k, 240, 196, 92, 235);
-      else if ((x + y) % 6 === 0) set(k, 150, 165, 190, 170);
+      else if ((x + y) % 6 === 0) set(k, 150, 165, 190, 130);
     }
   }
   // Reveal around heroes (#358): per map, the DM switches it on with a light radius (3, 6, 9 or 18 m) and whether
@@ -1250,12 +1250,20 @@
       seated: st.members.map(m => m.character), locked: !!(b && b.locked), live: st.live, isDm: st.isDm, me: st.me, table: TID, phone: phone() }));
   }
 
+  // "Round 2, Goblin’s turn": when it's too long only the name is cut (#1030), and a group roll's "Goblin ×11" reads
+  // "Goblin group" (the sheet's strip says the same, src/engine/23b-turns.js trName); the whole line is its title
+  function turnLine(el, round, n) {
+    const who = / ×\d+(?= \(|$)/.test(n) ? '{{plain:board.top.group name=' + n.replace(/ ×\d+(?= \(|$)/, '') + '}}' : n || '', line = '{{plain:board.top.round n=' + round + ' who=' + who + '}}',
+      whoH = '<span class="turnnm">' + esc(who) + '</span>';
+    if (el.title === line) return;
+    el.title = line; el.innerHTML = '{{board.top.round n=' + round + ' who=' + whoH + '}}';
+  }
   function paintTop() {
     paintSave();
     const n = $('#bname'); if (n) { n.textContent = st.name || '{{plain:board.top.yourTable}}'; n.title = n.textContent; }   // title: the whole name when two lines cut it (board.css)
     const r = $('#bround');
     if (r) { const row = turnsOn() && Array.isArray(st.turns.list) ? st.turns.list[st.turns.cur] : null;
-      r.textContent = row ? '{{plain:board.top.round n=' + st.turns.round + ' who=' + (row.n || '') + '}}' : ''; r.hidden = !row || tbOn(); }
+      if (row) turnLine(r, st.turns.round, row.n); r.hidden = !row || tbOn(); }
     paintTurnbar();
     const c = $('#bconn'); if (c) c.hidden = st.live;
     document.body.classList.toggle('offline', !st.live);
@@ -1288,8 +1296,7 @@
     if (!on) return;
     const T = st.turns, row = Array.isArray(T.list) ? T.list[T.cur] : null, known = tb.at === +T.at;
     if (!known) tbRead();
-    const line = '{{plain:board.top.round n=' + T.round + ' who=' + (known ? tb.n : (row && row.n) || '') + '}}', rd = el.querySelector('.btbround');
-    if (rd.textContent !== line) { rd.textContent = line; rd.title = line; }
+    turnLine(el.querySelector('.btbround'), T.round, known ? tb.n : (row && row.n) || '');
     const key = turnKeyNow(), [bk, nx] = el.querySelectorAll('button');
     bk.disabled = tb.busy || !st.live || tb.edge === key + '|-1'; nx.disabled = tb.busy || !st.live || tb.edge === key + '|1';
     const m = el.querySelector('.btbmsg'); if (m.textContent !== tb.msg) m.textContent = tb.msg; m.hidden = !tb.msg;
