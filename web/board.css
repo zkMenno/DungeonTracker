@@ -285,7 +285,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .btrayin::-webkit-scrollbar{display:none}
 .btrayin > *,.btmore{pointer-events:auto}
 /* #864 (M3): groups ("Goblin ×8") and their ▾, Place everyone first; on a tablet or computer the tray wraps onto two rows
-   and then scrolls inside itself, with "n more ›" at its end while some of it is out of sight (a phone: one row, sideways) */
+   and then scrolls inside itself, with "n more ›" at its end while some of it is out of sight (a phone: one row, sideways, until a group opens) */
 .btgrp{display:inline-flex;gap:2px;flex:none}
 .btgrp .grp{border-radius:999px 0 0 999px}
 .btopen{border-radius:0 999px 999px 0;padding:0 12px;min-width:44px;justify-content:center}
@@ -302,7 +302,8 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .btitem.short{min-width:64px}
 .btitem.short .nmh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .btitem.short .nmn{font-weight:700}
-@media (max-width:640px){ .btgrp.open .grp{max-width:128px} .btray:has(.btgrp.open) .btraylab{display:none} }   /* room for the first numbers */
+@media (max-width:640px){ .btray:has(.btgrp.open) .btraylab{display:none}   /* a phone's open group: two rows too, so several numbers show at once (#1027) */
+  .btray:has(.btgrp.open) .btrayin{flex-wrap:wrap;max-height:96px;overflow-y:auto;overflow-x:hidden} }
 .btitem.ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.3)}
 /* a foe the DM hid from the players (#263): dashed, a little faded, still draggable (putting it on the map reveals it) */
 .btitem.hid{border-style:dashed;color:var(--muted)}
@@ -583,8 +584,8 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 .basklist .bad{color:var(--hp)}
 
 /* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
-.bac{position:absolute;left:14.6%;top:14.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:var(--b12);font-weight:700;line-height:1;padding:3px 6px;
-  border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring at 45°, whatever the size */
+.bac{position:absolute;left:0;top:14.6%;transform:translateY(-50%);white-space:nowrap;font-size:var(--b12);font-weight:700;line-height:1;padding:3px 6px;
+  border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring's top left, inside its own square: further out it covered the neighbour (#1027) */
 #btokens.acs .btok:not(.open) .bac{display:none}   /* no room for "AC 12"; a bare "12" read as the enemy's number (#1027) */
 .btok.open{z-index:3}
 /* tiny squares (#1029): in a crowd the copy's number alone, in the middle of a plain face; under 14 px nothing fits */

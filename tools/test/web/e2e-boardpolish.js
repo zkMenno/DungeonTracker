@@ -51,7 +51,8 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
     ok('the tray\'s 11 chips each show their own number', new Set(tray.seen.filter(Boolean)).size === 11, tray.seen);
     ok('toasts stand above the tray, never on its chips', await d.evaluate(() => { const l = [...document.querySelectorAll('.btoast')]; return l.length > 0 && l.every(e => e.getBoundingClientRect().bottom <= document.querySelector('#btray').getBoundingClientRect().top); }));
     for (const w of [820, 390, 1280]) { await size(w, 800); for (let i = 0; i < 2; i++) await d.click('#btray [data-gopen^="t:"]');
-    ok(w + ': opening the group shows its first member, its own chip and ▴', await until(() => { const o = document.querySelector('.btrayin').getBoundingClientRect(); return ['[data-place=f]', '[data-gopen^="t:"]', '.grp.foe'].every(s => { const r = document.querySelector('#btray ' + s).getBoundingClientRect(); return r.left >= o.left - 1 && r.right <= o.right + 1 && r.bottom <= o.bottom + 1 && r.top >= o.top - 1; }); }, null, 3000)); }
+    ok(w + ': opening the group shows its first member, its own chip and ▴', await until(() => { const o = document.querySelector('.btrayin').getBoundingClientRect(); return ['[data-place=f]', '[data-gopen^="t:"]', '.grp.foe'].every(s => { const r = document.querySelector('#btray ' + s).getBoundingClientRect(); return r.left >= o.left - 1 && r.right <= o.right + 1 && r.bottom <= o.bottom + 1 && r.top >= o.top - 1; }); }, null, 3000));
+    if (w === 390) ok('390: at least 3 numbers of the open group stand whole', await until(() => { const o = document.querySelector('.btrayin').getBoundingClientRect(); return [...document.querySelectorAll('#btray [data-place=f]')].filter(c => { const r = c.getBoundingClientRect(); return r.left >= o.left - 1 && r.right <= o.right + 1 && r.bottom <= o.bottom + 1 && r.top >= o.top - 1; }).length >= 3; }, null, 3000)); }
     ok('one "n more", beside the chips', tray.cues === 1 && tray.apart, tray);
     await d.screenshot({ path: watch.shot('boardpolish-tray.png') });
     await d.click('[data-placeall]'); await until(() => document.querySelectorAll('.btok.foe').length === 11);
@@ -62,7 +63,9 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
     for (const z of [0.12, 0.3, 0.45, 0.6, 1]) {
       const r = await d.evaluate(z => { const s = BOARD.state().tokens.find(t => t.foe), g = BOARD.geom, c = g.sqToWorld(s.x, s.y); BOARD.view.set({ z, cx: c.x, cy: c.y, sx: 640, sy: 400 });
         const l = [...document.querySelectorAll('.btok .bac')].map(e => e.getBoundingClientRect()).filter(r => r.width); let hit = 0;
-        l.forEach((a, i) => l.slice(i + 1).forEach(b => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hit++; })); return { shown: l.length, hit }; }, z);
+        const out = [...document.querySelectorAll('.btok .bac')].filter(e => { const b = e.getBoundingClientRect(), t = e.closest('.btok').getBoundingClientRect(); return b.width && (b.left < t.left - 1 || b.right > t.right + 1); }).length;
+        l.forEach((a, i) => l.slice(i + 1).forEach(b => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hit++; })); return { shown: l.length, hit, out }; }, z);
+      ok('zoom ' + z + ': an AC label keeps to its own token, off its neighbours', r.out === 0, r);
       ok('zoom ' + z + ': no two AC labels overlap', r.hit === 0 && (z < 0.56 ? r.shown === 0 : r.shown >= 11), r);
     }
     const tiny = await d.evaluate(() => { const s = BOARD.state().tokens.find(t => t.foe), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z: 0.2, cx: c.x, cy: c.y, sx: 640, sy: 400 });
