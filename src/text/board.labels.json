@@ -195,6 +195,7 @@
     "none": "No maps yet",
     "mapN": "A map's name in the list",
     "hiddenNote": "After a hidden map's name",
+    "hiddenTag": "Label on a hidden map on the DM's board",
     "hide": "Button: hide from players",
     "show": "Button: show to players",
     "remove": "Button: delete the map",

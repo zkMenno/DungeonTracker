@@ -139,6 +139,7 @@
     "none": "No maps yet.",
     "mapN": "Map {n}",
     "hiddenNote": "(only you see it)",
+    "hiddenTag": "Hidden from players",
     "hide": "Hide",
     "show": "Show",
     "remove": "Delete",

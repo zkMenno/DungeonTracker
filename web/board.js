@@ -496,7 +496,6 @@
     w.style.setProperty('--iz', String(1 / st.view.z));   // badges and condition icons keep 12 px on screen (#865, board.css)
     if (growNow() !== grown && st.board) drawTokens();
     if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
-    if (st.lineup) { const bm = $('#bmaps'); if (bm) bm.style.setProperty('--iz', String(1 / st.view.z)); }
     nearSoon(); acFit();
     // the view is kept for the next visit, once the gesture rests (#265: not a JSON write to storage on every frame)
     // (not in minis mode: leaving it puts back the view from before, web/board-minis.js)
@@ -515,7 +514,8 @@
     // (no box when hidden: minis mode, a spectator). Not on a phone: there the rail's 60 px would shrink every token by
     // a fifth (e2e-tokenart: icons under 14 px); it only covers the top-left corner, so a fitted map may run under it.
     const rail = $('#bbar'), rr = rail && innerWidth >= 600 ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;
-    const top = 64, bottom = 24, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
+    const pr = st.panel && $('#bpanel') ? $('#bpanel').getBoundingClientRect() : null, low = pr && pr.left < innerWidth / 4 && pr.top > innerHeight / 3 ? innerHeight - pr.top : 0;   // a panel along the bottom (Fog, any panel on a phone): the map fits above it
+    const top = 64, bottom = 24 + low, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
     const z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
     glide = glideOn(glide);
     placeAt(left + W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView(glide);
@@ -627,13 +627,18 @@
       el.style.zIndex = String(st.lineup === m.id ? 99 : i); el.classList.toggle('hid', !!m.hidden); el.classList.toggle('sel', st.mode === 'maps' && st.mapSel === m.id);
       el.classList.toggle('lineup', st.lineup === m.id);
     });
+    // a hidden map (the DM's board only): a dashed frame and the word, so it never fades into the board (#1028)
+    for (const el of [...box.querySelectorAll('.bmhid')]) if (!want.some(m => m.hidden && m.id === el.dataset.hid)) el.remove();
+    for (const m of want) { if (!m.hidden) continue;
+      let el = box.querySelector('.bmhid[data-hid="' + m.id + '"]');
+      if (!el) { el = document.createElement('div'); el.className = 'bmhid'; el.dataset.hid = m.id; el.innerHTML = '<span>{{board.maps.hiddenTag}}</span>'; box.appendChild(el); }
+      el.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)'; el.style.width = (m.w * m.scale) + 'px'; el.style.height = (m.h * m.scale) + 'px'; }
     // Line up (#690): a round handle on the map's bottom-right corner scales it (its top-left corner stays put)
     const lm = st.lineup && st.mode === 'maps' ? want.find(m => m.id === st.lineup) : null;
     let h = box.querySelector('.bmhandle');
     if (!lm) { if (h) h.remove(); return; }
     if (!h) { h = document.createElement('div'); h.className = 'bmhandle'; h.setAttribute('aria-hidden', 'true'); box.appendChild(h); }
     h.style.transform = 'translate(' + (lm.x + lm.w * lm.scale) + 'px,' + (lm.y + lm.h * lm.scale) + 'px)';
-    box.style.setProperty('--iz', String(1 / st.view.z));
   }
   // The map picture (#398): the DM and co-DM read the stored file; everyone else the server's masked copy, where every
   // pixel under fog or a cover is black (server/board_mapmask.go), so DevTools shows no secret room. The masked copy
@@ -836,13 +841,24 @@
         el.dataset.k = key;
         if (el.width !== g.w) el.width = g.w; if (el.height !== g.h) el.height = g.h;
         const bits = fogBits(m), dim = seenBits(m), ctx = el.getContext('2d'), img = ctx.createImageData(g.w, g.h);
-        const alpha = st.isDm ? 140 : 255, half = st.isDm ? 60 : 150;   // the DM's fog dimmed in its own pixels (a CSS opacity costs a blend of the whole map each frame); seen before: half dark
+        const alpha = st.isDm ? 150 : 255, half = st.isDm ? 60 : 150;   // the DM's fog dimmed in its own pixels (a CSS opacity costs a blend of the whole map each frame); seen before: half dark
         for (let k = 0; k < g.w * g.h; k++) if (bits && bits[k]) img.data[k * 4 + 3] = alpha; else if (dim && dim[k]) img.data[k * 4 + 3] = half;
+        if (st.isDm && bits) fogMarks(img.data, bits, g);
         ctx.putImageData(img, 0, 0);
       }
       el.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)';
       el.style.width = (g.w * g.c * m.scale) + 'px'; el.style.height = (g.h * g.c * m.scale) + 'px'; el.style.zIndex = String(i);
     });
+  }
+  // The DM's fog says what it is on any map (#1028: black over a dark map looked the same as no fog): pale diagonal
+  // stripes over the fogged cells and a bright line along the edge of what players see
+  function fogMarks(px, bits, g) {
+    const set = (k, r, gr, b, a) => { k *= 4; px[k] = r; px[k + 1] = gr; px[k + 2] = b; px[k + 3] = a; };
+    for (let y = 0, k = 0; y < g.h; y++) for (let x = 0; x < g.w; x++, k++) {
+      if (!bits[k]) continue;
+      if ((x > 0 && !bits[k - 1]) || (x < g.w - 1 && !bits[k + 1]) || (y > 0 && !bits[k - g.w]) || (y < g.h - 1 && !bits[k + g.w])) set(k, 240, 196, 92, 235);
+      else if ((x + y) % 6 === 0) set(k, 150, 165, 190, 170);
+    }
   }
   // Reveal around heroes (#358): per map, the DM switches it on with a light radius (3, 6, 9 or 18 m) and whether
   // darkvision counts. The server then lifts the fog along each seated character's path as it moves
@@ -876,11 +892,13 @@
     const maps = visibleMaps().length, any = visibleMaps().some(m => fogBits(m));
     return '<div class="bphead"><h2>{{board.fog.title}}</h2>' + helpBtn() + '<button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (!maps ? '<p>{{board.fog.noMap}}</p>' : '<p class="small muted bhow">{{board.fog.how}}</p>'
-      + '<div class="bprow" role="group" aria-label="{{attr:board.fog.tool}}">' + chip('fogtool', T.add, 'data-add="1"', '<span aria-hidden="true">🌫️</span> {{board.fog.add}}') + chip('fogtool', !T.add, 'data-add="0"', '<span aria-hidden="true">☀️</span> {{board.fog.clear}}') + '</div>'
+      + '<div class="bfogtools"><div class="bprow" role="group" aria-label="{{attr:board.fog.tool}}">' + chip('fogtool', T.add, 'data-add="1"', '<span aria-hidden="true">🌫️</span> {{board.fog.add}}') + chip('fogtool', !T.add, 'data-add="0"', '<span aria-hidden="true">☀️</span> {{board.fog.clear}}') + '</div>'
       + '<div class="bprow" role="group" aria-label="{{attr:board.fog.shape}}">' + chip('fogshape', !T.rect, 'data-rect="0"', '{{board.fog.brush}}') + chip('fogshape', T.rect, 'data-rect="1"', '{{board.fog.rect}}') + '</div>'
       + (T.rect ? '' : '<div class="bprow" role="group" aria-label="{{attr:board.fog.size}}">' + [[1, '{{board.fog.small}}'], [2, '{{board.fog.medium}}'], [4, '{{board.fog.large}}']].map(([n, w]) => chip('fogsize', T.size === n, 'data-n="' + n + '"', w)).join('') + '</div>')
-      + '<div class="bprow"><button type="button" class="btn" data-act="fogall" data-v=""' + (any ? '' : ' disabled') + '>{{board.fog.clearAll}}</button><button type="button" class="btn" data-act="fogall" data-v="*">{{board.fog.fogAll}}</button></div>'
-      + '<p class="small muted bhow">{{board.fog.enemies}}</p>' + revealPart());
+      + '<div class="bprow"><button type="button" class="btn" data-act="fogall" data-v="*">{{board.fog.fogAll}}</button></div></div>'
+      + '<p class="small muted bhow">{{board.fog.enemies}}</p>' + revealPart()
+      // apart from Clear fog and in the danger colour (#1028): it wipes every map's fog and Undo can't bring it back
+      + '<div class="bprow bfogend"><button type="button" class="btn danger" data-act="fogall" data-v=""' + (any ? '' : ' disabled') + '>{{board.fog.clearAll}}</button></div>');
   }
   // a stroke: the cells of every shown map under the brush (a line from a to b, world px) or inside the rectangle a–b
   function fogMark(a, b, rect) {
@@ -2526,7 +2544,7 @@
   function paintPanel() {
     const p = $('#bpanel'); if (!p) return;
     if (!st.panel) { p.hidden = true; return; }
-    p.hidden = false;
+    p.hidden = false; p.classList.toggle('fogp', st.panel === 'fog');
     if (st.panel === 'tablet') { paintLinkPanel(p); return; }
     if (st.panel === 'join') { p.innerHTML = joinPanel(); return; }
     if (st.panel === 'fog') { p.innerHTML = fogPanel(); return; }
