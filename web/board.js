@@ -141,10 +141,11 @@
 
   // a toast with an Undo button, up for 8 s (#866; the tray's placings too, #1026)
   function undoToast(text, run) {
-    const el = toast(text); if (!el) return;
+    const el = toast(text); if (!el) return null;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = '{{plain:board.fog.undo}}';
     b.addEventListener('click', () => { el.remove(); run(); }); el.appendChild(b);
     clearTimeout(el.tm); el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 8000);
+    return el;
   }
 
   // A board's maps: 12 (#698, Menno 8 Dec; was 5), as the server's mapMax in server/board_maps.go.
@@ -286,13 +287,14 @@
   // The same as the sheet's (src/engine/23b-turns.js turnAlert): on your character's turn a buzz where the phone allows
   // and a banner; "You're next" once per coming turn of yours (fight + the round it falls in), so a Hidden enemy's turn
   // showing up in between never buzzes again. Only on a player's own board with a character here (not the DM's, who
-  // runs every creature and has the turn strip, not even with a character of their own, #1029; not a
+  // runs every creature and has the turn strip, not even with a character of their own, #1029; a co-DM is
+  // still a player; not a
   // tablet), only while on screen, never on the first read; ☰ → Your turn alerts on the sheet turns it off
   // (localStorage dt-turn-alert). The order is the players' view the server keeps (Hidden rows already left out).
   const alertSeen = { mine: '', next: '', started: false };
   function turnAlertKeys() {
     const T = st.turns, L = T && Array.isArray(T.list) ? T.list : [], n = L.length, me = st.mine;
-    if (!turnsOn() || !n || !me || TABLET || st.isDm) return { mine: '', next: '' };
+    if (!turnsOn() || !n || !me || TABLET || (st.isDm && !st.coDm)) return { mine: '', next: '' };
     const cur = Math.min(n - 1, Math.max(0, Math.floor(+T.cur) || 0)), round = Math.max(1, Math.floor(+T.round) || 1);
     const mine = L[cur] && L[cur].c === me ? T.since + ':' + round + ':' + cur : '';
     const next = !mine && n > 1 && L[(cur + 1) % n] && L[(cur + 1) % n].c === me ? T.since + ':' + (round + (cur + 1 >= n ? 1 : 0)) : '';
@@ -1480,7 +1482,7 @@
   function takeBoard(raw, opts) {
     const nb = norm(raw), ob = st.board;
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
-    if (opts && opts.own) putBack = null;   // this person changed something else: Undo is the server's again (#538 job 2)
+    if (opts && opts.own) { putBack = null; if (undoEl) { undoEl.remove(); undoEl = null; } }   // this person changed something else: Undo is the server's again (#538 job 2)
     if (opts && opts.fogged) takeFogged(opts.fogged);
     st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice(), fog: Object.assign({}, nb.fog), reveal: Object.assign({}, nb.reveal), seen: Object.assign({}, nb.seen) };
     withFogged(nb);   // the DM's board: the enemies under fog too (#338)
@@ -2112,6 +2114,7 @@
   const menuParts = [];
   let putBack = null;   // {what, run}: the last removal's way back
   let removing = null;   // a removal still waiting for the server: Ctrl+Z waits for it, since the live update can hide the token first
+  let undoEl = null;   // the tray's toast whose Undo is putBack: it goes with it (#1026)
   function removed(what, run) { putBack = { what, run }; toast('{{plain:board.menu.removed what=' + what + '}}'); paintBar(); }
   const mapName = m => m.name || '{{plain:board.maps.mapN n=' + (st.maps.slice().sort((a, b) => a.order - b.order).indexOf(m) + 1) + '}}';
   async function removeTokens(list) {
@@ -2889,7 +2892,8 @@
     // squares: no shared square; hex and no grid: middles at least the two radii apart (tokens are round there)
     const clash = GR.type(g) === 's' ? (a, b) => a.x < b.x + b.sz - 0.02 && b.x < a.x + a.sz - 0.02 && a.y < b.y + b.sz - 0.02 && b.y < a.y + a.sz - 0.02
       : (a, b) => Math.hypot(a.x + a.sz / 2 - b.x - b.sz / 2, a.y + a.sz / 2 - b.y - b.sz / 2) < (a.sz + b.sz) / 2 - 0.05;
-    const inside = t => { if (!m) return true; const r = rectOf(m), p = sqToWorld(t.x, t.y), e = sq * 0.02; return p.x >= r.x - e && p.y >= r.y - e && p.x + t.sz * sq <= r.x + r.w + e && p.y + t.sz * sq <= r.y + r.h + e; };
+    const inside = t => { if (!m) return true; const r = rectOf(m); if (t.sz * sq > Math.min(r.w, r.h)) return true;   // (a dragon bigger than the map stands anywhere free)
+      const p = sqToWorld(t.x, t.y), e = sq * 0.02; return p.x >= r.x - e && p.y >= r.y - e && p.x + t.sz * sq <= r.x + r.w + e && p.y + t.sz * sq <= r.y + r.h + e; };
     const rings = []; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) rings.push([dx, dy]);
     rings.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]) || a[1] - b[1] || a[0] - b[0]);
     for (const t of list.slice().sort((a, b) => b.sz - a.sz)) {
@@ -2919,13 +2923,13 @@
   }
   // one call for the lot; the top bar's ↶ then takes the whole group back off the map (Remove's way back, #538 job 2:
   // the server's history has no "placed" entry). At most 60 tokens on a board (board_utils.js MAX_TOKENS)
-  function groupPut(put, what, want) {
+  function groupPut(put, what, want, back) {   // back: what else its Undo puts back (a Hidden enemy's Hidden)
     if (!put.length) { toast('{{plain:board.tray.noRoom}}', 'bad'); return; }
     if ((st.board.tokens || []).length + put.length > 60) { toast('{{plain:board.tray.full}}', 'bad'); return; }
     return layout({ place: put }).then(ok => { if (!ok) return;
-      const run = () => layout({ remove: put.map(t => t.id) }).then(ok => ok && toast('{{plain:board.tray.backInTray what=' + what + '}}')), mine = putBack = { what, run };
+      const run = () => layout({ remove: put.map(t => t.id) }).then(ok => { if (!ok) return; if (back) back(); toast('{{plain:board.tray.backInTray what=' + what + '}}'); }), mine = putBack = { what, run };
       // the toast's own Undo (#1026: a tablet has no Ctrl+Z), the same step as ↶; nothing once something else came after
-      undoToast(want > put.length ? '{{plain:board.tray.someLeft n=' + put.length + ' left=' + (want - put.length) + '}}' : put.length === 1 ? '{{plain:board.tray.placedOne name=' + what + '}}' : '{{plain:board.tray.placed n=' + put.length + '}}',
+      undoEl = undoToast(want > put.length ? '{{plain:board.tray.someLeft n=' + put.length + ' left=' + (want - put.length) + '}}' : put.length === 1 ? '{{plain:board.tray.placedOne name=' + what + '}}' : '{{plain:board.tray.placed n=' + put.length + '}}',
         () => { if (putBack === mine) step('undo'); }); paintBar(); });
   }
   // Place everyone (#864): the party left of the view's middle, every unplaced enemy that isn't Hidden right of it, in
@@ -2946,12 +2950,12 @@
   async function place(kind, id, sx, sy) {
     if (kind === 'c' && !st.chars[id] && !isTablet()) await readSheet(id);   // its speed, when the DM may read that sheet
     const w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy), what = info({ k: kind, id }).name;
-    const put = () => groupPut(cluster([trayToken(kind, id)], w.x, w.y), what, 1);
+    const put = back => groupPut(cluster([trayToken(kind, id)], w.x, w.y), what, 1, back);
     // a Hidden enemy (#263) put on the map is revealed there (an ambush): shown as Bloodied/down, then placed (the server
     // refuses to place a Hidden copy)
     const c = kind === 'f' && st.fight && (st.fight.copies || []).find(x => x.id === id);
     if (c && visOf(c) === 'h') { if (!cluster([trayToken(kind, id)], w.x, w.y).length) { put(); return; }
-      fightChange(id, x => { delete x.vis; }).then(ok => { if (ok) { put(); toast('{{plain:board.tray.revealed name=' + String(c.name || '?') + '}}'); } }); return; }
+      fightChange(id, x => { delete x.vis; }).then(ok => { if (ok) { put(() => fightChange(id, x => { x.vis = 'h'; })); toast('{{plain:board.tray.revealed name=' + String(c.name || '?') + '}}'); } }); return; }
     put();
   }
 

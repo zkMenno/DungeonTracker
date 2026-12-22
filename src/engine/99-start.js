@@ -73,7 +73,7 @@ function tipsAside(menu){
   if (!box.dataset.replay) { tipWaiting.add(tipPart); tipAt[tipPart] = +box.dataset.step || 0; }
   tipPart = 0; box.remove(); document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null);
 }
-function tipsBack(){ const n = [...tipWaiting].sort()[0]; if (n) setTimeout(() => tipsMeet(n), 900); }
+function tipsBack(){ const n = [...tipWaiting].filter(x => !tipsSeen().includes(String(x))).sort()[0]; if (n) setTimeout(() => tipsMeet(n), 900); }
 // Part n, step i (i past the last step ends the part). replay: from ☰ → Tips (no waiting part follows it).
 function showTips(n, i, replay){
   let box = $('#tips'); const [, steps] = TIP_PARTS[n];
