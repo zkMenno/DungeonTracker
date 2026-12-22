@@ -303,7 +303,8 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .btitem.short .nmh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .btitem.short .nmn{font-weight:700}
 @media (max-width:640px){ .btray:has(.btgrp.open) .btraylab{display:none}   /* a phone's open group: two rows too, so several numbers show at once (#1027) */
-  .btray:has(.btgrp.open) .btrayin{flex-wrap:wrap;max-height:96px;overflow-y:auto;overflow-x:hidden} }
+  .btray:has(.btgrp.open) .btrayin{flex-wrap:wrap;max-height:96px;overflow-y:auto;overflow-x:hidden}
+  .btgrp.open{max-width:100%}.btgrp.open .grp{flex:0 1 auto;min-width:0} }   /* the name gives way, so ▴ stays in reach at 320 px */
 .btitem.ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.3)}
 /* a foe the DM hid from the players (#263): dashed, a little faded, still draggable (putting it on the map reveals it) */
 .btitem.hid{border-style:dashed;color:var(--muted)}
@@ -587,7 +588,7 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 /* ── Token polish (#347): the DM's AC badge, Tiny, the size handle, multi-select ── */
 .bac{position:absolute;left:0;top:14.6%;transform:translateY(-50%);white-space:nowrap;font-size:var(--b12);font-weight:700;line-height:1;padding:3px 6px;
   border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring's top left, inside its own square: further out it covered the neighbour (#1027) */
-#btokens.acs .bac{display:none}   /* no room for "AC 12"; a bare "12" read as the enemy's number (#1027). The card has it */
+#btokens.acs .bac,.btok.tiny .bac{display:none}   /* no room for "AC 12"; a bare "12" read as the enemy's number (#1027). The card has it */
 .btok.open{z-index:3}
 /* tiny squares (#1029): in a crowd the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
 #btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}
@@ -595,7 +596,7 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 #btokens.dots .btok:is(.numd,:not(:has(.bbadge:not([hidden])))) :is(.bbadge,.bini){display:none}
 #btokens.dots .btok:is(.numd,:not(:has(.bbadge:not([hidden])))) .bface{background:var(--ring)}   /* a dot in its ring's colour: dark on dark vanished */
 .bac[hidden],.bsz[hidden]{display:none}
-.btok.tiny .bconds,.btok.tiny .bac{font-size:11px}
+.btok.tiny .bconds{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
 .bsz::before{content:"";position:absolute;inset:-8px}   /* a 44 px target around the 28 px dot */
 .bsz::after{content:"";position:absolute;inset:9px;border-right:2px solid var(--sea-ink,#0b1a24);border-bottom:2px solid var(--sea-ink,#0b1a24)}
