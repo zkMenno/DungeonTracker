@@ -98,6 +98,7 @@
     try {
       const r = await roll(tid, [{ n: which.length, s: 6 }], 0, c.name + ': ' + '{{plain:home.dm.foes.rechargeWord}}', 'other', secret([c]));
       if (S.tid !== tid) return;
+      c = copyOf(c.id) || c;   // the fight may have been read again from the account while this rolled (#1007)
       const v = ((r.vals || [])[0] || []).map(Number), said = [];
       which.forEach((i, k) => { const a = ty.atk[i], got = v[k] >= a.rc; if (got) c.sp = c.sp.filter(x => x !== i);
         said.push(got ? '{{plain:home.dm.foes.rechargeBack name=' + a.n + ' n=' + v[k] + '}}' : '{{plain:home.dm.foes.rechargeNot name=' + a.n + ' n=' + v[k] + '}}'); });
@@ -108,13 +109,15 @@
   // The start of a turn-order row's turn (dm.js, on Next turn): its copies get their legendary actions back and roll
   // to recharge what they spent
   async function turnStart(key){
-    ensure(); if (S.away) return SY.turnOwed(key);   // a tab that doesn't hold the table: the one that does starts the turn (#504, #1007)
-    const ids = S.fight.init[key]; if (!Array.isArray(ids)) return;
-    const list = ids.map(copyOf).filter(c => c && alive(c));
+    ensure(); if (!SY.holds(S.tid)) return SY.turnOwed(key);   // a tab that doesn't hold the table (or not yet): the one that does starts the turn (#504, #1007)
+    const ids = S.fight.init[key], tid = S.tid; if (!Array.isArray(ids)) return;
+    const up = () => ids.map(copyOf).filter(c => c && alive(c));
     let changed = false;
-    list.forEach(c => { if (c.lu) { c.lu = 0; changed = true; } });
+    up().forEach(c => { if (c.lu) { c.lu = 0; changed = true; } });
     if (changed) { saveFight(); H.repaint(); }
-    for (const c of list) if (c.sp.length) { while (S.busy) await new Promise(r => setTimeout(r, 50)); await recharge(c); }
+    S.starting = (S.starting || 0) + 1;   // Use here in another tab waits for this (dm-foes.js)
+    try { for (const id of up().filter(c => c.sp.length).map(c => c.id)) { while (S.busy) await new Promise(r => setTimeout(r, 50)); const c = S.tid === tid && copyOf(id); if (c) await recharge(c); } }
+    finally { S.starting--; }
   }
   // Group save: the picked copies that are still up, one roll per kind of enemy and mode
   async function groupSave(){

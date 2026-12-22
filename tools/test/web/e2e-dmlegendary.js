@@ -15,9 +15,9 @@ const B = watch.B, { ok } = watch;
     copies: [{ id: 'wyrmc1', t: 'wyrm1', name: 'Old Wyrm', max: 60, hp: 60, cond: [], lu: 0, sp: [] }, { id: 'goblc1', t: 'gobl1', name: 'Goblin', max: 60, hp: 60, cond: [], lu: 0, sp: [] }], num: { wyrm1: 1, gobl1: 1 } };
   ok('set-up: a table with a wyrm and a goblin in the fight', (await watch.call(a, '/api/foes/fight', { table: tid, fight })).s === 200);
   // every recharge roll of any tab, answered here with `die`; the other rolls go to the server
-  const rolls = []; let die = 1, down = false;
+  const rolls = []; let die = 1, down = false, slow = null;
   await a.ctx.route('**/api/roll', async r => { const body = r.request().postDataJSON() || {}; if (!/recharge$/.test(body.label || '')) return r.continue();
-    if (down) return r.abort('internetdisconnected'); rolls.push(body.label); await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'x', vals: [[die]], d20: null, total: die, shared: false, to: 'dm' }) }); });
+    if (down) return r.abort('internetdisconnected'); rolls.push(body.label); if (slow) await slow; await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'x', vals: [[die]], d20: null, total: die, shared: false, to: 'dm' }) }); });
   const open = async p => { await p.goto(B + '/dm.html?table=' + tid + '#combat'); await p.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(p, 'combat'); };
   const tab = async () => { const p = await a.ctx.newPage(); p.setDefaultTimeout(20000); p.errs = []; watch(p, p.errs); await open(p); return p; };
   const wait = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 10000 }).then(() => true, () => false);
@@ -71,6 +71,19 @@ const B = watch.B, { ok } = watch;
   await toGoblin(c); await sync(a, c); await spend(c); down = true; await a.click('#dmnext');
   ok('the holder\'s roll fails: legendary actions are back, the breath stays spent and it says the roll didn\'t go through', await back(c) && await wait(c, () => !!document.querySelector('#dmfight2 .dmmsg.bad') && !!document.querySelector('[data-foerch]')), await c.textContent('#dmfight2 .dmmsg'));
   down = false; await c.evaluate(() => dispatchEvent(new Event('online'))); await settle(a, c); ok('…and no late second roll once it is back', rolls.length === 0, rolls);
+
+  // ── 7: Use here while the holder's recharge roll is on its way: the fight moves once its result is saved ──
+  await wait(c, () => !Object.values((JSON.parse(localStorage.getItem('dm-foes-sync') || '{}')).f || {}).some(x => x.dirty));
+  await toGoblin(c); await sync(a, c); await spend(c); die = 6; let land; slow = new Promise(r => { land = r; });
+  await a.click('#dmnext'); for (let i = 0; i < 100 && !rolls.length; i++) await a.waitForTimeout(50);
+  await a.click('#foeuse'); await settle(a); ok('Use here during a recharge roll: the other tab keeps the fight until it is done', !!await c.$('[data-foe="wyrmc1"]') && !await a.$('[data-foe="wyrmc1"]'));
+  slow = null; land(); await a.waitForSelector('[data-foe="wyrmc1"]'); await a.click('[data-foe="wyrmc1"]');
+  ok('…then the new tab has the breath back and all legendary actions, one roll', await back(a) && !!await a.$('[data-foeatk="wyrmc1:0"]:not([disabled])') && (await settle(a, c), rolls.length === 1), rolls);
+
+  // ── 8: a press from a fight that is over (a tab that slept through End fight) starts nothing ──
+  await toGoblin(a); await spend(a);
+  await c.evaluate(t => new BroadcastChannel('dm-foes-tabs').postMessage({ turn: t, key: 'old wyrm', since: 1, id: 'latepress1' }), tid); await settle(a, c);
+  ok('a late press from an earlier fight: no roll, legendary actions stay used', rolls.length === 0 && /1 of 3 left/.test(await a.textContent('.foeleg')), rolls);
   ok('no page errors', !a.errs.length && !c.errs.length, a.errs.concat(c.errs));
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });
