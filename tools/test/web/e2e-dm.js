@@ -192,7 +192,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.setViewportSize({ width: 1024, height: 900 });
   await dmTab(d, 'combat');
   await d.click('#dmfight'); await d.waitForFunction(() => /line up here/.test(document.querySelector('#dmturns').textContent));
-  ok('an empty turn order says the next step: Add enemies, Roll initiative (#1024), not "the dice below"', await d.evaluate(() => { const t = document.querySelector('#dmturns').textContent; return /Add enemies/.test(t) && /Roll initiative/.test(t) && !/dice below/.test(t); }));
+  ok('an empty turn order says the next step: add enemies, Roll initiative (#1024), not "the dice below"', await d.evaluate(() => { const t = document.querySelector('#dmturns').textContent; return /add enemies/.test(t) && /Roll initiative/.test(t) && !/dice below/.test(t); }));
   ok('⚔️ Turn order: a new fight starts empty', true);
   await a.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await a.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
   const pipInit = await a.evaluate(() => checkRoll.t.pick + D.initiative); await a.evaluate(() => closeRoll());

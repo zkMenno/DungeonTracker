@@ -135,7 +135,8 @@
       // End fight on the other screen: the server's order went from on to none (review #419). Ended here too, without
       // sending (nothing new), so this screen's next roll or Next turn doesn't bring the old fight back
       // (st.undone: this screen's own End fight, heard after its Undo (#1023): the order that follows is already on its way)
-      if (!on) { if (st.undone) st.undone = false; else if (had && turnsGet().on) { turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); st.sent = sigNow(); paintTurns(); } had = false; if (st.readFor !== id) { st.readFor = id; turnsSend(); } return; }
+      if (!on) { if (st.undone) st.undone = false; else if (had && turnsGet().on) { store.set(turnsKey(), JSON.stringify({ since: Date.now(), cur: 0, round: 1, on: false, at: turnsGet().at }));   // (at as it was: an Undo there is taken here whatever this device's clock says)
+        st.sent = sigNow(); paintTurns(); } had = false; if (st.readFor !== id) { st.readFor = id; turnsSend(); } return; }
       had = true; st.undone = false;
       // nothing newer than this screen knows (its own send's echo included), by the server's times only (#863: never
       // this device's clock, which may be minutes off); heard while this screen sends: looked at once the send is done
@@ -257,7 +258,7 @@
   }
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
-  const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
+  const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id, fightOn: () => !!st.cur && turnsGet().on, barEnd: () => barEnd(),
     repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend); the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
   // ── Tabs' cards loaded at the tab's first open (#787: the DM screen's first visit was over its weight budget).
   // lazy(o): the script /<o.file> (window[o.name].init(hooks) → {card(), load()}) and the requests its load() makes wait
@@ -815,6 +816,8 @@
       : '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? backRow() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
     st.dirty.clear();
   }
+  // where the free part of the screen starts: under the tab bar, also when the page's end has pushed the stuck bar up
+  const barEnd = () => { const n = $('.dmtabs'); return n ? Math.max(n.getBoundingClientRect().bottom, (parseFloat(getComputedStyle(n).top) || 0) + n.offsetHeight) : 0; };
   // shows tab k (a tap, ← →, a link inside the page or the address changing); nothing slides
   function showTab(k, focus){
     if (!tabOk(k) || !st.cur || st.adding) return;
@@ -830,7 +833,7 @@
       box.querySelectorAll('[data-dmtab]').forEach(b => { const on = b.dataset.dmtab === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     }
     // scrolled down, the bar is stuck: the tab starts with its first card right under it, not halfway behind it (#1022)
-    const p = $('#dmp-' + k), nav = $('.dmtabs'), d = p && nav ? p.getBoundingClientRect().top - nav.getBoundingClientRect().bottom - 16 : 0;
+    const p = $('#dmp-' + k), d = p ? p.getBoundingClientRect().top - barEnd() - 16 : 0;
     if (d < 0) scrollBy(0, d);
     if (focus) { const b = $('#dmt-' + k); if (b) b.focus(); }
   }
@@ -928,12 +931,13 @@
       case 'dmdiceclose': return diceClose();
       case 'dmallrolls': return showTab('rolls', true);
       // (only there while no fight is on, so there is nothing to ask: #1023)
-      case 'dmfight': st.over = null; foes.newFight(); turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
+      case 'dmfight': st.over = null; turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); foes.newFight(); paintTurns(); return turnsSend();
       // the fight is over: the players' strip goes away; the list starts empty (only rolls after now would count)
       case 'dmend': { const y = $('#dmturns').getBoundingClientRect().top, T = turnsGet(), inits = store.get(initsKey()); turnsSet({ since: Date.now(), cur: 0, round: 1, on: false });
         st.over = { tid: st.cur.id, since: turnsGet().since, T, inits }; foes.endFight(); paintTurns(); scrollBy(0, $('#dmturns').getBoundingClientRect().top - y);   // (its card stays put, #1022)
         const u = $('#dmundo'); if (u) u.focus({ preventScroll: true }); return turnsSend(); }
-      case 'dmundo': { const o = overNow(); if (!o) return; st.over = null; st.undone = true; turnsSet(o.T); store.set(initsKey(), o.inits || ''); paintTurns(); const n = $('#dmend'); if (n) n.focus({ preventScroll: true }); return turnsSend(); }
+      case 'dmundo': { const o = overNow(); if (!o) return; st.over = null; st.undone = true; st.sent = '';   // (sent again even when the server's answer to End never came)
+        turnsSet(o.T); store.set(initsKey(), o.inits || ''); paintTurns(); const n = $('#dmend'); if (n) n.focus({ preventScroll: true }); return turnsSend(); }
       case 'dmleave': st.leaving = true; st.tableMsg = ''; return paint();
       case 'dmleaveno': st.leaving = false; return paint();
       case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
