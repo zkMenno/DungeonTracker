@@ -189,7 +189,8 @@ details.dmbecome:not([open]){gap:0}
 .dmturnl li.npc .dmtn{font-style:italic}
 .dmturnl li.lair .dmtn{font-style:normal;color:var(--muted)}   /* the Lair row (dm-foes.js): not a creature */
 .dmturnl li.on{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent);font-weight:700}
-.dmturnl li.on .dmtn::before{content:"▶ ";color:var(--brass);margin-right:4px}
+.dmturnl li.on .dmtn{position:relative;padding-left:24px}
+.dmturnl li.on .dmtn::before{content:"▶";position:absolute;left:0;color:var(--brass)}   /* beside the name's first line, also when a long word fills it */
 /* Party sheets (#39, dm.js partyCard): one link a sheet; the name wraps whole, the race and classes under it */
 .dmpartyl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 .dmpartya{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "s s";gap:2px 12px;align-items:baseline;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .12s ease,transform var(--t-press) var(--ease-out)}
@@ -226,13 +227,13 @@ details.dmbecome:not([open]){gap:0}
 .foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
 .foerow.open{border-color:var(--brass)}
 /* a long fight scrolls in its own box (#868, D2); at its ends the page scrolls on (no overscroll-behavior: the box
-   mustn't trap a thumb mid-page). Not on a phone (#1025): the box cut the open row off there, and Add enemies jumps to
+   mustn't trap a thumb mid-page). Not on a phone or tablet (#1025): the box cut the open row off there, and Add enemies jumps to
    the Monster book however long the list is */
-@media (min-width:720px){
+@media (min-width:960px){
 .foefightl{max-height:min(60vh,560px);grid-auto-rows:max-content;overflow-y:auto;scrollbar-width:thin}
 }
 .foeaddrow{margin-top:0}
-.foerow.down .foename{text-decoration:line-through;opacity:.7}
+.foerow.down .foename{text-decoration:line-through;color:var(--muted)}
 /* the enemy's token look in its row (#289: its own monster icon, else #278's type icon), the size of two lines of text */
 .foeic{width:1.9em;height:1.9em;vertical-align:-.6em;margin-right:8px;color:var(--ink);--tb:var(--surface)}
 .foeic:not(.mon):not(.foeart){width:1.4em;height:1.4em;vertical-align:-.3em}
@@ -289,9 +290,8 @@ details.dmbecome:not([open]){gap:0}
 .foetys .foecond{flex:none;white-space:nowrap;user-select:none}
 /* a book row: the token on the left, beside its name and its buttons */
 .foebk{grid-template-columns:52px minmax(0,1fr);column-gap:12px}
-.foebk .foetn,.foebk .foetctl,.foebmsg{grid-column:2}
-.foetype .dmmsg{margin:0}
-.foetok{grid-row:1/span 3;align-self:center;width:52px;height:52px;display:grid;place-items:center}
+.foebk .foetn,.foebk .foetctl{grid-column:2}
+.foetok{grid-row:1/span 2;align-self:center;width:52px;height:52px;display:grid;place-items:center}
 .foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
 .foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

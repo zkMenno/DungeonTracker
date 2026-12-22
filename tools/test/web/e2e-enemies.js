@@ -156,7 +156,7 @@ const B = watch.B;
   await d.selectOption('#foebcr', ''); await d.fill('#foebq', 'goblin warrior');
   await d.click('[data-foebn="1"]'); await d.click('[data-foebadd]');
   await d.waitForSelector('.foerow');
-  ok('Add to fight puts the chosen number of copies in, numbered, with a message', await d.evaluate(() => { const r = [...document.querySelectorAll('.foename')].map(e => e.textContent); return r.length === 2 && /Goblin Warrior 1/.test(r[0]) && /Goblin Warrior 2/.test(r[1]) && /Goblin Warrior ×2 added/.test(document.querySelector('.foebook').textContent); }));
+  ok('Add to fight puts the chosen number of copies in, numbered, with a message', await d.evaluate(() => { const r = [...document.querySelectorAll('.foename')].map(e => e.textContent); return r.length === 2 && /Goblin Warrior 1/.test(r[0]) && /Goblin Warrior 2/.test(r[1]) && /2 added to the fight/.test(document.querySelector('.foebook').textContent); }));
   ok('#537: the fight rows show the painted token', await d.evaluate(() => [...document.querySelectorAll('.foerow .foename')].every(e => e.querySelector('img.foeart[src*="goblin-warrior.webp"]'))));
   await d.click('.foehead'); await d.waitForSelector('[data-foeatk]');
   ok('a book monster brings its attacks with their bonus', await d.evaluate(() => /Scimitar \+4/.test(document.querySelector('.foeatks').textContent)));
