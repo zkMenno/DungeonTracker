@@ -48,6 +48,7 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
       return { seen: chips.map(c => { const n = c.querySelector('.nmn'), r = n && n.getBoundingClientRect(), o = c.getBoundingClientRect(); return n && r.right <= o.right && r.width > 0 ? n.textContent.trim() : ''; }), cues: document.querySelectorAll('.btmore').length, apart: m.left >= box.right - 1, m: [m.left, box.right] }; });
     ok('the tray\'s 11 chips each show their own number', new Set(tray.seen.filter(Boolean)).size === 11, tray.seen);
     ok('toasts stand above the tray, never on its chips', await d.evaluate(() => { const l = [...document.querySelectorAll('.btoast')]; return l.length > 0 && l.every(e => e.getBoundingClientRect().bottom <= document.querySelector('#btray').getBoundingClientRect().top); }));
+    ok('opening the group brings its first member into view', await d.evaluate(() => { const r = document.querySelector('#btray [data-place=f]').getBoundingClientRect(), o = document.querySelector('.btrayin').getBoundingClientRect(); return r.left >= o.left - 1 && r.bottom <= o.bottom + 1 && r.top >= o.top - 1; }));
     ok('one "n more", beside the chips', tray.cues === 1 && tray.apart, tray);
     await d.screenshot({ path: watch.shot('boardpolish-tray.png') });
     await d.click('[data-placeall]'); await until(() => document.querySelectorAll('.btok.foe').length === 11);

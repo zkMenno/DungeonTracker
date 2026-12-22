@@ -217,8 +217,8 @@ body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
 .bconn:not([hidden]) + .bcl{margin-left:0}
 .bcl .bb{background:var(--surface);box-shadow:0 0 0 1px var(--line)}
 .bcl .bfs{margin-left:0}
-/* the movement mode: plain text, not a pill (M12, #863: "In turns" read as a button); a halo keeps it readable on a map */
-.bmode{font-size:.8125rem;font-weight:700;padding:4px 2px;white-space:nowrap;flex:none;text-shadow:0 0 3px var(--surface),0 0 6px var(--surface)}
+/* the movement mode: plain text, not a pill (M12, #863: "In turns" read as a button); a flat backing keeps it readable on a dark map (#1027: a halo didn't) */
+.bmode{font-size:.8125rem;font-weight:700;padding:4px 8px;border-radius:6px;white-space:nowrap;flex:none;background:color-mix(in srgb,var(--surface) 88%,transparent)}
 .bmode[hidden]{display:none}
 /* The DM's turn strip (#863, web/board.js paintTurnbar): the round line, Back and Next turn on one card, in the top
    cluster before Saved; its message and the DM Tools line hang under it, out of the top bar's flow (a tap goes through
@@ -288,10 +288,10 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .btgrp{display:inline-flex;gap:2px;flex:none}
 .btgrp .grp{border-radius:999px 0 0 999px}
 .btopen{border-radius:0 999px 999px 0;padding:0 12px;min-width:44px;justify-content:center}
-.ball{font-weight:700;border-color:var(--brass)}
+.btitem.ball{padding:4px 16px;font-weight:700;border-color:var(--brass)}
 .btmore{flex:none;white-space:nowrap;font:inherit;font-size:.8125rem;font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--brass);
   background:var(--surface);color:var(--ink);cursor:pointer;pointer-events:auto}
-@media (min-width:641px){ .btray{max-width:min(960px,calc(100vw - 200px))} .btrayin{flex-wrap:wrap;max-height:96px;overflow-y:auto;overflow-x:hidden;justify-content:center} }
+@media (min-width:641px){ .btray{max-width:min(960px,calc(100vw - 200px))} .btrayin{flex-wrap:wrap;max-height:96px;overflow-y:auto;overflow-x:hidden} }
 .btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
 .btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:pan-x}
 .btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -313,6 +313,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 /* "Reveal here" (#866): the hint with its ✕, and the Undo after it; their buttons take taps (the toasts' box doesn't) */
 .btoast:has(button){display:flex;align-items:center;justify-content:center;gap:10px;text-align:left}
 .btoast button{pointer-events:auto;flex:none}
+.btoast .btn{min-height:44px}
 .btoast .iconbtn{min-width:44px;min-height:44px}
 body.rooming .bstage{cursor:crosshair}
 

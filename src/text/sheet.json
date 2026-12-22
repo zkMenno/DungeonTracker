@@ -536,7 +536,7 @@
     "round": "Round {n}",
     "yourTurn": "Your turn!",
     "theirTurn": "{name}’s turn",
-    "group": "{name} group",
+    "group": "group",
     "onDeck": "You’re next",
     "rollInit": "Roll Initiative!",
     "you": "(you)",

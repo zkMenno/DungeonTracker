@@ -820,7 +820,7 @@
       "Strip: someone else’s turn",
       "{name} = whose turn it is"
     ],
-    "group": "{name} in \"…’s turn\" for a group of enemies that rolled together, e.g. \"Goblin group’s turn\"",
+    "group": "After the name in \"…’s turn\", for a group of enemies that rolled together, e.g. \"Goblin group’s turn\"",
     "onDeck": "Strip: a small tag on the right during someone else’s turn, when this character is next",
     "rollInit": "Strip: a fight has started but nobody has rolled Initiative yet",
     "you": "In the order: after your own name",

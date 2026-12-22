@@ -1257,7 +1257,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .turntxt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .turnround{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .turnwho{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.turnwho:has(.turnnm){display:flex}   /* only the name is cut: "Bartholo…’s turn" (#1030) */
+.turnwho:has(.turnnm){display:flex;white-space:pre}   /* only the name is cut: "Bartholo… group’s turn" (#1030) */
 .turnnm{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .turnnext{flex:none;white-space:nowrap;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--sea-soft);color:var(--ink)}
 .turnchev{color:var(--muted)}
@@ -2902,6 +2902,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .srtmsg{margin:0} .srtmsg.bad{color:var(--hp,#c0392b)}
 /* The update card at the bottom (§21 syncCard): D&D Beyond has a newer version, or what changed after a sync */
 body:has(#menubox:not([hidden])) .syncnudge{visibility:hidden}   /* a card (Verify to join, the sync nudge) waits under the open menu (#1029) */
+body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for the end of a fight: it lay over the Attack buttons */
 .syncnudge{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:min(460px,calc(100vw - 32px));box-sizing:border-box;
   background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:10px;animation:snin .25s ease-out}
 @keyframes snin{from{transform:translate(-50%,16px);opacity:0}}

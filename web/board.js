@@ -515,8 +515,9 @@
     if (!r) return;
     // clear of the top bar, and of the left rail (#538) when it shows: a fitted map never starts under the tools
     // (no box when hidden: minis mode, a spectator). Not on a phone: there the rail's 60 px would shrink every token by
-    // a fifth (e2e-tokenart: icons under 14 px); it only covers the top-left corner, so a fitted map may run under it.
-    const rail = $('#bbar'), rr = rail && innerWidth >= 600 ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;
+    // a fifth (e2e-tokenart: icons under 14 px); it only covers the top-left corner, so a fitted map may run under it (not while
+    // the DM works the fog: what's revealed has to show, #1028).
+    const rail = $('#bbar'), rr = rail && (innerWidth >= 600 || st.panel === 'fog') ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;
     const pr = st.panel && $('#bpanel') ? $('#bpanel').getBoundingClientRect() : null, low = pr && pr.left < innerWidth / 4 && pr.top > innerHeight / 3 ? innerHeight - pr.top : 0;   // a panel along the bottom (Fog, any panel on a phone): the map fits above it
     const top = 64 + stageBar(), bottom = 24 + low, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
     const z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
@@ -1253,8 +1254,8 @@
   // "Round 2, Goblin’s turn": when it's too long only the name is cut (#1030), and a group roll's "Goblin ×11" reads
   // "Goblin group" (the sheet's strip says the same, src/engine/23b-turns.js trName); the whole line is its title
   function turnLine(el, round, n) {
-    const who = / ×\d+(?= \(|$)/.test(n) ? '{{plain:board.top.group name=' + n.replace(/ ×\d+(?= \(|$)/, '') + '}}' : n || '', line = '{{plain:board.top.round n=' + round + ' who=' + who + '}}',
-      whoH = '<span class="turnnm">' + esc(who) + '</span>';
+    const m = /^(.*) ×\d+( \(.*\))?$/.exec(n || ''), base = m ? m[1] : n || '', rest = m ? ' {{plain:board.top.group}}' + (m[2] || '') : '', who = base + rest, line = '{{plain:board.top.round n=' + round + ' who=' + who + '}}',
+      whoH = '<span class="turnnm">' + esc(base) + '</span>' + esc(rest);
     if (el.title === line) return;
     el.title = line; el.innerHTML = '{{board.top.round n=' + round + ' who=' + whoH + '}}';
   }
@@ -3019,7 +3020,10 @@
         if (b.dataset.place && !b._dragged) place(b.dataset.place, b.dataset.id);
         if (b.dataset.group && !b._dragged) placeGroup(b.dataset.group);
         if (b.dataset.placeall) placeAll();
-        if (b.dataset.gopen) { const k = b.dataset.gopen; if (trayOpen.has(k)) trayOpen.delete(k); else trayOpen.add(k); paintTray(); }
+        if (b.dataset.gopen) { const k = b.dataset.gopen; if (trayOpen.has(k)) trayOpen.delete(k); else trayOpen.add(k); paintTray();
+          // an opened group shows its first members at once (#1027: on a phone they were all out of sight)
+          const box = $('#btray .btrayin'), g = trayOpen.has(k) && box && [...box.querySelectorAll('[data-gopen]')].find(x => x.dataset.gopen === k), one = g && g.closest('.btgrp').nextElementSibling;
+          if (one) { const r = one.getBoundingClientRect(), o = box.getBoundingClientRect(); box.scrollLeft += r.left - o.left; if (r.bottom > o.bottom + 1) box.scrollTop += r.top - o.top; } }
     }
   }
   // ── Full screen (#406, Menno 26 Nov: "map mode doesnt have a button to enter / exit full screen?") ──────────────
