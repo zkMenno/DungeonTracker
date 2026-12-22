@@ -9,6 +9,8 @@
 //     on the name already opens the full details)
 //   - the floating "↕ Sections" button: on every tab, scrolled to the bottom, the last control clears it (item 18)
 //   - the ‹ › pager at the bottom of every tab: no label clipped (item 22)
+//   - Gear › the purse: every coin button is drawn 44 × 44 px, and wherever the page stops, ↕ Sections never sits over a
+//     coin button, the amount box, Spend or Gain; reached with Tab it shows (#1032)
 // Every check runs at 320 and 390 px, light and dark. A contact sheet of the 320 px views: $OUT/sheet-320-<mode>.png.
 // Run: node tools/test/sheet-320.js (after node tools/build.js).
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -154,6 +156,18 @@ withBrowser(async browser => {
         check(tag + ', ' + k + ': at the bottom, nothing sits under the Sections button (#67 item 18)', ov.none || !ov.hits.length, ov);
         if (w === 320 && k === 'spells') await grab(p, mode, 'Spells, bottom (pager)', '.panel.on .pager');
       }
+      // ── the purse, with all five coins and the page stopped every 40 px (#1032) ──
+      await tab(p, 'gear'); await p.evaluate(() => { S.coins = { cp: 12345, sp: 9, ep: 3, gp: 1234, pp: 7 }; paintCoins(); });
+      const small = await p.evaluate(() => [...document.querySelectorAll('#coinbox .cstep .iconbtn')].map(b => b.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).map(r => r.width + ' × ' + r.height));
+      check(tag + ': every coin button is at least 44 × 44 px', !small.length, small);
+      const seen = await p.evaluate(async () => { const j = document.querySelector('#jumpbtn'), box = document.querySelector('#coinbox'), end = box.getBoundingClientRect().bottom + scrollY, out = { over: [], shown: 0, stops: 0 };
+        for (let y = Math.max(0, box.getBoundingClientRect().top + scrollY - innerHeight); y < end; y += 40) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); jumpClear(); out.stops++;   // (jumpClear: what the 600 ms pause runs)
+          if (document.body.classList.contains('jumpaway')) continue; out.shown++;
+          const t = j.offsetTop, l = j.offsetLeft; for (const b of box.querySelectorAll('.iconbtn,.cpick,.amtrow > *')) { const r = b.getBoundingClientRect(); if (r.bottom > t && r.top < t + j.offsetHeight && r.right > l && r.left < l + j.offsetWidth) out.over.push(Math.round(y) + ': ' + (b.getAttribute('aria-label') || b.textContent || b.id)); } }
+        return out; });
+      check(tag + ': ↕ Sections never sits over the purse\'s controls, and still shows elsewhere', !seen.over.length && seen.shown > 0 && seen.shown < seen.stops, seen);
+      const kb = await p.evaluate(() => { const j = document.querySelector('#jumpbtn'); document.body.classList.add('jumpaway'); document.querySelector('.panel.on .pager .btn, .panel.on button').focus(); j.focus({ focusVisible: true }); const o = getComputedStyle(j).pointerEvents; j.blur(); document.body.classList.remove('jumpaway'); return o; });
+      check(tag + ': ↕ Sections shows while the keyboard is on it', kb !== 'none', kb);
       check(tag + ': no page errors (brute)', !p.errs.length, p.errs);
       await p.close2();
 

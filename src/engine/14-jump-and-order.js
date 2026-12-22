@@ -2,7 +2,7 @@
    §14 QUICK JUMP AND SECTION ORDER
    The floating ↕ Sections button (#jumpbtn) opens #jumpmenu: jump to a card on the open tab, or ↕ Reorder to move
    cards up and down (and, on the Combat tab, attacks). Card order is saved per tab in ui.secOrder (this device only).
-   Defines: jumpSecs, secBlocks, applySecOrder, applyAllSecOrder, moveSec, paintJump, closeJump, jumpAnim, openJump,
+   Defines: jumpClear, jumpSecs, secBlocks, applySecOrder, applyAllSecOrder, moveSec, paintJump, closeJump, jumpAnim, openJump,
    jumpTo, showTab, tabIntoView. Uses: ui/saveUi (§03), $ and esc (§02), reduceMotion (§04), atkItems (§10), WORD.
    showTab sits here, not in §15, because every tab switch repaints the jump button. It calls tabEdges and
    paintPager (§15); that's fine because nothing calls showTab before the whole script has loaded.
@@ -57,13 +57,22 @@ function moveSec(i, d){
 // ── The ↕ Sections menu ────────────────────────────────────────────────────────────────────────────────────
 // Show the ↕ Sections button only when the open tab has two or more sections; closes the menu.
 // (During render() it waits for render's frame, §4 batchLayout: jumpSecs measures the page.)
-function paintJump(){ if (measureLater(paintJump)) return; const b = $('#jumpbtn'); if (!b) return; b.hidden = jumpSecs().length < 2; closeJump(); }
+function paintJump(){ if (measureLater(paintJump)) return; const b = $('#jumpbtn'); if (!b) return; b.hidden = jumpSecs().length < 2; closeJump(); jumpClear(); }
 // While you scroll down the button steps aside (body.jumpaway: it would cover what you're reading); scrolling up, a
 // pause in scrolling (600 ms) or the top of the page brings it back (break-ui review, 10 Nov). Not while its menu is open.
+// It also stays aside for as long as one of the purse's controls (coins, Spend, Gain) would sit under it (#1032): those are
+// tapped again and again with one thumb. offsetTop, not a rect: the step aside moves the button 12 px.
+function jumpOverCoins(){
+  const b = $('#jumpbtn'), box = $('#coinbox'); if (!b || b.hidden || !box || !box.offsetParent) return false;
+  const t = b.offsetTop, l = b.offsetLeft, bt = t + b.offsetHeight, r = l + b.offsetWidth;
+  return [...box.querySelectorAll('button,input,summary')].some(e => { const c = e.getBoundingClientRect(); return c.width && c.bottom > t && c.top < bt && c.right > l && c.left < r; });
+}
+function jumpClear(down){ const m = $('#jumpmenu'); document.body.classList.toggle('jumpaway', !(m && !m.hidden) && (!!down || jumpOverCoins())); }
+addEventListener('resize', () => jumpClear(), { passive: true });
 (() => { let lastY = window.scrollY, idle = 0;
   window.addEventListener('scroll', () => { const y = window.scrollY, d = y - lastY; if (Math.abs(d) < 6) return; lastY = y;
-    const m = $('#jumpmenu'); document.body.classList.toggle('jumpaway', d > 0 && y > 80 && !(m && !m.hidden));
-    clearTimeout(idle); idle = setTimeout(() => document.body.classList.remove('jumpaway'), 600); }, { passive: true });
+    jumpClear(d > 0 && y > 80);
+    clearTimeout(idle); idle = setTimeout(jumpClear, 600); }, { passive: true });
 })();
 // Close the jump menu (and leave Reorder). Animated: the menu is emptied once it has shrunk, unless it reopened
 // in the meantime.

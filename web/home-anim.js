@@ -227,7 +227,7 @@
   // so gold buttons passing mid-page can't make it blink on and off. home.css shows the bar on phones only.
   {
     const bar = $('.stickycta'), heroEnd = $('#landing .hero-text'), how = $('#landing section.how:not(.dmtools)');
-    const phone = matchMedia('(max-width: 860px)');
+    const phone = matchMedia('(max-width: 53.75em)');
     if (bar && heroEnd) {
       let on = false, queued = false;
       // show or hide the bar (and take its button out of the tab order while hidden)
@@ -432,7 +432,7 @@
   // docks on the bottom edge like the app's roll sheet. It never blocks the page: ×, Escape or a tap anywhere else
   // closes it, and tapping a set or Roll again replaces it with a new throw.
   let card = null;
-  const wide = matchMedia('(min-width: 1000px)');   // the same width as the .tray > .diceresult rules in web/home.css
+  const wide = matchMedia('(min-width: 62.5em)');   // the same width as the .tray > .diceresult rules in web/home.css
   // the result card for dice ([{s, v}]): built, shown and focused (without scrolling); from the keyboard Roll again
   // takes focus, so Enter rolls again
   const openCard = dice => {
