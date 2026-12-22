@@ -139,6 +139,14 @@
     return el;
   }
 
+  // a toast with an Undo button, up for 8 s (#866; the tray's placings too, #1026)
+  function undoToast(text, run) {
+    const el = toast(text); if (!el) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = '{{plain:board.fog.undo}}';
+    b.addEventListener('click', () => { el.remove(); run(); }); el.appendChild(b);
+    clearTimeout(el.tm); el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 8000);
+  }
+
   // A board's maps: 12 (#698, Menno 8 Dec; was 5), as the server's mapMax in server/board_maps.go.
   const MAPS_MAX = 12;
 
@@ -950,12 +958,7 @@
     const r = st.room; if (!r) return; st.room = null; clearTimeout(r.tm); document.body.classList.remove('rooming');
     if (r.el && r.el.isConnected) r.el.remove();
   }
-  function roomToast(add, undo) {
-    const el = toast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}'); if (!el) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = '{{plain:board.fog.undo}}';
-    b.addEventListener('click', () => { el.remove(); roomUndo(undo); }); el.appendChild(b);
-    clearTimeout(el.tm); el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 8000);
-  }
+  function roomToast(add, undo) { undoToast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}', () => roomUndo(undo)); }
   function roomUndo(undo) {
     const send = {};
     for (const m of visibleMaps()) { const u = undo[m.id]; if (!u) continue;
@@ -2816,7 +2819,7 @@
     try { await pb.send('/api/board/map/' + id, { method: 'DELETE', requestKey: null }); await layout({}, true); await readMaps(); }
     catch (e) { toast(errText(e), 'bad'); }
   }
-  // a token's place-to-be from the tray: its size, speed and Tiny (as place() below works them out)
+  // a token's place-to-be from the tray: its size, speed and Tiny (place() uses it too)
   function trayToken(kind, id) {
     let sz = 1, sp = 6, ti = false;
     if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }
@@ -2825,24 +2828,34 @@
     return Object.assign({ k: kind, id, sz, sp }, ti ? { ti: true } : {});
   }
   // a tight cluster around world point (wx, wy) (#864): the biggest first, each on the free spot nearest the middle, no
-  // two overlapping and none over a token already there. Squares and no grid: whole squares; hex: whole hexes (each
-  // spot snapped as a drop is). → the place list, or the ones that fitted within 12 squares
-  function cluster(list, wx, wy, taken) {
-    const g = G(), hexy = GR.hex(g), busy = taken || new Set(), out = [];
-    const mark = (x, y, sz) => { for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) busy.add(Math.round(x + i) + ',' + Math.round(y + j)); };
-    const free = (x, y, sz) => { for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) if (busy.has(Math.round(x + i) + ',' + Math.round(y + j))) return false; return true; };
-    if (!taken) for (const t of (st.board && st.board.tokens) || []) mark(t.x, t.y, hexy ? 1 : t.sz);
-    const rings = []; for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) rings.push([dx, dy]);
+  // two overlapping and none over a token already there. With a map on the board every token lands whole inside one
+  // (#1026: Place everyone dropped enemies beside a small map): the map under the point, else the nearest shown one. A
+  // point off the map moves to its nearest edge. No map: anywhere. → the place list, or the ones that fitted
+  function cluster(list, wx, wy, busy) {
+    const g = G(), sq = g.sq, m = mapNear(wx, wy), R = m ? 24 : 12, out = [];
+    busy = busy || busyNow();
+    if (m) { const r = rectOf(m); wx = Math.max(r.x, Math.min(r.x + r.w, wx)); wy = Math.max(r.y, Math.min(r.y + r.h, wy)); }
+    // squares: no shared square; hex and no grid: middles at least the two radii apart (tokens are round there)
+    const clash = GR.type(g) === 's' ? (a, b) => a.x < b.x + b.sz - 0.02 && b.x < a.x + a.sz - 0.02 && a.y < b.y + b.sz - 0.02 && b.y < a.y + a.sz - 0.02
+      : (a, b) => Math.hypot(a.x + a.sz / 2 - b.x - b.sz / 2, a.y + a.sz / 2 - b.y - b.sz / 2) < (a.sz + b.sz) / 2 - 0.05;
+    const inside = t => { if (!m) return true; const r = rectOf(m), p = sqToWorld(t.x, t.y), e = sq * 0.02; return p.x >= r.x - e && p.y >= r.y - e && p.x + t.sz * sq <= r.x + r.w + e && p.y + t.sz * sq <= r.y + r.h + e; };
+    const rings = []; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) rings.push([dx, dy]);
     rings.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]) || a[1] - b[1] || a[0] - b[0]);
     for (const t of list.slice().sort((a, b) => b.sz - a.sz)) {
       for (const [dx, dy] of rings) {
-        const at = snap(wx - t.sz * g.sq / 2 + dx * g.sq, wy - t.sz * g.sq / 2 + dy * g.sq, t.sz), w = hexy ? 1 : t.sz;
-        if (!free(at.x, at.y, w)) continue;
-        mark(at.x, at.y, w); if (hexy && t.sz > 1) for (const [ex, ey] of [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1]]) busy.add(Math.round(at.x + ex) + ',' + Math.round(at.y + ey));
-        out.push(Object.assign({}, t, { x: at.x, y: at.y })); break;
+        const at = snap(wx - t.sz * sq / 2 + dx * sq, wy - t.sz * sq / 2 + dy * sq, t.sz), put = Object.assign({}, t, { x: at.x, y: at.y });
+        if (!inside(put) || busy.some(o => clash(put, o))) continue;
+        busy.push(put); out.push(put); break;
       }
     }
     return out;
+  }
+  const busyNow = () => ((st.board && st.board.tokens) || []).map(t => ({ x: t.x, y: t.y, sz: t.sz }));
+  // the map a token placed at world (wx, wy) belongs on: the topmost under the point, else the nearest one players see
+  function mapNear(wx, wy) {
+    const gap = m => { const r = rectOf(m); return Math.hypot(Math.max(r.x - wx, 0, wx - r.x - r.w), Math.max(r.y - wy, 0, wy - r.y - r.h)); };
+    const all = visibleMaps(), shown = all.filter(m => !m.hidden);
+    return all.filter(m => !gap(m)).sort((a, b) => b.order - a.order)[0] || (shown.length ? shown : all).slice().sort((a, b) => gap(a) - gap(b))[0] || null;
   }
   // a group from the tray (#864): its members in one cluster where it was dropped, else the middle of the screen; one
   // layout call, so one step of the board's Undo
@@ -2856,36 +2869,38 @@
   // one call for the lot; the top bar's ↶ then takes the whole group back off the map (Remove's way back, #538 job 2:
   // the server's history has no "placed" entry). At most 60 tokens on a board (board_utils.js MAX_TOKENS)
   function groupPut(put, what, want) {
-    if (!put.length) return;
+    if (!put.length) { toast('{{plain:board.tray.noRoom}}', 'bad'); return; }
     if ((st.board.tokens || []).length + put.length > 60) { toast('{{plain:board.tray.full}}', 'bad'); return; }
-    layout({ place: put }).then(ok => { if (!ok) return;
-      putBack = { what, run: () => layout({ remove: put.map(t => t.id) }).then(ok => ok && toast('{{plain:board.tray.backInTray what=' + what + '}}')) };
-      toast(want > put.length ? '{{plain:board.tray.someLeft n=' + put.length + ' left=' + (want - put.length) + '}}' : '{{plain:board.tray.placed n=' + put.length + '}}'); paintBar(); });
+    return layout({ place: put }).then(ok => { if (!ok) return;
+      const run = () => layout({ remove: put.map(t => t.id) }).then(ok => ok && toast('{{plain:board.tray.backInTray what=' + what + '}}')), mine = putBack = { what, run };
+      // the toast's own Undo (#1026: a tablet has no Ctrl+Z), the same step as ↶; nothing once something else came after
+      undoToast(want > put.length ? '{{plain:board.tray.someLeft n=' + put.length + ' left=' + (want - put.length) + '}}' : put.length === 1 ? '{{plain:board.tray.placedOne name=' + what + '}}' : '{{plain:board.tray.placed n=' + put.length + '}}',
+        () => { if (putBack === mine) step('undo'); }); paintBar(); });
   }
   // Place everyone (#864): the party left of the view's middle, every unplaced enemy that isn't Hidden right of it, in
   // one call (one Undo). "The view" is what's on screen now, clear of the rail
   async function placeAll() {
     const on = new Set((st.board.tokens || []).map(t => t.id)), chars = st.members.filter(m => !on.has(m.character)), foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id) && visOf(c) !== 'h') : [];
     if (!isTablet()) await Promise.all(chars.filter(m => !st.chars[m.character]).map(m => readSheet(m.character).catch(() => {})));
-    const rail = $('#bbar'), left = rail && innerWidth >= 600 ? rail.getBoundingClientRect().right : 0, mx = (left + innerWidth) / 2, my = innerHeight / 2, off = (innerWidth - left) / 4;
-    const a = toWorld(mx - off, my), b = toWorld(mx + off, my), busy = new Set();
-    for (const t of st.board.tokens || []) for (let i = 0; i < (GR.hex(G()) ? 1 : t.sz); i++) for (let j = 0; j < (GR.hex(G()) ? 1 : t.sz); j++) busy.add(Math.round(t.x + i) + ',' + Math.round(t.y + j));
+    const rail = $('#bbar'), left = rail && innerWidth >= 600 ? rail.getBoundingClientRect().right : 0, my = innerHeight / 2, off = (innerWidth - left) / 4, busy = busyNow();
+    // on a map (#1026): a quarter in from each side of the part of it on screen, so both groups stand on it
+    let a = toWorld(left + off, my), b = toWorld(innerWidth - off, my); const mid = toWorld((left + innerWidth) / 2, my), m = mapNear(mid.x, mid.y);
+    if (m) { const r = rectOf(m), p = toWorld(left, 0), q = toWorld(innerWidth, innerHeight), x0 = Math.max(r.x, Math.min(p.x, q.x)), x1 = Math.min(r.x + r.w, Math.max(p.x, q.x)), [l, w] = x1 > x0 ? [x0, x1 - x0] : [r.x, r.w];
+      a = { x: l + w / 4, y: mid.y }; b = { x: l + w * 3 / 4, y: mid.y }; }
     const heroes = chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character)));
     groupPut(cluster(heroes.map(m => trayToken('c', m.character)), a.x, a.y, busy).concat(cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy)), '{{plain:board.tray.all}}', heroes.length + foes.length);
   }
-  // place a party character or an enemy from the tray: where it was dropped, or the middle of the screen
+  // place a party character or an enemy from the tray: where it was dropped, or the middle of the screen, on the nearest
+  // free spot inside the map; ↶ or the toast's Undo takes it back (#1026)
   async function place(kind, id, sx, sy) {
     if (kind === 'c' && !st.chars[id] && !isTablet()) await readSheet(id);   // its speed, when the DM may read that sheet
-    const g = G(), w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy);
-    let sz = 1, sp = 6, ti = false;
-    if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }
-    else { const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null;
-      const m = ty && String(ty.kind || '').match(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i); if (m) { sz = SIZES[m[1].toLowerCase()]; ti = /^tiny$/i.test(m[1]); } }
-    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2, sz), put = () => layout({ place: [Object.assign({ k: kind, id, x: at.x, y: at.y, sz, sp }, ti ? { ti: true } : {})] });
+    const w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy), what = info({ k: kind, id }).name;
+    const put = () => groupPut(cluster([trayToken(kind, id)], w.x, w.y), what, 1);
     // a Hidden enemy (#263) put on the map is revealed there (an ambush): shown as Bloodied/down, then placed (the server
     // refuses to place a Hidden copy)
     const c = kind === 'f' && st.fight && (st.fight.copies || []).find(x => x.id === id);
-    if (c && visOf(c) === 'h') { fightChange(id, x => { delete x.vis; }).then(ok => { if (ok) { put(); toast('{{plain:board.tray.revealed name=' + String(c.name || '?') + '}}'); } }); return; }
+    if (c && visOf(c) === 'h') { if (!cluster([trayToken(kind, id)], w.x, w.y).length) { put(); return; }
+      fightChange(id, x => { delete x.vis; }).then(ok => { if (ok) { put(); toast('{{plain:board.tray.revealed name=' + String(c.name || '?') + '}}'); } }); return; }
     put();
   }
 
