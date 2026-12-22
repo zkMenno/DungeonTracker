@@ -155,6 +155,12 @@ body.mode-grid .bgrid{background-color:var(--brass)}
    the rail): ← Home and Undo, Redo, Full screen keep the first row; the title card gets its own row under them, right
    of the rail, each line cut short on one line. The whole name is its title (web/board.js) and on the DM screen (#368). */
 .btitle p{margin:0}
+/* the turn line: only the name in it is cut, never whose-turn words after it (#1030) */
+.btbround:has(.turnnm),.btitle p:has(.turnnm){display:flex;white-space:pre}
+.btitle p[hidden]{display:none}
+.turnnm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* a tablet upright (641–900 px): the table's name on one cut line; it stood one letter per line beside the buttons */
+@media (max-width:900px){ .btitle{min-width:80px;flex-shrink:4} .btitle h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} }
 @media (max-width:640px){
   .btop{gap:8px}
   .bconn{padding:4px 10px;font-size:.75rem}
@@ -613,7 +619,8 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
   box-shadow:0 0 0 1px color-mix(in srgb,var(--brass) 60%,transparent)}
 .bedit[hidden],.bdone[hidden]{display:none}
 .bcl .bdone{box-shadow:0 0 0 1px var(--brass)}
-@media (max-width:640px){ .bedit,body.editmap .btitle{display:none} }   /* no room on a phone: Done alone, the name back after it */
+@media (max-width:900px){ .bedit{display:none} }   /* a tablet upright: the chip pushed Full screen off the edge (#1029) */
+@media (max-width:640px){ body.editmap .btitle{display:none} }   /* no room on a phone: Done alone, the name back after it */
 /* ── Cards on the map (#697, web/board-cards.js): notes, NPC portraits and handouts, over the fog and under the tokens.
    Sizes are world pixels (they zoom with the map); --fs comes from the card's width. The DM sees a hidden card dimmed,
    dashed and labelled (colour never alone). Press: the scale property, since transform holds the card's place. ── */

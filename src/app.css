@@ -1257,6 +1257,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .turntxt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .turnround{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .turnwho{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.turnwho:has(.turnnm){display:flex}   /* only the name is cut: "Bartholo…’s turn" (#1030) */
+.turnnm{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .turnnext{flex:none;white-space:nowrap;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--sea-soft);color:var(--ink)}
 .turnchev{color:var(--muted)}
 .turnlist{list-style:none;margin:0;padding:0 8px 4px;display:grid;gap:3px}

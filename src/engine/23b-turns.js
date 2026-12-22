@@ -95,14 +95,17 @@ function turnBanner(kind, emo, title, sub){
 }
 
 // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
+// a row's name in "…’s turn": a group roll's "Goblin ×11" reads "Goblin group" there (#1030; the list keeps the count)
+const trName = n => / ×\d+(?= \(|$)/.test(n) ? '{{plain:sheet.turns.group name=' + n.replace(/ ×\d+(?= \(|$)/, '') + '}}' : n;
 // The strip (a button that opens the list) and, when open, the whole order. '' without a fight.
 function trStrip(){
   const T = TR.turns; if (!T || !trOn()) return '';
   const me = window.SHEET.character.id, L = T.list, n = L.length, mine = trMine(T);
   // two fixed lines (a small "Round 2" label over whose turn it is) and a "You're next" pill, never wrapped text, so
-  // no word is ever left alone on a line at phone width; a very long name is cut with … (the open list has it whole)
+  // no word is ever left alone on a line at phone width; a very long name is cut with …, never the "’s turn" after it (#1030; the open list has it whole)
   const next = n > 1 && !mine && L[(T.cur + 1) % n].c === me;
-  const who = !n ? '{{sheet.turns.rollInit}}' : mine ? '<b>{{sheet.turns.yourTurn}}</b>' : '{{sheet.turns.theirTurn name=' + esc(L[T.cur].n) + '}}';
+  const whoH = n ? '<span class="turnnm">' + esc(trName(L[T.cur].n)) + '</span>' : '';
+  const who = !n ? '{{sheet.turns.rollInit}}' : mine ? '<b>{{sheet.turns.yourTurn}}</b>' : '{{sheet.turns.theirTurn name=' + whoH + '}}';
   const list = TR.open ? '<ol class="turnlist" id="turnlist">' + L.map((x, i) => '<li class="' + (i === T.cur ? 'on' : '') + (x.c === me ? ' me' : '') + '"' + (i === T.cur ? ' aria-current="true"' : '') + '>'
       + '<span class="turnn">' + esc(x.n) + (x.c === me ? ' <span class="small muted">{{sheet.turns.you}}</span>' : '') + (x.b ? ' <span class="turnb small" title="{{attr:sheet.turns.bloodiedHelp}}">🩸&nbsp;{{sheet.turns.bloodied}}</span>' : '') + (x.d ? ' <span class="turnd small muted">{{sheet.turns.down}}</span>' : '') + '</span>'
       + (x.t === null ? '<b class="turnt hid" title="{{attr:sheet.turns.hiddenNum}}" aria-label="{{attr:sheet.turns.hiddenNum}}">?</b>' : '<b class="turnt">' + x.t + '</b>') + '</li>').join('') + '</ol>'
@@ -115,7 +118,7 @@ function trStrip(){
 function trSaid(T){
   const L = T.list, me = window.SHEET.character.id, n = L.length;
   const what = !n ? '{{plain:sheet.turns.rollInit}}' : trMine(T) ? '{{plain:sheet.turns.yourTurn}}'
-    : '{{plain:sheet.turns.theirTurn name=' + L[T.cur].n + '}}' + (n > 1 && L[(T.cur + 1) % n].c === me ? '. {{plain:sheet.turns.onDeck}}' : '');
+    : '{{plain:sheet.turns.theirTurn name=' + trName(L[T.cur].n) + '}}' + (n > 1 && L[(T.cur + 1) % n].c === me ? '. {{plain:sheet.turns.onDeck}}' : '');
   return '{{plain:sheet.turns.round n=' + T.round + '}}. ' + what;
 }
 // Redraws the strip in place (keeps the focus on it when it had it). pulse: it just became your turn.
