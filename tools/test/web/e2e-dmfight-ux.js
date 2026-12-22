@@ -47,15 +47,16 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless C
 
     // ── a new enemy with a long name: saved, its row is on screen; Add to fight leaves the button where it was ──
     await tap('#foenew'); await d.fill('#foename', LONG); await d.fill('#foehp', '30'); await d.fill('#foeac', '14'); await tap('#foesave');
-    const saved = await seen('#dmlib .foetn'); ok(at + 'a saved enemy: its name is on screen', saved.in, saved);
+    const saved = await seen('#dmlib .foetn'); ok(at + 'a saved enemy: its name is on screen', saved.in, saved); await shot('2a-enemy-saved');
     let y = await tap('[data-foeadd]'), now = await box('[data-foeadd]');
     ok(at + 'Add to fight in My enemies: the button stays under the thumb', now && Math.abs(now.y - y) <= 2, { y, now });
-    ok(at + '…and the row says it was added', /added to the fight/.test(await text('#dmlib .foetype')), await text('#dmlib .foetype'));
+    ok(at + '…and the row says it was added', /added to the fight/.test(await text('#dmlib .foetype')), await text('#dmlib .foetype')); await shot('2b-added-from-my-enemies');
+    await home('#dmfight2'); await shot('2c-one-enemy');
     await d.waitForSelector('[data-foebadd]'); await d.fill('#foebq', 'goblin'); await d.waitForFunction(() => document.querySelectorAll('[data-foebadd]').length < 8);
     for (let i = 0; i < 5; i++) await d.click('[data-foebn="1"]');
     const gob = '[data-foebadd*="goblin-warrior"]'; y = await tap(gob); now = await box(gob);
     ok(at + 'Add to fight in the Monster book: the button stays under the thumb', now && Math.abs(now.y - y) <= 2, { y, now });
-    const said = await seen('.foebmsg'); ok(at + '…with "Goblin Warrior ×6 added" on that row, on screen', said.in && /Goblin Warrior ×6 added/.test(await text('.foebmsg')), [said, await text('.foebmsg')]);
+    const said = await seen('.foebmsg'); ok(at + '…with "Goblin Warrior ×6 added" on that row, on screen', said.in && /Goblin Warrior ×6 added/.test(await text('.foebmsg')), [said, await text('.foebmsg')]); await shot('2d-added-from-book');
     await d.fill('#foebq', 'wolf'); await d.waitForSelector('[data-foebadd$=":wolf"]'); await d.click('[data-foebn="-1"]'); await d.click('[data-foebn="-1"]'); await tap('[data-foebadd$=":wolf"]');
     ok(at + '11 enemies in the fight', (await d.$$('.foerow')).length === 11, (await d.$$('.foerow')).length);
 
