@@ -64,7 +64,7 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     const C = await cuts(), at = 'front page ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
     ok(at + 'no text cut off by its card or the screen', !C.cut.length, C.cut); ok(at + 'no word broken over two lines', !C.split.length, C.split);
     ok(at + 'nothing in the header lies over the logo or the BETA pill', !C.over);
-    if (s === 2) ok(at + '"Open my character" is on the first screen, on one line', await p.evaluate(() => { const c = document.querySelector('.hero .btn.cta'), r = c.getBoundingClientRect(); return r.bottom <= innerHeight && r.height < 1.8 * parseFloat(getComputedStyle(c).fontSize) + 40; })); }
+    if (s === 2) ok(at + '"Open my character" is on the first screen, and every gold button on one line', await p.evaluate(() => document.querySelector('.hero .btn.cta').getBoundingClientRect().bottom <= innerHeight && [...document.querySelectorAll('#landing .btn.cta')].filter(c => c.getClientRects().length).every(c => c.offsetHeight < 1.8 * parseFloat(getComputedStyle(c).fontSize) + 40))); }
   await p.setViewportSize({ width: 1280, height: 800 }); await scale(2); await p.goto(B + '/'); await p.waitForSelector('.hero-title');
   ok('front page 1280 px at 200 %: "Open my character" is on the first screen', await p.evaluate(() => document.querySelector('.hero .btn.cta').getBoundingClientRect().bottom <= innerHeight));
   await p.setViewportSize({ width: 390, height: 844 });
