@@ -99,7 +99,7 @@ const NAME = 'Bartholomew the Tremendously Verbose, Warden of the Gate';
     const turns = (cur, extra) => call(d, '/api/tables/turns', Object.assign({ table: tid, turns: { since: t, round: 2, cur, list: [{ n: 'Corin', t: 18, c: '' }, { n: group, t: 12, c: '' }, { n: 'DM’s hero', t: 9, c: dmHero }] } }, extra));
     await p.evaluate(() => { localStorage.setItem('dt-tips', '12'); tipsMeet(3); });   // (the set-up marks every tip seen)
     ok('no fight: the "At the table" tips show on the player\'s sheet', await p.waitForSelector('#tips[data-part="3"]', { timeout: 9000 }).then(() => true, () => false));
-    await p.evaluate(() => toggleMenu()); ok('…and step aside for the menu', await p.evaluate(() => !document.querySelector('#tips')));
+    await p.evaluate(() => toggleMenu()); ok('…and step aside for the menu, as does a card like Verify to join', await p.evaluate(() => { const c = document.querySelector('.syncnudge'); return !document.querySelector('#tips') && (!c || getComputedStyle(c).visibility === 'hidden'); }));
     await p.evaluate(() => toggleMenu()); ok('…and come back after it', await p.waitForSelector('#tips[data-part="3"]', { timeout: 5000 }).then(() => true, () => false));
     const r0 = await turns(1); ok('the DM\'s hero is seated', await d.evaluate(id => BOARD.state().seated.includes(id), dmHero));
     ok('the DM\'s turn order is up', r0.s === 200, r0);

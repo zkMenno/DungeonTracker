@@ -2901,6 +2901,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .srmake p{margin:0}
 .srtmsg{margin:0} .srtmsg.bad{color:var(--hp,#c0392b)}
 /* The update card at the bottom (§21 syncCard): D&D Beyond has a newer version, or what changed after a sync */
+body:has(#menubox:not([hidden])) .syncnudge{visibility:hidden}   /* a card (Verify to join, the sync nudge) waits under the open menu (#1029) */
 .syncnudge{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:min(460px,calc(100vw - 32px));box-sizing:border-box;
   background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:10px;animation:snin .25s ease-out}
 @keyframes snin{from{transform:translate(-50%,16px);opacity:0}}
