@@ -815,6 +815,9 @@
       box.querySelectorAll('[data-dmpanel]').forEach(p => { p.hidden = p.dataset.dmpanel !== k; });
       box.querySelectorAll('[data-dmtab]').forEach(b => { const on = b.dataset.dmtab === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     }
+    // scrolled down, the bar is stuck: the tab starts with its first card right under it, not halfway behind it (#1022)
+    const p = $('#dmp-' + k), nav = $('.dmtabs'), d = p && nav ? p.getBoundingClientRect().top - nav.getBoundingClientRect().bottom - 16 : 0;
+    if (d < 0) scrollBy(0, d);
     if (focus) { const b = $('#dmt-' + k); if (b) b.focus(); }
   }
   addEventListener('hashchange', () => { const k = hashTab(); if (k && k !== st.tab) showTab(k); });

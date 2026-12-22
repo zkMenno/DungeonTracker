@@ -186,7 +186,8 @@
   function deployTypes(tid){
     const ty = S.lib.find(t => t.id === tid); if (!ty) return;
     S.fight.types[tid] = Object.assign({}, ty);
-    deployType(tid, S.deploy[tid]);
+    const n = deployType(tid, S.deploy[tid]);
+    S.added = { id: tid, msg: n ? '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}' : S.msg };   // said on the row that was tapped (#1022)
   }
   function setHp(c, delta){
     c.hp = num(c.hp + delta, 0, c.max, c.hp); saveFight();

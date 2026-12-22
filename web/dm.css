@@ -261,7 +261,8 @@ details.dmbecome:not([open]){gap:0}
 .foetys .foecond{flex:none;white-space:nowrap;user-select:none}
 /* a book row: the token on the left, beside its name and its buttons */
 .foebk{grid-template-columns:52px minmax(0,1fr);column-gap:12px}
-.foebk .foetn,.foebk .foetctl{grid-column:2}
+.foebk .foetn,.foebk .foetctl,.foebmsg{grid-column:2}
+.foetype .dmmsg{margin:0}
 .foetok{grid-row:1/span 2;align-self:center;width:52px;height:52px;display:grid;place-items:center}
 .foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
 .foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}

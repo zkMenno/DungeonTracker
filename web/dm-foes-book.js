@@ -102,7 +102,8 @@
     const tok = m => '<span class="foetok">' + lookSvg({ src: B.ed + ':' + m.i, kind: kindOf(m), role: m.role }) + '</span>';
     return '<ul class="foelist">' + list.map(m => '<li class="foetype foebk">' + tok(m) + '<div class="foetn"><b>' + esc(m.n) + '</b><span class="small muted">' + (m.role ? '{{home.dm.foes.bookNpc via=' + esc(m.via) + '}} ' : '') + '{{home.dm.foes.bookMeta cr=' + esc(m.cr) + ' kind=' + esc(kindOf(m)) + ' ac=' + (+m.ac) + ' hp=' + (+m.hp) + '}}</span></div>'
       + '<div class="foetctl"><button type="button" class="btn small" data-foebsave="' + esc(bookKey(m)) + '">{{home.dm.foes.bookSave}}</button>'
-      + '<button type="button" class="btn primary" data-foebadd="' + esc(bookKey(m)) + '">{{home.dm.foes.bookAdd}}</button></div></li>').join('') + '</ul>'
+      + '<button type="button" class="btn primary" data-foebadd="' + esc(bookKey(m)) + '">{{home.dm.foes.bookAdd}}</button></div>'
+      + (B.msg && B.at === bookKey(m) ? '<p class="small dmmsg foebmsg" role="status">' + esc(B.msg) + '</p>' : '') + '</li>').join('') + '</ul>'
       + (all.length > list.length ? '<div class="row saverow"><button type="button" class="btn" id="foebmore">{{home.dm.foes.bookMore left=' + (all.length - list.length) + '}}</button></div>' : '') + lic;
   };
   function bookCard(){
@@ -119,7 +120,6 @@
         .map(o => '<option value="' + o[0] + '"' + (B.sz === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>'
       + (types.length ? '<div class="foetys" role="group" aria-label="{{attr:home.dm.foes.bookType}}">' + chip('', '{{home.dm.foes.tyAll}}') + types.map(l => chip(l, esc(LOOK_NAME[l]))).join('') + '</div>' : '')
       + '<div class="foebn"><span class="small muted">{{home.dm.foes.bookCount}}</span><span class="frmod"><button type="button" class="btn small" data-foebn="-1" aria-label="{{attr:home.dm.foes.fewer}}">−</button><b>' + B.n + '</b><button type="button" class="btn small" data-foebn="1" aria-label="{{attr:home.dm.foes.more}}">+</button></span></div>'
-      + (B.msg ? '<p class="small dmmsg" role="status">' + esc(B.msg) + '</p>' : '')
       + '<div id="foebres">' + (D ? bookRows() : B.err ? '<p class="small dmmsg bad" role="alert">' + esc(B.err) + '</p><div class="row saverow"><button type="button" class="btn" data-foeed="' + B.ed + '">{{home.dm.retry}}</button></div>'
         : '<p class="muted" role="status">{{home.dm.foes.bookLoading}}</p>') + '</div></div></section>';
   }
