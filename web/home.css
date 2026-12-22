@@ -29,7 +29,11 @@ button,summary,[role="button"],.btn,.chip{-webkit-user-select:none;user-select:n
 :root{--ease:var(--ease-out);--t-move:var(--t-sheet);--t-fade:var(--t-menu);--read:1.125rem;--small:.9375rem;--h3:1.375rem;--h2:2.25rem;--logo:#9A4F22;--logo-hi:#C2793F;--logo-lo:#6E3714;--logo-tmid:#9A4F22;--logo-tlo:#6E3714}   /* --logo*: see the wordmark below */
 /* the front page's type scale (DESIGN.md "Front page type", #970): --read body, --small notes, --h3 card titles, --h2 section
    titles; rem, so the phone's text size setting scales them (#967) */
-@media (max-width:520px){ :root{--h2:1.625rem} }
+@media (max-width:32.5em){ :root{--h2:1.625rem} }
+/* Width breakpoints on the public pages are in em (1em = 16 px at the normal size), so a big text size on a phone gets the
+   layout of a narrower phone by itself (#1013); css that only measures px things (the logo, the dice swatches) stays in px.
+   Under 15em (200 % at 320 to 390 px) the type stops growing where a long word would no longer fit its line. */
+@media (max-width:15em){ :root{--read:min(1.125rem,7.9vw);--small:min(.9375rem,7.2vw);--h3:min(1.375rem,10vw);--h2:min(1.625rem,12vw)} }
 body{overflow-wrap:break-word;   /* a word too long for its row breaks rather than widening the page (DESIGN.md §2) */
   background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:var(--read);margin:0;position:relative;min-height:100vh}   /* head.html's shell says 14 px */
 /* line breaks: headings share their words out evenly over the lines, body text never ends on one lonely word */
@@ -95,6 +99,7 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 .brandrow .betatag:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 /* footer links are short: never split one over two lines ("Privacy / & Terms") */
 footer.foot a{white-space:nowrap}
+@media (max-width:19em){ footer.foot :is(.foot-links a,.btn.coffee){white-space:normal;text-align:center} }   /* (each has a line of its own by the time it is too wide, #1013) */
 /* button rows: the main action always sits on the right, with the way out (Not now, Cancel) to its left */
 .btnrow{justify-content:flex-end}
 /* the coffee card (web/index.js coffeeCard): a soft brass wash so it reads as a note, not a warning; Buy on the right */
@@ -110,24 +115,24 @@ footer.foot a{white-space:nowrap}
 /* one coffee at a time (#969): the footer's coffee line waits until the card has gone (Not now, I already did) */
 body:has(#coffee) .foot-support{display:none}
 .code{font-family:var(--f-num);font-weight:700;background:var(--brass-soft);padding:2px 8px;border-radius:6px;user-select:all}
-@media (max-width:520px){
+@media (max-width:32.5em){
 .ch{flex-wrap:wrap} .ch .open{flex-basis:100%}
 }
 .ch .open span{text-wrap:pretty}
 /* phones: the portrait floats, so a long name and its class line run on under it across the card instead of
    down a narrow column beside it (#105: at 320 px a long name took 7 lines and the class line broke after each class) */
-@media (max-width:560px){
+@media (max-width:35em){
 .ch > .open{grid-row:1;flex-basis:auto;grid-column:1;display:block}
 .ch > .open > .chpic{float:left;margin:0 12px 4px 0} .ch > .open > :not(.chpic){display:block}
 }
 /* the narrowest phones keep the 40px portrait, so a long name still runs the card's width (#105; e2e-home320) */
-@media (max-width:360px){
-.ch .chpic,.campme1 .chpic{width:40px;height:40px;font-size:1rem} .ch > .open > .chpic{margin-right:8px} .campme1 > .open{gap:8px}
+@media (max-width:22.5em){
+.ch .chpic,.campme1 .chpic{width:40px;height:40px;font-size:min(1rem,19px)} .ch > .open > .chpic{margin-right:8px} .campme1 > .open{gap:8px}
 }
 @media (hover:hover) and (pointer:fine){
 .ch .contbtn.btn.primary:hover{filter:brightness(1.08);border-color:var(--brass)}
 }
-@media (max-width:560px){
+@media (max-width:35em){
 .ch > .contbtn .d20i{display:none}
 /* name … ⋯ on top; who can see it with ☆ to its right under ⋯; Continue → on its own line, on the right. The ☆ used
    to sit left of the name and squeezed it, so class lines broke onto extra lines (Menno, 9 Dec 2026) */
@@ -137,16 +142,16 @@ body:has(#coffee) .foot-support{display:none}
 .ch > .chctl{grid-row:2;width:auto;justify-content:flex-start;flex-wrap:nowrap;min-width:0;grid-column:1}
 .ch > .chctl:empty{display:none}
 }
-@media (max-width:520px){
+@media (max-width:32.5em){
 .chctl{width:100%;justify-content:flex-start}
 }
 .chctl .vismenu summary{max-width:210px}
 .chctl .btn{min-height:44px;box-sizing:border-box}   /* 44 px to tap */
-@media (max-width:560px){
+@media (max-width:35em){
 .chctl .vismenu{flex:1 1 auto;min-width:0;position:static} .chctl .vismenu summary{max-width:none;width:100%;justify-content:space-between;gap:4px;padding-left:10px;padding-right:10px}
 .chctl .visfold{left:0;right:0;width:auto}
 }   /* a phone: the menu under the whole card (.ch), its width */
-@media (max-width:420px){
+@media (max-width:26.25em){
 .vismenu .vissym{display:none}
 }
 /* sign in: the password option folded under the code button; open, it is one framed box with the summary on top */
@@ -173,7 +178,7 @@ body:has(#coffee) .foot-support{display:none}
 .offline{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:300;background:#7a4b12;color:#fff;padding:8px 16px;border-radius:999px;font-size:var(--read);box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:calc(100vw - 24px);text-align:center}
 /* footer and the legal page (/legal): sections fold open like the sheet's menus (the rest of the legal page is
    in "Privacy & terms") */
-.foot{max-width:1288px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:var(--read);display:grid;gap:20px;justify-items:center}   /* (no line above the band: H13-20, Menno 8 Dec) */
+.foot{max-width:1288px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:var(--read);display:grid;grid-template-columns:minmax(0,1fr);gap:20px;justify-items:center}   /* (minmax: wraps at a big text size, #1013; no line above the band: H13-20, Menno 8 Dec) */
 .legal details{border:1px solid var(--line);border-radius:12px;padding:0;margin:8px 0 0;background:var(--raised);scroll-margin-top:16px}
 .legal details:first-of-type{border-top:1px solid var(--line)}
 .legal h3{font-size:1.25rem;margin:12px 0 4px} .legal p,.legal li{line-height:1.5} .legal ul{padding-left:24px}
@@ -191,7 +196,7 @@ body:has(#coffee) .foot-support{display:none}
 @media (hover:hover) and (pointer:fine){
 #who .btn.toplogin:hover{border-color:var(--brass);color:var(--brass)}
 }
-@media (max-width:520px){
+@media (max-width:32.5em){
 #who .btn.toplogin{font-size:.875rem;padding:8px 12px}
 .topnav:has(.topback){flex-wrap:wrap;row-gap:8px}
 .topnav:has(.topback) #who{flex:0 0 100%}
@@ -205,6 +210,9 @@ body:has(#coffee) .foot-support{display:none}
 @media (max-width:360px){
 .top .brand{font-size:17px;gap:6px} .top .brandrow .betatag{display:none} #who .btn.toplogin{padding:8px 10px}
 }
+/* the BETA pill also steps out when the phone's text size makes Roll in too wide to sit beside it (#1013): the logo and
+   pill keep their px (266 px with the edge), the button is about 43 px + 3.2em at the setting's size */
+@media (max-width:calc(309px + 3.2em)){ .top .brandrow .betatag{display:none} }
 #main .btn{font-size:1rem}
 #main{font-size:var(--read)}
 #main input,#main select{font-size:1rem}
@@ -281,7 +289,7 @@ body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,
 .btn.cta:hover{filter:brightness(1.06);box-shadow:inset 0 1px 0 rgba(255,244,205,.75),inset 0 -1px 0 rgba(140,95,20,.3),0 8px 28px rgba(226,176,74,.48)}
 }
 /* the d20 on Get started: tilted at rest, like the logo; turns further on hover */
-.btn.cta .d20i{width:22px;height:22px;transform:rotate(-18deg);transition:transform var(--t-move) var(--ease)}
+.btn.cta .d20i{flex:none;width:22px;height:22px;transform:rotate(-18deg);transition:transform var(--t-move) var(--ease)}
 /* the phone frames: the screen inside follows the frame's corner (34 px frame − 12 px bezel = 22 px), here and in .clipphone */
 .phone{position:relative;width:272px;border-radius:34px;padding:12px;background:linear-gradient(160deg,#2b2620,#121010);
   box-shadow:0 30px 60px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06) inset;transform:rotate(3deg);--rot:3deg}
@@ -300,7 +308,7 @@ body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,
 .steps{list-style:none;padding:0;margin:0 0 28px;display:grid;gap:18px}
 .steps li{display:flex;gap:16px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px}
 .steps .num{font-family:var(--f-display);font-weight:700;font-size:1.25rem;color:var(--brass);min-width:2.2em;text-align:center}
-@media (max-width:560px){
+@media (max-width:35em){
 .steps > li > .num{min-width:0;text-align:left;grid-row:1}
 }
 .steps h3{margin:0 0 6px;font-size:var(--h3)}
@@ -308,7 +316,7 @@ body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,
 .steps > li > div{flex:1;min-width:0}
 /* How it works boxes: no gold stripe on the left after all (thinner than the .steps li border) */
 .steps > li{border:1.5px solid color-mix(in srgb,var(--brass) 32%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease)}   /* faint accent frame, full accent on hover/focus (Accent frames, below) */
-@media (max-width:560px){
+@media (max-width:35em){
 .steps > li > div{display:contents}
 .steps > li > div > h3{grid-column:2;grid-row:1;margin:0}
 .steps > li > div > :not(h3){grid-column:1/-1}
@@ -316,14 +324,14 @@ body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,
 .trust{list-style:none;padding:0;margin:0 auto 32px;display:flex;flex-wrap:wrap;justify-content:center;gap:16px 40px;color:var(--muted);text-align:center}
 .trust li{text-wrap:balance}
 .trust .ic{vertical-align:-.32em}
-@media (max-width:860px){
+@media (max-width:53.75em){
 .phone{width:200px;transform:rotate(2deg);--rot:2deg}
 .features{grid-template-columns:1fr 1fr}
 }
-@media (max-width:520px){
+@media (max-width:32.5em){
 .features{grid-template-columns:1fr}
 }
-@media (max-width:520px){
+@media (max-width:32.5em){
 .btn.cta{width:100%;box-sizing:border-box;justify-content:center}
 .phone{width:210px}
 }
@@ -334,7 +342,7 @@ body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,
 .features h3{font-family:var(--f-display);display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:1.25rem}
 .how h2,.dice-text h2{font-size:var(--h2)}
 .quicklink label,.trust,.setname span{font-size:var(--read)}
-@media (max-width:520px){
+@media (max-width:32.5em){
 .btn.login{justify-content:center}
 }
 .btn.login{display:inline-flex;align-items:center;gap:8px;font-size:1.125rem;padding:12px 24px;background:transparent;border:1.5px solid var(--line);color:var(--ink);text-decoration:none}
@@ -398,7 +406,7 @@ html.home-app body:has(#main:empty) :is(.foot,.bgdice),body:has(#landing[hidden]
    Decorative (the div is aria-hidden and comes after the card in reading order); phones and narrow windows keep the card
    alone and never load the picture (a background only fetches where it shows) */
 .authart{display:none}
-@media (min-width:1100px){
+@media (min-width:68.75em){
 .authpage{display:grid;grid-template-columns:1fr 1fr;margin-top:24px;border-radius:var(--r,14px);box-shadow:0 24px 60px -20px rgba(0,0,0,.55)}
 .authpage .auth{margin:0;max-width:none;padding:56px;border-radius:0 var(--r,14px) var(--r,14px) 0;border-left:0}
 .authart{display:block;order:-1;position:relative;min-height:600px;border:1px solid var(--line);border-right:0;border-radius:var(--r,14px) 0 0 var(--r,14px);
@@ -407,7 +415,7 @@ html.home-app body:has(#main:empty) :is(.foot,.bgdice),body:has(#landing[hidden]
 .authpage .auth > *{max-width:524px}
 }
 .auth .eyebrow{margin:0 0 4px}
-@media (max-width:520px){
+@media (max-width:32.5em){
 .auth{padding:24px 16px 16px;margin-top:12px}
 .brand{font-size:20px;gap:8px}
 .brand-d20{width:24px;height:24px}
@@ -476,7 +484,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 /* ── Features 3 × 2 and the demo clips (web/media/, recorded from the app) ─────────────────────────────── */
 .clip{margin:0;display:flex;flex-direction:column;align-items:center;gap:16px;width:300px}
 .clip figcaption{text-align:left;line-height:1.5;font-size:var(--read);color:var(--muted)} .clip figcaption b{color:var(--ink)}
-@media (max-width:520px){
+@media (max-width:32.5em){
 .clip{width:min(300px,86vw)}
 }
 /* ── Signed-in extras: import overlay (importFx in index.js), invite card ──────────────────────────────── */
@@ -515,7 +523,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
    so the phone grid below still sees one .open cell. */
 .ch .open > :not(.chpic){grid-column:2}
 .chpic{grid-column:1;grid-row:1/3;width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;
-  background:var(--brass-soft);box-shadow:0 0 0 2px var(--brass);color:var(--ink);font-family:var(--f-display,var(--f-body));font-weight:700;font-size:1.125rem}
+  background:var(--brass-soft);box-shadow:0 0 0 2px var(--brass);color:var(--ink);font-family:var(--f-display,var(--f-body));font-weight:700;font-size:min(1.125rem,22px)}
 .chpic::before{content:attr(data-i);grid-area:1/1}
 .chpic img{grid-area:1/1;width:100%;height:100%;object-fit:cover;display:block;position:relative}
 .chpic:has(img){border-radius:10px}   /* a portrait: a rounded square, like D&D Beyond's (the initials stay round) */
@@ -555,7 +563,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 :is(.foot,.supportmain) .btn.coffee:hover{background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--ink)}
 }
 :is(.foot,.supportmain) .btn.coffee:active{transform:scale(.97)}
-@media (min-width:640px){
+@media (min-width:40em){
 .foot-band{flex-direction:row;justify-content:space-between;text-align:left;padding:20px 24px;gap:16px 24px}
 .foot-who{align-items:flex-start}
 .foot-social{align-self:stretch;justify-content:center}   /* the icons centred under the Made with line (Menno, 11 Dec) */
@@ -563,7 +571,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .foot-why>span{display:inline}
 :is(.foot,.supportmain) .btn.coffee{min-width:0}
 }
-.foot-small{width:100%;display:grid;gap:12px;justify-items:center;padding-top:20px;border-top:1px solid var(--line);color:var(--muted)}
+.foot-small{width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center;padding-top:20px;border-top:1px solid var(--line);color:var(--muted)}
 .foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:.875rem}
 .foot-links a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 4px;box-sizing:border-box}   /* 44x44 px tap target with non-overlapping wrapped rows */
 .foot-beta{font-size:.8125rem;line-height:1.5;text-wrap:pretty}
@@ -605,14 +613,14 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 @keyframes matglow{0%,100%{border-color:color-mix(in srgb,var(--brass) 35%,var(--line))}50%{border-color:color-mix(in srgb,var(--brass) 85%,var(--line))}}
 }
 /* the narrowest phones: the line and Roll for me under each other */
-@media (max-width:360px){
+@media (max-width:22.5em){
 .mat{grid-template-columns:1fr;grid-template-areas:"dice" "hint" "btn"}
 }
 /* wide screens: the waiting dice fill the card's right half, centred top to bottom against the whole card (Menno, 10 Dec
    23:45: pinned to the bottom corner the box looked lopsided), at least 2/3 of the card's height so the two halves
    balance (Menno, 11 Dec), the dice in the middle of the extra room; the result card takes the same place and height
    (web/landing.css) */
-@media (min-width:1000px){
+@media (min-width:62.5em){
 .dicebox{position:relative}
 .mat{position:absolute;left:calc(50% + 24px);right:36px;top:0;bottom:0;height:fit-content;min-height:66%;margin:auto 0;box-sizing:border-box;
   grid-template-rows:1fr auto;padding:20px 20px 20px}
@@ -626,7 +634,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 }
 }
 /* ── Phones: a sticky Get started bar ──────────────────────────────────────────────────────────────────── */
-@media (max-width:860px){
+@media (max-width:53.75em){
 body.front .foot{padding-bottom:96px}
 }
 /* ── Try a sample character: a quiet link under the hero buttons, and the picker dialog ────────────────── */
@@ -658,7 +666,7 @@ body.front .foot{padding-bottom:96px}
 @media (hover:hover) and (pointer:fine){
 .tryclose .btn:hover{transform:rotate(90deg);border-color:var(--brass)}
 }
-@media (max-width:520px){
+@media (max-width:32.5em){
 .trypick{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){
@@ -672,7 +680,7 @@ body.front .foot{padding-bottom:96px}
    card's full width, so its focus ring and the card share the same corners (16 px, no gap between them). */
 /* the FAQ opens with the tagline band's gold line (the rule above), so it reads as a section of its own */
 .faq{max-width:760px;margin:72px auto 88px;padding-top:72px;position:relative} .faq::before{top:0}
-@media (max-width:860px){
+@media (max-width:53.75em){
 .faq{margin:56px auto 64px;padding-top:56px}
 }
 .faq h2{font-family:var(--f-display);text-align:center;font-size:var(--h2);margin:0 0 32px}
@@ -737,7 +745,7 @@ body > #msg.bad::before{top:9px}
 .authoff{margin:8px 0 0;width:100%}
 /* even buttons */
 .auth .btn{font-size:1rem}
-@media (max-width:520px){
+@media (max-width:32.5em){
 .authrow{flex-direction:column} .authrow .btn{width:100%} .auth h2{font-size:1.875rem}
 }
 /* ── Account tab: Sign-in & security card, "Save a password" prompt ────────────────────────────────────── */
@@ -761,7 +769,7 @@ body > #msg.bad::before{top:9px}
 .secbox input{width:100%;box-sizing:border-box;padding:12px 12px;margin:0 0 8px}
 .secbox .authrow input{margin:0}
 #emstep2,#pwstep2{margin-top:8px}
-@media (max-width:520px){
+@media (max-width:32.5em){
 .sec .secrow{flex-direction:column;align-items:stretch}
 }
 .sec .secrow > .secbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -770,7 +778,7 @@ body > #msg.bad::before{top:9px}
 .sec .secsins{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:6px}
 .sec .secsins li{display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0;font-size:var(--read);line-height:1.5}
 .sec .secsins .when{font-variant-numeric:tabular-nums}
-@media (max-width:560px){
+@media (max-width:35em){
 /* on two lines, the main button stays on top (wrap-reverse) and Remove goes under it (#105) */
 .sec .secrow > .secbtns{display:flex;flex-direction:row-reverse;justify-content:flex-end;flex-wrap:wrap-reverse;align-self:stretch;width:auto}
 }
@@ -838,7 +846,7 @@ body > #msg.bad::before{top:9px}
 .helpshot img{display:block;box-sizing:border-box;width:100%;height:auto;border:7px solid transparent;border-radius:26px;
   background:linear-gradient(160deg,#2b2620,#121010) border-box;box-shadow:0 14px 30px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.07)}
 .helpshot figcaption{font-size:.875rem;color:var(--muted);margin-top:6px;line-height:1.4;text-align:center}
-@media (max-width:620px){
+@media (max-width:38.75em){
 .helpshot{float:none;width:min(300px,86%);margin:12px auto 16px} .helpsec{padding:18px 16px} .helpsec h2{font-size:1.5rem}
 }
 /* The sticky bar (#115, built by web/help.js; without the script there is none and the contents card does the job):
@@ -862,7 +870,7 @@ body > #msg.bad::before{top:9px}
 /* The side menu (Menno, 2 Dec): from 1100 px the sections are a list down the left, sticky, the one you're in lit;
    narrower screens don't show it (the folded headings are the menu there). */
 .helpside{display:none}
-@media (min-width:1100px){
+@media (min-width:68.75em){
 .helplayout,.legallayout{display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:32px;align-items:start}
 .helplayout > :not(.helpside),.legallayout > :not(.helpside){grid-column:2}   /* /legal borrows it (#565) */
 .helpside{display:flex;flex-direction:column;gap:2px;grid-column:1;grid-row:1 / span 3;position:sticky;top:calc(var(--toph,0px) + var(--stagebar,0px) + 16px);max-height:calc(100vh - var(--toph,0px) - var(--stagebar,0px) - 32px);overflow-y:auto;padding:4px 0}
@@ -879,7 +887,7 @@ body:has(main.helpmain,main.legalpage) > header.top{position:sticky;top:var(--st
 .helpside a:active{background:color-mix(in srgb,var(--brass) 18%,transparent)}
 .helpside a:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 }
-@media (min-width:1100px) and (hover:hover) and (pointer:fine){
+@media (min-width:68.75em) and (hover:hover) and (pointer:fine){
 .helpside a:hover{color:var(--ink);background:var(--raised)}
 }
 .helpnow b{color:var(--ink)} .helpnow span:not(:empty)::before{content:" › "}
@@ -889,10 +897,10 @@ body:has(main.helpmain,main.legalpage) > header.top{position:sticky;top:var(--st
 /* Help, Privacy & terms and Support share the unified 1320 px outer / 1288 px content width. Help's and Privacy & terms'
    side menu and sections sit in one framed panel, like the account pages' cards. */
 .helplayout,.legallayout{padding:24px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:24px;background:color-mix(in srgb,var(--surface) 88%,transparent)}
-@media (max-width:640px){ .helplayout,.legallayout{padding:0;border:0;background:none} .helpbar{background:var(--bg)} }   /* (phones: the cards inside already frame it; a second frame only costs width) */
+@media (max-width:40em){ .helplayout,.legallayout{padding:0;border:0;background:none} .helpbar{background:var(--bg)} }   /* (phones: the cards inside already frame it; a second frame only costs width) */
 /* the text itself keeps a readable line (about 80 letters); pictures sit beside it */
 .legalmain .card p,.legalmain .card li,.legalmain .card h3,.legalmain .card h4{max-width:80ch}
-@media (min-width:900px){
+@media (min-width:56.25em){
 .helpbar{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
 .helpbar.reading{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}
 }
@@ -960,7 +968,7 @@ body:has(main.helpmain,main.legalpage) > header.top{position:sticky;top:var(--st
 .lostdie{animation:lostroll .9s var(--ease) .1s backwards}
 @keyframes lostroll{from{opacity:0;transform:translate(-64px,-32px) rotate(-320deg) scale(.6)}}
 }
-@media (max-width:520px){
+@media (max-width:32.5em){
 .lostcard{padding:32px 16px} .lost-title{font-size:2.25rem} .lostbtns{flex-direction:column;align-items:stretch} .lostbtns .btn{justify-content:center}
 }
 /* ── Support page (/support, src/support.html): chosen Figma opt3 magic apothecary art joined with the pledge card ── */
@@ -974,7 +982,7 @@ body:has(main.helpmain,main.legalpage) > header.top{position:sticky;top:var(--st
 .supportpanel .lostbtns{margin-top:8px}
 .supportart{order:-1;position:relative;aspect-ratio:16/9;background:#121b26 url(/media/landing/support-phone.webp?v=1) 48% center/cover no-repeat}
 .supportart::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 58%,var(--surface))}
-@media (min-width:960px){
+@media (min-width:60em){
 .supportpanel{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}
 .supportart{aspect-ratio:auto;min-height:480px}
 .supportart::after{background:linear-gradient(90deg,transparent 66%,var(--surface))}
@@ -1001,13 +1009,13 @@ body:not(.front) main h2{font-size:1.25rem}
 .hometabs button[aria-selected="true"]{background:var(--brass);color:var(--bg);border-color:var(--brass)}
 .htab{display:grid;gap:var(--space-section)} .htab[hidden]{display:none}   /* the room between cards: one token (#578) */
 .htab .card > .sech{margin-bottom:16px}   /* a section's title has room under it: the link box sat right below "Add a character" (#578) */
-@media (max-width:520px){
+@media (max-width:32.5em){
 .hometabs{border-radius:16px} .hometabs button{flex:1 1 40%;padding:8px 12px;font-size:.875rem}
 }
 /* The side menu (Menno, 2 Dec, #566): from 1100 px the home page's four tabs are a list down the left, sticky, the open
    one lit, looking like Help's .helpside; the cards take the rest of the sheet-wide page. The DM screen's .dmtabs
    aren't in a .homelayout and keep the bar. */
-@media (min-width:1100px){
+@media (min-width:68.75em){
 .homelayout{display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:32px;align-items:start}
 .homelayout > .htab{grid-column:2;grid-row:1}
 .homelayout > .hometabs{grid-column:1;grid-row:1;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:16px 10px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18);top:16px}
@@ -1020,7 +1028,7 @@ body:not(.front) main h2{font-size:1.25rem}
 .homelayout > .hometabs button[aria-selected="true"]{color:var(--brass);font-weight:700;background:color-mix(in srgb,var(--brass) 12%,transparent)}
 .homelayout > .hometabs button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 }
-@media (min-width:1100px) and (hover:hover) and (pointer:fine){
+@media (min-width:68.75em) and (hover:hover) and (pointer:fine){
 .homelayout > .hometabs button:hover{color:var(--ink);background:var(--raised)}
 }
 .pwwrap{position:relative;display:block;flex:1;min-width:0}
@@ -1035,7 +1043,7 @@ body:not(.front) main h2{font-size:1.25rem}
 .secbox .pwwrap{margin:0 0 8px}
 .pwpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pwpair input{padding:12px 12px}
-@media (max-width:520px){
+@media (max-width:32.5em){
 .pwpair{grid-template-columns:1fr}
 }
 .xbtn{display:inline-flex;align-items:center;gap:8px}
@@ -1186,7 +1194,7 @@ select option:disabled{color:var(--muted)}
 #main .card .small,#main .card p.small,#main .secrow .muted,#main .card .muted{font-size:var(--read);line-height:1.5}
 #main .authlbl,#main .secrow b{font-size:var(--read)}
 .pwnote{margin:12px 0 8px;line-height:1.5}
-@media (max-width:560px){
+@media (max-width:35em){
 .secrow{flex-direction:column;align-items:stretch;gap:8px} .secrow .btn,.secrow .secbtns{align-self:flex-start}
 }
 /* "Forgot your password?" next to Roll in */
@@ -1204,7 +1212,7 @@ select option:disabled{color:var(--muted)}
 .askcard .row{gap:8px;margin-top:8px;justify-content:center}
 /* ── Phones: a character row in two or three lines, How it works steps ──────────────────────────────────────────── */
 /* name … ⋯, then Verify, who can see it and ☆, then Continue → on the right (see the grid further up) */
-@media (max-width:560px){
+@media (max-width:35em){
 .ch > .contbtn{grid-row:3;padding:8px 12px;grid-column:1/-1;justify-self:end}
 .ch > .small.muted{grid-column:1/-1}
 .secrow .secbtns > .btn{align-self:auto}
@@ -1213,7 +1221,7 @@ select option:disabled{color:var(--muted)}
    the first lines clear of it, so a long name runs the card's whole width under it; #105); Verify, who-can-see and ☆
    get the second line, so "My party and DM can see" fits beside Verify or drops under it, never past the card
    (#455); Continue → takes a line of its own */
-@media (max-width:380px){
+@media (max-width:23.75em){
 .ch > .open{grid-row:1;grid-column:1/-1}
 .ch > .open::before{content:"";float:right;width:56px;height:44px}
 .ch > .chmore{grid-column:2;align-self:start;z-index:1}
@@ -1222,9 +1230,13 @@ select option:disabled{color:var(--muted)}
 .ch > .chctl .btn{padding-left:10px;padding-right:10px}
 .ch > .contbtn{grid-row:3;grid-column:1/-1;justify-self:stretch;justify-content:center}
 }
+/* a big text size on a phone (#1013): the gold button's words stay on one line, with the d20 beside them */
+@media (max-width:19em){ .btn.cta{font-size:min(1.25rem,7vw);padding-left:20px;padding-right:20px} .foot-links{font-size:min(.875rem,6vw)} }
+@media (max-width:19em){ .ch > .open > .chpic ~ span{clear:left} }   /* race and class start on one edge under the portrait, not half beside it (#1015) */
+@media (max-width:15em){ #main .card h2{font-size:min(1.5rem,9.5vw)} .ch .open b{font-size:min(1.125rem,7vw)} }   /* the home page's titles and names, like --read above */
 /* Front page "How it works", phones: the Roman numeral sits in line with the heading and everything below it
    (bullets, the link box, notes) runs the full width of the box instead of hanging under an empty column */
-@media (max-width:560px){
+@media (max-width:35em){
 .steps > li{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline;padding:16px}
 .steps > li > div > :nth-child(2){margin-top:8px}
 }
@@ -1233,7 +1245,7 @@ select option:disabled{color:var(--muted)}
 .saverow .btn:not(.primary):not(.danger){border:1.5px solid color-mix(in srgb,var(--brass) 70%,transparent)}
 /* phones: the code box stacks (column), so the code field's 14rem flex-basis became its height; there it's full width
    and its natural height */
-@media (max-width:520px){
+@media (max-width:32.5em){
 .codebox .authrow .codein,#codebox input[name=code]{flex:none;max-width:none;width:100%;box-sizing:border-box}
 }
 /* ── Drop-downs: the open list in the look's colours ───────────────────────────────────────────────────────────
@@ -1278,7 +1290,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 /* One gap between every section of the DM screen (Menno, 1 Dec: "still messy with too little whitespace between
    sections", #527): 18 px on a phone, 24 px from 960 px, and more air inside each card. */
 .dmmain{--dmgap:18px;display:grid;gap:var(--dmgap)}
-@media (min-width:960px){
+@media (min-width:60em){
 .dmmain{--dmgap:24px} .dmmain .card{padding:20px}
 }
 #dm{display:grid;gap:var(--dmgap);grid-template-columns:minmax(0,1fr)}
@@ -1385,7 +1397,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .campjoinpick{display:flex;gap:8px;flex-wrap:wrap}
 
 /* the Wizards notice on wide screens: its three statements on three lines (H13-19, Menno 8 Dec); phones keep it flowing */
-@media (max-width:899px){ .foot-wotc br{display:none} }
+@media (max-width:56.1875em){ .foot-wotc br{display:none} }
 
 /* Privacy & terms › Credits: the Fan Content line and its "Portions of…" sentence run on as one bullet (the footer
    breaks them over two lines; Menno, 11 Dec) */
