@@ -351,7 +351,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .faqlist details[open]{border-color:var(--brass)}
 .faqlist summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-radius:16px;
   font-family:var(--f-display);font-weight:700;font-size:var(--read);line-height:1.4;transition:color var(--t-fade) var(--ease)}
-.faqlist summary > span:first-child{min-width:0;overflow-wrap:anywhere}   /* a long word at a big text size never pushes the arrow out (#1013) */
+@media (max-width:19em){ .faqlist summary > span:first-child{min-width:0;overflow-wrap:anywhere} }   /* a long word at a big text size never pushes the arrow out (#1013) */
 .faqlist summary::-webkit-details-marker{display:none}
 @media (hover:hover) and (pointer:fine){
 .faqlist summary:hover{color:var(--brass)}
