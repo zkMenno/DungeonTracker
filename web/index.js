@@ -302,11 +302,16 @@ function welcome() {
   if (!gateImg || !gateImg.complete || !gateImg.naturalWidth || !matchMedia(PHONE).matches) return;
   // Google, Apple…: their tab is still in front when the sign-in lands, so it plays when this one shows (within 10 s)
   if (document.hidden) { const t = Date.now(); document.addEventListener('visibilitychange', () => { if (Date.now() - t < 10000) welcome(); }, { once: true }); return; }
-  const g = document.createElement('div'), ends = ['pointerdown', 'keydown', 'wheel'];
+  const g = document.createElement('div');
   g.className = 'gatein'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<div class="gateart"><i></i></div>';
-  const end = () => { clearTimeout(t); ends.forEach(k => removeEventListener(k, end, true)); g.remove(); };
-  const t = setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 660);
-  ends.forEach(k => addEventListener(k, end, true));
+  g.style.setProperty('--gate', 'url("' + gateImg.src + '")');   // the very address that came in, not the build's ?v= one: that would load again
+  const end = () => { clearTimeout(t); removeEventListener('keydown', end, true); g.remove(); };
+  let t = setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 660);
+  addEventListener('keydown', end, true);
+  // a tap: out of sight as the finger lands, gone as it lifts, so it never presses what's behind
+  g.addEventListener('pointerdown', () => { clearTimeout(t); g.style.animation = 'none'; g.style.opacity = 0; });
+  g.addEventListener('click', end);
+  for (const k of ['pointerup', 'pointercancel']) g.addEventListener(k, () => { t = setTimeout(end, 300); });   // (a swipe or a long press gives no click)
   document.body.appendChild(g);
 }
 

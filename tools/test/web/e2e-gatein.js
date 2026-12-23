@@ -28,6 +28,9 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
     await p.fill('input[name=password]', PW); await p.evaluate(watch.makeAccount); return em; };
   const codeFor = async em => { for (let i = 0; i < 60; i++) { const t = fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '', m = t.split('=== TO ').filter(x => x.startsWith(em)).pop(), c = m && m.match(/Subject: (\d{6}) is your/); if (c) return c[1]; await new Promise(r => setTimeout(r, 250)); } };
 
+  { // the picture comes once, before the welcome: never a second address of it that would load while it plays
+    const p = await phone({ serviceWorkers: 'block' }), got = []; p.on('request', r => { if (/signin-gate-phone/.test(r.url())) got.push(r.url()); });
+    await card(p); await ready(p); await p.click('#pwgo'); await gone(p); ok('its picture is asked for once', got.length === 1, got); await p.context().close(); }
   for (const width of [390, 320]) {
     const p = await phone({ viewport: { width, height: width === 320 ? 640 : 844 } }), at = width + ' px: ';
     await card(p); await ready(p); await p.click('#pwgo'); await gone(p);
@@ -54,8 +57,15 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
     await p.evaluate(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 660 ? 60000 : ms, ...a); });
     await p.click('#pwgo'); await p.waitForSelector('.gatein'); await p.waitForSelector('#add');
     ok('the page is drawn behind it', true);
-    if (how === 'tap') await p.touchscreen.tap(200, 500); else await p.keyboard.press('Tab');
-    ok('a ' + how + ' ends it at once', await p.evaluate(() => gates.length === 1 && !!gates[0].off && !document.querySelector('.gatein'))); await p.context().close(); }
+    if (how === 'tap') {   // on the spot of ☰: it must not open the menu behind
+      const at = await p.evaluate(() => { const r = document.querySelector('#tmbtn').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const cdp = await p.context().newCDPSession(p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      ok('a finger down: out of sight at once', await p.evaluate(() => getComputedStyle(document.querySelector('.gatein')).opacity === '0'));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await gone(p);
+      ok('...and the tap presses nothing behind it', await p.evaluate(() => document.querySelector('#tmbox').hidden)); await p.touchscreen.tap(at.x, at.y);
+      ok('...the next tap opens ☰', await p.evaluate(() => !document.querySelector('#tmbox').hidden));
+    } else await p.keyboard.press('Tab');
+    ok('a ' + how + ' ends it', await p.evaluate(() => gates.length === 1 && !!gates[0].off && !document.querySelector('.gatein'))); await p.context().close(); }
   { const p = await phone({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false }); let got = 0; p.on('request', r => { if (/signin-gate-phone/.test(r.url())) got++; });
     await card(p); await p.click('#pwgo'); await p.waitForSelector('#add'); await p.waitForTimeout(300); ok('a computer: none, and its picture never loads', await p.evaluate(() => gates.length === 0) && !got); await p.context().close(); }
   { const p = await phone({ serviceWorkers: 'block' }); await p.route(/signin-gate-phone/, r => r.abort()); await card(p); await p.click('#pwgo'); await p.waitForSelector('#add'); await p.waitForTimeout(300);
