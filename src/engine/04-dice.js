@@ -99,7 +99,7 @@ let layoutQ = null;
 // The measuring functions call this first: true = queued for render()'s frame (return now), false = run now.
 function measureLater(fn){ if (!layoutQ) return false; if (!layoutQ.includes(fn)) layoutQ.push(fn); return true; }
 // Runs write() with the measuring queued, then the queue in one frame: the tiles first (dropping their icons can change
-// the header's height), the tab strip, the header's bottom, and last the ↕ Sections button (a write nothing reads).
+// the header's height), the ↕ Sections button (it takes its place from the tab strip on phones, #1042), the tab strip, and the header's bottom.
 // A batch inside a batch joins the outer one.
 function batchLayout(write){
   if (layoutQ) return write();
@@ -107,7 +107,7 @@ function batchLayout(write){
   try { write(); }
   finally {
     const q = layoutQ; layoutQ = null;
-    const order = [fitTiles, fitHdr, tabIntoView, tabEdges, fitDock, paintJump];   // (fitHdr, §12: the name's size can change the header's height)
+    const order = [fitTiles, fitHdr, paintJump, tabIntoView, tabEdges, fitDock];   // (fitHdr, §12: the name's size can change the header's height)
     requestAnimationFrame(() => order.filter(f => q.includes(f)).concat(q.filter(f => !order.includes(f))).forEach(f => {
       try { f(); } catch (e) { try { console.error(e); } catch (_) { /* no console */ } } }));
   }

@@ -162,15 +162,17 @@ withBrowser(async browser => {
       await p.setViewportSize({ width: w, height: 640 }); await p.waitForTimeout(300);
       // ── ↕ Sections in the tab row: over no text and no control of the sheet, and one tap away (#1042) ──
       const cdp = await p.context().newCDPSession(p); await cdp.send('Page.enable');
+      await p.addStyleTag({ content: '#tabs{scroll-behavior:auto!important}' });   // (the strip at once in its place, not gliding there)
       for (const s of [1, 2]) for (const pos of ['top', 'bottom']) {
         await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * s, fixed: 13 * s } });
         await p.evaluate(pos => { ui.tabBar = pos; render(); }, pos); await p.waitForTimeout(400);
         const row = await p.evaluate(async tabs => { const bad = [], frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); let shown = 0;
+          const whole = () => { const a = document.querySelector('#tabs [aria-selected="true"]').getBoundingClientRect(), n = document.querySelector('#tabs').getBoundingClientRect(); return a.width > n.width - 60 || a.left >= n.left - 1 && a.right <= n.right + 1; };   // the open tab isn't cut off (one wider than the room between the arrows can't be whole)
           for (const k of tabs) { showTab(k); await frame(); const n = jumpSecs().length;
             for (const at of [0, .33, .66, 1]) { scrollTo(0, at * (document.documentElement.scrollHeight - innerHeight)); await frame();
               const j = document.querySelector('#jumpbtn'), r = j.getBoundingClientRect(); if (j.hidden) { if (n > 1) bad.push(k + ': hidden'); continue; } shown++;
               const bar = document.querySelector('#tabbar').getBoundingClientRect(), t = document.querySelector('#tabwrap').getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-              if (r.width < 44 || r.height < 44 || r.left < t.right || r.right > innerWidth || r.top < bar.top || r.bottom > bar.bottom + 1 || r.top < 0 || r.bottom > innerHeight || !hit || !j.contains(hit)) bad.push(k + ' @' + at + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); } }
+              if (r.width < 44 || r.height < 44 || r.left < t.right || r.right > innerWidth || r.top < bar.top || r.bottom > bar.bottom + 1 || r.top < 0 || r.bottom > innerHeight || !hit || !j.contains(hit) || !at && !whole()) bad.push(k + ' @' + at + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); } }
           return { bad, shown }; }, tabs);
         const what = tag + ', ' + s * 100 + ' % text, tabs at the ' + pos + ': ';
         check(what + '↕ Sections sits whole in the tab row on every tab, never over the sheet (#1042)', row.shown > 20 && !row.bad.length, row);

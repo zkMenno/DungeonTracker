@@ -150,7 +150,7 @@ function showTab(k){
   const was = ui.tab; ui.tab = k; saveUi();
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab===k)));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel===k));
-  tabIntoView(); tabEdges(); paintPager(); paintJump();
+  paintJump(); tabIntoView(); tabEdges(); paintPager();   // (paintJump first: ↕ Sections takes its place from the strip, #1042)
   foldFitSoon();   // (the folds that fit their line, now that this tab shows: §10 foldFit, H13-7)
   if (k === 'gear' || k === 'combat') paintItemIcons();   // the item pictures, only once a tab with items shows (§11, #332; the weapons too, #621)
   if (k === 'gear' && was !== k) giftsLoad();   // a gift or a take request that came in since (§11, #801)
