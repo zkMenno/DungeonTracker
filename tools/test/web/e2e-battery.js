@@ -36,7 +36,7 @@ const B = watch.B;
     const block = l => /^(touchstart|touchmove|wheel|mousewheel)$/.test(l.type) && !l.passive;
     const rest = (await p.winListeners(/^(touch|wheel|mousewheel)/)).filter(block);
     ok('at rest no listener of ours on the window can hold a touch scroll back', !rest.length, rest);
-    // a die whose centre isn't under something you can use (home-anim.js picks up only there)
+    // a die that isn't under something you can use (home-anim.js picks up only there)
     // (#625) the dice stand still and the fonts are in before the die is measured: under a full run the gap between
     // measuring and the touch grew, and a tumbling die (or a late font reflow) left the finger beside it, so no hold
     await p.evaluate(async () => { document.querySelectorAll('.bgdice .bd').forEach(d => { d.style.animationPlayState = 'paused'; }); await document.fonts.ready; });
@@ -47,8 +47,13 @@ const B = watch.B;
     const at = await p.evaluate(busy => {
       // the biggest first: the dice drift as they tumble, and a big one is still under the finger 220 ms later
       const all = [...document.querySelectorAll('.bgdice .bd')].sort((a, c) => c.getBoundingClientRect().width - a.getBoundingClientRect().width);
-      for (const d of all) { const r = d.getBoundingClientRect(); if (r.width < 40 || r.top < 80 || r.bottom > innerHeight - 80) continue;
-        const x = r.left + r.width / 2, y = r.top + r.height / 2, t = document.elementFromPoint(x, y); if (t && !t.closest(busy)) return { x, y, i: [...document.querySelectorAll('.bgdice .bd')].indexOf(d) }; }
+      // a spot on the die with nothing you can use within 12 px: a phone browser gives a touch to a button that close by
+      // (Chromium's touch adjustment), so a finger in the 6 px gap between two tiles pressed the tile and held no die (#1054)
+      const clear = (x, y) => { for (let i = -12; i <= 12; i += 4) for (let j = -12; j <= 12; j += 4) { const t = document.elementFromPoint(x + i, y + j); if (!t || t.closest(busy)) return false; } return true; };
+      const order = [...document.querySelectorAll('.bgdice .bd')];
+      const top = (x, y) => order.findLastIndex(d => { const r = d.getBoundingClientRect(); return r.width && x > r.left && x < r.right && y > r.top && y < r.bottom; });   // (home-anim.js takes the topmost die)
+      for (const d of all) { const r = d.getBoundingClientRect(), n = order.indexOf(d); if (r.width < 40 || r.top < 80 || r.bottom > innerHeight - 80) continue;
+        for (let x = r.left + r.width * .2; x <= r.left + r.width * .8; x += 4) for (let y = r.top + r.height * .2; y <= r.top + r.height * .8; y += 4) if (clear(x, y) && top(x, y) === n) return { x, y, i: n }; }
       return null; }, busySel);
     ok('there is a background die to hold on the sheet', !!at, at);
     if (at) {
