@@ -10,8 +10,8 @@
 //   • two Hidden enemies side by side (the players see the same strip on either's turn): DM Tools follows by the key;
 //   • DM Tools opened only after three steps shows the third and sends nothing older;
 //   • #1016, the read of the turn fails: tried again by itself and as soon as the connection is back; at load nothing older
-//     is taken by the server meanwhile; a refused read isn't repeated; End fight meanwhile stays ended; and a table shown
-//     again after another one still sends its turn.
+//     is taken by the server meanwhile; a refused read isn't repeated; End fight meanwhile stays ended; a table shown
+//     again after another one still sends its turn, but never over a fight the co-DM ended or started there meanwhile.
 // Screenshots: dmturnadopt-*.png in $OUT.
 // Run: node tools/test/web/e2e-dmturnadopt.js [server URL], or through bash tools/verify.sh e2e-dmturnadopt.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -164,16 +164,47 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     await dmTab(d, 'settings'); await d.click('#dmanother'); await d.waitForSelector('#dmmake'); await d.evaluate(() => { document.querySelector('#dmmake').open = true; });
     await d.fill('#dmname', 'Other night'); await d.click('#dmmakego'); await d.waitForFunction(t => localStorage.getItem('dm-table') !== t, tid);
     await d.waitForSelector('#dmpick', { state: 'attached' });
-    await d.evaluate(t => { const p = document.querySelector('#dmpick'); p.value = t; p.dispatchEvent(new Event('change', { bubbles: true })); }, tid);
+    // shows table t ('': the other one) by the picker; for t, waits until its turn has been read and nothing is on its way
+    const show = async t => { const read = t && d.waitForResponse(r => r.url().includes('/collections/tables/records/' + t), { timeout: 10000 }).catch(() => {});
+      await d.evaluate(t => { const p = document.querySelector('#dmpick'); p.value = t || [...p.options].find(o => !o.selected).value; p.dispatchEvent(new Event('change', { bubbles: true })); }, t); await read; await quiet(); };
+    await show(tid);
     await dmTab(d, 'combat'); await d.waitForSelector('#dmturns .dmturnl li.on');
     const was = (await dmNow()).key; await d.click('#dmnext');
     let went = false; for (let i = 0; i < 50 && !went; i++) { went = (await dmNow()).key !== was; if (!went) await d.waitForTimeout(100); }
     ok('back on this table after another one: Next turn reaches the server', went && (await dmNow()).n === await onName(d), [await dmNow(), await order(d)]); await quiet();
 
     // ── End fight while a failed read waits: the retry doesn't bring the fight back ───────────────────────────
+    const srv = async () => { const x = (await api('/api/collections/tables/records/' + tid)).j.turns; return x && x.since ? x : null; };
+    const here = () => d.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+    const noRead = () => d.waitForRequest(r => /turns\/dm\?/.test(r.url()), { timeout: 7000 }).then(() => false, () => true);
+    const newFight = async () => { await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes'); await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3);
+      for (let i = 0; i < 100 && ((await srv() || {}).list || []).length !== 3; i++) await d.waitForTimeout(100); await quiet(); };
     no = await stub(d, 503); await step(1); await asked(no, 1); await d.click('#dmend'); await no.off();
-    const back = await d.waitForRequest(r => /turns\/dm\?/.test(r.url()), { timeout: 7000 }).then(() => true, () => false);
-    ok('End fight while the read waits: it stays ended, here and on the server', !back && !await d.$('#dmturns .dmturnl li.on') && !(await dmNow()).n, [back, await dmNow(), await order(d)]);
+    ok('End fight while the read waits: it stays ended, here and on the server', await noRead() && !(await here()).on && !await srv(), [await here(), await srv()]);
+    // End fight pressed first, on a server that takes nothing, then the board steps: both wait, End goes out first
+    await newFight(); no = await stub(d, 503);
+    const busy = r => r.request().method() === 'POST' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"status":503,"message":"no","data":{}}' }) : r.continue();
+    await d.route('**/api/tables/turns', busy); await d.click('#dmend'); await step(1); await asked(no, 1); await d.unroute('**/api/tables/turns', busy); await no.off();
+    let ended = false; for (let i = 0; i < 150 && !ended; i++) { ended = !await srv(); if (!ended) await d.waitForTimeout(100); }
+    ok('…End fight pressed before the step, the server busy: ended once it answers, and it stays so', ended && await noRead() && !(await here()).on && !await srv(), [ended, await here(), await srv()]);
+
+    // ── the co-DM's changes on this table while another one shows: taken on, never undone (review of #1016) ──
+    await newFight(); await show(''); await api('/api/tables/turns', { table: tid, turns: null }); await show(tid);
+    ok('back on a table whose fight the co-DM ended: it stays ended, here and on the server', !await srv() && !(await here()).on, [await srv(), await here()]);
+    await dmTab(d, 'combat'); await newFight(); await show('');
+    const theirs = () => { const since = Date.now(), rows = [['Zed', 9], ['Yan', 3]]; return { table: tid, turns: { since, round: 1, cur: 0, list: rows.map(([n, t]) => ({ n, t })) },
+      dm: { since, round: 1, cur: 0, list: rows.map(([n, t]) => ({ k: 'm:' + n.toLowerCase(), n, t })) } }; };
+    const theirsStays = async co => { const x = await srv(); return !!x && x.since === co.turns.since && x.list.length === 2 && (await here()).since === co.turns.since; };
+    let co = theirs(); const put = await api('/api/tables/turns', co); await show(tid);
+    ok('…whose co-DM started a new fight: that fight stays, and DM Tools is on it', put.s === 200 && await theirsStays(co), [put, await srv(), await here()]);
+
+    // ── a read fails, then the live stream is down while the co-DM starts a new fight: the retry finds that one ─
+    await d.addInitScript(watch.deaf);
+    await api('/api/tables/turns', { table: tid, turns: null }); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await quiet(); await newFight();
+    no = await stub(d, 503); await step(1); await asked(no, 1); await d.evaluate(() => { window.__deaf = true; });
+    co = theirs(); await api('/api/tables/turns', co); await no.off();
+    await d.waitForFunction(([k, s]) => JSON.parse(localStorage.getItem(k)).since === s, [key, co.turns.since], { timeout: 15000 }).catch(() => {}); await quiet();
+    ok('the retry after a new fight elsewhere takes that fight on, and leaves it on the server', await theirsStays(co), [await here(), await srv()]);
     ok('no script errors or CSP blocks', !d.errs.length, d.errs);
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

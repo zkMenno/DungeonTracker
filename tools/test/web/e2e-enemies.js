@@ -380,7 +380,7 @@ const B = watch.B;
   ok('…at 5 / 10 on the phone (the heal and the hit both count)', await m.waitForFunction(() => /5\s*\/\s*10/.test(document.querySelector('.foerow .foehp').textContent), null, { timeout: 5000 }).then(() => true, () => false));
   // the phone asleep: it hears nothing while the board heals that rat and hits it again. The next change it does hear
   // brings a fight with the yes/no it knew, so only the saves it missed tell it that the mark is gone from the strip
-  await m.addInitScript(() => { const add = EventSource.prototype.addEventListener; EventSource.prototype.addEventListener = function (t, f, o) { return add.call(this, t, e => { if (!window.__deaf) f(e); }, o); }; });
+  await m.addInitScript(watch.deaf);
   await settled(m); const hears = m.waitForResponse(r => /\/api\/realtime$/.test(r.url()) && r.request().method() === 'POST' && /foe_fights/.test(r.request().postData() || ''));
   await m.reload(); await m.waitForSelector('.foerow'); await hears;
   const board = (hp, cond) => m.evaluate(async ([hp, cond]) => { const table = localStorage.getItem('dm-table'), H = { 'content-type': 'application/json', Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token };
@@ -390,6 +390,22 @@ const B = watch.B;
   const slept = await board(8) === 200 && await mark(false) && await board(4) === 200;
   await m.evaluate(() => { window.__deaf = false; });
   ok('#1041: a phone that slept through a heal and a hit: "Bloodied" is back with the next change', slept && await board(4, 'Prone') === 200 && await mark(true), [slept, await strip()]);
+  // …but never over a newer fight (review of #1041): the phone goes offline with a hit unsent, the laptop hits too, ends
+  // the fight and starts another one. The phone hears none of it (a real offline phone's live stream is down, Playwright
+  // keeps it up). Back online its hit is saved, and its old order goes nowhere
+  const m3 = await page(1280); await signIn(m3, mEmail, false); await m3.goto(B + '/dm.html#combat'); await m3.waitForSelector('.foerow'); await settled(m3); await settled(m);
+  await m.evaluate(() => { window.__deaf = true; }); await m.context().setOffline(true); await openFirst(m); await m.fill('#foeamt', '1'); await m.click('[data-foehurt]');
+  await openFirst(m3); await m3.fill('#foeamt', '1'); await m3.click('[data-foehurt]'); await settled(m3);
+  await m3.click('#dmend'); await m3.click('#dmfight'); await m3.click('#foeinit'); await m3.waitForSelector('#dmturns .dmturnl li.on');
+  const fresh = await m3.evaluate(() => JSON.parse(localStorage.getItem('dm-turns-' + localStorage.getItem('dm-table'))).since);
+  const onServer = () => pl.evaluate(async () => { const t = (await window.SHEET.pb.collection('tables').getOne(SR.table.id)).turns; return t && t.since; });
+  let up = false; for (let i = 0; i < 100 && !up; i++) { up = await onServer() === fresh; if (!up) await pl.waitForTimeout(100); }
+  await settled(m3); await m3.context().close();
+  const read = m.waitForResponse(r => /\/collections\/tables\/records\//.test(r.url()), { timeout: 10000 }).then(() => true, () => false);
+  const wrong = m.waitForRequest(r => /\/api\/tables\/turns$/.test(r.url()) && r.method() === 'POST', { timeout: 6000 }).then(r => r.postData(), () => '');
+  await m.context().setOffline(false); await settled(m);
+  ok('a phone back online with an old hit reads the table first, and the fight the laptop started meanwhile stays', up && await read && !await wrong && await onServer() === fresh, [up, await wrong, fresh, await onServer()]);
+  await m.reload(); await m.waitForSelector('.foerow');
   // ✕ (take a character off) refused by the server (sweep #70 for #64): a message, and Pip is still seated
   await m.route('**/api/tables/kick', r => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, message: 'Something went wrong.', data: {} }) }));
   await dmTab(m, 'settings'); await m.click('[data-kick]'); await m.click('#dmaskyes'); await m.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});

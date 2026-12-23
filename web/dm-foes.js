@@ -409,7 +409,7 @@
     function takeFight(tid, fight, v){
       const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
       const x = F(tid), missed = x.on && v > x.v + 1; x.v = v; x.dirty = false; x.on = true; x.seen = seenOf(f); keepFight(tid);
-      if (S.tid === tid) { S.fight = f; if (S.open && !f.copies.some(c => c.id === S.open)) S.open = ''; H.repaint(); H.order(missed); }   // missed: saves this device never saw (asleep, offline) may have taken a mark off that is right again (#1041)
+      if (S.tid === tid) { S.fight = f; if (S.open && !f.copies.some(c => c.id === S.open)) S.open = ''; H.repaint(); H.order(missed, missed); }   // missed: saves this device never saw (asleep, offline) may have taken a mark off that is right again (#1041)
     }
     // Damage the server merged into a save (sent: the fight as sent, back: as stored): each copy's HP lost on the way,
     // taken off the same copy in this device's newer fight (and the open screen's), never below 0
@@ -518,7 +518,7 @@
         // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
         // still Hidden when its order arrived, and one just bloodied still above half its HP (#1041). So once a save
         // changed what players may see, or another device saved in between (its order took a mark off), it goes again.
-        const seen = seenOf(r.fight || fight); if (seen !== x.seen || between) { x.seen = seen; if (S.tid === tid) H.order(true); }
+        const seen = seenOf(r.fight || fight); if (seen !== x.seen || between) { x.seen = seen; if (S.tid === tid) H.order(true, between); }
         if (r.merged && (x.gen || 0) === gen && !other) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
         // …and when the DM changed the fight while this save travelled, lay that damage on the newer copy here, or the
         // next save (whose base is now r.v) would put the HP back and the player's hit would be lost (review, 19 Nov)

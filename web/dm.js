@@ -70,7 +70,7 @@
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
-    srvAt: {}, readFor: '', rows: '', later: null, miss: null,   // #863: the newest server time heard per table, the table whose order was read at load, the rows last sent, a change heard while sending; miss: a failed read of the turn, to try again (#1016)
+    srvAt: {}, readFor: '', rows: '', later: null, miss: null, missWait: 0,   // #863: the newest server time heard per table, the table whose order was read at load, the rows last sent, a change heard while sending; miss: a failed read of the turn, to try again, and the last wait for it (#1016)
     party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
     seats: { tid: '', list: null, msg: '', busy: '' },   // a campaign table's seats with their Hidden mark (#806), a Hide's answer, the seat being changed
     link: { tid: '', on: false, code: '', until: '', screens: 0, msg: '', busy: false },   // 🗺️ the board link of the table showing
@@ -110,7 +110,7 @@
     // unsubscribe took the new one with it; UX review, 8 Nov)
     if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
-    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); missDrop();
+    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); missDrop(); st.missWait = 0;
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id); }
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load(); items.load();
@@ -129,7 +129,7 @@
   // next roll. The table record is followed (its read rule: the DM and the seated); turnsAdopt takes a newer one only.
   function listenTurns(id){
     let had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
-    const got = rec => {
+    const got = st.take = (rec, owed) => {
       if (!st.cur || st.cur.id !== id || !rec) return;
       const v = rec.turns, on = !!(v && typeof v === 'object' && +v.since);
       // End fight on the other screen: the server's order went from on to none (review #419). Ended here too, without
@@ -140,14 +140,16 @@
       had = true; st.undone = false;
       // nothing newer than this screen knows (its own send's echo included), by the server's times only (#863: never
       // this device's clock, which may be minutes off); heard while this screen sends: looked at once the send is done
-      // (back on a table shown before: nothing to read, so its order may go out again, #1016)
       if (+v.at <= (st.srvAt[id] || 0)) { if (st.readFor !== id) { st.readFor = id; turnsSend(); } return; }
       if (st.sending) { st.later = v; return; }
-      adoptRead(id, v);
+      return adoptRead(id, v, owed);
     };
     st.unsub.push(window.follow(pb, 'tables', id, { have: true, fields: 'id,turns', on: e => got(e.record),
       read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, () => false) }));
-    got(st.cur);   // the turn as the table list brought it (have: no start read): the load's read of the DM's order (#863)
+    // a table shown before: its list entry is old by now, so its turn is read first and its order goes out after (#1016:
+    // it never went out, readFor stayed on the other table)
+    if (st.srvAt[id]) { had = turnsGet().on; st.readFor = ''; turnRead(id, had); }
+    else got(st.cur);   // the turn as the table list brought it (have: no start read): the load's read of the DM's order (#863)
   }
 
   // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────
@@ -260,7 +262,7 @@
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id, fightOn: () => !!st.cur && turnsGet().on, fightSince: () => turnsGet().since, barEnd: () => barEnd(),
-    repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend); the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
+    repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: (again, gap) => { if (gap) sendIfSame(); else if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend); the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
   // ── Tabs' cards loaded at the tab's first open (#787: the DM screen's first visit was over its weight budget).
   // lazy(o): the script /<o.file> (window[o.name].init(hooks) → {card(), load()}) and the requests its load() makes wait
   // until tab o.tab is shown; until then card() is a stand-in with the same id (o.id), so the swap after loading finds
@@ -581,7 +583,7 @@
     if (st.refused === sig) return;   // the server said no to exactly this; a change tries again
     st.sending = true; const tid = st.cur.id, wasRefused = st.refused;
     clearTimeout(st.retry);
-    const base = st.srvAt[tid] || (st.miss ? 1 : 0), moved = [];   // 1: the turn here was never read (#1016), so any order the server has for this fight is newer: refused, and read then
+    const base = st.srvAt[tid] || (st.missWait ? 1 : 0), moved = [];   // 1: the turn here was never read (#1016), so any order the server has for this fight is newer: refused, and read then
     try { const r = await api('/api/tables/turns', Object.assign({ table: tid, turns: body }, dm ? { dm } : {}, base ? { base } : {}));
       heard(tid, r && r.turns && r.turns.at);
       if (st.cur && st.cur.id === tid) { st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
@@ -596,6 +598,38 @@
     if (later && st.cur && st.cur.id === tid && (moved.length || +later.at > (st.srvAt[tid] || 0))) return adoptRead(tid, later, moved.length > 0);   // sends again from there if still different
     if (st.unsent !== was || st.refused !== wasRefused) paintTurns();
     if (!st.unsent && st.cur && (st.again || sigNow() !== st.sent)) turnsSend();   // changed (or asked again, #356) while sending
+  }
+  // The table's turn read afresh and taken as a live change is (listenTurns got): after a failed read, and on a table
+  // shown before, where another DM screen may have ended the fight or started one meanwhile (review of #1016: an old
+  // copy taken on brought that fight back). owed: this screen has an order that isn't out yet. A failure that may pass is
+  // tried again after 5, 10, 20… s, at most a minute apart, and as soon as the connection is back; meanwhile the DM sees
+  // the turn as it was.
+  const missDrop = () => { if (st.miss) clearTimeout(st.miss.t); st.miss = null; };
+  const mayPass = s => !s || s === 429 || s >= 500;
+  function missLater(tid, owed){
+    const { since, on } = turnsGet(), m = st.miss;
+    if (m && m.since === since && m.on === on) m.owed = m.owed || owed;   // one waits already: its time stands
+    else { missDrop(); st.missWait = Math.min(60000, st.missWait * 2 || 5000); st.miss = { tid, owed, since, on, t: setTimeout(missRead, st.missWait) }; }
+    if (owed) { st.unsent = true; paintTurns(); }
+  }
+  // Dropped when a fight started or ended here since: this screen's own order is the newer one then. An End fight that
+  // isn't out yet goes first, or the read would find the fight still on and take it back
+  async function missRead(){
+    const m = st.miss, T = turnsGet(); if (!m) return; missDrop();
+    if (T.since !== m.since || T.on !== m.on) { st.missWait = 0; return; }
+    if (!T.on && st.unsent) await turnsSend();
+    return turnRead(m.tid, m.owed);
+  }
+  async function turnRead(tid, owed){
+    let r; try { r = await pb.collection('tables').getOne(tid, { fields: 'id,turns', requestKey: null }); }
+    catch (e) { if (st.cur && st.cur.id === tid) { if (mayPass(e && e.status)) missLater(tid, owed); else { st.missWait = 0; st.readFor = tid; } } return; }
+    if (st.cur && st.cur.id === tid) { await st.take(r, owed); return r.turns; }
+  }
+  // Send again after a gap (another device saved since this one last heard, #1041): the order goes only for the
+  // fight that was running here before the read (one just taken on has rolls this screen may not have yet). A read that fails sends nothing: the next change does
+  async function sendIfSame(){
+    const tid = st.cur && st.cur.id, was = tid && turnsGet().since, v = tid && await turnRead(tid);
+    if (v && st.cur && st.cur.id === tid && turnsGet().on && +v.since === was) { st.again = true; turnsSend(); }
   }
   addEventListener('online', async () => { st.wait = 0; await missRead(); turnsSend(); });
   // The DM's whole order for the server (#863, D1; table_utils checkDmOrder): every row, by its key (rowKey), the DM's
@@ -619,30 +653,23 @@
   // this screen has heard. No turnStart here (D4): recharge and legendary actions run on this screen's own Next.
   // A table without a whole order ({}), or another fight: as before (turnsAdopt). Then the order counts as sent, unless
   // its rows changed here since the last send. On load this read comes before the first send.
-  // A read that failed but may pass (offline, too many requests, the server busy) is tried again after 5, 10, 20… s, at
-  // most a minute apart, and as soon as the connection is back (#1016: the old turn used to stay until the next change).
-  // Meanwhile the DM sees the turn as it was. refused: this screen's own send was turned down for v, so it isn't out yet.
-  async function adoptRead(tid, v, refused){
-    let d = null, s = 0; try { d = await api('/api/tables/turns/dm?table=' + encodeURIComponent(tid)); } catch (e) { s = e && e.status || -1; }
+  // A read that failed but may pass is tried again (missLater, #1016: the old turn used to stay until the next change).
+  // owed: this screen's own send was turned down for v, so it isn't out yet.
+  async function adoptRead(tid, v, owed){
+    let d = null, s = 0; try { d = await api('/api/tables/turns/dm?table=' + encodeURIComponent(tid)); } catch (e) { s = e && e.status; }
     if (!st.cur || st.cur.id !== tid) return;
-    const wait = st.miss ? Math.min(60000, st.miss.wait * 2) : 5000; missDrop();
-    if (!d && (s < 0 || s === 429 || s >= 500) && +v.at > (st.srvAt[tid] || 0)) {
-      const { since, on } = turnsGet(); st.miss = { tid, v, since, on, wait, t: setTimeout(missRead, wait) };
-      if (refused) { st.unsent = true; paintTurns(); } }
+    if (!d && mayPass(s) && +v.at > (st.srvAt[tid] || 0)) missLater(tid, owed); else { missDrop(); st.missWait = 0; }
     const T = turnsGet(), before = JSON.stringify(T);
     if (d && +d.since && +d.since === T.since) {
       const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
       if (+d.at > (st.srvAt[tid] || 0) && !same) { const i = list.findIndex(x => rowKey(x) === d.key);
         store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || '') })); }
     } else if (d) turnsAdopt(v);
-    if (d) { heard(tid, d.at); heard(tid, v && v.at); }
+    if (d) { if (+d.since === turnsGet().since) heard(tid, d.at); heard(tid, v && v.at); }   // (d of a fight newer than v isn't taken on, so not heard either: its own change brings it, #1016)
     const pub = turnsPublic();
     if (JSON.stringify(turnsGet()) !== before) { if (!pub || !pub.list.length || rowsOf(turnsDm()) === st.rows) st.sent = sigNow(); paintTurns(); }
     st.readFor = tid; if (d) return turnsSend();
   }
-  const missDrop = () => { if (st.miss) clearTimeout(st.miss.t); st.miss = null; };
-  // the failed read again, unless a fight started or ended here since (this screen's own order is the newer one then)
-  function missRead(){ const m = st.miss; if (!m) return; clearTimeout(m.t); const T = turnsGet(); if (T.since === m.since && T.on === m.on) return adoptRead(m.tid, m.v, st.unsent); missDrop(); }
   // The server's copy is newer than this device's (the DM moved on from another device): take its fight, round and turn
   function turnsAdopt(v){
     if (!v || typeof v !== 'object' || !+v.since) return;
