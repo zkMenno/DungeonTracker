@@ -151,15 +151,29 @@ const B = watch.B;
     ok('WebGL is there in this browser (else the 3D checks below mean nothing)', can);
     if (can) {
       await p.evaluate(() => window.d3Load && window.d3Load()); await p.waitForFunction(() => !!window.THREE, null, { timeout: 20000 });
-      const roll = () => p.evaluate(() => new Promise(done => { const r0 = D3.r, f0 = r0 ? r0.info.render.frame : 0;
-        dice3d([{ s: 20, v: 17 }, { s: 6, v: 4 }], () => done({ same: r0 === D3.r, frames: D3.r ? D3.r.info.render.frame - (r0 === D3.r ? f0 : 0) : 0, lost: D3.r ? D3.r.getContext().isContextLost() : null }), { set: diceSet() }); }));
+      // What shows that a roll drew 3D dice, however few frames a busy machine gets (#1054: it counted frames, and a loaded
+      // run got 9 of the 11 it wanted). The throw calls done() in the same task as its last render, so the picture can still
+      // be read from the canvas: px, the pixels the landed dice cover. moved: both dice were drawn somewhere else first.
+      const roll = () => p.evaluate(() => new Promise(done => { const r0 = D3.r; let first = null, r, draw, dice;
+        const pose = () => dice.map(d => d.position.toArray());
+        dice3d([{ s: 20, v: 17 }, { s: 6, v: 4 }], () => {
+          const out = { same: r0 === r, lost: true, on: false, px: 0, moved: false };
+          if (r) { const gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4); r.render = draw;
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); for (let i = 3; i < a.length; i += 4) if (a[i]) out.px++;
+            out.lost = gl.isContextLost(); out.on = !!document.querySelector('.fxdice canvas.dice3d');
+            const last = pose(); out.moved = !!first && last.length === 2 && last.every((q, i) => Math.hypot(q[0] - first[i][0], q[1] - first[i][1]) > 1); }
+          done(out); }, { set: diceSet() });
+        // (the renderer and the dice are there once dice3d returns; the first render comes two frames later)
+        r = D3.r; if (!r) return; draw = r.render; dice = D3.scene.children.filter(c => c.isMesh).slice(-2);
+        r.render = function () { draw.apply(this, arguments); if (!first) first = pose(); }; }));
+      const drawn = x => x.on && !x.lost && x.moved && x.px > 2000;
       const r1 = await roll();
-      ok('a roll draws 3D dice (' + r1.frames + ' frames)', r1.frames > 10 && r1.lost === false, r1);
-      await p.evaluate(() => D3.r.getContext().getExtension('WEBGL_lose_context').loseContext()); await p.waitForTimeout(300);
+      ok('a roll draws 3D dice that roll in and land', drawn(r1), r1);
+      await p.evaluate(() => D3.r.getContext().getExtension('WEBGL_lose_context').loseContext()); await p.waitForFunction(() => D3.lost === D3.r, null, { timeout: 15000 }).catch(() => {});
       const r2 = await roll();
-      ok('after the WebGL context is lost, the next roll draws 3D dice again on a new renderer (' + r2.frames + ' frames)', !r2.same && r2.frames > 10 && r2.lost === false, r2);
+      ok('after the WebGL context is lost, the next roll draws 3D dice again on a new renderer', !r2.same && drawn(r2), r2);
       const r3 = await roll();
-      ok('…and the one after uses that renderer again', r3.same && r3.frames > 10, r3);
+      ok('…and the one after uses that renderer again', r3.same && drawn(r3), r3);
     }
     await p.context().close();
   }
