@@ -111,13 +111,16 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     out = { id: r.id, v: r.getInt("v"), fight };
     note = { rid: r.id, had, hadV, v: r.getInt("v") };
     // what players may know of it, on the map-mode board (decision 1); never a reason for the DM's save to fail (review, 18 Nov)
-    let under = [];   // the copies under the board's fog (#338): hidden from players like a Hidden one
+    let under = null;   // null: not known (it failed); the copies under the board's fog (#338): hidden from players like a Hidden one
     try { under = require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight, r) || []; } catch (err) { console.log("board foes: " + err); }
     try { out.fogged = require(`${__hooks}/board_hooks.js`).fogOf(r); } catch (_) {}
-    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send
+    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send; one just
+    // bloodied gets its mark, when the order came before this save (#1041, board_utils marksBack; not without the fog)
     try {
       const had = u.turnsOf(T);
-      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(had, require(`${__hooks}/board_fog.js`).fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
+      if (had) { const bu = require(`${__hooks}/board_utils.js`), known = require(`${__hooks}/board_fog.js`).fogHidden(fight, under || []);
+        let seen = bu.turnsSeen(had, known, "{{plain:home.dm.hiddenRow}}");
+        if (under) try { seen = bu.marksBack(seen, require(`${__hooks}/board_hooks.js`).J(r, "turns_dm"), known); } catch (err) { console.log("marks back: " + err); }
         if (!bu.sameJson(seen, had)) { T.set("turns", seen); tx.save(T); } }   // key order aside (stored JSON comes back sorted: #329)
     } catch (err) { console.log("turns seen: " + err); }
   });

@@ -392,6 +392,8 @@ function foesSummary(fight, pics) {
 // A turn row's key in fight.init: a players' row by its name in lower case; a row of the DM's whole order (#863) by its
 // key k ("m:" + the init key; none for a character or the Lair), with "<" as the fight keeps it (foes_utils txt: "‹")
 const initKey = x => x.k === undefined ? String(x.n).toLowerCase() : String(x.k).slice(0, 2) === "m:" ? String(x.k).slice(2).replace(/</g, "‹") : null;
+// whether players may read a copy as bloodied: standing, at half its HP or below, shown at "b" or "p", not switched off
+const showsBloodied = (fight, c) => { const v = visOf(c), hp = Number(c.hp) || 0; return (v === "b" || v === "p") && !hidesBloodied(fight, c) && hp > 0 && hp * 2 <= (Number(c.max) || 1); };
 function turnsSeen(turns, fight, hiddenName) {
   if (!turns || !Array.isArray(turns.list)) return turns;
   const init = fight && fight.init && typeof fight.init === "object" ? fight.init : {};
@@ -409,11 +411,30 @@ function turnsSeen(turns, fight, hiddenName) {
     }
     const y = Object.assign({}, x);
     if (y.b && fight && fight.hb === true) delete y.b;   // the table's hide-bloodied switch (#347), whatever the row's copies
-    if (y.b && cs.length && !cs.some(c => { const v = visOf(c), hp = Number(c.hp) || 0; return (v === "b" || v === "p") && !hidesBloodied(fight, c) && hp > 0 && hp * 2 <= (Number(c.max) || 1); })) delete y.b;
+    if (y.b && cs.length && !cs.some(c => showsBloodied(fight, c))) delete y.b;
     if (isCur) cur = list.length;
     list.push(y);
   });
   return Object.assign({}, turns, { list, cur });
+}
+
+// "Bloodied" back on the players' strip (#1041): a hit sends the turn order and the fight; when the order lands first,
+// turnsSeen takes the mark off by the HP still stored. Once the fight is saved, a row the players already see gets it
+// again when the DM's order has it there and a copy it stands for shows bloodied now: what the next step or fog move
+// would build from that order too (table_utils playersCopy). turns: the strip after turnsSeen; order: the DM's whole
+// order (foe_fights.turns_dm); fight: as players may know it (fogHidden).
+// Only the yes/no, from the HP just saved: never a row, name or number (three tries on #711 rebuilt or marked rows from
+// the order and leaked deleted or fogged enemies). A name on two rows, or one behind the screen: left as it is.
+function marksBack(turns, order, fight) {
+  if (!turns || !Array.isArray(turns.list) || !order || order.full !== true || order.since !== turns.since || !Array.isArray(order.list)) return turns;
+  const init = fight && fight.init && typeof fight.init === "object" ? fight.init : {}, copies = fight && Array.isArray(fight.copies) ? fight.copies : [];
+  return Object.assign({}, turns, { list: turns.list.map(x => {
+    if (x.c || x.b) return x;
+    const rows = order.list.filter(o => o.n === x.n);
+    if (rows.length !== 1 || turns.list.filter(y => y.n === x.n).length !== 1 || !rows[0].b || rows[0].c || rows[0].s) return x;
+    const key = initKey(rows[0]), ids = key !== null && Object.prototype.hasOwnProperty.call(init, key) ? init[key] : null;
+    return Array.isArray(ids) && copies.some(c => c && ids.indexOf(c.id) >= 0 && showsBloodied(fight, c)) ? Object.assign({}, x, { b: true }) : x;
+  }) });
 }
 
 // The board link (#240, decision 4): an 8-letter code the DM's screen shows for a shared tablet, as "ABCD EFGH" (#320,
@@ -563,4 +584,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? lean(u[u.length - 1]) : null, lr: r.length ? lean(r[r.length - 1]) : null };
 }
 
-module.exports = { charId, halfOf, applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, initKey, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };
+module.exports = { charId, halfOf, applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, marksBack, initKey, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };

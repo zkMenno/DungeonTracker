@@ -93,6 +93,47 @@ check('a player reads the turn order: the enemy row has exactly a name, no numbe
 check('…and nothing on the table record carries HP or AC', s==200 and all(k not in json.dumps(v) for k in ['"hp"','"ac"','"max"','Scimitar']), v)
 s,r = turns(False); check('not bloodied: the row has no b at all', s==200 and r['turns']['list'][1]=={'n':'Goblins','t':None}, r)
 
+# ── "Bloodied" when the order lands before the fight that hurts (#1041; #711's three leaks) ──────────────────
+# A small fight of its own: grunts (a group of two), an ogre and a wolf. order(rows): the DM's whole order, as DM Tools
+# sends it; save(**hp or fields per copy): the fight; strip(): what the player reads
+MO = {'ga':dict(name='Grunt 1',max=10,hp=10), 'gb':dict(name='Grunt 2',max=10,hp=10), 'og':dict(name='Ogre',max=20,hp=20), 'wo':dict(name='Wolf',max=8,hp=8)}
+INIT = {'grunts':['cpga','cpgb'], 'ogre':['cpog'], 'wolf':['cpwo']}; SINCE = now-500
+def save(init=INIT, drop=(), extra={}, **ch):
+    cs = [dict(MO[k], id='cp'+k, t='ty00', cond=[], lu=0, sp=[], **{}) for k in MO if k not in drop]
+    for c in cs: c.update(ch.get(c['id'][2:], {}))
+    return req('POST','/api/foes/fight',{'table':T,'fight':dict({'types':{'ty00':gob},'num':{},'lair':False,'copies':cs,'init':{k:v for k,v in init.items()}}, **extra)},td)[0]==200
+ROWS = [dict(k='c:'+ca['id'],n='Pip',t=15,c=ca['id']), dict(k='m:grunts',n='Grunts',t=12), dict(k='m:ogre',n='Ogre',t=9), dict(k='m:wolf',n='Wolf',t=4)]
+def order(rows=ROWS, since=None, **mark):
+    rows = [dict(r, **mark.get(r['k'][2:], {})) for r in rows]
+    pub = [{k:v for k,v in r.items() if k not in ('k','s','l')} for r in rows]
+    return req('POST','/api/tables/turns',{'table':T,'turns':{'since':since or SINCE,'round':1,'cur':0,'list':pub},'dm':{'since':since or SINCE,'round':1,'cur':0,'list':rows}},td)[0]==200
+def strip(): return req('GET','/api/collections/tables/records/'+T,tok=ta)[1]['turns']['list']
+def marked(): return [x['n'] for x in strip() if x.get('b')]
+B = {'b':True}
+ok_ = save() and order(grunts=B); check('#1041: the order (bloodied) lands before the fight that hurts: no mark yet', ok_ and marked()==[], strip())
+at = req('GET','/api/collections/tables/records/'+T,tok=ta)[1]['turns']['at']
+ok_ = save(ga={'hp':5}); check('…the fight save brings it, on that row alone, nothing else changed', ok_ and strip()==[{'n':'Pip','t':15,'c':ca['id']},{'n':'Grunts','t':12,'b':True},{'n':'Ogre','t':9},{'n':'Wolf','t':4}], strip())
+check('…and the turn\'s time stays (no screen takes it for a moved turn)', req('GET','/api/collections/tables/records/'+T,tok=ta)[1]['turns']['at']==at)
+s_,r = req('POST','/api/tables/turns/step',{'table':T,'dir':1,'at':at},td); check('…the board\'s Next turn keeps it', s_==200 and marked()==['Grunts'], [r, strip()])
+ok_ = save() and order() and save(ga={'hp':5}); check('an order without the mark (a hit on the board, DM Tools closed): none, as after Next turn', ok_ and marked()==[], strip())
+ok_ = order(grunts=B) and save(ga={'hp':0}); check('…at 0 HP it goes', ok_ and marked()==[], strip())
+ok_ = order(grunts=B) and save(ga={'hp':5}); check('…healed from 0 to half, the order first: it comes back', ok_ and marked()==['Grunts'], strip())
+ok_ = save(ga={'hp':5}, extra={'hb':True}) and marked()==[] and order(grunts=B) and save(ga={'hp':5}); check('…hide Bloodied on, then off with the order first: it comes back', ok_ and marked()==['Grunts'], strip())
+for what, ch in [('Name only', dict(ga={'hp':5,'vis':'n'})), ('its own hide-Bloodied switch', dict(ga={'hp':5,'hb':True})), ('Hidden beside a healthy one that shows', dict(ga={'hp':5,'vis':'h'}))]:
+    ok_ = save() and order(grunts=B) and save(**ch); check('no mark: the bloodied copy is '+what, ok_ and marked()==[], strip())
+ok_ = save() and order(grunts=B) and save(ga={'hp':5}, extra={'hb':True}); check('no mark: hide Bloodied is on for the fight', ok_ and marked()==[], strip())
+ok_ = save() and order(wolf={'s':True,'b':True}) and save(wo={'hp':1}); check('no mark: a row rolled behind the screen', ok_ and marked()==[] and 'Wolf' not in json.dumps(strip()), strip())
+two = ROWS[:3]+[dict(k='m:grunts b',n='Grunts',t=4)]
+ok_ = save(init=dict(INIT, **{'grunts b':['cpwo']})) and order(two) and save(init=dict(INIT, **{'grunts b':['cpwo']}), wo={'hp':1}); check('no mark: two rows with one name (it would not say which)', ok_ and marked()==[], strip())
+# the three leaks: a row never comes back, whatever the order still holds
+ok_ = save(og={'vis':'h'}) and order(ogre=B) and 'Ogre' not in json.dumps(strip()); ok_ = ok_ and save(drop=('og',), init={k:v for k,v in INIT.items() if k!='ogre'}, ga={'hp':5})
+check('a Hidden enemy the DM deletes: its name and number never reach the players', ok_ and [x['n'] for x in strip()]==['Pip','Grunts','Wolf'], strip())
+imp = dict(INIT, pip=['cpog']); rows = [dict(k='m:pip',n='Pip',t=18,b=True)]+ROWS[:2]+ROWS[3:]
+ok_ = save(init=imp, og={'vis':'h','hp':5}) and order(rows, grunts=B); ok_ = ok_ and save(init=INIT, drop=('og',), ga={'hp':5})
+check('a Hidden impostor named like a seated character, deleted: no row at 18, no mark on Pip', ok_ and not any(x.get('t')==18 for x in strip()) and marked()==['Grunts'], strip())
+ok_ = save(ga={'hp':5}) and order(grunts=B) and save(ga={'hp':5,'vis':'h'}) and marked()==[]; ok_ = ok_ and save(drop=('ga','gb'), init={k:v for k,v in INIT.items() if k!='grunts'})
+check('a group whose bloodied copy was out of sight, deleted: no mark', ok_ and marked()==[], strip())
+
 # ── The fight goes with the table ─────────────────────────────────────────
 # (A DM seat changing hands deletes it too: table.pb.js /api/dm/check and /api/dm/leave call dropFoes, and the read
 # rule asks that the reader is still the table's DM. A code table's own DM can't step down, so that path is the

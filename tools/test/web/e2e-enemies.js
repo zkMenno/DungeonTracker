@@ -318,7 +318,12 @@ const B = watch.B;
   ok('phase 3: the player sees the rats in the order, not bloodied yet', /Old Rat/.test(await strip()) && !/Bloodied/.test(await strip()), await strip());
   // the roll has finished: the button is spent (no primary: nothing left to roll), not just busy (#946; it never comes back on)
   await m.waitForSelector('#foeinit', { state: 'detached' });
+  // #1041: the turn order lands before the fight save (a slow line, a busy phone), every time here: the save waits 1.5 s
+  await m.waitForFunction(() => { const x = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'), f = (x.f || {})[localStorage.getItem('dm-table')]; return f && f.on && !f.dirty; });   // the fight at full HP is on the account
+  const slow = async r => { if (r.request().method() === 'POST') await new Promise(n => setTimeout(n, 1500)); await r.continue(); };
+  await m.route('**/api/foes/fight', slow); const saved = m.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST');
   await m.evaluate(() => document.querySelector('.foerow .foehead').click()); await m.fill('#foeamt', '5'); await m.click('[data-foehurt]');   // Old Rat 1: 5 / 10, half
+  await saved; await m.unroute('**/api/foes/fight', slow);
   // #711: guard #turnlist against transient null during SSE redraw so waitForFunction doesn't throw and bail early
   const bled = await pl.waitForFunction(() => { const el = document.querySelector('#turnlist'); return !!el && /Bloodied/.test(el.textContent); }, null, { timeout: 15000 }).then(() => true, () => false);
   ok('phase 3: one rat at half its HP: the player sees "Bloodied" on the group\'s row (any standing one)', bled, await strip());
