@@ -20,7 +20,8 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless H
     // two frames, so the browser's own scroll anchoring has had its say before a box is read
     const settle = () => d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     // a tap the way a thumb does it: the target is brought into view first, then its place is read, then the tap
-    const tap = async sel => { const l = d.locator(sel).first(); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await settle(); const y = (await l.boundingBox()).y; await l.click(); await settle(); return y; };
+    const tap = async sel => { const l = d.locator(sel).first(); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await settle();
+      const y = await l.evaluate(e => e.getBoundingClientRect().top); await l.click(); await settle(); return y; };   // (evaluate waits for the element when a live redraw has just replaced it; boundingBox answered null)
     // the free part of the screen: under the tab bar, above the phone's dock
     const seen = sel => d.evaluate(s => { const e = document.querySelector(s); if (!e) return { gone: s }; const r = e.getBoundingClientRect(), bar = document.querySelector('.dmtabs').getBoundingClientRect(), k = document.querySelector('.dmdock');
       const lo = k && k.getClientRects().length ? k.getBoundingClientRect().top : innerHeight, l = e.closest('.foelist'), L = l && l.getBoundingClientRect();
