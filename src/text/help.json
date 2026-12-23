@@ -357,7 +357,7 @@
     "li22": "A tablet, laptop or TV in the middle of the table can show the map for everyone, without an account.",
     "li23": "<b>To set it up:</b> in the DM Tools open <b>⚙️ Settings</b> and tap <b>Show a table screen</b>, or on any seated player’s map open <b>Table</b> and tap <b>📺 Table screen</b>. The screen opens <b>dungeontracker.com/tablet</b>, scans the QR or types the 8 letters, and waits until whoever showed the code, the DM or the co-DM taps <b>Allow</b>.",
     "li24": "Each link lets one screen in and lasts until the time it shows (12 hours at most); a table has up to 4 links open. <b>End map link</b> sends that screen away.",
-    "li25": "The table screen moves tokens, renames, places cover and sets the grid. It never shows enemy numbers or anything hidden, because everyone can see it.",
+    "li25": "The table screen moves tokens, renames, places cover and sets the grid. It never shows enemy numbers or anything hidden, because everyone can see it. Distances are in the units of the player who opened it.",
     "h26": "Tokens, Lock tokens and Undo",
     "li27": "<b>Moving around:</b> drag a token to move it; drag empty space to move the view; pinch or scroll to zoom. <b>⤢&nbsp;Fit</b>, <b>◎&nbsp;Follow me</b> and <b>▣&nbsp;Show all</b> (in <b>View</b>) bring things back.",
     "li28": "<b>Anyone at the table</b> may move any token; the move shows on every screen within a second.",

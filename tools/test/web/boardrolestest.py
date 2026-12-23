@@ -196,11 +196,12 @@ req('POST', '/api/board/link/allow', {'table': T, 'screen': waiting_ids(td)[0], 
 s, JS = wait_for(JW['wait']); SP = JS.get('token') if isinstance(JS, dict) else None
 check('…and comes in as a spectator', s == 200 and SP and JS.get('kind') == 'spectator', JS)
 s, r = req('POST', '/api/board/open', {'table': T}, SP); check('spectator: opens the board, its role "spectator"', s == 200 and r.get('role') == 'spectator', [s, r.get('role')])
-# #980: a device without an account reads distances in the DM's units; empty counts as imperial (#969)
-check('spectator: the DM\'s units, imperial when none is chosen', r.get('units') == 'imperial', r.get('units'))
+# #1050: a device without an account reads distances in the units of whoever opened its link; empty counts as imperial (#969)
+check('spectator: its host\'s units (the DM), imperial when none is chosen', r.get('units') == 'imperial', r.get('units'))
 req('PATCH', '/api/collections/users/records/' + idd, {'units': 'metric'}, td)
 s, r = req('POST', '/api/board/open', {'table': T}, SP); check('…metric once the DM\'s account is', r.get('units') == 'metric', r.get('units'))
 check('…and nothing else of the DM\'s account', not any(k in json.dumps(r) for k in ('email', 'username')), sorted(r))
+s, r = req('POST', '/api/board/open', {'table': T}, SCR); check('…the central screen a player opened keeps that player\'s units: imperial, not the DM\'s', s == 200 and r.get('units') == 'imperial', [s, r.get('units') if isinstance(r, dict) else r])
 s, r = req('POST', '/api/board/open', {'table': T}, ta); check('a player\'s answer has no units (their own account says)', s == 200 and 'units' not in r, sorted(r))
 req('PATCH', '/api/collections/users/records/' + idd, {'units': 'imperial'}, td)
 for what, body, path in [('move', {'id': ca['id'], 'x': 2, 'y': 2}, '/api/board/move'), ('undo', {}, '/api/board/undo'), ('redo', {}, '/api/board/redo'),
