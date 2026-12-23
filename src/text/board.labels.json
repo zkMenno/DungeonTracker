@@ -286,10 +286,10 @@
     "yourMoveDashedHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
     "theirMoveHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
     "theirMoveDashedHex": "Turn mode on a hex map (#480): as yourMove/theirMove",
-    "yourMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
-    "yourMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
-    "theirMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
-    "theirMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove"
+    "yourMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove; {n} is a distance with its unit, like 20 ft",
+    "yourMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove; {n} is a distance with its unit, like 20 ft",
+    "theirMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove; {n} is a distance with its unit, like 20 ft",
+    "theirMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove; {n} is a distance with its unit, like 20 ft"
   },
   "units": {
     "_": [
