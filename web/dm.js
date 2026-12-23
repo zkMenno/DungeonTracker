@@ -110,7 +110,7 @@
     // unsubscribe took the new one with it; UX review, 8 Nov)
     if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
-    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
+    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0;
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id); }
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load(); items.load();
@@ -259,7 +259,7 @@
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id, fightOn: () => !!st.cur && turnsGet().on, fightSince: () => turnsGet().since, barEnd: () => barEnd(),
-    repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend); the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
+    repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: () => { paintTurns(); return turnsSend(); } });   // the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
   // ── Tabs' cards loaded at the tab's first open (#787: the DM screen's first visit was over its weight budget).
   // lazy(o): the script /<o.file> (window[o.name].init(hooks) → {card(), load()}) and the requests its load() makes wait
   // until tab o.tab is shown; until then card() is a stand-in with the same id (o.id), so the swap after loading finds
@@ -571,10 +571,16 @@
   // #863: with the players' copy (still checked, for the server's older shape) goes the DM's whole order (turnsDm) and
   // base, the newest server time this screen has heard: a turn moved since (the board's Next, the other DM screen) is
   // refused (409 turnsMoved), taken on here (adoptRead), and this order sent again only if it still differs.
+  // The server reads the players' copy through the fight it has stored, and a fight save only takes rows and marks away.
+  // The order goes out at once, the fight's save 400 ms later: an enemy just shown again (#356) was still Hidden when its
+  // order arrived, one just bloodied still above half its HP (#1041). So an order sent while this screen's fight wasn't
+  // saved (st.early: its fight's since) goes again once it is. Only then: sending again for another device's saves put an
+  // older order over a newer one (two reviews of #1041).
   async function turnsSend(){
     if (!st.cur || !st.loaded.table || !st.loaded.dm || st.sending || st.readFor !== st.cur.id) return;   // the server's turn read first (adoptRead)
     const T = turnsGet(), body = turnsPublic(), dm = turnsDm(), was = st.unsent;
     if (!T.on && !T.at) return;
+    const unsaved = foes.unsaved(); if (st.early && !unsaved) { if (T.on && st.early === T.since) st.again = true; st.early = 0; }
     const sig = st.cur.id + JSON.stringify([body, dm]), again = st.again; st.again = false;
     if (sig === st.sent && !again) { st.unsent = false; if (was) paintTurns(); return; }
     if (st.refused === sig) return;   // the server said no to exactly this; a change tries again
@@ -583,10 +589,10 @@
     const base = st.srvAt[tid], moved = [];
     try { const r = await api('/api/tables/turns', Object.assign({ table: tid, turns: body }, dm ? { dm } : {}, base ? { base } : {}));
       heard(tid, r && r.turns && r.turns.at);
-      if (st.cur && st.cur.id === tid) { st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
+      if (st.cur && st.cur.id === tid) { if (unsaved && body) st.early = body.since; st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
       const s = e && e.status;
-      if (s === 409 && e.response && e.response.code === 'turnsMoved') moved.push(e.response.turns || {});
+      if (s === 409 && e.response && e.response.code === 'turnsMoved') { moved.push(e.response.turns || {}); if (again) st.again = true; }   // (sent again for the save: still owed once the newer turn is taken on)
       else if (!s || s === 429 || s >= 500) { if (again) st.again = true; st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
       else { st.unsent = false; st.refused = sig; }
     }
@@ -594,7 +600,7 @@
     const later = moved[0] || st.later; st.later = null;
     if (later && st.cur && st.cur.id === tid && (moved.length || +later.at > (st.srvAt[tid] || 0))) return adoptRead(tid, later);   // sends again from there if still different
     if (st.unsent !== was || st.refused !== wasRefused) paintTurns();
-    if (!st.unsent && st.cur && (st.again || sigNow() !== st.sent)) turnsSend();   // changed (or asked again, #356) while sending
+    if (!st.unsent && st.cur && (st.again || (st.early && !foes.unsaved()) || sigNow() !== st.sent)) turnsSend();   // changed, or the fight saved, while sending
   }
   addEventListener('online', () => { st.wait = 0; turnsSend(); });
   // The DM's whole order for the server (#863, D1; table_utils checkDmOrder): every row, by its key (rowKey), the DM's
