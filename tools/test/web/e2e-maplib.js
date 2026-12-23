@@ -6,6 +6,9 @@
 // on the board; the library steps aside once the map is down. Filters (#662 C), on a phone: "standard + cave &
 // underground + eerie" in three chip taps leaves a short list of caves; AND across groups, OR inside one; a count;
 // remembered on the device; one tap clears.
+// Names (#1039): the tavern keeps its name in Maps, its menu, the delete question and the Fog panel; a second one is
+// "Village tavern (2)", an uploaded picture "Map 2"; players read it in Go to and the "table gathers" toast, never a hidden
+// map's; a 60-character name or markup in it breaks nothing at 320 px.
 // Code: web/board.js (mapLib, libChips, libHits, libList, libPanel, libPick in the Maps panel), web/art/maps/ (tools/art/map_library.py).
 // The DM on a laptop (1280 × 800), then the same window at 375 × 812, then the DM's phone (375 × 812, touch, dark). Screenshots: maplib-*.png in $OUT.
 // Run: node tools/test/web/e2e-maplib.js [server URL], or through bash tools/verify.sh e2e-maplib.
@@ -146,6 +149,56 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   ok('no page errors in the edge cases', !wp.errs.filter(e => !/404|index\.json/.test(e)).length, wp.errs.slice(0, 5));
   ok('no page errors on the phone', !pp.errs.length, pp.errs.slice(0, 5));
   await ph.close();
+
+  // ── Names (#1039) ──
+  { const rows = () => db.$$eval('.bmrow .bmpick', e => e.map(x => x.textContent.trim()));
+    const rowsAre = l => watch.until(db, l => [...document.querySelectorAll('.bmrow .bmpick')].map(x => x.textContent.trim()).join('|') === l, l.join('|'), 20000);
+    const maps = () => db.evaluate(() => BOARD.walls().maps.slice().sort((x, y) => x.order - y.order).map(m => ({ id: m.id, name: m.name, x: m.x, y: m.y, w: m.w * m.scale, h: m.h * m.scale })));
+    const settle = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const mapsPanel = async () => { await db.reload(); await db.waitForFunction(() => document.body.classList.contains('ready')); await watch.tool(db, '#bmapsbtn'); await db.waitForSelector('.bmrow'); };
+    await db.setViewportSize({ width: 1280, height: 800 }); await mapsPanel();
+    ok('Maps lists the tavern by its name, after a reload too', await rowsAre(['Village tavern']), await rows());
+    const pic = Buffer.from(await db.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const x = c.getContext('2d'); x.fillStyle = '#41583f'; x.fillRect(0, 0, 600, 400); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+    let sent = ''; const grab = q => { if (q.method() === 'POST' && /\/api\/board\/map\//.test(q.url())) sent = (q.postDataBuffer() || '').toString('latin1').slice(0, 600); }; db.on('request', grab);
+    await db.setInputFiles('#bfile', { name: 'ch4-boss-lair.png', mimeType: 'image/png', buffer: pic });
+    ok('an uploaded picture is "Map 2"', await rowsAre(['Village tavern', 'Map 2']), await rows());
+    ok('…and its file\'s name never leaves the device', !!sent && !/boss-lair/.test(sent) && !/name="name"/.test(sent), sent.slice(0, 200)); db.off('request', grab);
+    await db.click('[data-act="maplib"]'); await db.fill('#bmlq', 'village tavern'); await db.click('[data-act="libpick"][data-id="tavern-generic"]');
+    ok('a second tavern is "Village tavern (2)"', await rowsAre(['Village tavern', 'Map 2', 'Village tavern (2)']), await rows());
+    await db.screenshot({ path: path.join(OUT, 'mapnames-maps-1280.png') });
+    const [tav] = await maps(), menu = () => db.evaluate(() => (document.querySelector('#bctx') || {}).textContent || '');
+    const onMap = m => db.evaluate(m => { const s = BOARD.geom.toScreen(m.x + m.w / 2, m.y + m.h / 2); return { x: s.x, y: s.y }; }, m);
+    const look = m => db.evaluate(m => BOARD.view.set({ z: 0.2, cx: m.x + m.w / 2, cy: m.y + m.h / 2, sx: 500, sy: 400 }), m);
+    await look(tav); { const c = await onMap(tav); await db.mouse.click(c.x, c.y, { button: 'right' }); } await db.waitForSelector('#bctx');
+    ok('the tavern\'s menu carries its name', /Village tavern/.test(await menu()), await menu());
+    await db.click('#bctx .bctxi >> text="Delete map"').catch(() => db.click('#bctx .bctxi >> text=/^Delete/')); await settle(db);
+    ok('…and so does the question before deleting', /Delete Village tavern for good\?/.test(await menu()), await menu());
+    await db.keyboard.press('Escape');
+    // the player: Go to, the toast, a hidden map
+    await a.goto(B + '/board/' + tid); await a.waitForFunction(() => document.body.classList.contains('ready') && BOARD.walls().maps.length === 3);
+    const goList = async () => { await watch.tool(a, '#bgoto'); await a.waitForSelector('#bctx .bctxi'); const l = await a.$$eval('#bctx .bctxi', e => e.map(x => x.textContent.trim())); await a.keyboard.press('Escape'); await a.waitForSelector('#bctx', { state: 'detached' }).catch(() => {}); return l; };
+    { const l = await goList(); ok('the player\'s Go to lists the names', ['Village tavern', 'Map 2', 'Village tavern (2)'].every(n => l.includes(n)), l); }
+    await watch.call(d, '/api/board/focus', { table: tid, map: tav.id });
+    ok('…and "The table gathers at Village tavern."', await watch.until(a, () => /The table gathers at Village tavern\./.test(document.querySelector('#btoasts').textContent)), await a.textContent('#btoasts'));
+    await watch.call(d, '/api/board/layout', { table: tid, maps: [{ id: tav.id, hidden: true }] });
+    ok('a hidden map\'s name leaves the player\'s page', await watch.until(a, id => BOARD.walls().maps.every(m => m.id !== id), tav.id));
+    { const l = await goList(); ok('…Go to has only the shown ones', l.length === 2 && l.filter(n => /tavern/.test(n)).join() === 'Village tavern', l); }
+    await watch.call(d, '/api/board/layout', { table: tid, maps: [{ id: tav.id, hidden: false }] });
+    // worst case: a 60-character name without a space, and markup, sent straight to the server
+    const send = name => db.evaluate(async ([tid, name, b64]) => { const f = new FormData(); f.append('name', name); f.append('file', new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' }), 'm.png');
+      return (await fetch('/api/board/map/' + tid, { method: 'POST', body: f, headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } })).status; }, [tid, name, pic.toString('base64')]);
+    const LONG = 'Benachrichtigungseinstellungen'.repeat(2);
+    ok('(set-up) two maps with worst-case names', await send(LONG) === 200 && await send('<b>x</b>') === 200);
+    const fits = () => db.evaluate(() => { const p = document.querySelector('#bpanel'), all = [...p.querySelectorAll('.bmpick,.breveal .bcheck')]; return { over: p.scrollWidth - p.clientWidth, in: all.every(e => e.getBoundingClientRect().right <= innerWidth), bold: !!p.querySelector('.bmpick b:not(.num), .bcheck b'), text: all.map(e => e.textContent.trim()) }; });
+    for (const [w, h] of [[320, 640], [390, 844], [1280, 800]]) for (const m of ['light', 'dark']) {
+      await db.setViewportSize({ width: w, height: h }); await db.emulateMedia({ colorScheme: m }); await mapsPanel(); await settle(db);
+      const f = await fits(); ok('Maps at ' + w + ' ' + m + ': worst-case names add no markup and no sideways scroll', f.over <= 1 && f.in && !f.bold && f.text.includes(LONG) && f.text.some(t => /^[‹<]b>x/.test(t)), f);
+      await db.screenshot({ path: path.join(OUT, 'mapnames-maps-' + w + '-' + m + '.png') });
+      await watch.tool(db, '#bfogbtn'); await db.waitForSelector('.breveal'); await settle(db);
+      const g = await fits(); ok('Fog at ' + w + ' ' + m + ': the same, "on Village tavern" and "on Map 2"', g.over <= 1 && g.in && !g.bold && g.text.some(t => /on Village tavern$/.test(t)) && g.text.some(t => /on Map 2$/.test(t)), g);
+      await db.evaluate(() => document.querySelector('.breveal').scrollIntoView({ block: 'start' })); await db.screenshot({ path: path.join(OUT, 'mapnames-fog-' + w + '-' + m + '.png') });
+    }
+    ok('no page errors for the player', !a.errs.length, a.errs.slice(0, 5)); }
 
   ok('no page errors', !db.errs.length && !d.errs.length, db.errs.concat(d.errs).slice(0, 5));
   await b.close();
