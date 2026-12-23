@@ -154,7 +154,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   { const rows = () => db.$$eval('.bmrow .bmpick', e => e.map(x => x.textContent.trim()));
     const rowsAre = l => watch.until(db, l => [...document.querySelectorAll('.bmrow .bmpick')].map(x => x.textContent.trim()).join('|') === l, l.join('|'), 20000);
     const maps = () => db.evaluate(() => BOARD.walls().maps.slice().sort((x, y) => x.order - y.order).map(m => ({ id: m.id, name: m.name, x: m.x, y: m.y, w: m.w * m.scale, h: m.h * m.scale })));
-    const settle = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const settle = p => watch.still(p);   // (a panel that is still fading in lets the board show through)
     const mapsPanel = async () => { await db.reload(); await db.waitForFunction(() => document.body.classList.contains('ready')); await watch.tool(db, '#bmapsbtn'); await db.waitForSelector('.bmrow'); };
     await db.setViewportSize({ width: 1280, height: 800 }); await mapsPanel();
     ok('Maps lists the tavern by its name, after a reload too', await rowsAre(['Village tavern']), await rows());
