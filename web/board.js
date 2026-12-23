@@ -355,7 +355,7 @@
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
       const ty = c && st.fight.types ? st.fight.types[c.t] : null;   // its type's AC (#347): the DM's own fight record, never the players' board
       if (c) return { ac: ty && Number.isFinite(+ty.ac) && +ty.ac > 0 ? +ty.ac : null, name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc, foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
-        bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
+        bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c), lvl: levelOf(c) };
       return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc, foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
@@ -2291,9 +2291,12 @@
   // The DM changes it here or on the DM screen's enemy row, any moment mid-session (Menno, 19 Nov).
   const VIS = ['h', 'n', 'b', 'p'];
   const visOf = c => c && VIS.includes(c.vis) ? c.vis : 'b';
-  const VIS_WORD = { h: '{{plain:home.dm.foes.visH}}', n: '{{plain:home.dm.foes.visN}}', b: '{{plain:home.dm.foes.visB}}', p: '{{plain:home.dm.foes.visP}}' };
+  // the same as the DM picks it, as DM Tools does (#1034; web/dm-foes.js levelOf): d, Down only, is level b with its
+  // Bloodied mark hidden (#347: this copy's hb, or the fight's switch for all of them, which takes Bloodied off the row)
+  const levelOf = c => visOf(c) === 'b' && (c.hb || st.fight.hb) ? 'd' : visOf(c);
+  const VIS_WORD = { h: '{{plain:home.dm.foes.visH}}', n: '{{plain:home.dm.foes.visN}}', d: '{{plain:home.dm.foes.hbCopy}}', b: '{{plain:home.dm.foes.visB}}', p: '{{plain:home.dm.foes.visP}}' };
   const visRow = (t, i, off) => t.k === 'f' && st.isDm && i.vis ? '<div class="bpvis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span><div class="bprow">'
-    + VIS.map(v => '<button type="button" class="chip' + (i.vis === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.vis === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
+    + ['h', 'n', 'd', 'b', 'p'].filter(v => v !== 'b' || !st.fight.hb).map(v => '<button type="button" class="chip' + (i.lvl === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.lvl === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
   // ── The token pop (popover on a computer, bottom sheet on a phone) ───────────────────────────────────────
   function openPop(id) { st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); drawTokens(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
   function closePop() { if (!st.pop) return; st.pop = null; drawTokens(); const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
@@ -2471,8 +2474,8 @@
       return;
     }
     if (act === 'vis') {   // Hidden: the token leaves every board (the DM's too; it waits in the tray, marked)
-      const v = btn.dataset.v; if (t.k !== 'f' || !VIS.includes(v)) return;
-      fightChange(t.id, c => { if (v === 'b') delete c.vis; else c.vis = v; }).then(ok => { if (ok && v === 'h') { closePop(); toast('{{plain:board.pop.hidden name=' + String(info(t).name) + '}}'); } });
+      const v = btn.dataset.v; if (t.k !== 'f' || !VIS_WORD[v] || info(t).lvl === v) return;
+      fightChange(t.id, c => { delete c.hb; delete c.vis; if (v === 'd') c.hb = true; else if (v !== 'b') c.vis = v; }).then(ok => { if (ok && v === 'h') { closePop(); toast('{{plain:board.pop.hidden name=' + String(info(t).name) + '}}'); } });
       return;
     }
     if (act === 'hp') {
