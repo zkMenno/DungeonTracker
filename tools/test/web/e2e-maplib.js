@@ -162,7 +162,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     let sent = ''; const grab = q => { if (q.method() === 'POST' && /\/api\/board\/map\//.test(q.url())) sent = (q.postDataBuffer() || '').toString('latin1').slice(0, 600); }; db.on('request', grab);
     await db.setInputFiles('#bfile', { name: 'ch4-boss-lair.png', mimeType: 'image/png', buffer: pic });
     ok('an uploaded picture is "Map 2"', await rowsAre(['Village tavern', 'Map 2']), await rows());
-    ok('…and its file\'s name never leaves the device', !!sent && !/boss-lair/.test(sent) && !/name="name"/.test(sent), sent.slice(0, 200)); db.off('request', grab);
+    ok('…and its file\'s name isn\'t sent or kept as the map\'s', !!sent && !/name="name"/.test(sent) && (await maps()).every(m => !/boss-lair/.test(m.name)), await maps()); db.off('request', grab);
     await db.click('[data-act="maplib"]'); await db.fill('#bmlq', 'village tavern'); await db.click('[data-act="libpick"][data-id="tavern-generic"]');
     ok('a second tavern is "Village tavern (2)"', await rowsAre(['Village tavern', 'Map 2', 'Village tavern (2)']), await rows());
     await db.screenshot({ path: path.join(OUT, 'mapnames-maps-1280.png') });

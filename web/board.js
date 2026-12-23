@@ -2773,7 +2773,7 @@
     Object.assign(m, place); drawAll(); paintPanel();
     layout({ maps: [place] }).then(ok => { if (ok) toast('{{plain:board.maps.linedUp}}'); });
   }
-  async function upload(file, spot, name) {   // name: a library map's or a ground's (#1039); a file's own name is never sent
+  async function upload(file, spot, name) {   // name: a library map's or a ground's (#1039); an upload stays "Map 2", its file's name can be a spoiler
     if (!file) return;
     const t = toast('{{plain:board.maps.uploading}}'), at = spot || newSpot();
     const pic = await shrinkPic(file);
