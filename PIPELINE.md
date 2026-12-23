@@ -7,7 +7,7 @@ an agent gets its step's input and nothing else. `CLAUDE.md` wins on any clash; 
 Ready template, the merge chat's steps) are README "Deploy › Shipping"; what a reviewer checks is `REVIEW.md`; the
 agents are in `.claude/agents/`.
 
-**Tiers** (README "Shipping"): **tier 1** is the fast lane (tests only, copy and docs, device-only UI); **tier 2** is the
+**Tiers** (`ship` skill "Lanes"): **tier 1** is the fast lane (tests only, copy and docs, device-only UI); **tier 2** is the
 merge lane; **sensitive** is tier 2 that touches stored data, sign-in or accounts, permissions, server hooks,
 migrations, email, privacy or legal text, money, keys or deploy files (README "What counts as sensitive"; when unsure,
 sensitive). A job with one tier 2 part is tier 2; one sensitive part makes it sensitive.

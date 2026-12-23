@@ -358,7 +358,7 @@ Name, batch limits and what may land without Menno: `ship` skill "Lanes".
    gh api -X PUT repos/zkMenno/DungeonTracker/pulls/<n>/merge -f merge_method=squash -f sha=<head>
    ```
    Wait for the staging CI run (`gh run list -R zkMenno/DungeonTracker --branch staging`), then run `tools/check-pages.js` on staging.
-6. Ship to live per the `ship` skill "Live" and `PIPELINE.md` step 7 (`bash tools/gates.sh release`; not eligible: tell Menno the reasons). Either way, fast-forward `main` to the tested staging commit:
+6. Ship to live per the `ship` skill "Live" and `PIPELINE.md` step 7 (`bash tools/gates.sh release`; not eligible: tell Menno the reasons and wait for his `"ship it"`). Only once it is eligible or he has said so, fast-forward `main` to the tested staging commit:
    ```bash
    git fetch origin staging main && git push origin <commit>:refs/heads/main
    ```
