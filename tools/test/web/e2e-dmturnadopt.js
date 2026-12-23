@@ -180,6 +180,15 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     let ended = false; for (let i = 0; i < 300 && !ended; i++) { ended = !await srv(); if (!ended) await d.waitForTimeout(100); }
     ok('…End fight pressed before the step, the server busy: ended once it answers, and it stays so', ended && await noRead() && !(await here()).on && !await srv(), [ended, await here(), await srv()]);
 
+    // End fight, then New fight, both on the busy server, and the step's read fails; then all works again: the reads' retry
+    // comes before the send's, and the new fight still wins (review of #1016)
+    await newFight(); no = await stub(d, 503); await d.route('**/api/tables/turns', busy);
+    const refusedSend = () => d.waitForResponse(r => /\/api\/tables\/turns$/.test(r.url()) && r.status() === 503);   // each send fails on its own: the next try is 10 s away, the read's 5
+    let f = refusedSend(); await d.click('#dmend'); await f; f = refusedSend(); await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes'); await f;
+    const mine = (await here()).since; await step(1); await asked(no, 1); await d.unroute('**/api/tables/turns', busy); await no.off();
+    let out = false; for (let i = 0; i < 300 && !out; i++) { out = (await srv() || {}).since === mine; if (!out) await d.waitForTimeout(100); }
+    ok('…End fight, then New fight on a busy server: the new fight reaches the server and stays, here too', out && await noRead() && (await here()).since === mine && (await srv() || {}).since === mine, [out, mine, await here(), await srv()]);
+
     const theirs = () => { const since = Date.now(), rows = [['Zed', 9], ['Yan', 3]]; return { table: tid, turns: { since, round: 1, cur: 0, list: rows.map(([n, t]) => ({ n, t })) },
       dm: { since, round: 1, cur: 0, list: rows.map(([n, t]) => ({ k: 'm:' + n.toLowerCase(), n, t })) } }; };
     const theirsStays = async co => { const x = await srv(); return !!x && x.since === co.turns.since && x.list.length === 2 && (await here()).since === co.turns.since; };

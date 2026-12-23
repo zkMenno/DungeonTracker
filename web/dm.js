@@ -580,8 +580,8 @@
     if (st.refused === sig) return;   // the server said no to exactly this; a change tries again
     st.sending = true; const tid = st.cur.id, wasRefused = st.refused;
     clearTimeout(st.retry);
-    const base = st.srvAt[tid] || (st.missWait ? 1 : 0), moved = [];   // 1: the turn here was never read (#1016), so any order the server has for this fight is newer: refused, and read then
-    try { const r = await api('/api/tables/turns', Object.assign({ table: tid, turns: body }, dm ? { dm } : {}, base ? { base } : {}));
+    const base = st.srvAt[tid] || 1, moved = [];   // 1: the turn here was never read (#1016), so any order the server has for this fight is newer: refused, and read then
+    try { const r = await api('/api/tables/turns', Object.assign({ table: tid, turns: body, base }, dm ? { dm } : {}));
       heard(tid, r && r.turns && r.turns.at);
       if (st.cur && st.cur.id === tid) { st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
@@ -610,14 +610,14 @@
     if (owed) { st.unsent = true; paintTurns(); }
   }
   // Dropped when a fight started or ended here since, also during the read: this screen's own order is the newer one then.
-  // An End fight that isn't out yet goes first, and the read waits until it is, or it would find the fight still on and
-  // take it back
+  // Anything of this screen's that isn't out yet (End fight, New fight, a turn) goes first, and the read waits until it is,
+  // or it would find the older fight and take that back
   async function missRead(){
     const m = st.miss; if (!m) return; missDrop();
     const same = () => { const T = turnsGet(); if (!st.cur || st.cur.id !== m.tid) return false; if (T.since === m.since && T.on === m.on) return true; st.missWait = 0; return false; };
     if (!same()) return;
-    if (!m.on && st.unsent) { await turnsSend(); if (!same()) return; if (st.unsent) return missLater(m.tid, m.owed); }
-    try { const r = await pb.collection('tables').getOne(m.tid, { fields: 'id,turns', requestKey: null }); if (same()) await st.take(r, m.owed); }
+    if (st.unsent) { await turnsSend(); if (!same()) return; if (st.unsent) return missLater(m.tid, m.owed); }
+    try { const r = await pb.collection('tables').getOne(m.tid, { fields: 'id,turns', requestKey: null }); if (same()) await st.take(r, m.owed); if (!st.miss) st.missWait = 0; }
     catch (e) { if (same()) { if (mayPass(e)) missLater(m.tid, m.owed); else st.missWait = 0; } }
   }
   addEventListener('online', async () => { st.wait = 0; await missRead(); turnsSend(); });
