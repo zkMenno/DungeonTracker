@@ -1,6 +1,7 @@
 /* ============================================================================
    §14 QUICK JUMP AND SECTION ORDER
-   The floating ↕ Sections button (#jumpbtn) opens #jumpmenu: jump to a card on the open tab, or ↕ Reorder to move
+   The ↕ Sections button (#jumpbtn: at the end of the tab row on phones and tablets, #1042; floating on a computer and on
+   short screens, app.css) opens #jumpmenu: jump to a card on the open tab, or ↕ Reorder to move
    cards up and down (and, on the Combat tab, attacks). Card order is saved per tab in ui.secOrder (this device only).
    Defines: jumpClear, jumpSecs, secBlocks, applySecOrder, applyAllSecOrder, moveSec, paintJump, closeJump, jumpAnim, openJump,
    jumpTo, showTab, tabIntoView. Uses: ui/saveUi (§03), $ and esc (§02), reduceMotion (§04), atkItems (§10), WORD.
@@ -58,7 +59,7 @@ function moveSec(i, d){
 // Show the ↕ Sections button only when the open tab has two or more sections; closes the menu.
 // (During render() it waits for render's frame, §4 batchLayout: jumpSecs measures the page.)
 function paintJump(){ if (measureLater(paintJump)) return; const b = $('#jumpbtn'); if (!b) return; b.hidden = jumpSecs().length < 2; closeJump(); jumpClear(); }
-// While you scroll down the button steps aside (body.jumpaway: it would cover what you're reading); scrolling up, a
+// Where it floats, the button steps aside while you scroll down (body.jumpaway: it would cover what you're reading); scrolling up, a
 // pause in scrolling (600 ms) or the top of the page brings it back (break-ui review, 10 Nov). Not while its menu is open.
 // It also stays aside for as long as one of the purse's controls (coins, Spend, Gain) would sit under it (#1032): those are
 // tapped again and again with one thumb. offsetTop, not a rect: the step aside moves the button 12 px.
@@ -105,6 +106,7 @@ function openJump(keep){
   const m = $('#jumpmenu'), b = $('#jumpbtn'); if (!m) return;
   if (!m.hidden && !keep && b.getAttribute('aria-expanded') === 'true') return closeJump();
   const wasShut = m.hidden || b.getAttribute('aria-expanded') !== 'true';
+  if (wasShut) fitDock();   // (--hdrB: under the header the menu ends above the screen's edge; the header's height changes as you scroll)
   if (jumpEdit) {
     const panel = document.querySelector('.panel.on'), blocks = panel ? secBlocks(panel).filter(x => x.t) : [];
     m.innerHTML = '<div class="jumph jumprow"><span>{{sheet.jump.reorderSections}}</span><button class="btn small done" data-act="jumpedit">'+WORD.ok+'</button></div>'

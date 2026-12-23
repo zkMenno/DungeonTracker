@@ -103,13 +103,15 @@ function renderPage(msg){
     + '<div class="tabbar" id="tabbar"><div class="tabwrap" id="tabwrap"><button class="iconbtn tabstep tsl" data-act="tabprev" aria-label="{{attr:sheet.page.previousSectionLeftArrow}}" title="{{attr:sheet.page.previousSection}}">‹</button><button class="tabarrow l" data-act="tabl" aria-label="{{attr:sheet.page.showEarlierTabs}}" tabindex="-1">‹</button>'
     + '<nav class="tabs" id="tabs" role="tablist" aria-label="{{attr:sheet.page.sheetSections}}">'+TABS.map(([k,l])=>'<button class="tab" role="tab" data-tab="'+k+'" aria-selected="'+(ui.tab===k)+'"><span class="emo" aria-hidden="true">'+TAB_EMO[k]+'</span>'+l+'</button>').join('')+'</nav>'
     + '<button class="tabarrow r" data-act="tabr" aria-label="{{attr:sheet.page.showMoreTabs}}" tabindex="-1">›</button>'
-    + '<button class="iconbtn tabstep tsr" data-act="tabnext" aria-label="{{attr:sheet.page.nextSectionRightArrow}}" title="{{attr:sheet.page.nextSection}}">›</button></div></div></div></header>'
+    + '<button class="iconbtn tabstep tsr" data-act="tabnext" aria-label="{{attr:sheet.page.nextSectionRightArrow}}" title="{{attr:sheet.page.nextSection}}">›</button></div>'
+    // ↕ Sections and its menu: at the end of this row on phones and tablets, a floating button elsewhere (§14, app.css)
+    + '<button id="jumpbtn" class="jumpbtn" data-act="jump" aria-expanded="false" hidden>'+'{{sheet.page.sections}}'.replace(/ (.+)/, ' <span class="jw">$1</span>')+'<span class="vh">{{sheet.page.jumpTail}}</span></button><div id="jumpmenu" class="jumpmenu" hidden></div></div></div></header>'
     + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div id="chestbox" class="chestwrap">'+chCard()+'</div><div class="grid">'
     + '<aside class="col-stats" aria-label="{{attr:sheet.page.statsAside}}">'+statsCards()+'</aside><aside class="col-skills" aria-label="{{attr:sheet.page.skillsAside}}">'+skillsCard()+'</aside>'
     + '<div id="panes" class="panes">'
     + PANEL_ORDER.map(k => '<div class="panel" data-panel="'+k+'">'+(panelFn(k) ? panelSafe(k) : '')+'</div>').join('')
     + '<nav class="pager" id="pager" aria-label="{{attr:sheet.page.previousAndNextSection}}"></nav>'
-    + '</div></div></div></main><button id="jumpbtn" class="jumpbtn" data-act="jump" aria-expanded="false" hidden>'+'{{sheet.page.sections}}'.replace(/ (.+)/, ' <span class="jw">$1</span>')+'<span class="vh">{{sheet.page.jumpTail}}</span></button><div id="jumpmenu" class="jumpmenu" hidden></div><div id="dock" class="dock" hidden></div>';
+    + '</div></div></div></main><div id="dock" class="dock" hidden></div>';
   if (openDock) $('#dock').replaceWith(openDock);
   [['#vitals', vh], ['#condrow', crh], ['#condbtn', cbh]].forEach(([q, h]) => { const e = $(q); if (e) e._html = h; });   // paintVitals skips what didn't change (§12 putHtml)
   bindCrest(); watchTiles(); fitHdr(); applyTabBar(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();

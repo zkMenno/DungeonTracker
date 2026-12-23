@@ -81,7 +81,7 @@ const tap44 = (p, sel) => p.evaluate(sel => {
   const out = { n: 0, bad: [] };
   for (const e of document.querySelectorAll(sel)) {
     if (!e.offsetParent || e.closest('[hidden]')) continue;
-    if (e.closest('#tabs')) { const r = e.getBoundingClientRect(); if (r.left < 36 || r.right > innerWidth - 36) continue; }   // tabs scrolled out of sight or under a ‹ › arrow
+    if (e.closest('#tabs')) { const r = e.getBoundingClientRect(), s = document.querySelector('#tabwrap').getBoundingClientRect(); if (r.left < s.left + 20 || r.right > s.right - 20) continue; }   // tabs scrolled out of sight or under a ‹ › arrow
     if (!e.closest('header')) e.scrollIntoView({ block: 'center' });
     const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; out.n++;
     const miss = [[0, -21], [0, 21], [-21, 0], [21, 0]].filter(([dx, dy]) => { const h = document.elementFromPoint(cx + dx, cy + dy); return !(h && (h === e || e.contains(h))); });
@@ -324,9 +324,9 @@ withBrowser(async browser => {
       }
       await p.evaluate(() => { showTab('combat'); scrollTo(0, 0); });
       check(w + ' px, bottom: scrolled to the end, every tab\'s last card and the ‹ › pager show above the bar', !ends.length, ends);
-      await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(800);   // (it steps aside while scrolling down, back after a pause)
+      await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(800);
       const jb = await p.evaluate(() => { const j = document.querySelector('#jumpbtn'), r = j.getBoundingClientRect(); return { shown: !j.hidden && getComputedStyle(j).opacity !== '0', bottom: Math.round(r.bottom), top: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top) }; });
-      check(w + ' px, bottom: the ↕ Sections button sits above the bar, not on it', jb.shown && jb.bottom <= jb.top - 8, jb);
+      check(w + ' px, bottom: the ↕ Sections button sits in the bar, beside the tabs (#1042)', jb.shown && jb.bottom > jb.top && jb.bottom <= 760, jb);
       await p.click('#jumpbtn'); await p.waitForTimeout(350);
       const jm = await p.evaluate(() => { const m = document.querySelector('#jumpmenu').getBoundingClientRect(); return { top: Math.round(m.top), bottom: Math.round(m.bottom), bar: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top) }; });
       check(w + ' px, bottom: its menu opens above the bar and on screen', jm.bottom <= jm.bar && jm.top >= 0, jm);

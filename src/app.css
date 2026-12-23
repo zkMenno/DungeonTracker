@@ -1619,9 +1619,9 @@ body.paneopen .jumpbtn{opacity:0;pointer-events:none}   /* any open drawer or pa
   font-size:.92rem;box-shadow:0 6px 20px rgba(0,0,0,.4);cursor:pointer;
   transition:opacity .15s,background .15s,color .15s,transform .15s,box-shadow .15s}
 body.tipopen .jumpbtn{opacity:0;pointer-events:none}
-/* ↕ Sections steps aside while you scroll down (it would cover what you read) and comes back on the way up (§14) */
-/* at 200 % text on a phone it is a round ↕ only: with its word it covered a third of the line under it (#1015) */
+/* floating at 200 % text on a phone it is a round ↕ only: with its word it covered a third of the line under it (#1015) */
 @media (max-width:14em){ .jumpbtn{width:52px;height:52px;padding:0;font-size:26px} .jumpbtn .jw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+/* floating, ↕ Sections steps aside while you scroll down (it would cover what you read) and comes back on the way up (§14) */
 body.jumpaway .jumpbtn:not(:focus-visible){opacity:0;transform:translateY(12px);pointer-events:none}   /* (reached with Tab it shows, #1032) */
 .jumpbtn[aria-expanded="true"]{background:var(--brass);color:var(--bg)}
 /* wide screens: ↕ Sections sits just outside the sheet's right edge, not in the window's corner */
@@ -1630,6 +1630,20 @@ body.jumpaway .jumpbtn:not(:focus-visible){opacity:0;transform:translateY(12px);
 @media (prefers-reduced-motion:reduce){ @media (hover:hover) and (pointer:fine){ .jumpbtn:hover{transform:none} } }
 .jumpmenu{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:26;min-width:220px;max-width:calc(100vw - 28px);max-height:60vh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:6px;box-shadow:0 12px 34px rgba(0,0,0,.5);animation:jumpin .16s var(--ease-out)}
 @keyframes jumpin{from{transform:translateY(8px) scale(.97);opacity:0}}
+/* phones and tablets: a round ↕ at the end of the tab row, which stays on the screen, so it never covers the sheet (#1042;
+   floating, it lay over text and buttons on every tab). Its menu opens under the header, or above the bottom bar. On a
+   short screen the header scrolls away (above), so there it still floats. */
+@media (max-width:1039px) and (min-height:481px){
+  .tabbar,body.tabsbottom .tabbar{display:flex;align-items:center;gap:8px;min-width:0}   /* (8 px: the › arrow's tap area reaches 7 px past it) */
+  .tabbar > .tabwrap{flex:1}
+  body.tabsbottom .tabbar > .tabwrap:has(+ .jumpbtn:not([hidden])){margin-right:0}
+  .jumpbtn,body.tabsbottom .jumpbtn,body.jumpaway .jumpbtn:not(:focus-visible){position:static;flex:none;width:44px;height:44px;padding:0;margin-bottom:2px;font-size:32px;line-height:1;box-shadow:none;opacity:1;transform:none;pointer-events:auto}
+  body.tabsbottom .jumpbtn{margin-right:max(16px,env(safe-area-inset-right,0px))}
+  .jumpbtn:active{transform:scale(.97)}
+  .jumpbtn .jw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .jumpmenu{position:absolute;top:calc(100% + 6px);bottom:auto;max-height:min(60vh,calc(100dvh - var(--hdrB,200px) - 16px))}
+  body.tabsbottom .jumpmenu{top:auto;bottom:calc(100% + 6px)}
+}
 .jumph{font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px}
 .jumpi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
 .jumpi:active{background:var(--raised)}
@@ -1637,7 +1651,7 @@ body.jumpaway .jumpbtn:not(:focus-visible){opacity:0;transform:translateY(12px);
 .jumprow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dshint > span{flex:1;min-width:0}
 .dshint > .btn{flex:none;white-space:nowrap}
-.jumprow .btn{text-transform:none;letter-spacing:0}
+.jumprow .btn{text-transform:none;letter-spacing:0;white-space:nowrap}
 /* the Aye button's letter spacing (the rest of .btn.done is in the Vitals block): it comes after .jumprow .btn so the
    ✓ in "Reorder sections" keeps it, which is why .btn.done is written twice (allowed in tools/css-check.js) */
 .btn.done{letter-spacing:.02em}
