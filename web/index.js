@@ -309,7 +309,7 @@ function welcome() {
   let t = setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 660);
   addEventListener('keydown', end, true);
   // a tap: out of sight as the finger lands, gone as it lifts, so it never presses what's behind
-  g.addEventListener('pointerdown', () => { clearTimeout(t); g.style.animation = 'none'; g.style.opacity = 0; });
+  g.addEventListener('pointerdown', e => { g.setPointerCapture(e.pointerId); clearTimeout(t); g.style.animation = 'none'; g.style.opacity = 0; });
   g.addEventListener('click', end);
   for (const k of ['pointerup', 'pointercancel']) g.addEventListener(k, () => { t = setTimeout(end, 300); });   // (a swipe or a long press gives no click)
   document.body.appendChild(g);
