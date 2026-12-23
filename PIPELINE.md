@@ -20,7 +20,7 @@ sensitive). A job with one tier 2 part is tier 2; one sensitive part makes it se
 | 4 | Build | builder chat, `dt-build` per slice, own worktree | one job branch from `origin/staging` | slices' checks pass in `tools/verify.sh` | inline | sub-agents | sub-agents |
 | 5 | Review | fresh `dt-review` (and `dt-judge` on UI jobs), run by the builder | `Review:` (and `Judge:`) line in the Ready issue or fast-lane PR | no open Important; every named rubric line ≥ 4 | light | adversarial | security |
 | 6 | Gates | the landing chat | tests, secrets, coverage, review, all green | `tools/gates.sh` and `tools/test.sh` green | yes | yes | yes, plus `all` |
-| 7 | Release | fast lane, merge chat, scheduled merge run | staging, then live | staging green; live = that commit | auto | auto | Menno's "ship it" |
+| 7 | Release | fast lane, merge chat | staging, then live | staging green; live = that commit | auto | auto | Menno's "ship it" |
 
 ## 1. Idea
 What it does: catches the ask in Menno's own words before anyone shapes it, so later steps can check they built what he
@@ -29,7 +29,7 @@ asked and not more.
   looks like to him. Feedback-hub remarks, table-night findings and handoffs from other chats become `idea` issues the
   same way.
 - The Coordinator triages it: tier, whether it needs a design first (`DESIGN.md`), which builder chat it joins (3 to 5
-  related jobs, CLAUDE.md "Sizing chats"). It opens the `Job:` issue (linking the idea) and writes the prompt block in the
+  related jobs, `ship` skill "Chats and handoffs"). It opens the `Job:` issue (linking the idea) and writes the prompt block in the
   newest `claude/prompts-<date>.md` with two extra lines for steps 2 and 3: **Spec must settle** (the open choices) and
   **Attack focus** (where this kind of change breaks here: two phones, offline, another player's sheet, 320 px…).
 - Small work (tier 1, or a Feedback-hub fix) needs no second issue: its `Job:` issue carries the `idea` label and Menno's
@@ -76,24 +76,24 @@ What it does: builds the slices in parallel without them stepping on each other.
   builds by `.claude/skills/ponytail/SKILL.md`, runs `bash tools/verify.sh <its tests>` and looks at the screenshots,
   pushes and reports. It never opens a PR, files a Ready issue or merges.
 - The lead merges the slice branches into the job branch `<topic>-<date>`, merges the latest `origin/staging` in and
-  runs `affected` (CLAUDE.md "Verification loop"). The Ready issue stays one per job, so a merge batch still counts jobs.
+  re-runs `tools/verify.sh` with the job's tests; the fresh reviewer runs `affected` on that head (step 5). The Ready issue stays one per job, so a merge batch still counts jobs.
 - Tier 1 (a few files, no new test file): the lead builds inline; no sub-agents.
 - The lead checks every running agent at least every 30 minutes: no new commit or changed test result in 30 to 45
-  minutes means stop it and report. Builder chats: at most 6 at a time (CLAUDE.md), each with at most 2 sub-agents.
+  minutes means stop it and report. Builder chats: at most 6 at a time (`ship` skill), each with at most 2 sub-agents.
 
 ## 5. Review
 What it does: a reader who didn't build it tries to break it, once per piece of work, in one place: the builder.
 - Before the Ready issue (tier 2) or the fast-lane PR (tier 1), the builder starts a fresh `dt-review` agent with only
   the job branch's diff against `origin/staging`, the spec and its acceptance checks, and the mode. It reads `REVIEW.md`
-  from `origin/staging` and re-runs the tests itself on the tested head (REVIEW.md "How the reviewer works").
+  from `origin/staging` and re-runs the tests its mode names on the tested head (REVIEW.md "How the reviewer works").
 - Modes: **light** for tier 1 (Sonnet, the diff only: does what the issue says, breaks no caller, nothing left over);
   **adversarial** for tier 2 (break cases, callers outside the diff, missing or toothless tests, what to cut, the
   diff-triggered items); **security** for sensitive (adversarial plus who may read or change what, old records, the
   migration's `down()`, offline saves). A Gemini review runs only when Menno asks (monthly or at a big release; Menno,
   8 Dec): nothing waits for it (REVIEW.md "Second model").
 - Findings use REVIEW.md's tags: Important, Nit, Already there. The builder fixes every Important; a second round only
-  after an Important; two failed rounds: a fresh branch and a different approach (CLAUDE.md "Two failures, then
-  restart"). Nits get fixed or a one-line reason.
+  after an Important; two failed rounds: a fresh branch and a different approach (CLAUDE.md
+  "Verification"). Nits get fixed or a one-line reason.
 - The result goes in the Ready issue or PR body: `Review: <mode>, <n> important fixed, <n> nits left with reasons;
   Re-ran: <commands → result>`.
 - **The judge (UI jobs; DESIGN.md §11, spec `claude/ui-evals-spec.md`):** after `tools/verify.sh`,
@@ -112,9 +112,9 @@ What it does: a reader who didn't build it tries to break it, once per piece of 
 
 ## 6. Gates
 What it does: machine checks nobody can argue with. All green or it doesn't land.
-- **Tests:** the builder's `tools/verify.sh` for its area plus `affected` after merging staging in; the merge chat's
-  `affected` on the batch (and `all` on Monday's batch and before a sensitive batch goes live); staging's old version of
-  any edited test (CLAUDE.md "A change can't loosen its own checks").
+- **Tests:** the builder's `tools/verify.sh` for its area after merging staging in; `affected` once by the fresh
+  reviewer (tier 2; Menno, 23 Dec) or once on the fast-lane branch (tier 1); the merge chat's `affected` on the batch (and `all` on Monday's batch and before a sensitive batch goes live); staging's old version of
+  any edited test (CLAUDE.md "Verification").
 - **Secrets:** `bash tools/gates.sh secrets`: gitleaks (pinned, checksum-verified) on the whole tree and the branch's own
   commits, with the narrow allowlist in `.githooks/gitleaks.toml` (whole fake values only). The same scan runs before
   every push (`.githooks/pre-push`, set up by `tools/verify.sh`), in CI on every staging push (deploy.yml "Secrets
@@ -131,14 +131,15 @@ What it does: machine checks nobody can argue with. All green or it doesn't land
 
 ## 7. Release
 What it does: gets green work onto staging fast, and onto live by itself when nothing in it is sensitive.
-Menno, 5 Dec 2026, for GardenLayer and 8 Dec for here: "for now, no users". Revisit before public users
-(`claude/launch-plan.md`).
+Menno, 5 Dec 2026, for GardenLayer and 8 Dec for here: "for now, no users". Public launch
+(Menno, 23 Dec): from 18 to 31 January 2027 every release needs his "ship it". The Coordinator opens a `hold-live` issue
+on 17 January, which stops automatic releases, and closes it after 31 January when Menno agrees.
 - **Staging, automatic.** A push to `staging` deploys staging (deploy.yml). Tier 1 lands through the fast lane (the
-  builder, one push per chat). Non-sensitive tier 2 lands through a merge chat or the scheduled merge run once step 5
+  builder, one push per chat). Non-sensitive tier 2 lands through a merge chat once step 5
   is clean and step 6 green, **without** waiting for Menno. Sensitive work, and legal or privacy text, waits for his
   `merge-ok` label ("merge").
 - **Live, automatic when nothing is sensitive.** After the staging run is green and `tools/check-pages.js` on staging is
-  clean and looked at, the merge chat or the scheduled merge run runs `bash tools/gates.sh release`
+  clean and looked at, the merge chat runs `bash tools/gates.sh release`
   (`tools/release-eligible.js`): the whole range from what live runs (`origin/main`) to the staging commit holds no
   sensitive file, the staging run for that commit passed, no open issue carries `hold-live`, and it is 08:00 to 22:00 in
   Paris. Eligible: fast-forward `main` to that commit (README "Merge chat" step 6) and tell Menno in one line with the
@@ -192,5 +193,4 @@ Kowalski's design engineering skills** (MIT), the source of `DESIGN.md`'s motion
   only, never down.
 - Secrets: gitleaks with a narrow allowlist locally and in CI; GitHub secret scanning and push protection on (Menno
   switches them on in Settings › Code security: the session proxy refuses settings changes).
-- Release: staging after every green landing; live by itself for ranges with nothing sensitive, by merge chats and the
-  scheduled merge run; sensitive work waits for "ship it".
+- Release: staging after every green landing; live by itself for ranges with nothing sensitive, by merge chats; sensitive work waits for "ship it".
