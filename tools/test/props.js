@@ -1,5 +1,5 @@
 // Property tests (#190): rules we believe can't break, each tried on 1,000 generated inputs by fast-check, so the edge
-// cases come from a generator instead of from the chat that wrote the code (CLAUDE.md "Verification loop", 17 Nov).
+// cases come from a generator instead of from the chat that wrote the code (CLAUDE.md "Verification", 17 Nov).
 // A failing property prints fast-check's smallest input and the seed to replay it with; a real bug it finds gets its
 // own Job: issue (the property stays, red, until that job fixes the cause).
 //   1. Dice text (src/engine/04-dice.js parseDice, the "+3" rider the engine reads with /[+-]\d+$/ and writes with
