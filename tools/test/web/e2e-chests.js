@@ -138,6 +138,19 @@ const { ok, call, until } = watch;
   ok('every item button is at least 44 px tall', await a1.evaluate(() => [...document.querySelectorAll('#chestbox .chitem')].every(x => x.getBoundingClientRect().height >= 44)));
 
   const errs = [a1, a2, c, d].flatMap(p => p.errs).filter(e => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch|ERR_NETWORK|offline/i.test(e));
+  // ── One player, two characters at the table (#1069): each sheet has its own One each pick, after a live update too ──
+  const pip1 = a1.cid;
+  await a1.goto(watch.B + '/'); await a1.waitForSelector('#add', { state: 'attached' }); await a1.evaluate(() => { const x = document.querySelector('#add').closest('details'); if (x) x.open = true; });
+  await watch.addChar(a1, 'https://www.dndbeyond.com/characters/900000003'); await call(a1, '/api/tables/join', { code: tb.j.code, character: a1.cid });
+  const two = (await call(d, '/api/chests', { table: tid, op: 'save', name: 'Two sheets', mode: 'each', items: [item('Bag of Holding', 1), item('Potion of Healing', 3)] })).j.chest.id;
+  await call(d, '/api/chests', { table: tid, op: 'place', id: two }); await a1.reload(); await a1.waitForSelector('#vitals');
+  const own = () => a1.evaluate(id => [...document.querySelectorAll('#chestbox .chestcard[data-chest="' + id + '"] .chitem')].map(x => [x.disabled, x.getAttribute('aria-pressed')]), two);
+  await until(a1, id => !!document.querySelector('#chestbox .chestcard[data-chest="' + id + '"] .chopen'), two); await call(d, '/api/chests/' + two + '/open', {});
+  await call(a2, '/api/chests/' + two + '/pick', { char: pip1, i: 0, on: true });
+  await until(a1, id => { const x = document.querySelector('#chestbox .chestcard[data-chest="' + id + '"] .chwho'); return !!x; }, two);   // (the pick came in live)
+  const seen = await own(); await a1.click('#chestbox .chestcard[data-chest="' + two + '"] .chitem >> nth=1');
+  ok('two characters of one player: the first one\'s pick isn\'t the second\'s, which takes its own', JSON.stringify(seen) === '[[true,"false"],[false,"false"]]'
+    && await until(a1, id => document.querySelectorAll('#chestbox .chestcard[data-chest="' + id + '"] .chitem')[1].getAttribute('aria-pressed') === 'true', two), [seen, await own()]);
   ok('no page errors', !errs.length, errs.slice(0, 5));
   console.log('shots: ' + shots.join(' '));
   await b.close();

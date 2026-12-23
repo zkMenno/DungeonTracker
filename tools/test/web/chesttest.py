@@ -181,6 +181,7 @@ check('2 two characters of one player: the first one\'s pick is mine on its own 
       and [mine('&char=' + C['cade']['id']), mine('&char=' + c2['id']), mine('')] == [[True], [False], [True]], [sj, one_, mine('&char=' + c2['id'])])
 r = req('POST', '/api/chests/%s/pick' % PR, {'char': c2['id'], 'i': 1, 'on': True}, tok('cade'))
 check('2 …the second takes one too, and its answer says which pick is its own', r[0] == 200 and [p['mine'] for p in chest(r)['picks']] == [False, True], r)
+check('2 …open again with the second\'s char marks only its own pick', [p['mine'] for p in chest(req('POST', '/api/chests/%s/open' % PR, {'char': c2['id']}, tok('cade')))['picks']] == [False, True])
 check('2 …another player\'s character as char makes nothing mine that isn\'t', all(not p['mine'] for c in req('GET', '/api/chests?table=' + T + '&char=' + C['pip']['id'], tok=tok('cade'))[1]['chests'] for p in c.get('picks', [])))
 
 # ── 3 Hand out ──
