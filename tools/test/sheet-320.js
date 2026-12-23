@@ -187,6 +187,12 @@ withBrowser(async browser => {
         check(what + 'one tap opens its menu, whole on the screen and clear of the button', m.open && m.clear && m.top >= 0 && m.bottom <= 640 && m.left >= 0 && m.right <= w, m);
         await p.click('#jumpbtn'); await p.waitForTimeout(250);
       }
+      // big text on a small screen, the page not scrolled: the try-out bar and the header fill most of it, the menu still has room
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await p.setViewportSize({ width: w, height: 568 });
+      await p.evaluate(() => { ui.tabBar = 'top'; render(); showTab('gear'); scrollTo(0, 0); }); await p.waitForTimeout(400); await p.click('#jumpbtn'); await p.waitForTimeout(400);
+      const low = await p.evaluate(() => { const r = document.querySelector('#jumpmenu').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height) }; });
+      check(tag + ', 200 % text, 568 px high, not scrolled: the ↕ Sections menu is at least 250 px high and whole on the screen (#1042)', low.h >= 250 && low.top >= 0 && low.bottom <= 568, low);
+      await p.keyboard.press('Escape'); await p.evaluate(() => closeJump()); await p.setViewportSize({ width: w, height: 640 }); await p.waitForTimeout(300);
       await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await p.evaluate(() => { ui.tabBar = 'top'; render(); });
       // ── the purse, with all five coins and the page stopped every 40 px (#1032), on a short screen: there ↕ Sections floats ──
       await p.setViewportSize({ width: w, height: 480 }); await p.waitForTimeout(300);
