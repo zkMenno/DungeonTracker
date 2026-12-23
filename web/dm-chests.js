@@ -104,8 +104,8 @@
       try {
         const j = op === 'open' ? await api('/api/chests/' + encodeURIComponent(id) + '/open', 'POST', {}) : await api('/api/chests', 'POST', { table: t.id, op, id });
         if (S.tid !== t.id) { S.busy = false; return paint(); }
-        if (j.chest) put(j.chest); else S.list = S.list.filter(x => x.id !== id);
-      } catch (e) { S.msg = fail(e); S.bad = true; if (e && e.status === 404) S.list = S.list.filter(x => x.id !== id); }
+        if (j.chest) put(j.chest); else S.list = (S.list || []).filter(x => x.id !== id);
+      } catch (e) { S.msg = fail(e); S.bad = true; if (e && e.status === 404) S.list = (S.list || []).filter(x => x.id !== id); }
       S.busy = false; paint();
     }
 
@@ -135,7 +135,7 @@
           + (c.left.why.length ? '<ul class="chwhy small muted">' + c.left.why.map(w => '<li>' + E(why(w)) + '</li>').join('') + '</ul>' : '')
           : '<p class="small muted">{{home.dm.chests.allGiven}}</p>');
       }
-      const btns = S.ask === 'give:' + c.id && c.state === 'open'
+      const btns = S.ask === 'give:' + c.id && c.state === 'open' && !c.picks.length
         ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">{{home.dm.chests.giveSure}}</span>'
           + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" data-chgive="' + id + '"' + b + '>{{home.dm.chests.handOut}}</button></div>'
         : S.ask === c.id

@@ -99,7 +99,7 @@
       S.bad = true;
       if (!F.name.trim()) { S.msg = '{{plain:home.dm.items.errName}}'; return paint(); }
       if (F.text.length > 2000) { S.msg = '{{plain:home.dm.items.errText}}'; return paint(); }
-      S.busy = true; S.msg = ''; S.leave = null; paint(); const sent = snap();
+      S.busy = true; S.msg = ''; S.gmsg = ''; S.leave = null; paint(); const sent = snap();
       const body = { table: t.id, name: F.name, filter: F.filter, base: F.base, rarity: F.rarity, text: F.text, sheet: sheetOf(F), attune: F.attune,
         charges: Math.floor(+F.charges) || 0, weight: wRead(F.weight), cost: +F.cost || 0 };
       if (F.id) Object.assign(body, { updated: F.updated }, isDm() ? { on: F.on } : {});
@@ -107,15 +107,15 @@
         const it = (await api('/api/homebrew' + (F.id ? '/' + encodeURIComponent(F.id) : ''), F.id ? 'PATCH' : 'POST', body)).item;
         if (S.tid !== t.id) { S.busy = false; return paint(); }
         S.list = S.list.filter(x => x.id !== it.id).concat(it).sort((a, b) => a.name.localeCompare(b.name));
-        Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on }); if (S.F === F) S.was = sent; S.msg = '{{plain:home.dm.items.saved}}'; S.bad = false;
+        Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on }); if (S.F === F) { S.was = sent; if (snap() === sent) S.leave = null; } S.msg = '{{plain:home.dm.items.saved}}'; S.bad = false;
       } catch (e) { S.msg = fail(e); }
       S.busy = false; paint();
     }
     async function del(){
       const F = S.F; if (!F || S.busy) return;
       S.busy = true; paint();
-      try { await api('/api/homebrew/' + encodeURIComponent(F.id), 'DELETE'); S.list = S.list.filter(x => x.id !== F.id); S.F = null; S.msg = ''; S.waiting = S.waiting.filter(g => g.hb !== F.id); }
-      catch (e) { if (e && e.status === 404) { S.list = S.list.filter(x => x.id !== F.id); S.F = null; } else { S.msg = fail(e); S.bad = true; } }
+      try { await api('/api/homebrew/' + encodeURIComponent(F.id), 'DELETE'); S.list = (S.list || []).filter(x => x.id !== F.id); S.F = null; S.msg = ''; S.waiting = S.waiting.filter(g => g.hb !== F.id); }
+      catch (e) { if (e && e.status === 404) { S.list = (S.list || []).filter(x => x.id !== F.id); S.F = null; } else { S.msg = fail(e); S.bad = true; } }
       S.busy = false; S.ask = false; paint();
       if (!S.F) { const n = document.getElementById('hbnew'); if (n) n.focus(); }
     }
