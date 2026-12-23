@@ -100,6 +100,9 @@ const B = watch.B;
     const r1 = await a.textContent('.bdrlab').catch(() => '');
     ok('Ruler: Pip\'s finger from Pip\'s token 4 squares right reads "6 m (4 squares)"', r1 === '6 m (4 squares)', r1);
     ok('…only on Pip\'s screen', !(await d.$('.bdrlab')) && !(await tab.$('.bdrlab')));
+    { const e = await scr(a, tp.x + 8 * tp.sq, tp.y); await finger([s0, mid, e]);
+      const box = await a.evaluate(() => { const r = document.querySelector('.bdrlab').getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: innerWidth }; });
+      ok('Ruler: to the map\'s right edge on a phone, the readout stays whole on screen', box.l >= 0 && box.r <= box.w && e.x + 40 > box.w, [box, e.x]); }
     await pickTool(d, 'ruler');
     const g = await d.evaluate(() => BOARD.state().grid), w0 = { x: g.ox + 2.5 * g.sq, y: g.oy + 2.5 * g.sq };
     const m0 = await scr(d, w0.x, w0.y), m1 = await scr(d, w0.x + 3 * g.sq, w0.y + 2 * g.sq);
