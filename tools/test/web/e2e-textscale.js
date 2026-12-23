@@ -5,7 +5,7 @@
 // sticks out of the screen. The try-out sheet also at 320 px (#1045), and the front page, where no text may be cut by its card and no word broken in
 // two, and nothing in its header may lie over the BETA pill (#1013). The OS setting can't be set in a test, so the browser's default font size is raised
 // instead (CDP Page.setFontSizes): the same thing the meta does, the root's starting size times the scale.
-// Board and DM screen are left out (their CSS is still px-based: claude/ notes on #967).
+// The board is left out, and the DM screen but for its tabs and title (#1073; their CSS is still px-based: notes on #967).
 // Run: node tools/test/web/e2e-textscale.js [server URL], or as part of bash tools/test.sh web. Screenshots in $OUT.
 const { chromium } = require('playwright'), path = require('path'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp';
@@ -108,6 +108,20 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     const at = 'own sheet ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
     ok(at + 'every stat label reads in full', !S.labels.length, S.labels); ok(at + 'the Attack button never lies over a long weapon name', S.long && !S.over, S);
     ok(at + 'to hit, damage and its type stay whole inside the weapon card', !S.out.length, S.out); }
+  // #1070: the Verify to join card (Pip isn't verified) stays on the screen, scrolls, and keeps its buttons in reach
+  for (const [w, h] of [[360, 740], [320, 568]]) { await p.setViewportSize({ width: w, height: h }); await scale(2); await p.goto(sheet); await p.waitForSelector('#verifynudge'); await p.evaluate(() => document.fonts.ready); await watch.still(p);
+    const V = await p.evaluate(() => { const c = document.querySelector('#verifynudge'), r = c.getBoundingClientRect(), hit = b => { const q = b.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return e === b || b.contains(e); };
+      return { top: r.top, bottom: r.bottom, H: innerHeight, W: innerWidth, sw: document.documentElement.scrollWidth, side: c.scrollWidth - c.clientWidth, scrolls: c.scrollHeight <= c.clientHeight || getComputedStyle(c).overflowY === 'auto', btns: [...c.querySelectorAll('.snrow button')].map(hit) }; });
+    await p.screenshot({ path: path.join(OUT, 'textscale-verify-' + w + '.png') });
+    ok('Verify to join at ' + w + ' × ' + h + ' px and 200 %: the whole card on the screen, its buttons in reach', V.top >= 0 && V.bottom <= V.H && V.scrolls && V.side <= 0 && V.sw <= w && V.W === w && V.btns.length === 2 && V.btns.every(Boolean), V); }
+  // #1073: DM Tools' tab names never over each other, its title's words whole (the rest of the DM screen is still left out)
+  await watch.call(p, '/api/tables', { name: 'Text scale', dm: true });
+  for (const w of [320, 390]) for (const s of SCALES) { await p.setViewportSize({ width: w, height: 844 }); await scale(s); await p.goto(B + '/dm.html'); await p.waitForSelector('.dmtabs'); await p.evaluate(() => document.fonts.ready);
+    const T = await p.evaluate(() => { const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); }, l = [...document.querySelectorAll('.dmtabs .dmtl')].map(box), t = document.querySelector('.pagetitle').firstChild;
+      const split = [...t.textContent.matchAll(/\S+/g)].filter(m => { const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1; }).map(m => m[0]);
+      return { n: l.length, thin: Math.round(Math.min(...[...document.querySelectorAll('.dmtabs button')].map(e => e.getBoundingClientRect().width))), over: l.filter((r, i) => i && r.left < l[i - 1].right).length, split, sw: document.documentElement.scrollWidth, W: innerWidth }; });
+    await p.screenshot({ path: path.join(OUT, 'textscale-dm-' + w + '-' + Math.round(s * 100) + '.png') });
+    ok('DM Tools at ' + w + ' px and ' + Math.round(s * 100) + ' %: every tab 44 px wide at the least, no name over the next, no title word broken, no sideways page scroll', T.n === 7 && T.thin >= 44 && !T.over && !T.split.length && T.sw <= T.W, T); }
   await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   await check('signed-in home', async () => { await p.goto(B + '/'); await p.waitForSelector('#mine .ch'); });
   // #1015: who can see it: the choice reads whole and its open menu stays on the screen
