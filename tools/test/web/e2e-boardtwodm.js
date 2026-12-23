@@ -38,6 +38,18 @@ const B = watch.B, { ok, call, until } = watch;
       ok('…on the other DM board too', await hid(d2, id, false));
       ok('…and on the player\'s', await until(p, id => BOARD.walls().maps.some(m => m.id === id), id, 5000));
     }
+    // an enemy alone (no reveal setting, no fog): back when the map shows
+    ok('(set-up) the reveal off, the fog cleared', (await call(d, '/api/board/fog', { table: tid, reveal: { [busy]: null }, fog: { [busy]: '' } })).s === 200);
+    for (const h of [true, false]) { await call(d, '/api/board/layout', { table: tid, maps: [{ id: busy, hidden: h }] });
+      ok('the map with only an enemy ' + (h ? 'hidden' : 'shown') + ': so on the other DM board', await hid(d2, busy, h)); }
+    // a fight set up fast: a thing just placed is no hidden map, so no extra reads (each counts to the DM's 240 calls a minute)
+    { let reads = 0; const n = r => { if (/\/api\/board\/walls$/.test(r.url())) reads++; }; d.on('request', n); d2.on('request', n);
+      const copies = [1, 2, 3, 4, 5, 6].map(i => ({ id: 'twgob' + i, t: 'gob1', name: 'Goblin ' + i, max: 7, hp: 7, cond: [] }));
+      await call(d, '/api/foes/fight', { table: tid, fight: { types: { gob1 }, copies, num: { gob1: 6 } } });
+      for (let i = 2; i <= 6; i++) await call(d, '/api/board/layout', { table: tid, place: [{ k: 'f', id: 'twgob' + i, x: 20 + i, y: 4, sz: 1, sp: 6 }] });
+      ok('six goblins on every board', await until(d, () => BOARD.state().tokens.length === 6) && await until(d2, () => BOARD.state().tokens.length === 6) && await until(p, () => BOARD.state().tokens.length === 6));
+      ok('…and neither DM board read the maps again for them', reads === 0, reads); d.off('request', n); d2.off('request', n);
+      await call(d, '/api/board/layout', { table: tid, remove: copies.slice(1).map(c => c.id) }); }
     // fog alone (no enemy on the map, no reveal setting)
     ok('(set-up) the goblin off, the reveal off, fog on the whole second map', (await call(d, '/api/board/layout', { table: tid, remove: ['twgob1'] })).s === 200
       && (await call(d, '/api/board/fog', { table: tid, reveal: { [busy]: null }, fog: { [busy]: '*' } })).s === 200);

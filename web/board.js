@@ -1008,9 +1008,11 @@
     if (Object.keys(body).length) fogSend(body);
   }
   // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
+  const hadFog = new Set();   // every enemy and sticker that was under fog (or on a hidden map) since this page opened (takeBoard, #1040)
   function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [],
     s: Array.isArray(g.s) ? g.s.filter(k => k && typeof k.id === 'string') : [],   // s: the stickers under fog (#352), drawn under the DM's dim fog
-    mf: obj(g.mf), mr: obj(g.mr), ms: obj(g.ms) }; }   // the hidden maps' fog, reveal settings and dim cells (#398, #939: kept off the board players read)
+    mf: obj(g.mf), mr: obj(g.mr), ms: obj(g.ms) };
+    for (const x of st.fogged.t.concat(st.fogged.s)) hadFog.add(x.id); }   // the hidden maps' fog, reveal settings and dim cells (#398, #939: kept off the board players read)
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   function withFogged(nb) {
     if (!st.isDm) return nb;
@@ -1519,11 +1521,14 @@
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
     // a map the DM hid or showed takes its enemies, stickers, fog and reveal setting off what every board gets, or brings them
-    // back, in that same save (#398): when any of those come or go the maps are read again too (rare, one call). On the DM's
-    // other board (#1040) the enemies under fog are drawn too, so what the players get is compared, not what is drawn. This
-    // page's own change alone (one version on) needs no read: its answer brings the maps.
-    const pubKey = p => [p.tokens.filter(t => t.k === 'f').map(t => t.id), p.stickers.map(k => k.id), Object.keys(p.fog), Object.keys(p.reveal)].map(l => l.sort().join()).join('|');
-    const left = !!ob && !!pubWas && !(opts && opts.own && nb.v === ob.v + 1) && pubKey(pubWas) !== pubKey(st.pub);
+    // back, in that same save (#398): then the maps are read again too (rare). On the DM's other board (#1040) the things
+    // under fog are drawn too, so what the players get is compared, not what is drawn. Not for this page's own change (one
+    // version on: its answer brings the maps), nor, on a DM's board, for a thing never under fog: that one was just placed,
+    // and a read for each counts against the DM's 240 calls a minute.
+    const things = p => p.tokens.filter(t => t.k === 'f').concat(p.stickers).map(x => x.id), keys = p => Object.keys(p.fog).sort().join() + '|' + Object.keys(p.reveal).sort().join();
+    const was = new Set(pubWas ? things(pubWas) : []), now = things(st.pub);
+    const left = !!ob && !!pubWas && !(opts && opts.own && nb.v === ob.v + 1)
+      && (keys(pubWas) !== keys(st.pub) || [...was].some(id => !now.includes(id)) || now.some(id => !was.has(id) && (!st.isDm || hadFog.has(id))));
     const mapsChanged = ob && !moved.length && (left || same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog) && same(ob.stickers, nb.stickers)
       && !(nb.focus.at && nb.focus.at !== ob.focus.at));   // a bring alone isn't a layout save (#696; a cleared focus is: its map was hidden)
     st.board = nb;
