@@ -742,15 +742,16 @@ module.exports.allowShare = function allowShare(tableId, userId) {
 
 // The clean-up cron's part for turn orders (table.pb.js, every 15 minutes): a fight untouched for 6 hours (a DM who
 // never pressed End fight) is cleared, so the table record stops carrying it; the sheets already hide it. Each table
-// is read again in a transaction, so a Next turn at that very moment is kept. Returns how many were cleared.
+// is read again in a transaction, so a Next turn at that very moment is kept. An end note (#1041, endOf below) stays: a
+// phone that wakes the next day must still learn its fight is over. Returns how many were cleared.
 module.exports.clearStaleTurns = function clearStaleTurns(now) {
   const rows = arrayOf(new DynamicModel({ id: "" }));
   $app.db().newQuery("SELECT id FROM tables WHERE turns IS NOT NULL AND turns NOT IN ('', 'null')"
-    + " AND (json_valid(turns) = 0 OR COALESCE(json_extract(turns, '$.at'), 0) < {:cut}) LIMIT 500").bind({ cut: now - TURNS_STALE }).all(rows);
+    + " AND (json_valid(turns) = 0 OR (COALESCE(json_extract(turns, '$.at'), 0) < {:cut} AND COALESCE(json_extract(turns, '$.of'), 0) = 0)) LIMIT 500").bind({ cut: now - TURNS_STALE }).all(rows);
   let n = 0;
   for (const r of rows) $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", r.id);
-    if (module.exports.turnsStale(module.exports.turnsOf(T), now)) { T.set("turns", null); tx.save(T); n++; }
+    if (!module.exports.endOf(T) && module.exports.turnsStale(module.exports.turnsOf(T), now)) { T.set("turns", null); tx.save(T); n++; }
   });
   return n;
 };
@@ -792,7 +793,7 @@ module.exports.fightOf = function fightOf(app, T) {
   return { fight: fr ? B.J(fr, "data") : null, fog: B.fogOf(fr).t.map(x => x.id), order: fr ? B.J(fr, "turns_dm") : null };
 };
 // Saves a turn order inside a transaction (#863: the turns route and the board's step, one path): the players' copy
-// on the table record (tables.turns, null ends the fight), the DM's order in the fight record (#383: turns_dm, where
+// on the table record (tables.turns; an end note, endOf below, once the fight has ended), the DM's order in the fight record (#383: turns_dm, where
 // only the server reads it; the fog gives rows back from it, board_hooks.js turnsAfterFog), then what the turn moving
 // ends: spell areas whose rounds ran out and the seated characters' condition timers. dmOrder: checkDmOrder's answer
 // (a whole order or {long}: kept in the table's fight record, made empty if there's none, a leftover of an earlier
@@ -808,7 +809,7 @@ module.exports.turnsStore = function turnsStore(tx, T, turns, dmOrder) {
     } else f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: T.getString("dm") });
     f.set("turns_dm", dmOrder); tx.save(f);
   } catch (_) {}   // an old-shape order and no fight record: no enemies, so nothing for the fog to give back
-  if (!turns) return;
+  if (!turns || !turns.since) return;
   // map mode phase 2: spell areas whose rounds have run out leave the board as the turn reaches them (board_fx.js)
   try {
     const B = require(`${__hooks}/board_hooks.js`), F = require(`${__hooks}/board_fx.js`), rec = B.boardOf(tx, T.id, false);
@@ -830,6 +831,23 @@ module.exports.turnsStore = function turnsStore(tx, T, turns, dmOrder) {
 // a table record's turn order (tables.turns) as a plain object, or null when there's no fight (or it can't be read)
 module.exports.turnsOf = function turnsOf(t) {
   try { const v = JSON.parse(t.getString("turns") || "null"); return v && typeof v === "object" && v.since ? v : null; } catch (_) { return null; }
+};
+// What End fight leaves on the table record (#1041): {since: 0, of: the fight that ended, at, id: that press of End
+// fight}, so an order for that fight sent by a device that slept is told from a new one. Every reader takes since 0 for
+// "no fight" (turnsOf above, the sheet's trClean, the board's turnsOn). → {of, at, id}, or null (a fight runs, or none
+// was ended since the last handover)
+module.exports.endOf = function endOf(t) {
+  try { const v = JSON.parse(t.getString("turns") || "null"); return v && typeof v === "object" && !v.since && v.of ? { of: Number(v.of), at: Number(v.at) || 0, id: Number(v.id) || 0 } : null; } catch (_) { return null; }
+};
+// May this send replace what the table holds (#1041)? Pure. s: {since: the order's fight (0: End fight), ends: the fight
+// End fight ends, base: the newest server time the device knows (0: none), from: the fights a New fight the server hasn't
+// taken yet was started after ([]: the server had it), undo: the id of the End fight taken back (0: none)}; had: turnsOf;
+// end: endOf. A device's own clock never decides: base is a server time, the rest name fights and presses.
+module.exports.turnsFresh = function turnsFresh(s, had, end) {
+  if (!s.since) return !had || had.since === s.ends || s.from.indexOf(had.since) >= 0;
+  if (had) return had.since === s.since ? Number(had.at) <= s.base : s.from.indexOf(had.since) >= 0;
+  if (end) return end.of === s.since ? end.at <= s.base || (!!s.undo && s.undo === end.id) : s.from.indexOf(end.of) >= 0;
+  return true;
 };
 
 // ── The DM (phase 1c, table.pb.js /api/dm/*) ──────────────────────────────────────────────────────────────

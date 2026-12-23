@@ -215,4 +215,55 @@ for _ in range(61):
     s, r = step(1, AT, te, T2); codes.append(s); AT = r.get('turns', {}).get('at', AT) if isinstance(r, dict) else AT
 check('10: 60 steps in a minute go through, the 61st: 429', codes[:60] == [200] * 60 and codes[60] == 429, codes)
 
+# ── #1041: an order older than the table's newest turn change is refused, an ended or new fight included ─────────────
+# (the spec's checks 1-8 on #1041; sent by new DM Tools: from, ends, id, undo. A page from before it: the last block)
+(tg, ig), (th, ih) = user('tsg' + sfx), user('tsh' + sfx)
+s, m = req('POST', '/api/tables', {'name': 'Old orders', 'dm': True}, tg); T3 = m['table']['id']
+gg = mk(th, ih, 900000002); req('POST', '/api/tables/join', {'code': m['code'], 'character': gg['id']}, th)
+FA, FB, FC = SINCE + 100, SINCE + 200, SINCE + 300   # three fights
+def tell(**b): return req('POST', '/api/tables/turns', dict({'table': T3, 'from': None}, **b), tg)
+def order(f, base=0, rnd=1, **b):
+    return tell(turns={'since': f, 'round': rnd, 'cur': 0, 'list': [{'n': 'Pip', 't': 18, 'c': gg['id']}]}, dm={'since': f, 'round': rnd, 'cur': 0, 'list': [{'k': 'c:' + gg['id'], 'n': 'Pip', 't': 18, 'c': gg['id']}, {'k': 'm:goblin', 'n': 'Goblin', 't': 3}]}, base=base, **b)
+end = lambda f, id=7, **b: tell(turns=None, ends=f, id=id, **b)
+now3 = lambda: pub(th, T3)
+no = lambda r: r[0] == 409 and r[1].get('code') == 'turnsMoved'
+s, r = order(FA, **{'from': []}); A1 = r['turns']['at']; check('#1041: a table without a fight takes any order', s == 200 and now3().get('since') == FA, [s, r])
+s, r = order(FA, A1, 2); A2 = r['turns']['at']
+s, r2 = order(FA, A2, 3); check('7: the server\'s times only rise', A1 < A2 < r2['turns']['at'], [A1, A2, r2])
+check('7: …the DM\'s order carries the players\' time', stored(T3)[0]['turns_dm']['at'] == r2['turns']['at'], stored(T3))
+r = order(FA, A1, 9); check('the same fight, an older base: 409 with the running order', no(r) and r[1]['turns']['round'] == 3 and r[1]['ended'] is None, r)
+r = order(FA, 0, 9); check('…and no base at all is the oldest', no(r), r)
+s, r = end(FA, 7); E1 = r.get('ended') or {}
+check('1: End fight with no base ends it and leaves its note, readable at the table', s == 200 and r['turns'] is None and now3() == {'since': 0, 'of': FA, 'at': E1.get('at'), 'id': 7} and E1['at'] > r2['turns']['at'], [r, now3()])
+check('1: …GET dm answers {}, the board\'s step turnsOff', dmget(tg, T3)[1] == {} and step(1, E1['at'], tg, T3)[1].get('code') == 'turnsOff')
+L3 = [x for x in req('GET', '/api/tables', tok=tg)[1]['tables'] if x['id'] == T3][0]
+check('8: GET /api/tables: no turns, and the note as ended', L3['turns'] is None and L3['ended'] == {'of': FA, 'at': E1['at'], 'id': 7}, L3)
+r = order(FA, A2); check('2: an order for the ended fight from before its end: 409 with the note, which stays', no(r) and r[1]['turns'] is None and r[1]['ended'] == E1 and now3()['of'] == FA, r)
+s, r = end(FA, 8); check('5: End fight again: 200, the note as it was', s == 200 and r['ended'] == E1 and now3()['id'] == 7, r)
+r = order(FA, A2, undo=8); check('2: an Undo of another End: 409', no(r), r)
+s, r = order(FA, A2, undo=7); check('2: the Undo of that End, with an old base: taken', s == 200 and now3().get('since') == FA, r)
+s, r = end(FA, 9); s, r = order(FA, r['ended']['at']); check('2: a base as new as the note: taken', s == 200, r); at = r['turns']['at']
+r = order(FB, at, **{'from': [FC]}); check('3: a New fight started after another fight than the running one: 409', no(r) and now3()['since'] == FA, r)
+step(1, at, tg, T3); s, r = order(FB, A1, **{'from': [FA]}); BB = r.get('turns', {}).get('at'); check('3: a New fight started after the running one, which the board stepped since: taken', s == 200 and now3()['since'] == FB, r)
+r = order(FA, BB + 1000); check('3: an order for the replaced fight, whatever its base: 409 with the new fight', no(r) and r[1]['turns']['since'] == FB, r)
+r = end(FA); check('5: End of the replaced fight: 409, the new one stays', no(r) and now3()['since'] == FB, r)
+s, r = end(FC, 10, **{'from': [FA, FB]}); check('5: End of a New fight the server never saw, started after the running one: that one ends', s == 200 and now3()['of'] == FB, r)
+r1, r2 = order(FC, r['ended']['at'], **{'from': [FA]}), order(FC, r['ended']['at'])
+check('4: after the note of B: a fight that doesn\'t come after B: 409', no(r1) and no(r2), [r1, r2])
+s, r = order(FC, 0, **{'from': [FA, FB]}); check('4: …a New fight started after B: taken', s == 200 and now3()['since'] == FC, r)
+# 6: a page from before the change (no from)
+old = lambda f, base=None: req('POST', '/api/tables/turns', dict({'table': T3, 'turns': {'since': f, 'round': 1, 'cur': 0, 'list': [{'n': 'Pip', 't': 18}]}}, **({'base': base} if base else {})), tg)
+r1, r2, r3 = old(FC, 1), old(FC), old(FA, 1); check('6: an old page: the same fight with an old base 409, without one taken, another fight taken', no(r1) and r2[0] == 200 and r3[0] == 200 and now3()['since'] == FA, [r1, r2, r3])
+s, r = req('POST', '/api/tables/turns', {'table': T3, 'turns': None}, tg); check('6: …its End fight writes the note too, and its order is taken after', s == 200 and now3()['of'] == FA and old(FA, 1)[0] == 200, r)
+# 7: the 6-hour clean-up (the cron, by hand: the superuser runs it)
+def aged(v):
+    req('PATCH', '/api/collections/tables/records/' + T3, {'turns': v}, _su()); s, _ = req('POST', '/api/crons/roll-cleanup', tok=_su()); time.sleep(1); return s, now3()
+OLD = int(time.time() * 1000) - 7 * 3600000   # 7 hours ago
+s1, v1 = aged({'since': 0, 'of': FA, 'at': OLD, 'id': 7}); s2, v2 = aged({'since': FA, 'round': 1, 'cur': 0, 'at': OLD, 'list': [{'n': 'Pip', 't': 18}]})
+check('7: the clean-up keeps a 7-hour-old note and clears a 7-hour-old fight', s1 in (200, 204) and v1.get('of') == FA and s2 in (200, 204) and v2 == {}, [s1, v1, s2, v2])
+# 8: a handover clears it (the DM stops being the DM)
+order(FA); end(FA); req('PATCH', '/api/collections/tables/records/' + T3, {'creator': ih}, _su())   # (its maker can't leave it)
+s, r = req('POST', '/api/dm/leave', {'table': T3}, tg)
+check('8: the DM leaves the table: the note goes', s == 200 and now3() == {}, [s, r, now3()])
+
 sys.exit(0 if all_ok() else 1)
