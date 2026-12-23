@@ -26,7 +26,7 @@ the slice, its acceptance checks, the files, your worktree and your ports.
 - The slice's acceptance checks as tests first where they can be (they fail before your change).
 - `bash tools/verify.sh <the slice's tests and the REVIEW.md items its files trigger>` (read REVIEW.md from
   `origin/staging`), then look at the contact sheets for any screen you changed. No re-run until green, no sleeps; three
-  rounds on one failure, then stop and report (CLAUDE.md "Verification loop").
+  rounds on one failure, then stop and report (CLAUDE.md "Verification").
 - Every commit ends with the `Verified:` trailer verify.sh printed.
 
 ## Hand it back

@@ -16,9 +16,11 @@ review again, except lines a conflict resolution changed. The post-batch review 
 over what already landed, not a second gate.
 
 ## How the reviewer works (Menno, 3 Dec 2026, from the AMS paper)
-- **Re-run, don't trust.** Check out the PR's (or branch's) tested head and run `bash tools/verify.sh <the area's tests>`
-  and `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` yourself. Output pasted by the builder is
-  never evidence.
+- **Re-run, don't trust.** Check out the PR's (or branch's) tested head and run the tests yourself:
+  `bash tools/verify.sh <the area's tests>`, and for tier 2 and sensitive work also
+  `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` (the builder doesn't run `affected` there, so
+  this is the job's one run of it). A light review (tier 1) re-runs only the tests the diff touches. Output pasted by the
+  builder is never evidence.
 - **Read the work, not the reasoning.** Read the diff and the Ready issue only, not the builder chat.
 - **Say what you ran.** Just above the verdict: `Re-ran: <commands> → <result>`, or `not re-run: <why>`.
 
@@ -54,7 +56,7 @@ breaks** (the concrete case), **smallest fix**, and **if we skip it**. End with 
 
 ## Diff-triggered checklist
 Each item has a trigger you can see in a diff, the check, and the incident that put it here. Add an item when a miss
-happens twice or costs a table night (see "Misses become rules" in CLAUDE.md); delete one that hasn't fired in two
+happens twice or costs a table night (see "Misses become rules" in CLAUDE.md "Verification"); delete one that hasn't fired in two
 months.
 
 | # | Trigger (files in the diff) | Check | Why it's here |
@@ -70,13 +72,13 @@ months.
 | R9 | CSS or layout (`src/app.css`, `web/*.css`) | At 320, 390 and 1280 px (desktop too, not phones only): nothing cut off or overlapping; neighbours line up on one edge; gaps between sections match the rest of the page; hover only on mouse (`sheet-320`, `css-check`, the verify screenshots, looked at). A layout fix adds a geometry check for what it fixed. | #106, #185's 320 px fixes. Prune 11 Dec: feedback rows H9-2 (cards touching at 1280), H11-7 (gap left by a wrapped group), H13-5 (drag icons off the name's line), H13-25 (desktop header spacing, only phones checked). |
 | R10 | `src/text/*.json` | Labels file updated alongside; no "A · B · C" lists; legal and privacy text marked for Menno's ship it. | Voice rules; privacy text needs Menno. |
 | R11 | Tests that make accounts | Accounts are made as the test superuser, never by sign-up (sign-up by password is gone, #45). | Batches F and H both broke on this. |
-| R12 | `.github/workflows/`, `Dockerfile` | No `pull_request` trigger; minutes per push unchanged. Sensitive: Menno merges. | One pool of 2,000 Actions minutes. |
+| R12 | `.github/workflows/`, `Dockerfile` | A `pull_request` trigger only in `pr-tests.yml` (read-only token, no deploy secrets), in no other workflow; minutes per push unchanged. Sensitive: Menno merges. | `deploy.yml` holds the deploy keys; a longer run makes every push wait. |
 | R13 | Timing in tests (`waitForTimeout`, sleeps, retries) | No new fixed waits; wait for a state instead. | Flaky e2e-helppage "Back" and units/dice-custom under load (#174). |
 | R14 | A new Go upload route (`server/*.go` with `r.POST(` and a multipart read), or a bigger upload limit | The route is in `gateFor` (`server/js_gate.go`), in `dtBodyLimit` (`server/pocketbase-main.go`) and in AppInfra's Caddy upload paths (`@upload`, `@small_body`); its read time fits its largest file at 3 Mbit/s (`go test -run Gate`, `slowuploadtest`). | #311: board maps, enemy pictures and art candidates were left out of `gateFor`, so a 10 MB file on a slow line failed with 400. |
 | R15 | Dialog or popup text or layout (dialog keys in `src/text/*.json`, `web/*dialog*`, `.modal` or popup CSS) | No line of the dialog holds a single word at 320, 390 and 1280 px (the verify screenshot, looked at; a line count in `e2e-copy` where the dialog has one). | Prune 11 Dec: feedback rows H10-5 (support popup) and H10-6 (feedback popup), both a lone word on a line. |
 
 ## Checking the reviewer
-Once a month (the Planner's "prune" pass, CLAUDE.md), count: changes that needed a fix after landing (the feedback
+Once a month (the Coordinator's "prune" pass, CLAUDE.md), count: changes that needed a fix after landing (the feedback
 log's "Missed by" column) and what the reviewer said about each. A miss the reviewer could have seen from the diff
 becomes a checklist item once 2+ rows show it and a check confirms it would have caught each of them (the item names
 the rows it covers); an item that only ever produced noise, or that no logged miss supports and nobody used in two
