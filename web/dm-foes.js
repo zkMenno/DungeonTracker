@@ -402,11 +402,14 @@
     };
     const diskEntry = tid => { const cur = readSync(); return sameAcct(cur) ? cur.f[tid] : null; };
     const diskDirty = tid => { const d = diskEntry(tid); return !!(d && d.dirty); };
+    // what the server's filter of the players' turn strip reads from a stored fight (board_utils turnsSeen), as yes/no:
+    // kept as x.seen for the fight the account holds, so a save that changes it sends the order again (sendNow, #1041)
+    const seenOf = f => JSON.stringify([!!f.hb, Object.entries(f.init || {}).sort(), f.copies.map(c => [c.id, c.vis || '', !!c.hb, c.hp > 0 && c.hp * 2 <= c.max])]);
     // the fight from the account becomes this device's (and the screen's, if this table is open)
     function takeFight(tid, fight, v){
       const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
-      const x = F(tid); x.v = v; x.dirty = false; x.on = true; keepFight(tid);
-      if (S.tid === tid) { S.fight = f; if (S.open && !f.copies.some(c => c.id === S.open)) S.open = ''; H.repaint(); H.order(); }
+      const x = F(tid), missed = x.on && v > x.v + 1; x.v = v; x.dirty = false; x.on = true; x.seen = seenOf(f); keepFight(tid);
+      if (S.tid === tid) { S.fight = f; if (S.open && !f.copies.some(c => c.id === S.open)) S.open = ''; H.repaint(); H.order(missed); }   // missed: saves this device never saw (asleep, offline) may have taken a mark off that is right again (#1041)
     }
     // Damage the server merged into a save (sent: the fight as sent, back: as stored): each copy's HP lost on the way,
     // taken off the same copy in this device's newer fight (and the open screen's), never below 0
@@ -506,14 +509,16 @@
         // v: the version this device last had, so damage players landed meanwhile stays (map mode #248, foes.pb.js); not
         // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
         const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {}, src: x.s || SRC }, x.on ? { v: x.v } : {}));
+        const between = x.on && r.v > x.v + 1;   // another device saved since the version this one had
         wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; listen(tid, r.id); takeFogged(tid, r.fogged);
         // another tab on this device changed this table while the save travelled (#504): its unsent flag and its newer
         // copy here stay, and it sends them itself
         const d = diskEntry(tid), other = !!(d && d.dirty && d.by && d.by !== SRC);
         // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
         // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
-        // still Hidden when its order arrived. So once a save changed who players may see, the order goes out again.
-        const seen = JSON.stringify(fight.copies.map(c => [c.id, c.vis || ''])); if (seen !== x.seen) { x.seen = seen; if (S.tid === tid) H.order(true); }
+        // still Hidden when its order arrived, and one just bloodied still above half its HP (#1041). So once a save
+        // changed what players may see, or another device saved in between (its order took a mark off), it goes again.
+        const seen = seenOf(r.fight || fight); if (seen !== x.seen || between) { x.seen = seen; if (S.tid === tid) H.order(true); }
         if (r.merged && (x.gen || 0) === gen && !other) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
         // …and when the DM changed the fight while this save travelled, lay that damage on the newer copy here, or the
         // next save (whose base is now r.v) would put the HP back and the player's hit would be lost (review, 19 Nov)

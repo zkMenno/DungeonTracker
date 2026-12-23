@@ -318,14 +318,38 @@ const B = watch.B;
   ok('phase 3: the player sees the rats in the order, not bloodied yet', /Old Rat/.test(await strip()) && !/Bloodied/.test(await strip()), await strip());
   // the roll has finished: the button is spent (no primary: nothing left to roll), not just busy (#946; it never comes back on)
   await m.waitForSelector('#foeinit', { state: 'detached' });
-  await m.evaluate(() => document.querySelector('.foerow .foehead').click()); await m.fill('#foeamt', '5'); await m.click('[data-foehurt]');   // Old Rat 1: 5 / 10, half
+  // #1041: the turn order lands before the fight save (a slow line, a busy phone), so the server takes "Bloodied" off by
+  // the HP it still has; the order must go again once the save is in. held(fn): fn's fight save waits 1.5 s on its way
+  const settled = p => p.waitForFunction(() => { const x = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'), f = (x.f || {})[localStorage.getItem('dm-table')]; return f && f.on && !f.dirty; });   // this page's fight is on the account
+  const held = async fn => { await settled(m); const slow = async r => { if (r.request().method() === 'POST') await new Promise(n => setTimeout(n, 1500)); await r.continue(); };
+    await m.route('**/api/foes/fight', slow); const saved = m.waitForResponse(r => /\/api\/foes\/fight$/.test(r.url()) && r.request().method() === 'POST'); await fn(); await saved; await m.unroute('**/api/foes/fight', slow); };
   // #711: guard #turnlist against transient null during SSE redraw so waitForFunction doesn't throw and bail early
-  const bled = await pl.waitForFunction(() => { const el = document.querySelector('#turnlist'); return !!el && /Bloodied/.test(el.textContent); }, null, { timeout: 15000 }).then(() => true, () => false);
+  const mark = on => pl.waitForFunction(on => { const el = document.querySelector('#turnlist'); return !!el && /Bloodied/.test(el.textContent) === on; }, on, { timeout: 15000 }).then(() => true, () => false);
+  await m.evaluate(() => document.querySelector('.foerow .foehead').click());
+  await held(async () => { await m.fill('#foeamt', '5'); await m.click('[data-foehurt]'); });   // Old Rat 1: 5 / 10, half
+  const bled = await mark(true);
   ok('phase 3: one rat at half its HP: the player sees "Bloodied" on the group\'s row (any standing one)', bled, await strip());
   const seen = await pl.evaluate(async () => { const r = await window.SHEET.pb.collection('tables').getOne(SR.table.id); return JSON.stringify(r.turns); }).catch(() => pl.evaluate(() => JSON.stringify(SR.table.turns || null)));
   ok('…and no numbers: the row on the player\'s side is a name, no initiative (rolled behind the screen) and the yes/no', /"b":true/.test(seen) && !/"(hp|max|ac)"/.test(seen) && !/\b(5|10)\s*\/\s*10\b/.test(await strip()), seen);
   const leak = await pl.evaluate(async () => { const pb = window.SHEET.pb, out = []; for (const c of ['foe_types', 'foe_fights']) { try { out.push((await pb.collection(c).getList(1, 50)).items.length); } catch (e) { out.push('err' + e.status); } } return out; });
   ok('…and the player can\'t list the DM\'s enemies or fight (nothing comes back)', leak.every(x => x === 0 || /^err(403|404)$/.test(x)), leak);
+
+  // #1041, the other ways in: healed from 0 to half, the hide-Bloodied switch turned off, and the order's second send
+  // refused once because the turn moved (409)
+  await m.fill('#foeamt', '99'); await m.click('[data-foehurt]'); const gone0 = await mark(false);
+  await held(async () => { await m.fill('#foeamt', '5'); await m.click('[data-foeheal]'); });
+  ok('#1041: a rat at 0 HP healed to half: "Bloodied" goes and comes back', gone0 && await mark(true), await strip());
+  await m.click('#foehb'); const goneHb = await mark(false);
+  await held(() => m.click('#foehb'));
+  ok('#1041: hide Bloodied on and off again: the mark goes and comes back', goneHb && await mark(true), await strip());
+  await m.fill('#foeamt', '3'); await m.click('[data-foeheal]'); const goneUp = await mark(false);
+  await settled(m); let sends = 0; const moved = async r => { if (++sends !== 2) return r.continue();   // the second send is the one after the save
+    const turns = await pl.evaluate(async () => (await window.SHEET.pb.collection('tables').getOne(SR.table.id)).turns);
+    await r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'turnsMoved', message: 'moved', turns }) }); };
+  await m.route('**/api/tables/turns', moved);
+  await held(async () => { await m.fill('#foeamt', '3'); await m.click('[data-foehurt]'); });   // 5 / 10 again
+  ok('#1041: the order sent again meets a moved turn (409): it still reaches the player', goneUp && await mark(true) && sends > 2, [sends, await strip()]);
+  await m.unroute('**/api/tables/turns', moved);
 
   const m2 = await page(1280); await signIn(m2, mEmail, false);
   await m2.goto(B + '/dm.html#combat'); await m2.waitForSelector('.foerow'); await m2.waitForTimeout(800);
@@ -344,6 +368,28 @@ const B = watch.B;
   ok('…back online, the laptop sends it and the phone shows it', back);
   await m.reload(); await m.waitForSelector('.foerow');
   ok('…and after a reload the phone still has all the changes', await m.evaluate(() => /4\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[0].textContent) && /7\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[1].textContent)));
+  // #1041: two screens. Asleep: the phone hears nothing while the laptop heals the bloodied rat (the mark goes); offline,
+  // the phone hits it as well, then the laptop is closed. Back online the hit is laid on the heal: half again, the same
+  // yes/no the phone sent last, so only "saved in between" tells it to send the order again
+  const openFirst = p => p.evaluate(() => { const r = document.querySelector('.foerow'); if (!r.classList.contains('open')) r.querySelector('.foehead').click(); });
+  await settled(m); await settled(m2); await openFirst(m); await openFirst(m2);
+  await m.context().setOffline(true); await m.fill('#foeamt', '1'); await m.click('[data-foehurt]');   // phone: 3 / 10
+  await m2.fill('#foeamt', '2'); await m2.click('[data-foeheal]'); const goneLap = await mark(false); await settled(m2);   // laptop: 6 / 10
+  await m2.context().close(); await m.context().setOffline(false);
+  ok('#1041: an offline phone\'s hit on a rat the laptop healed: "Bloodied" is back', goneLap && await mark(true), [goneLap, await strip()]);
+  ok('…at 5 / 10 on the phone (the heal and the hit both count)', await m.waitForFunction(() => /5\s*\/\s*10/.test(document.querySelector('.foerow .foehp').textContent), null, { timeout: 5000 }).then(() => true, () => false));
+  // the phone asleep: it hears nothing while the board heals that rat and hits it again. The next change it does hear
+  // brings a fight with the yes/no it knew, so only the saves it missed tell it that the mark is gone from the strip
+  await m.addInitScript(() => { const add = EventSource.prototype.addEventListener; EventSource.prototype.addEventListener = function (t, f, o) { return add.call(this, t, e => { if (!window.__deaf) f(e); }, o); }; });
+  await settled(m); const hears = m.waitForResponse(r => /\/api\/realtime$/.test(r.url()) && r.request().method() === 'POST' && /foe_fights/.test(r.request().postData() || ''));
+  await m.reload(); await m.waitForSelector('.foerow'); await hears;
+  const board = (hp, cond) => m.evaluate(async ([hp, cond]) => { const table = localStorage.getItem('dm-table'), H = { 'content-type': 'application/json', Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token };
+    const g = await (await fetch('/api/foes/fight?table=' + table, { headers: H })).json(); g.fight.copies[0].hp = hp; if (cond) g.fight.copies[1].cond = [cond];
+    return (await fetch('/api/foes/fight', { method: 'POST', headers: H, body: JSON.stringify({ table, fight: g.fight, v: g.v }) })).status; }, [hp, cond]);
+  await m.evaluate(() => { window.__deaf = true; });
+  const slept = await board(8) === 200 && await mark(false) && await board(4) === 200;
+  await m.evaluate(() => { window.__deaf = false; });
+  ok('#1041: a phone that slept through a heal and a hit: "Bloodied" is back with the next change', slept && await board(4, 'Prone') === 200 && await mark(true), [slept, await strip()]);
   // ✕ (take a character off) refused by the server (sweep #70 for #64): a message, and Pip is still seated
   await m.route('**/api/tables/kick', r => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, message: 'Something went wrong.', data: {} }) }));
   await dmTab(m, 'settings'); await m.click('[data-kick]'); await m.click('#dmaskyes'); await m.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});

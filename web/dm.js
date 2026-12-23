@@ -586,7 +586,7 @@
       if (st.cur && st.cur.id === tid) { st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
       const s = e && e.status;
-      if (s === 409 && e.response && e.response.code === 'turnsMoved') moved.push(e.response.turns || {});
+      if (s === 409 && e.response && e.response.code === 'turnsMoved') { moved.push(e.response.turns || {}); if (again) st.again = true; }   // (asked again, #356: still owed once the newer turn is taken on, #1041)
       else if (!s || s === 429 || s >= 500) { if (again) st.again = true; st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
       else { st.unsent = false; st.refused = sig; }
     }
