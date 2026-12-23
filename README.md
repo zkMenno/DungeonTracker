@@ -280,7 +280,7 @@ The live app runs at **dungeontracker.com** (`www.dungeontracker.com` and `dnd.m
 
 Since this repo went public (29 Nov), its runs on GitHub's standard runners (the Arm ones included) are free; the free plan's 2,000 minutes/month are shared by the private `zkMenno` repos (GardenLayer, AppInfra). The rules below stay because they keep a push's wait short.
 
-- Run `bash tools/test.sh affected` locally before pushing (full suite weekly and before any sensitive live batch); never run CI "just to check".
+- Run the tests `PIPELINE.md` step 6 names before a push to `staging` (full suite weekly and before any sensitive live batch); never run CI "just to check".
 - Land work on `staging` in batches (~7 billed minutes per staging push: ~4.5 min server tests, rounded up per job).
 - **"Ship it"** fast-forwards `main` to the tested `staging` commit: CI reuses that commit's image and only deploys (~1 min). If the `staging` head is docs-only, CI deploys the nearest earlier commit's image when only docs changed since; otherwise it refuses. Only `staging` builds images — pushing directly to `main` never builds a new image. Every deploy waits until `/version` serves the deployed commit (#91).
 - Sunday browser run costs ~15 min (~1 min when `main` hasn't changed; measured in #34).
@@ -355,7 +355,7 @@ Named `⚔️📱 Merge batch <date>-<x>` (tier 2 only, max 5 issues per batch):
 1. List open issues: `gh api "repos/zkMenno/DungeonTracker/issues?labels=ready-to-merge&state=open"`. Tell Menno how many are waiting and what each touches.
 2. Group into a batch (tier 2 only, max 5 issues; sensitive work alone, and only with `merge-ok`; non-overlapping files together; split if reviewer scope is too wide). Skip any issue whose `Review:` line is missing or still has an open Important. Builders have already merged `staging` in, and the fresh reviewer ran `affected` on that head; note any remaining conflicts in the PR body.
 3. Fetch and create `batch-<date>` from the latest `staging`, merge each parked branch, and resolve conflicts there. Never force-push (rename the branch if needed). If `staging` moves (e.g. text-editor commit), merge `staging` in again and re-run step 4.
-4. Run `bash tools/test.sh affected` once (or `all` on Monday's batch and before any sensitive batch goes live; run in background, poll ~10 min, never rebuild `dist` during a run) and open **one** PR into `staging` (starts no CI).
+4. Run `bash tools/test.sh affected` once (or `all` on Monday's batch and before any sensitive batch goes live; run in background, poll ~10 min, never rebuild `dist` during a run) and open **one** PR into `staging` (runs `pr-tests.yml`, no deploy).
    - For any Ready issue with `Changes checks`, run `staging`'s old version of each edited test (`git show origin/staging:<file> > /tmp/old-<name>`); drop the issue if an old test fails without an explicit intentional behaviour change.
    - Re-run a failing test at most once to separate flakes from real bugs; any test that passes on retry still gets a `Job: Flaky <test>` issue. Real failures: fix in batch or drop the issue (max 3 rounds, then report).
    - Include the 15-slowest list and a **time split** (tests, conflicts, reviewer, flake reruns, waiting on Menno) in the PR body.
@@ -366,7 +366,7 @@ Named `⚔️📱 Merge batch <date>-<x>` (tier 2 only, max 5 issues per batch):
    gh api -X PUT repos/zkMenno/DungeonTracker/pulls/<n>/merge -f merge_method=squash -f sha=<head>
    ```
    Wait for the staging CI run (`gh run list -R zkMenno/DungeonTracker --branch staging`), then run `tools/check-pages.js` on staging.
-6. Ship to live per `PIPELINE.md` step 7: after the staging run and `tools/check-pages.js` on staging, run `bash tools/gates.sh release`. Eligible (nothing sensitive since live, staging green, no `hold-live`, daytime in Paris): ship it yourself and tell Menno in one line with the rollback. Not eligible: tell Menno the reasons and wait for his `"ship it"`. Either way, fast-forward `main` to the tested staging commit:
+6. Ship to live per `PIPELINE.md` step 7: after the staging run and `tools/check-pages.js` on staging, run `bash tools/gates.sh release`. Eligible (nothing sensitive since live, staging green, no `hold-live`, daytime in Paris, not 18 to 31 January 2027): ship it yourself and tell Menno in one line with the rollback. Not eligible: tell Menno the reasons and wait for his `"ship it"`. Either way, fast-forward `main` to the tested staging commit:
    ```bash
    git fetch origin staging main && git push origin <commit>:refs/heads/main
    ```

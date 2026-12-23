@@ -79,7 +79,7 @@ What it does: builds the slices in parallel without them stepping on each other.
   re-runs `tools/verify.sh` with the job's tests; the fresh reviewer runs `affected` on that head (step 5). The Ready issue stays one per job, so a merge batch still counts jobs.
 - Tier 1 (a few files, no new test file): the lead builds inline; no sub-agents.
 - The lead checks every running agent at least every 30 minutes: no new commit or changed test result in 30 to 45
-  minutes means stop it and report. Builder chats: at most 6 at a time (CLAUDE.md), each with at most 2 sub-agents.
+  minutes means stop it and report. Builder chats: at most 6 at a time (`ship` skill), each with at most 2 sub-agents.
 
 ## 5. Review
 What it does: a reader who didn't build it tries to break it, once per piece of work, in one place: the builder.
