@@ -382,7 +382,7 @@
     "li47": "A natural 20 bursts in gold; a natural 1 makes the token shake.",
     "li48": "Rolled real dice and typed them in? They show as 🎲&nbsp;real dice. <b>☰ → Roll animations</b> sets the speed.",
     "h49": "Spell areas and saves",
-    "li50": "<b>📍 Place on map</b> on a spell with an area opens the map with the shape at real size, metric first (“Fireball, 6 m radius”). Drag to place it, turn cones, lines and cubes, then <b>Place</b>.",
+    "li50": "<b>📍 Place on map</b> on a spell with an area opens the map with the shape at real size (“Fireball, 20 ft radius”). Drag to place it, turn cones, lines and cubes, then <b>Place</b>.",
     "li51": "Tokens inside get a ring and the save they need. Anyone may nudge an area by its handle; the caster or the DM removes it. It ends by itself when concentration ends.",
     "li52": "<b>🛡️ Ask for saves</b> (the caster or the DM) sends the save and DC to everyone inside, on their own phone. Each result comes in as it’s rolled; the DM rolls the enemies’ saves and applies the damage, halved on a success if they chose so.",
     "li53": "Summons are tokens too, ringed in their caster’s colour, with <b>Dismiss</b>.",
@@ -402,7 +402,7 @@
     "li67": "Players see black; you see it dimmed.",
     "li68": "Enemies under fog are hidden from players, on the map and in the turn order, and their rolls stay behind your screen until you clear the fog over them.",
     "h69": "Ruler, pings and drawing",
-    "li70": "<b>Ruler:</b> drag from a token or a square, “9 m (6 squares)”; a diagonal step counts as one square.",
+    "li70": "<b>Ruler:</b> drag from a token or a square, “30 ft (6 squares)”; a diagonal step counts as one square.",
     "li71": "<b>Ping:</b> tap the map (or hold a finger still on it) and it pulses on every screen.",
     "li72": "<b>Draw</b> and <b>Arrow:</b> lines in your colour that fade after a minute.",
     "li73": "The DM can clear them all or lock drawing.",
@@ -453,8 +453,8 @@
     "li11": "<b>🔷 Dice sets</b> and <b>🎲 Dice rolling:</b> see <a href=\"#rolling\">Rolling dice</a>.",
     "li12": "<b>Share my rolls</b> and <b>Show the others’ dice</b>, at a table: see <a href=\"#table\">Rolling with your table</a>.",
     "h13": "Imperial or metric",
-    "li14": "Your sheets show feet and pounds.",
-    "li15": "<b>Metres and kilograms on every sheet:</b> on your home page, <b>☰ → ⚙️ Settings → Units → Metric (m, kg)</b>.",
+    "li14": "Your sheets and the map show feet and pounds.",
+    "li15": "<b>Metres and kilograms on every sheet and the map:</b> on your home page, <b>☰ → ⚙️ Settings → Units → Metric (m, kg)</b>.",
     "li16": "<b>For one character only:</b> <b>☰ → Customise → Units</b> on its sheet. <b>Use my account’s choice</b> undoes it."
   },
   "offline": {

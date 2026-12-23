@@ -50,7 +50,7 @@
     radiant: 'radiant', psychic: 'psychic', force: 'force' };
   const SAVES = { str: '{{plain:board.fx.saveStr}}', dex: '{{plain:board.fx.saveDex}}', con: '{{plain:board.fx.saveCon}}', int: '{{plain:board.fx.saveInt}}',
     wis: '{{plain:board.fx.saveWis}}', cha: '{{plain:board.fx.saveCha}}' };
-  const m1 = n => (Math.round(n * 1.5 * 10) / 10).toLocaleString('en-GB', { maximumFractionDigits: 1 });   // squares → metres
+  const m1 = n => B.dist(n * 1.5);   // squares → "20 ft" or "6 m" (#980)
   const sizeText = f => f.sh === 'emanation' ? '{{plain:board.fx.sizeAura name=' + f.sp + ' m=' + m1(f.a) + '}}'
     : f.sh === 'cube' ? '{{plain:board.fx.sizeCube name=' + f.sp + ' m=' + m1(f.a) + '}}' : f.sh === 'cone' ? '{{plain:board.fx.sizeCone name=' + f.sp + ' m=' + m1(f.a) + '}}'
     : f.sh === 'line' ? '{{plain:board.fx.sizeLine name=' + f.sp + ' m=' + m1(f.a) + '}}' : '{{plain:board.fx.sizeRadius name=' + f.sp + ' m=' + m1(f.a) + '}}';

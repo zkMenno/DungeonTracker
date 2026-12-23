@@ -5,8 +5,8 @@
 // colour, and never be stored.
 // The DM (laptop, mouse) makes a code table; Pip's player (a phone, touch) joins; a tablet opens the board link; an
 // account from outside the table listens on the table's topic. Checked:
-//   • Ruler: Pip's finger from Pip's token 4 squares right reads "6 m (4 squares)"; the DM's mouse 3 across and 2
-//     down reads "4.5 m (3 squares)" (a diagonal step is one square). Only on the measuring screen.
+//   • Ruler: Pip's finger from Pip's token 4 squares right reads "6 m (4 squares)" (Pip's account is metric,
+//     #980); the DM's mouse, in feet as every new account, reads "15 ft (3 squares)" for 3 across and 2 down (a diagonal step is one square). Only on the measuring screen.
 //   • Ping: Pip taps with the Ping tool: the DM's board and the tablet show a pulse within a second, in Pip's ring
 //     colour, gone after about 2 s. The DM holds the mouse still on the map with no tool: Pip sees a red pulse.
 //   • Draw: Pip draws a line and an arrow; both reach the DM and the tablet within a second, in Pip's colour; the line
@@ -34,6 +34,10 @@ const B = watch.B;
     };
     const a = await make('bd1' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip, phone
     await watch.addChar(a, 'https://www.dndbeyond.com/characters/900000002');
+    // Pip's account goes metric in Settings (#980: the map follows each player's own account)
+    const sheet = a.url(); await a.goto(B + '/'); await a.click('[data-hometab=account]'); await a.click('#unitscard [data-units=metric]');
+    ok('(set-up) Pip\'s account is metric', await watch.until(a, () => document.querySelector('#unitscard [data-units=metric]').getAttribute('aria-pressed') === 'true'));
+    await a.goto(sheet); await a.waitForSelector('#vitals');
     const d = await make('bdd' + t + '@example.test', { width: 1280, height: 800 });
     await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
     await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Marks night'); await d.click('#dmmakego');
@@ -95,14 +99,15 @@ const B = watch.B;
     await finger([s0, mid, s4]);
     const r1 = await a.textContent('.bdrlab').catch(() => '');
     ok('Ruler: Pip\'s finger from Pip\'s token 4 squares right reads "6 m (4 squares)"', r1 === '6 m (4 squares)', r1);
-    ok('…metres first, and only on Pip\'s screen', !(await d.$('.bdrlab')) && !(await tab.$('.bdrlab')));
+    ok('…only on Pip\'s screen', !(await d.$('.bdrlab')) && !(await tab.$('.bdrlab')));
     await pickTool(d, 'ruler');
     const g = await d.evaluate(() => BOARD.state().grid), w0 = { x: g.ox + 2.5 * g.sq, y: g.oy + 2.5 * g.sq };
     const m0 = await scr(d, w0.x, w0.y), m1 = await scr(d, w0.x + 3 * g.sq, w0.y + 2 * g.sq);
     await d.mouse.move(m0.x, m0.y); await d.mouse.down(); await d.mouse.move((m0.x + m1.x) / 2, (m0.y + m1.y) / 2, { steps: 3 }); await d.mouse.move(m1.x, m1.y, { steps: 3 });
     const r2 = await d.textContent('.bdrlab').catch(() => '');
+    await d.screenshot({ path: watch.shot('boarddraw-dm-ruler-1280.png') });
     await d.mouse.up();
-    ok('Ruler: the DM\'s mouse 3 across and 2 down reads "4.5 m (3 squares)" (a diagonal step is one square)', r2 === '4.5 m (3 squares)', r2);
+    ok('Ruler: the DM\'s mouse 3 across and 2 down reads "15 ft (3 squares)" (a diagonal step is one square)', r2 === '15 ft (3 squares)', r2);
     const vBefore = await d.evaluate(() => BOARD.view.get());
     ok('…and measuring didn\'t pan the map', JSON.stringify(vBefore) === JSON.stringify(await d.evaluate(() => BOARD.view.get())));
     await a.screenshot({ path: watch.shot('boarddraw-pip-ruler-390.png') });

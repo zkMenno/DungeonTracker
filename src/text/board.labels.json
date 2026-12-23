@@ -184,7 +184,7 @@
     "typeSq": "Grid type choice",
     "typeHf": "Grid type choice",
     "typeHp": "Grid type choice",
-    "typeNone": "Grid type choice: tokens stand anywhere, distances in metres",
+    "typeNone": "Grid type choice: tokens stand anywhere, distances in a straight line",
     "typeMoves": "Grid panel: shown when the type changed and tokens are on the map"
   },
   "maps": {
@@ -291,6 +291,14 @@
     "theirMoveM": "Turn mode on a gridless map (#480): as yourMove/theirMove",
     "theirMoveDashedM": "Turn mode on a gridless map (#480): as yourMove/theirMove"
   },
+  "units": {
+    "_": [
+      "Distances",
+      "Every distance on the map, in the units of the player's account (#980)."
+    ],
+    "ft": "Feet (the default)",
+    "m": "Metres"
+  },
   "fx": {
     "_": [
       "Map effects and spell areas",
@@ -309,7 +317,7 @@
     "savedStill": "Short note after choosing Still",
     "sizeRadius": [
       "Bar while placing a round area",
-      "e.g. \"Fireball, 6 m radius\""
+      "{m} is the size with its unit, e.g. \"Fireball, 20 ft radius\""
     ],
     "sizeCube": "Bar while placing a cube",
     "sizeCone": "Bar while placing a cone",
@@ -507,7 +515,7 @@
     "unlock": "DM button while drawing is locked",
     "measure": [
       "Ruler readout",
-      "{m} metres and {n} squares, e.g. \"9 m (6 squares)\""
+      "{m} is the distance with its unit (see Distances) and {n} the squares, e.g. \"30 ft (6 squares)\""
     ],
     "measureOne": "Ruler readout for one square",
     "hintRuler": "Hint under the tools while the ruler is picked",
@@ -525,13 +533,13 @@
     "measureOneDown": "Ruler, one square away and lower (#479)",
     "measureHex": "Ruler on a hex map (#480)",
     "measureHexOne": "Ruler on a hex map, one hex (#480)",
-    "measureFree": "Ruler with no grid: the straight line in metres (#480)",
+    "measureFree": "Ruler with no grid: the straight line (#480)",
     "measureHexUp": "Ruler on a hex map between tokens at different heights (#493): {h} is how much higher the end is",
     "measureHexDown": "Ruler on a hex map between tokens at different heights (#493): {h} is how much lower the end is",
     "measureHexOneUp": "Ruler on a hex map, one hex away and higher (#493)",
     "measureHexOneDown": "Ruler on a hex map, one hex away and lower (#493)",
-    "measureFreeUp": "Ruler with no grid to a higher token: the straight line through the air, {h} m up (#493)",
-    "measureFreeDown": "Ruler with no grid to a lower token: the straight line through the air, {h} m down (#493)"
+    "measureFreeUp": "Ruler with no grid to a higher token: the straight line through the air, {h} up (#493)",
+    "measureFreeDown": "Ruler with no grid to a lower token: the straight line through the air, {h} down (#493)"
   },
   "scenes": {
     "_": [
@@ -777,11 +785,11 @@
     "gargantuan": "Map, size: 4 × 4 squares",
     "flip": "Map, token panel: button that mirrors the token's picture left-right (the DM, or a player for their own token)",
     "heightTitle": "Token menu: the height row's title (#479)",
-    "heightUp": "Under a token and in its menu: how high it flies; {m} is metres",
-    "heightDown": "Under a token and in its menu: how far below the ground it is; {m} is metres",
+    "heightUp": "Under a token and in its menu: how high it flies; {m} is the height with its unit",
+    "heightDown": "Under a token and in its menu: how far below the ground it is; {m} is the depth with its unit",
     "heightGround": "Token menu: the height when it stands on the ground",
-    "heightRaise": "Button (screen readers): raise the token 1.5 m",
-    "heightLower": "Button (screen readers): lower the token 1.5 m",
+    "heightRaise": "Button (screen readers): raise the token one step ({m}: 5 ft or 1.5 m)",
+    "heightLower": "Button (screen readers): lower the token one step ({m}: 5 ft or 1.5 m)",
     "heightReset": "Button: back on the ground"
   },
   "walls": {
@@ -810,7 +818,7 @@
     "lantern": "Text: Lantern",
     "candle": "Text: Candle",
     "bright": "Text: Bright light",
-    "radius": "Text: {b} m bright, {d} m dim",
+    "radius": "Light choices: {bright} and {dim} are distances with their unit",
     "hintWall": "Text: Tap where the wall starts, then tap each…",
     "hintDoor": "Text: Tap where it starts, then where it ends.",
     "hintLight": "Text: Tap the map to set down a light.",
