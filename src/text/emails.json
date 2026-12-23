@@ -93,7 +93,14 @@
     "subject": "Dungeon Tracker is close to its daily email limit",
     "title": "Emails: 80 % used today",
     "lead": "{n} of today’s {max} sign-in code emails have gone out. When they run out, players can’t get a code until tomorrow (password sign-ins still work).",
-    "note": "The budget is a guard against floods: Scaleway itself sends up to 50,000 emails a month, shared with GardenLayer. If these are real players, raise MAIL_DAY on the server (ask Claude). The Site admin page shows today’s count."
+    "note": "The budget is a guard against floods: Scaleway itself sends up to 50,000 emails a month, shared with GardenLayer. If these are real players, raise MAIL_DAY on the server (ask Claude). The Site admin page shows today’s count.",
+    "newSubject": "Many new sign-ups on Dungeon Tracker",
+    "newTitle": "Many new sign-ups",
+    "hourLead": "{n} of at most {max} sign-in codes an hour have gone out to new email addresses. When they run out, new players can’t sign up by email until older ones are an hour old.",
+    "newDayLead": "{n} of at most {max} sign-in codes a day have gone out to new email addresses. When they run out, new players can’t sign up by email until older ones are a day old.",
+    "newAfter": "Players who already have an account still get their codes. Signing in with Google, Apple, Discord or Twitch still works for everyone.",
+    "hourNote": "Look at the new accounts on the Site admin page. If these are real players, raise MAIL_NEW on the server (ask Claude). If they look made up, leave the limit as it is.",
+    "newDayNote": "Look at the new accounts on the Site admin page. If these are real players, raise MAIL_DAY on the server: new addresses get 60 % of it (ask Claude). If they look made up, leave the limit as it is."
   },
   "removed": {
     "subject": "An upload of yours was removed from Dungeon Tracker",

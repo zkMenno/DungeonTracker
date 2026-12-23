@@ -129,7 +129,7 @@ module.exports.feedbackMail = function feedbackMail(f) {
 //     day's budget stays for players who already have an account; and together at most 60 % of MAIL_DAY in 24 hours,
 //     so someone asking codes for made-up addresses all day can't use up the rest (security review 30 Oct).
 // Returns "" when the mail may go, else the reason ("address" | "day" | "new"). Counts live in $app.store()
-// ("mail-to:<address>", "mail-day", "mail-new", "mail-newday"; "mail-alert" for budgetAlert). The memory clean-up
+// ("mail-to:<address>", "mail-day", "mail-new", "mail-newday"; "mail-alert", "mail-alert-hour" and "mail-alert-newday" for budgetAlert). The memory clean-up
 // (table_utils.js sweepStore) drops the per-address and new-address ones; mail-day trims itself on every mail.
 // Defaults 1,200 and 300 (11 Nov: Scaleway raised the monthly limit to 50,000, shared with GardenLayer, so 1,200 a day
 // at most ~36,000 a month leaves GardenLayer ~14,000; were 300 and 100 since 31 Oct, 90 and 30 under Resend); the
@@ -168,8 +168,13 @@ module.exports.allowMail = function allowMail(email, known) {
   if (!take("mail-to:" + module.exports.normAddr(email), 3600000, 5)) return "address";
   const day = take("mail-day", 86400000, MAIL_DAY);
   if (!day) { undo(); return "day"; }
-  if (!known && (!take("mail-new", 3600000, MAIL_NEW) || !take("mail-newday", 86400000, Math.floor(MAIL_DAY * .6)))) { undo(); return "new"; }
-  if (day === Math.ceil(MAIL_DAY * .8)) module.exports.budgetAlert(day);
+  const newDayMax = Math.floor(MAIL_DAY * .6); let hour = 0, newDay = 0;
+  if (!known && (!(hour = take("mail-new", 3600000, MAIL_NEW)) || !(newDay = take("mail-newday", 86400000, newDayMax)))) { undo(); return "new"; }
+  // This mail goes out: tell the admins about each cap that is at 80 %. "At least", not "exactly": the count can pass
+  // 80 % while the last alert is under 24 hours old, or on a mail another cap then refuses (#1048 spec attack).
+  if (day >= Math.ceil(MAIL_DAY * .8)) module.exports.budgetAlert(day);
+  if (hour >= Math.ceil(MAIL_NEW * .8)) module.exports.budgetAlert(hour, "hour", MAIL_NEW);
+  if (newDay >= Math.ceil(newDayMax * .8)) module.exports.budgetAlert(newDay, "newday", newDayMax);
   return "";
 };
 // How many code emails went out in the last 24 hours, and the budget (for the Site admin numbers)
@@ -179,9 +184,12 @@ module.exports.mailToday = () => ({ sent: String($app.store().get("mail-day") ||
 // so there's time to act (a higher MAIL_DAY if the players are real, and more from Scaleway past 50,000 a month,
 // a quota shared with GardenLayer) before players stop getting codes. Only queued (notify_utils.js "mail-budget",
 // #160): the code request that reaches 80 % never waits on staff mail; the alert follows within a minute.
-module.exports.budgetAlert = function budgetAlert(n) {
-  const st = $app.store(), last = Number(st.get("mail-alert") || 0);
-  if (Date.now() - last < 86400000) return;
-  st.set("mail-alert", String(Date.now()));
-  require(`${__hooks}/notify_utils.js`).notify("mail-budget", { n });
+// New addresses fill their own, lower caps first on a busy day, so those alert too (#1048): kind "hour" (MAIL_NEW) and
+// "newday" (60 % of MAIL_DAY), max = that cap; no kind = the day's total. Each kind once in 24 hours, claimed in one
+// atomic step, so two codes asked at once can't both send it. Claimed when queued: a mail that then fails isn't retried.
+module.exports.budgetAlert = function budgetAlert(n, kind, max) {
+  const now = Date.now(); let mine = false;
+  $app.store().setFunc("mail-alert" + (kind ? "-" + kind : ""), old => {
+    mine = now - Number(old || 0) >= 86400000; return mine ? String(now) : String(old); });
+  if (mine) require(`${__hooks}/notify_utils.js`).notify("mail-budget", { n, kind, max });
 };
