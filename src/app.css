@@ -2838,7 +2838,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 /* ── Drop-downs on the sheet (➕ Add item's base item): the open list in the look's colours where the browser can
    (customizable selects, Chrome / Edge / Brave 135+); elsewhere the browser's own list ─────────────────────────── */
 @supports (appearance: base-select) {
-  .ifield select{appearance:base-select;-webkit-appearance:base-select}
+  .ifield select{appearance:base-select;-webkit-appearance:base-select;align-items:center}
   .ifield select::picker-icon{display:none}
   .ifield select::picker(select){appearance:base-select;border:1.5px solid var(--brass);border-radius:12px;background:var(--surface);color:var(--ink);padding:4px;box-shadow:0 14px 34px -12px rgba(0,0,0,.55);margin-top:4px;max-height:50vh}
   .ifield select option{padding:8px 12px;border-radius:8px;background:transparent;color:var(--ink)}
@@ -2936,13 +2936,15 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 body:has(#menubox:not([hidden])) .syncnudge{visibility:hidden}   /* a card (Verify to join, the sync nudge) waits under the open menu (#1029) */
 body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for the end of a fight: it lay over the Attack buttons */
 .syncnudge{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:min(460px,calc(100vw - 32px));box-sizing:border-box;
-  background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:10px;animation:snin .25s ease-out}
+  background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;grid-template-columns:minmax(0,1fr);gap:10px;
+  max-height:min(75dvh,calc(100dvh - 32px - var(--tbh,0px)));overflow-y:auto;overscroll-behavior:contain;animation:snin .25s ease-out}
 @keyframes snin{from{transform:translate(-50%,16px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.syncnudge{animation:mfade .15s var(--ease-out)}}
 .snbody{display:grid;gap:6px;text-wrap:pretty} .snbody p{margin:0}
 .snlist{margin:0;padding-left:18px;display:grid;gap:3px;max-height:40vh;overflow:auto;overscroll-behavior:contain}
 .snwarn{color:var(--hp,#c0392b)}
-.snrow{display:flex;gap:8px;justify-content:flex-end}
+.snrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.syncnudge>.snrow{position:sticky;bottom:-14px;margin-bottom:-14px;padding-bottom:14px;background:var(--surface)}   /* #1070: a card taller than the room (large text) scrolls; its buttons stay in reach */
 /* 🐾 Companions (§12c): one block per creature: picture, AC, speed, HP tracker, next-roll mode, attacks, checks */
 .pets{display:grid;gap:12px}
 .pet{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
@@ -3157,7 +3159,7 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 /* Verify to join (#322; web/sheet-boot.js verifyNudge): the sync card's look, with the code and Copy on one row. It steps
    aside while the sync card or a tip card shows (they all sit at the bottom). */
 .verifynudge .vncode{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.verifynudge .vncode code{font-size:1.125rem;letter-spacing:.04em;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);user-select:all}
+.verifynudge .vncode code{overflow-wrap:anywhere;font-size:1.125rem;letter-spacing:.04em;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);user-select:all}
 .verifynudge .btn{min-height:44px;box-sizing:border-box}
 .verifynudge .vnstate{color:var(--muted)}
 body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body:has(#hpedit:not([hidden])) #privnudge{display:none}   /* #369: one card at a time, the verify card first */

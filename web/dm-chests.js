@@ -28,8 +28,8 @@
     async function load(){
       const t = o.table(); if (!t) return;
       if (S.tid !== t.id) { S.tid = t.id; S.list = null; S.F = null; S.err = false; follow(t.id); }   // another table: its own chests and ping
-      try { S.list = (await api('/api/chests?table=' + encodeURIComponent(t.id), 'GET')).chests || []; S.err = false; }
-      catch (_) { if (S.list === null) S.err = true; }
+      try { const l = (await api('/api/chests?table=' + encodeURIComponent(t.id), 'GET')).chests || []; if (S.tid !== t.id) return; S.list = l; S.err = false; }   // (a late answer of the table shown before: dropped, #1072)
+      catch (_) { if (S.tid !== t.id) return; if (S.list === null) S.err = true; }
       paint();
     }
     // the table's ping: read the list again (300 ms after the last one: Hand out sends one per write)
@@ -91,6 +91,7 @@
       const items = F.items.map(x => Object.assign(x.k === 'h' ? { k: 'h', id: x.id } : { k: 'srd', item: x.item }, { qty: Math.min(20, Math.max(1, Math.floor(+x.qty) || 1)) }));
       S.busy = true; S.msg = ''; o.repaint();
       try { const c = (await api('/api/chests', 'POST', Object.assign({ table: t.id, op: 'save', name: F.name, mode: F.mode, n: Math.min(5, Math.max(1, Math.floor(+F.n) || 1)), items, coins }, F.id ? { id: F.id } : {}))).chest;
+        if (S.tid !== t.id) { S.busy = false; return paint(); }
         put(c); S.F = null; S.msg = '{{plain:home.dm.chests.saved}}'; S.bad = false; }
       catch (e) { S.msg = fail(e); }
       S.busy = false; o.repaint();
@@ -102,6 +103,7 @@
       S.busy = true; S.ask = ''; S.msg = ''; S.bad = false; paint();
       try {
         const j = op === 'open' ? await api('/api/chests/' + encodeURIComponent(id) + '/open', 'POST', {}) : await api('/api/chests', 'POST', { table: t.id, op, id });
+        if (S.tid !== t.id) { S.busy = false; return paint(); }
         if (j.chest) put(j.chest); else S.list = S.list.filter(x => x.id !== id);
       } catch (e) { S.msg = fail(e); S.bad = true; if (e && e.status === 404) S.list = S.list.filter(x => x.id !== id); }
       S.busy = false; paint();
@@ -133,7 +135,10 @@
           + (c.left.why.length ? '<ul class="chwhy small muted">' + c.left.why.map(w => '<li>' + E(why(w)) + '</li>').join('') + '</ul>' : '')
           : '<p class="small muted">{{home.dm.chests.allGiven}}</p>');
       }
-      const btns = S.ask === c.id
+      const btns = S.ask === 'give:' + c.id && c.state === 'open'
+        ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">{{home.dm.chests.giveSure}}</span>'
+          + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" data-chgive="' + id + '"' + b + '>{{home.dm.chests.handOut}}</button></div>'
+        : S.ask === c.id
         ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">' + E('{{plain:home.dm.chests.deleteSure name=' + c.name + '}}') + '</span>'
           + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn danger" data-chdel="' + id + '"' + b + '>{{home.dm.chests.delete}}</button></div>'
         : '<div class="row saverow">' + (c.state !== 'open' ? '<button type="button" class="btn quiet" data-chask="' + id + '"' + b + '>{{home.dm.chests.delete}}</button>' : '')
@@ -186,7 +191,9 @@
       if (d.chdel) return act('remove', d.chdel);
       if (d.chplace) return act('place', d.chplace);
       if (d.chopen) return act('open', d.chopen);
-      if (d.chgive) return act('handout', d.chgive);
+      if (d.chgive) { const c = S.list.find(x => x.id === d.chgive);   // nobody has picked yet: asks first, since Hand out can't be undone (#1074)
+        if (c && !c.picks.length && (c.items || []).length && S.ask !== 'give:' + c.id) { S.ask = 'give:' + c.id; o.repaint(); const n = document.querySelector('[data-chno]'); if (n) n.focus(); return; }
+        return act('handout', d.chgive); }
       if (t.id === 'chnew') { open(null); o.repaint(); return focus('chname'); }
       if (t.id === 'chclose') { S.F = null; S.msg = ''; o.repaint(); return focus('chnew'); }
       if (t.id === 'chsave') return save();

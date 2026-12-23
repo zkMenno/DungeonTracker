@@ -99,9 +99,11 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmheadb{justify-content:flex-start}
 }
 @media (max-width:600px){
-.dmtabs{padding:4px;gap:4px;border-radius:16px}
-.dmtabs button{flex:1 1 0;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
+.dmtabs{padding:4px;gap:4px;border-radius:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}   /* #1073: with large text the row scrolls sideways, no word over the next */
+.dmtabs button{flex:1 0 0;min-width:max-content;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
 .dmtabs .dmte{font-size:1.125rem}
+.dmtabs [aria-selected="true"]{scroll-initial-target:nearest}
+.dmmain .pagetitle{font-size:min(2.25rem,13vw)}
 }
 @media (max-width:360px){
 .dmtabs{gap:2px;padding:4px 2px} .dmtabs button{padding:4px 0;font-size:.625rem;letter-spacing:-.01em}
