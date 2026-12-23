@@ -160,6 +160,18 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     ok('a refused read (404) is asked once', no.n === 1 && !again, no.n); await no.off();
     s = await step(1); ok('…and the next change is read as before', s.s === 200 && await shows(d, s.j.dm.n), await order(d)); await quiet();
 
+    // ── #1057: a table shown again after another one: its Next turn still goes to the server ───────────────────
+    await dmTab(d, 'settings'); await d.click('#dmanother'); await d.waitForSelector('#dmmake'); await d.evaluate(() => { document.querySelector('#dmmake').open = true; });
+    await d.fill('#dmname', 'Other night'); await d.click('#dmmakego'); await d.waitForFunction(t => localStorage.getItem('dm-table') !== t, tid);
+    await d.waitForSelector('#dmpick', { state: 'attached' });
+    // shows table t ('': the other one) by the picker; for t, waits until its turn has been read and nothing is on its way
+    const show = async t => { const read = t && d.waitForResponse(r => r.url().includes('/collections/tables/records/' + t), { timeout: 10000 }).catch(() => {});
+      await d.evaluate(t => { const p = document.querySelector('#dmpick'); p.value = t || [...p.options].find(o => !o.selected).value; p.dispatchEvent(new Event('change', { bubbles: true })); }, t); await read; await quiet(); };
+    await show(tid); await dmTab(d, 'combat'); await d.waitForSelector('#dmturns .dmturnl li.on');
+    const was = (await dmNow()).key; await d.click('#dmnext');
+    let went = false; for (let i = 0; i < 50 && !went; i++) { went = (await dmNow()).key !== was; if (!went) await d.waitForTimeout(100); }
+    ok('#1057: back on this table after another one: Next turn reaches the server', went && (await dmNow()).n === await onName(d), [await dmNow(), await order(d)]); await quiet();
+
     // ── End fight while a failed read waits: the retry doesn't bring the fight back ───────────────────────────
     const srv = async () => { const x = (await api('/api/collections/tables/records/' + tid)).j.turns; return x && x.since ? x : null; };
     const here = () => d.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
@@ -190,6 +202,20 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     const theirs = () => { const since = Date.now(), rows = [['Zed', 9], ['Yan', 3]]; return { table: tid, turns: { since, round: 1, cur: 0, list: rows.map(([n, t]) => ({ n, t })) },
       dm: { since, round: 1, cur: 0, list: rows.map(([n, t]) => ({ k: 'm:' + n.toLowerCase(), n, t })) } }; };
     const theirsStays = async co => { const x = await srv(); return !!x && x.since === co.turns.since && x.list.length === 2 && (await here()).since === co.turns.since; };
+    // ── #1057: the co-DM's changes on this table while another one shows: taken on, never undone ──────────────
+    // coEnd, theirs: sent as the co-DM's DM Tools would. A press that waited here (the server busy) still goes out
+    const coEnd = async () => { const x = await srv(); return api('/api/tables/turns', { table: tid, turns: null, from: null, ends: x.since, id: Date.now() }); };
+    const until = async f => { for (let i = 0; i < 100 && !await f(); i++) await d.waitForTimeout(100); await quiet(); return f(); };
+    await show(''); await coEnd(); await show(tid);
+    ok('#1057: back on a table whose fight the co-DM ended: it stays ended, here and on the server', await until(async () => !(await here()).on) && !await srv(), [await srv(), await here()]);
+    await dmTab(d, 'combat'); await newFight(); await show(''); let co = theirs(); const old1 = (await srv()).since, put = await api('/api/tables/turns', Object.assign({ from: [old1] }, co)); await show(tid);
+    ok('…whose co-DM started a new fight: that fight stays, and DM Tools is on it', put.s === 200 && await until(() => theirsStays(co)), [put, await srv(), await here()]);
+    await dmTab(d, 'combat'); await d.click('#dmend'); await until(async () => !await srv()); await show(''); co = theirs(); await api('/api/tables/turns', Object.assign({ from: [co.turns.since, (await api('/api/collections/tables/records/' + tid)).j.turns.of] }, co)); await show(tid);
+    ok('…whose co-DM started a fight where none ran: DM Tools shows it', await until(() => theirsStays(co)), [await srv(), await here()]);
+    await dmTab(d, 'combat'); await d.route('**/api/tables/turns', busy); await d.click('#dmend'); await d.click('#dmfight'); const waits = (await here()).since; await show(''); await d.unroute('**/api/tables/turns', busy); await show(tid);
+    ok('…a New fight here that never got out before the switch: it goes out, it isn\'t taken for ended', await until(async () => (await srv() || {}).since === waits) && (await here()).since === waits, [await srv(), await here(), waits]);
+    await dmTab(d, 'combat');
+
     // ── a read fails, then the live stream is down while the co-DM starts a new fight: the retry finds that one ─
     // while __deaf the page hears nothing, as offline for real (setOffline keeps an open stream up); each listener is wrapped once
     await d.addInitScript(() => { const P = EventSource.prototype, add = P.addEventListener, off = P.removeEventListener, made = new WeakMap();
@@ -197,7 +223,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
       P.addEventListener = function (t, f, o) { return add.call(this, t, wrap(f), o); }; P.removeEventListener = function (t, f, o) { return off.call(this, t, wrap(f), o); }; });
     await api('/api/tables/turns', { table: tid, turns: null }); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await quiet(); await newFight();
     no = await stub(d, 503); await step(1); await asked(no, 1); await d.evaluate(() => { window.__deaf = true; });
-    const co = theirs(); await api('/api/tables/turns', co); await no.off();
+    co = theirs(); await api('/api/tables/turns', co); await no.off();
     await d.waitForFunction(([k, s]) => JSON.parse(localStorage.getItem(k)).since === s, [key, co.turns.since], { timeout: 15000 }).catch(() => {}); await quiet();
     ok('the retry after a new fight elsewhere takes that fight on, and leaves it on the server', await theirsStays(co), [await here(), await srv()]);
     ok('no script errors or CSP blocks', !d.errs.length, d.errs);

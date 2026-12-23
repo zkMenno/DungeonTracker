@@ -102,17 +102,18 @@
     if (q.has('table')) { q.delete('table'); try { history.replaceState(null, '', '/dm' + (q.toString() ? '?' + q : '')); } catch (_) {} }
     // a ?table= link to a table that's gone or not yours: say so instead of quietly showing another one (#455, break-it N3)
     if (asked0 && !list.some(t => t.id === asked0)) { st.tableMsg = '{{plain:home.dm.tableGone}}'; if (!list.length) { st.msg = st.tableMsg; st.bad = true; } }
-    pick(list.find(t => t.id === want) || list[0] || null);
+    pick(list.find(t => t.id === want) || list[0] || null, true);
   }
   // shows one table and listens to its two feeds
-  function pick(t){
+  // fresh: t comes straight from the server's list; from the picker it may be as old as the page (#1057)
+  function pick(t, fresh){
     // the same table again (after New code, ✕ or a reload of the list): keep its feeds and listeners. Listening
     // afresh to the same feeds dropped the live rolls until the page was reloaded (the old listener's late
     // unsubscribe took the new one with it; UX review, 8 Nov)
     if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone();
-    if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id); }
+    if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh); }
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load(); items.load();
   }
@@ -128,7 +129,7 @@
   // The table's turn order, live (#419): the co-DM's Next turn (or the DM's, on the co-DM's screen; or the DM's other
   // device) shows here at once, instead of at the next reload, so this screen doesn't send its older turn back with the
   // next roll. The table record is followed (its read rule: the DM and the seated); turnsAdopt takes a newer one only.
-  function listenTurns(id){
+  function listenTurns(id, fresh){
     let had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
     const got = st.take = rec => {
       if (!st.cur || st.cur.id !== id || !rec) return;
@@ -140,14 +141,15 @@
       had = true;
       // nothing newer than this screen knows (its own send's echo included), by the server's times only (#863: never
       // this device's clock, which may be minutes off); heard while this screen sends: looked at once the send is done
-      if (+v.at <= (st.srvAt[id] || 0)) return;
+      // (a table shown again: known already, so this screen may send; the server refuses what is older than its turn, #1057)
+      if (+v.at <= (st.srvAt[id] || 0)) { if (st.readFor !== id) { st.readFor = id; turnsSend(); } return; }
       confirmed(+v.since);
       if (st.sending) { st.later = v; return; }
       adoptRead(id, v);
     };
-    st.unsub.push(window.follow(pb, 'tables', id, { have: true, fields: 'id,turns', on: e => got(e.record),
+    st.unsub.push(window.follow(pb, 'tables', id, { have: !!fresh, fields: 'id,turns', on: e => got(e.record),
       read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, () => false) }));
-    got({ turns: st.cur.turns || (st.cur.ended && Object.assign({ since: 0 }, st.cur.ended)) });   // the turn (or the last fight's end note) as the table list brought it (have: no start read): the load's read of the DM's order (#863)
+    got({ turns: st.cur.turns || (st.cur.ended && Object.assign({ since: 0 }, st.cur.ended)) });   // the turn (or the last fight's end note) as the table list brought it (have: no start read when that list is fresh): the load's read of the DM's order (#863)
   }
 
   // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────
