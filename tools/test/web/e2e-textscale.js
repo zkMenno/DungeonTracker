@@ -119,9 +119,9 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   for (const w of [320, 390]) for (const s of SCALES) { await p.setViewportSize({ width: w, height: 844 }); await scale(s); await p.goto(B + '/dm.html'); await p.waitForSelector('.dmtabs'); await p.evaluate(() => document.fonts.ready);
     const T = await p.evaluate(() => { const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); }, l = [...document.querySelectorAll('.dmtabs .dmtl')].map(box), t = document.querySelector('.pagetitle').firstChild;
       const split = [...t.textContent.matchAll(/\S+/g)].filter(m => { const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1; }).map(m => m[0]);
-      return { n: l.length, over: l.filter((r, i) => i && r.left < l[i - 1].right).length, split, sw: document.documentElement.scrollWidth, W: innerWidth }; });
+      return { n: l.length, thin: Math.round(Math.min(...[...document.querySelectorAll('.dmtabs button')].map(e => e.getBoundingClientRect().width))), over: l.filter((r, i) => i && r.left < l[i - 1].right).length, split, sw: document.documentElement.scrollWidth, W: innerWidth }; });
     await p.screenshot({ path: path.join(OUT, 'textscale-dm-' + w + '-' + Math.round(s * 100) + '.png') });
-    ok('DM Tools at ' + w + ' px and ' + Math.round(s * 100) + ' %: no tab name over the next, no title word broken, no sideways page scroll', T.n === 7 && !T.over && !T.split.length && T.sw <= T.W, T); }
+    ok('DM Tools at ' + w + ' px and ' + Math.round(s * 100) + ' %: every tab 44 px wide at the least, no name over the next, no title word broken, no sideways page scroll', T.n === 7 && T.thin >= 44 && !T.over && !T.split.length && T.sw <= T.W, T); }
   await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   await check('signed-in home', async () => { await p.goto(B + '/'); await p.waitForSelector('#mine .ch'); });
   // #1015: who can see it: the choice reads whole and its open menu stays on the screen
