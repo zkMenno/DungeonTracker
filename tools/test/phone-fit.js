@@ -332,6 +332,12 @@ withBrowser(async browser => {
       check(w + ' px, bottom: its menu opens above the bar and on screen', jm.bottom <= jm.bar && jm.top >= 0, jm);
       if (w === 390) await p.screenshot({ path: path.join(OUT, 'phone-fit-tabbar-sections-' + w + '.png') });
       await p.click('#jumpbtn'); await p.waitForTimeout(300);
+      // while a drawer is open ↕ Sections is away (its menu would open over it), and its place in the bar stays
+      const x0 = await p.evaluate(() => document.querySelector('#tabs').getBoundingClientRect().width);
+      await p.click('#menubtn'); await p.waitForTimeout(450);
+      const pane = await p.evaluate(() => { const j = document.querySelector('#jumpbtn'), s = getComputedStyle(j); return { o: s.opacity, pe: s.pointerEvents, w: document.querySelector('#tabs').getBoundingClientRect().width }; });
+      check(w + ' px, bottom: with ☰ open the ↕ Sections button is away and the tabs keep their place', pane.o === '0' && pane.pe === 'none' && pane.w === x0, { pane, x0 });
+      await p.click('#menubtn'); await p.waitForTimeout(400);
       // an open roll card stands on the bar
       await p.evaluate(() => { showTab('stats'); scrollTo(0, 0); }); await p.waitForTimeout(250);
       await p.evaluate(() => { FEATURES.throwDice = false; });   // (a check rolls at once since #51; the automatic throw here)
