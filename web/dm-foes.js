@@ -322,6 +322,14 @@
     // without locks behave as before (every tab holds).
     const LOCKS = !!(typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request);
     const lockName = tid => 'dm-foes-table-' + tid;
+    // Next turn pressed in a waiting tab (#1007): the row's turn starts in the tab that holds the fight, never here (its
+    // rolls and changes couldn't be saved). owed: this tab's presses no holder has answered yet, sent again when another
+    // tab takes the fight and done here when this one does. did: the ids done here, so a press sent twice counts once.
+    // The holder answers before it rolls: a holder closed mid-roll costs that roll (Roll to recharge is there), never a
+    // second one. since: the fight it was pressed in, so a tab that slept through End fight replays nothing.
+    let owed = []; const did = new Set();
+    const turnOwed = key => { const o = { turn: S.tid, key, since: H.fightSince(), id: newId() }; owed.push(o); if (bc) bc.postMessage(o); };
+    const turnDo = o => { if (!did.has(o.id) && o.since === H.fightSince()) { did.add(o.id); turnStart(o.key); } };
     let own = '', ask = null;   // own: the table this tab holds; ask: this tab's claim (held or queued)
     const holds = tid => !LOCKS || own === tid;
     const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dm-foes-tabs') : null;
@@ -351,7 +359,9 @@
       // resending it under its old version counted the holder's hits since then twice (review, 2 Dec)
       { const d = diskEntry(me.tid); if (d) st.f[me.tid] = d; }
       own = me.tid; S.asked = false;
-      if (S.tid === me.tid) { S.away = false; S.fight = cleanFight(getJ('dm-foes-fight-' + me.tid)); H.repaint(); fightOpen(me.tid); }
+      if (S.tid === me.tid) { S.away = false; S.fight = cleanFight(getJ('dm-foes-fight-' + me.tid)); H.repaint();
+        const mine = owed.filter(o => o.turn === me.tid); owed = owed.filter(o => o.turn !== me.tid); mine.forEach(turnDo);
+        fightOpen(me.tid); }
     });
     function claim(tid){
       if (!LOCKS || !tid || (ask && ask.tid === tid)) return;
@@ -373,11 +383,16 @@
     }
     if (bc) bc.onmessage = e => {
       const m = e.data || {};
+      if (m.turn) { if (own === m.turn && S.tid === m.turn) { bc.postMessage({ did: m.id }); turnDo(m); } return; }
+      if (m.did) { owed = owed.filter(o => o.id !== m.did); return; }
+      if (m.got) owed.filter(o => o.turn === m.got).forEach(o => bc.postMessage(o));
       if (m.got || m.cancel) { const t = m.got || m.cancel; if (wanted && wanted.tid === t) wanted = null; if (m.got && S.asked && S.tid === t) { S.asked = false; H.repaint(); } return; }
       if (!m.give) return;
       wanted = { tid: m.give, to: m.to, at: Date.now() };
       if (own !== m.give || !ask) return;
-      const me = ask; lost(me); letGo(me);
+      // a turn that is starting here (its recharge roll on the way) is finished and saved first (#1007)
+      // (10 s at most: a roll that hangs doesn't keep the fight here; this tab can't save its late result any more)
+      const me = ask, till = Date.now() + 10000, go = () => { if (S.starting && Date.now() < till) return setTimeout(go, 50); if (me === ask) { lost(me); letGo(me); } }; go();
     };
     // adopt another tab's stored entry for tid when this tab isn't busy or holding its own unsent edit for tid (#504)
     const syncF = tid => {
@@ -539,7 +554,7 @@
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, turnOwed, st };
   };
 
   const alive = c => c.hp > 0;
