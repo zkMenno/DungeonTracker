@@ -1492,6 +1492,7 @@
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
     if (opts && opts.own) { putBack = null; if (undoEl) { undoEl.remove(); undoEl = null; } }   // this person changed something else: Undo is the server's again (#538 job 2)
     if (opts && opts.fogged) takeFogged(opts.fogged);
+    const pubWas = st.pub;
     st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice(), fog: Object.assign({}, nb.fog), reveal: Object.assign({}, nb.reveal), seen: Object.assign({}, nb.seen) };
     withFogged(nb);   // the DM's board: the enemies under fog too (#338)
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
@@ -1515,10 +1516,12 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    // enemies that just left or came back (and their undo entries) may be a map the DM hid or showed (#398: a hidden map takes the
-    // enemies on it off the players' board in that same save): the maps are read again then too (rare, one call)
-    const left = !st.isDm && ob ? ob.tokens.filter(t => t.k === 'f' && !nb.tokens.some(x => x.id === t.id)).length +
-      nb.tokens.filter(t => t.k === 'f' && !ob.tokens.some(x => x.id === t.id)).length : 0;   // (and back, when it shows)
+    // a map the DM hid or showed takes its enemies, stickers, fog and reveal setting off what every board gets, or brings them
+    // back, in that same save (#398): when any of those come or go the maps are read again too (rare, one call). On the DM's
+    // other board (#1040) the enemies under fog are drawn too, so what the players get is compared, not what is drawn. This
+    // page's own change alone (one version on) needs no read: its answer brings the maps.
+    const pubKey = p => [p.tokens.filter(t => t.k === 'f').map(t => t.id), p.stickers.map(k => k.id), Object.keys(p.fog), Object.keys(p.reveal)].map(l => l.sort().join()).join('|');
+    const left = !!ob && !!pubWas && !(opts && opts.own && nb.v === ob.v + 1) && pubKey(pubWas) !== pubKey(st.pub);
     const mapsChanged = ob && !moved.length && (left || same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog) && same(ob.stickers, nb.stickers)
       && !(nb.focus.at && nb.focus.at !== ob.focus.at));   // a bring alone isn't a layout save (#696; a cleared focus is: its map was hidden)
     st.board = nb;
