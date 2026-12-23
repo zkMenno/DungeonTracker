@@ -199,6 +199,13 @@ function canScrollY(el, dy, root){
   }
   return false;
 }
+// On the box's own border (2 px round the drawers) Chrome scrolls the page behind, not the box, whatever the box can still
+// scroll (#1036): true when that's where the pointer or finger is. By place, not by target: Chrome hands a touch there to
+// the nearest link inside. (A pixel either way: a box can start or end on part of one.)
+function onBorder(root, x, y){
+  const w = root.clientLeft, r = root.getBoundingClientRect(), at = d => d > -1 && d < w + 1;
+  return !!w && (at(x - r.left) || at(r.right - x) || at(y - r.top) || at(r.bottom - y));
+}
 // The wheel and touchmove listeners must be able to cancel (passive: false), so they sit on the boxes themselves, added
 // as each box appears (trapWatch), never on the document: a blocking listener on the document made every finger move
 // and wheel turn anywhere on the page wait for the main thread, and the roll card's scrolling stuttered while dice
@@ -206,19 +213,20 @@ function canScrollY(el, dy, root){
 const trapWheel = e => {
   if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
   const root = e.target.closest && e.target.closest(SCROLL_TRAP);
-  if (root === e.currentTarget && e.cancelable && !canScrollY(e.target, e.deltaY, root)) e.preventDefault();
+  if (root === e.currentTarget && e.cancelable && (onBorder(root, e.clientX, e.clientY) || !canScrollY(e.target, e.deltaY, root))) e.preventDefault();
 };
-let trapTouch = null;   // the finger's last place while a touch that started in a box moves: { x, y, root }
+let trapTouch = null;   // the finger's last place while a touch that started in a box moves: { x, y, root, edge: it started on the box's border }
 document.addEventListener('touchstart', e => {
   const root = e.touches.length === 1 && e.target.closest && e.target.closest(SCROLL_TRAP);
-  trapTouch = root ? { x: e.touches[0].clientX, y: e.touches[0].clientY, root } : null;
+  const t = e.touches[0];
+  trapTouch = root ? { x: t.clientX, y: t.clientY, root, edge: onBorder(root, t.clientX, t.clientY) } : null;
 }, { passive: true });
 const trapMove = e => {
   if (!trapTouch || trapTouch.root !== e.currentTarget || e.touches.length !== 1) return;
   const t = e.touches[0], dx = trapTouch.x - t.clientX, dy = trapTouch.y - t.clientY;
   if (Math.abs(dx) > Math.abs(dy) || !dy) return;
   trapTouch.x = t.clientX; trapTouch.y = t.clientY;
-  if (e.cancelable && !canScrollY(e.target, dy, trapTouch.root)) e.preventDefault();
+  if (e.cancelable && (trapTouch.edge || !canScrollY(e.target, dy, trapTouch.root))) e.preventDefault();
 };
 // put both listeners on every box in node (and node itself); adding the same listener twice is a no-op
 const trapBind = node => { if (!node || node.nodeType !== 1) return;
