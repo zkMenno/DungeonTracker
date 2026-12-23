@@ -259,7 +259,7 @@
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id, fightOn: () => !!st.cur && turnsGet().on, fightSince: () => turnsGet().since, barEnd: () => barEnd(),
-    repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: again => { if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend); the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
+    repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: (again, gap) => { if (gap) sendIfSame(); else if (again) st.again = true; paintTurns(); return turnsSend(); } });   // again: send even if unchanged (#356, dm-foes.js fightSend); the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
   // ── Tabs' cards loaded at the tab's first open (#787: the DM screen's first visit was over its weight budget).
   // lazy(o): the script /<o.file> (window[o.name].init(hooks) → {card(), load()}) and the requests its load() makes wait
   // until tab o.tab is shown; until then card() is a stand-in with the same id (o.id), so the swap after loading finds
@@ -595,6 +595,14 @@
     if (later && st.cur && st.cur.id === tid && (moved.length || +later.at > (st.srvAt[tid] || 0))) return adoptRead(tid, later);   // sends again from there if still different
     if (st.unsent !== was || st.refused !== wasRefused) paintTurns();
     if (!st.unsent && st.cur && (st.again || sigNow() !== st.sent)) turnsSend();   // changed (or asked again, #356) while sending
+  }
+  // Send again after a gap (another device saved since this one last heard, #1041): that device may have ended this fight
+  // or started a new one, so the table is read first and the order goes only for the same running fight. A read that
+  // fails sends nothing: the next change does
+  function sendIfSame(){
+    const tid = st.cur && st.cur.id; if (!tid) return;
+    pb.collection('tables').getOne(tid, { fields: 'id,turns', requestKey: null }).then(r => { const T = turnsGet();
+      if (st.cur && st.cur.id === tid && T.on && r.turns && +r.turns.since === T.since) { st.again = true; turnsSend(); } }, () => {});
   }
   addEventListener('online', () => { st.wait = 0; turnsSend(); });
   // The DM's whole order for the server (#863, D1; table_utils checkDmOrder): every row, by its key (rowKey), the DM's
