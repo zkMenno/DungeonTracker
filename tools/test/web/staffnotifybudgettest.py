@@ -111,6 +111,10 @@ try:
     # the same alert within 10 minutes is dropped by flush: that rule's own time has to pass too
     seed('notify-fl:mail-budget::hour', 1, 700000)
     check('……which arrives', settle() and alerts('5 of at most 5 sign-in codes an hour') == 1 and alerts('') == 3, alerts(''))
+    # the day's total: the same "80 % or more" rule (a verified player's code, the 9th of 10)
+    P5 = player('p5'); seed('mail-day', 8, 60000); seed('mail-alert', 1, 90000000)
+    check("the day's total past 80 % with an old alert: its own alert comes", code(P5) == 200 and settle()
+          and sn.subj(AD['email'], 'close to its daily email limit') == 1 and alerts('') == 3, alerts(''))
     # the day's cap for new addresses still refuses
     seed('mail-new', 1, 7200000); seed('mail-newday', 6, 60000)
     check("the day's cap for new addresses still refuses the 7th", new('seven') == 429)
