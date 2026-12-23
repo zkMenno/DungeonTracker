@@ -1280,7 +1280,11 @@
     document.body.classList.toggle('offline', !st.live);
   }
   // the table's turn order as the players see it, from the live record, a step's answer or a re-read
+  // turnsN counts them: a read of the table that began before a newer order came in must not put the old one back (a
+  // reconnect's slow read did, and the next Back or Next turn was refused as "moved on another screen", #1002)
+  let turnsN = 0;
   function takeTurns(t) {
+    turnsN++;
     const was = turnsOn(); st.turns = t; drawAll(); turnAlertCheck(false);
     if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
   }
@@ -1327,8 +1331,9 @@
         tbSay(sc === 429 ? '{{plain:board.turnbar.tooFast}}' : sc === 409 && j.message ? j.message : '{{plain:board.turnbar.notSent}}');
         if (j.code === 'turnsFirst' || j.code === 'turnsLast') tb.edge = turnKeyNow() + '|' + dir;
         tb.reading = 0;   // the DM's row again, with the turn as it is now
+        const n = turnsN;
         if (j.code === 'turnsMoved' && j.turns) takeTurns(j.turns);
-        else pb.collection('tables').getOne(TID, { fields: 'turns', requestKey: null }).then(x => takeTurns(x.turns || null), () => {});
+        else pb.collection('tables').getOne(TID, { fields: 'turns', requestKey: null }).then(x => { if (turnsN === n) takeTurns(x.turns || null); }, () => {});
       }
     }
     tb.busy = false; if (tb.gone) drawAll(); else paintTurnbar();
@@ -1633,20 +1638,22 @@
   // and names, HP and pictures come from the board's party summary (#252), not the sheets.
   const isTablet = () => { const r = pb.authStore.record; return !!(r && r.collectionName === 'board_guests'); };
   async function readTableAsTablet() {
+    const n = turnsN;
     const [rec, seats, feed] = await Promise.all([
       pb.collection('tables').getOne(TID, { requestKey: null }),
       pb.collection('memberships').getFullList({ filter: pb.filter('table = {:t}', { t: TID }), fields: 'character', requestKey: null }),
       pb.collection('roll_feeds').getFirstListItem(pb.filter('table = {:t} && audience = "table"', { t: TID }), { fields: 'id', requestKey: null }).catch(() => null),
     ]);
-    st.name = rec.name || ''; st.dmId = rec.dm || ''; st.isDm = false; st.turns = rec.turns || null;
+    st.name = rec.name || ''; st.dmId = rec.dm || ''; st.isDm = false; if (turnsN === n) st.turns = rec.turns || null;
     st.members = seats.filter(m => ID.test(m.character || '')).map(m => ({ character: m.character, name: '' }));
     st.feed = feed && ID.test(feed.id) ? feed.id : '';
   }
   async function readTable() {
     if (isTablet()) return readTableAsTablet();
+    const n = turnsN;
     const [list, rec] = await Promise.all([pb.send('/api/tables', { requestKey: null }), pb.collection('tables').getOne(TID, { requestKey: null })]);
     const t = (list.tables || []).find(x => x.id === TID);
-    st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.coDm = !!(t && t.codm) && st.dmId !== st.me; st.isDm = !!st.dmId && (st.dmId === st.me || st.coDm); st.turns = rec.turns || null;
+    st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.coDm = !!(t && t.codm) && st.dmId !== st.me; st.isDm = !!st.dmId && (st.dmId === st.me || st.coDm); if (turnsN === n) st.turns = rec.turns || null;
     st.feed = (t && typeof t.feed === 'string' && ID.test(t.feed)) ? t.feed : '';
     st.mine = (t && typeof t.character === 'string' && ID.test(t.character)) ? t.character : '';   // your character here (#265: the one sheet the board reads)
     // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)

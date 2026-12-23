@@ -13,6 +13,7 @@
 //   17. #bmode at 1024: plain text (no border, no background)
 //   18. screenshots (boardturnbar-*.png in $OUT) at 320, 390, 844 × 390, 1024 × 768, 768 × 1024 and 1440, free and in
 //       turns (the 60-character name up), light, and dark at 390 and 1440
+//   #1002: a reconnect's slow read of the table never puts an older turn back over a newer one
 // Run: node tools/test/web/e2e-boardturnbar.js [server URL], or through bash tools/verify.sh e2e-boardturnbar.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = watch.B, { ok, call } = watch;
@@ -164,9 +165,20 @@ const B = watch.B, { ok, call } = watch;
     await d.context().setOffline(false);
     ok('…and on again when back', await until(d, () => [...document.querySelectorAll('#bturnbar button')].every(x => !x.disabled), null, 20000));
 
+    // #1002: a reconnect reads the table again; a new fight arrives live while that read is still on its way. The late
+    // answer (the old order) must not come back over it, or the next Back is refused as "moved on another screen"
+    let letGo, asked; const held = new Promise(r => { letGo = r; }), reading = new Promise(r => { asked = r; });
+    await d.route(u => u.pathname === '/api/tables', async route => { asked(); await held; await route.continue(); }, { times: 1 });
+    const oldRead = d.waitForResponse(r => new URL(r.url()).pathname === '/api/collections/tables/records/' + tid);   // the old order, read before the new fight
+    await d.context().setOffline(true); await until(d, () => document.querySelector('#bturnbar [data-act=turnnext]').disabled); await d.context().setOffline(false);
+    await reading; await (await oldRead).finished();
+
     // the first turn of a new fight: Back is the server's no, then off
     since = Date.now() - 1000; await sendOrder(0, since);
     await stripSays(d, /^Round 1, Corin’s turn$/);
+    const boardRead = d.waitForResponse(r => r.url().endsWith('/api/board/open'));   // sent once the held read has been taken in
+    letGo(); await (await boardRead).finished(); await frames();
+    ok('#1002: a late read of the table doesn\'t bring the old turn back', await stripSays(d, /^Round 1, Corin’s turn$/), await text(d, '#bturnbar .btbround'));
     await d.waitForFunction(() => !document.querySelector('#bturnbar [data-act=turnback]').disabled);
     await d.click('#bturnbar [data-act=turnback]');
     ok('Back on the first turn: "This is the first turn of the fight", Back off', await until(d, () => /first turn of the fight/.test(document.querySelector('#bturnbar .btbmsg').textContent)
