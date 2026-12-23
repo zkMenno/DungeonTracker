@@ -7,7 +7,7 @@
 //
 // What a scene holds (board_scenes.data): {grid, covers, fog: {map index: its fog}, reveal: {map index: its "Reveal
 // around heroes"} (#393), seen: {map index: its dim cells} (#939 vision memory; a scene from before has none), stickers, maps: [{w, h, x, y,
-// scale, order, hidden, f, s}] (f and s: the names of its two files in the scene's own maps field), chars: the
+// scale, order, hidden, name, f, s}] (name: #1039, a scene from before has none; f and s: the names of its two files in the scene's own maps field), chars: the
 // characters' tokens, foes: {types, copies, tok, hb}: the enemies on the board, their fight entries and squares, and
 // whether the fight hid Bloodied from players (#347; kept since #393, with Tiny tokens: ti, and flipped ones: fl, #444),
 // cards: the board's cards [{kind, ref, title, text, art, x, y, w, shown}] and focus: the index in maps of the map the
@@ -222,7 +222,7 @@ function snapshot(tx, T, rec, fr) {
     if (fc.map === m.id) focus = i;
     files.push($filesystem.fileFromBytes(big, "map.jpg"), $filesystem.fileFromBytes(small, "map-small.jpg"));
     const dims = { w: m.getInt("w"), h: m.getInt("h") }, Wl = require(`${__hooks}/board_walls.js`);   // its walls, doors and lights too (#481)
-    maps.push({ w: dims.w, h: dims.h, x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
+    maps.push({ w: dims.w, h: dims.h, x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"), name: m.getString("name"),
       walls: Wl.wallsOf(B.J(m, "walls"), dims), lights: Wl.lightsOf(B.J(m, "lights"), dims) });
     if (rv[m.id]) { try { const c = FG.checkReveal(rv[m.id]); if (c) reveal[String(i)] = c; } catch (_) {} }
     if (typeof had[m.id] === "string" && FG.decode(had[m.id], FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).w * FG.cells({ w: m.getInt("w"), h: m.getInt("h") }).h)) fog[String(i)] = had[m.id];
@@ -285,7 +285,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
     n.set("file", $filesystem.fileFromBytes(big, "map.jpg"));
     n.set("small", $filesystem.fileFromBytes(small, "map-small.jpg"));
     for (const k of ["w", "h", "x", "y", "scale", "order"]) n.set(k, m[k]);
-    n.set("hidden", m.hidden === true);
+    n.set("hidden", m.hidden === true); n.set("name", plain(m.name, NAME));   // (#1039)
     { const Wl = require(`${__hooks}/board_walls.js`); n.set("walls", Wl.wallsOf(m.walls, m)); n.set("lights", Wl.lightsOf(m.lights, m)); }   // (#481)
     // the copy counts toward the loading DM's 200 MB like an upload (#369): the board's old maps went above, so a
     // load that only swaps maps of the same size fits whenever the scene itself did
