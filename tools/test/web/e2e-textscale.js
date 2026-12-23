@@ -2,7 +2,7 @@
 // grows the root size (1rem) with the OS font size instead of autosizing text. This checks that the layout holds it:
 // the front page, the sign-in card, a try-out sheet, the signed-in home page, its Account tab and the player's own sheet at a 390 px
 // phone, with the text size at 130 % and 200 %: no sideways scroll, and no button whose text is cut off or that
-// sticks out of the screen. The front page also at 320 px, where no text may be cut by its card and no word broken in
+// sticks out of the screen. The try-out sheet also at 320 px (#1045), and the front page, where no text may be cut by its card and no word broken in
 // two, and nothing in its header may lie over the BETA pill (#1013). The OS setting can't be set in a test, so the browser's default font size is raised
 // instead (CDP Page.setFontSizes): the same thing the meta does, the root's starting size times the scale.
 // Board and DM screen are left out (their CSS is still px-based: claude/ notes on #967).
@@ -85,6 +85,10 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   ok('front page at 200 %: no headline word split over two lines', !split.length, split); await scale(1);
   await check('sign-in card', async () => { await p.goto(B + '/#signin'); await p.waitForSelector('input[name=email]'); });
   await check('try-out sheet', async () => { await p.goto(B + '/try?c=mage'); await p.waitForSelector('#vitals'); });
+  // #1045: its bar's button ran off a 320 px screen at 200 %
+  await p.setViewportSize({ width: 320, height: 640 });
+  await check('try-out sheet 320', async () => { await p.goto(B + '/try?c=mage'); await p.waitForSelector('#vitals'); });
+  await p.setViewportSize({ width: 390, height: 844 });
   // signed in: an invented player with Pip (the coffee test's way in)
   await p.goto(B + '/'); await p.click('.hero .btn.cta'); await p.fill('input[name=email]', 'tscale' + Date.now() + '@example.test');
   await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-tscale');
