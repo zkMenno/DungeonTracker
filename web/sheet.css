@@ -42,7 +42,7 @@
   .trialtxt{display:none}
   .trialshort{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:1rem}
   .trialin{flex-wrap:nowrap;padding:6px 6px 6px 12px}
-  .trialin .btn{padding:6px 10px;font-size:.8rem}
+  .trialin .btn{padding:6px 10px;font-size:.8rem;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
 }
 /* the narrowest phones: the short message stays whole and the button drops under it (no "Try-ou…") */
 @media (max-width:359px){ .trialin{flex-wrap:wrap} .trialshort{overflow:visible;white-space:normal} }

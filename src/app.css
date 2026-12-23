@@ -1652,6 +1652,11 @@ body.jumpaway .jumpbtn:not(:focus-visible){opacity:0;transform:translateY(12px);
 .dshint > span{flex:1;min-width:0}
 .dshint > .btn{flex:none;white-space:nowrap}
 .jumprow .btn{text-transform:none;letter-spacing:0;white-space:nowrap}
+.jumph .btn{min-height:44px}
+/* 200 % text on a phone: the menu's words stop at a share of the width, so its rows keep to one line and the section names show (#1042) */
+@media (max-width:14em){ .jumpmenu{font-size:min(1rem,8vw)} .jumph{font-size:min(.72rem,6vw);letter-spacing:.03em;padding:0 6px} .jumph .btn{font-size:min(.82rem,7vw)} .jumpi{padding:8px 6px}
+  #jumpmenu.shint.shup::before,#jumpmenu.shint.shmore::after{font-size:min(.78rem,5vw);line-height:1.2}   /* (the strip is 34 px high) */
+}
 /* the Aye button's letter spacing (the rest of .btn.done is in the Vitals block): it comes after .jumprow .btn so the
    ✓ in "Reorder sections" keeps it, which is why .btn.done is written twice (allowed in tools/css-check.js) */
 .btn.done{letter-spacing:.02em}
