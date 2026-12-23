@@ -255,7 +255,7 @@ function fitHpDrawer(){ const box = $('#hpedit'); if (box && !box.hidden) fitBox
 // Picks where the tabs sit ('top' or 'bottom') for this device, from the ☰ menu, and says it was saved.
 function setTabBar(p){
   if (p === 'bottom') ui.tabBar = 'bottom'; else delete ui.tabBar;
-  saveUi(); applyTabBar(); fitHpDrawer(); tabIntoView(); tabEdges(); fitDock(); paintJump();
+  saveUi(); applyTabBar(); fitHpDrawer(); paintJump(); tabIntoView(); tabEdges(); fitDock();
   if (typeof menuOpen !== 'undefined' && menuOpen) paintMenu();
   if (typeof settingSaved === 'function') settingSaved(p === 'bottom' ? '{{plain:menu.tabs.savedBottom}}' : '{{plain:menu.tabs.savedTop}}');
 }

@@ -93,7 +93,7 @@ function showTips(n, i, replay){
   document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget'));
   const el = target ? target.split('|').map(q => [...document.querySelectorAll(q)].find(x => !x.hidden && x.getClientRects().length && x.getBoundingClientRect().width)).find(Boolean) : null;
   if (el) { el.classList.add('tiptarget'); try { el.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); } catch (_) {} tipSpot(el); } else tipSpot(null);
-  // a target low on the screen (↕ Sections floats at the bottom) would sit under the card: the card moves to the top
+  // a target low on the screen (↕ Sections, where it floats at the bottom) would sit under the card: the card moves to the top
   // for that step (no glide: it fades in again there, like a new card)
   const low = !!el && getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().top > innerHeight / 2;
   if (low !== box.classList.contains('attop')) { box.classList.toggle('attop', low); if (box.animate && !keyNow) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'linear' }); }

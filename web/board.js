@@ -355,7 +355,7 @@
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
       const ty = c && st.fight.types ? st.fight.types[c.t] : null;   // its type's AC (#347): the DM's own fight record, never the players' board
       if (c) return { ac: ty && Number.isFinite(+ty.ac) && +ty.ac > 0 ? +ty.ac : null, name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc, foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
-        bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
+        bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c), lvl: levelOf(c) };
       return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', npc, foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
@@ -1012,9 +1012,11 @@
     if (Object.keys(body).length) fogSend(body);
   }
   // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
+  const hadFog = new Set();   // every enemy and sticker that was under fog (or on a hidden map) since this page opened (takeBoard, #1040)
   function takeFogged(g) { if (!st.isDm || !g) return; st.fogged = { t: Array.isArray(g.t) ? g.t.filter(t => t && typeof t.id === 'string') : [], f: Array.isArray(g.f) ? g.f : [],
     s: Array.isArray(g.s) ? g.s.filter(k => k && typeof k.id === 'string') : [],   // s: the stickers under fog (#352), drawn under the DM's dim fog
-    mf: obj(g.mf), mr: obj(g.mr), ms: obj(g.ms) }; }   // the hidden maps' fog, reveal settings and dim cells (#398, #939: kept off the board players read)
+    mf: obj(g.mf), mr: obj(g.mr), ms: obj(g.ms) };
+    for (const x of st.fogged.t.concat(st.fogged.s)) hadFog.add(x.id); }   // the hidden maps' fog, reveal settings and dim cells (#398, #939: kept off the board players read)
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   function withFogged(nb) {
     if (!st.isDm) return nb;
@@ -1283,7 +1285,11 @@
     document.body.classList.toggle('offline', !st.live);
   }
   // the table's turn order as the players see it, from the live record, a step's answer or a re-read
+  // turnsN counts them: a read of the table that began before a newer order came in must not put the old one back (a
+  // reconnect's slow read did, and the next Back or Next turn was refused as "moved on another screen", #1002)
+  let turnsN = 0;
   function takeTurns(t) {
+    turnsN++;
     const was = turnsOn(); st.turns = t; drawAll(); turnAlertCheck(false);
     if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
   }
@@ -1330,8 +1336,9 @@
         tbSay(sc === 429 ? '{{plain:board.turnbar.tooFast}}' : sc === 409 && j.message ? j.message : '{{plain:board.turnbar.notSent}}');
         if (j.code === 'turnsFirst' || j.code === 'turnsLast') tb.edge = turnKeyNow() + '|' + dir;
         tb.reading = 0;   // the DM's row again, with the turn as it is now
+        const n = turnsN;
         if (j.code === 'turnsMoved' && j.turns) takeTurns(j.turns);
-        else pb.collection('tables').getOne(TID, { fields: 'turns', requestKey: null }).then(x => takeTurns(x.turns || null), () => {});
+        else pb.collection('tables').getOne(TID, { fields: 'turns', requestKey: null }).then(x => { if (turnsN === n) takeTurns(x.turns || null); }, () => {});
       }
     }
     tb.busy = false; if (tb.gone) drawAll(); else paintTurnbar();
@@ -1492,6 +1499,7 @@
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
     if (opts && opts.own) { putBack = null; if (undoEl) { undoEl.remove(); undoEl = null; } }   // this person changed something else: Undo is the server's again (#538 job 2)
     if (opts && opts.fogged) takeFogged(opts.fogged);
+    const pubWas = st.pub;
     st.pub = { tokens: nb.tokens.slice(), foes: nb.foes.slice(), stickers: nb.stickers.slice(), fog: Object.assign({}, nb.fog), reveal: Object.assign({}, nb.reveal), seen: Object.assign({}, nb.seen) };
     withFogged(nb);   // the DM's board: the enemies under fog too (#338)
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
@@ -1515,10 +1523,15 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    // enemies that just left or came back (and their undo entries) may be a map the DM hid or showed (#398: a hidden map takes the
-    // enemies on it off the players' board in that same save): the maps are read again then too (rare, one call)
-    const left = !st.isDm && ob ? ob.tokens.filter(t => t.k === 'f' && !nb.tokens.some(x => x.id === t.id)).length +
-      nb.tokens.filter(t => t.k === 'f' && !ob.tokens.some(x => x.id === t.id)).length : 0;   // (and back, when it shows)
+    // a map the DM hid or showed takes its enemies, stickers, fog and reveal setting off what every board gets, or brings them
+    // back, in that same save (#398): then the maps are read again too (rare). On the DM's other board (#1040) the things
+    // under fog are drawn too, so what the players get is compared, not what is drawn. Not for this page's own change (one
+    // version on: its answer brings the maps), nor, on a DM's board, for a thing never under fog: that one was just placed,
+    // and a read for each counts against the DM's 240 calls a minute.
+    const things = p => p.tokens.filter(t => t.k === 'f').concat(p.stickers).map(x => x.id), keys = p => Object.keys(p.fog).sort().join() + '|' + Object.keys(p.reveal).sort().join();
+    const was = new Set(pubWas ? things(pubWas) : []), now = things(st.pub);
+    const left = !!ob && !!pubWas && !(opts && opts.own && nb.v === ob.v + 1)
+      && (keys(pubWas) !== keys(st.pub) || [...was].some(id => !now.includes(id)) || now.some(id => !was.has(id) && (!st.isDm || hadFog.has(id))));
     const mapsChanged = ob && !moved.length && (left || same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers) && same(ob.fog, nb.fog) && same(ob.stickers, nb.stickers)
       && !(nb.focus.at && nb.focus.at !== ob.focus.at));   // a bring alone isn't a layout save (#696; a cleared focus is: its map was hidden)
     st.board = nb;
@@ -1633,20 +1646,22 @@
   // and names, HP and pictures come from the board's party summary (#252), not the sheets.
   const isTablet = () => { const r = pb.authStore.record; return !!(r && r.collectionName === 'board_guests'); };
   async function readTableAsTablet() {
+    const n = turnsN;
     const [rec, seats, feed] = await Promise.all([
       pb.collection('tables').getOne(TID, { requestKey: null }),
       pb.collection('memberships').getFullList({ filter: pb.filter('table = {:t}', { t: TID }), fields: 'character', requestKey: null }),
       pb.collection('roll_feeds').getFirstListItem(pb.filter('table = {:t} && audience = "table"', { t: TID }), { fields: 'id', requestKey: null }).catch(() => null),
     ]);
-    st.name = rec.name || ''; st.dmId = rec.dm || ''; st.isDm = false; st.turns = rec.turns || null;
+    st.name = rec.name || ''; st.dmId = rec.dm || ''; st.isDm = false; if (turnsN === n) st.turns = rec.turns || null;
     st.members = seats.filter(m => ID.test(m.character || '')).map(m => ({ character: m.character, name: '' }));
     st.feed = feed && ID.test(feed.id) ? feed.id : '';
   }
   async function readTable() {
     if (isTablet()) return readTableAsTablet();
+    const n = turnsN;
     const [list, rec] = await Promise.all([pb.send('/api/tables', { requestKey: null }), pb.collection('tables').getOne(TID, { requestKey: null })]);
     const t = (list.tables || []).find(x => x.id === TID);
-    st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.coDm = !!(t && t.codm) && st.dmId !== st.me; st.isDm = !!st.dmId && (st.dmId === st.me || st.coDm); st.turns = rec.turns || null;
+    st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.coDm = !!(t && t.codm) && st.dmId !== st.me; st.isDm = !!st.dmId && (st.dmId === st.me || st.coDm); if (turnsN === n) st.turns = rec.turns || null;
     st.feed = (t && typeof t.feed === 'string' && ID.test(t.feed)) ? t.feed : '';
     st.mine = (t && typeof t.character === 'string' && ID.test(t.character)) ? t.character : '';   // your character here (#265: the one sheet the board reads)
     // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
@@ -2294,9 +2309,12 @@
   // The DM changes it here or on the DM screen's enemy row, any moment mid-session (Menno, 19 Nov).
   const VIS = ['h', 'n', 'b', 'p'];
   const visOf = c => c && VIS.includes(c.vis) ? c.vis : 'b';
-  const VIS_WORD = { h: '{{plain:home.dm.foes.visH}}', n: '{{plain:home.dm.foes.visN}}', b: '{{plain:home.dm.foes.visB}}', p: '{{plain:home.dm.foes.visP}}' };
+  // the same as the DM picks it, as DM Tools does (#1034; web/dm-foes.js levelOf): d, Down only, is level b with its
+  // Bloodied mark hidden (#347: this copy's hb, or the fight's switch for all of them, which takes Bloodied off the row)
+  const levelOf = c => visOf(c) === 'b' && (c.hb || st.fight.hb) ? 'd' : visOf(c);
+  const VIS_WORD = { h: '{{plain:home.dm.foes.visH}}', n: '{{plain:home.dm.foes.visN}}', d: '{{plain:home.dm.foes.hbCopy}}', b: '{{plain:home.dm.foes.visB}}', p: '{{plain:home.dm.foes.visP}}' };
   const visRow = (t, i, off) => t.k === 'f' && st.isDm && i.vis ? '<div class="bpvis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span><div class="bprow">'
-    + VIS.map(v => '<button type="button" class="chip' + (i.vis === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.vis === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
+    + ['h', 'n', 'd', 'b', 'p'].filter(v => v !== 'b' || !st.fight.hb).map(v => '<button type="button" class="chip' + (i.lvl === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.lvl === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
   // ── The token pop (popover on a computer, bottom sheet on a phone) ───────────────────────────────────────
   function openPop(id) { st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); drawTokens(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
   function closePop() { if (!st.pop) return; st.pop = null; drawTokens(); const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
@@ -2474,8 +2492,8 @@
       return;
     }
     if (act === 'vis') {   // Hidden: the token leaves every board (the DM's too; it waits in the tray, marked)
-      const v = btn.dataset.v; if (t.k !== 'f' || !VIS.includes(v)) return;
-      fightChange(t.id, c => { if (v === 'b') delete c.vis; else c.vis = v; }).then(ok => { if (ok && v === 'h') { closePop(); toast('{{plain:board.pop.hidden name=' + String(info(t).name) + '}}'); } });
+      const v = btn.dataset.v; if (t.k !== 'f' || !VIS_WORD[v] || info(t).lvl === v) return;
+      fightChange(t.id, c => { delete c.hb; delete c.vis; if (v === 'd') c.hb = true; else if (v !== 'b') c.vis = v; }).then(ok => { if (ok && v === 'h') { closePop(); toast('{{plain:board.pop.hidden name=' + String(info(t).name) + '}}'); } });
       return;
     }
     if (act === 'hp') {

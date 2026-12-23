@@ -52,13 +52,14 @@ const scrollEnd = (p, sel) => p.evaluate(sel => { const b = document.querySelect
 // A finger swipe on box sel (real touch events through Chrome's input pipeline, so the browser scrolls and chains as on a
 // phone; its synthesizeScrollGesture does nothing in headless Chromium here); dy > 0 swipes up, i.e. scrolls the content
 // down. (Checked by hand, 4 Nov: the same swipe on a plain scrolling box without the fix moves the sheet by 300+ px.)
-async function swipe(p, sel, dy){
+// from: where the finger starts, in px from the box's edge.
+async function swipe(p, sel, dy, from = 12){
   // Only once the app has fitted the box to the screen (fitBox, on the scroll event): measured before that, its bottom
   // edge was still below the screen, and the finger landed on the fitted box's 2 px border, which scrolls the page (#1009).
   await p.waitForFunction(sel => document.querySelector(sel).getBoundingClientRect().bottom <= innerHeight, sel, { timeout: 15000 });
   const r = await p.evaluate(sel => { const b = document.querySelector(sel).getBoundingClientRect(); return { x: b.left + b.width / 2, top: Math.max(0, b.top), bottom: Math.min(innerHeight, b.bottom) }; }, sel);
   dy = Math.sign(dy) * Math.min(Math.abs(dy), 300);   // the finger starts inside the box and stays on the screen
-  const x = Math.round(r.x), y = Math.round(dy > 0 ? r.bottom - 12 : r.top + 12), n = 12;
+  const x = Math.round(r.x), y = from < 12 ? r.bottom - from : Math.round(dy > 0 ? r.bottom - from : r.top + from), n = 12;
   await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
   for (let i = 1; i <= n; i++) await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: Math.round(y - dy * i / n) }] });
   await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -95,10 +96,20 @@ withBrowser(async browser => {
       check('390: at the end the strip is gone and the last row shows whole', !end.more && end.content === 'none' && end.lastIn, end);
       // scrolling past the end of the menu: the page stays put (finger and wheel)
       await p.evaluate(() => window.scrollTo(0, 0)); const y0 = await sy(p);
-      await swipe(p, '#menubox', 500);
+      // four swipes: the first two only use up the part of a pixel the menu has left, without any protection too (#1036)
+      for (let i = 0; i < 4; i++) await swipe(p, '#menubox', 500);
       check('390: a swipe past the end of the menu leaves the page where it was', (await sy(p)) === y0 && await atEnd(p, '#menubox'), { y0, y: await sy(p) });
       await wheel(p, '#menubox', 300);
       check('390: the mouse wheel past the end of the menu leaves the page where it was', (await sy(p)) === y0, { y0, y: await sy(p) });
+      // #1036: on the menu's 2 px border, half-way down (the menu could still scroll): the page stays put too
+      for (const from of [1, 2]) {
+        await p.evaluate(() => { window.scrollTo(0, 0); const b = document.querySelector('#menubox'); b.scrollTop = (b.scrollHeight - b.clientHeight) / 2; }); await p.waitForTimeout(300);
+        await swipe(p, '#menubox', 500, from);
+        check('390: a swipe from the menu\'s bottom border (' + from + ' px above its edge) leaves the page where it was', (await sy(p)) === 0, { y: await sy(p) });
+      }
+      const bd = await p.evaluate(() => { const b = document.querySelector('#menubox').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.bottom - 1 }; });
+      await p.evaluate(() => window.scrollTo(0, 0)); await p.mouse.move(bd.x, bd.y); await p.mouse.wheel(0, 300); await p.waitForTimeout(400);
+      check('390: the mouse wheel on the menu\'s border leaves the page where it was', (await sy(p)) === 0, { y: await sy(p) });
       // ☰ again closes it; Escape too
       await p.click('#menubtn'); await p.waitForTimeout(400);
       check('390: ☰ again closes the menu', await p.evaluate(() => !menuOpen && document.querySelector('#menubox').hidden));
