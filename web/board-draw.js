@@ -4,12 +4,13 @@
 // What it does:
 //   • ✏️ Marks in the bottom bar opens a row of tools: Ruler, Ping, Draw, Arrow (and for the DM: Clear drawings, Lock
 //     drawing). A picked tool gets one finger or the mouse; two fingers still pinch and pan (web/board.js routes them).
-//   • Ruler: drag from a token (its centre) or any square; both ends snap to square centres and it reads metres first,
-//     "9 m (6 squares)" (1.5 m a square, a diagonal step counts one square as in the 2024 rules). Only on this screen.
+//   • Ruler: drag from a token (its centre) or any square; both ends snap to square centres and it reads the account's
+//     units, "30 ft (6 squares)" or "9 m (6 squares)" (#980; 5 ft or 1.5 m a square, a diagonal step counts one square
+//     as in the 2024 rules). Only on this screen.
 //     Between tokens at different heights (#479) the larger of the squares across and the squares up or down
-//     counts, "9 m (6 squares, 4.5 m up)".
-//     On a hex map it counts hexes, "9 m (6 hexes)", heights too (#493); with no grid it reads the straight line in
-//     metres (#480), through the air between different heights (#493).
+//     counts, "30 ft (6 squares, 15 ft up)".
+//     On a hex map it counts hexes, "30 ft (6 hexes)", heights too (#493); with no grid it reads the straight
+//     line (#480), through the air between different heights (#493).
 //   • Ping: a tap with the Ping tool, or a finger (or the mouse) held still on the empty map without a tool, shows a
 //     pulse on every board of the table and the tablet in the pinger's colour, for about 2 s.
 //   • Draw and Arrow: a free line or a straight arrow in the drawer's colour (their token's ring; the DM's red), on every
@@ -27,25 +28,26 @@
   // The ruler's readout from a to b (world px, each with h: its height in metres, #479). g: the grid, GR: BOARD_GRID,
   // sq: a square's side in px. Squares: both ends at square centres, a diagonal step is one square (2024 rules); with
   // heights the larger of the steps across and the 1.5 m steps up or down counts. Hexes (#480) the same, in hexes
-  // (#493). No grid: the straight line in metres, the height in it too (#493). → {n: steps, text}.
+  // (#493). No grid: the straight line, the height in it too (#493). → {n: steps, text}.
+  // dist: metres → text in the account's units (BOARD.dist, #980).
   // Pure and above the page's guard, so tools/test/board-ruler.js runs it in node.
-  function rulerText(g, GR, sq, a, b) {
-    const k = GR.type(g), u = p => ({ x: (p.x - g.ox) / g.sq, y: (p.y - g.oy) / g.sq }), r1 = v => Math.round(v * 10) / 10;
-    const dh = (Number(b.h) || 0) - (Number(a.h) || 0), hm = r1(Math.abs(dh));   // (texts stay whole keys: tools/text.js)
-    if (k === 'n') {   // no grid: metres, straight through the air
-      const m = r1(Math.hypot(GR.pointDist(u(a), u(b), g) * 1.5, dh));
+  function rulerText(g, GR, sq, a, b, dist) {
+    const k = GR.type(g), u = p => ({ x: (p.x - g.ox) / g.sq, y: (p.y - g.oy) / g.sq }), one = dist(1.5);
+    const dh = (Number(b.h) || 0) - (Number(a.h) || 0), hm = dist(Math.abs(dh));   // (texts stay whole keys: tools/text.js)
+    if (k === 'n') {   // no grid: straight through the air
+      const m = dist(Math.hypot(GR.pointDist(u(a), u(b), g) * 1.5, dh));
       return { n: 0, text: dh > 0 ? '{{plain:board.draw.measureFreeUp m=' + m + ' h=' + hm + '}}' : dh < 0 ? '{{plain:board.draw.measureFreeDown m=' + m + ' h=' + hm + '}}' : '{{plain:board.draw.measureFree m=' + m + '}}' };
     }
     const flat = GR.hex(g) ? GR.pointDist(u(a), u(b), g) : Math.round(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / sq);
-    const n = Math.max(flat, Math.round(Math.abs(dh) / 1.5)), m = r1(n * 1.5);
+    const n = Math.max(flat, Math.round(Math.abs(dh) / 1.5)), m = dist(n * 1.5);
     if (GR.hex(g)) {
-      if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureHexOneUp h=' + hm + '}}' : '{{plain:board.draw.measureHexOneDown h=' + hm + '}}' };
+      if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureHexOneUp m=' + one + ' h=' + hm + '}}' : '{{plain:board.draw.measureHexOneDown m=' + one + ' h=' + hm + '}}' };
       if (dh) return { n, text: dh > 0 ? '{{plain:board.draw.measureHexUp m=' + m + ' n=' + n + ' h=' + hm + '}}' : '{{plain:board.draw.measureHexDown m=' + m + ' n=' + n + ' h=' + hm + '}}' };
-      return { n, text: n === 1 ? '{{plain:board.draw.measureHexOne}}' : '{{plain:board.draw.measureHex m=' + m + ' n=' + n + '}}' };
+      return { n, text: n === 1 ? '{{plain:board.draw.measureHexOne m=' + one + '}}' : '{{plain:board.draw.measureHex m=' + m + ' n=' + n + '}}' };
     }
-    if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureOneUp h=' + hm + '}}' : '{{plain:board.draw.measureOneDown h=' + hm + '}}' };
+    if (dh && n === 1) return { n, text: dh > 0 ? '{{plain:board.draw.measureOneUp m=' + one + ' h=' + hm + '}}' : '{{plain:board.draw.measureOneDown m=' + one + ' h=' + hm + '}}' };
     if (dh) return { n, text: dh > 0 ? '{{plain:board.draw.measureUp m=' + m + ' n=' + n + ' h=' + hm + '}}' : '{{plain:board.draw.measureDown m=' + m + ' n=' + n + ' h=' + hm + '}}' };
-    if (n === 1) return { n, text: '{{plain:board.draw.measureOne}}' };
+    if (n === 1) return { n, text: '{{plain:board.draw.measureOne m=' + one + '}}' };
     return { n, text: '{{plain:board.draw.measure m=' + m + ' n=' + n + '}}' };
   }
   if (typeof module !== 'undefined' && module.exports) { module.exports = { rulerText }; return; }
@@ -148,7 +150,7 @@
       if (p.x >= a.x && p.x < a.x + w && p.y >= a.y && p.y < a.y + w) return Number(t.h) || 0; }
     return 0;
   }
-  const measure = (a, b) => rulerText(S().grid, GR, sqPx(), a, b);
+  const measure = (a, b) => rulerText(S().grid, GR, sqPx(), a, b, B.dist);
   function paintRuler() {
     const r = st.ruler, L = layer(); if (!r || !L) return;
     if (!r.svg) {
@@ -166,7 +168,8 @@
   }
   function placeLabel() {
     const r = st.ruler; if (!r || !r.lab) return;
-    const p = B.geom.toScreen(r.b.x, r.b.y); r.lab.style.transform = 'translate(' + p.x + 'px,' + (p.y - 28) + 'px) translate(-50%,-100%)';   // (a turned map in minis mode, #478)
+    const p = B.geom.toScreen(r.b.x, r.b.y), half = r.lab.offsetWidth / 2 + 8,   // whole on screen, 8 px off the edge ("20 ft (4 squares, 10 ft up)" ran off a phone, #980)
+      x = Math.max(half, Math.min(document.documentElement.clientWidth - half, p.x)); r.lab.style.transform = 'translate(' + x + 'px,' + (p.y - 28) + 'px) translate(-50%,-100%)';   // (a turned map in minis mode, #478)
   }
   function endRuler() {
     const r = st.ruler; st.ruler = null; if (!r) return;

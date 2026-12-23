@@ -80,19 +80,19 @@ const B = watch.B;
     await db.click('[data-tool="ruler"]');
     const m1 = mid(await tokAt(db, pip.id)), r1 = await toScr(db, m1.x, m1.y), r2 = await toScr(db, m1.x + 3, m1.y);
     await db.mouse.move(r1.x, r1.y); await db.mouse.down(); await db.mouse.move(r2.x, r2.y, { steps: 5 });
-    ok('the ruler 3 hexes along the row reads "4.5 m (3 hexes)"', (await db.textContent('.bdrlab')) === '4.5 m (3 hexes)', await db.textContent('.bdrlab'));
+    ok('the ruler 3 hexes along the row reads "15 ft (3 hexes)"', (await db.textContent('.bdrlab')) === '15 ft (3 hexes)', await db.textContent('.bdrlab'));
     await db.mouse.up(); await db.click('[data-tool="ruler"]'); await db.click('#bdrawbtn');
     // ── No grid ──
     ok('the DM switches to no grid', await pickType('n'));
     { const gh = await db.evaluate(() => document.querySelector('#bgrid').hidden), tp = await tokAt(db, pip.id);
       ok('…no lines; Pip stays where it stood', gh && Math.abs(tp.x - srv.x) < 0.011, { gh, tp, srv }); }
-    ok('…Pip\'s move line in metres: "Your move: 6 m"', await until(pb, () => (document.querySelector('#bmove') || {}).textContent === 'Your move: 6 m'), await pb.textContent('#bmove'));
+    ok('…Pip\'s move line in feet: "Your move: 20 ft"', await until(pb, () => (document.querySelector('#bmove') || {}).textContent === 'Your move: 20 ft'), await pb.textContent('#bmove'));
     ok('…the reach is a circle (no hexes left over)', await pb.evaluate(() => { const b = document.querySelector('.breach'), h = b && b.querySelector('.bhexreach'); return b && b.classList.contains('round') && getComputedStyle(b.querySelector('.bwalk')).borderRadius === '50%' && (!h || getComputedStyle(h).display === 'none'); }));
     if (!(await db.isVisible('#bdtools'))) await db.click('#bdrawbtn');
     await db.click('[data-tool="ruler"]');
     const m2 = mid(await tokAt(db, pip.id)), s1 = await toScr(db, m2.x, m2.y), s2 = await toScr(db, m2.x + 3, m2.y + 4);
     await db.mouse.move(s1.x, s1.y); await db.mouse.down(); await db.mouse.move(s2.x, s2.y, { steps: 5 });
-    ok('the ruler with no grid reads the straight line: "7.5 m" (5 squares\' worth)', (await db.textContent('.bdrlab')) === '7.5 m', await db.textContent('.bdrlab'));
+    ok('the ruler with no grid reads the straight line: "25 ft" (5 squares\' worth)', (await db.textContent('.bdrlab')) === '25 ft', await db.textContent('.bdrlab'));
     await db.mouse.up(); await db.click('[data-tool="ruler"]'); await db.click('#bdrawbtn');
     await pb.screenshot({ path: watch.shot('boardhex-none-pip-390.png') });
     // ── Flat-top hexes, dark ──

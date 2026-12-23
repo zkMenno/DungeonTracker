@@ -36,7 +36,7 @@
   const errText = B.errText;   // the board's (#525)
   const id4 = () => Math.random().toString(36).slice(2, 8).padEnd(6, '0');
   const PRESETS = [[6, 12, '{{board.walls.torch}}'], [9, 18, '{{board.walls.lantern}}'], [1.5, 3, '{{board.walls.candle}}'], [12, 24, '{{board.walls.bright}}']];
-  const radiusText = (b, d) => '{{plain:board.walls.radius bright=' + String(b).replace('.', ',') + ' dim=' + String(d).replace('.', ',') + '}}';
+  const radiusText = (b, d) => '{{plain:board.walls.radius bright=' + B.dist(b) + ' dim=' + B.dist(d) + '}}';
 
   // ── Data ─────────────────────────────────────────────────────────────────────────────────────────────
   const shown = () => st.maps.filter(m => isDm() || !m.hidden);
