@@ -152,9 +152,3 @@ module.exports.joinCode = async (p, code) => {
   await p.evaluate(() => goTab(TABS[0][0]));
   return p.evaluate(() => SR.table && SR.table.id);
 };
-// deaf: for p.addInitScript, before the page loads. While window.__deaf is true the page hears nothing on its live stream,
-// as a phone asleep or offline for real (Playwright's setOffline keeps an open stream up). Each listener is wrapped
-// once, so the page can still take it off (#1041, #1016).
-module.exports.deaf = () => { const P = EventSource.prototype, add = P.addEventListener, off = P.removeEventListener, made = new WeakMap();
-  const wrap = f => { if (!made.has(f)) made.set(f, e => { if (!window.__deaf) f(e); }); return made.get(f); };
-  P.addEventListener = function (t, f, o) { return add.call(this, t, wrap(f), o); }; P.removeEventListener = function (t, f, o) { return off.call(this, t, wrap(f), o); }; };

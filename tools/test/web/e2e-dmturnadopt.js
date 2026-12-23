@@ -199,7 +199,10 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     ok('…whose co-DM started a new fight: that fight stays, and DM Tools is on it', put.s === 200 && await theirsStays(co), [put, await srv(), await here()]);
 
     // ── a read fails, then the live stream is down while the co-DM starts a new fight: the retry finds that one ─
-    await d.addInitScript(watch.deaf);
+    // while __deaf the page hears nothing, as offline for real (setOffline keeps an open stream up); each listener is wrapped once
+    await d.addInitScript(() => { const P = EventSource.prototype, add = P.addEventListener, off = P.removeEventListener, made = new WeakMap();
+      const wrap = f => { if (!made.has(f)) made.set(f, e => { if (!window.__deaf) f(e); }); return made.get(f); };
+      P.addEventListener = function (t, f, o) { return add.call(this, t, wrap(f), o); }; P.removeEventListener = function (t, f, o) { return off.call(this, t, wrap(f), o); }; });
     await api('/api/tables/turns', { table: tid, turns: null }); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await quiet(); await newFight();
     no = await stub(d, 503); await step(1); await asked(no, 1); await d.evaluate(() => { window.__deaf = true; });
     co = theirs(); await api('/api/tables/turns', co); await no.off();

@@ -380,7 +380,7 @@ const B = watch.B;
   ok('…at 5 / 10 on the phone (the heal and the hit both count)', await m.waitForFunction(() => /5\s*\/\s*10/.test(document.querySelector('.foerow .foehp').textContent), null, { timeout: 5000 }).then(() => true, () => false));
   // the phone asleep: it hears nothing while the board heals that rat and hits it again. The next change it does hear
   // brings a fight with the yes/no it knew, so only the saves it missed tell it that the mark is gone from the strip
-  await m.addInitScript(watch.deaf);
+  await m.addInitScript(() => { const add = EventSource.prototype.addEventListener; EventSource.prototype.addEventListener = function (t, f, o) { return add.call(this, t, e => { if (!window.__deaf) f(e); }, o); }; });
   await settled(m); const hears = m.waitForResponse(r => /\/api\/realtime$/.test(r.url()) && r.request().method() === 'POST' && /foe_fights/.test(r.request().postData() || ''));
   await m.reload(); await m.waitForSelector('.foerow'); await hears;
   const board = (hp, cond) => m.evaluate(async ([hp, cond]) => { const table = localStorage.getItem('dm-table'), H = { 'content-type': 'application/json', Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token };
