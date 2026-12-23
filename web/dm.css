@@ -108,9 +108,9 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 @media (max-width:360px){
 .dmtabs{gap:2px;padding:4px 2px} .dmtabs button{padding:4px 0;font-size:.625rem;letter-spacing:-.01em}
 }
-/* the phone's text size at about 150 % and up (an em here is the text size the player chose, so 17 of them are few): each
+/* the phone's text size at about 130 % and up (an em here is the text size the player chose, so 19 of them are few): each
    tab as wide as its word with room around it */
-@media (max-width:17em){
+@media (max-width:19.5em){
 .dmtabs{gap:4px;padding:4px} .dmtabs button{flex:1 0 auto;padding:6px 10px;letter-spacing:0}
 }
 /* the enemy's own token picture (#278 job 2): a round preview on a checkerboard, so a see-through background reads as one */
