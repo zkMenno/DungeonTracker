@@ -8,7 +8,10 @@
 //   • a step shows on DM Tools without a reload, and a roll from DM Tools afterwards leaves the server's turn as it is;
 //   • again with DM Tools' clock 10 minutes ahead, and with DM Tools offline during the step, then back;
 //   • two Hidden enemies side by side (the players see the same strip on either's turn): DM Tools follows by the key;
-//   • DM Tools opened only after three steps shows the third and sends nothing older.
+//   • DM Tools opened only after three steps shows the third and sends nothing older;
+//   • #1016, the read of the turn fails: tried again by itself and as soon as the connection is back; at load nothing older
+//     is taken by the server meanwhile; a refused read isn't repeated; End fight meanwhile stays ended; and a table shown
+//     again after another one still sends its turn.
 // Screenshots: dmturnadopt-*.png in $OUT.
 // Run: node tools/test/web/e2e-dmturnadopt.js [server URL], or through bash tools/verify.sh e2e-dmturnadopt.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -32,7 +35,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     const dmNow = async () => (await api('/api/tables/turns/dm?table=' + tid)).j || {};
     const order = p => p.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(li => li.querySelector('.dmtn').textContent.trim() + (li.classList.contains('on') ? '*' : '')));
     const onName = async p => ((await order(p)).find(x => x.endsWith('*')) || '').slice(0, -1);
-    const shows = async (p, n) => p.waitForFunction(n => { const li = document.querySelector('#dmturns .dmturnl li.on .dmtn'); return li && li.textContent.trim() === n; }, n, { timeout: 4000 }).then(() => true).catch(() => false);
+    const shows = async (p, n, ms = 4000) => p.waitForFunction(n => { const li = document.querySelector('#dmturns .dmturnl li.on .dmtn'); return li && li.textContent.trim() === n; }, n, { timeout: ms }).then(() => true).catch(() => false);
     // a roll from DM Tools' table, then wait until DM Tools has it in its feed and no turn request of its is open
     // (a send it would make for the roll starts as the feed arrives), so the server's answer is read afterwards
     let open = 0, rolled = 0;
@@ -84,12 +87,26 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
 
     // ── offline during the step, then back ─────────────────────────────────────────────────────────────────
     await ctx.setOffline(true);
+    // the live stream stays up here, so the page hears the step and its read fails; back online only after that (#1016)
+    const missed = d.waitForEvent('requestfailed', { predicate: r => /turns\/dm\?/.test(r.url()), timeout: 15000 }).then(() => true, () => false);
     s = await step(1);
     ok('offline: the step wraps to round 2, row 1', s.s === 200 && s.j.dm.n === names[0] && s.j.dm.round === 2, s);
+    ok('…DM Tools hears of it and can\'t read it', await missed && await onName(d) === names[2], await order(d));
     await ctx.setOffline(false);
     ok('…back online, DM Tools shows row 1', await shows(d, names[0]), await order(d));
     await roll();
     ok('…and a roll afterwards leaves the server on row 1, round 2', (await dmNow()).n === names[0] && (await dmNow()).round === 2, await dmNow());
+
+    // ── #1016: the read answers 503 once, on a line that stays up: tried again by itself ──────────────────────
+    // stub(p, status): every read of the turn answers status until off(); n: how many were asked
+    const stub = async (p, status) => { const o = { n: 0 }, h = r => { o.n++; return r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ status, message: 'no', data: {} }) }); };
+      await p.route('**/api/tables/turns/dm?*', h); o.off = () => p.unroute('**/api/tables/turns/dm?*', h); return o; };
+    const asked = async (o, n) => { for (let i = 0; i < 100 && o.n < n; i++) await d.waitForTimeout(100); return o.n >= n; };
+    let no = await stub(d, 503); s = await step(1);
+    const once = await asked(no, 1); await no.off();
+    ok('#1016: the read fails once (503): DM Tools shows the turn by itself', once && s.s === 200 && await shows(d, names[1], 9000), [no.n, await order(d)]);
+    // back to row 1 for the checks below
+    s = await step(-1); ok('…and follows the next change', s.s === 200 && await shows(d, names[0]), await order(d)); await quiet();
 
     // ── two Hidden enemies side by side: the players' strip is the same on either's turn; DM Tools goes by the key ─
     const pick = async (n, v) => { const id = { Goblin: 'dtgob1', Wolf: 'dtwolf', Boss: 'dtboss' }[n];
@@ -122,6 +139,41 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     ok('…the server still holds the third turn', after.n === third.n && after.round === third.round, [after, third]);
     ok('…and nothing older was sent', sent.every(x => x.dm && x.dm.round === third.round && x.dm.list && x.dm.list[x.dm.cur] && x.dm.list[x.dm.cur].k === third.key), sent.map(x => x.dm));
     await d.screenshot({ path: OUT + '/dmturnadopt-later.png' });
+
+    // ── #1016 at load: this device's own turn is an older one with a later time (a clock that ran ahead), and the read
+    // fails. A roll makes DM Tools send; the server must not take that old turn ───────────────────────────────
+    const key = 'dm-turns-' + tid, old = await d.evaluate(k => localStorage.getItem(k), key);
+    s = await step(1); ok('one more step', s.s === 200 && await shows(d, s.j.dm.n), s); await quiet();
+    await d.goto(B + '/privacy'); await d.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(Object.assign(JSON.parse(v), { at: Date.now() + 3600000 }))), [key, old]);
+    no = await stub(d, 503); sent.length = 0;
+    await d.goto(B + '/dm.html'); await d.waitForSelector('#dmturns .dmturnl li', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat'); await asked(no, 1);
+    ok('at load, the read failing: DM Tools shows its own older turn', await onName(d) === third.n, await order(d));
+    await roll();
+    const kept = await dmNow();
+    ok('…a roll meanwhile: the server keeps the newer turn', kept.n === s.j.dm.n && kept.round === s.j.dm.round, [kept, s.j.dm, sent.length]);
+    await no.off();
+    ok('…and once the read works, DM Tools shows it', await shows(d, s.j.dm.n, 25000), await order(d)); await quiet();
+
+    // a refused read (404) isn't asked again: a guard, it wasn't before either
+    no = await stub(d, 404); s = await step(1); await asked(no, 1);
+    const again = await d.waitForRequest(r => /turns\/dm\?/.test(r.url()), { timeout: 7000 }).then(() => true, () => false);
+    ok('a refused read (404) is asked once', no.n === 1 && !again, no.n); await no.off();
+    s = await step(1); ok('…and the next change is read as before', s.s === 200 && await shows(d, s.j.dm.n), await order(d)); await quiet();
+
+    // ── a table shown again after another one: its Next turn still goes to the server ─────────────────────────
+    await dmTab(d, 'settings'); await d.click('#dmanother'); await d.waitForSelector('#dmmake'); await d.evaluate(() => { document.querySelector('#dmmake').open = true; });
+    await d.fill('#dmname', 'Other night'); await d.click('#dmmakego'); await d.waitForFunction(t => localStorage.getItem('dm-table') !== t, tid);
+    await d.waitForSelector('#dmpick', { state: 'attached' });
+    await d.evaluate(t => { const p = document.querySelector('#dmpick'); p.value = t; p.dispatchEvent(new Event('change', { bubbles: true })); }, tid);
+    await dmTab(d, 'combat'); await d.waitForSelector('#dmturns .dmturnl li.on');
+    const was = (await dmNow()).key; await d.click('#dmnext');
+    let went = false; for (let i = 0; i < 50 && !went; i++) { went = (await dmNow()).key !== was; if (!went) await d.waitForTimeout(100); }
+    ok('back on this table after another one: Next turn reaches the server', went && (await dmNow()).n === await onName(d), [await dmNow(), await order(d)]); await quiet();
+
+    // ── End fight while a failed read waits: the retry doesn't bring the fight back ───────────────────────────
+    no = await stub(d, 503); await step(1); await asked(no, 1); await d.click('#dmend'); await no.off();
+    const back = await d.waitForRequest(r => /turns\/dm\?/.test(r.url()), { timeout: 7000 }).then(() => true, () => false);
+    ok('End fight while the read waits: it stays ended, here and on the server', !back && !await d.$('#dmturns .dmturnl li.on') && !(await dmNow()).n, [back, await dmNow(), await order(d)]);
     ok('no script errors or CSP blocks', !d.errs.length, d.errs);
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
