@@ -1023,6 +1023,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .pagedots i.on{background:var(--hp);width:16px;border-radius:3px}
 /* the narrowest phones: a little less padding so "‹ Combat" and "Combos ›" show whole beside the dots (#106) */
 @media (max-width:379px){ .pager .btn{padding-inline:10px} .pagedots{gap:3px} }
+@media (max-width:14em){ .pagedots{display:none} }   /* 200 % text on a phone: the tab names need the dots' room (#1045) */
 .tabstep{display:none;gap:6px}
 .panel.peek{display:grid;gap:14px;position:absolute;left:0;right:0;top:0;pointer-events:none;z-index:1}
 .panel.on,.panel.peek{backface-visibility:hidden}
@@ -2536,6 +2537,7 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .rctl.chips{max-width:150px}
 /* action buttons on resource rows */
 .btn.actbtn{font-size:1rem;min-height:44px;padding:8px 18px;white-space:nowrap}
+@media (max-width:14em){ .btn.actbtn{padding:8px 14px;white-space:normal} }   /* ("Regain slots 1" ran off its card at 200 % text, #1045) */
 .btn.actbtn:disabled{opacity:.65}
 .pipwrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 .pip.ready{background:var(--good);border:2px solid var(--good);color:#0C141C;box-shadow:0 0 10px -3px var(--good)}
