@@ -484,9 +484,9 @@
   const tokOff = t => { const tiny = t.ti === true && t.sz === 1, base = tiny ? G().sq / 2 : GR.drawn(t.sz, G()) * G().sq; return (tiny ? G().sq / 4 : 0) - base * (grown - 1) / 2; };
   const tokBox = t => { const d = GR.drawn(t.sz, G()), p = sqToWorld(t.x + (t.sz - d) / 2, t.y + (t.sz - d) / 2); return { x: p.x, y: p.y, w: d * G().sq }; };
   // a distance as this board reads it (#980): kept in metres, shown in the account's units, feet unless it says metric
-  // (as the sheets, engine §3b unitsAccount; 1.5 m = 5 ft). A tablet has no account of its own: feet.
+  // (as the sheets, engine §3b unitsAccount; 1.5 m = 5 ft). A tablet has no account of its own: the DM's (readBoard).
   const dist = m => { const r = pb.authStore.record;
-    return r && r.units === 'metric' ? '{{plain:board.units.m n=' + Math.round(m * 10) / 10 + '}}' : '{{plain:board.units.ft n=' + Math.round(m / 1.5 * 5) + '}}'; };
+    return (TABLET ? st.units : r && r.units) === 'metric' ? '{{plain:board.units.m n=' + Math.round(m * 10) / 10 + '}}' : '{{plain:board.units.ft n=' + Math.round(m / 1.5 * 5) + '}}'; };
   // a count of squares or hexes for the texts, one decimal
   const nText = n => String(Math.round(n * 10) / 10);
   const clampZ = z => st.zLock || Math.min(4, Math.max(0.05, z));
@@ -1624,6 +1624,7 @@
   async function readBoard() {
     const r = await api('/api/board/open', { table: TID });
     if (typeof r.role === 'string') st.role = r.role;   // dm, codm, player, screen or spectator (#292)
+    if (typeof r.units === 'string') st.units = r.units;   // a tablet's: the DM's units (#980)
     if (r.acs && typeof r.acs === 'object') st.acs = r.acs;   // the DM's board: the seats' AC (#347), only in this answer
     if (Array.isArray(r.hidden)) st.hidSeats = new Set(r.hidden.map(h => String(h && typeof h === 'object' ? h.id || h.character || '' : h)));   // Hidden seats (#806): never in a group (#864)
     takeBoard(r.board, { quiet: true, noSlide: true, fogged: r.fogged });   // the start, or what changed while this page wasn't listening

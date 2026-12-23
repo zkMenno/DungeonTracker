@@ -55,6 +55,8 @@ routerAdd("POST", "/api/board/open", (e) => {
   if (rec && !B.J(rec, "doors")) $app.runInTransaction(tx => { const r = B.boardOf(tx, at.t.id, false); if (r && !B.J(r, "doors")) { B.doorsFill(tx, r); r.set("v", r.getInt("v") + 1); tx.save(r); } rec = r || rec; });
   const isDm = at.isDm;   // the DM or the co-DM (#292)
   const out = Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }, isDm ? { acs: B.seatAcs($app, at.t.id), hidden: B.hiddenSeats($app, at.t.id) } : {});
+  // the table screen, a central screen and a spectator have no account: they read distances in the DM's units (#980; empty = imperial, #969)
+  if (at.guest) { out.units = "imperial"; try { if ($app.findRecordById("users", at.t.getString("dm")).getString("units") === "metric") out.units = "metric"; } catch (_) {} }
   if (at.spec && out.board) delete out.board.doors;   // a spectator sees no door marks (#770; its record reads: server/board_maps.go enrichBoard)
   return e.json(200, out);   // the DM: and the enemies under fog (#338); role: #292; the seats' AC (#347); Hidden seats, id and name (#806)
 }, $apis.requireAuth("users", "board_guests"));

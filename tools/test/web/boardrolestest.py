@@ -196,6 +196,13 @@ req('POST', '/api/board/link/allow', {'table': T, 'screen': waiting_ids(td)[0], 
 s, JS = wait_for(JW['wait']); SP = JS.get('token') if isinstance(JS, dict) else None
 check('…and comes in as a spectator', s == 200 and SP and JS.get('kind') == 'spectator', JS)
 s, r = req('POST', '/api/board/open', {'table': T}, SP); check('spectator: opens the board, its role "spectator"', s == 200 and r.get('role') == 'spectator', [s, r.get('role')])
+# #980: a device without an account reads distances in the DM's units; empty counts as imperial (#969)
+check('spectator: the DM\'s units, imperial when none is chosen', r.get('units') == 'imperial', r.get('units'))
+req('PATCH', '/api/collections/users/records/' + idd, {'units': 'metric'}, td)
+s, r = req('POST', '/api/board/open', {'table': T}, SP); check('…metric once the DM\'s account is', r.get('units') == 'metric', r.get('units'))
+check('…and nothing else of the DM\'s account', not any(k in json.dumps(r) for k in ('email', 'username')), sorted(r))
+s, r = req('POST', '/api/board/open', {'table': T}, ta); check('a player\'s answer has no units (their own account says)', s == 200 and 'units' not in r, sorted(r))
+req('PATCH', '/api/collections/users/records/' + idd, {'units': 'imperial'}, td)
 for what, body, path in [('move', {'id': ca['id'], 'x': 2, 'y': 2}, '/api/board/move'), ('undo', {}, '/api/board/undo'), ('redo', {}, '/api/board/redo'),
                          ('cover', {'op': 'place', 'cover': {'sh': 'rect', 'x': 2, 'y': 2, 'w': 1, 'h': 1, 'col': 'night'}}, '/api/board/cover'),
                          ('rename', {'id': ca['id'], 'n': 'X'}, '/api/board/name'), ('spell areas', {'op': 'remove', 'id': 'x'}, '/api/board/fx'),
