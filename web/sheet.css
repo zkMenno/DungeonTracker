@@ -42,10 +42,12 @@
   .trialtxt{display:none}
   .trialshort{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:1rem}
   .trialin{flex-wrap:nowrap;padding:6px 6px 6px 12px}
-  .trialin .btn{padding:6px 10px;font-size:.8rem}
+  .trialin .btn{padding:6px 10px;font-size:.8rem;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
 }
 /* the narrowest phones: the short message stays whole and the button drops under it (no "Try-ou…") */
 @media (max-width:359px){ .trialin{flex-wrap:wrap} .trialshort{overflow:visible;white-space:normal} }
+/* 200 % text on a phone: the button drops under the message, its words on two lines instead of off the screen (#1045) */
+@media (max-width:14em){ .trialin{flex-wrap:wrap;padding:10px} .trialin .btn{white-space:normal;text-wrap:balance;text-align:center;line-height:1.2} }
 
 /* ── Background dice ───────────────────────────────────────────────────────────────────────────────────── */
 /* background dice on sheet pages (src/bgdice.html; home-anim.js lets you throw them): fixed behind the sheet */

@@ -7,9 +7,10 @@
 //   - Quick roll: the search box shows its whole first word and the sort select its whole choice (item 6)
 //   - the header: a long name takes two lines at most and is never cut without a way to read it (item 15; a tap
 //     on the name already opens the full details)
-//   - the floating "↕ Sections" button: on every tab, scrolled to the bottom, the last control clears it (item 18)
+//   - "↕ Sections": on every tab, scrolled to the bottom, the last control clears it (item 18); and it sits whole in the tab
+//     row, 44 × 44 px and tappable, wherever the page stops, tabs at the top or the bottom, at 100 % and 200 % text (#1042)
 //   - the ‹ › pager at the bottom of every tab: no label clipped (item 22)
-//   - Gear › the purse: every coin button is drawn 44 × 44 px, and wherever the page stops, ↕ Sections never sits over a
+//   - Gear › the purse: every coin button is drawn 44 × 44 px, and on a short screen, where ↕ Sections floats, it never sits over a
 //     coin button, the amount box, Spend or Gain; reached with Tab it shows (#1032)
 // Every check runs at 320 and 390 px, light and dark. A contact sheet of the 320 px views: $OUT/sheet-320-<mode>.png.
 // Run: node tools/test/sheet-320.js (after node tools/build.js).
@@ -132,6 +133,8 @@ withBrowser(async browser => {
       await p.evaluate(() => closeRollBox()); await p.waitForTimeout(300);
 
       // every tab: the pager isn't clipped, and scrolled to the bottom the last control clears the Sections button
+      // (a short screen, where the button floats)
+      await p.setViewportSize({ width: w, height: 480 }); await p.waitForTimeout(300);
       const tabs = await p.evaluate(() => visTabs());
       for (const k of tabs) {
         await tab(p, k);
@@ -156,7 +159,43 @@ withBrowser(async browser => {
         check(tag + ', ' + k + ': at the bottom, nothing sits under the Sections button (#67 item 18)', ov.none || !ov.hits.length, ov);
         if (w === 320 && k === 'spells') await grab(p, mode, 'Spells, bottom (pager)', '.panel.on .pager');
       }
-      // ── the purse, with all five coins and the page stopped every 40 px (#1032) ──
+      await p.setViewportSize({ width: w, height: 640 }); await p.waitForTimeout(300);
+      // ── ↕ Sections in the tab row: over no text and no control of the sheet, and one tap away (#1042) ──
+      const cdp = await p.context().newCDPSession(p); await cdp.send('Page.enable');
+      await p.addStyleTag({ content: '#tabs{scroll-behavior:auto!important}' });   // (the strip at once in its place, not gliding there)
+      for (const s of [1, 2]) for (const pos of ['top', 'bottom']) {
+        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * s, fixed: 13 * s } });
+        await p.evaluate(pos => { ui.tabBar = pos; render(); }, pos); await p.waitForTimeout(400);
+        const row = await p.evaluate(async tabs => { const bad = [], frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); let shown = 0;
+          for (const k of tabs) { showTab(k); await frame(); const n = jumpSecs().length;
+            for (const at of [0, .33, .66, 1]) { scrollTo(0, at * (document.documentElement.scrollHeight - innerHeight)); await frame();
+              const j = document.querySelector('#jumpbtn'), r = j.getBoundingClientRect(); if (j.hidden) { if (n > 1) bad.push(k + ': hidden'); continue; } shown++;
+              const bar = document.querySelector('#tabbar').getBoundingClientRect(), t = document.querySelector('#tabwrap').getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              if (r.width < 44 || r.height < 44 || r.left < t.right || r.right > innerWidth || r.top < bar.top || r.bottom > bar.bottom + 1 || r.top < 0 || r.bottom > innerHeight || !hit || !j.contains(hit)) bad.push(k + ' @' + at + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); } }
+          return { bad, shown }; }, tabs);
+        const what = tag + ', ' + s * 100 + ' % text, tabs at the ' + pos + ': ';
+        check(what + '↕ Sections sits whole in the tab row on every tab, never over the sheet (#1042)', row.shown > 20 && !row.bad.length, row);
+        // the open tab shows whole beside it, also where the button only just came back: from a tab without it (Notes), after a redraw
+        const cut = await p.evaluate(async tabs => { const bad = [], frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const look = how => { const a = document.querySelector('#tabs [aria-selected="true"]').getBoundingClientRect(), n = document.querySelector('#tabs').getBoundingClientRect();
+            if (a.left < n.left - 1 || a.right > n.right + 1) bad.push(how + ' ' + [a.left, a.right, n.left, n.right].map(Math.round)); };
+          for (const k of tabs) { showTab('notes'); await frame(); showTab(k); await frame(); look(k + ' from notes'); render(); await frame(); look(k + ' redrawn'); }
+          return bad; }, tabs);
+        check(what + 'the open tab shows whole beside it, from Notes and after a redraw too', !cut.length, cut);
+        await p.evaluate(() => { showTab('gear'); scrollTo(0, 600); }); await p.waitForTimeout(200); await p.click('#jumpbtn'); await p.waitForTimeout(350);
+        const m = await p.evaluate(() => { const b = document.querySelector('#jumpbtn').getBoundingClientRect(), m = document.querySelector('#jumpmenu').getBoundingClientRect(); return { open: m.height > 100, top: Math.round(m.top), bottom: Math.round(m.bottom), left: Math.round(m.left), right: Math.round(m.right), clear: m.top >= b.bottom || m.bottom <= b.top }; });
+        check(what + 'one tap opens its menu, whole on the screen and clear of the button', m.open && m.clear && m.top >= 0 && m.bottom <= 640 && m.left >= 0 && m.right <= w, m);
+        await p.click('#jumpbtn'); await p.waitForTimeout(250);
+      }
+      // big text on a small screen, the page not scrolled: the try-out bar and the header fill most of it, the menu still has room
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await p.setViewportSize({ width: w, height: 568 });
+      await p.evaluate(() => { ui.tabBar = 'top'; render(); showTab('gear'); scrollTo(0, 0); }); await p.waitForTimeout(400); await p.click('#jumpbtn'); await p.waitForTimeout(400);
+      const low = await p.evaluate(() => { const r = document.querySelector('#jumpmenu').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height) }; });
+      check(tag + ', 200 % text, 568 px high, not scrolled: the ↕ Sections menu is at least 250 px high and whole on the screen (#1042)', low.h >= 250 && low.top >= 0 && low.bottom <= 568, low);
+      await p.keyboard.press('Escape'); await p.evaluate(() => closeJump()); await p.setViewportSize({ width: w, height: 640 }); await p.waitForTimeout(300);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await p.evaluate(() => { ui.tabBar = 'top'; render(); });
+      // ── the purse, with all five coins and the page stopped every 40 px (#1032), on a short screen: there ↕ Sections floats ──
+      await p.setViewportSize({ width: w, height: 480 }); await p.waitForTimeout(300);
       await tab(p, 'gear'); await p.evaluate(() => { S.coins = { cp: 12345, sp: 9, ep: 3, gp: 1234, pp: 7 }; paintCoins(); });
       const small = await p.evaluate(() => [...document.querySelectorAll('#coinbox .cstep .iconbtn')].map(b => b.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).map(r => r.width + ' × ' + r.height));
       check(tag + ': every coin button is at least 44 × 44 px', !small.length, small);
@@ -168,6 +207,7 @@ withBrowser(async browser => {
       check(tag + ': ↕ Sections never sits over the purse\'s controls, and still shows elsewhere', !seen.over.length && seen.shown > 0 && seen.shown < seen.stops, seen);
       const kb = await p.evaluate(() => { const j = document.querySelector('#jumpbtn'); document.body.classList.add('jumpaway'); document.querySelector('.panel.on .pager .btn, .panel.on button').focus(); j.focus({ focusVisible: true }); const o = getComputedStyle(j).pointerEvents; j.blur(); document.body.classList.remove('jumpaway'); return o; });
       check(tag + ': ↕ Sections shows while the keyboard is on it', kb !== 'none', kb);
+      await p.setViewportSize({ width: w, height: 640 });
       check(tag + ': no page errors (brute)', !p.errs.length, p.errs);
       await p.close2();
 
