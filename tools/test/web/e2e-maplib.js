@@ -171,7 +171,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     const look = m => db.evaluate(m => BOARD.view.set({ z: 0.2, cx: m.x + m.w / 2, cy: m.y + m.h / 2, sx: 500, sy: 400 }), m);
     await look(tav); { const c = await onMap(tav); await db.mouse.click(c.x, c.y, { button: 'right' }); } await db.waitForSelector('#bctx');
     ok('the tavern\'s menu carries its name', /Village tavern/.test(await menu()), await menu());
-    await db.click('#bctx .bctxi >> text="Delete map"').catch(() => db.click('#bctx .bctxi >> text=/^Delete/')); await settle(db);
+    await db.click('#bctx .bctxi >> text="Delete the map"'); await settle(db);
     ok('…and so does the question before deleting', /Delete Village tavern for good\?/.test(await menu()), await menu());
     await db.keyboard.press('Escape');
     // the player: Go to, the toast, a hidden map
