@@ -168,6 +168,21 @@ got = [pick('pip', CH, 0)[0], pick('cade', CH, 0)[0], pick('codm', CH, 0)[0]]
 check('2 Choose N (2): the third pick 409', got == [200, 200, 409], got)
 check('2 remove: an open chest 400, a placed one 200', op('dm', T, 'remove', id=CH)[0] == 400 and op('codm', T, 'remove', id=CO)[0] == 200 and row(CO).get('id') is None)
 
+# one player, two characters at a table (#1069): each sheet asks with its own char, so each gets its own One each
+TP = table('dmp', 'Pair night', ['cade'])
+s, c2 = req('POST', '/api/collections/characters/records', {'ddb_id': 900000003, 'owner': uid('cade'), 'name': 'Second', 'data': {'id': 900000003, 'name': 'Second', 'syncedAt': STAMP, 'inventory': []}, 'visibility': 'party'}, tok('cade'))
+code = req('GET', '/api/collections/tables/records/' + TP, tok=SU)[1].get('code')
+sj = req('POST', '/api/tables/join', {'code': code, 'character': c2['id']}, tok('cade'))[0]
+PR = chest(op('dmp', TP, 'save', name='Pair', mode='each', items=[item('Torch', 3), item('Longsword')])).get('id', 'x' * 15)
+op('dmp', TP, 'place', id=PR); opn('cade', PR)
+one_ = pick('cade', PR, 0)
+mine = lambda ch: [p['mine'] for p in next(c for c in req('GET', '/api/chests?table=' + TP + ch, tok=tok('cade'))[1]['chests'] if c['id'] == PR)['picks']]
+check('2 two characters of one player: the first one\'s pick is mine on its own sheet, not on the second\'s; a sheet from before (no char): mine', sj == 200 and one_[0] == 200 and [p['mine'] for p in chest(one_)['picks']] == [True]
+      and [mine('&char=' + C['cade']['id']), mine('&char=' + c2['id']), mine('')] == [[True], [False], [True]], [sj, one_, mine('&char=' + c2['id'])])
+r = req('POST', '/api/chests/%s/pick' % PR, {'char': c2['id'], 'i': 1, 'on': True}, tok('cade'))
+check('2 …the second takes one too, and its answer says which pick is its own', r[0] == 200 and [p['mine'] for p in chest(r)['picks']] == [False, True], r)
+check('2 …another player\'s character as char makes nothing mine that isn\'t', all(not p['mine'] for c in req('GET', '/api/chests?table=' + T + '&char=' + C['pip']['id'], tok=tok('cade'))[1]['chests'] for p in c.get('picks', [])))
+
 # ── 3 Hand out ──
 r = req('DELETE', '/api/collections/memberships/records/' + next(x['id'] for x in seats if x['character'] == C['bree']['id']), tok=SU)
 check('(set-up: Bree leaves the table before Hand out)', r[0] == 204, r)
