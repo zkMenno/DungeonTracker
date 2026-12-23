@@ -151,7 +151,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   await ph.close();
 
   // ── Names (#1039) ──
-  { const rows = () => db.$$eval('.bmrow .bmpick', e => e.map(x => x.textContent.trim()));
+  { const TWO = 'Village tavern\u00a0(2)';   // (never "(2)" alone on a line)
+    const rows = () => db.$$eval('.bmrow .bmpick', e => e.map(x => x.textContent.trim()));
     const rowsAre = l => watch.until(db, l => [...document.querySelectorAll('.bmrow .bmpick')].map(x => x.textContent.trim()).join('|') === l, l.join('|'), 20000);
     const maps = () => db.evaluate(() => BOARD.walls().maps.slice().sort((x, y) => x.order - y.order).map(m => ({ id: m.id, name: m.name, x: m.x, y: m.y, w: m.w * m.scale, h: m.h * m.scale })));
     const settle = p => watch.still(p);   // (a panel that is still fading in lets the board show through)
@@ -164,7 +165,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     ok('an uploaded picture is "Map 2"', await rowsAre(['Village tavern', 'Map 2']), await rows());
     ok('…and its file\'s name isn\'t sent or kept as the map\'s', !!sent && !/name="name"/.test(sent) && (await maps()).every(m => !/boss-lair/.test(m.name)), await maps()); db.off('request', grab);
     await db.click('[data-act="maplib"]'); await db.fill('#bmlq', 'village tavern'); await db.click('[data-act="libpick"][data-id="tavern-generic"]');
-    ok('a second tavern is "Village tavern (2)"', await rowsAre(['Village tavern', 'Map 2', 'Village tavern (2)']), await rows());
+    ok('a second tavern is "Village tavern (2)"', await rowsAre(['Village tavern', 'Map 2', TWO]), await rows());
     await db.screenshot({ path: path.join(OUT, 'mapnames-maps-1280.png') });
     const [tav] = await maps(), menu = () => db.evaluate(() => (document.querySelector('#bctx') || {}).textContent || '');
     const onMap = m => db.evaluate(m => { const s = BOARD.geom.toScreen(m.x + m.w / 2, m.y + m.h / 2); return { x: s.x, y: s.y }; }, m);
@@ -177,7 +178,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     // the player: Go to, the toast, a hidden map
     await a.goto(B + '/board/' + tid); await a.waitForFunction(() => document.body.classList.contains('ready') && BOARD.walls().maps.length === 3);
     const goList = async () => { await watch.tool(a, '#bgoto'); await a.waitForSelector('#bctx .bctxi'); const l = await a.$$eval('#bctx .bctxi', e => e.map(x => x.textContent.trim())); await a.keyboard.press('Escape'); await a.waitForSelector('#bctx', { state: 'detached' }).catch(() => {}); return l; };
-    { const l = await goList(); ok('the player\'s Go to lists the names', ['Village tavern', 'Map 2', 'Village tavern (2)'].every(n => l.includes(n)), l); }
+    { const l = await goList(); ok('the player\'s Go to lists the names', ['Village tavern', 'Map 2', TWO].every(n => l.includes(n)), l); }
     await watch.call(d, '/api/board/focus', { table: tid, map: tav.id });
     ok('…and "The table gathers at Village tavern."', await watch.until(a, () => /The table gathers at Village tavern\./.test(document.querySelector('#btoasts').textContent)), await a.textContent('#btoasts'));
     await watch.call(d, '/api/board/layout', { table: tid, maps: [{ id: tav.id, hidden: true }] });
@@ -198,6 +199,14 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
       const g = await fits(); ok('Fog at ' + w + ' ' + m + ': the same, "on Village tavern" and "on Map 2"', g.over <= 1 && g.in && !g.bold && g.text.some(t => /on Village tavern$/.test(t)) && g.text.some(t => /on Map 2$/.test(t)), g);
       await db.evaluate(() => document.querySelector('.breveal').scrollIntoView({ block: 'start' })); await db.screenshot({ path: path.join(OUT, 'mapnames-fog-' + w + '-' + m + '.png') });
     }
+    { const cdp = await db.context().newCDPSession(db), big = s => cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * s, fixed: 13 * s } });
+      await big(2); await db.setViewportSize({ width: 320, height: 640 }); await db.emulateMedia({ colorScheme: 'light' }); await mapsPanel(); await settle(db);
+      const f = await fits(); ok('Maps at 320 and 200 % text: no sideways scroll', f.over <= 1 && f.in, f);
+      for (const [n, t] of [['tavern', TWO], ['long', LONG]]) { await db.evaluate(t => [...document.querySelectorAll('.bmpick')].find(e => e.textContent.trim() === t).scrollIntoView({ block: 'center' }), t); await db.screenshot({ path: path.join(OUT, 'mapnames-maps-320-200pct-' + n + '.png') }); }
+      await watch.tool(db, '#bfogbtn'); await db.waitForSelector('.breveal'); await settle(db);
+      const g = await fits(); ok('Fog at 320 and 200 % text: no sideways scroll', g.over <= 1 && g.in, g);
+      for (const [n, t] of [['tavern', TWO], ['long', LONG]]) { await db.evaluate(t => [...document.querySelectorAll('.breveal .bcheck')].find(e => e.textContent.trim().endsWith(t)).scrollIntoView({ block: 'center' }), t); await db.screenshot({ path: path.join(OUT, 'mapnames-fog-320-200pct-' + n + '.png') }); }
+      await big(1); await db.setViewportSize({ width: 320, height: 640 }); await mapsPanel(); await settle(db); await db.evaluate(t => [...document.querySelectorAll('.bmpick')].find(e => e.textContent.trim() === t).scrollIntoView({ block: 'center' }), LONG); await db.screenshot({ path: path.join(OUT, 'mapnames-maps-320-long.png') }); }
     ok('no page errors for the player', !a.errs.length, a.errs.slice(0, 5)); }
 
   ok('no page errors', !db.errs.length && !d.errs.length, db.errs.concat(d.errs).slice(0, 5));
