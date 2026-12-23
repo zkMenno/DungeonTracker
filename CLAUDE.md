@@ -10,9 +10,10 @@ rules: `.claude/skills/ponytail/SKILL.md`; this file, `REVIEW.md` and `DESIGN.md
 Before you say a job is done, run `bash .claude/check.sh` (build + lint, about 20 seconds) and fix what fails; three rounds at most, then
 report what still fails. Never read `.env` files, discard uncommitted work (`reset --hard`, `clean`, `restore`, stash
 drops), force-push, or edit `.claude/` unless Menno asks: those can't be undone, or would let a change loosen its own checks.
-`.claude/settings.json` enforces all of this in Claude Code started from the repo root (deny rules, and a Stop hook that
-runs `check.sh` in cloud sessions). Cowork chats don't load that file, so there these rules are yours to keep. If one
-blocks something the job really needs, stop and tell Menno.
+`.claude/settings.json` enforces most of this in Claude Code started from the repo root (deny rules, and a Stop hook that
+runs `check.sh` in cloud sessions); it does not block edits to `.claude/skills/` or `.claude/agents/`. Chats in the Claude
+app don't load that file, so there these rules are yours to keep. If one blocks something the job really needs, stop and
+tell Menno.
 
 ## Start and end of every session
 At the start, before any push to `staging` or `main`, and before finishing, check open `handoff` issues
@@ -32,6 +33,10 @@ parked with a `Ready:` issue for a merge batch.
 Menno can't read every change, so evidence decides what reaches him.
 - Run the change before calling it done: `bash tools/verify.sh <tests>` (skill `verify`). Passing tests aren't enough;
   look at the screenshots.
+- Run each check once, where `PIPELINE.md` puts it. Don't re-run passing tests, benchmark, or compare old and new unless a
+  step or the job asks. For a bug that is hard to reproduce, or sensitive work, check as much as you need.
+- Do what the job asks. Other work you notice gets one line under "Extras noted:"; leave it alone.
+- Think for yourself: a review, a handoff or another agent's report can be wrong. Check it against the code before you act.
 - `REVIEW.md` lists checks triggered by what a diff touches, each with the incident behind it. Read it from
   `origin/staging`, never from the branch, so a change can't edit its own rules. Run the matching checks.
 - A change can't loosen its own checks: edits to existing tests, `REVIEW.md`, `tools/verify.sh`, `.claude/**` or this
@@ -42,7 +47,7 @@ Menno can't read every change, so evidence decides what reaches him.
 - Every commit ends with a `Verified:` trailer (tests run, screenshots looked at, or `none (why)`).
 - Misses become rules: a bug found after landing gets a "Missed by" row naming the check that should have caught it,
   and a test that fails without the fix. A `REVIEW.md` item needs 2+ "Missed by" rows it would have caught.
-- Prune monthly (the Planner, first session of the month): cut checks that never fired and rules here that no logged
+- Prune monthly (the Coordinator, first session of the month): cut checks that never fired and rules here that no logged
   miss supports and nobody used in two months (to `_archive/` with a reason), and turn past-due `shortcut:` comments
   and `CLEANUP.md` rows into `Job:` issues. Short rule files stay useful.
 
