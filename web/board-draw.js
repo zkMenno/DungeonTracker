@@ -169,7 +169,7 @@
   function placeLabel() {
     const r = st.ruler; if (!r || !r.lab) return;
     const p = B.geom.toScreen(r.b.x, r.b.y), half = r.lab.offsetWidth / 2 + 8,   // whole on screen, 8 px off the edge ("20 ft (4 squares, 10 ft up)" ran off a phone, #980)
-      x = Math.max(half, Math.min(innerWidth - half, p.x)); r.lab.style.transform = 'translate(' + x + 'px,' + (p.y - 28) + 'px) translate(-50%,-100%)';   // (a turned map in minis mode, #478)
+      x = Math.max(half, Math.min(document.documentElement.clientWidth - half, p.x)); r.lab.style.transform = 'translate(' + x + 'px,' + (p.y - 28) + 'px) translate(-50%,-100%)';   // (a turned map in minis mode, #478)
   }
   function endRuler() {
     const r = st.ruler; st.ruler = null; if (!r) return;
