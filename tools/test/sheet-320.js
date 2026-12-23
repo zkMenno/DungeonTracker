@@ -167,15 +167,21 @@ withBrowser(async browser => {
         await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * s, fixed: 13 * s } });
         await p.evaluate(pos => { ui.tabBar = pos; render(); }, pos); await p.waitForTimeout(400);
         const row = await p.evaluate(async tabs => { const bad = [], frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); let shown = 0;
-          const whole = () => { const a = document.querySelector('#tabs [aria-selected="true"]').getBoundingClientRect(), n = document.querySelector('#tabs').getBoundingClientRect(); return a.width > n.width - 60 || a.left >= n.left - 1 && a.right <= n.right + 1; };   // the open tab isn't cut off (one wider than the room between the arrows can't be whole)
           for (const k of tabs) { showTab(k); await frame(); const n = jumpSecs().length;
             for (const at of [0, .33, .66, 1]) { scrollTo(0, at * (document.documentElement.scrollHeight - innerHeight)); await frame();
               const j = document.querySelector('#jumpbtn'), r = j.getBoundingClientRect(); if (j.hidden) { if (n > 1) bad.push(k + ': hidden'); continue; } shown++;
               const bar = document.querySelector('#tabbar').getBoundingClientRect(), t = document.querySelector('#tabwrap').getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-              if (r.width < 44 || r.height < 44 || r.left < t.right || r.right > innerWidth || r.top < bar.top || r.bottom > bar.bottom + 1 || r.top < 0 || r.bottom > innerHeight || !hit || !j.contains(hit) || !at && !whole()) bad.push(k + ' @' + at + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); } }
+              if (r.width < 44 || r.height < 44 || r.left < t.right || r.right > innerWidth || r.top < bar.top || r.bottom > bar.bottom + 1 || r.top < 0 || r.bottom > innerHeight || !hit || !j.contains(hit)) bad.push(k + ' @' + at + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); } }
           return { bad, shown }; }, tabs);
         const what = tag + ', ' + s * 100 + ' % text, tabs at the ' + pos + ': ';
         check(what + '↕ Sections sits whole in the tab row on every tab, never over the sheet (#1042)', row.shown > 20 && !row.bad.length, row);
+        // the open tab shows whole beside it, also where the button only just came back: from a tab without it (Notes), after a redraw
+        const cut = await p.evaluate(async tabs => { const bad = [], frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const look = how => { const a = document.querySelector('#tabs [aria-selected="true"]').getBoundingClientRect(), n = document.querySelector('#tabs').getBoundingClientRect();
+            if (a.left < n.left - 1 || a.right > n.right + 1) bad.push(how + ' ' + [a.left, a.right, n.left, n.right].map(Math.round)); };
+          for (const k of tabs) { showTab('notes'); await frame(); showTab(k); await frame(); look(k + ' from notes'); render(); await frame(); look(k + ' redrawn'); }
+          return bad; }, tabs);
+        check(what + 'the open tab shows whole beside it, from Notes and after a redraw too', !cut.length, cut);
         await p.evaluate(() => { showTab('gear'); scrollTo(0, 600); }); await p.waitForTimeout(200); await p.click('#jumpbtn'); await p.waitForTimeout(350);
         const m = await p.evaluate(() => { const b = document.querySelector('#jumpbtn').getBoundingClientRect(), m = document.querySelector('#jumpmenu').getBoundingClientRect(); return { open: m.height > 100, top: Math.round(m.top), bottom: Math.round(m.bottom), left: Math.round(m.left), right: Math.round(m.right), clear: m.top >= b.bottom || m.bottom <= b.top }; });
         check(what + 'one tap opens its menu, whole on the screen and clear of the button', m.open && m.clear && m.top >= 0 && m.bottom <= 640 && m.left >= 0 && m.right <= w, m);
