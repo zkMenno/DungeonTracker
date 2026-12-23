@@ -102,7 +102,13 @@ const B = watch.B;
     ok('…only on Pip\'s screen', !(await d.$('.bdrlab')) && !(await tab.$('.bdrlab')));
     { const e = await scr(a, tp.x + 8 * tp.sq, tp.y); await finger([s0, mid, e]);
       const box = await a.evaluate(() => { const r = document.querySelector('.bdrlab').getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: innerWidth }; });
-      ok('Ruler: to the map\'s right edge on a phone, the readout stays whole on screen', box.l >= 0 && box.r <= box.w && e.x + 40 > box.w, [box, e.x]); }
+      ok('Ruler: to the map\'s right edge on a phone, the readout stays whole on screen', box.l >= 0 && box.r <= box.w && e.x + 40 > box.w, [box, e.x]);
+      // and at 200 % text (320 px wide): every part of it readable
+      const cdp2 = await a.ctx.newCDPSession(a), big = s => cdp2.send('Page.setFontSizes', { fontSizes: { standard: 16 * s, fixed: 13 * s } });
+      await big(2); await a.setViewportSize({ width: 320, height: 640 }); await finger([await scr(a, tp.x, tp.y), await scr(a, tp.x + tp.sq, tp.y + 10), await scr(a, tp.x + 7 * tp.sq, tp.y)]);
+      const b2 = await a.evaluate(() => { const r = document.querySelector('.bdrlab').getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height), w: document.documentElement.clientWidth }; });
+      ok('…at 320 px and 200 % text too', b2.l >= 0 && b2.r <= 320, b2);
+      await big(1); await a.setViewportSize({ width: 390, height: 844 }); await watch.tool(a, '[data-act="fit"]'); }
     await pickTool(d, 'ruler');
     const g = await d.evaluate(() => BOARD.state().grid), w0 = { x: g.ox + 2.5 * g.sq, y: g.oy + 2.5 * g.sq };
     const m0 = await scr(d, w0.x, w0.y), m1 = await scr(d, w0.x + 3 * g.sq, w0.y + 2 * g.sq);

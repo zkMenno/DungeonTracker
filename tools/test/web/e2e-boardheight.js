@@ -55,6 +55,8 @@ const B = watch.B;
     ok('…and on the DM\'s board within a second', await tagIs(db, 'bhgob1', '↑ 10 ft') && Date.now() - t0 < 4000, await tag(db, 'bhgob1'));
     const srv = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === 'bhgob1');
     ok('…stored as 3 metres', srv && srv.h === 3, srv);
+    { const px = await pb.evaluate(() => { const z = new DOMMatrix(getComputedStyle(document.querySelector('#bworld')).transform).a; return { px: Math.round(parseFloat(getComputedStyle(document.querySelector('.btok .bht:not([hidden])')).fontSize) * z * 10) / 10, sq: Math.round(BOARD.geom.sq * z) }; });
+      ok('…at least 12 px on Pip\'s phone, like the AC and condition badges (#980)', px.px >= 11.9 || px.px >= px.sq / 2 - 0.1, px); }
     ok('…its name says so to screen readers', /↑ 10 ft/.test(await db.getAttribute(sel('bhgob1'), 'aria-label')));
     await still(pb); await pb.locator('#bpop').screenshot({ path: watch.shot('boardheight-pip-panel-390.png') });
     await pb.keyboard.press('Escape');
