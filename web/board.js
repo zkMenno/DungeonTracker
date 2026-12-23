@@ -2406,7 +2406,7 @@
       + (t.pet != null && !edit && i.readable && st.isDm ? '<p class="small muted">{{board.summon.hpOnSheet}}</p>' : '')
       + ((i.mine || st.isDm) ? '<div class="bprow"><button type="button" class="btn small" data-act="dismiss"' + (off ? ' disabled' : '') + '>{{board.summon.dismiss}}</button></div>' : '') : '';
     const dmTools = st.isDm && !i.summon ? '<div class="bpdm">'
-      + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><b class="num">' + dist(t.sp * 1.5) + '</b><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
+      + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><span class="bphv">' + dist(t.sp * 1.5) + '</span><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
       + '<button type="button" class="btn small" data-act="remove"' + (off ? ' disabled' : '') + '>{{board.pop.remove}}</button></div>' : '';
     const naming = st.pop.naming
       ? '<div class="bpname"><label><span>{{board.name.label}}</span><input id="bpname" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" value="' + esc(st.pop.nm != null ? st.pop.nm : i.name) + '"'
