@@ -172,8 +172,12 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     // End fight pressed first, on a server that takes nothing, then the board steps: both wait, End goes out first
     await newFight(); no = await stub(d, 503);
     const busy = r => r.request().method() === 'POST' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"status":503,"message":"no","data":{}}' }) : r.continue();
-    await d.route('**/api/tables/turns', busy); await d.click('#dmend'); await step(1); await asked(no, 1); await d.unroute('**/api/tables/turns', busy); await no.off();
-    let ended = false; for (let i = 0; i < 150 && !ended; i++) { ended = !await srv(); if (!ended) await d.waitForTimeout(100); }
+    await d.route('**/api/tables/turns', busy); await d.click('#dmend'); await step(1); await asked(no, 1);
+    // the reads work again before the sends do: the retry must not find the fight still on and take it back
+    await no.off(); const early = await d.waitForRequest(r => /turns\/dm\?/.test(r.url()), { timeout: 12000 }).then(() => true, () => false);
+    ok('…End fight not out yet: the turn isn\'t read before it is, and the fight stays ended here', !early && !(await here()).on, [early, await here()]);
+    await d.unroute('**/api/tables/turns', busy);
+    let ended = false; for (let i = 0; i < 300 && !ended; i++) { ended = !await srv(); if (!ended) await d.waitForTimeout(100); }
     ok('…End fight pressed before the step, the server busy: ended once it answers, and it stays so', ended && await noRead() && !(await here()).on && !await srv(), [ended, await here(), await srv()]);
 
     const theirs = () => { const since = Date.now(), rows = [['Zed', 9], ['Yan', 3]]; return { table: tid, turns: { since, round: 1, cur: 0, list: rows.map(([n, t]) => ({ n, t })) },

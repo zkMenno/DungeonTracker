@@ -609,14 +609,16 @@
     else { missDrop(); st.missWait = Math.min(60000, st.missWait * 2 || 5000); st.miss = { tid, owed, since, on, t: setTimeout(missRead, st.missWait) }; }
     if (owed) { st.unsent = true; paintTurns(); }
   }
-  // Dropped when a fight started or ended here since: this screen's own order is the newer one then. An End fight that
-  // isn't out yet goes first, or the read would find the fight still on and take it back
+  // Dropped when a fight started or ended here since, also during the read: this screen's own order is the newer one then.
+  // An End fight that isn't out yet goes first, and the read waits until it is, or it would find the fight still on and
+  // take it back
   async function missRead(){
-    const m = st.miss, T = turnsGet(); if (!m) return; missDrop();
-    if (T.since !== m.since || T.on !== m.on) { st.missWait = 0; return; }
-    if (!T.on && st.unsent) await turnsSend();
-    try { const r = await pb.collection('tables').getOne(m.tid, { fields: 'id,turns', requestKey: null }); if (st.cur && st.cur.id === m.tid) await st.take(r, m.owed); }
-    catch (e) { if (st.cur && st.cur.id === m.tid) { if (mayPass(e)) missLater(m.tid, m.owed); else st.missWait = 0; } }
+    const m = st.miss; if (!m) return; missDrop();
+    const same = () => { const T = turnsGet(); if (!st.cur || st.cur.id !== m.tid) return false; if (T.since === m.since && T.on === m.on) return true; st.missWait = 0; return false; };
+    if (!same()) return;
+    if (!m.on && st.unsent) { await turnsSend(); if (!same()) return; if (st.unsent) return missLater(m.tid, m.owed); }
+    try { const r = await pb.collection('tables').getOne(m.tid, { fields: 'id,turns', requestKey: null }); if (same()) await st.take(r, m.owed); }
+    catch (e) { if (same()) { if (mayPass(e)) missLater(m.tid, m.owed); else st.missWait = 0; } }
   }
   addEventListener('online', async () => { st.wait = 0; await missRead(); turnsSend(); });
   // The DM's whole order for the server (#863, D1; table_utils checkDmOrder): every row, by its key (rowKey), the DM's
