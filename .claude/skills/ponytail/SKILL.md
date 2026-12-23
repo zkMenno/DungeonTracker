@@ -7,7 +7,7 @@ description: Lean building for Dungeon Tracker - the smallest change that does t
 
 Adapted from github.com/DietrichGebert/ponytail, `skills/ponytail/SKILL.md` (MIT), on 30 Nov 2026 (Menno). Full mode
 only: no lite, no ultra, because the job card's choices are already made. **This repo's rules win** wherever they differ:
-CLAUDE.md (tests and the "Verification loop" above all), `REVIEW.md`, `DESIGN.md`, README "Deploy › Shipping". In
+CLAUDE.md (tests and "Verification" above all), `REVIEW.md`, `DESIGN.md`, README "Deploy › Shipping". In
 agents without lifecycle hooks (such as Antigravity), name this skill explicitly in any coding subagent's prompt.
 
 Be lazy about the solution, never about the job. The best code is the code never written, but every part of the job
@@ -41,7 +41,7 @@ Take the first option that fully works:
 ## Where this repo wins over upstream
 - **Comments:** every code file keeps its header (what it does and why). Why-comments with the decision and its date
   stay; upstream's "one line" doesn't apply to them.
-- **Tests:** CLAUDE.md "Verification loop": a test that fails without the fix, `tools/verify.sh` with the screens
+- **Tests:** CLAUDE.md "Verification": a test that fails without the fix, `tools/verify.sh` with the screens
   looked at, the `REVIEW.md` items the diff triggers. Upstream's "one small test" is a floor, not the rule.
 - **UI:** `DESIGN.md`: hover and press states on everything clickable, motion tokens, accessibility. Texts in
   `src/text/*.json`, never typed into the code.
