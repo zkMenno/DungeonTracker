@@ -84,7 +84,7 @@ main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while th
    dock coming straight back would take the tap's release instead of that button) */
 body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:focus) .dmdock{visibility:hidden;transition-delay:0s}
 .dmfab{display:grid;place-items:center;
-    width:48px;height:48px;border-radius:50%;border:1px solid var(--brass);background:var(--brass);color:var(--bg);font-size:min(1.5rem,30px);cursor:pointer;
+    width:48px;height:48px;border-radius:50%;border:1px solid var(--brass);background:var(--brass);color:var(--bg);font-size:1.5rem;cursor:pointer;
     box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform var(--t-press) var(--ease-out);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .dmfab[hidden]{display:none}
 .dmfab:active{transform:scale(.97)}
@@ -99,11 +99,9 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmheadb{justify-content:flex-start}
 }
 @media (max-width:600px){
-.dmtabs{padding:4px;gap:4px;border-radius:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}   /* #1073: with large text the row scrolls sideways, no word over the next */
-.dmtabs button{flex:1 0 0;min-width:max-content;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
+.dmtabs{padding:4px;gap:4px;border-radius:16px}
+.dmtabs button{flex:1 1 0;flex-direction:column;gap:0;padding:4px 2px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
 .dmtabs .dmte{font-size:1.125rem}
-.dmtabs [aria-selected="true"]{scroll-initial-target:nearest}
-.dmmain .pagetitle{font-size:min(2.25rem,13vw)}
 }
 @media (max-width:360px){
 .dmtabs{gap:2px;padding:4px 2px} .dmtabs button{padding:4px 0;font-size:.625rem;letter-spacing:-.01em}
