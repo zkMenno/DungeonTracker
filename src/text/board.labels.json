@@ -224,6 +224,8 @@
     "libraryNoMatch": "Library: nothing matches the search",
     "libraryCount": "Library: how many maps the search and filters leave; {n} is the number",
     "libraryCountOne": "Library: when one map is left",
+    "libraryFilters": "Library: button that folds the six rows of filters open and shut",
+    "libraryFiltersN": "Library: the Filters button while some are on; {n} is how many",
     "libraryClear": "Library: button that clears the search and every filter",
     "fSize": "Library filters: the size group's label",
     "fWorld": "Library filters: the world group's label (Faerûn, other D&D worlds…)",

@@ -175,7 +175,9 @@ const B = watch.B;
   await k.waitForSelector(placeBtn('Find Familiar'), { timeout: 10000 }); await k.click(placeBtn('Find Familiar'));
   await k.waitForURL(/#place=/); await ready(k); await k.waitForSelector('#bfxaimbar .bfxforms');
   ok('Find Familiar: the forms to pick from, the Owl picked', /Which form\?/.test(await k.textContent('#bfxaimbar')) && /Owl/.test(await k.textContent('#bfxaimbar .chip.on')));
+  const owlReq = k.waitForRequest(r => /\/api\/board\/fx$/.test(r.url()) && r.postDataJSON().op === 'place');
   await k.click('#bfxaimbar [data-fxact="place"]');
+  const owlBody = (await owlReq).postDataJSON();
   const owlSel = '.btok.summon[aria-label^="Owl"]';
   // a token's face: the emoji, or the app's own icon drawn for it (web/icons.js swaps known emoji for icons)
   const face = (p, sel) => p.$eval(sel, e => { const i = e.querySelector('.bini'), sv = i.querySelector('svg'); return sv ? sv.getAttribute('aria-label') : i.textContent; });
@@ -193,6 +195,14 @@ const B = watch.B;
   await k.waitForSelector('#bpop [data-act="dismiss"]'); await k.click('#bpop [data-act="dismiss"]');
   await d.waitForFunction(s => !document.querySelector(s), owlSel, { timeout: 3000 }).catch(() => {});
   ok('Dismiss takes the owl off every board', !(await d.$(owlSel)) && !(await pip.$(owlSel)));
+  // quick −1 taps on a slow connection (#1076): each save counts from the one before it, so none is lost
+  const slowTaps = async (p, url, n) => { await p.route(url, async r => { await new Promise(z => setTimeout(z, 300)); await r.continue(); });
+    for (let i = 0; i < n; i++) await p.click('#bpop [data-n="1"][data-d="-1"]'); };
+  { owlBody.summons[0].hp = { max: 20 }; const r = await call(k, '/api/board/fx', owlBody); ok('(set-up) an owl with 20 HP', r.s === 200, r);
+    await k.waitForSelector(owlSel); await k.focus(owlSel); await k.keyboard.press('Enter'); await k.waitForSelector('#bpop:not([hidden]) #bpamt');
+    await slowTaps(k, '**/api/board/fx', 5);
+    ok('five quick taps on −1 with slow saves: the owl goes from 20 to 15', await watch.until(d, s => /15 of 20 HP/.test(document.querySelector(s).getAttribute('aria-label')), owlSel), await d.$eval(owlSel, e => e.getAttribute('aria-label')));
+    await k.unroute('**/api/board/fx'); await k.click('#bpop [data-act="dismiss"]'); await d.waitForFunction(s => !document.querySelector(s), owlSel); }
   // Pip's familiar: his Sphinx of Wonder from D&D Beyond, HP on his sheet
   await pip.goto(pip.sheetUrl); await pip.waitForSelector('#vitals'); await pip.evaluate(() => goTab('spells'));
   await pip.waitForSelector(placeBtn('Find Familiar'), { timeout: 10000 }); await pip.click(placeBtn('Find Familiar'));
@@ -216,7 +226,10 @@ const B = watch.B;
     const pet = r.items && r.items[0] && r.items[0].state.pet; return !!pet && !!pet[c.id] && pet[c.id].hp === 15; }, null, { timeout: 15000 });
   await sheet2.reload(); await sheet2.waitForSelector('#vitals');
   ok('…and 2 more from the board land on his sheet\'s companion (15)', await sheet2.evaluate(() => petState(DATA.creatures[0]).hp) === 15);
-  await sheet2.close(); await pip.click('#bpop [data-act="closepop"]');
+  await sheet2.close();
+  await slowTaps(pip, '**/api/collections/play/records/**', 5);
+  ok('five quick taps on −1 with slow saves: the Sphinx goes from 15 to 10', await watch.until(pip, s => /10 of 24 HP/.test(document.querySelector(s).getAttribute('aria-label')), sph), await pip.$eval(sph, e => e.getAttribute('aria-label')));
+  await pip.unroute('**/api/collections/play/records/**'); await pip.click('#bpop [data-act="closepop"]');
   // Spiritual Weapon (Kestra hasn't got it: her sheet concentrates on it, the same address the button makes)
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals'); await k.evaluate(async () => { S.conc = 'Spiritual Weapon'; save(); await pushPlay(); });
   const sw = { c: k.cid, sp: 'Spiritual Weapon', lvl: 2, base: 2, sh: '', ft: 0, origin: 'ranged', conc: true, save: '', dmg: 'force', pets: [] };
