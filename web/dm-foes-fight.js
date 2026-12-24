@@ -235,7 +235,7 @@
     const parts = c.cond.map(n => CEMO[n] + ' ' + n), v = visOf(c);
     if (v !== 'b') parts.unshift(v === 'h' ? '{{plain:home.dm.foes.visTagH}}' : v === 'n' ? '{{plain:home.dm.foes.visTagN}}' : '{{plain:home.dm.foes.visTagP}}');
     if (v !== 'h' && S.fogged.has(c.id)) parts.unshift('{{plain:home.dm.foes.visTagFog}}');   // under the board's fog (#338)
-    if (ty.la) parts.push('{{plain:home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}');
+    if (ty.la) parts.push('{{plain:home.dm.foes.legTitle}}: {{plain:home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}');
     const r = S.gs.res[c.id], D = S.gs.done;
     if (r && D) parts.push((r.ok ? '✓ ' : '✕ ') + (r.fail ? '{{plain:home.dm.foes.gsAutoFail ab=' + AB_SHORT[D.ab] + '}}' : '{{plain:home.dm.foes.gsTag ab=' + AB_SHORT[D.ab] + ' n=' + r.total + '}}') + ', ' + (r.ok ? '{{plain:home.dm.foes.gsPass}}' : '{{plain:home.dm.foes.gsFail}}'));
     return parts.length ? '<span class="foetags small">' + esc(parts.join(', ')) + '</span>' : '';
@@ -259,12 +259,13 @@
       h += '<div class="foebody"><div class="foehpedit"><label class="small muted" for="foeamt">{{home.dm.foes.amount}}</label>'
         + '<input id="foeamt" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4" value="' + esc(S.amt) + '" placeholder="0">'
         + '<button type="button" class="btn" data-foeheal="' + c.id + '">{{home.dm.foes.heal}}</button>'
-        + '<button type="button" class="btn danger solid" data-foehurt="' + c.id + '">{{home.dm.foes.hurt}}</button></div>';
+        + '<button type="button" class="btn danger" data-foehurt="' + c.id + '">{{home.dm.foes.hurt}}</button></div>';
       const acts = ty.atk.map((a, i) => [a, i]).filter(([a]) => a.hit !== null || a.dmg || a.rc);
       if (acts.length) h += '<div class="foeatks">' + acts.map(([a, i]) => { const spent = c.sp.includes(i);
           return '<button type="button" class="btn' + (spent ? ' spent' : '') + '" data-foeatk="' + c.id + ':' + i + '"' + (S.busy || spent ? ' disabled' : '') + '>' + atkLabel(a) + (spent ? ' <span class="foerc">{{home.dm.foes.spent}}</span>' : '') + '</button>'; }).join('')
         + (c.sp.length ? '<button type="button" class="btn" data-foerch="' + c.id + '"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.rechargeRoll}}</button>' : '')
-        + '<button type="button" class="btn quiet" data-foemode="' + c.id + '">' + modeWord(S.mode[c.id] || '') + '</button></div>' + condHint(c);
+        + '</div><div class="tochoice foemodes" role="group" aria-label="{{attr:home.dm.foes.modeTitle}}">' + ['', 'adv', 'dis'].map(m => { const on = (S.mode[c.id] || '') === m;
+          return '<button type="button" class="btn tobtn' + (on ? ' on' : '') + '" data-foemode="' + c.id + '" data-v="' + m + '" aria-pressed="' + on + '">' + modeWord(m) + '</button>'; }).join('') + '</div>' + condHint(c);
       if (S.last[c.id]) h += resultHtml(c, ty);
       if (ty.la) h += '<div class="foeleg"><span class="small muted">{{home.dm.foes.legTitle}}</span><b>{{home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}</b>'
         + '<button type="button" class="btn small" data-foelegr="' + c.id + '"' + (c.lu ? '' : ' disabled') + '>{{home.dm.foes.legReset}}</button>'
@@ -274,13 +275,14 @@
         // #347's hide-Bloodied for this enemy (c.hb); with the switch for all of them on, nobody's Bloodied is on offer
         + ['h', 'n', 'd', 'b', 'p'].filter(v => v !== 'b' || !S.fight.hb).map(v => { const on = levelOf(c) === v;
           return '<button type="button" class="btn small foecond' + (on ? ' on' : '') + '" ' + (v === 'd' ? 'data-foehb="' + c.id + '"' : 'data-foevis="' + c.id + '" data-v="' + v + '"') + ' aria-pressed="' + on + '">' + VIS_WORD[v] + '</button>'; }).join('') + '</div>';
-      h += '<div class="row saverow"><button type="button" class="btn" data-foecond="' + c.id + '" aria-expanded="' + (S.cond === c.id) + '">⚠️ {{home.dm.foes.condTitle}}' + (c.cond.length ? ' (' + c.cond.length + ')' : '') + '</button></div>';
+      // one row (#1077): Remove apart on the left; what the other two open shows under it
+      h += S.ask === c.id ? ask('foeask', '{{home.dm.foes.removeSure name=' + esc(c.name) + '}}', 'foeaskno', 'data-foeaskyes="' + c.id + '"', '{{home.dm.foes.remove}}')
+        : '<div class="row saverow foemore"><button type="button" class="btn danger" data-foeremove="' + c.id + '">{{home.dm.foes.remove}}</button>'
+          + (ty.x ? '<button type="button" class="btn" data-foestat="' + c.id + '" aria-expanded="' + (S.stat === c.id) + '">' + '{{home.dm.foes.statShow}}' + '</button>' : '')
+          + '<button type="button" class="btn" data-foecond="' + c.id + '" aria-expanded="' + (S.cond === c.id) + '"><span class="foemoreic" aria-hidden="true">⚠️ </span>{{home.dm.foes.condTitle}}' + (c.cond.length ? ' (' + c.cond.length + ')' : '') + '</button></div>';
       if (S.cond === c.id) h += '<div class="foeconds" role="group" aria-label="{{attr:home.dm.foes.condTitle}}">' + CONDS.map(([n, e]) => '<button type="button" class="btn small foecond' + (c.cond.includes(n) ? ' on' : '') + '" data-foect="' + c.id + '" data-n="' + n + '" aria-pressed="' + c.cond.includes(n) + '"><span aria-hidden="true">' + e + '</span> ' + n + '</button>').join('') + '</div>';
       if (ty.notes) h += '<p class="small muted foenotes">' + esc(ty.notes) + '</p>';
-      if (ty.x) h += '<div class="row saverow"><button type="button" class="btn quiet" data-foestat="' + c.id + '" aria-expanded="' + (S.stat === c.id) + '">'
-        + (S.stat === c.id ? '{{home.dm.foes.statHide}}' : '{{home.dm.foes.statShow}}') + '</button></div>' + (S.stat === c.id ? '<pre class="foestat small">' + esc(ty.x) + '</pre>' : '');
-      h += S.ask === c.id ? ask('foeask', '{{home.dm.foes.removeSure name=' + esc(c.name) + '}}', 'foeaskno', 'data-foeaskyes="' + c.id + '"', '{{home.dm.foes.remove}}')
-        : '<div class="row saverow"><button type="button" class="btn quiet" data-foeremove="' + c.id + '">{{home.dm.foes.remove}}</button></div>';
+      if (ty.x && S.stat === c.id) h += '<pre class="foestat small">' + esc(ty.x) + '</pre>';
       h += '</div>';
     }
     return h + '</li>';
@@ -315,6 +317,15 @@
   }
   // the enemies waiting for a fight to start (the Overview's "16 enemies ready", D4): those still up
   const readyCount = () => { ensure(); return S.fight.copies.filter(alive).length; };
+  // the four switches for the whole fight, folded under one line that says which are on: set once, they stood between the
+  // enemies and the Monster book on every turn (#1077 D8). A redraw keeps the fold as the DM left it.
+  function optsHtml(f){
+    const L = [['foehid', S.hid, '{{home.dm.foes.hidTitle}}', '{{home.dm.foes.hidHelp}}'], ['foeeach', S.each, '{{home.dm.foes.eachTitle}}', '{{home.dm.foes.eachHelp}}'],
+      ['foelair', f.lair, '{{home.dm.foes.lairTitle}}', '{{home.dm.foes.lairHelp}}'], ['foehb', !!f.hb, '{{home.dm.foes.hbTitle}}', '{{home.dm.foes.hbHelp}}']];
+    const was = document.getElementById('foeopts'), on = L.filter(x => x[1]).map(x => x[2]);
+    return '<details class="hbmore foeopts" id="foeopts"' + (was && was.open ? ' open' : '') + '><summary><span><b>{{home.dm.foes.optTitle}}</b><span class="small muted">' + (on.length ? '{{home.dm.foes.optOn}} ' + on.join(', ') : '{{home.dm.foes.optNone}}') + '</span></span></summary><div class="hbmoreb">'
+      + L.map(x => sw(...x)).join('') + '</div></details>';
+  }
   function fightCard(){
     const f = S.fight;
     return '<section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
@@ -324,10 +335,8 @@
       + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '')
       + (S.info ? '<p class="small dmmsg" role="status">' + esc(S.info) + '</p>' : '')
       + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')
-        + sw('foehid', S.hid, '{{home.dm.foes.hidTitle}}', '{{home.dm.foes.hidHelp}}') + sw('foeeach', S.each, '{{home.dm.foes.eachTitle}}', '{{home.dm.foes.eachHelp}}')
-        + sw('foelair', f.lair, '{{home.dm.foes.lairTitle}}', '{{home.dm.foes.lairHelp}}')
-        + sw('foehb', !!f.hb, '{{home.dm.foes.hbTitle}}', '{{home.dm.foes.hbHelp}}')
+        + optsHtml(f)
         + (S.ask === 'clear' ? ask('foeaskc', '{{home.dm.foes.clearSure}}', 'foeaskno', 'id="foeclearyes"', '{{home.dm.foes.clear}}')
-          : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button></div>') : '')
+          : '<div class="row saverow"><button type="button" class="btn danger" id="foeclear">{{home.dm.foes.clear}}</button></div>') : '')
       + '</section>';
   }
