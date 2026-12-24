@@ -39,7 +39,7 @@ form.fbcard > .fbtick-big{margin:0 auto}
 .fbkinds{display:flex;gap:8px;margin:0 0 14px}
 .fbkinds button{flex:1;padding:10px 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .fbkinds button:hover{border-color:var(--brass)} }
-.fbkinds button[aria-checked="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.fbkinds button[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 /* ── Form fields, the details tick box, the error line ─────────────────────────────────────────────────── */
 .fblbl{display:block;margin:4px 0 6px;font-weight:700}
 .fblbl span{font-weight:400;color:var(--muted)}
