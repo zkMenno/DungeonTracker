@@ -71,9 +71,10 @@ check('…an 80-character init key fits (m: + 80)', !refused(dm({ list: [{ k: 'm
 check('refused: s, l, b or d not true/false, a bad total or id', refused(dm({ list: [{ k: 'm:a', n: 'A', t: 1, s: 1 }] })) && refused(dm({ list: [{ k: 'm:a', n: 'A', t: 100 }] }))
   && refused(dm({ list: [{ k: 'c:x', n: 'A', t: 1, c: '../x' }] })) && refused(dm({ list: [{ k: 'lair', n: 'A', t: 1, l: 'yes' }] })));
 // #1058: y, when the DM typed a character's number
-const yOf = (y, k) => u.checkDmOrder(dm({ list: [{ k: k || 'c:' + CA, n: 'Pip', t: 17, y }] }), turns, NOW).list[0].y;
+const yOf = (y, k) => u.checkDmOrder(dm({ list: [Object.assign({ k: k || 'c:' + CA, n: 'Pip', t: 17, y }, k === 'm:goblin' ? {} : { c: CA })] }), turns, NOW).list[0].y;
 check('y is kept on a character\'s row', yOf(NOW - 5) === NOW - 5 && yOf(NOW + 3600000) === NOW + 3600000);
-check('…left out, not refused, when it is no time or on an enemy\'s row', [0, -1, 1.5, '5', null, true, {}, NOW + 2 * 86400000].every(y => yOf(y) === undefined) && yOf(NOW, 'm:goblin') === undefined);
+check('…at most a day ahead of the server: a device with a wrong clock still shares its number', yOf(NOW + 5 * 86400000) === NOW + 86400000);
+check('…left out, not refused, when it is no time, on an enemy\'s row or on another character\'s key', [0, -1, 1.5, '5', null, true, {}].every(y => yOf(y) === undefined) && yOf(NOW, 'm:goblin') === undefined && yOf(NOW, 'c:' + CB) === undefined);
 check('…and never in the players\' copy', !JSON.stringify(u.playersCopy(app, T, Object.assign(order(0), { list: order(0).list.map(x => Object.assign({ y: NOW }, x)) }), fight, [])).includes('"y"'));
 // ── turnStep ────────────────────────────────────────────────────────────────────────────────────────────────
 const st = (cur, round, dir, f) => u.turnStep(Object.assign(order(cur), { round }), dir, f || fight);

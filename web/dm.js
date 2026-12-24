@@ -684,6 +684,7 @@
   }
   const rowsOf = dm => JSON.stringify(dm && (dm.list || dm));   // the order's rows without whose turn it is
   const sameRows = (a, b) => { const j = l => JSON.stringify(l.map(r => [r.k, r.t, r.y || 0, !!r.b, !!r.d])); return j(a) === j(b); };   // (not the names: the server tidies those)
+  const sameSeen = (a, b) => { const j = o => JSON.stringify(((o && o.list) || []).map(r => [r.t, !!r.b, !!r.d])); return j(a) === j(b); };   // the players' copies: an enemy just shown again is in one only
   const sigNow = () => st.cur.id + JSON.stringify([turnsPublic(), turnsDm()]);
   // heardAll: {at, f: the fight then running or just ended}, by any tab of this device, kept beside the turn they share:
   // a second tab's slow first look is old news, and New fight there still knows what it comes after (#1041)
@@ -701,20 +702,20 @@
     // not read: tried again, and an order of this screen's that was refused for it isn't out yet (the turn card says so)
     if (!d) { if (!mayPass(err)) missOver(force); else { missLater(v && v.at, force); if (force) { st.unsent = true; paintTurns(); } } }
     const T = turnsGet(), before = JSON.stringify(T);
-    const clean = rowsOf(turnsDm()) === st.rows;   // nothing of this screen's rows waits to go out
+    const quiet = () => rowsOf(turnsDm()) === st.rows; let clean = quiet();   // nothing of this screen's rows waits to go out (of the fight shown: asked again when another one is taken on)
     let took = !!d && initsTake(d.since, d.list);
     if (d && +d.since && +d.since === T.since) {
       const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
       if (+d.at > (st.srvAt[tid] || 0) && !same) { const i = list.findIndex(x => rowKey(x) === d.key);
         store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
-    } else if (d) { turnsAdopt(v, force); took = initsTake(d.since, d.list); }
+    } else if (d) { turnsAdopt(v, force); clean = quiet(); took = initsTake(d.since, d.list); }
     if (d) { if (+d.since === turnsGet().since) heard(tid, d.at, d.since); heard(tid, v && v.at, v && v.since); if (st.miss && st.miss.at <= (st.srvAt[tid] || 0)) missDone(); }   // (a slow read of an older step leaves the newer one's retry)
     // Does this order count as sent? A screen that answers with its own makes the other one's next press old (#1058)
     const pub = turnsPublic(), dm = turnsDm(), N = turnsGet(), turned = JSON.stringify(N) !== before, mine = (dm && dm.list) || [], row = mine[dm && dm.cur];
     const theirs = d && +d.since === N.since && Array.isArray(d.list) ? d.list : null;
-    const owed = !!theirs && mine.some(x => x.y && !theirs.some(r => r.k === x.k && +r.y >= x.y));   // a number typed here that the server's order lacks always goes out
+    const owed = !!theirs && mine.some(x => x.y && !theirs.some(r => r.k === x.k && (r.t === x.t || +r.y >= x.y)));   // a number typed here that the server's order lacks always goes out
     const sameTurn = !!theirs && !N.p && !!row && row.k === d.key && dm.round === +d.round;
-    if (!owed && ((turned && (!pub || !pub.list.length || clean)) || (sameTurn && ((took && clean) || sameRows(mine, theirs))))) { st.sent = sigNow(); st.rows = rowsOf(dm); }
+    if (!owed && ((turned && (!pub || !pub.list.length || clean)) || (sameTurn && ((took && clean) || (sameRows(mine, theirs) && sameSeen(pub, v)))))) { st.sent = sigNow(); st.rows = rowsOf(dm); }
     if (d) paintTurns();
     st.readFor = tid; if (d) turnsSend();   // no answer: missRead tries again
   }

@@ -170,6 +170,14 @@ const B = watch.B;
   open(); await m.waitForFunction(k => !JSON.parse(localStorage.getItem(k)).on, 'dm-turns-' + tid, { timeout: 8000 }).catch(() => {}); await m.unroute('**/api/tables/turns', held); const without = await num(d)(h.cid);
   await d.click('#dmundo'); ok('…a number the server never took before End fight goes out after Undo', without !== '19' && await all([[h.name, 19], [a.name, 13]], 8000) && await shows(d, h.cid, 19), [without, await srv()]); await calm();
   await m.screenshot({ path: watch.shot('dminit-second-390-light.png') });
+  // the phone ended the last fight; the laptop starts one and is closed; a roll lands while the phone reads the new fight:
+  // the phone sends the order with it (review of #1058: it took its own order as sent, the players' stayed empty)
+  await m.click('#dmend'); await d.waitForSelector('#dmfight'); await calm();
+  let open2, asked = false; const gate2 = new Promise(r => { open2 = r; }), slow = async r => { asked = true; const x = await r.fetch(); await gate2; await r.fulfill({ response: x }); };
+  await m.route('**/api/tables/turns/dm?*', slow); const f3 = await fresh(); await d.goto('about:blank'); for (let i = 0; i < 60 && !asked; i++) await m.waitForTimeout(100);
+  await h.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await h.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
+  const rolled3 = await h.evaluate(() => checkRoll.t.pick + D.initiative); await h.evaluate(() => closeRoll()); await m.waitForTimeout(500); open2();
+  ok('…a roll while the phone reads a new fight reaches the players', await all([[h.name, rolled3]], 8000) && (await srv()).since === f3 && await shows(m, h.cid, rolled3), [asked, rolled3, await srv()]); await m.unroute('**/api/tables/turns/dm?*', slow);
   ok('no page errors on the second screen', !m.errs.length, m.errs);
 
   ok('no page errors', !a.errs.length && !h.errs.length && !d.errs.length, { a: a.errs, h: h.errs, d: d.errs });
