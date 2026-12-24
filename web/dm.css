@@ -327,7 +327,7 @@ details.dmbecome:not([open]){gap:0}
 .foebk .foetctl{grid-column:1/-1} .foebk .foetctl .btn{padding-left:10px;padding-right:10px;white-space:nowrap} .foetok{grid-row:1}
 }
 @media (max-width:22.5em){ .foebk .foetctl .btn{padding-left:8px;padding-right:8px;font-size:1rem} }
-.foemode{margin-left:auto}
+.foeopts{border:1px solid var(--line);border-radius:var(--r-box);padding:4px 12px;background:var(--raised)} .foeopts[open]{padding-bottom:12px} .foeopts>summary>span{display:grid;gap:2px;padding:6px 0;min-width:0}
 #foebres>.saverow{margin-top:12px}
 #foebres>.foelic{margin:12px 0 0;font-size:.875rem}
 .foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}

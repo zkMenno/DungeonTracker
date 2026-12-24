@@ -72,7 +72,7 @@
       if (d.foevis) { const c = copyOf(d.foevis); if (c) { setVis(c, d.v); focus('[data-foevis="' + c.id + '"][data-v="' + d.v + '"]'); } return; }
       if (d.foect) { const c = copyOf(d.foect); if (c) { toggleCond(c, d.n); focus('[data-foect="' + c.id + '"][data-n="' + d.n + '"]'); } return; }
       if (d.foegp) { S.gs.pick[d.foegp] = !S.gs.pick[d.foegp]; H.repaint(); return focus('[data-foegp="' + d.foegp + '"]'); }
-      if (d.foemode) { const m = S.mode[d.foemode] || ''; S.mode[d.foemode] = m === '' ? 'adv' : m === 'adv' ? 'dis' : ''; return H.repaint(); }
+      if (d.foemode) { S.mode[d.foemode] = d.v; H.repaint(); return focus('[data-foemode="' + d.foemode + '"][data-v="' + d.v + '"]'); }
       if (d.foeremove) { if (S.busy) return; S.ask = d.foeremove; H.repaint(); return focus('#foeaskno'); }
       if (d.foeaskyes) return removeCopy(d.foeaskyes);
       if (d.foeedit) { const t = S.lib.find(x => x.id === d.foeedit); if (t) { S.form = formFrom(t); S.ask = ''; S.picMsg = ''; H.repaint(); focus('#foename'); loadPics(); } return; }

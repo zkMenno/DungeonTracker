@@ -264,7 +264,8 @@
       if (acts.length) h += '<div class="foeatks">' + acts.map(([a, i]) => { const spent = c.sp.includes(i);
           return '<button type="button" class="btn' + (spent ? ' spent' : '') + '" data-foeatk="' + c.id + ':' + i + '"' + (S.busy || spent ? ' disabled' : '') + '>' + atkLabel(a) + (spent ? ' <span class="foerc">{{home.dm.foes.spent}}</span>' : '') + '</button>'; }).join('')
         + (c.sp.length ? '<button type="button" class="btn" data-foerch="' + c.id + '"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.rechargeRoll}}</button>' : '')
-        + '<button type="button" class="btn foemode" data-foemode="' + c.id + '">🎲 ' + modeWord(S.mode[c.id] || '') + '</button></div>' + condHint(c);
+        + '</div><div class="tochoice foemodes" role="group" aria-label="{{attr:home.dm.foes.modeTitle}}">' + ['', 'adv', 'dis'].map(m => { const on = (S.mode[c.id] || '') === m;
+          return '<button type="button" class="btn tobtn' + (on ? ' on' : '') + '" data-foemode="' + c.id + '" data-v="' + m + '" aria-pressed="' + on + '">' + modeWord(m) + '</button>'; }).join('') + '</div>' + condHint(c);
       if (S.last[c.id]) h += resultHtml(c, ty);
       if (ty.la) h += '<div class="foeleg"><span class="small muted">{{home.dm.foes.legTitle}}</span><b>{{home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}</b>'
         + '<button type="button" class="btn small" data-foelegr="' + c.id + '"' + (c.lu ? '' : ' disabled') + '>{{home.dm.foes.legReset}}</button>'
@@ -316,6 +317,15 @@
   }
   // the enemies waiting for a fight to start (the Overview's "16 enemies ready", D4): those still up
   const readyCount = () => { ensure(); return S.fight.copies.filter(alive).length; };
+  // the four switches for the whole fight, folded under one line that says which are on: set once, they stood between the
+  // enemies and the Monster book on every turn (#1077 D8). A redraw keeps the fold as the DM left it.
+  function optsHtml(f){
+    const L = [['foehid', S.hid, '{{home.dm.foes.hidTitle}}', '{{home.dm.foes.hidHelp}}'], ['foeeach', S.each, '{{home.dm.foes.eachTitle}}', '{{home.dm.foes.eachHelp}}'],
+      ['foelair', f.lair, '{{home.dm.foes.lairTitle}}', '{{home.dm.foes.lairHelp}}'], ['foehb', !!f.hb, '{{home.dm.foes.hbTitle}}', '{{home.dm.foes.hbHelp}}']];
+    const was = document.getElementById('foeopts'), on = L.filter(x => x[1]).map(x => x[2]);
+    return '<details class="hbmore foeopts" id="foeopts"' + (was && was.open ? ' open' : '') + '><summary><span><b>{{home.dm.foes.optTitle}}</b><span class="small muted">' + (on.length ? '{{home.dm.foes.optOn}} ' + on.join(', ') : '{{home.dm.foes.optNone}}') + '</span></span></summary><div class="hbmoreb">'
+      + L.map(x => sw(...x)).join('') + '</div></details>';
+  }
   function fightCard(){
     const f = S.fight;
     return '<section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
@@ -325,9 +335,7 @@
       + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '')
       + (S.info ? '<p class="small dmmsg" role="status">' + esc(S.info) + '</p>' : '')
       + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')
-        + sw('foehid', S.hid, '{{home.dm.foes.hidTitle}}', '{{home.dm.foes.hidHelp}}') + sw('foeeach', S.each, '{{home.dm.foes.eachTitle}}', '{{home.dm.foes.eachHelp}}')
-        + sw('foelair', f.lair, '{{home.dm.foes.lairTitle}}', '{{home.dm.foes.lairHelp}}')
-        + sw('foehb', !!f.hb, '{{home.dm.foes.hbTitle}}', '{{home.dm.foes.hbHelp}}')
+        + optsHtml(f)
         + (S.ask === 'clear' ? ask('foeaskc', '{{home.dm.foes.clearSure}}', 'foeaskno', 'id="foeclearyes"', '{{home.dm.foes.clear}}')
           : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button></div>') : '')
       + '</section>';
