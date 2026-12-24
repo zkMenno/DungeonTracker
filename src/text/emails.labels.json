@@ -221,7 +221,14 @@
     "subject": "Text: Dungeon Tracker is close to its daily emai…",
     "title": "Text: Emails: 80 % used today",
     "lead": "Text: {n} of today’s {max} sign-in code emails h…",
-    "note": "Text: The budget is a guard against floods: Scaleway…"
+    "note": "Text: The budget is a guard against floods: Scaleway…",
+    "newSubject": "New sign-ups alert: subject",
+    "newTitle": "New sign-ups alert: title",
+    "hourLead": "New sign-ups alert: 80% of the hour's codes for new addresses used",
+    "newDayLead": "New sign-ups alert: 80% of the day's codes for new addresses used",
+    "newAfter": "New sign-ups alert: what still works",
+    "hourNote": "New sign-ups alert: what to do (the hour's limit)",
+    "newDayNote": "New sign-ups alert: what to do (the day's limit)"
   },
   "removed": {
     "_": [
