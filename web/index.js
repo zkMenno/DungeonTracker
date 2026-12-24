@@ -199,6 +199,7 @@ async function renderLogin(mode) {
   // Forgot your password? Sign in with an emailed code instead; the home page then asks for a new password
   // (the pw-reset flag in this tab makes pwPrompt say "Choose a new password")
   $('#pwforgot').onclick = () => {
+    $('#login').querySelectorAll('.pwerr').forEach(p => { p.hidden = true; });   // one message at a time
     if (!$('#authemail').value.trim()) { $('#authemail').focus(); fieldErr($('.pwpanel'), '{{plain:home.login.typeYourEmailFirst}}'); return; }
     ss.set('pw-reset', '1'); fieldErr($('.pwpanel'), '');
     const send = document.querySelector('button[value=code]');
@@ -254,6 +255,7 @@ async function renderLogin(mode) {
       // (it differs for accounts with and without a password), so it is shown as it is; the fixed text is the fallback.
       // Anything else: the mail didn't go out.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
+        const box = f.code || f.email; if (box.isConnected) box.focus();   // (the button was off while it sent, so it lost the focus)
         under($('#codebox') || $('#embox'), netErr(err) || (err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
           : '{{plain:home.login.couldnTSendThe}}')); }
       return;
