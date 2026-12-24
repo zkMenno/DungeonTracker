@@ -13,7 +13,7 @@ const settingsCard = me => `<section class="card" id="settings">${secH('⚙️',
 // one-line nudge (unNudge) leading here.
 function nameCard(me) {
   const auto = isAuto(me.username);
-  return `<form id="uname" class="setrow"><h3 class="seth">{{home.account.yourUsername}}</h3>
+  return `<form id="uname" class="setrow" novalidate><h3 class="seth">{{home.account.yourUsername}}</h3>
       <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<wbr><b id="unpv">${esc(me.username || 'name')}</b>/<wbr>123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
       <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
       <button class="btn${auto ? ' primary' : ''}">{{home.account.save}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>`;
@@ -34,9 +34,13 @@ function bindMode() {
 async function saveName(e) {
   e.preventDefault();
   const me = pb.authStore.record, u = e.target.u.value.trim().toLowerCase();
+  fieldErr(e.target, '');
   if (u === me.username) return msg('{{plain:home.account.thatSAlreadyYour}}');
+  if (!e.target.u.checkValidity()) { e.target.u.focus(); return fieldErr(e.target, '{{plain:server.ddb.usernamesAre320}}'); }
   try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); msg('{{plain:home.account.savedYourLinksNow name=' + r.username + '}}'); renderHome(); }
-  catch (err) { msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}', true); }
+  catch (err) { const t = (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}';
+    if (!e.target.offsetParent) return msg(t, true);   // another tab is open by now: the pop-up
+    backTo(e.target.u); fieldErr(e.target, t); }
 }
 
 // ── Passwords ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -51,14 +55,21 @@ function peek() {
   });
 }
 new MutationObserver(() => peek()).observe(document.getElementById('main'), { childList: true, subtree: true });
-// Errors about a password show right under its boxes (not as a pop-up at the top or bottom of the page).
+// After a refusal: the focus back in the box it is about, unless the player types in another box by now (on a slow line
+// the rest of a password would land in this one, in plain sight). True when the box has it.
+function backTo(box) {
+  if (box.isConnected && !typingElsewhere(box)) box.focus();
+  return document.activeElement === box;
+}
+function typingElsewhere(box) { const a = document.activeElement; return !!a && !box.contains(a) && (a.matches('input,textarea') || !!a.closest('[role=dialog]')); }   // (or uses an open window)
+// Errors in a form show right under its boxes (not as a pop-up at the top or bottom of the page; DESIGN.md §12).
 // fieldErr(box, '') hides it.
 function fieldErr(box, text) {
   let p = box.querySelector('.pwerr');
   if (!p) { p = document.createElement('p'); p.className = 'pwerr'; p.setAttribute('role', 'alert');
-    const row = box.querySelector('.saverow'); if (row) row.before(p); else box.appendChild(p); }   // above the Save button
+    const row = box.querySelector('.saverow, .authsub'); if (row) row.before(p); else box.appendChild(p); }   // above the Save button
   p.textContent = text || ''; p.hidden = !text;
-  if (text) msg('');
+  if (text) { msg(''); if (!typingElsewhere(box)) p.scrollIntoView({ block: 'nearest' }); }   // in sight at large text too
 }
 // the server's message for a failed request, or a general one
 const apiErr = e => netErr(e) || (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';

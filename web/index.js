@@ -157,16 +157,16 @@ async function renderLogin(mode) {
   // on wide screens a painted gate stands left of the card (.authart, home.css; decorative, after the card in reading
   // order, its picture only loaded where it shows; Menno, 10 Dec)
   $('#main').innerHTML = `<h1 class="sr-only">{{home.login.signIn}}</h1>
-    <div class="authpage"><form id="login" class="card auth">
+    <div class="authpage"><form id="login" class="card auth" novalidate>
       <p class="eyebrow">${mode === 'signin' ? '{{home.login.signIn2}}' : '{{home.login.createYourAccount}}'}</p>
       <h2>${mode === 'signin' ? '{{home.login.welcomeBack}}' : '{{home.login.startYourAdventure}}'}</h2>
       <p class="muted authlede">${pend ? '{{home.login.signInAndWe}} ' : ''}{{home.login.newHereSigningIn}}</p>
       ${oauthHtml(provs)}
-      <label class="authlbl" for="authemail">{{home.login.email}}</label>
+      <div id="embox"><label class="authlbl" for="authemail">{{home.login.email}}</label>
       <div class="authrow">
         <input id="authemail" name="email" type="email" autocomplete="email" required value="${esc(otpEmail)}" placeholder="you@example.com">
         ${otpId ? '' : '<button class="btn primary" name="go" value="code">{{home.login.emailMeACode}}</button>'}
-      </div>
+      </div></div>
       ${otpId ? `<div id="codebox" class="codebox">
         <p>{{home.login.weSentA6}} <b>${esc(otpEmail)}</b>. <span id="otplife">{{home.login.itWorksFor}} <b class="num" id="otpleft">10:00</b>.</span></p>
         <div class="authrow"><input name="code" class="codein" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" aria-label="{{attr:home.login.code}}">
@@ -200,7 +200,8 @@ async function renderLogin(mode) {
   // Forgot your password? Sign in with an emailed code instead; the home page then asks for a new password
   // (the pw-reset flag in this tab makes pwPrompt say "Choose a new password")
   $('#pwforgot').onclick = () => {
-    if (!$('#authemail').value.trim()) { $('#authemail').focus(); fieldErr($('.pwpanel'), '{{plain:home.login.typeYourEmailFirst}}'); return; }
+    $('#login').querySelectorAll('.pwerr').forEach(p => { p.hidden = true; });   // one message at a time
+    if (!$('#authemail').value.trim()) { $('#authemail').focus(); fieldErr($('#embox'), '{{plain:home.login.typeYourEmailFirst}}'); return; }
     ss.set('pw-reset', '1'); fieldErr($('.pwpanel'), '');
     const send = document.querySelector('button[value=code]');
     if (send) $('#login').requestSubmit(send); else { const c = document.querySelector('[name=code]'); if (c) c.focus(); }
@@ -242,21 +243,27 @@ async function renderLogin(mode) {
     return btn ? busy(btn, () => loginGo(e)) : loginGo(e);
   });
   async function loginGo(e) {
+    // what goes wrong shows under the box it is about, and stays until the next try (DESIGN.md §12)
+    const under = (box, t) => box ? fieldErr(box, t) : t && msg(t, true);   // (the card went meanwhile: the pop-up)
+    const codeErr = t => { if (f.code && backTo(f.code) && f.code.value === tried) f.code.select(); under($('#codebox'), t); };   // (not while it is typed again)
     const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim().replace(/[A-Z]/g, c => c.toLowerCase());   // any case is the same account (#451; the server does it too)
+    const tried = f.code && f.code.value;
+    f.querySelectorAll('.pwerr').forEach(p => { p.hidden = true; });   // a new try: the last one's message goes
+    if (!f.email.checkValidity()) { f.email.focus(); return under($('#embox'), email ? '{{plain:home.login.notAnEmail}}' : '{{plain:home.login.typeYourEmailFirst2}}'); }
     if (go === 'code' || go === 'resend') {
-      if (!email) return msg('{{plain:home.login.typeYourEmailFirst2}}', true);
       msg('{{plain:home.login.sendingACode}}');
       try { otpId = (await pb.collection('users').requestOTP(email)).otpId; otpEmail = email; otpAt = Date.now(); msg(''); renderLogin(mode); const c = document.querySelector('[name=code]'); if (c) c.focus(); }
       // 429: this email (or this connection) asked for too many codes lately. The server's message says what to do
       // (it differs for accounts with and without a password), so it is shown as it is; the fixed text is the fallback.
       // Anything else: the mail didn't go out.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        msg(netErr(err) || (err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
-          : '{{plain:home.login.couldnTSendThe}}'), true); }
+        backTo(f.code || f.email);   // (the button was off while it sent, so it lost the focus)
+        under($('#codebox') || $('#embox'), netErr(err) || (err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
+          : '{{plain:home.login.couldnTSendThe}}')); }
       return;
     }
     if (go === 'otp') {
-      const code = f.code.value.trim(); if (!/^\d{6}$/.test(code)) return msg('{{plain:home.login.theCodeIs6}}', true);
+      const code = f.code.value.trim(); if (!/^\d{6}$/.test(code)) return codeErr('{{plain:home.login.theCodeIs6}}');
       msg('{{plain:home.login.signingIn}}');
       try { await pb.collection('users').authWithOTP(otpId, code); otpId = null; msg(''); signedIn(true); }
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
@@ -264,14 +271,13 @@ async function renderLogin(mode) {
       // a code used on another device or run out: the server says so (data.otpId.code "code_gone", server/
       // pocketbase-main.go codeGone), shown as it is, not "didn't work" (#454, break-it A7 on #436)
       catch (err) { const m = String((err && err.response && err.response.message) || ''), d = (err && err.response && err.response.data) || {};
-        if (d.otpId && d.otpId.code === 'code_gone' && m) return msg(m, true);
-        msg(netErr(err) || srvErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
-          : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}'), true); }
+        if (d.otpId && d.otpId.code === 'code_gone' && m) return codeErr(m);
+        codeErr(netErr(err) || srvErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
+          : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}')); }
       return;
     }
     const perr = (t, bad) => { const p = $('#pwerr'); if (!p) return msg(t, bad); msg(''); p.textContent = t || ''; p.hidden = !t; };
     const password = f.password.value;
-    if (!email) { f.email.focus(); return perr('{{plain:home.login.typeYourEmailFirst2}}', true); }
     if (password.length < 8) { f.querySelector('.pwbox').open = true; return perr('{{plain:home.login.passwordsAreAtLeast}}', true); }
     perr(''); msg('{{plain:home.login.signingIn}}');
     try {
@@ -432,8 +438,13 @@ document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who
 // My characters list; gone once a character exists. Copy and a link only.
 // The DM's way in sits right under the title (#869, A1: half the launch audience runs the game, and at the bottom it
 // was ~1,150 px down a phone); an account with characters never sees this step.
+// Folded on the first screen, where the box above it already says how to make a character public (Menno, 24 Dec, #1075);
+// open on the empty list, where nothing else says it.
+const newSteps = '<ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol>';
 const newPlayer = () => `<aside class="newdnd" aria-labelledby="newdnd-h"><h2 id="newdnd-h">{{home.newPlayer.title}}</h2>
-  <ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol></aside>`;
+  ${newSteps}</aside>`;
+const newPlayerFold = () => `<details class="newdnd"><summary><h2>{{home.newPlayer.titleFold}}</h2><span class="xchev" aria-hidden="true"></span></summary>
+  ${newSteps}</details>`;
 function renderOnboarding() {
   header();
   $('#main').innerHTML = `
@@ -450,7 +461,7 @@ function renderOnboarding() {
           <li>{{home.onboarding.copyTheAddressFrom}}</li></ol>
         <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
-      ${newPlayer()}
+      ${newPlayerFold()}
     </form>`;
   $('#add').addEventListener('submit', addCharacter);
   const u = $('#add [name=url]'); if (u) u.focus();
@@ -463,7 +474,7 @@ function renderUsernameStep(c) {
   header();
   const me = pb.authStore.record;
   $('#main').innerHTML = `
-    <form id="ustep" class="card onb">
+    <form id="ustep" class="card onb" novalidate>
       <p class="stepno">{{home.onboarding.step2Of2}}</p>
       <h1>{{home.onboarding.isIn name=${esc(c.name || '{{plain:home.onboarding.yourCharacter}}')}}}</h1>
       <p>{{home.onboarding.pickAUsernameFor}}</p>
@@ -476,10 +487,12 @@ function renderUsernameStep(c) {
   inp.oninput = () => { $('#upv').textContent = inp.value.trim().toLowerCase() || '…'; };
   $('#ustep').addEventListener('submit', async e => {
     e.preventDefault();
-    const u = inp.value.trim().toLowerCase();
+    const u = inp.value.trim().toLowerCase(), f = $('#ustep');
+    fieldErr(f, '');
+    if (!inp.checkValidity()) { inp.focus(); return fieldErr(f, '{{plain:server.ddb.usernamesAre320}}'); }
     if (u !== me.username) {
       try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); }
-      catch (err) { return msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}', true); }
+      catch (err) { backTo(inp); return fieldErr(f, (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}'); }
     }
     location.href = '/' + (pb.authStore.record.username) + '/' + c.ddb_id;
   });

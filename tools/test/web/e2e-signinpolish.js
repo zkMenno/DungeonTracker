@@ -32,8 +32,8 @@ const B = watch.B, MAIL = process.env.MAILSINK || '/tmp/mailsink.txt';
   const r = await fetch(B + '/api/collections/users/auth-with-otp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ otpId, password: code }) });
   ok('(set-up) the code signs in elsewhere first', r.status === 200, r.status);
   await p.fill('input[name=code]', code); await p.click('button[value=otp]');
-  await p.waitForFunction(() => /used|run out/i.test(document.querySelector('#msg').textContent), null, { timeout: 10000 }).catch(() => {});
-  const m = await p.textContent('#msg');
+  await p.waitForFunction(() => /used|run out/i.test((document.querySelector('#codebox .pwerr') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  const m = await p.evaluate(() => (document.querySelector('#codebox .pwerr') || {}).textContent || '');
   ok('a code already used elsewhere: "used or ran out"', /already used|run out/i.test(m) && !/didn.t work/i.test(m), m);
 
   // ── A8: the sign-out question with an unsent change made online ──

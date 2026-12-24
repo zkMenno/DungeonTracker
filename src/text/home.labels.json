@@ -163,6 +163,7 @@
     "typeYourEmailFirst": "Text: Type your email first, then press Forgot your password?…",
     "thatSignInDidn": "Text: That sign-in didn’t finish. Try again, or use your email.",
     "typeYourEmailFirst2": "Text: Type your email first.",
+    "notAnEmail": "Sign-in card: the email box holds something that is no email address",
     "sendingACode": "Text: Sending a code…",
     "tooManyCodesAsked": "Text: Too many codes asked for this email. Wait an hour or use…",
     "couldnTSendThe": "Text: Couldn’t send the email right now. Use a password for…",
@@ -217,6 +218,7 @@
       "A short three-step block for players with no character yet: on the first “Add your character” screen and the empty My characters list (#629)."
     ],
     "title": "Heading of the block",
+    "titleFold": "Title of the folded block on the first screen",
     "step1": "Step 1: make a character on D&D Beyond, with a link to D&D Beyond’s own guide (opens in a new tab)",
     "step2": "Step 2: make the character public",
     "step3": "Step 3: paste its link here"
