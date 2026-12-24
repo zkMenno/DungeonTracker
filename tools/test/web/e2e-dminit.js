@@ -5,6 +5,7 @@
 // sheets get the new order (TR.turns, the strip's data) within about a second of each; a later roll by the player beats
 // the typed number; a wrong entry (a letter, 100) is refused with a message and nothing changes. Screenshots of the DM's
 // turn order at 1280×800 and 390×844 go to $OUT (dminit-*.png).
+// #1058: a second DM screen (a phone with a slow clock) shows the typed numbers and keeps them in every order it sends.
 // Run: node tools/test/web/e2e-dminit.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = watch.B;
@@ -106,6 +107,80 @@ const B = watch.B;
   await d.screenshot({ path: watch.shot('dminit-order-390-dark.png') });
   await d.emulateMedia({ colorScheme: 'light' }); await watch.still(d);
   await d.screenshot({ path: watch.shot('dminit-order-390-light.png') });
+
+  // ── #1058: the DM's second screen (a phone, its clock 5 minutes slow) knows the typed numbers and never drops them ──
+  const tid = await d.evaluate(() => localStorage.getItem('dm-table')), tk = await d.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
+  const srv = async () => (await (await fetch(B + '/api/collections/tables/records/' + tid, { headers: { Authorization: tk } })).json()).turns || {};
+  const sends = [], num = p => c => p.evaluate(c => (document.querySelector('[data-initedit="' + c + '"]') || {}).textContent || '', c);
+  const shows = (p, c, v) => p.waitForFunction(([c, v]) => (document.querySelector('[data-initedit="' + c + '"]') || {}).textContent === String(v), [c, v], { timeout: 6000 }).then(() => true, () => false);
+  const calm = async () => { for (let n = -1, i = 0; i < 40 && n !== sends.length; i++) { n = sends.length; await new Promise(r => setTimeout(r, 800)); } };   // no turn order sent for 0.8 s
+  const put = async (p, c, v) => { if (!await p.$('#dmi-' + c)) await p.click('[data-initedit="' + c + '"]'); await p.fill('#dmi-' + c, String(v)); await p.press('#dmi-' + c, 'Enter'); };
+  const row = (n, t) => n + ':' + t, all = async (rows, ms) => (await want(rows.map(x => row(...x)).join(','), ms)).every(Boolean);
+  // ats: the time of the order the server answered each send with; one number means one change, however many sent it
+  const ats = [], moves = n => [...new Set(ats.slice(n).map(x => x.at))], fromElse = n => ats.slice(n).filter(x => x.who !== 'laptop' && !ats.slice(n).some(y => y.who === 'laptop' && y.at === x.at));
+  const track = (p, who) => { p.on('response', async r => { if (/\/api\/tables\/turns$/.test(r.url()) && r.request().method() === 'POST' && r.ok()) { const j = await r.json().catch(() => ({})); if (j.turns) ats.push({ who, at: j.turns.at }); } }); p.on('request', r => { if (/\/api\/tables\/turns$/.test(r.url()) && r.method() === 'POST') sends.push(Object.assign({ who }, r.postDataJSON())); }); };
+  const fresh = async () => { if (await d.$('#dmend')) { await d.click('#dmend'); await d.waitForSelector('#dmfight'); } await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+    const f = await d.evaluate(k => JSON.parse(localStorage.getItem(k)).since, 'dm-turns-' + tid); for (let i = 0; i < 60 && (await srv()).since !== f; i++) await d.waitForTimeout(100); return f; };
+  track(d, 'laptop'); await d.setViewportSize({ width: 1280, height: 800 });
+  await fresh(); await put(d, a.cid, 17); await all([[a.name, 17]]); await calm();
+  // opened only now, with nothing of this fight in its storage
+  const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', reducedMotion: 'reduce', locale: 'en-US', storageState: await d.ctx.storageState() });
+  await c2.addInitScript(() => { if (!sessionStorage.getItem('t')) { sessionStorage.setItem('t', '1'); for (const k of Object.keys(localStorage)) if (/^dm-(inits|turns|heard)-/.test(k)) localStorage.removeItem(k); }
+    const now = Date.now; Date.now = () => now() - 300000;
+    const P = EventSource.prototype, add = P.addEventListener, off = P.removeEventListener, made = new WeakMap(), wrap = f => { if (!made.has(f)) made.set(f, e => { if (!window.__deaf) f(e); }); return made.get(f); };
+    P.addEventListener = function (k, f, o) { return add.call(this, k, wrap(f), o); }; P.removeEventListener = function (k, f, o) { return off.call(this, k, wrap(f), o); }; });
+  const m = await c2.newPage(); m.setDefaultTimeout(30000); m.errs = []; watch(m, m.errs); track(m, 'phone');
+  await m.goto(B + '/dm.html'); await m.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(m, 'combat');
+  ok('#1058: a second DM screen opened later shows the typed 17', await shows(m, a.cid, 17), await num(m)(a.cid)); await calm();
+  ok('…and sent no order without Pip', !sends.some(x => x.who === 'phone' && x.dm && !(x.dm.list || []).some(r => r.c === a.cid)), sends.filter(x => x.who === 'phone'));
+  await m.click('#dmnext'); await calm();
+  ok('…its Next turn keeps Pip in the players\' order', await all([[a.name, 17]]) && (await srv()).round === 2, await srv());
+  // typed while both are open: shown on the other screen; no sending back and forth
+  await calm(); let n0 = ats.length; await put(d, h.cid, 9);
+  ok('…a number typed on one screen shows on the other, no reload', await shows(m, h.cid, 9), await num(m)(h.cid)); await calm();
+  ok('…and the server\'s order changed once: the other screen\'s answer changes nothing', moves(n0).length === 1 && (await srv()).at === moves(n0)[0], ats.slice(n0));
+  ok('…and both sheets have both numbers', await all([[a.name, 17], [h.name, 9]]), await srv());
+  // a correction on the phone (its clock is slow) wins everywhere
+  await put(m, a.cid, 5); ok('…a correction on the second screen, its clock slow, wins on both and for the players', await shows(d, a.cid, 5) && await shows(m, a.cid, 5) && await all([[h.name, 9], [a.name, 5]]), await srv());
+  await a.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await a.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
+  const again = await a.evaluate(() => checkRoll.t.pick + D.initiative); await a.evaluate(() => closeRoll()); await shows(m, a.cid, again); await shows(d, a.cid, again); await calm();
+  await put(m, a.cid, 31); ok('…also over a roll the player made just before', await shows(d, a.cid, 31) && await shows(m, a.cid, 31) && await all([[a.name, 31], [h.name, 9]]), await srv()); await calm();
+  // the phone hears nothing while the laptop types, then sends: refused, read, sent again with the number
+  await m.evaluate(() => { window.__deaf = true; }); await put(d, a.cid, 22); await all([[a.name, 22], [h.name, 9]]); const stale = await num(m)(a.cid);
+  await put(m, h.cid, 12); ok('…a screen that heard nothing sends its own number and keeps the one it missed', stale === '31' && await shows(m, a.cid, 22) && await shows(d, h.cid, 12) && await all([[a.name, 22], [h.name, 12]]), [stale, await srv()]);
+  await m.evaluate(() => { window.__deaf = false; }); await calm();
+  // two numbers at the same moment
+  const f2 = await fresh(); await m.waitForFunction(([k, f]) => JSON.parse(localStorage.getItem(k)).since === f, ['dm-turns-' + tid, f2]); await calm(); n0 = ats.length;
+  await d.fill('#dmi-' + a.cid, '11'); await m.fill('#dmi-' + h.cid, '8'); await Promise.all([d.press('#dmi-' + a.cid, 'Enter'), m.press('#dmi-' + h.cid, 'Enter')]);
+  ok('…two screens type at the same moment: both numbers reach both screens and the players', await all([[a.name, 11], [h.name, 8]], 8000) && await shows(d, h.cid, 8) && await shows(m, a.cid, 11), await srv()); await calm();
+  ok('…in two changes', moves(n0).length === 2, ats.slice(n0)); ok('…and it stays so', await all([[a.name, 11], [h.name, 8]]), await srv());
+  // End fight and Undo on the laptop: the numbers are back on both
+  await d.click('#dmend'); await d.click('#dmundo'); await calm();
+  ok('…End fight, then Undo: the numbers are still there', await all([[a.name, 11], [h.name, 8]]) && await shows(m, a.cid, 11), await srv());
+  // a third screen: another tab of the laptop. A number typed there, then Next twice at once: nobody answers with an order
+  // of its own, so no press is undone
+  const d2 = await d.ctx.newPage(); d2.setDefaultTimeout(30000); d2.errs = []; watch(d2, d2.errs); track(d2, 'tab');
+  await d2.goto(B + '/dm.html'); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat'); await shows(d2, a.cid, 11); await calm();
+  await d.bringToFront(); n0 = ats.length; const r0 = (await srv()).round; await put(d, a.cid, 13); await d.click('#dmnext'); await d.click('#dmnext'); await calm();
+  ok('…typed, then Next turn twice at once, three screens open: both presses count', (await srv()).round === r0 + 1 && await all([[a.name, 13], [h.name, 8]]), [r0, await srv()]);
+  ok('…the number shows on all three', await shows(d, a.cid, 13) && await shows(d2, a.cid, 13) && await shows(m, a.cid, 13));
+  ok('…and no other screen changed the server\'s order', moves(n0).length >= 2 && !fromElse(n0).length, ats.slice(n0));
+  await d2.close();
+  // typed on the phone just as the laptop ends the fight, which is then taken back: the number is still the players'
+  let open; const gate = new Promise(r => { open = r; }), held = async r => { if (r.request().method() === 'POST') await gate; await r.continue(); };
+  await m.route('**/api/tables/turns', held); await put(m, h.cid, 19); await d.click('#dmend'); for (let i = 0; i < 60 && (await srv()).since; i++) await d.waitForTimeout(100);
+  open(); await m.waitForFunction(k => !JSON.parse(localStorage.getItem(k)).on, 'dm-turns-' + tid, { timeout: 8000 }).catch(() => {}); await m.unroute('**/api/tables/turns', held); const without = await num(d)(h.cid);
+  await d.click('#dmundo'); ok('…a number the server never took before End fight goes out after Undo', without !== '19' && await all([[h.name, 19], [a.name, 13]], 8000) && await shows(d, h.cid, 19), [without, await srv()]); await calm();
+  await m.screenshot({ path: watch.shot('dminit-second-390-light.png') });
+  // the phone ended the last fight; the laptop starts one and is closed; a roll lands while the phone reads the new fight:
+  // the phone sends the order with it (review of #1058: it took its own order as sent, the players' stayed empty)
+  await m.click('#dmend'); await d.waitForSelector('#dmfight'); await calm();
+  let open2, asked = false; const gate2 = new Promise(r => { open2 = r; }), slow = async r => { asked = true; const x = await r.fetch(); await gate2; await r.fulfill({ response: x }); };
+  await m.route('**/api/tables/turns/dm?*', slow); const f3 = await fresh(); await d.goto('about:blank'); for (let i = 0; i < 60 && !asked; i++) await m.waitForTimeout(100);
+  await h.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await h.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
+  const rolled3 = await h.evaluate(() => checkRoll.t.pick + D.initiative); await h.evaluate(() => closeRoll()); await m.waitForTimeout(500); open2();
+  ok('…a roll while the phone reads a new fight reaches the players', await all([[h.name, rolled3]], 8000) && (await srv()).since === f3 && await shows(m, h.cid, rolled3), [asked, rolled3, await srv()]); await m.unroute('**/api/tables/turns/dm?*', slow);
+  ok('no page errors on the second screen', !m.errs.length, m.errs);
 
   ok('no page errors', !a.errs.length && !h.errs.length && !d.errs.length, { a: a.errs, h: h.errs, d: d.errs });
   await b.close();

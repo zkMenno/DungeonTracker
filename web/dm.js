@@ -529,13 +529,23 @@
   // ── Initiative the DM types (#274 A, Menno 19 Nov: real dice at the table, "it's a game, trust the table") ──
   // A player who rolled real dice calls the number out; the DM types it in the turn order: a box per seated character
   // without a row yet, or a tap on a player's number to change it. Kept on this device per table and fight
-  // (dm-inits-<table>: {since, list: {character: {t, at}}}); it goes to the players with the order as any row does.
+  // (dm-inits-<table>: {since, list: {character: {t, at, n}}}); it goes to the players with the order as any row does.
   // The newest wins: a typed number beats an older roll, and a roll the player makes afterwards beats the typed one.
+  // The DM's other screens and the co-DM's (#1058): the order sent to the server carries when a number was typed (turnsDm,
+  // y), and a screen reads that order before the server takes one of its own (adoptRead), so initsTake has it by then
   const initsKey = () => 'dm-inits-' + (st.cur && st.cur.id);
   const initsGet = T => { try { const o = JSON.parse(store.get(initsKey()) || 'null'); if (o && o.since === T.since && o.list && typeof o.list === 'object') return o.list; } catch (_) {} return {}; };
   function initsPut(c, t){
-    const T = turnsGet(), list = Object.assign({}, initsGet(T)); list[c] = { t, at: Date.now() };
+    const T = turnsGet(), list = Object.assign({}, initsGet(T)), r = turnOrder(true).find(x => x.c === c);
+    list[c] = { t, at: Math.max(Date.now(), r ? +r.at + 1 : 0), n: (r && r.name) || memberName(c) };   // newer than the number it replaces, also when this device's clock is slow
     store.set(initsKey(), JSON.stringify({ since: T.since, list }));
+  }
+  // the numbers typed on another screen, from the server's order (its rows with y) of the fight shown here
+  function initsTake(since, rows){
+    const T = turnsGet(), list = Object.assign({}, initsGet(T)); if (+since !== T.since) return;
+    const got = (Array.isArray(rows) ? rows : []).filter(r => r && r.c && +r.y > 0 && Number.isFinite(r.t) && !(list[r.c] && +list[r.c].at >= +r.y));
+    got.forEach(r => { list[r.c] = { t: r.t, at: +r.y, n: String(r.n || '') }; });   // n: this screen may not know a player who sat down since
+    if (got.length) store.set(initsKey(), JSON.stringify({ since: T.since, list }));
   }
   // a typed number: a whole number from −9 to 99 (a minus sign as − or -), else null
   const initVal = s => { const m = String(s == null ? '' : s).trim().replace(/^−/, '-'); return /^-?\d{1,2}$/.test(m) && +m >= -9 ? +m : null; };
@@ -554,7 +564,7 @@
     // the DM's typed numbers (above): newer than the character's latest roll, or the only one
     Object.entries(initsGet(T)).forEach(([c, x]) => { const k = 'c:' + c, r = best.get(k);
       if (!x || !Number.isFinite(+x.t) || (r && +r.at >= +x.at)) return;
-      best.set(k, { name: (r && r.name) || memberName(c) || '?', t: +x.t, pc: true, c, hid: false, at: +x.at, typed: true }); });
+      best.set(k, { name: (r && r.name) || memberName(c) || x.n || '?', t: +x.t, pc: true, c, hid: false, at: +x.at, typed: true }); });
     // the Lair row (dm-foes.js, when its switch is on, and only beside other rows) acts on 20 and loses ties (the rule)
     // a Name only enemy that's down stays, marked down (#290; foes.down): Next passes it, the players read "Down"
     const rows = [...best.values()].map(x => { const k = x.name.toLowerCase(); return x.pc || foes.alive(k) ? x : Object.assign({}, x, { down: true }, foes.down(k) ? {} : { gone: true }); }).filter(x => all || !x.gone);
@@ -665,10 +675,11 @@
   function turnsDm(){
     const T = turnsGet(); if (!T.on || !T.since) return null;
     const list = turnOrder(), o = { since: T.since, round: Math.min(999, T.round), cur: curIdx(list, T), list: list.map(x => Object.assign(
-      { k: rowKey(x), n: cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {}, x.hid ? { s: true } : {},
+      { k: rowKey(x), n: cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {}, x.typed ? { y: x.at } : {}, x.hid ? { s: true } : {},
       !x.pc && !x.lair && !x.hid && !x.down && foes.bloodied(x.name.toLowerCase()) ? { b: true } : {}, x.down ? { d: true } : {}, x.lair ? { l: true } : {})) };
-    const bytes = encodeURIComponent(JSON.stringify(Object.assign({ at: Date.now(), full: true }, o))).replace(/%[0-9A-F]{2}/g, 'x').length;
-    return o.list.length > 40 || bytes > 3800 || o.list.some(r => Array.from(r.k).length > 82 || /<\s*[a-zA-Z!/?]/.test(r.k)) ? { long: true } : o;
+    const bytes = () => encodeURIComponent(JSON.stringify(Object.assign({ at: Date.now(), full: true }, o))).replace(/%[0-9A-F]{2}/g, 'x').length;
+    if (bytes() > 3800) o.list.forEach(r => { delete r.y; });   // the times go first: the board's Next needs the rows
+    return o.list.length > 40 || bytes() > 3800 || o.list.some(r => Array.from(r.k).length > 82 || /<\s*[a-zA-Z!/?]/.test(r.k)) ? { long: true } : o;
   }
   const rowsOf = dm => JSON.stringify(dm && (dm.list || dm));   // the order's rows without whose turn it is
   const sigNow = () => st.cur.id + JSON.stringify([turnsPublic(), turnsDm()]);
@@ -688,14 +699,18 @@
     // not read: tried again, and an order of this screen's that was refused for it isn't out yet (the turn card says so)
     if (!d) { if (!mayPass(err)) missOver(force); else { missLater(v && v.at, force); if (force) { st.unsent = true; paintTurns(); } } }
     const T = turnsGet(), before = JSON.stringify(T);
+    if (d) initsTake(d.since, d.list);
     if (d && +d.since && +d.since === T.since) {
       const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
       if (+d.at > (st.srvAt[tid] || 0) && !same) { const i = list.findIndex(x => rowKey(x) === d.key);
         store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
-    } else if (d) turnsAdopt(v, force);
+    } else if (d) { turnsAdopt(v, force); initsTake(d.since, d.list); }
     if (d) { if (+d.since === turnsGet().since) heard(tid, d.at, d.since); heard(tid, v && v.at, v && v.since); if (st.miss && st.miss.at <= (st.srvAt[tid] || 0)) missDone(); }   // (a slow read of an older step leaves the newer one's retry)
-    const pub = turnsPublic();
-    if (JSON.stringify(turnsGet()) !== before) { if (!pub || !pub.list.length || rowsOf(turnsDm()) === st.rows) st.sent = sigNow(); paintTurns(); }
+    // a number typed here that the server's order lacks always goes out (#1058); an order equal to the server's changes nothing there
+    const pub = turnsPublic(), dm = turnsDm(), theirs = d && Array.isArray(d.list) ? d.list : null;
+    const owed = !!theirs && !!dm && (dm.list || []).some(x => x.y && !theirs.some(r => r.k === x.k && (r.t === x.t || +r.y >= x.y)));
+    if (JSON.stringify(turnsGet()) !== before && !owed && (!pub || !pub.list.length || rowsOf(dm) === st.rows)) st.sent = sigNow();
+    if (d) paintTurns();
     st.readFor = tid; if (d) turnsSend();   // no answer: missRead tries again
   }
   // The server's copy is newer than this device's (the DM moved on from another device): take its fight, round and turn
