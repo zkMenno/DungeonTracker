@@ -2381,6 +2381,12 @@
     catch (e) { toast(errText(e), 'bad'); t.sz = was.sz; if (was.ti) t.ti = true; else delete t.ti; drawTokens(); readBoard().catch(() => {}); }
     if (st.pop) paintPop();
   }
+  // −5, −1, +1, +5 in the token's card (#1076), as in the sheet's HP drawer: 1 damage without the keyboard. The taps wait in
+  // line, so five quick ones are five saves, none laid over another
+  const quickHp = (act, off) => '<div class="bphpq">' + [-5, -1, 1, 5].map(n => '<button type="button" class="btn num" data-act="' + act + 'q" data-d="' + Math.sign(n) + '" data-n="' + Math.abs(n) + '"' + (off ? ' disabled' : '')
+    + ' aria-label="' + (n < 0 ? '{{attr:sheet.header.damage}}' : '{{attr:sheet.header.heal}}') + ' ' + Math.abs(n) + '">' + (n < 0 ? '−' : '+') + Math.abs(n) + '</button>').join('') + '</div>';
+  let hpLine = Promise.resolve();
+  const inLine = fn => { hpLine = hpLine.then(fn, fn); };
   function paintPop() {
     const p = $('#bpop'); if (!p || !st.pop || !st.board) return;
     const t = st.board.tokens.find(x => x.id === st.pop.id); if (!t) { closePop(); return; }
@@ -2394,10 +2400,10 @@
     const edit = i.mayEdit && i.readable;
     const ctrls = edit
       ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
-        + '<div class="bprow bphpb"><button type="button" class="btn dmgb" data-act="hp" data-d="-1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button type="button" class="btn healb" data-act="hp" data-d="1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💚</span> {{sheet.header.heal}}</button></div></div>'
+        + quickHp('hp', off) + '<div class="bprow bphpb"><button type="button" class="btn dmgb" data-act="hp" data-d="-1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button type="button" class="btn healb" data-act="hp" data-d="1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💚</span> {{sheet.header.heal}}</button></div></div>'
       : SCREEN() && i.foe && t.k === 'f'   // the central screen: damage or heal an enemy, no numbers shown (#292, POST /api/board/foehp)
         ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
-          + '<div class="bprow bphpb"><button type="button" class="btn dmgb" data-act="scrhp" data-d="-1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button type="button" class="btn healb" data-act="scrhp" data-d="1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💚</span> {{board.roles.heal}}</button></div></div>'
+          + quickHp('scrhp', off) + '<div class="bprow bphpb"><button type="button" class="btn dmgb" data-act="scrhp" data-d="-1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button type="button" class="btn healb" data-act="scrhp" data-d="1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💚</span> {{board.roles.heal}}</button></div></div>'
         : (!i.foe && i.readable && st.isDm ? '<p class="small muted">{{board.pop.dmChangeOnSheet}}</p>' : '');
     const condList = i.summon ? [] : (edit ? CONDS.map(c => c[0]) : i.cond);
     const conds = condList.length ? '<div class="bpconds" role="group" aria-label="{{attr:sheet.cond.title}}">' + condList.map(n => {
@@ -2488,7 +2494,8 @@
     if (act === 'rename') { st.pop.naming = true; st.pop.nm = null; paintPop(); const f = $('#bpname'); if (f) { f.focus({ preventScroll: true }); f.select(); } return; }
     if (act === 'namesave') { saveName(t); return; }
     const dmOn = t.k === 'c' && st.isDm && !info(t).mine;   // the DM on a player's character: the server route
-    const amt = Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
+    const step = /^(hp|scrhp)q$/.test(act); if (step) act = act.slice(0, -1);   // the quick steps carry their own amount
+    const amt = step ? +btn.dataset.n : Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
     if (act === 'scrhp') {   // the central screen on an enemy (#292): the server changes the DM's fight; the board's summary shows it
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
@@ -2503,10 +2510,10 @@
     if (act === 'hp') {
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
-      if (t.k === 'f') { fightChange(t.id, c => { c.hp = Math.max(0, Math.min(c.max, c.hp + d * amt)); }); return; }
-      if (t.k === 's') { summonHp(t, d * amt); return; }
-      if (dmOn) { dmChange(t.id, { delta: d * amt }); return; }
-      playChange(t.id, (s, D) => {
+      if (t.k === 'f') { inLine(() => fightChange(t.id, c => { c.hp = Math.max(0, Math.min(c.max, c.hp + d * amt)); })); return; }
+      if (t.k === 's') { inLine(() => summonHp(t.id, d * amt)); return; }
+      if (dmOn) { inLine(() => dmChange(t.id, { delta: d * amt })); return; }
+      inLine(() => playChange(t.id, (s, D) => {
         const was = Math.min(Math.max(0, +s.hp || 0), D.hpMax);
         if (d < 0) { const tp = Math.min(Math.max(0, +s.temp || 0), amt); s.temp = (+s.temp || 0) - tp; s.hp = Math.max(0, was - (amt - tp));
           if (was <= 0 && amt - tp > 0) s.dsF = Math.min(3, (+s.dsF || 0) + 1);
@@ -2516,7 +2523,7 @@
             f.push('cc'); }
           return f; }
         s.hp = Math.min(D.hpMax, was + amt); if (s.hp > 0 && (s.dsS || s.dsF)) { s.dsS = 0; s.dsF = 0; return ['hp', 'dsS', 'dsF']; } return ['hp'];
-      });
+      }));
       return;
     }
     if (act === 'cond') {
@@ -2560,17 +2567,19 @@
   }
   // A summon's HP (#258, P2-3 a): a D&D Beyond creature's on its caster's sheet (the companion's {hp, temp} in play
   // state.pet, field "pet.<id>", as §12c saves it), else the board's own (POST /api/board/fx op hp)
-  function summonHp(t, delta) {
+  // Looked up by id when its turn in the line comes, and the save is awaited: the next tap counts from this one's HP (#1076)
+  async function summonHp(id, delta) {
+    const t = st.board && st.board.tokens.find(x => x.k === 's' && x.id === id); if (!t) return;
     const i = summonInfo(t); if (!i.readable) return;
     if (t.pet != null) {
-      playChange(t.of, s => { const cr = (st.chars[t.of].rec.data.creatures || []).find(c => String(c.id) === String(t.pet)); if (!cr) return [];
+      await playChange(t.of, s => { const cr = (st.chars[t.of].rec.data.creatures || []).find(c => String(c.id) === String(t.pet)); if (!cr) return [];
         const ps = s.pet && s.pet[cr.id] && typeof s.pet[cr.id] === 'object' ? s.pet[cr.id] : { hp: i.hp, temp: i.temp };
         let hp = Math.min(cr.hpMax, Math.max(0, +ps.hp || 0)), temp = Math.max(0, +ps.temp || 0);
         if (delta < 0) { const tp = Math.min(temp, -delta); temp -= tp; hp = Math.max(0, hp - (-delta - tp)); } else hp = Math.min(cr.hpMax, hp + delta);
         s.pet = Object.assign({}, s.pet, { [cr.id]: { hp, temp } }); return ['pet.' + cr.id]; });
       return;
     }
-    fxSend({ op: 'hp', id: t.id, now: Math.max(0, Math.min(i.max, i.hp + delta)) });
+    await fxSend({ op: 'hp', id: t.id, now: Math.max(0, Math.min(i.max, i.hp + delta)) });
   }
   // the spell-area route (POST /api/board/fx, #256): every board takes the answer in, this one at once
   async function fxSend(body) {
@@ -2840,6 +2849,7 @@
   // (MAPLIB_KEY), the search isn't; values no map has get no chip; classic encounters first (the index's order).
   const MAPLIB_KEY = 'dt-board-maplib', LIB_GROUPS = ['size', 'world', 'env', 'inout', 'vibe', 'light'];
   const libF = () => { if (!st.libF) { const v = ls.get(MAPLIB_KEY); st.libF = {}; for (const g of LIB_GROUPS) st.libF[g] = v && Array.isArray(v[g]) ? v[g].filter(x => typeof x === 'string') : []; } return st.libF; };
+  const libN = () => LIB_GROUPS.reduce((n, g) => n + libF()[g].length, 0);   // how many chips are on: the folded Filters button says so
   const libOn = () => !!(st.libQ || '').trim() || LIB_GROUPS.some(g => libF()[g].length);
   const libVals = (m, g) => g === 'vibe' ? (Array.isArray(m.vibe) ? m.vibe : []) : g === 'inout' && m.inout === 'both' ? ['indoor', 'outdoor', 'both'] : [m[g]];
   function libHits() {
@@ -2870,7 +2880,8 @@
     if (!mapLib().maps) return '';
     const n = libHits().length;
     return '<span class="small muted" role="status">' + (n === 1 ? '{{board.maps.libraryCountOne}}' : esc('{{plain:board.maps.libraryCount n=' + n + '}}')) + '</span>'
-      + (libOn() ? '<button type="button" class="btn small" data-act="libclear">{{board.maps.libraryClear}}</button>' : '');
+      + (libOn() ? '<button type="button" class="btn small" data-act="libclear">{{board.maps.libraryClear}}</button>' : '')
+      + '<button type="button" class="btn small" data-act="libfold" aria-expanded="' + !!st.libOpen + '" aria-controls="bmlf">' + (libN() ? esc('{{plain:board.maps.libraryFiltersN n=' + libN() + '}}') : '{{board.maps.libraryFilters}}') + ' <span aria-hidden="true">' + (st.libOpen ? '▴' : '▾') + '</span></button>';
   }
   function paintLib() {
     const f = $('#bmlf'); if (f && !f.childElementCount) f.innerHTML = libChips();
@@ -2886,7 +2897,7 @@
     p.innerHTML = panelHead('{{board.maps.library}}', { help: true, before: '<button type="button" class="iconbtn" data-act="maplibback" aria-label="{{attr:board.maps.libraryBack}}" title="{{attr:board.maps.libraryBack}}"><span aria-hidden="true">←</span></button>' })
       + '<p class="small muted bhow">{{board.maps.libraryHow}}</p>'
       + '<label class="bsclab"><span class="small muted">{{board.maps.librarySearch}}</span><input id="bmlq" type="search" autocomplete="off" enterkeyhint="search" placeholder="{{attr:board.maps.librarySearchHint}}" value="' + esc(st.libQ || '') + '"></label>'
-      + '<div id="bmlc" class="bmlcount">' + libCount() + '</div><div id="bmlf">' + libChips() + '</div><div id="bmlib">' + libList() + '</div>';
+      + '<div id="bmlc" class="bmlcount">' + libCount() + '</div><div id="bmlf"' + (st.libOpen ? '' : ' hidden') + '>' + libChips() + '</div><div id="bmlib">' + libList() + '</div>';
     if (q) { const n = $('#bmlq'); if (n) { n.focus({ preventScroll: true }); n.setSelectionRange(qs[0], qs[1]); } }
   }
   async function libPick(id) {
@@ -3054,6 +3065,7 @@
       case 'maplibback': st.mapLib = false; paintPanel(); break;
       case 'libpick': libPick(b.dataset.id); break;
       case 'libf': libToggle(b); break;
+      case 'libfold': st.libOpen = !st.libOpen; $('#bmlf').hidden = !st.libOpen; $('#bmlc').innerHTML = libCount(); { const f = $('#bmlc [data-act="libfold"]'); if (f) f.focus({ preventScroll: true }); } break;   // the six filter rows, folded: they pushed every map out of view on a phone (#1076)
       case 'libclear': st.libQ = ''; st.libF = null; ls.set(MAPLIB_KEY, null); paintPanel(); break;
       case 'back': e.preventDefault(); goBack(); break;
       case 'fullscreen': fsToggle(); break;
