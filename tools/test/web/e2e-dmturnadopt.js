@@ -11,7 +11,9 @@
 //   • DM Tools opened only after three steps shows the third and sends nothing older;
 //   • #1016, the read of the turn fails: tried again by itself and as soon as the connection is back; at load nothing older
 //     is taken by the server meanwhile; a refused read isn't repeated; End fight meanwhile stays ended; and a fight
-//     the co-DM started meanwhile is the one the retry takes on.
+//     the co-DM started meanwhile is the one the retry takes on;
+//   • #1057, another table shown and back: this one's turns still go out, a co-DM's change meanwhile stays, and only the
+//     read of the visit showing now opens sending.
 // Screenshots: dmturnadopt-*.png in $OUT.
 // Run: node tools/test/web/e2e-dmturnadopt.js [server URL], or through bash tools/verify.sh e2e-dmturnadopt.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -239,6 +241,25 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     await d.route('**/api/tables/turns', busy); await d.click('#dmend'); await d.click('#dmfight'); const waits = (await here()).since; await show(''); await d.unroute('**/api/tables/turns', busy); await show(tid);
     ok('…a New fight here that never got out before the switch: it goes out, it isn\'t taken for ended', await until(async () => (await srv() || {}).since === waits) && (await here()).since === waits, [await srv(), await here(), waits]);
     await dmTab(d, 'combat');
+    // only the read of the visit showing now opens sending: the clean-up empties this table while the other one shows,
+    // then a read of an earlier visit comes in late (this visit's read is still out): the old fight doesn't go back
+    const hold = async url => { const h = { go: [] }, f = async r => { const a = await r.fetch(); await new Promise(go => h.go.push(go)); await r.fulfill({ response: a }).catch(() => {}); };
+      await d.route(url, f); h.asked = async n => { for (let i = 0; i < 100 && h.go.length < n; i++) await d.waitForTimeout(100); return h.go.length >= n; };
+      h.off = async () => { h.go.forEach(g => g()); await d.unroute(url, f); }; return h; };
+    const recs = u => u.href.includes('/collections/tables/records/' + tid), empty = async () => fetch(B + '/api/collections/tables/records/' + tid, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: await watch.su(B) }, body: JSON.stringify({ turns: null }) });
+    await d.click('#dmend'); await until(async () => !await srv()); await newFight(); await show(''); await empty(); let h1 = await hold(recs);
+    await sw(tid); const r1 = await h1.asked(1); await sw(other); await sw(tid); const r2 = await h1.asked(2); h1.go[0](); await d.waitForTimeout(800); await quiet();
+    const back1 = await srv(); await h1.off();
+    ok('…here, there and here again quickly after the clean-up: the first look\'s late read doesn\'t send the old fight back', r1 && r2 && !back1 && await until(async () => !(await here()).on) && !await srv(), [r1, r2, back1, await srv(), await here()]);
+    await dmTab(d, 'combat'); await newFight(); await show(''); await step(1); const hd = await hold(u => u.href.includes('/api/tables/turns/dm'));
+    await sw(tid); const r3 = await hd.asked(1); await sw(other); await empty(); h1 = await hold(recs); await sw(tid); const r4 = await h1.asked(1); hd.go[0](); await d.waitForTimeout(800); await quiet();
+    const back2 = await srv(); await hd.off(); await h1.off();
+    ok('…nor does its late read of the DM\'s whole order', r3 && r4 && !back2 && await until(async () => !(await here()).on) && !await srv(), [r3, r4, back2, await srv(), await here()]);
+    // the other table deleted while it shows: this one shows again, and what is pressed here goes out without a reload
+    // (End and New fight, no dice: the server shares 15 rolls a minute, and the checks above used them)
+    await dmTab(d, 'combat'); await d.click('#dmfight'); const mine2 = (await here()).since, began = await until(async () => (await srv() || {}).since === mine2);
+    await show(''); await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForFunction(t => localStorage.getItem('dm-table') === t, tid); await quiet();
+    await dmTab(d, 'combat'); await d.click('#dmend'); ok('…the other table deleted: End fight here reaches the server', began && await until(async () => !await srv()), [began, await srv()]);
 
     // ── a read fails, then the live stream is down while the co-DM starts a new fight: the retry finds that one ─
     // while __deaf the page hears nothing, as offline for real (setOffline keeps an open stream up); each listener is wrapped once
