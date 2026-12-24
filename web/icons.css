@@ -6,3 +6,5 @@
 .btn.primary .ic,.tab[aria-selected="true"] .ic,.hometabs [aria-selected="true"] .ic,.skinmode [aria-pressed="true"] .ic,
 .pwseg [aria-pressed="true"] .ic,.fbkinds [aria-checked="true"] .ic{--ia:currentColor;--iao:.18}
 .hptile .ic,.trialin .ic{--ia:currentColor;--iao:.2}
+/* the sheet's Map button is a link: its icon takes the text's colour, not the browser's visited purple (#1076) */
+a.boardbtn{color:var(--ink)}

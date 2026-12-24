@@ -277,13 +277,13 @@
     document.body.classList.toggle('drawing', !!st.tool);
     if (!st.open) return;
     const locked = st.locked && !s.isDm;
-    row.innerHTML = '<div class="bdrow">'
+    row.innerHTML = window.BoardHelp.head('{{board.draw.button}}', 'data-dact="done"', { help: !locked }) + '<div class="bdrow">'
       + TOOLS.map(([k, ic, lab]) => '<button type="button" class="bb" data-dact="tool" data-tool="' + k + '" aria-pressed="' + (st.tool === k) + '"'
         + (locked && (k === 'line' || k === 'arrow') ? ' disabled' : '') + '><span aria-hidden="true">' + ic + '</span><span class="blab">' + lab + '</span></button>').join('')
       + '<span class="bdsep"></span><button type="button" class="bb" data-dact="mine"' + (mineCount() ? '' : ' disabled') + '><span aria-hidden="true">⌫</span><span class="blab">{{board.draw.clearMine}}</span></button>'
       + (s.isDm ? '<button type="button" class="bb" data-dact="clear"' + (st.lines.size ? '' : ' disabled') + '><span aria-hidden="true">🧽</span><span class="blab">{{board.draw.clear}}</span></button>'
         + '<button type="button" class="bb" data-dact="lock" aria-pressed="' + st.locked + '"><span aria-hidden="true">' + (st.locked ? '🔒' : '🔓') + '</span><span class="blab">' + (st.locked ? '{{board.draw.unlock}}' : '{{board.draw.lock}}') + '</span></button>' : '')
-      + (window.BoardHelp ? window.BoardHelp.btn('bb') : '') + '<button type="button" class="bb bdx" data-dact="done" aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div>'
+      + '</div>'
       + (locked ? '<p class="bdhint small bstat">{{board.draw.lockedHint}}</p>' : '<p class="bdhint small">' + (HINT[st.tool] || '{{board.draw.hintPing}}') + '</p>');
   }
   function setTool(k) {
