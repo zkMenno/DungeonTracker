@@ -1335,6 +1335,8 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .modeseg button{padding:8px 6px;white-space:nowrap}   /* "☀️ Light" stays on one line at 320 */
 #settings .seth{margin:0 0 4px;font-size:var(--read);font-weight:700}
 #settings .setrow > p{margin:0 0 8px}
+
+@media (max-width:19em){ #uname .row{justify-content:flex-end} }
 #uname .row input{flex:1 1 7.5rem;min-width:0;max-width:16rem}   /* the box gives way so its button stays beside it at 320 px */
 .addcard .unnudge{margin:12px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* text for screen readers only (the page's h1 where the design has no visible one) */

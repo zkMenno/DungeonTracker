@@ -57,7 +57,7 @@ form.fbcard > .fbtick-big{margin:0 auto}
 form.fbcard > .fbrow{position:sticky;bottom:-20px;z-index:1;margin:0 -22px -20px;padding:12px 22px 20px;background:var(--surface);border-top:1px solid var(--line)}
 .fbcard .btn{font:inherit;font-weight:700;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .fbcard .btn:hover{border-color:var(--brass)} }
-.fbcard .btn.primary{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.fbcard .btn.primary{background:var(--sea);border-color:var(--sea);color:var(--sea-ink)}
 @media (hover:hover) and (pointer:fine){ .fbcard .btn.primary:hover{filter:brightness(1.08)} }
 .fbcard .btn:disabled{opacity:.6;cursor:wait}
 /* ── Thank-you card: the big tick, centred text and buttons ────────────────────────────────────────────── */
