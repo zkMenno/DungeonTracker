@@ -67,7 +67,7 @@ const answer = (id, name) => { const a = JSON.parse(JSON.stringify(base)), d = a
         const tip = await p.textContent('details.vismenu[open] [data-v=hidden] .vistip');
         ok('1. …Hidden with a line on what it means', /DM/.test(tip) && tip.length < 160, tip);
         await p.click('details.vismenu[open] [data-v=hidden]');
-        await watch.until(p, () => /Hidden/.test(document.querySelector('#msg').textContent));
+        await watch.until(p, () => /^Saved: Hidden/.test(document.querySelector('#msg').textContent));
         const r = await rec(N);
         ok('1. picking it saves Hidden, picked by its owner', r.visibility === 'hidden' && r.hidden_by === 'owner', [r.visibility, r.hidden_by]);
         ok('1. …and the menu\'s button says Hidden', /Hidden/.test(await p.textContent('details.vismenu[data-vis="' + N.id + '"] summary')));
