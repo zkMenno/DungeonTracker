@@ -753,10 +753,10 @@ body > #msg.bad::before{top:9px}
 /* ── Account tab: Sign-in & security card, "Save a password" prompt ────────────────────────────────────── */
 /* rows: text left, buttons right; on phones they stack, with Change and Remove side by side */
 .sec .secrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
-.sec .secrow:first-of-type{border-top:0;padding-top:4px}
+.sec .secrow:first-of-type{border-top:0;padding-top:4px} .sec > .secrow:last-child{padding-bottom:0}
 .sec .secrow > div{display:grid;gap:2px;min-width:0} .sec .secrow > div span{overflow-wrap:anywhere}
 /* Account → Sign-in & security: the social logins sit in their own raised panel, apart from email, password and sessions */
-.sec .secsocial{position:relative;margin:29px 0 16px;padding:12px 16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.sec .secsocial{position:relative;margin:17px 0 16px;padding:12px 16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
 /* the line above the social logins block, like the line above every other row (#969 item 4, Menno 17 Dec) */
 .sec .secsocial::before{content:"";position:absolute;left:-1px;right:-1px;top:-17px;height:1px;background:var(--line)}
 .sec .secsocial .seclink:first-of-type{border-top:1px solid var(--line);padding-top:12px}
@@ -1327,9 +1327,9 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 /* a long or unbroken character name wraps inside its ✕ button instead of pushing the page sideways on a phone (#368) */
 .dmmain .btn.small{min-height:44px}   /* the DM screen's small buttons (Copy code, ✕ name, End this link…): 44 px tall (#368) */
 .tmbox .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
-.unitseg{max-width:360px;margin:4px 0 8px}
+.unitseg{max-width:372px;margin:4px 0 8px}
 .unitseg button{padding:8px 6px;font-size:.9375rem;white-space:nowrap}   /* "Imperial (ft, lb)" stays on one line at 320 (audit A6) */
-.modeseg{max-width:360px;margin:4px 0 0}
+.modeseg{max-width:372px;margin:4px 0 0}
 /* the Settings card (#874): username, units and light or dark as rows under one title, split by a line */
 #settings .setrow + .setrow{padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line)}
 .modeseg button{padding:8px 6px;white-space:nowrap}   /* "☀️ Light" stays on one line at 320 */
