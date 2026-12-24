@@ -59,7 +59,9 @@ const yOf = (p, sel, pad) => p.evaluate(([s, d]) => { const e = document.querySe
   await p.click('.hptile'); await settle(p); await shot(p, 'hp'); await p.evaluate(() => closeDrawer()); await settle(p, 300);
   // an attack: hit first, then damage (the first weapon on the Combat tab)
   await p.evaluate(() => showTab('combat')); await settle(p);
-  await p.click('[data-hit]'); await settle(p, 900);
+  // the d20 shows 10, so the picture is a plain roll every time (only the engine's r() is held, as in sheet-clips/rec.js)
+  await p.evaluate(() => { const R = window.__R = Math.random; Math.random = () => /\bat r \(/.test(new Error().stack) ? .47 : R(); });
+  await p.click('[data-hit]'); await settle(p, 900); await p.evaluate(() => { Math.random = window.__R; });
   await shot(p, 'attack');
   await p.evaluate(() => { try { closeRoll(); } catch (_) {} }); await settle(p, 300);
   // Quick roll and Free roll
