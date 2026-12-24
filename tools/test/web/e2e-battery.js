@@ -36,7 +36,7 @@ const B = watch.B;
     const block = l => /^(touchstart|touchmove|wheel|mousewheel)$/.test(l.type) && !l.passive;
     const rest = (await p.winListeners(/^(touch|wheel|mousewheel)/)).filter(block);
     ok('at rest no listener of ours on the window can hold a touch scroll back', !rest.length, rest);
-    // a die whose centre isn't under something you can use (home-anim.js picks up only there)
+    // a die that isn't under something you can use (home-anim.js picks up only there)
     // (#625) the dice stand still and the fonts are in before the die is measured: under a full run the gap between
     // measuring and the touch grew, and a tumbling die (or a late font reflow) left the finger beside it, so no hold
     await p.evaluate(async () => { document.querySelectorAll('.bgdice .bd').forEach(d => { d.style.animationPlayState = 'paused'; }); await document.fonts.ready; });
@@ -47,8 +47,13 @@ const B = watch.B;
     const at = await p.evaluate(busy => {
       // the biggest first: the dice drift as they tumble, and a big one is still under the finger 220 ms later
       const all = [...document.querySelectorAll('.bgdice .bd')].sort((a, c) => c.getBoundingClientRect().width - a.getBoundingClientRect().width);
-      for (const d of all) { const r = d.getBoundingClientRect(); if (r.width < 40 || r.top < 80 || r.bottom > innerHeight - 80) continue;
-        const x = r.left + r.width / 2, y = r.top + r.height / 2, t = document.elementFromPoint(x, y); if (t && !t.closest(busy)) return { x, y, i: [...document.querySelectorAll('.bgdice .bd')].indexOf(d) }; }
+      // a spot on the die with nothing you can use within 12 px: a phone browser gives a touch to a button that close by
+      // (Chromium's touch adjustment), so a finger in the 6 px gap between two tiles pressed the tile and held no die (#1054)
+      const clear = (x, y) => { for (let i = -12; i <= 12; i += 4) for (let j = -12; j <= 12; j += 4) { const t = document.elementFromPoint(x + i, y + j); if (!t || t.closest(busy)) return false; } return true; };
+      const order = [...document.querySelectorAll('.bgdice .bd')];
+      const top = (x, y) => order.findLastIndex(d => { const r = d.getBoundingClientRect(); return r.width && x > r.left && x < r.right && y > r.top && y < r.bottom; });   // (home-anim.js takes the topmost die)
+      for (const d of all) { const r = d.getBoundingClientRect(), n = order.indexOf(d); if (r.width < 40 || r.top < 80 || r.bottom > innerHeight - 80) continue;
+        for (let x = r.left + r.width * .2; x <= r.left + r.width * .8; x += 4) for (let y = r.top + r.height * .2; y <= r.top + r.height * .8; y += 4) if (clear(x, y) && top(x, y) === n) return { x, y, i: n }; }
       return null; }, busySel);
     ok('there is a background die to hold on the sheet', !!at, at);
     if (at) {
@@ -153,19 +158,20 @@ const B = watch.B;
       await p.evaluate(() => window.d3Load && window.d3Load()); await p.waitForFunction(() => !!window.THREE, null, { timeout: 20000 });
       // What shows that a roll drew 3D dice, however few frames a busy machine gets (#1054: it counted frames, and a loaded
       // run got 9 of the 11 it wanted). The throw calls done() in the same task as its last render, so the picture can still
-      // be read from the canvas: px, the pixels the landed dice cover. moved: both dice were drawn somewhere else first.
-      const roll = () => p.evaluate(() => new Promise(done => { const r0 = D3.r; let first = null, r, draw, dice;
-        const pose = () => dice.map(d => d.position.toArray());
+      // be read from the canvas: px, the pixels the landed dice cover. moved: each die was drawn somewhere else, or turned
+      // another way, than in the first picture (any picture: two dice can knock each other back to where they came in).
+      const roll = () => p.evaluate(() => new Promise(done => { const r0 = D3.r; let first = null, r, draw, dice, went = [false, false];
         dice3d([{ s: 20, v: 17 }, { s: 6, v: 4 }], () => {
           const out = { same: r0 === r, lost: true, on: false, px: 0, moved: false };
           if (r) { const gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4); r.render = draw;
             gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); for (let i = 3; i < a.length; i += 4) if (a[i]) out.px++;
-            out.lost = gl.isContextLost(); out.on = !!document.querySelector('.fxdice canvas.dice3d');
-            const last = pose(); out.moved = !!first && last.length === 2 && last.every((q, i) => Math.hypot(q[0] - first[i][0], q[1] - first[i][1]) > 1); }
+            out.lost = gl.isContextLost(); out.on = !!document.querySelector('.fxdice canvas.dice3d'); out.moved = went.every(Boolean); }
           done(out); }, { set: diceSet() });
         // (the renderer and the dice are there once dice3d returns; the first render comes two frames later)
         r = D3.r; if (!r) return; draw = r.render; dice = D3.scene.children.filter(c => c.isMesh).slice(-2);
-        r.render = function () { draw.apply(this, arguments); if (!first) first = pose(); }; }));
+        r.render = function () { draw.apply(this, arguments);
+          if (!first) first = dice.map(d => ({ at: d.position.clone(), q: d.quaternion.clone() }));
+          dice.forEach((d, i) => { if (d.position.distanceTo(first[i].at) > 1 || d.quaternion.angleTo(first[i].q) > .5) went[i] = true; }); }; }));
       const drawn = x => x.on && !x.lost && x.moved && x.px > 2000;
       const r1 = await roll();
       ok('a roll draws 3D dice that roll in and land', drawn(r1), r1);
