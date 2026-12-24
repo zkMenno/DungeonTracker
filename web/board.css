@@ -700,6 +700,36 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 .bcpic img{width:100%;height:100%;object-fit:cover}
 .bcpic.big{width:min(320px,60vw,calc(100dvh - 260px));font-size:4rem;border-radius:12px}
 .bcbtns{gap:8px}
+/* A treasure chest on the map (#944): the painted chest with its name on a small plate, no card behind it. Its viewer: the
+   same chest, how it is shared, its items (a player's are buttons, as on the sheet: src/app.css .chitem), the coins. The
+   opening plays once, under 300 ms; none with reduced motion. */
+.bcard.chest{align-items:center;background:none;box-shadow:none;padding:0;gap:.2em;text-align:center;max-height:none;overflow:visible}
+.bcart{display:block;width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4));-webkit-user-drag:none}
+.bcard.chest .bct{max-width:100%;padding:.2em .7em;border-radius:calc(var(--fs) * .8);background:var(--surface);box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--line)}
+.bcard.chest .bchid{align-self:center;background:var(--surface);box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--line)}
+@media (hover:hover) and (pointer:fine){ .bcard.chest:hover{box-shadow:none} .bcard.chest:hover .bct{box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass)} }
+#bcview{grid-template-rows:minmax(0,1fr)}   /* the window never taller than the screen: its words scroll, its buttons stay */
+.bcbox:has(.bchbody){grid-template-rows:auto minmax(0,1fr)}
+.bcard.chest.done .bcart{filter:grayscale(.7);opacity:.75}
+.bchbody{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;align-content:start;justify-items:center;padding:2px}
+.bchart{width:min(160px,40vw,24dvh);aspect-ratio:1;object-fit:contain}
+.bchline,.bchcoins{margin:0;text-align:center;text-wrap:balance}
+.bchcoins{font-weight:700}
+.bchits{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
+.bchit{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;box-sizing:border-box;width:100%;min-height:var(--tap);padding:8px 12px;text-align:left;border:1px solid var(--line);border-radius:var(--r-box);
+  background:var(--raised);color:var(--ink);font:inherit}
+.bchn{font-weight:700;overflow-wrap:anywhere;min-width:0;max-width:100%}
+.bchs{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+button.bchit{cursor:pointer;transition:border-color var(--t-small) ease,background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
+button.bchit:active{transform:scale(.97)}
+button.bchit:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.bchit.mine{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))} .bchit.mine .bchs{color:var(--ink)}
+button.bchit:disabled{cursor:default;opacity:.6}
+@media (hover:hover) and (pointer:fine){ button.bchit:not(:disabled):hover{border-color:var(--brass)} }
+.bchbody.opening>*{animation:bchopen var(--t-sheet) var(--ease-out)}
+@keyframes bchopen{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){ .bchbody.opening>*{animation:none} }
+#bcview .dmmsg{margin:0} #bcview .dmmsg:empty{display:none}
 
 /* the line-up loupe (#939 G1, web/board.js loupe): a round 3× view under the finger, never takes taps, no motion */
 #bloupe{position:fixed;z-index:60;width:120px;height:120px;border-radius:50%;overflow:hidden;pointer-events:none;background:var(--bg,#1b2433);border:2px solid var(--brass);box-shadow:0 4px 14px rgba(0,0,0,.45)}

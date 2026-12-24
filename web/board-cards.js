@@ -7,8 +7,16 @@
 // co-DM get the card's menu (BOARD.menu.add: Show or Hide, Size, Remove) and, in Edit map, "Add a note / an NPC / a
 // handout here" on the map; there they also drag a card, and the move is sent once, on the drop. Remove keeps its way
 // back for ↶ (BOARD.menu.removed): the card comes back hidden, then shown again if it was.
+// Treasure chests (#944; the chest itself: DM Tools, web/dm-chests.js, and the sheets, src/engine/23d-chests.js): a card of
+// kind chest shows a chest of the table on the map, closed or open. The DM adds one that isn't handed out ("Add a chest
+// here"); Show also places it. A tap opens its viewer (POST /api/board/chest): the DM and a seated player can open the
+// chest there, and a player takes items and puts them back, on the sheet's own routes. When a chest this page saw closed
+// is opened, the viewer opens by itself on every board but the DM's and the co-DM's: the table screen and the stream show
+// the moment (read only: the server gives them names and counts). It is followed by its chest (ref), not its card, so a
+// loaded scene (new cards) neither closes nor opens it. Hand out closes it. The stream, where nobody can, closes it 20 s
+// after the last change.
 // Why its own file: the board (web/board.js) only mounts it, as the handouts: BoardCards.mount({tid, pb, board, isDm,
-// ownDm, fileToken, editing}). Live: the server pings dt/cards/<board> (no content) and this page reads the list again
+// ownDm, fileToken, editing, asset, link, stream, mine, mineName}). link: a table screen or stream; mine: your character. Live: the server pings dt/cards/<board> (no content) and this page reads the list again
 // through the read rule (players get the shown cards only), 300 ms after the last ping, at most 40 rows.
 // An NPC card holds only what players may see (name, shown line, art key: the server copies them); its picture comes
 // from GET /api/board/card/<table>/<card>, else its art key's painted token, else its initial. Every text is set as
@@ -20,10 +28,11 @@
   const MAX = 40, TEXT = 2000;   // as the server (board_cards.js)
   const SIZES = [['small', 3], ['medium', 5], ['large', 8]];   // a card's width in squares
   let o = null;   // the mount's options
-  const st = { items: [], view: '', nopic: new Set() };   // nopic: NPC cards whose picture route said no (no upload)
+  const st = { items: [], view: '', nopic: new Set(),   // nopic: NPC cards whose picture route said no (no upload)
+    ref: '', chest: null, was: new Map(), busy: false, msg: '', live: true, opening: false };   // the chest on screen (ref) and what the server gave of it; was: each chest's state at the last read
   const B = () => window.BOARD;
   const live = () => !!(B() && B().state().live);
-  const nameOf = c => c.title || (c.kind === 'note' ? '{{plain:board.cards.note}}' : '{{plain:board.cards.card}}');
+  const nameOf = c => c.title || (c.kind === 'note' ? '{{plain:board.cards.note}}' : c.kind === 'chest' ? '{{plain:board.cards.chest}}' : '{{plain:board.cards.card}}');
   const FI = window.FOE_ICONS ? window.FOE_ICONS(() => paint()) : null;
 
   // ── Reading the list ───────────────────────────────────────────────────────────────
@@ -35,25 +44,42 @@
     try {
       st.items = (await o.pb.collection('board_cards').getList(1, MAX, { filter: o.pb.filter('board = {:b}', { b: bid }), sort: 'created', requestKey: null })).items;
       st.nopic.clear();   // a portrait uploaded since the last read shows at the next ping, no reload (#697 review)
+      const same = st.ref && st.items.find(c => c.kind === 'chest' && c.ref === st.ref);
+      if (same) st.view = back = same.id;   // the chest's card is a new one (a scene loaded): its viewer stays
       if (st.view && !st.items.some(c => c.id === st.view)) closeView();   // hidden or removed while open
-      paint();
+      paint(); chests();
     } catch (_) { /* offline or refused: the cards stay as they were; the next ping or reconnect reads again */ }
     loading = false;
     if (again) { again = false; load(); }
   }
   const soon = () => { clearTimeout(timer); timer = setTimeout(load, 300); };
 
+  // the chests after a read: the open viewer follows its own; one just opened comes up by itself (not on the DM's boards)
+  function chests() {
+    const was = st.was, list = st.items.filter(c => c.kind === 'chest');
+    st.was = new Map(list.map(c => [c.ref, c.text]));
+    const c = st.ref && list.find(x => x.ref === st.ref);
+    if (c && c.text === 'done' && was.get(c.ref) === 'open') { closeView(); B().toast(picks() ? '{{plain:board.cards.chestGiven name=' + c.title + '}}' : '{{plain:board.cards.chestGivenAll name=' + c.title + '}}'); }
+    else if (c) readChest();
+    const now = list.find(x => x.text === 'open' && was.get(x.ref) === 'placed' && x.ref !== st.ref);
+    if (now && !o.isDm()) window.BoardHandouts.whenFree(() => { const x = st.items.find(y => y.ref === now.ref); if (x && x.text === 'open') { st.opening = true; openView(x.id); } });
+  }
+
   // ── Drawing ───────────────────────────────────────────────────────────────────────
   function inner(c) {
     const hid = c.shown ? '' : '<span class="bchid">{{board.cards.hidden}}</span>';
     if (c.kind === 'npc') return hid + '<span class="bcpic" data-pic="' + esc(c.id) + '"></span><span class="bct">' + esc(c.title) + '</span>' + (c.text ? '<span class="bcx">' + esc(c.text) + '</span>' : '');
+    if (c.kind === 'chest') return '<img class="bcart" alt="" draggable="false" src="' + esc(chestArt(c.text === 'open' || c.text === 'done')) + '"><span class="bct">' + esc(nameOf(c)) + '</span>' + hid + (c.text === 'done' ? '<span class="bchid">{{board.cards.chestDone}}</span>' : '');
     if (c.kind === 'handout') return hid + '<span class="bct"><span class="emo" aria-hidden="true">📜</span> ' + esc(c.title || '{{plain:board.cards.handout}}') + '</span>';
     return hid + '<span class="bcx">' + esc(c.text) + '</span>';
   }
+  // a chest on the map: the painted chest, closed or open, and its name
+  const chestArt = open => o.asset('/art/tokens/props/' + (open ? 'chest-open' : 'chest-dungeon') + '.webp');
+  const chestSays = c => c.text === 'open' ? '{{plain:board.cards.chestIsOpen name=' + nameOf(c) + '}}' : c.text === 'done' ? '{{plain:board.cards.chestIsDone name=' + nameOf(c) + '}}' : '{{plain:board.cards.chestIsClosed name=' + nameOf(c) + '}}';
   function paint() {
     const box = $('#bcards'); if (!box || !o) return;
     const f = document.activeElement, fid = f && box.contains(f) ? f.dataset.id : '';
-    box.innerHTML = st.items.map(c => '<button type="button" class="bcard ' + esc(c.kind) + (c.shown ? '' : ' hid') + '" data-id="' + esc(c.id) + '" aria-haspopup="dialog" style="transform:translate(' + (+c.x || 0) + 'px,' + (+c.y || 0) + 'px);width:' + (+c.w || 240) + 'px;--fs:' + Math.max(12, Math.round((+c.w || 240) / 16)) + 'px">' + inner(c) + '</button>').join('');
+    box.innerHTML = st.items.map(c => '<button type="button" class="bcard ' + esc(c.kind) + (c.kind === 'chest' && c.text === 'done' ? ' done' : '') + (c.shown ? '' : ' hid') + '" data-id="' + esc(c.id) + '" aria-haspopup="dialog"' + (c.kind === 'chest' ? ' aria-label="' + esc(chestSays(c) + (c.shown ? '' : ' {{plain:board.cards.hidden}}')) + '"' : '') + ' style="transform:translate(' + (+c.x || 0) + 'px,' + (+c.y || 0) + 'px);width:' + (+c.w || 240) + 'px;--fs:' + Math.max(12, Math.round((+c.w || 240) / 16)) + 'px">' + inner(c) + '</button>').join('');
     for (const el of box.querySelectorAll('[data-pic]')) face(el, st.items.find(c => c.id === el.dataset.pic));
     const n = fid && box.querySelector('.bcard[data-id="' + fid + '"]'); if (n) n.focus({ preventScroll: true });
   }
@@ -81,7 +107,8 @@
   async function openView(id) {
     const c = st.items.find(x => x.id === id); if (!c) return;
     if (c.kind === 'handout') { if (window.BoardHandouts && window.BoardHandouts.open) window.BoardHandouts.open(c.ref); return; }
-    back = id; st.view = id;
+    back = id; st.view = id; st.ref = ''; st.chest = null;
+    if (c.kind === 'chest') { st.ref = c.ref; st.msg = ''; paintChest(true); readChest(); return; }
     const v = shell('<h2 id="bcvt" class="bhovt' + (c.title ? '' : ' sr') + '">' + esc(nameOf(c)) + '</h2>'
       + (c.kind === 'npc' ? '<div class="bhopic"><span class="bcpic big" id="bcvpic"></span></div>' + (c.text ? '<p class="bholine">' + esc(c.text) + '</p>' : '') : '<p class="bhotext">' + esc(c.text) + '</p>')
       + '<div class="bhovbtns"><button type="button" class="btn primary" data-bc="shut">{{board.cards.close}}</button></div>');
@@ -90,10 +117,69 @@
   }
   function closeView() {
     const v = $('#bcview'); if (!v || v.hidden) return;
-    v.hidden = true; v.innerHTML = ''; st.view = '';
+    v.hidden = true; v.innerHTML = ''; st.view = ''; st.ref = ''; st.chest = null; clearTimeout(streamT);
     const el = back && $('#bcards .bcard[data-id="' + back + '"]'); back = '';
     (el || $('#bstage')).focus({ preventScroll: true });   // back to the map
   }
+
+  // ── A chest's viewer (#944) ─────────────────────────────────────────────────────────────
+  let asked = 0, streamT = null;
+  // what is in it, as this board may see it; a late answer (another chest by now, or a newer read) is dropped
+  async function readChest() {
+    const ref = st.ref, n = ++asked;
+    clearTimeout(streamT); if (o.stream()) streamT = setTimeout(closeView, window.DT_CHEST_MS || 20000);
+    try { const r = await o.pb.send('/api/board/chest', { method: 'POST', body: { table: o.tid, card: st.view, char: o.mine() }, requestKey: null });
+      if (n !== asked || st.ref !== ref) return; st.chest = r.chest; }
+    catch (e) { if (n !== asked || st.ref !== ref) return; if (!st.chest) st.msg = B().errText(e); }
+    paintChest();
+  }
+  const picks = () => !o.link && !!o.mine();   // a seated player's board, with their character
+  function chestItem(ch, x) {
+    const by = ch.picks.filter(p => p.i === x.i), mine = by.some(p => p.mine), name = String((x.item || {}).name || ''), gone = x.gone || !name;
+    const who = by.map(p => p.who || '{{plain:board.cards.chestTaken}}').join(', ');
+    const body = '<span class="bchn">' + (gone ? '{{board.cards.chestGone}}' : esc(name)) + '</span>'
+      + (x.qty > 1 && !gone ? '<span class="bchs">' + esc('{{plain:board.cards.chestLeft left=' + x.left + ' of=' + x.qty + '}}') + '</span>' : '') + (who ? '<span class="bchs">' + esc(who) + '</span>' : '');
+    if (!picks() || ch.state !== 'open') return '<li class="bchit">' + body + '</li>';
+    const full = ch.mode === 'each' ? ch.picks.some(p => p.mine) : ch.mode === 'choose' && ch.picks.length >= ch.n;
+    const off = !live() || st.busy || gone || (!mine && (!(x.left > 0) || full));
+    return '<li><button type="button" class="bchit' + (mine ? ' mine' : '') + '" data-bc="pick" data-i="' + x.i + '" aria-pressed="' + mine + '"' + (off ? ' disabled' : '') + '>' + body + '</button></li>';
+  }
+  function paintChest(first) {
+    const c = st.items.find(x => x.id === st.view), ch = st.chest; if (!c || !st.ref) return;
+    const v = $('#bcview'), f = document.activeElement, key = !first && f && v.contains(f) ? f.dataset.bc + (f.dataset.i || '') : '', top = (v.querySelector('.bchbody') || {}).scrollTop || 0;
+    const state = ch ? ch.state : c.text, open = state === 'open' || state === 'done';
+    const may = !open && !o.link && (o.ownDm() || !!o.mine());
+    if (st.shut && open && !first) st.opening = true;   // opened while this viewer showed it closed
+    st.shut = !open; st.live = live();
+    const coins = ch && ch.coins ? ['pp', 'gp', 'ep', 'sp', 'cp'].filter(k => ch.coins[k] > 0).map(k => ch.coins[k] + ' ' + k).join(', ') : '';
+    const how = !ch ? '' : ch.mode === 'each' ? '{{plain:board.cards.chestEach}}' : ch.mode === 'party' ? '{{plain:board.cards.chestParty}}' : '{{plain:board.cards.chestChoose n=' + ch.n + ' left=' + Math.max(0, ch.n - ch.picks.length) + '}}';
+    const line = !open ? (may ? '{{plain:board.cards.chestTap}}' : '{{plain:board.cards.chestShut}}') : state === 'done' ? '{{plain:board.cards.chestGivenLine}}'
+      : !ch ? (st.msg ? '' : '{{plain:board.cards.chestLoading}}') : picks() ? how + ' {{plain:board.cards.chestFor name=' + (o.mineName() || '{{plain:board.cards.chestYou}}') + '}}' : how + (o.isDm() ? ' {{plain:board.cards.chestDm}}' : '');
+    shell('<h2 id="bcvt" class="bhovt">' + esc(nameOf(c)) + '</h2><div class="bchbody' + (st.opening && open ? ' opening' : '') + '"><img class="bchart" alt="" src="' + esc(chestArt(open)) + '">'
+      + (line ? '<p class="bchline">' + esc(line) + '</p>' : '')
+      + (ch && open ? (ch.items && ch.items.length ? '<ul class="bchits">' + ch.items.map(x => chestItem(ch, x)).join('') + '</ul>' : coins ? '' : '<p class="bchline">{{board.cards.chestEmpty}}</p>')
+        + (coins ? '<p class="bchcoins">' + esc('{{plain:board.cards.chestCoins coins=' + coins + '}}') + '</p>' : '') : '')
+      + '</div><p class="small dmmsg' + (st.msg ? ' bad' : '') + '" role="status">' + (st.live || !(may || (picks() && state === 'open')) ? esc(st.msg) : '{{board.cards.chestOffline}}') + '</p>'
+      + (o.stream() ? '' : '<div class="bhovbtns"><button type="button" class="btn' + (may ? '' : ' primary') + '" data-bc="shut">{{board.cards.close}}</button>'
+        + (may ? '<button type="button" class="btn primary" data-bc="open"' + (st.live && !st.busy ? '' : ' disabled') + '>{{board.cards.chestOpen}}</button>' : '') + '</div>'));
+    if (open) st.opening = false;   // the opening plays once
+    v.querySelector('.bchbody').scrollTop = top;
+    const at = n => n && !n.disabled && n, again = key && [...v.querySelectorAll('[data-bc]')].find(b => b.dataset.bc + (b.dataset.i || '') === key);
+    const n = at(again) || ((first || key) && (at(v.querySelector('[data-bc="open"]')) || v.querySelector('[data-bc="shut"]'))); if (n) n.focus({ preventScroll: true });
+  }
+  // open it, take an item or put one back: the sheet's own routes (server/pb_hooks/chests.pb.js); a refusal says why here
+  async function chestDo(what, i) {
+    const ref = st.ref; if (!ref || st.busy || !live()) return;
+    const on = what === 'pick' && !st.chest.picks.some(p => p.i === i && p.mine);
+    st.busy = true; st.msg = ''; asked++;
+    let r = null, bad = '';
+    try { r = await o.pb.send('/api/chests/' + encodeURIComponent(ref) + '/' + what, { method: 'POST', body: what === 'open' ? { char: o.mine() } : { char: o.mine(), i, on }, requestKey: null }); }
+    catch (e) { bad = B().errText(e); }
+    st.busy = false; if (st.ref !== ref) return;
+    st.msg = bad; if (r) st.chest = r.chest;
+    paintChest(); if (bad) readChest();
+  }
+
   // the DM's new note: typed here, placed hidden at the spot the menu opened on
   let noteAt = null;
   function noteForm(w) {
@@ -140,6 +226,14 @@
     if (!list.length) { B().toast('{{plain:board.cards.noHandouts}}'); return; }
     pickFrom(hit, '{{plain:board.cards.addHandout}}', list.map(h => ({ id: h.id, n: h.title || String(h.note || '').split('\n')[0].slice(0, 60) || '{{plain:board.handouts.picture}}' })), 'handout');
   }
+  // a chest of the table that isn't on the map yet and still has its loot
+  async function chestList(hit) {
+    let list = [];
+    try { list = (await o.pb.send('/api/chests?table=' + encodeURIComponent(o.tid), { requestKey: null })).chests || []; } catch (e) { fail(e); return; }
+    list = list.filter(c => c.state !== 'done' && !st.items.some(x => x.kind === 'chest' && x.ref === c.id));
+    if (!list.length) { B().toast('{{plain:board.cards.noChests}}'); return; }
+    window.BoardMenu.open({ x: hit.sx, y: hit.sy, sheet: sheet(), title: '{{plain:board.cards.addChest}}', items: list.map(c => ({ t: c.name, run: () => add(hit.w, { kind: 'chest', ref: c.id, w: width(3), x: Math.round(hit.w.x - width(3) / 2) }) })) });
+  }
   function remove(c) {
     const what = nameOf(c), copy = { kind: c.kind, ref: c.ref || undefined, text: c.kind === 'note' ? c.text : undefined, x: c.x, y: c.y, w: c.w }, shown = c.shown;
     act({ op: 'remove', id: c.id }).then(r => { if (!r) return;
@@ -155,8 +249,8 @@
     if (!o.isDm() || !live()) return null;
     const el = hit.el && hit.el.closest && hit.el.closest('.bcard'), c = el && st.items.find(x => x.id === el.dataset.id);
     if (c) return { title: nameOf(c), items: [
-      c.shown ? { t: '{{plain:board.cards.hide}}', run: () => act({ op: 'hide', id: c.id }) }
-        : { t: '{{plain:board.cards.show}}', h: '{{plain:board.cards.showHelp}}', run: () => act({ op: 'show', id: c.id }) },
+      c.shown ? { t: '{{plain:board.cards.hide}}', h: c.kind === 'chest' ? '{{plain:board.cards.chestHideHelp}}' : undefined, run: () => act({ op: 'hide', id: c.id }) }
+        : { t: '{{plain:board.cards.show}}', h: c.kind === 'chest' ? '{{plain:board.cards.chestShowHelp}}' : '{{plain:board.cards.showHelp}}', run: () => act({ op: 'show', id: c.id }) },
       { t: '{{plain:board.cards.size}}', run: () => window.BoardMenu.open({ x: hit.sx, y: hit.sy, sheet: sheet(), title: '{{plain:board.cards.size}}',
         items: SIZES.map(([k, n]) => ({ t: k === 'small' ? '{{plain:board.cards.small}}' : k === 'medium' ? '{{plain:board.cards.medium}}' : '{{plain:board.cards.large}}', run: () => act({ op: 'size', id: c.id, w: width(n) }) })) }) },
       { t: '{{plain:board.cards.remove}}', run: () => remove(c) }] };
@@ -165,7 +259,7 @@
     if (st.items.length >= MAX) return { also: [] };
     return { also: [{ t: '{{plain:board.cards.addNote}}', run: () => noteForm(hit.w) }]
       .concat(o.ownDm() ? [{ t: '{{plain:board.cards.addNpc}}', run: () => npcs(hit) }] : [])   // the co-DM's NPCs aren't the table's (D3)
-      .concat([{ t: '{{plain:board.cards.addHandout}}', run: () => handouts(hit) }]) };
+      .concat([{ t: '{{plain:board.cards.addHandout}}', run: () => handouts(hit) }, { t: '{{plain:board.cards.addChest}}', run: () => chestList(hit) }]) };
   }
 
   // ── Pointer and keys ───────────────────────────────────────────────────────────────
@@ -209,7 +303,7 @@
   function onClick(e) {
     if (pend) { const id = pend; pend = ''; clearTimeout(pendT); openView(id); return; }
     const b = e.target.closest('[data-bc]');
-    if (b) { if (b.dataset.bc === 'shut') closeView(); else if (b.dataset.bc === 'place') placeNote(); return; }
+    if (b) { if (b.dataset.bc === 'shut') closeView(); else if (b.dataset.bc === 'place') placeNote(); else if (b.dataset.bc === 'open') chestDo('open'); else if (b.dataset.bc === 'pick') chestDo('pick', +b.dataset.i); return; }
     if (e.target.id === 'bcview') { closeView(); return; }
     const el = e.target.closest('#bcards .bcard'); if (el && e.detail === 0) openView(el.dataset.id);   // Enter or Space on a card (a pointer's tap: onUp)
   }
@@ -217,8 +311,8 @@
     const v = $('#bcview');
     if (v && !v.hidden) {
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeView(); }
-      else if (e.key === 'Tab') { const f = [...v.querySelectorAll('button,textarea')]; const i = f.indexOf(document.activeElement);   // focus stays in the viewer
-        e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+      else if (e.key === 'Tab') { const f = [...v.querySelectorAll('button:not(:disabled),textarea')]; const i = f.indexOf(document.activeElement);   // focus stays in the viewer
+        e.preventDefault(); if (f.length) f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
       return;
     }
     const el = e.target.closest && e.target.closest('#bcards .bcard');
@@ -238,6 +332,7 @@
     document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKey, true);
     if (B() && B().menu) B().menu.add(menu);
+    if (B()) B().fx.on('draw', () => { if (st.ref && live() !== st.live) paintChest(); });   // a chest's buttons follow the connection
     const bid = o.board();
     if (bid) o.pb.realtime.subscribe('dt/cards/' + bid, soon).catch(() => {});
     o.pb.realtime.subscribe('PB_CONNECT', soon).catch(() => {});
