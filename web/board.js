@@ -898,11 +898,11 @@
   // The DM's tools: Add fog or Clear fog, with a brush (1, 2 or 4 squares wide) or a rectangle
   // a panel's "?" (#866, M8): its how-to paragraphs (.bhow) stay folded until it's pressed; one switch for every panel
   // (web/board-bar.js keeps it, board.css shows them)
-  const helpBtn = () => (window.BoardHelp ? window.BoardHelp.btn() : '');
+  const panelHead = (title, o) => window.BoardHelp.head(title, 'data-act="closepanel"', o);
   function fogPanel() {
     const T = st.fogTool, chip = (act, on, data, body) => '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="' + act + '" ' + data + ' aria-pressed="' + on + '">' + body + '</button>';
     const maps = visibleMaps().length, any = visibleMaps().some(m => fogBits(m));
-    return '<div class="bphead"><h2>{{board.fog.title}}</h2>' + helpBtn() + '<button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+    return panelHead('{{board.fog.title}}', { help: true })
       + (!maps ? '<p>{{board.fog.noMap}}</p>' : '<p class="small muted bhow">{{board.fog.how}}</p>'
       + '<div class="bfogtools"><div class="bprow" role="group" aria-label="{{attr:board.fog.tool}}">' + chip('fogtool', T.add, 'data-add="1"', '<span aria-hidden="true">🌫️</span> {{board.fog.add}}') + chip('fogtool', !T.add, 'data-add="0"', '<span aria-hidden="true">☀️</span> {{board.fog.clear}}') + '</div>'
       + '<div class="bprow" role="group" aria-label="{{attr:board.fog.shape}}">' + chip('fogshape', !T.rect, 'data-rect="0"', '{{board.fog.brush}}') + chip('fogshape', T.rect, 'data-rect="1"', '{{board.fog.rect}}') + '</div>'
@@ -2390,10 +2390,10 @@
     const edit = i.mayEdit && i.readable;
     const ctrls = edit
       ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
-        + '<div class="bprow"><button type="button" class="btn" data-act="hp" data-d="-1"' + (off ? ' disabled' : '') + '>− {{sheet.header.damage}}</button><button type="button" class="btn primary" data-act="hp" data-d="1"' + (off ? ' disabled' : '') + '>+ {{sheet.header.heal}}</button></div></div>'
+        + '<div class="bprow bphpb"><button type="button" class="btn dmgb" data-act="hp" data-d="-1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button type="button" class="btn healb" data-act="hp" data-d="1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💚</span> {{sheet.header.heal}}</button></div></div>'
       : SCREEN() && i.foe && t.k === 'f'   // the central screen: damage or heal an enemy, no numbers shown (#292, POST /api/board/foehp)
         ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
-          + '<div class="bprow"><button type="button" class="btn" data-act="scrhp" data-d="-1"' + (off ? ' disabled' : '') + '>− {{sheet.header.damage}}</button><button type="button" class="btn primary" data-act="scrhp" data-d="1"' + (off ? ' disabled' : '') + '>+ {{board.roles.heal}}</button></div></div>'
+          + '<div class="bprow bphpb"><button type="button" class="btn dmgb" data-act="scrhp" data-d="-1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button type="button" class="btn healb" data-act="scrhp" data-d="1"' + (off ? ' disabled' : '') + '><span aria-hidden="true">💚</span> {{board.roles.heal}}</button></div></div>'
         : (!i.foe && i.readable && st.isDm ? '<p class="small muted">{{board.pop.dmChangeOnSheet}}</p>' : '');
     const condList = i.summon ? [] : (edit ? CONDS.map(c => c[0]) : i.cond);
     const conds = condList.length ? '<div class="bpconds" role="group" aria-label="{{attr:sheet.cond.title}}">' + condList.map(n => {
@@ -2586,7 +2586,7 @@
     closePop(); paintPanel(); drawAll();
   }
   // closing without Save drops the grid draft: the board's own grid shows again
-  function closePanel() { st.panel = ''; st.mode = ''; st.mapLib = false; st.corners = []; st.mapSel = ''; st.lineup = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) p.hidden = true; drawAll(); }
+  function closePanel() { st.panel = ''; st.mode = ''; st.mapLib = false; st.corners = []; st.mapSel = ''; st.lineup = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) { p.hidden = true; p.dataset.at = ''; } drawAll(); }
   // the selected map's Line up part of the Maps panel (#690)
   function lineupRow(m) {
     if (st.lineup !== m.id) return '<p class="small muted">{{board.maps.dragHow}}</p><div class="bprow"><button type="button" class="btn small" data-act="lineup" data-id="' + m.id + '">{{board.maps.lineup}}</button></div>';
@@ -2595,7 +2595,10 @@
   }
   function paintPanel() {
     const p = $('#bpanel'); if (!p) return;
-    if (!st.panel) { p.hidden = true; return; }
+    if (!st.panel) { p.hidden = true; p.dataset.at = ''; return; }
+    // another panel, or the library ↔ its Maps list: from the top, its title and ✕ in view (#1076: after a pick deep in the
+    // library the Maps list opened scrolled past both)
+    const at = st.panel + (st.mapLib ? ' library' : ''); if (p.dataset.at !== at) { p.dataset.at = at; p.scrollTop = 0; }
     p.hidden = false; p.classList.toggle('fogp', st.panel === 'fog');
     if (st.panel === 'tablet') { paintLinkPanel(p); return; }
     if (st.panel === 'join') { p.innerHTML = joinPanel(); return; }
@@ -2603,7 +2606,7 @@
     if (st.panel === 'cover') {
       const sel = (st.board && st.board.covers || []).find(c => c.id === st.coverSel), n = (st.board && st.board.covers || []).length;
       const col = sel ? sel.col : (st.coverCol || 'night'), full = n >= 30;
-      p.innerHTML = '<div class="bphead"><h2>{{board.cover.title}}</h2>' + helpBtn() + '<button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      p.innerHTML = panelHead('{{board.cover.title}}', { help: true })
         + '<p class="small muted bhow">{{board.cover.add}}</p>'
         + '<div class="bprow bcvshapes"><button type="button" class="btn" data-act="coveradd" data-sh="rect"' + (full ? ' disabled' : '') + '><span class="bcvi rect" aria-hidden="true"></span>{{board.cover.rect}}</button>'
         + '<button type="button" class="btn" data-act="coveradd" data-sh="square"' + (full ? ' disabled' : '') + '><span class="bcvi square" aria-hidden="true"></span>{{board.cover.square}}</button>'
@@ -2617,7 +2620,7 @@
     }
     if (st.panel === 'grid') {
       const g = G();
-      p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2>' + helpBtn() + '<button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      p.innerHTML = panelHead('{{board.grid.title}}', { help: true })
         + (st.mode === 'corners'
           ? '<p>{{board.grid.cornersHow}}</p><p class="small muted">{{board.grid.cornersN n=' + st.corners.length + '}}</p><div class="bprow"><button type="button" class="btn" data-act="cornersoff">{{board.grid.cancel}}</button></div>'
           : (SCREEN() ? '' : '<label class="bgtype"><span>{{board.grid.type}}</span><select id="bgt">' + [['s', '{{board.grid.typeSq}}'], ['hf', '{{board.grid.typeHf}}'], ['hp', '{{board.grid.typeHp}}'], ['n', '{{board.grid.typeNone}}']]
@@ -2633,11 +2636,11 @@
       + '<span class="bprow"><button type="button" class="btn small" data-act="maphide" data-id="' + m.id + '">' + (m.hidden ? '{{board.maps.show}}' : '{{board.maps.hide}}') + '</button><button type="button" class="btn small" data-act="mapdel" data-id="' + m.id + '">{{board.maps.remove}}</button></span>'
       + (st.mapSel === m.id ? '<label class="bslide"><span>{{board.maps.scale}} <b class="num">' + Math.round(m.scale * 100) + ' %</b></span><input type="range" data-scale="' + m.id + '" min="5" max="400" step="1" value="' + Math.round(m.scale * 100) + '"></label>' + lineupRow(m) : '') + '</li>').join('');
     if (st.mapLib) { libPanel(p); return; }
-    p.innerHTML = '<div class="bphead"><h2>{{board.maps.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+    p.innerHTML = panelHead('{{board.maps.title}}', { help: true })
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
-      + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
+      + '<p class="small muted bhow">{{board.maps.limits}}</p><div class="bprow"><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
       + '<h3 class="bskh">{{board.maps.library}}</h3><div class="bprow"><button type="button" class="btn" data-act="maplib">{{board.maps.libraryOpen n=' + (mlib && mlib.maps ? mlib.maps.length : 216) + '}}</button></div>'
-      + '<h3 class="bskh">{{board.maps.ground}}</h3><p class="small muted">{{board.maps.groundHow}}</p><ul class="bskset bground">'
+      + '<h3 class="bskh">{{board.maps.ground}}</h3><p class="small muted bhow">{{board.maps.groundHow}}</p><ul class="bskset bground">'
       + terrain().ids.map(id => '<li><button type="button" class="bskb" data-act="ground" data-id="' + esc(id) + '"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '><img src="' + tileSrc(id) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(tileName(id)) + '</span></button></li>').join('') + '</ul>';
   }
   // ── Show the board on a tablet (#266, Menno 19 Nov: any seated player may host the board link, not only the DM) ──
@@ -2671,7 +2674,7 @@
   function paintLinkPanel(p) {
     const url = location.origin + '/tablet', dis = L.busy || !st.live ? ' disabled' : '';
     const msg = L.msg ? '<p class="small" role="status">' + esc(L.msg) + '</p>' : '';
-    const head = '<div class="bphead"><h2>{{server.boardLink.playerTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>';
+    const head = panelHead('{{server.boardLink.playerTitle}}');
     const R = window.BoardRoles, extra = R ? R.linksHtml(L.r) + (st.isDm && !st.coDm ? R.codmHtml(st.members, L.codmBusy || !st.live) : '') : '';
     const kind = R ? R.kindHtml(st.isDm, L.kind) : '';
     if (!L.on) { p.innerHTML = head + '<p class="small muted">{{server.boardLink.playerText}}</p>' + kind + msg
@@ -2706,7 +2709,7 @@
   }
   function joinPanel() {
     const code = st.joinCode, url = location.origin + '/map';
-    return '<div class="bphead"><h2>{{server.join.panelTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+    return panelHead('{{server.join.panelTitle}}')
       + (window.qrcode && code ? '<div class="bjqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code), 6) + '</div>' : '')
       + '<p class="small">{{server.join.scan}}</p>'
       + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><p class="bjcode"><code>' + esc(code) + '</code></p>';
@@ -2876,8 +2879,8 @@
   }
   function libPanel(p) {
     const q = document.activeElement && document.activeElement.id === 'bmlq' ? document.activeElement : null, qs = q ? [q.selectionStart, q.selectionEnd] : null;
-    p.innerHTML = '<div class="bphead"><button type="button" class="btn small" data-act="maplibback">{{board.maps.libraryBack}}</button><h2>{{board.maps.library}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + '<p class="small muted">{{board.maps.libraryHow}}</p>'
+    p.innerHTML = panelHead('{{board.maps.library}}', { help: true, before: '<button type="button" class="iconbtn" data-act="maplibback" aria-label="{{attr:board.maps.libraryBack}}" title="{{attr:board.maps.libraryBack}}"><span aria-hidden="true">←</span></button>' })
+      + '<p class="small muted bhow">{{board.maps.libraryHow}}</p>'
       + '<label class="bsclab"><span class="small muted">{{board.maps.librarySearch}}</span><input id="bmlq" type="search" autocomplete="off" enterkeyhint="search" placeholder="{{attr:board.maps.librarySearchHint}}" value="' + esc(st.libQ || '') + '"></label>'
       + '<div id="bmlc" class="bmlcount">' + libCount() + '</div><div id="bmlf">' + libChips() + '</div><div id="bmlib">' + libList() + '</div>';
     if (q) { const n = $('#bmlq'); if (n) { n.focus({ preventScroll: true }); n.setSelectionRange(qs[0], qs[1]); } }

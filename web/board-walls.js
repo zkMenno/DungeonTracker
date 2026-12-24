@@ -332,6 +332,7 @@
     btn.setAttribute('aria-pressed', String(st.panel === 'walls')); lb.setAttribute('aria-pressed', String(st.panel === 'mine'));
     return { dm, mine };
   }
+  const head = (title, help, before) => window.BoardHelp.head(title, 'data-wact="done"', { help, before: before || '' });
   function paint() {
     const row = $('#bwtools'); if (!row || !$('#bwallbtn')) return;
     const s = S(), { dm, mine } = paintButtons();
@@ -340,30 +341,30 @@
     document.body.classList.toggle('walling', st.open && dm && !!st.tool);
     if (!st.open) return;
     if (st.panel === 'mine') {
-      row.innerHTML = '<div class="bdrow bwlist">' + mine.map(t => '<label class="bwtl"><span>' + esc(t.name || '?') + '</span><select data-wtl="' + t.id + '">' + lightOptions(st.tl[t.id]) + '</select></label>').join('')
-        + (window.BoardHelp ? window.BoardHelp.btn('bb') : '') + '<button type="button" class="bb bdx" data-wact="done" aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div><p class="bdhint small">{{board.walls.hintMine}}</p>';
+      row.innerHTML = head('{{board.walls.myLight}}', true) + '<div class="bdrow bwlist">' + mine.map(t => '<label class="bwtl"><span>' + esc(t.name || '?') + '</span><select data-wtl="' + t.id + '">' + lightOptions(st.tl[t.id]) + '</select></label>').join('')
+        + '</div><p class="bdhint small">{{board.walls.hintMine}}</p>';
       return;
     }
     if (st.panel === 'tokens') {
       const list = s.tokens.filter(t => t.k !== 'f' || t.readable !== false);
-      row.innerHTML = '<div class="bdrow bwlist">' + (list.length ? list.map(t => '<label class="bwtl"><span>' + esc(t.name || '?') + '</span><select data-wtl="' + t.id + '">' + lightOptions(st.tl[t.id]) + '</select></label>').join('') : '<span class="small">{{board.walls.noTokens}}</span>')
-        + '<button type="button" class="bb" data-wact="panel" data-v="walls"><span class="blab bdshow">{{board.walls.back}}</span></button></div>';
+      row.innerHTML = head('{{board.walls.tokenLights}}', false, '<button type="button" class="iconbtn" data-wact="panel" data-v="walls" aria-label="{{attr:board.walls.back}}" title="{{attr:board.walls.back}}"><span aria-hidden="true">←</span></button>') + '<div class="bdrow bwlist">' + (list.length ? list.map(t => '<label class="bwtl"><span>' + esc(t.name || '?') + '</span><select data-wtl="' + t.id + '">' + lightOptions(st.tl[t.id]) + '</select></label>').join('') : '<span class="small">{{board.walls.noTokens}}</span>')
+        + '</div>';
       return;
     }
     let sel = '';
     const it = findSel();
     if (st.tool === 'edit' && it && st.sel.i) {
-      sel = '<div class="bdrow">' + chip('kind', 'w', '{{board.walls.wall}}', it.k === 'w') + chip('kind', 'd', '{{board.walls.door}}', it.k === 'd') + chip('kind', 'n', '{{board.walls.window}}', it.k === 'n')
+      sel = '<div class="bdrow bwsel">' + chip('kind', 'w', '{{board.walls.wall}}', it.k === 'w') + chip('kind', 'd', '{{board.walls.door}}', it.k === 'd') + chip('kind', 'n', '{{board.walls.window}}', it.k === 'n')
         + (it.k === 'd' ? '<span class="bdsep"></span>' + chip('state', 'c', '{{board.walls.closed}}', (it.s || 'c') === 'c') + chip('state', 'o', '{{board.walls.open}}', it.s === 'o') + chip('state', 'l', '🔒 {{board.walls.locked}}', it.s === 'l') : '')
         + '<span class="bdsep"></span>' + chip('del', '', '{{board.walls.delete}}', false) + '</div>';
     } else if (st.tool === 'edit' && it && st.sel.l) {
-      sel = '<div class="bdrow"><label class="bwtl"><span>{{board.walls.reach}}</span><select data-wll="' + it.i + '">' + lightOptions(it).replace('<option value="">{{board.walls.off}}</option>', '') + '</select></label>'
+      sel = '<div class="bdrow bwsel"><label class="bwtl"><span>{{board.walls.reach}}</span><select data-wll="' + it.i + '">' + lightOptions(it).replace('<option value="">{{board.walls.off}}</option>', '') + '</select></label>'
         + '<span class="bdsep"></span>' + chip('del', '', '{{board.walls.delete}}', false) + '</div>';
     }
-    row.innerHTML = '<div class="bdrow">' + TOOLS.map(([k, ic, lab]) => '<button type="button" class="bb" data-wact="tool" data-v="' + k + '" aria-pressed="' + (st.tool === k) + '"><span aria-hidden="true">' + ic + '</span><span class="blab">' + lab + '</span></button>').join('')
+    row.innerHTML = head('{{board.walls.button}}', true) + '<div class="bdrow">' + TOOLS.map(([k, ic, lab]) => '<button type="button" class="bb" data-wact="tool" data-v="' + k + '" aria-pressed="' + (st.tool === k) + '"><span aria-hidden="true">' + ic + '</span><span class="blab">' + lab + '</span></button>').join('')
       + '<span class="bdsep"></span><button type="button" class="bb" data-wact="panel" data-v="tokens"><span aria-hidden="true">🔥</span><span class="blab">{{board.walls.tokenLights}}</span></button>'
       + (st.chain ? '<button type="button" class="bb" data-wact="finish"><span class="blab bdshow">{{board.walls.finish}}</span></button>' : '')
-      + (window.BoardHelp ? window.BoardHelp.btn('bb') : '') + '<button type="button" class="bb bdx" data-wact="done" aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div>' + sel
+      + '</div>' + sel
       + '<p class="bdhint small">' + (st.tool ? HINT[st.tool] : '{{board.walls.hintPick}}') + '</p>';
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

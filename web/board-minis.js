@@ -125,7 +125,7 @@
     box.hidden = false;
     box.innerHTML = '<button type="button" class="bminicorner" id="bminicorner" data-mact="panel" aria-expanded="' + panel + '" aria-controls="bminipanel" aria-label="{{attr:board.minis.corner}}"><span aria-hidden="true">♟️</span></button>'
       + '<p id="bminisr" class="bdsr" aria-live="polite"></p>'
-      + (panel ? '<section id="bminipanel" class="bminipanel" aria-labelledby="bminih"><h2 id="bminih" class="small">{{board.minis.panelTitle}}</h2>'
+      + (panel ? '<section id="bminipanel" class="bminipanel" aria-labelledby="bminih">' + window.BoardHelp.head('{{board.minis.panelTitle}}', 'data-mact="panel"', { id: 'bminih' })
         + '<div class="bminirow"><button type="button" class="btn" data-mact="turn" data-d="-1"><span aria-hidden="true">↺</span> {{board.minis.turnLeft}}</button>'
         + '<button type="button" class="btn" data-mact="turn" data-d="1">{{board.minis.turnRight}} <span aria-hidden="true">↻</span></button></div>'
         + '<div class="bminipad" role="group" aria-label="{{attr:board.minis.panelTitle}}">'
@@ -137,14 +137,14 @@
         + '<label><input type="radio" name="bminisq" value="2.54"' + (cfg.sq !== 2.5 ? ' checked' : '') + '> {{board.minis.size254}}</label>'
         + '<label><input type="radio" name="bminisq" value="2.5"' + (cfg.sq === 2.5 ? ' checked' : '') + '> {{board.minis.size25}}</label></fieldset>'
         + sw('bminipics', cfg.pics, '{{board.minis.pics}}') + sw('bminifollow', cfg.follow, '{{board.minis.follow}}')
-        + '<div class="bminirow"><button type="button" class="btn" data-mact="cal">{{board.minis.calibrate}}</button>'
-        + '<button type="button" class="btn primary" data-mact="leave">{{board.minis.leave}}</button></div></section>' : '');
+        + '<div class="bminirow end"><button type="button" class="btn" data-mact="cal">{{board.minis.calibrate}}</button>'
+        + '<button type="button" class="btn" data-mact="leave">{{board.minis.leave}}</button></div></section>' : '');
   }
   function onClick(e) {
     const b = e.target.closest('[data-mact]'); if (!b || b.disabled) return;
     const a = b.dataset.mact;
     if (a === 'enter') { if (cfg.on) leave(); else enter(); return; }
-    if (a === 'panel') { panel = !panel; paint(); if (panel) { const f = $('#bminipanel button'); if (f) f.focus(); } return; }
+    if (a === 'panel') { panel = !panel; paint(); const f = $(panel ? '#bminipanel [data-mact=turn]' : '#bminicorner'); if (f) f.focus(); return; }
     if (a === 'turn') { turn(+b.dataset.d || 1); return; }
     if (a === 'pan') { pan(+b.dataset.x || 0, +b.dataset.y || 0); return; }
     if (a === 'leave') { leave(); return; }

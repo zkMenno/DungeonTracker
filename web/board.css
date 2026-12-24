@@ -338,36 +338,53 @@ body.rooming .bstage{cursor:crosshair}
    map's left stays clear beside the rail, where a fitted map starts), a bottom sheet on a phone; Marks and Walls
    (.bdtools) too. Closed by its ✕ or Escape (web/board-bar.js) */
 .bpanel{right:calc(env(safe-area-inset-right) + 12px);top:calc(var(--topin) + 64px);width:340px;transform-origin:top right}
-@media (max-width:640px){ .bpanel{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px);max-height:55dvh;transform-origin:bottom center} }
+@media (max-width:640px){ .bpanel{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px);max-height:55dvh;transform-origin:bottom center;z-index:29}   /* over the rail (28), as the token card: it hid the title at 320 px (#1076) */
+  .bpop.sheet{z-index:29}
+  .bbar:has(.bfly:not([hidden])){z-index:30} }
 .bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
+/* a panel's head (window.BoardHelp.head, #1076): as the sheet's drawers, the title in the display face and brass, the ringed
+   "?" beside it, the round ✕ at the right; it stays in view while the panel scrolls */
+.bphead h2.bptitle{flex:0 1 auto;font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;line-height:1.15;color:var(--brass)}
+.bphead .bpx{margin-left:auto;border:0;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.bphead:has(.bptitle){position:sticky;top:-12px;z-index:2;margin:-12px -16px 4px;padding:12px 16px 8px;background:var(--surface)}
+.bhelpbtn{position:relative;flex:none;display:inline-grid;place-items:center;width:max(26px,1.45rem);height:max(26px,1.45rem);padding:0;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--brass) 70%,var(--line));background:none;color:var(--brass);
+  font:700 .95rem/1 var(--f-body,inherit);cursor:pointer;transition:background-color var(--t-small) ease,color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
+.bhelpbtn::before{content:"";position:absolute;inset:-10px}   /* a 44 px tap area round the ring */
+.bhelpbtn:active{transform:scale(.92)}
+.bhelpbtn:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ .bhelpbtn:hover{background:var(--brass);color:var(--bg)} }
 /* a token's name (#1027): two lines at most, its number kept; a tap shows it whole */
 .bphead .bpname2{display:flex;align-items:flex-end;cursor:pointer;text-wrap:wrap}
 .bpnm{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .bphead .bpname2.full{display:block}.bpname2.full .bpnm{display:inline}   /* whole, its number right after it */
 /* the "?" (#866): how-to text folds behind it, in every panel at once */
 body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
-.bhelpbtn[aria-expanded="true"]{background:var(--brass);color:var(--sea-ink,#0b1a24)}
+.bhelpbtn[aria-expanded="true"]{background:var(--brass);color:var(--bg)}
 .bphp{font-size:1.125rem;margin:4px 0}
 .bpac{float:right;font-weight:700}   /* the DM's card: the AC, also when the token is too small for its tag (#1027) */
 /* renaming a token (#291): the field under the name */
 .bpname{margin:0 0 8px}
 .bpname label{display:grid;gap:4px;font-size:.875rem}
-.bpname input{font:inherit;font-size:1rem;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised,var(--surface));color:var(--ink);min-width:0;width:100%;box-sizing:border-box}
+.bpname input{min-width:0;width:100%}
 .bpname input:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .bphp .bld{color:var(--hp)}
 .bhpbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden;margin:4px 0 12px}
 .bhpbar i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
 .bpamt label{display:grid;gap:4px;font-weight:600;font-size:.875rem;margin-bottom:8px}
-.bpamt input,.bslide input[type=number]{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);width:100%;box-sizing:border-box}
+.bpamt input{width:100%}
 .bprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin:8px 0}
-.bprow .small{margin-right:auto}
+.bprow .small:not(.btn){margin-right:auto}
 .bpconds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+/* Damage and Heal: the same weight, a red and a green heart, as in the sheet's HP drawer (#1076) */
+.bphpb .btn{flex:1 1 0;min-width:0}
+.dmgb span{color:var(--hp)}.healb span{color:var(--good)}
 /* what players see of an enemy (#263, the DM only): four chips, one tap each */
 .bpvis{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .bpvis .bprow{gap:6px;justify-content:flex-start;margin:6px 0 0}
 .chip{border-radius:999px;padding:6px 10px;font-size:.875rem;min-height:36px;display:inline-flex;align-items:center;gap:4px}
-.chip.on{background:color-mix(in srgb,var(--brass) 30%,var(--raised));border-color:var(--brass)}
+.chip.on{background:var(--sea);border-color:var(--sea);color:var(--sea-ink)}   /* any number can be on: sea, as the sheet's (DESIGN.md §12 "Picked") */
+@media (pointer:coarse){ button.chip,.bpop .btn.small,.bpanel .btn.small{min-height:var(--tap)} .bstep .btn.small,.bpop button.chip{min-width:var(--tap);justify-content:center} }
 span.chip{cursor:default}
 /* a 44 px tall tap area on the 36 px chips and small buttons of the token card (#368); rows sit 6–8 px apart, so two
    boxes meet at most 1 px into each other's gap */
@@ -393,6 +410,7 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 #bmlf{margin:6px 0 4px}
 .bmlcount{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:2px 0 6px;font-variant-numeric:tabular-nums}
 .bmrow.sel{border-color:var(--brass)}
+.bmrow [data-act=mapdel]:not(:disabled){color:var(--hp);border-color:color-mix(in srgb,var(--hp) 60%,transparent)}
 .bmpick{font:inherit;font-weight:700;background:none;border:0;color:var(--ink);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
 .bfail{max-width:420px;margin:20vh auto 0;padding:20px;background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line);text-align:center}
 
@@ -409,7 +427,9 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bhexreach .hw{fill:color-mix(in srgb,#2F8F4E 16%,transparent);stroke:color-mix(in srgb,#2F8F4E 75%,transparent);stroke-width:max(1.5px,calc(var(--sq) * .02))}
 .bhexreach .hd{fill:color-mix(in srgb,#B3261E 10%,transparent);stroke:color-mix(in srgb,#B3261E 70%,transparent);stroke-width:max(1.5px,calc(var(--sq) * .02));stroke-dasharray:6 4}
 .bgtype{display:grid;gap:4px}
-.bgtype select{font-size:16px;min-height:44px}
+/* every box you type in or pick from, the same (DESIGN.md §12 "Fields") */
+:is(.bpname,.bpamt) input,:is(.bgtype,.bwtl,.bminicalbox) select,.bminidiag input,:is(.bholab,.bsclab) :is(input,textarea){font:inherit;font-size:max(16px,1rem);min-height:var(--tap);padding:8px 12px;box-sizing:border-box;border:1.5px solid var(--line);border-radius:var(--r-field);background:var(--raised);color:var(--ink)}
+.bgtype select{width:100%}
 .bwalk{border-radius:6px;background:color-mix(in srgb,#2F8F4E 16%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,#2F8F4E 75%,transparent)}
 .bdash{border-radius:8px;background:color-mix(in srgb,#B3261E 10%,transparent);border:2px dashed color-mix(in srgb,#B3261E 70%,transparent);box-sizing:border-box}
 .bdash span{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);font-weight:700;font-size:max(12px,calc(var(--sq) * .22));line-height:1;
@@ -477,7 +497,7 @@ body.mode-fog .bstage{cursor:crosshair}
    bottom, low enough to leave the map free, and scrolls inside itself */
 .bfogtools{display:grid;gap:8px}
 .bpanel.fogp{--pp:12px;padding-top:var(--pp)}
-.fogp .bphead{position:sticky;top:calc(-1 * var(--pp));z-index:1;margin:calc(-1 * var(--pp)) 0 0;padding:var(--pp) 0 8px;background:var(--surface)}   /* title and ✕ stay while it scrolls */
+.fogp .bphead:has(.bptitle){top:calc(-1 * var(--pp));margin:calc(-1 * var(--pp)) -16px 0;padding:var(--pp) 16px 8px}
 .fogp .bprow{justify-content:flex-start;margin:0}
 .fogp .bfogend{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
 @media (max-width:900px){
@@ -508,29 +528,20 @@ body.mode-fog .bstage{cursor:crosshair}
 @keyframes bddot{0%,80%{opacity:1}100%{opacity:0}}
 .bdping.still i{animation:none;opacity:0}
 .bdping.still b{animation:bddot 2000ms linear forwards}
-.bdtools{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:11;display:grid;justify-items:center;gap:6px;
-  width:max-content;max-width:calc(100vw - 16px)}
-@media (min-width:641px){
-  .bdtools{left:auto;right:calc(env(safe-area-inset-right) + 12px);top:calc(var(--topin) + 64px);bottom:auto;transform:none;justify-items:stretch;width:240px;max-height:calc(100dvh - 120px - var(--stagebar,0px));overflow:auto;overscroll-behavior:contain}
-  .bdtools .bdrow{position:relative;flex-direction:column;align-items:stretch;border-radius:16px;overflow:visible;padding-top:56px;background:var(--surface)}
-  .bdtools .bdrow .bb{justify-content:flex-start;width:100%}
-  .bdtools .bdrow .bwtl{width:100%}
-  .bdtools .bdsep{width:auto;height:1px;margin:2px 0}
-  .bdtools .bdrow .bdx,.bdtools .bdrow .bhelpbtn{position:absolute;top:6px;width:44px;justify-content:center}   /* ✕ and ? on the panel's top edge */
-  .bdtools .bdrow .bdx{right:6px} .bdtools .bdrow .bhelpbtn{right:54px}
-  .bdtools::before{content:attr(data-title);position:absolute;z-index:1;left:16px;right:104px;top:18px;font-weight:700;line-height:1.2;pointer-events:none;overflow-wrap:anywhere}   /* its name, as a panel's title */
-  .bdhint{border-radius:12px;text-align:left}
-}
-
-.bdrow{display:flex;align-items:center;gap:4px;padding:6px;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:999px;
-  box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
-.bdrow::-webkit-scrollbar{display:none}
-/* a phone (M9): the row wraps instead of running past the edge at 320 px */
-@media (max-width:640px){ .bdtools .bdrow{flex-wrap:wrap;justify-content:center;border-radius:20px;overflow:visible} .bdtools .bdsep{display:none} }
-.bdsep{width:1px;align-self:stretch;background:var(--line);margin:0 2px;flex:none}
-.bdhint{margin:0;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 0 0 1px var(--line);
-  text-align:center;text-wrap:balance;max-width:min(480px,calc(100vw - 32px))}
-@media (max-width:640px){ .bdrow .bb .blab.bdshow{position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-size:.9375rem} }
+.bdtools{position:fixed;right:calc(env(safe-area-inset-right) + 12px);top:calc(var(--topin) + 64px);z-index:25;box-sizing:border-box;width:340px;max-width:calc(100vw - 16px);padding:12px 16px 16px;
+  max-height:calc(100dvh - 120px - var(--stagebar,0px));overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--ink);border-radius:var(--r-float);box-shadow:0 0 0 1px var(--line),var(--shadow-float)}
+/* a phone: low enough to leave the map free while you draw, and it scrolls inside itself, as Fog */
+@media (max-width:640px){ .bdtools{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:clamp(232px,32dvh,264px);padding:12px;z-index:29} .bdtools .bphead{margin:-12px -12px 0;padding:8px 12px 4px} .bdrow .bb{padding:0 8px} }   /* 232: the DM's seven Marks tools at 320 px without a scroll */
+.bdrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.bdrow .bb{background:var(--raised);border-color:var(--line);padding:0 12px}
+.bdrow .bb[aria-pressed="true"]{background:var(--sea);border-color:var(--sea);color:var(--sea-ink)}
+/* what's picked on the map (a wall, a door, a light): its choices under the tools, on the same card (#1076) */
+.bwsel{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.bdhint{margin:12px 0 0;color:var(--muted)}
+.bdsep{display:none}
+.bwsel .bdsep{display:block;flex-basis:100%;height:0;margin:0}   /* what it is, its state, Delete: a row each */
+.bwsel [data-wact=del]{color:var(--hp);border-color:color-mix(in srgb,var(--hp) 60%,transparent)}
+@media (max-width:340px){ .bdrow{gap:4px} .bdrow .bb{padding:0 6px;gap:6px;font-size:.875rem} }
 body.drawing .bstage{cursor:crosshair}
 .bdsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 
