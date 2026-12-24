@@ -219,7 +219,17 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     ok('…whose co-DM started a new fight: that fight stays, and DM Tools is on it', put.s === 200 && await until(() => theirsStays(co)), [put, await srv(), await here()]);
     await dmTab(d, 'combat'); await d.click('#dmend'); await until(async () => !await srv()); await show(''); co = theirs(); await api('/api/tables/turns', Object.assign({ from: [co.turns.since, (await api('/api/collections/tables/records/' + tid)).j.turns.of] }, co)); await show(tid);
     ok('…whose co-DM started a fight where none ran: DM Tools shows it', await until(() => theirsStays(co)), [await srv(), await here()]);
-    await dmTab(d, 'combat'); await d.route('**/api/tables/turns', busy); await d.click('#dmend'); await d.click('#dmfight'); const waits = (await here()).since; await show(''); await d.unroute('**/api/tables/turns', busy); await show(tid);
+    // the clean-up took the fight away while the other table showed (6 hours without a turn; here by hand)
+    await dmTab(d, 'combat'); await show(''); await fetch(B + '/api/collections/tables/records/' + tid, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: await watch.su(B) }, body: JSON.stringify({ turns: null }) }); await show(tid);
+    ok('…whose fight the clean-up took away: it ends here and stays away on the server', await until(async () => !(await here()).on) && !await srv(), [await srv(), await here()]);
+    // Next here with a slow send, then the other table: its Next goes out all the same (it was heard during that send)
+    await dmTab(d, 'combat'); await newFight(); await show(''); const other = await d.evaluate(() => localStorage.getItem('dm-table')), co2 = Object.assign(theirs(), { table: other, from: [] }); await api('/api/tables/turns', co2); for (const n of ['Zed', 'Yan']) await api('/api/roll', { table: other, dice: [{ n: 1, s: 20 }], mod: 0, kind: 'other', to: 'table', label: 'Initiative ' + n }); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await show(tid); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await quiet();
+    let open1; const gate1 = new Promise(r => { open1 = r; }), slowSend = async r => { if (r.request().method() === 'POST' && (r.request().postDataJSON() || {}).table === tid) await gate1; await r.continue(); };
+    await d.route('**/api/tables/turns', slowSend); await d.click('#dmnext'); await d.evaluate(t => { const p = document.querySelector('#dmpick'); p.value = t; p.dispatchEvent(new Event('change', { bubbles: true })); }, other); await d.waitForResponse(r => r.url().includes('/collections/tables/records/' + other)).catch(() => {}); open1(); await quiet(); await d.unroute('**/api/tables/turns', slowSend);
+    const theirAt = async () => ((await api('/api/collections/tables/records/' + other)).j.turns || {}).at, at0 = await theirAt();
+    await dmTab(d, 'combat'); await d.click('#dmnext'); ok('…a slow send here, then Next turn on the other table: it reaches the server', await until(async () => await theirAt() !== at0), [at0, await theirAt()]);
+    await show(tid); await dmTab(d, 'combat');
+    await d.route('**/api/tables/turns', busy); await d.click('#dmend'); await d.click('#dmfight'); const waits = (await here()).since; await show(''); await d.unroute('**/api/tables/turns', busy); await show(tid);
     ok('…a New fight here that never got out before the switch: it goes out, it isn\'t taken for ended', await until(async () => (await srv() || {}).since === waits) && (await here()).since === waits, [await srv(), await here(), waits]);
     await dmTab(d, 'combat');
 

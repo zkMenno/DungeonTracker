@@ -130,7 +130,7 @@
   // device) shows here at once, instead of at the next reload, so this screen doesn't send its older turn back with the
   // next roll. The table record is followed (its read rule: the DM and the seated); turnsAdopt takes a newer one only.
   function listenTurns(id, fresh){
-    let had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
+    let had = !fresh || !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on (not known from an old list: a fight here ends when the table turns out to have none)
     const got = st.take = (rec, force) => {   // force: a read tried again for an order of this screen's that was refused (missRead)
       if (!st.cur || st.cur.id !== id || !rec) return;
       const v = rec.turns, on = !!(v && typeof v === 'object' && +v.since);
@@ -148,8 +148,10 @@
       adoptRead(id, v, force);
     };
     st.unsub.push(window.follow(pb, 'tables', id, { have: !!fresh, fields: 'id,turns', on: e => got(e.record),
-      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, () => false) }));
-    got({ turns: st.cur.turns || (st.cur.ended && Object.assign({ since: 0 }, st.cur.ended)) });   // the turn (or the last fight's end note) as the table list brought it (have: no start read when that list is fresh): the load's read of the DM's order (#863)
+      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, e => {
+        if (st.cur && st.cur.id === id && mayPass(e)) { missLater(); if (st.readFor !== id) { st.readFor = id; turnsSend(); } } return false; }) }));
+    // (an old list waits for that read: sending first put a fight back that the clean-up had taken away, review of #1057)
+    if (fresh) got({ turns: st.cur.turns || (st.cur.ended && Object.assign({ since: 0 }, st.cur.ended)) });   // the turn (or the last fight's end note) as the table list brought it (have: no start read when that list is fresh): the load's read of the DM's order (#863)
   }
 
   // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────
@@ -616,7 +618,7 @@
       if (now()) { const N = turnsGet(); if (N.p !== null && JSON.stringify(N.p) === JSON.stringify(T.p)) taken(N); }
       if (st.cur && st.cur.id === tid) { if (unsaved && body) st.early = body.since; st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
-      const s = e && e.status;
+      const s = st.cur && st.cur.id === tid ? e && e.status : 400;   // (another table shows now: what failed here waits in p and goes when this one shows again)
       if (s === 409 && e.response && e.response.code === 'turnsMoved') { const n = e.response.ended, a = n || e.response.turns; st.unsent = false;
         // older than what this device knew before it sent: the server went back (a database restored), so its word counts
         if (a && +a.at < knew) { st.srvAt[tid] = +a.at; store.set('dm-heard-' + tid, JSON.stringify({ at: +a.at, f: +a.since || +a.of || 0 })); }
@@ -625,9 +627,11 @@
         if (n && now()) { heard(tid, n.at, n.of); endHere(); st.again = false; }
         else if (!n && now()) moved.push(e.response.turns || {}); }   // (sent again for the save: still owed once the newer turn is taken on)
       else if (!s || s === 429 || s >= 500) { if (again) st.again = true; st.sent = ''; st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
-      else { st.unsent = false; st.refused = sig; }
+      else if (st.cur && st.cur.id === tid) { st.unsent = false; st.refused = sig; }
     }
     st.sending = false;
+    if (!st.cur) return;
+    if (st.cur.id !== tid) { const l = st.later, t2 = st.cur.id; st.later = null; return l && +l.at > (st.srvAt[t2] || 0) ? adoptRead(t2, l) : turnsSend(); }   // the table showing now was heard meanwhile, or has something to send
     const later = moved[0] || st.later; st.later = null;
     if (later && st.cur && st.cur.id === tid && (moved.length || +later.at > (st.srvAt[tid] || 0))) return adoptRead(tid, later, moved.length > 0);   // sends again from there if still different
     if (st.unsent !== was || st.refused !== wasRefused) paintTurns();
