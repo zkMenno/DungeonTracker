@@ -310,7 +310,7 @@ function appLd(site) {
 }
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js),
 // with the questions as structured data (faqData).
-const HERO_PRELOAD = '<link rel="preload" as="image" href="/media/crit-attack.webp?v=4" fetchpriority="high">'
+const HERO_PRELOAD = '<link rel="preload" as="image" href="/media/crit-attack.webp" fetchpriority="high">'
   + ['/fonts/alegreya-sc-700-latin.woff2', '/fonts/alegreya-400-latin.woff2', '/fonts/alegreya-700-latin.woff2', '/fonts/wordmark-italic-500.woff2']
       .map(f => '<link rel="preload" as="font" type="font/woff2" href="' + f + '" crossorigin>').join('');
 fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/', canonical: true })

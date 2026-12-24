@@ -6,7 +6,7 @@
 
 A soft fingertip glides to each button and rests a beat before the tap, so the clip reads like a player using it (Menno, 9 Dec).
 
-The landing asks for `crit-attack.*?v=4` and `hp-spell.*?v=3`: front-page media are cached a day, so a re-shoot under the same name bumps that number in `src/landing.html`, and for the hero poster also in `HERO_PRELOAD` (`tools/build.js`), or the browser loads it twice. The hero poster is the front page's first picture: save it again from the full-size master at 540 px and WebP quality 50, about 37 KB.
+A re-shoot under the same name needs no version number: the build adds one from the file's content (`tools/build.js`). The hero poster is the front page's first picture: save it again from the full-size master at 540 px and WebP quality 50 (about 36 KB).
 
 ## Re-recording after the sheet changes
 1. `NOSHOTS=1 bash tools/verify.sh` (a fresh local server on :8090 with the saved D&D Beyond answers).
