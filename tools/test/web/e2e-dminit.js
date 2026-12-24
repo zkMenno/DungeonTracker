@@ -118,7 +118,10 @@ const B = watch.B;
   const row = (n, t) => n + ':' + t, all = async (rows, ms) => (await want(rows.map(x => row(...x)).join(','), ms)).every(Boolean);
   // ats: the time of the order the server answered each send with; one number means one change, however many sent it
   const ats = [], moves = n => [...new Set(ats.slice(n).map(x => x.at))], fromElse = n => ats.slice(n).filter(x => x.who !== 'laptop' && !ats.slice(n).some(y => y.who === 'laptop' && y.at === x.at));
-  const track = (p, who) => { p.on('response', async r => { if (/\/api\/tables\/turns$/.test(r.url()) && r.request().method() === 'POST' && r.ok()) { const j = await r.json().catch(() => ({})); if (j.turns) ats.push({ who, at: j.turns.at }); } }); p.on('request', r => { if (/\/api\/tables\/turns$/.test(r.url()) && r.method() === 'POST') sends.push(Object.assign({ who }, r.postDataJSON())); }); };
+  // the server takes 60 turn sends a minute per account, and all these screens are one account: waits until there's room
+  const times = [], refusals = [], room = async () => { while (times.filter(x => x > Date.now() - 60000).length > 30) await a.waitForTimeout(500); };
+  const track = (p, who) => { p.on('request', r => { if (/\/api\/tables\/turns$/.test(r.url()) && r.method() === 'POST') times.push(Date.now()); });
+    p.on('response', async r => { if (r.status() === 429) refusals.push(who); if (/\/api\/tables\/turns$/.test(r.url()) && r.request().method() === 'POST' && r.ok()) { const j = await r.json().catch(() => ({})); if (j.turns) ats.push({ who, at: j.turns.at }); } }); p.on('request', r => { if (/\/api\/tables\/turns$/.test(r.url()) && r.method() === 'POST') sends.push(Object.assign({ who }, r.postDataJSON())); }); };
   const fresh = async () => { if (await d.$('#dmend')) { await d.click('#dmend'); await d.waitForSelector('#dmfight'); } await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
     const f = await d.evaluate(k => JSON.parse(localStorage.getItem(k)).since, 'dm-turns-' + tid); for (let i = 0; i < 60 && (await srv()).since !== f; i++) await d.waitForTimeout(100); return f; };
   track(d, 'laptop'); await d.setViewportSize({ width: 1280, height: 800 });
@@ -157,20 +160,22 @@ const B = watch.B;
   // End fight and Undo on the laptop: the numbers are back on both
   await d.click('#dmend'); await d.click('#dmundo'); await calm();
   ok('…End fight, then Undo: the numbers are still there', await all([[a.name, 11], [h.name, 8]]) && await shows(m, a.cid, 11), await srv());
-  // a third screen: another tab of the laptop. A number typed there, then Next twice at once: nobody answers with an order
+  // a third device (not a second tab: two tabs share one stored turn and can answer each other for a moment, as before
+  // #1058). A number typed on the laptop, then Next twice at once: nobody answers with an order
   // of its own, so no press is undone
-  const d2 = await d.ctx.newPage(); d2.setDefaultTimeout(30000); d2.errs = []; watch(d2, d2.errs); track(d2, 'tab');
+  await room();
+  const c3 = await b.newContext({ viewport: { width: 800, height: 900 }, colorScheme: 'light', reducedMotion: 'reduce', locale: 'en-US', storageState: await d.ctx.storageState() }), d2 = await c3.newPage(); d2.setDefaultTimeout(30000); d2.errs = []; watch(d2, d2.errs); track(d2, 'third');
   await d2.goto(B + '/dm.html'); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat'); await shows(d2, a.cid, 11); await calm();
   await d.bringToFront(); n0 = ats.length; const r0 = (await srv()).round; await put(d, a.cid, 13); await d.click('#dmnext'); await d.click('#dmnext'); await calm();
   ok('…typed, then Next turn twice at once, three screens open: both presses count', (await srv()).round === r0 + 1 && await all([[a.name, 13], [h.name, 8]]), [r0, await srv()]);
   ok('…the number shows on all three', await shows(d, a.cid, 13) && await shows(d2, a.cid, 13) && await shows(m, a.cid, 13));
   ok('…and no other screen changed the server\'s order', moves(n0).length >= 2 && !fromElse(n0).length, ats.slice(n0));
-  await d2.close();
+  await c3.close();
   // typed on the phone just as the laptop ends the fight, which is then taken back: the number is still the players'
-  let open; const gate = new Promise(r => { open = r; }), held = async r => { if (r.request().method() === 'POST') await gate; await r.continue(); };
+  await room(); let open; const gate = new Promise(r => { open = r; }), held = async r => { if (r.request().method() === 'POST') await gate; await r.continue(); };
   await m.route('**/api/tables/turns', held); await put(m, h.cid, 19); await d.click('#dmend'); for (let i = 0; i < 60 && (await srv()).since; i++) await d.waitForTimeout(100);
   open(); await m.waitForFunction(k => !JSON.parse(localStorage.getItem(k)).on, 'dm-turns-' + tid, { timeout: 8000 }).catch(() => {}); await m.unroute('**/api/tables/turns', held); const without = await num(d)(h.cid);
-  await d.click('#dmundo'); ok('…a number the server never took before End fight goes out after Undo', without !== '19' && await all([[h.name, 19], [a.name, 13]], 8000) && await shows(d, h.cid, 19), [without, await srv()]); await calm();
+  await d.click('#dmundo'); ok('…a number the server never took before End fight goes out after Undo', without !== '19' && await all([[h.name, 19], [a.name, 13]], 8000) && await shows(d, h.cid, 19), [without, refusals, await srv()]); await calm();
   await m.screenshot({ path: watch.shot('dminit-second-390-light.png') });
   // the phone ended the last fight; the laptop starts one and is closed; a roll lands while the phone reads the new fight:
   // the phone sends the order with it (review of #1058: it took its own order as sent, the players' stayed empty)
