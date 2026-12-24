@@ -114,6 +114,8 @@ const OUT = process.env.OUT || '/tmp/verify';
     ok('(Corwin opens it, as on his sheet)', (await call(c, '/api/chests/' + sack.id + '/open', { char: cid })).s === 200);
     await c.waitForSelector('[data-chest="' + sack.id + '"] [data-chgive]', { timeout: 15000 });
     await c.click('[data-chest="' + sack.id + '"] [data-chgive]');
+    ok('Hand out with no pick yet asks first (#1074)', /Nobody has picked an item yet/.test(await c.textContent('[data-chest="' + sack.id + '"]')) && (await call(c, '/api/chests?table=' + tid)).j.chests.find(x => x.id === sack.id).state === 'open');
+    await c.click('[data-chest="' + sack.id + '"] [data-chgive]');
     ok('co-DM: Hand out; "4 cp nobody got" with both lines', await wait(c, '4 cp nobody got') && /Kestra[^.]* hasn’t opened/.test(await c.textContent('[data-chest="' + sack.id + '"]')), await c.textContent('[data-chest="' + sack.id + '"]'));
     await shots(c, 'list-390');
     await c.click('[data-chest="' + sack.id + '"] [data-chask]');
@@ -122,6 +124,19 @@ const OUT = process.env.OUT || '/tmp/verify';
     await c.click('[data-chest="' + sack.id + '"] [data-chask]'); await c.click('[data-chdel]');
     await c.waitForSelector('[data-chest="' + sack.id + '"]', { state: 'detached' });
     ok('…Delete deletes it', !(await call(c, '/api/chests?table=' + tid)).j.chests.some(x => x.id === sack.id));
+    // ── 5. a quick table switch: the first table's late answer never lands on the second's screen (#1072) ──
+    const id2 = (await call(d, '/api/tables', { name: 'Second table', dm: true })).j.table.id;
+    await call(d, '/api/chests', { table: id2, op: 'save', name: 'Chest of the second', mode: 'party', items: [] });
+    await call(d, '/api/homebrew', { table: id2, name: 'Item of the second' });
+    await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'items'); await d.waitForSelector('#chnew:not([disabled])');
+    const go = id => d.evaluate(id => { const s = document.querySelector('#dmpick'); s.value = id; s.dispatchEvent(new Event('change', { bubbles: true })); }, id);
+    await go(id2); await wait(d, 'Chest of the second');
+    const late = []; await d.route(u => ['/api/chests', '/api/homebrew'].includes(u.pathname) && u.searchParams.get('table') === tid, async r => { const x = await r.fetch(); await new Promise(z => late.push(z)); await r.fulfill({ response: x }); });
+    await go(tid); for (let i = 0; i < 100 && late.length < 2; i++) await new Promise(z => setTimeout(z, 50));
+    await go(id2); await wait(d, 'Chest of the second');
+    const answered = ['chests', 'homebrew'].map(k => d.waitForResponse(r => r.url().includes('/api/' + k + '?table=' + tid))); late.forEach(z => z()); for (const r of await Promise.all(answered)) await r.finished(); await watch.still(d);
+    ok('…and its own items, not the first table\'s', await d.evaluate(() => [...document.querySelectorAll('.hblist .hbrow')].filter(x => !/Not used at this table/.test(x.textContent)).map(x => x.querySelector('.npcrn').textContent).join()) === 'Item of the second', await d.textContent('.hblist'));
+    ok('back on the second table: its own chest, not the first table\'s late list', late.length === 2 && /Chest of the second/.test(await d.textContent('#dmchests')) && !(await d.textContent('#dmchests')).includes(NAME), await d.textContent('#dmchests'));
     ok('no page errors (the DM\'s and the co-DM\'s screens, Pip\'s sheet)', !d.errs.length && !c.errs.length && !p.errs.length, [d.errs.slice(0, 3), c.errs.slice(0, 3), p.errs.slice(0, 3)]);
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + e.message); process.exitCode = 1; });
