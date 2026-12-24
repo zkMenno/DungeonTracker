@@ -1144,6 +1144,7 @@ body > header.top{z-index:3}   /* the open menu lies over the page (main is z-in
 .pwerr{margin:12px 0 0;padding:12px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);
   background:color-mix(in srgb,var(--hp) 12%,var(--surface));color:var(--ink);font-size:1rem;line-height:1.45}
 .pwerr::before{content:"⚠️ "}
+#codebox .pwerr,#ustep .pwerr{margin:12px 0} #settings #uname .pwerr{margin:12px 0 0}   /* the same room to the button above and below */
 /* ── Pop-ups, code boxes, danger zone, dropdowns ───────────────────────────────────────────────────────── */
 /* the ✓ pop-up (done() in index.js: a password or email saved) */
 .donepop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:rgba(0,0,0,.25);opacity:0;transition:opacity var(--t-fade) var(--ease);cursor:pointer}

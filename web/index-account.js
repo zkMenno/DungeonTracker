@@ -36,7 +36,7 @@ async function saveName(e) {
   const me = pb.authStore.record, u = e.target.u.value.trim().toLowerCase();
   fieldErr(e.target, '');
   if (u === me.username) return msg('{{plain:home.account.thatSAlreadyYour}}');
-  if (!e.target.u.checkValidity()) return fieldErr(e.target, '{{plain:server.ddb.usernamesAre320}}');
+  if (!e.target.u.checkValidity()) { e.target.u.focus(); return fieldErr(e.target, '{{plain:server.ddb.usernamesAre320}}'); }
   try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); msg('{{plain:home.account.savedYourLinksNow name=' + r.username + '}}'); renderHome(); }
   catch (err) { fieldErr(e.target, (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}'); }
 }

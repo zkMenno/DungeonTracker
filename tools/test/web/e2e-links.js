@@ -32,6 +32,8 @@ const B = watch.B;
   ok('a reserved name is refused, in words, in the card (#1075)', /taken/.test(await nameErr()), await nameErr());
   await p.fill('#ustep input[name=u]', 'a!'); await p.click('#ustep button[value=go]');
   ok('a name that can’t be: our own words in the card, not the browser’s bubble', /3–20 letters/.test(await nameErr()), await nameErr());
+  const room = await p.evaluate(() => document.querySelector('#ustep .btn.primary').getBoundingClientRect().top - document.querySelector('#ustep .pwerr').getBoundingClientRect().bottom);
+  ok('…with room to the button under it', room >= 8, room);
   await p.fill('#ustep input[name=u]', 'Menno-Test'); await p.click('#ustep button[value=go]');
   ok('then the sheet opens at /<username>/<D&D Beyond id> (lowercased)', (await sheet(p)) === '/menno-test/900000002');
   await p.goto(B + '/900000001'); ok('/<D&D Beyond id> adds and opens your own copy', (await sheet(p)) === '/menno-test/900000001' && (await p.title()) === "Corwin Tidewell's Character Sheet - Dungeon Tracker");

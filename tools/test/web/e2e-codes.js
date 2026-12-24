@@ -27,8 +27,8 @@ const B = watch.B, MAIL = watch.MAIL;
   await p.fill('input[name=code]', code === '000000' ? '111111' : '000000'); await p.click('button[value=otp]'); await p.waitForTimeout(800);
   // under the code row, and it stays (no pop-up; DESIGN.md §12)
   const wrong = await p.evaluate(() => { const e = document.querySelector('#codebox .pwerr'), c = document.querySelector('[name=code]'); return { t: e && !e.hidden && e.textContent, alert: e && e.getAttribute('role'),
-    below: !!e && e.getBoundingClientRect().top >= c.getBoundingClientRect().bottom, pop: document.querySelector('#msg').textContent, focus: document.activeElement === c, sel: c.selectionEnd - c.selectionStart }; });
-  ok('a wrong code is refused, under the code box, which has the focus with the code selected', /didn’t work/.test(wrong.t) && wrong.alert === 'alert' && wrong.below && !wrong.pop && wrong.focus && wrong.sel === 6, wrong);
+    below: !!e && e.getBoundingClientRect().top - document.querySelector('button[value=otp]').getBoundingClientRect().bottom >= 8, pop: document.querySelector('#msg').textContent, focus: document.activeElement === c, sel: c.selectionEnd - c.selectionStart }; });
+  ok('a wrong code is refused, clear under the code box and its button; the box has the focus with the code selected', /didn’t work/.test(wrong.t) && wrong.alert === 'alert' && wrong.below && !wrong.pop && wrong.focus && wrong.sel === 6, wrong);
   await p.fill('input[name=code]', code); await p.click('button[value=otp]'); await p.waitForSelector('#add');
   ok('the right code signs in (account made on the way)', await p.evaluate(e => pb.authStore.record && pb.authStore.record.email === e && pb.authStore.record.verified === true, email));
   // signed out: the same email gets a new code and signs in again
