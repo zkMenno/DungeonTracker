@@ -175,7 +175,7 @@ The front page has to work for one visitor, on a phone, mid-scroll, who has neve
 - **Copy:** lead with what the player gets, not the spec. No filler words (seamless, elevate, unlock), no stacked
   adjectives, no headline split over a line break, no em dashes in new copy.
 - **Pictures:** our own art or SVG; never a guessed outside image link. A picture not made yet is a dashed picture
-  slot that says what it will show (`.artslot`, prompts in the project doc `claude/landing-art-prompts.md`); slots
+  slot that says what it will show (how art gets made: the project doc `claude/art-pipeline.md`); slots
   don't go live. 🟡 Mind the launch plan: TTRPG Reddit dislikes AI art, so check which pictures go out at launch.
 - **Before calling it done:** screenshots at 390 × 844 and 1280 px, first screen and scrolled, nothing cut off or
   overlapping.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs a change the way a player would, in one command, so a chat proves its work with evidence instead of a summary
-# (the verification loop, CLAUDE.md "Verification loop"; .claude/skills/verify/SKILL.md says when to use it).
+# (the verification loop, CLAUDE.md "Verification"; .claude/skills/verify/SKILL.md says when to use it).
 # It sets up what a fresh chat machine lacks (npm packages, aiosmtpd for the fake mail server, our own PocketBase
 # binary built from server/), builds, scans this branch for secrets (#644), starts a fresh local server with the invented D&D Beyond characters, runs the
 # tests you name, then screenshots the public and signed-in screens at phone and computer size (tools/check-pages.js)

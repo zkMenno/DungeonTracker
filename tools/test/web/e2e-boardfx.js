@@ -79,7 +79,7 @@ const B = watch.B;
   await k.click(placeBtn('Fireball'));
   await k.waitForURL(/\/board\/[a-z0-9]{15}#place=/); await ready(k);
   await aimbar(); await settled(k);
-  ok('the board opens on the aim screen: "Fireball, 6 m radius", Cancel left and Place right', /Fireball, 6 m radius/.test(await k.textContent('#bfxaimbar'))
+  ok('the board opens on the aim screen: "Fireball, 20 ft radius", Cancel left and Place right', /Fireball, 20 ft radius/.test(await k.textContent('#bfxaimbar'))
     && await k.$$eval('#bfxaimbar .bfxbtns button', els => els.map(e => e.dataset.fxact).join()) === 'cancel,place');
   const centre = async (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   const gob = '.btok[data-id="gobc1"]';
@@ -114,7 +114,7 @@ const B = watch.B;
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals'); await k.evaluate(() => goTab('spells'));
   await k.waitForSelector(placeBtn('Burning Hands')); await k.click(placeBtn('Burning Hands'));
   await k.waitForURL(/#place=/); await ready(k); await aimbar(); await settled(k);
-  ok('Burning Hands: "4.5 m cone", turned by dragging', /Burning Hands, 4\.5 m cone/.test(await k.textContent('#bfxaimbar')) && /Drag to turn it/.test(await k.textContent('#bfxaimbar')));
+  ok('Burning Hands: "15 ft cone", turned by dragging', /Burning Hands, 15 ft cone/.test(await k.textContent('#bfxaimbar')) && /Drag to turn it/.test(await k.textContent('#bfxaimbar')));
   const kc = await centre(k, '.btok[data-id="' + k.cid + '"]');
   // drag straight down from Kestra (90°: south), then towards the goblin (east, 0°)
   await k.evaluate(([x, y]) => { const ov = document.querySelector('#bfxaim'), ev = (type, yy) => ov.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: yy, isPrimary: true }));
@@ -132,7 +132,7 @@ const B = watch.B;
 
   { const h = '#bfxtop .bfxh.move[aria-label="Move Burning Hands"]';
     await pip.click(h); await pip.waitForSelector('#bfxsel');
-    ok('Pip taps Burning Hands\' handle: its bar names it, Kestra cast it, no Remove for Pip', /Burning Hands, 4\.5 m cone/.test(await pip.textContent('#bfxsel')) && /Cast by Kestra/.test(await pip.textContent('#bfxsel')) && !(await pip.$('#bfxsel [data-fxact="remove"]')));
+    ok('Pip taps Burning Hands\' handle: its bar names it, Kestra cast it, no Remove for Pip', /Burning Hands, 15 ft cone/.test(await pip.textContent('#bfxsel')) && /Cast by Kestra/.test(await pip.textContent('#bfxsel')) && !(await pip.$('#bfxsel [data-fxact="remove"]')));
     await pip.click('#bfxsel [data-fxact="close"]');
     await call(d, '/api/board/layout', { table: tid, locked: true });
     await pip.waitForFunction(() => BOARD.state().locked);

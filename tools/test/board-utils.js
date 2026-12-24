@@ -278,11 +278,12 @@ check('the server keeps an NPC type\'s role, species and age; human and adult ar
     const m = /^\{\{plain:board\.draw\.(\w+)((?: \w+=[^ }]+)*)\}\}$/.exec(r.text);
     if (!m || !texts[m[1]]) return 'no text for ' + r.text;
     const vals = {}; for (const p of m[2].trim().split(' ').filter(Boolean)) { const [k, v] = p.split('='); vals[k] = v; }
-    return texts[m[1]].replace(/\{(\w+)\}/g, (_, k) => vals[k]);
+    return texts[m[1]].replace(/\{(\w+)\}/g, (_, k) => vals[k]).replace(/~/g, ' ');
   };
   const SQ = { sq: 100, ox: 0, oy: 0, show: true }, HEX = Object.assign({}, SQ, { t: 'hp' }), FREE = Object.assign({}, SQ, { t: 'n' });
   const at = (g, x, y, h) => { return { x: g.ox + (x + 0.5) * g.sq, y: g.oy + (y + 0.5) * g.sq, h }; };
-  const ruler = (g, a, b) => read(rulerText(g, GR, g.sq, a, b));
+  const mt = m => Math.round(m * 10) / 10 + '~m', ft = m => Math.round(m / 1.5 * 5) + '~ft';   // (~: read() splits on spaces)
+  const ruler = (g, a, b, dist) => read(rulerText(g, GR, g.sq, a, b, dist || mt));
   check('grid types known to the shared maths', GR.type(SQ) === 's' && GR.hex(HEX) && GR.type(FREE) === 'n', [GR.type(SQ), GR.type(HEX), GR.type(FREE)]);
   
   // squares, as before (#479)
@@ -290,7 +291,7 @@ check('the server keeps an NPC type\'s role, species and age; human and adult ar
   check('squares: flat 6 → "9 m (6 squares)"', ruler(SQ, at(SQ, 0, 0), at(SQ, 6, 0)) === '9 m (6 squares)', ruler(SQ, at(SQ, 0, 0), at(SQ, 6, 0)));
   
   // hexes: height counts the same way (#493)
-  const h0 = at(HEX, 0, 0, 0), flatHex = rulerText(HEX, GR, 100, h0, at(HEX, 3, 0, 0)).n;
+  const h0 = at(HEX, 0, 0, 0), flatHex = rulerText(HEX, GR, 100, h0, at(HEX, 3, 0, 0), mt).n;
   check('hexes: 3 along the row, on the ground → "4.5 m (3 hexes)"', ruler(HEX, h0, at(HEX, 3, 0, 0)) === '4.5 m (3 hexes)' && flatHex === 3, ruler(HEX, h0, at(HEX, 3, 0, 0)));
   check('hexes: 3 along, 3 m up → "4.5 m (3 hexes, 3 m up)"', ruler(HEX, h0, at(HEX, 3, 0, 3)) === '4.5 m (3 hexes, 3 m up)', ruler(HEX, h0, at(HEX, 3, 0, 3)));
   check('hexes: 3 along, 9 m up: the height counts, "9 m (6 hexes, 9 m up)"', ruler(HEX, h0, at(HEX, 3, 0, 9)) === '9 m (6 hexes, 9 m up)', ruler(HEX, h0, at(HEX, 3, 0, 9)));
@@ -304,6 +305,10 @@ check('the server keeps an NPC type\'s role, species and age; human and adult ar
   check('no grid: 6 m across (4 squares), 4.5 m up → the straight line, "7.5 m (4.5 m up)"', ruler(FREE, f0, { x: 400, y: 0, h: 4.5 }) === '7.5 m (4.5 m up)', ruler(FREE, f0, { x: 400, y: 0, h: 4.5 }));
   check('no grid: down → "7.5 m (4.5 m down)"', ruler(FREE, { x: 0, y: 0, h: 4.5 }, { x: 400, y: 0, h: 0 }) === '7.5 m (4.5 m down)', ruler(FREE, { x: 0, y: 0, h: 4.5 }, { x: 400, y: 0, h: 0 }));
   
+  // in feet (#980): the counts stay, one square included, and a gridless line rounds from the exact distance
+  check('feet: "30 ft (6 squares)", "5 ft (1 square)", "15 ft (3 hexes, 10 ft up)"', ruler(SQ, at(SQ, 0, 0), at(SQ, 6, 0), ft) === '30 ft (6 squares)' && ruler(SQ, at(SQ, 0, 0), at(SQ, 1, 0), ft) === '5 ft (1 square)' && ruler(HEX, h0, at(HEX, 3, 0, 3), ft) === '15 ft (3 hexes, 10 ft up)', [ruler(SQ, at(SQ, 0, 0), at(SQ, 6, 0), ft), ruler(SQ, at(SQ, 0, 0), at(SQ, 1, 0), ft), ruler(HEX, h0, at(HEX, 3, 0, 3), ft)]);
+  check('feet, no grid: "25 ft (15 ft up)"', ruler(FREE, f0, { x: 400, y: 0, h: 4.5 }, ft) === '25 ft (15 ft up)', ruler(FREE, f0, { x: 400, y: 0, h: 4.5 }, ft));
+
   // every ruler text the code can show exists, with the placeholders it fills
   for (const k of ['measure', 'measureOne', 'measureUp', 'measureDown', 'measureOneUp', 'measureOneDown', 'measureHex', 'measureHexOne', 'measureHexUp', 'measureHexDown', 'measureHexOneUp', 'measureHexOneDown', 'measureFree', 'measureFreeUp', 'measureFreeDown'])
     check('text board.draw.' + k + ' is there', typeof texts[k] === 'string' && texts[k].length > 0);

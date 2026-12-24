@@ -1,5 +1,5 @@
 // The height tag on the map board (#479; spec: the project doc claude/board-best-spec.md W1-2): from a token's panel,
-// ↑ and ↓ set its height 1.5 m a tap, "↑ 3 m" shows under the token on every board within a second, Ground puts it
+// ↑ and ↓ set its height 5 ft a tap, "↑ 10 ft" shows under the token on every board within a second, Ground puts it
 // back, Undo takes a change back, and the ruler counts the larger of the squares across and the squares up.
 // Code: web/board.js (heightRow, sendHeight, paintToken's .bht), web/board-draw.js (measure), web/board.css;
 // the rules: tools/test/web/boardheighttest.py. The DM (laptop 1280 × 800) and Pip's player (phone 390 × 844, touch).
@@ -51,32 +51,34 @@ const B = watch.B;
     ok('the goblin\'s panel on Pip\'s phone has the Height row, on the ground', /On the ground/.test(await pb.textContent('#bpop .bpheight')));
     const t0 = Date.now();
     await pb.click('#bpop [data-act="height"][data-d="1"]'); await pb.click('#bpop [data-act="height"][data-d="1"]');
-    ok('…two taps on ↑: "↑ 3 m" under the goblin on Pip\'s board', await tagIs(pb, 'bhgob1', '↑ 3 m'), await tag(pb, 'bhgob1'));
-    ok('…and on the DM\'s board within a second', await tagIs(db, 'bhgob1', '↑ 3 m') && Date.now() - t0 < 4000, await tag(db, 'bhgob1'));
+    ok('…two taps on ↑: "↑ 10 ft" under the goblin on Pip\'s board', await tagIs(pb, 'bhgob1', '↑ 10 ft'), await tag(pb, 'bhgob1'));
+    ok('…and on the DM\'s board within a second', await tagIs(db, 'bhgob1', '↑ 10 ft') && Date.now() - t0 < 4000, await tag(db, 'bhgob1'));
     const srv = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === 'bhgob1');
     ok('…stored as 3 metres', srv && srv.h === 3, srv);
-    ok('…its name says so to screen readers', /↑ 3 m/.test(await db.getAttribute(sel('bhgob1'), 'aria-label')));
+    { const px = await pb.evaluate(() => { const z = new DOMMatrix(getComputedStyle(document.querySelector('#bworld')).transform).a; return { px: Math.round(parseFloat(getComputedStyle(document.querySelector('.btok .bht:not([hidden])')).fontSize) * z * 10) / 10, sq: Math.round(BOARD.geom.sq * z) }; });
+      ok('…at least 12 px on Pip\'s phone, like the AC and condition badges (#980)', px.px >= 11.9 || px.px >= px.sq / 2 - 0.1, px); }
+    ok('…its name says so to screen readers', /↑ 10 ft/.test(await db.getAttribute(sel('bhgob1'), 'aria-label')));
     await still(pb); await pb.locator('#bpop').screenshot({ path: watch.shot('boardheight-pip-panel-390.png') });
     await pb.keyboard.press('Escape');
-    // ── The ruler: from Pip (on the ground) to the goblin 2 squares away, 3 m up: 2 squares (3 m), 3 m up ──
+    // ── The ruler: from Pip (on the ground) to the goblin 2 squares away, 10 ft up: 2 squares (10 ft), 10 ft up ──
     if (!(await db.isVisible('#bdtools'))) await db.click('#bdrawbtn');
     await db.click('[data-tool="ruler"]');
     const pts = await db.evaluate(([a, b]) => { const c = id => { const t = BOARD.state().tokens.find(x => x.id === id), p = BOARD.geom.sqToWorld(t.x + 0.5, t.y + 0.5); const v = BOARD.view.get(); return { x: p.x * v.z + v.x, y: p.y * v.z + v.y }; }; return [c(a), c(b)]; }, [pip.id, 'bhgob1']);
     await db.mouse.move(pts[0].x, pts[0].y); await db.mouse.down(); await db.mouse.move(pts[1].x, pts[1].y, { steps: 5 });
     const lab = await db.textContent('.bdrlab');
-    ok('the ruler from Pip to the flying goblin reads "3 m (2 squares, 3 m up)"', lab === '3 m (2 squares, 3 m up)', lab);
+    ok('the ruler from Pip to the flying goblin reads "10 ft (2 squares, 10 ft up)"', lab === '10 ft (2 squares, 10 ft up)', lab);
     await db.screenshot({ path: watch.shot('boardheight-dm-ruler-1280.png') });
     await db.mouse.up(); await db.click('[data-tool="ruler"]'); await db.click('#bdrawbtn');
     // ── Higher than far: 7 taps more (13.5 m up) makes the ruler count the height ──
-    ok('the DM sets the goblin 13.5 m up through the route', (await call(d, '/api/board/move', { table: tid, id: 'bhgob1', h: 13.5 })).s === 200 && await tagIs(db, 'bhgob1', '↑ 13.5 m'));
+    ok('the DM sets the goblin 45 ft up through the route', (await call(d, '/api/board/move', { table: tid, id: 'bhgob1', h: 13.5 })).s === 200 && await tagIs(db, 'bhgob1', '↑ 45 ft'));
     // ── Undo and Ground ──
     await db.click('[data-act="undo"]');
-    ok('Undo on the DM\'s board puts 3 m back on both boards', await tagIs(db, 'bhgob1', '↑ 3 m') && await tagIs(pb, 'bhgob1', '↑ 3 m'));
+    ok('Undo on the DM\'s board puts 10 ft back on both boards', await tagIs(db, 'bhgob1', '↑ 10 ft') && await tagIs(pb, 'bhgob1', '↑ 10 ft'));
     await db.click(sel('bhgob1')); await db.waitForSelector('#bpop:not([hidden]) [data-act="height"][data-d="0"]');
     await db.click('#bpop [data-act="height"][data-d="0"]');
     ok('Ground: no tag on either board', await tagIs(db, 'bhgob1', '') && await tagIs(pb, 'bhgob1', ''));
     await db.click('#bpop [data-act="height"][data-d="-1"]');
-    ok('↓ from the ground: "↓ 1.5 m"', await tagIs(pb, 'bhgob1', '↓ 1.5 m'));
+    ok('↓ from the ground: "↓ 5 ft"', await tagIs(pb, 'bhgob1', '↓ 5 ft'));
     const toasts = await pb.evaluate(() => [...document.querySelectorAll('.btoast')].map(x => x.textContent));
     ok('…new height changes are not taken for a Redo (no "set again" toast on Pip\'s board)', !toasts.some(x => /set again/.test(x)), toasts);
     await db.keyboard.press('Escape'); await still(pb);

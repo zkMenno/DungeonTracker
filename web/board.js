@@ -483,7 +483,11 @@
     return Math.min(1.5, Math.max(1, Math.ceil(want * 10) / 10)); };
   const tokOff = t => { const tiny = t.ti === true && t.sz === 1, base = tiny ? G().sq / 2 : GR.drawn(t.sz, G()) * G().sq; return (tiny ? G().sq / 4 : 0) - base * (grown - 1) / 2; };
   const tokBox = t => { const d = GR.drawn(t.sz, G()), p = sqToWorld(t.x + (t.sz - d) / 2, t.y + (t.sz - d) / 2); return { x: p.x, y: p.y, w: d * G().sq }; };
-  // a count of squares or hexes for the texts; with no grid the metres' worth, one decimal
+  // a distance as this board reads it (#980): kept in metres, shown in the account's units, feet unless it says metric
+  // (as the sheets, engine §3b unitsAccount; 1.5 m = 5 ft). A tablet has no account of its own: feet.
+  const dist = m => { const r = pb.authStore.record;
+    return r && r.units === 'metric' ? '{{plain:board.units.m n=' + Math.round(m * 10) / 10 + '}}' : '{{plain:board.units.ft n=' + Math.round(m / 1.5 * 5) + '}}'; };
+  // a count of squares or hexes for the texts, one decimal
   const nText = n => String(Math.round(n * 10) / 10);
   const clampZ = z => st.zLock || Math.min(4, Math.max(0.05, z));
   // the only place the view changes: listeners (BOARD.view.on) get {x, y, z, glide}; glide: the world eases there in
@@ -877,7 +881,7 @@
     return '<h3 class="bpsub">{{board.fog.revealTitle}}</h3><p class="small muted bhow">{{board.fog.revealHow}}</p>' + maps.map((m, i) => {
       const r = rv[m.id], name = maps.length > 1 ? ' {{plain:board.fog.revealMap n=' + (i + 1) + '}}' : '';
       return '<div class="breveal"><label class="bcheck"><input type="checkbox" data-reveal="' + esc(m.id) + '"' + (r ? ' checked' : '') + '> {{board.fog.reveal}}' + name + '</label>'
-        + (r ? '<div class="bprow" role="group" aria-label="{{attr:board.fog.revealRadius}}">' + REVEAL_M.map(n => '<button type="button" class="chip' + (r.m === n ? ' on' : '') + '" data-act="revealm" data-map="' + esc(m.id) + '" data-m="' + n + '" aria-pressed="' + (r.m === n) + '">' + n + ' m</button>').join('') + '</div>'
+        + (r ? '<div class="bprow" role="group" aria-label="{{attr:board.fog.revealRadius}}">' + REVEAL_M.map(n => '<button type="button" class="chip' + (r.m === n ? ' on' : '') + '" data-act="revealm" data-map="' + esc(m.id) + '" data-m="' + n + '" aria-pressed="' + (r.m === n) + '">' + dist(n) + '</button>').join('') + '</div>'
           + '<label class="bcheck"><input type="checkbox" data-revealdv="' + esc(m.id) + '"' + (r.dv ? ' checked' : '') + '> {{board.fog.revealDv}}</label>' : '') + '</div>';
     }).join('');
   }
@@ -1153,9 +1157,8 @@
     const ht = el.querySelector('.bht'), hText = heightText(t.h);
     ht.hidden = !hText; if (ht.textContent !== hText) ht.textContent = hText;
   }
-  // a height in metres as the board writes it (#479): "↑ 9 m", "↓ 1.5 m", '' on the ground
-  const metres = n => String(Math.round(Math.abs(n) * 10) / 10);
-  const heightText = h => { const n = Number(h) || 0; return !n ? '' : n > 0 ? '{{plain:board.tokens.heightUp m=' + metres(n) + '}}' : '{{plain:board.tokens.heightDown m=' + metres(n) + '}}'; };
+  // a height as the board writes it (#479): "↑ 30 ft", "↓ 5 ft", '' on the ground
+  const heightText = h => { const n = Number(h) || 0; return !n ? '' : n > 0 ? '{{plain:board.tokens.heightUp m=' + dist(n) + '}}' : '{{plain:board.tokens.heightDown m=' + dist(-n) + '}}'; };
   // a token slides to where a remote move, undo or redo put it (250 ms, --ease-in-out); none on keys or own drags.
   // The one place tokens slide (#239 times it with the Roll animations setting)
   function slideTokens(ids) {
@@ -1200,8 +1203,8 @@
     const el = $('#bmove'); if (!el) return;
     if (!t || !r) { el.hidden = true; return; }
     const mine = myToken() && myToken().id === t.id, k = gType();
-    // squares, hexes (#480) or, with no grid, metres
-    const n = k === 'n' ? nText(r.walk * 1.5) : nText(r.walk), u = k === 'n' ? 'M' : GR.hex(G()) ? 'Hex' : '';
+    // squares, hexes (#480) or, with no grid, a distance
+    const n = k === 'n' ? dist(r.walk * 1.5) : nText(r.walk), u = k === 'n' ? 'M' : GR.hex(G()) ? 'Hex' : '';
     if (u) { el.textContent = mine ? (r.dashed ? (u === 'M' ? '{{plain:board.turn.yourMoveDashedM n=' + n + '}}' : '{{plain:board.turn.yourMoveDashedHex n=' + n + '}}') : (u === 'M' ? '{{plain:board.turn.yourMoveM n=' + n + '}}' : '{{plain:board.turn.yourMoveHex n=' + n + '}}'))
       : (r.dashed ? (u === 'M' ? '{{plain:board.turn.theirMoveDashedM who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMoveDashedHex who=' + info(t).name + ' n=' + n + '}}')
         : (u === 'M' ? '{{plain:board.turn.theirMoveM who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMoveHex who=' + info(t).name + ' n=' + n + '}}'));
@@ -2342,9 +2345,9 @@
     if (!mayMove(t) || t.fog) return '';
     const h = Number(t.h) || 0, dis = off ? ' disabled' : '';
     return '<div class="bpsize bpheight" role="group" aria-label="{{attr:board.tokens.heightTitle}}"><span class="small muted">{{board.tokens.heightTitle}}</span><div class="bprow">'
-      + '<button type="button" class="chip" data-act="height" data-d="-1" aria-label="{{attr:board.tokens.heightLower}}"' + (off || h <= -30 ? ' disabled' : '') + '>↓</button>'
+      + '<button type="button" class="chip" data-act="height" data-d="-1" aria-label="{{attr:board.tokens.heightLower m=' + dist(1.5) + '}}"' + (off || h <= -30 ? ' disabled' : '') + '>↓</button>'
       + '<span class="bphv" role="status">' + (h ? esc(heightText(h)) : '{{board.tokens.heightGround}}') + '</span>'
-      + '<button type="button" class="chip" data-act="height" data-d="1" aria-label="{{attr:board.tokens.heightRaise}}"' + (off || h >= 300 ? ' disabled' : '') + '>↑</button>'
+      + '<button type="button" class="chip" data-act="height" data-d="1" aria-label="{{attr:board.tokens.heightRaise m=' + dist(1.5) + '}}"' + (off || h >= 300 ? ' disabled' : '') + '>↑</button>'
       + (h ? '<button type="button" class="chip" data-act="height" data-d="0"' + dis + '>{{board.tokens.heightReset}}</button>' : '') + '</div></div>';
   }
   let heightReq = Promise.resolve();
@@ -2408,7 +2411,7 @@
       + (t.pet != null && !edit && i.readable && st.isDm ? '<p class="small muted">{{board.summon.hpOnSheet}}</p>' : '')
       + ((i.mine || st.isDm) ? '<div class="bprow"><button type="button" class="btn small" data-act="dismiss"' + (off ? ' disabled' : '') + '>{{board.summon.dismiss}}</button></div>' : '') : '';
     const dmTools = st.isDm && !i.summon ? '<div class="bpdm">'
-      + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><b class="num">' + (t.sp * 1.5).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' m</b><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
+      + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><span class="bphv">' + dist(t.sp * 1.5) + '</span><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
       + '<button type="button" class="btn small" data-act="remove"' + (off ? ' disabled' : '') + '>{{board.pop.remove}}</button></div>' : '';
     const naming = st.pop.naming
       ? '<div class="bpname"><label><span>{{board.name.label}}</span><input id="bpname" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" value="' + esc(st.pop.nm != null ? st.pop.nm : i.name) + '"'
@@ -3260,6 +3263,7 @@
     // phase 2 (#257): the effects layer's route calls and toasts go through the board (answer taken in at once)
     send: body => fxSend(body && typeof body === 'object' ? body : {}),
     toast: (text, kind) => toast(String(text || ''), kind === 'bad' ? 'bad' : ''),
+    dist,   // metres → "30 ft" or "9 m", in the account's units (#980)
     errText,   // a failed call's message for a toast: the server's reason (under 500), else "didn't go through" (#525)
     // the marks (#343, web/board-draw.js): a mark's colour ("dm", "tablet" or a character id, as its token's ring),
     // the pointer seam (one handler: {active(), down(e, tokenId), move(e), up(e), cancel(), hold(sx, sy)}) and the
