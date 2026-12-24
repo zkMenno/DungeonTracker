@@ -15,6 +15,7 @@ const B = watch.B, { ok } = watch;
   await watch.signUp(first, B, 'vispick' + Date.now() + '@example.test');
   await first.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000003'); await first.click('#add button'); await watch.onboard(first); await first.waitForSelector('#vitals');
   const state = await first.context().storageState(); await first.context().close();
+  // the card at the foot of the page: the menu then runs over the footer
   const menu = async p => { await p.goto(B + '/'); await p.waitForSelector('#shared[data-ready]', { state: 'attached' }); await p.click('#mine .vismenu summary'); await p.waitForFunction(() => { const f = document.querySelector('#mine .vismenu[open] .visfold'); return f && getComputedStyle(f).opacity === '1'; }); };
   // the choices whose ✓ is visible, and the pressed ones
   const marks = p => p.evaluate(() => { const l = [...document.querySelectorAll('#mine .vismenu [data-v]')]; return { tick: l.filter(x => getComputedStyle(x.querySelector('.vischk')).visibility === 'visible').map(x => x.dataset.v).join(), on: l.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.v).join() }; });
@@ -27,6 +28,9 @@ const B = watch.B, { ok } = watch;
     const from = (await marks(p)).on, to = from === 'public' ? 'hidden' : 'public';
     const g = await p.evaluate(() => { const l = [...document.querySelectorAll('#mine .vismenu [data-v]')].map(x => x.getBoundingClientRect()); return { low: Math.min(...l.map(r => r.height)), inside: l.every(r => r.left >= 0 && r.right <= innerWidth), over: l.some((r, i) => i && r.top < l[i - 1].bottom), wide: document.documentElement.scrollWidth > innerWidth }; });
     ok(`320 ${scheme}: each choice is one box of 44 px or more, inside the screen, none over the next`, g.low >= 44 && g.inside && !g.over && !g.wide, g);
+    // the last description is whole: nothing (the footer) lies over its end
+    const end = await p.evaluate(() => { const t = document.querySelector('#mine .vismenu [data-v=public] .vistip'); t.scrollIntoView({ block: 'end' }); const l = [...t.getClientRects()].pop(), e = document.elementFromPoint(l.left + 12, l.bottom - 6); return { whole: t.contains(e), over: e && (e.id || e.className || e.tagName) }; });
+    ok(`320 ${scheme}: the end of the last description is not covered by the footer`, end.whole, end);
     const names = await p.evaluate(() => [...document.querySelectorAll('#mine .vismenu [data-v]')].every(x => document.getElementById(x.getAttribute('aria-labelledby')) === x.querySelector('.visname') && document.getElementById(x.getAttribute('aria-describedby')) === x.querySelector('.vistip')));
     ok(`320 ${scheme}: a screen reader gets the name, then the description`, names);
     { const t = p.locator('#mine .vismenu [data-v=party] .vistip'); await t.scrollIntoViewIfNeeded(); const r = await t.boundingBox(); await p.touchscreen.tap(r.x + 20, r.y + 8); }   // (p.tap waits for an enabled button)

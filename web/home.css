@@ -1115,10 +1115,10 @@ body:not(.front) main h2{font-size:1.25rem}
   transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
 @starting-style{ .vismenu[open] .visfold{opacity:0;transform:scale(.95)} }
 .visrow{display:grid;gap:2px}
-.visrow button{display:grid;grid-template-columns:auto minmax(0,1fr) 1.25em;align-items:center;gap:2px 8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:10px;
+.visrow button{display:grid;grid-template-columns:auto minmax(0,1fr) 1.25em;align-items:start;align-content:center;gap:2px 8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:10px;
   background:none;color:var(--ink);font:inherit;font-weight:700;text-align:left;cursor:pointer;transition:transform var(--t-press) var(--ease-out)}
 .visrow button[aria-pressed="true"]{border-color:var(--brass);background:var(--brass-soft)}
-.visrow button[aria-disabled="true"]{cursor:default} .visrow button[aria-disabled="true"] > :is(.visico,.visname){opacity:.55}   /* its reason stays readable */
+.visrow button[aria-disabled="true"]{cursor:default} .visrow button[aria-disabled="true"] > :is(.visico,.visname){opacity:.7}   /* its reason stays readable */
 .vischk{visibility:hidden;color:var(--brass);text-align:right} .visrow button[aria-pressed="true"] .vischk{visibility:visible}
 .visrow button:active{transform:scale(.97)}
 .visrow button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
@@ -1132,6 +1132,7 @@ body:not(.front) main h2{font-size:1.25rem}
 }
 /* ── Top bar ☰ menu on the signed-in pages (topMenu in index.js): the sheet's ☰ button and menu rows ─────── */
 body > header.top{z-index:3}   /* the open menu lies over the page (main is z-index 1 too) */
+body > main:has(.vismenu[open],.chmore[open]){z-index:2}   /* an open menu at the foot of the page lies over the footer, which hid its last lines at 320 px (#969) */
 .tmbtn{display:inline-grid;place-items:center;padding:8px 12px;color:var(--ink)}
 .tmbtn[aria-expanded="true"]{border-color:var(--brass);color:var(--brass)}
 .tmbox{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(340px,calc(100vw - 28px));box-sizing:border-box;display:grid;gap:8px;padding:12px;
