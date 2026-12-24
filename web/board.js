@@ -2625,8 +2625,8 @@
       p.innerHTML = panelHead('{{board.grid.title}}', { help: true })
         + (st.mode === 'corners'
           ? '<p>{{board.grid.cornersHow}}</p><p class="small muted">{{board.grid.cornersN n=' + st.corners.length + '}}</p><div class="bprow"><button type="button" class="btn" data-act="cornersoff">{{board.grid.cancel}}</button></div>'
-          : (SCREEN() ? '' : '<label class="bgtype"><span>{{board.grid.type}}</span><select id="bgt">' + [['s', '{{board.grid.typeSq}}'], ['hf', '{{board.grid.typeHf}}'], ['hp', '{{board.grid.typeHp}}'], ['n', '{{board.grid.typeNone}}']]
-              .map(([v, l]) => '<option value="' + v + '"' + (GR.type(g) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>')   // the type is the DM's to switch (the server refuses a screen's, #776)
+          : (SCREEN() ? '' : '<div class="bgtype"><select id="bgt" aria-label="{{attr:board.grid.type}}">' + [['s', '{{board.grid.typeSq}}'], ['hf', '{{board.grid.typeHf}}'], ['hp', '{{board.grid.typeHp}}'], ['n', '{{board.grid.typeNone}}']]
+              .map(([v, l]) => '<option value="' + v + '"' + (GR.type(g) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>')   // the type is the DM's to switch (the server refuses a screen's, #776)
             + (GR.type(g) !== GR.type((st.board && st.board.grid) || {}) && (st.board.tokens || []).length ? '<p class="small muted">{{board.grid.typeMoves}}</p>' : '')
             + '<label class="bslide"><span>{{board.grid.size}} <b class="num" id="bsqv">' + g.sq + '</b></span><input id="bsq" type="range" min="20" max="400" step="1" value="' + g.sq + '"></label>'
             + '<p class="small muted bhow">{{board.grid.dragHow}}</p>'
@@ -3175,7 +3175,7 @@
       + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
       + '<button type="button" class="bb" id="bjoinbtn" data-act="join" aria-pressed="false" hidden><span aria-hidden="true">📲</span><span class="blab">{{server.join.barJoin}}</span></button>'
       + '<span class="bdm"><button type="button" class="bb" id="bmapsbtn" data-act="maps" aria-pressed="false"><span aria-hidden="true">🗺️</span><span class="blab">{{board.bar.maps}}</span></button>'
-      + '<button type="button" class="bb" id="bgridbtn" data-act="grid" aria-pressed="false"><span aria-hidden="true">#</span><span class="blab">{{board.bar.grid}}</span></button>'
+      + '<button type="button" class="bb" id="bgridbtn" data-act="grid" aria-pressed="false"><span aria-hidden="true">▦</span><span class="blab">{{board.bar.grid}}</span></button>'
       + '<button type="button" class="bb" id="bcoverbtn" data-act="cover" aria-pressed="false"><span aria-hidden="true">▨</span><span class="blab">{{board.bar.cover}}</span></button>'
       + '<button type="button" class="bb" id="bfogbtn" data-act="fog" aria-pressed="false"><span aria-hidden="true">🌫️</span><span class="blab">{{board.bar.fog}}</span></button>'
       + '<button type="button" class="bb" id="block" data-act="lock" aria-pressed="false"><span aria-hidden="true">🔒</span><span class="blab">{{board.bar.lock}}</span></button></span>'

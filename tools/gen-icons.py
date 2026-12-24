@@ -234,11 +234,21 @@ I['fog'] = s('M4 9.500c1.700-1.400 3.300-1.400 5 0s3.300 1.400 5 0 3.300-1.400 6
 I['sponge'] = as_('M4.500 15.500l8.500-9 6.500 6-6.500 7H8z','M9 10.800l6.300 5.900M12 19.500h8')
 I['picture'] = a('M3.500 17l5-5 4 4 2.500-2.500 5.500 5H3.500z')+s('M3.500 5h17v14h-17zM3.500 17l5-5 4 4 2.500-2.500 5.500 5')+cs(15.500,9,1.6)
 I['pawn'] = ca(12,7,3)+cs(12,7,3)+as_('M10.200 10.500h3.600c0 3 1 5 2.700 7h-9c1.700-2 2.700-4 2.700-7z','M6.500 20.500h11')
+# the rest of the map's own signs, typed characters until now (▦ ⤢ ▣ ◎ ➜ ▨ ➹ ⌫: used nowhere else)
+I['gridlines'] = as_('M4 4h16v16H4z','M4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16')
+I['fit'] = s('M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6M15 4h5v5M9 20H4v-5')
+I['showall'] = a('M8.500 8.500h7v7h-7z')+s('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8.500 8.500h7v7h-7z')
+I['follow'] = ca(12,12,6.5)+cs(12,12,6.5)+s('M12 2.500v4M12 17.500v4M2.500 12h4M17.500 12h4')+cf(12,12,1.6)
+I['goto'] = as_('M12 3.500l8.500 8.500-8.500 8.500-8.500-8.500z','M8.500 12h7M12.700 9l3 3-3 3')
+I['cover'] = as_('M4 5.500h16v13H4z','M4 12l6.500-6.500M4 18.500L17 5.500M10.500 18.500L20 9')
+I['drawarrow'] = s('M4.500 19.500C6 11 11 7 18.500 6M13.500 3.500l5.500 2.400-3.200 5')
+I['eraseline'] = as_('M8.500 6h11.500v12H8.500L3.500 12z','M11.500 9.500l5 5M16.500 9.500l-5 5')
 # the emoji each icon replaces (several emoji can share one)
 MAP = {
  'hexstats':'⬡',
  'pencil':'✏️','bricks':'🧱','map':'🗺️','puzzle':'🧩','tv':'📺','videocam':'🎥','clapper':'🎬','people':'👥','lock':'🔒','unlock':'🔓','pin':'📍',
  'door':'🚪','window':'🪟','fog':'🌫️','sponge':'🧽','picture':'🖼️','pawn':'♟️',
+ 'gridlines':'▦','fit':'⤢','showall':'▣','follow':'◎','goto':'➜','cover':'▨','drawarrow':'➹','eraseline':'⌫',
  'dice':'🎲','sparkles':'✨','flame':'🔥','star':'⭐','swords':'⚔️','target':'🎯','wand':'🪄','heart':'❤️','heal':'💚','bolt':'⚡',
  'brain':'🧠','shield':'🛡️','plus':'➕','scroll':'📜','burst':'💥','backpack':'🎒','bulb':'💡','potion':'🧪','up':'⬆️','down':'⬇️',
  'mountain':'⛰️','box':'📦','chartup':'📈','anchor':'⚓','wind':'💨','dagger':'🗡️','leaf':'🍃','tent':'⛺','inbox':'📥','moon':'🌙',

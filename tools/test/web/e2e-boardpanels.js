@@ -10,6 +10,7 @@
 //   no tool shows the device's own coloured emoji; Tab reaches Home, the tools and only then the tokens;
 // - in a fight, the "Dash" label is at least 12 px on screen at Fit on a phone; at 200 % text (390 and 320 px) the table's
 //   card, the turn strip and the round buttons don't lie on each other or past the edge.
+// - tokens on a board with no map: the note keeps its words, clear of the tokens' middle and the turn strip.
 // Screenshots: boardpanels-*.png in $OUT. Run: node tools/test/web/e2e-boardpanels.js [server URL].
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = watch.B, { ok, call } = watch;
@@ -27,6 +28,17 @@ const TOOLS = [['#bmapsbtn', 'Maps'], ['#bgridbtn', 'Grid'], ['#bwallbtn', 'Wall
     const open = async q => { await q.goto(B + '/board/' + tid); await q.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 20000 }); };
     const until = (q, fn, arg) => watch.until(q, fn, arg, 8000);
     await open(d);
+
+    // ── No map yet, tokens on the bare grid: the note keeps its words and stays off the turn strip ──
+    await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: p.cid, x: 6, y: 5, sp: 6 }] });
+    const note = q => q.evaluate(() => { const e = document.querySelector('#bempty'), r = e.getBoundingClientRect(), t = [...e.querySelectorAll('p,button')].filter(x => x.getBoundingClientRect().height).map(x => x.textContent.trim()).join(' '), k = document.querySelector('.btbrow').getBoundingClientRect(); return { t, aside: e.classList.contains('aside'), clear: !k.height || r.top >= k.bottom || r.left >= k.right || r.right <= k.left }; });
+    await p.setViewportSize({ width: 1024, height: 768 }); await open(p); await until(p, () => document.querySelector('#bempty.aside'));
+    { const n = await note(p); ok('a player with no map yet still reads why', /laid out a map/.test(n.t) && n.aside, n); }
+    const T = { since: Date.now() - 9000, round: 1, cur: 0 }, L1 = [{ n: 'Pip Mossbottom', t: 20, c: p.cid }];
+    await call(d, '/api/tables/turns', { table: tid, turns: { ...T, list: L1 }, dm: { ...T, list: [{ k: 'c:' + p.cid, ...L1[0] }] } }); await until(d, () => document.querySelector('#bturnbar:not([hidden])'));
+    for (const w of [1280, 900, 700]) { await d.setViewportSize({ width: w, height: 800 }); await watch.still(d); const n = await note(d); ok(w + ': the DM\'s "Choose a map" note is clear of the turn strip', n.clear && /Choose a map/.test(n.t), n); }
+    await d.setViewportSize({ width: 1280, height: 800 }); await p.setViewportSize({ width: 390, height: 844 });
+    await call(d, '/api/tables/turns', { table: tid, turns: null, dm: null });
 
     // ── The library ──
     await watch.tool(d, '#bmapsbtn'); await d.click('[data-act="maplib"]'); await d.waitForSelector('#bmlib [data-act="libpick"]');
@@ -62,7 +74,7 @@ const TOOLS = [['#bmapsbtn', 'Maps'], ['#bgridbtn', 'Grid'], ['#bwallbtn', 'Wall
       ok(w + ': a picked door\'s Closed, Locked and Delete are in view', await d.evaluate(() => { const p = document.querySelector('#bwtools').getBoundingClientRect(); return ['[data-v=c]', '[data-v=l]', '[data-wact=del]'].every(s => { const r = document.querySelector('#bwtools .bwsel ' + s).getBoundingClientRect(); return r.top >= p.top && r.bottom <= p.bottom; }); }));
       ok(w + ': messages show over an open panel', await d.evaluate(() => +getComputedStyle(document.querySelector('.btoasts')).zIndex > +getComputedStyle(document.querySelector('#bwtools')).zIndex)); }
     await d.setViewportSize({ width: 1280, height: 800 }); await d.keyboard.press('Escape');
-    await d.click('#btray [data-placeall]').catch(() => {}); await d.waitForSelector('.btok[data-id="gobc1"]');
+    await call(d, '/api/board/layout', { table: tid, place: [{ k: 'f', id: 'gobc1', x: 9, y: 9, sp: 6 }] }); await d.waitForSelector('.btok[data-id="gobc1"]');
 
     // ── The token's card ──
     const pop = async q => { await q.evaluate(() => { const s = BOARD.state().tokens.find(x => x.k === 'f'), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z: 1, cx: c.x, cy: c.y, sx: 200, sy: 300 }); }); const r = await q.evaluate(() => { const r = document.querySelector('.btok[data-id="gobc1"] .bface').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await (q.touch ? q.touchscreen.tap(...r) : q.mouse.click(...r)); await q.waitForSelector('#bpop:not([hidden]) .dmgb'); await watch.still(q); };

@@ -23,9 +23,11 @@
 
 /* The spectator board: no controls at all, nothing that opens anything; the map, tokens, spell areas, cover shapes,
    marks and a shown handout stay. A pointer can't change anything (the server refuses it too). */
-body.bspec .bbar, body.bspec .btop .bback, body.bspec #bcl, body.bspec #bconn, body.bspec #bpanel, body.bspec #bpop, body.bspec #btray,
+body.bspec .bbar, body.bspec .btop .bback, body.bspec #bcl > :not(.bfs), body.bspec #bconn, body.bspec #bpanel, body.bspec #bpop, body.bspec #btray,
 body.bspec #bask, body.bspec #blocknote, body.bspec #bempty, body.bspec #btoasts, body.bspec .bpanel, body.bspec #bdtools,
 body.bspec .brallow, body.bspec .bask{display:none !important}
+/* Full screen stays (a tablet has no F11), but not over a key colour: that one goes into a stream */
+body.bspec:is(.bspec-green,.bspec-blue,.bspec-magenta,.bspec-transparent) #bcl{display:none !important}
 body.bspec .bstage{cursor:default}
 body.bspec .btop{pointer-events:none;background:none;box-shadow:none}
 /* stream backgrounds (?bg=… or the B key): a key colour for OBS, or none at all */

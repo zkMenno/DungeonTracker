@@ -118,7 +118,7 @@
   },
   "grid": {
     "title": "Grid",
-    "size": "Square size (map pixels)",
+    "size": "Square size",
     "dragHow": "Drag the map to slide the grid until its lines sit on the map’s own squares.",
     "show": "Show the grid lines",
     "twoCorners": "Tap two corners",
