@@ -50,7 +50,7 @@
       ${me ? '' : '<div class="fbfield"><label class="fblbl" for="fbmail">{{common.feedback.yourEmail}} <span>{{common.feedback.optionalIfYouD}}</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com"></div>'}
       ${rep ? '' : '<label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>'}
       <p class="fberr" role="alert" hidden></p>
-      <div class="fbrow"><button type="button" class="btn fbcancel">{{common.feedback.cancel}}</button><button type="submit" class="btn primary fbsend">{{common.feedback.send}} <span aria-hidden="true">→</span></button></div>
+      <div class="fbrow"><button type="button" class="btn fbcancel">{{common.feedback.cancel}}</button><button type="submit" class="btn primary fbsend">{{common.feedback.send}}</button></div>
       <p class="fbmailto">{{common.feedback.orEmail}}</p>
     </form>`;
     if (rep) p.querySelector('.fbwhat b').textContent = String(rep.label || '').slice(0, 120) || '{{plain:common.feedback.reportPicture}}';   // as text, never HTML (R4)

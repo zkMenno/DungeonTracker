@@ -137,7 +137,7 @@ body:has(#coffee) .foot-support{display:none}
 /* name … ⋯ on top; who can see it with ☆ to its right under ⋯; Continue → on its own line, on the right. The ☆ used
    to sit left of the name and squeezed it, so class lines broke onto extra lines (Menno, 9 Dec 2026) */
 .ch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:8px}
-.ch > .chstar{grid-column:2;grid-row:2;justify-self:center}
+.ch > .chstar{grid-column:2;grid-row:2;justify-self:center;align-self:start}
 .ch > .chmore{grid-row:1;grid-column:2;justify-self:end}
 .ch > .chctl{grid-row:2;width:auto;justify-content:flex-start;flex-wrap:nowrap;min-width:0;grid-column:1}
 .ch > .chctl:empty{display:none}
@@ -467,7 +467,7 @@ html.home-app body:has(#main:empty) :is(.foot,.bgdice),body:has(#landing[hidden]
 }
 /* the narrowest phones: four 56 px swatches don't fit in a row any more, so four rows of two */
 @media (max-width:340px){
-.top,.topnav{gap:6px} .top{padding:16px 10px}
+.top,.topnav{gap:6px}
 }   /* the top bar fits a 320 px screen */
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 /* the page content sits above the dice; the layer is 100% wide, not 100vw (that includes the scrollbar and
@@ -782,7 +782,7 @@ body > #msg.bad::before{top:9px}
 .sec .secsins .when{font-variant-numeric:tabular-nums}
 @media (max-width:35em){
 /* on two lines, the main button stays on top (wrap-reverse) and Remove goes under it (#105) */
-.sec .secrow > .secbtns{display:flex;flex-direction:row-reverse;justify-content:flex-end;flex-wrap:wrap-reverse;align-self:stretch;width:auto}
+.sec .secrow > .secbtns{display:flex;flex-direction:row-reverse;justify-content:flex-start;flex-wrap:wrap-reverse;align-self:stretch;width:auto}
 }
 .pwprompt{border-color:color-mix(in srgb,var(--brass) 60%,transparent)} .pwprompt h2{margin-top:0} .pwprompt .authrow input{padding:12px 12px}
 @media (hover:hover) and (pointer:fine){
@@ -1019,6 +1019,7 @@ body:not(.front) main h2{font-size:1.25rem}
 .homelayout > .hometabs{flex-wrap:nowrap;gap:2px;padding:4px}
 .homelayout > .hometabs button{flex:1 0 auto;display:grid;justify-items:center;gap:2px;padding:6px 4px;font-size:.8125rem;line-height:1.2;border-radius:var(--r-field)}
 }
+@media (max-width:19em){ .addrow{flex-wrap:wrap;justify-content:flex-end} .addrow input{flex-basis:100%} }   /* large text: the button under its box, so the sample link is whole */
 @media (max-width:19em){   /* large text on a phone: the row scrolls sideways (the shadow stands in for .stuck::before, which the scroll box clips) */
 .homelayout > .hometabs{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none} .homelayout > .hometabs.stuck{box-shadow:0 -9px 0 var(--bg),var(--shadow)}
 .homelayout > .hometabs::-webkit-scrollbar{display:none}
@@ -1207,7 +1208,7 @@ select option:disabled{color:var(--muted)}
 #main .authlbl,#main .secrow b{font-size:var(--read)}
 .pwnote{margin:12px 0 8px;line-height:1.5}
 @media (max-width:35em){
-.secrow{flex-direction:column;align-items:stretch;gap:8px} .secrow .btn,.secrow .secbtns{align-self:flex-start}
+.secrow{flex-direction:column;align-items:stretch;gap:8px} .secrow .btn,.secrow .secbtns{align-self:flex-end}
 }
 /* "Forgot your password?" next to Roll in */
 .pwgorow{align-items:center;gap:12px}
