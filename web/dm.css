@@ -101,32 +101,32 @@ body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:foc
 body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:focus) .dmnextp{visibility:hidden;transition-delay:0s}
 body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 /* a phone at a table (#1077): the table's name is the page's title and Open map sits beside it, so the tabs start on the
-   first half of the screen; "Dungeon Master Tools" stays for screen readers. With large text the button goes under it */
+   first half of the screen; "Dungeon Master Tools" stays for screen readers. The button goes under the name when a word of it
+   wouldn't fit beside it (min-content: its longest word) */
 body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.dmhead{padding:12px 16px}
-.dmname{font-family:var(--f-display);font-size:1.5rem;line-height:1.15}
+.dmmain .dmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}
+.dmheadt{display:block;min-width:0;flex-grow:1;flex-shrink:1;flex-basis:min-content} .dmheadb{margin-left:auto} .dmhead>.dmban{flex:0 0 100%}
+.dmname{overflow-wrap:break-word;font-family:var(--f-display);font-size:1.5rem;line-height:1.15}
 }
-@media (max-width:600px){
-.dmtabs{padding:4px;gap:4px;border-radius:16px}
-.dmtabs button{flex:1 1 auto;min-width:max-content;flex-direction:column;gap:0;padding:4px 3px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
+/* the tab row on a phone, or with large text on a wider screen: a picture over a short word, each 44 px or more. Where the seven don't
+   fit it scrolls sideways (#1073), and a fade with an arrow says more tabs follow (.morel / .morer: dm.js tabsEdge). The strip
+   over the gap above the stuck bar is a shadow here, since a box that scrolls cuts off the ::before of home.css. */
+@media (max-width:600px),(max-width:37.5em){
+.dmtabs.hometabs{padding:4px;gap:2px;border-radius:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.dmtabs.hometabs button{flex:1 0 auto;min-width:44px;flex-direction:column;gap:0;padding:4px 3px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
 .dmtabs .dmte{font-size:1.125rem}
-}
-/* large text on a phone, about 130 % and up (#1073): each tab as wide as its word, and the row scrolls sideways. The fade
-   with its arrow says more tabs follow (.morel / .morer: dm.js tabsEdge). The strip over the gap above the stuck bar is a
-   shadow here, since a box that scrolls cuts off the ::before of home.css. */
-@media (max-width:19.5em){
-.dmhead{grid-template-columns:minmax(0,1fr) !important} .dmheadb{justify-content:flex-start}
-.dmmain .pagetitle{font-size:min(2.25rem,13vw)}
-.dmtabs.hometabs{gap:4px;padding:4px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
-.dmtabs.hometabs button{flex:1 0 auto;min-width:44px;padding:6px 10px;font-size:.75rem;letter-spacing:0}
 .dmtabs.hometabs.stuck{box-shadow:0 -9px 0 var(--bg),0 8px 24px rgba(0,0,0,.25)}
-.dmtabs.hometabs::before,.dmtabs.hometabs::after{content:none;position:sticky;z-index:1;flex:none;width:36px;height:auto;pointer-events:none;color:var(--ink);font-weight:700;font-size:1.5rem;line-height:1;place-content:center;background:none}
-.dmtabs.hometabs.morel::before{content:"‹";display:grid;left:-4px;right:auto;bottom:auto;margin-right:-40px;justify-content:start;padding-left:6px;box-sizing:border-box;background:linear-gradient(to left,transparent,var(--surface) 55%)}
-.dmtabs.hometabs.morer::after{content:"›";display:grid;right:-4px;margin-left:-40px;justify-content:end;padding-right:6px;box-sizing:border-box;background:linear-gradient(to right,transparent,var(--surface) 55%)}
-.dmtag{white-space:normal}
+.dmtabs.hometabs::before,.dmtabs.hometabs::after{content:none;position:sticky;z-index:1;flex:none;width:36px;height:auto;box-sizing:border-box;pointer-events:none;color:var(--ink);font-weight:700;font-size:1.5rem;line-height:1;align-content:center}
+.dmtabs.hometabs.morel::before{content:"‹";display:grid;left:-4px;right:auto;bottom:auto;margin-right:-38px;justify-content:start;padding-left:6px;background:linear-gradient(to left,transparent,var(--surface) 55%)}
+.dmtabs.hometabs.morer::after{content:"›";display:grid;right:-4px;margin-left:-38px;justify-content:end;padding-right:6px;background:linear-gradient(to right,transparent,var(--surface) 55%)}
 }
-@media (max-width:360px) and (min-width:19.51em){
-.dmtabs{gap:2px;padding:4px 2px} .dmtabs button{padding:4px 2px;font-size:.625rem;letter-spacing:-.01em}
+@media (max-width:23.9em){
+.dmtabs.hometabs{gap:4px} .dmtabs.hometabs button{padding:6px 8px}   /* it scrolls anyway: room around the words */
+}
+@media (max-width:19.5em){   /* large text only, about 130 % and up */
+.dmmain .pagetitle{font-size:min(2.25rem,13vw)}
+.dmtag{white-space:normal}
+.dmsheet .dmrollbar .dmres{padding:4px 12px} .dmsheet .dmrollbar .dmrt{font-size:1.4rem} .dmsheet .dmrollbar .dmrt small{display:none}   /* room for the choices above it */
 }
 /* the enemy's own token picture (#278 job 2): a round preview on a checkerboard, so a see-through background reads as one */
 .foepic{margin-bottom:8px}
@@ -168,7 +168,9 @@ details.dmbecome:not([open]){gap:0}
 .dmmain .tochoice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 @media (max-width:22.5em){ .dmmain .tochoice{grid-auto-flow:row} }   /* "Disadvantage" broke in two: one choice a line */
 .dmmain .tobtn{min-height:44px;padding:6px 4px;font-size:.9rem}
-.dmmain .tobtn.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+/* picked (DESIGN.md §12): one of a few (the roll's mode, the rules edition, what players see) fills with ink, as the sheet's .seg;
+   a chip fills with sea, as the sheet's .chip.toggle */
+.dmmain :is(.tobtn,.foeeds .btn,.foevis .foecond).on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
 .dmhid{display:flex;align-items:center;gap:12px;text-align:left;font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background .15s}
 @media (hover:hover) and (pointer:fine){
 .dmhid:hover{border-color:var(--brass)}
@@ -251,10 +253,11 @@ details.dmbecome:not([open]){gap:0}
 .foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
 .foerow.open{border-color:var(--brass)}
 /* a long fight scrolls in its own box (#868, D2); at its ends the page scrolls on (no overscroll-behavior: the box
-   mustn't trap a thumb mid-page). Not on a phone or tablet (#1025): the box cut the open row off there, and Add enemies jumps to
-   the Monster book however long the list is */
+   mustn't trap a thumb mid-page). With an enemy open the box takes the height of the window, so the row isn't cut off (#1077).
+   Not on a phone or tablet (#1025): Add enemies jumps to the Monster book however long the list is */
 @media (min-width:960px){
 .foefightl{max-height:min(60vh,560px);grid-auto-rows:max-content;overflow-y:auto;scrollbar-width:thin}
+.foefightl:has(.foerow.open){max-height:max(60vh,100dvh - 104px)}
 }
 .foeaddrow{margin-top:0}
 .foerow.down .foename{text-decoration:line-through;color:var(--muted)}
@@ -284,6 +287,10 @@ details.dmbecome:not([open]){gap:0}
 @media (max-width:22.5em){
 .foehpedit{grid-template-columns:repeat(2,minmax(0,1fr))} .foehpedit input{grid-column:1/-1}
 }   /* the amount on a line of its own: beside the two buttons it had 46 px (#1025) */
+.dmmain .foemore{align-items:center;gap:6px}
+.dmmain .foemore .btn[aria-expanded="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}   /* open: its words don't change, so nothing moves */
+.foemore>:first-child{margin-right:auto}
+@media (max-width:26.9em){ .foemoreic{display:none} .foemore .btn{padding-left:10px;padding-right:10px} }   /* the three on one line of a phone */
 .foeatks{display:flex;flex-wrap:wrap;gap:6px}
 .foeres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
 .foeres.nat20 .foetot{color:var(--brass)}
@@ -316,6 +323,11 @@ details.dmbecome:not([open]){gap:0}
 .foebk{grid-template-columns:52px minmax(0,1fr);column-gap:12px}
 .foebk .foetn,.foebk .foetctl{grid-column:2}
 .foetok{grid-row:1/span 2;align-self:center;width:52px;height:52px;display:grid;place-items:center}
+@media (max-width:26.9em){   /* a phone: the two buttons share a line under the picture, not one above the other */
+.foebk .foetctl{grid-column:1/-1} .foebk .foetctl .btn{padding-left:10px;padding-right:10px;white-space:nowrap} .foetok{grid-row:1}
+}
+@media (max-width:22.5em){ .foebk .foetctl .btn{padding-left:8px;padding-right:8px;font-size:1rem} }
+.foelic{margin:12px 0 0;font-size:.875rem}
 .foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
 .foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -356,10 +368,10 @@ details.dmbecome:not([open]){gap:0}
 .foevis{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
 .foevis>span{flex-basis:100%}
 .foecond{min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:left}
-.foecond.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+.foecond.on{border-color:var(--sea);background:var(--sea);color:var(--sea-ink)}
 @media (hover:hover) and (pointer:fine){
-.foecond.on:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised))}
-}   /* on already has the brass border: a hover deepens it */
+.dmmain :is(.foecond,.tobtn,.foeeds .btn).on:hover{filter:brightness(1.12)}
+}
 .foegs{display:grid;gap:10px;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);grid-template-columns:minmax(0,1fr)}
 .foegs .dmfield{display:grid;gap:4px;min-width:0}
 .foegs input,.foegs select{min-width:0;min-height:44px}

@@ -9,7 +9,7 @@
 //      again (R8: stored in lb) and the base's damage is kept.
 //   3. Hand out to Pip: Waiting lists it; Take back empties it.
 //   4. Delete asks in place (the item stays until Delete is pressed again); Cancel keeps it, Delete deletes.
-//   5. The tab row at 390 and 320 px: every tab inside the bar, no label cut; no page errors anywhere.
+//   5. The tab row: at 390 px every tab inside the bar; at 320 px it scrolls, with an arrow and the chosen tab in sight (#1077); no label cut; no page errors anywhere.
 //   Screenshots (dmitems-*.png in $OUT): the list and the open form at 390 and 1280, light and dark, and the Delete ask.
 // Run: node tools/test/web/e2e-dmitems.js [server URL], or through bash tools/verify.sh e2e-dmitems.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), fs = require('fs');
@@ -79,10 +79,12 @@ const OUT = process.env.OUT || '/tmp/verify';
     // ── 5. phone widths: the tab row, the list and the form ──
     for (const w of [390, 320]) {
       await d.setViewportSize({ width: w, height: 844 });
-      const row = await d.evaluate(() => { const n = document.querySelector('.dmtabs'), r = n.getBoundingClientRect();
-        return { over: n.scrollWidth > n.clientWidth + 1, out: [...n.querySelectorAll('button')].filter(x => { const b = x.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).length,
+      const row = await d.evaluate(async () => { await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));   // (the arrow follows the resize a frame later)
+        const n = document.querySelector('.dmtabs'), r = n.getBoundingClientRect();
+        const on = n.querySelector('[aria-selected="true"]').getBoundingClientRect();
+        return { thin: Math.min(...[...n.querySelectorAll('button')].map(x => Math.round(x.getBoundingClientRect().width))), seen: on.left >= r.left - 1 && on.right <= r.right + 1, more: n.matches('.morel,.morer'), over: n.scrollWidth > n.clientWidth + 1, out: [...n.querySelectorAll('button')].filter(x => { const b = x.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).length,
           cut: [...n.querySelectorAll('.dmtl')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent) }; });
-      ok('the tab row at ' + w + ' px: every tab inside the bar, no label cut', !row.over && !row.out && !row.cut.length, row);
+      ok('the tab row at ' + w + ' px: ' + (w === 390 ? 'every tab inside the bar' : 'it scrolls, with an arrow and the chosen tab in sight') + ', each 44 px or more, no label cut', (w === 390 ? !row.over && !row.out && !row.more : row.over && row.more && row.seen) && row.thin >= 44 && !row.cut.length, row);
     }
     await d.setViewportSize({ width: 390, height: 844 });
     await shots('form-390');

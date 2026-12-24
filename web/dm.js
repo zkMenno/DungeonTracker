@@ -682,8 +682,8 @@
     // a tab that doesn't hold this table's fight (#504: open in another tab) starts none: the holding tab does
     const btns = (T.on ? '<button type="button" class="btn dmendb' + (allDown ? ' primary' : '') + '" id="dmend">{{home.dm.endFight}}</button>' : '')
       + foes.initBtn(first)
-      + (T.on || away ? '' : '<button type="button" class="btn' + (rows.length ? '' : ' primary') + '" id="dmfight">{{home.dm.newFight}}</button>')
-      + (rows.length ? nextBtn('dmnext', !allDown && !first) : '');
+      + (T.on || away ? '' : '<button type="button" class="btn primary" id="dmfight">{{home.dm.newFight}}</button>')
+      + (rows.length ? nextBtn('dmnext', (T.on || away) && !allDown && !first) : '');
     const sent = st.refused ? '{{home.dm.turnsFailed}}' : T.on || over ? (st.unsent ? '{{home.dm.turnsNotSent}}' : '') : '';
     const says = over ? '{{home.dm.fightOver}}' + (sent ? ' ' + sent : '') : sent || (away ? (rows.length ? '' : '{{home.dm.turnsEmpty}}')
       : !T.on ? (roll || rows.length ? '{{home.dm.helpNewFoes}}' : '{{home.dm.helpNew}}')
@@ -775,7 +775,7 @@
   function ovTurnsCard(){
     const rows = turnOrder(true), n = foes.ready();
     return '<section class="card dmoturns" id="dmoturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
-      + (rows.length ? orderHtml(rows) + '<div class="row saverow">' + nextBtn('dmonext', true) + '</div>'
+      + (rows.length ? orderHtml(rows) + '<div class="row saverow">' + nextBtn('dmonext', turnsGet().on || foes.away()) + '</div>'
         : '<p class="muted">' + (overNow() ? '{{home.dm.fightOver}}' : !n ? '{{home.dm.ovInitEmpty}}' : n === 1 ? '{{home.dm.ovFoesReady1}}' : '{{plain:home.dm.ovFoesReady n=' + n + '}}') + '</p>') + '</section>';
   }
   function ovRollsCard(){

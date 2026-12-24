@@ -96,7 +96,7 @@
     return { n, msg: n ? '{{plain:home.dm.foes.bookAdded name=' + ty.name + '}}' : '{{plain:home.dm.foes.full}}' };
   }
   const bookRows = () => {
-    const B = S.book, all = found(), list = all.slice(0, B.shown), lic = B.data[B.ed] && B.data[B.ed].lic ? '<p class="small muted">' + esc(B.data[B.ed].lic) + '</p>' : '';
+    const B = S.book, all = found(), list = all.slice(0, B.shown), lic = B.data[B.ed] && B.data[B.ed].lic ? '<p class="small muted foelic">' + esc(B.data[B.ed].lic) + '</p>' : '';
     if (!list.length) return '<p class="muted">{{home.dm.foes.bookNone}}</p>' + lic;
     // the token as the fight row will show it (an NPC role: its role icon; a monster: its painted token, else its icon)
     const tok = m => '<span class="foetok">' + lookSvg({ src: B.ed + ':' + m.i, kind: kindOf(m), role: m.role }) + '</span>';
@@ -110,7 +110,7 @@
     const B = S.book, D = B.data[B.ed], types = D ? LOOKS.filter(l => D.m.some(m => lookFromKind(kindOf(m)) === l)) : [];
     const chip = (v, label) => '<button type="button" class="btn small foecond' + (B.ty === v ? ' on' : '') + '" data-foety="' + v + '" aria-pressed="' + (B.ty === v) + '">' + label + '</button>';
     return '<section class="card dmbook" id="dmbook">' + H.secH('🐉', '{{home.dm.foes.bookTitle}}') + '<div class="foebook" role="group" aria-label="{{attr:home.dm.foes.bookTitle}}">'
-      + '<div class="foeeds" role="group" aria-label="{{attr:home.dm.foes.bookEd}}">' + ['2024', '2014'].map(ed => '<button type="button" class="btn small' + (B.ed === ed ? ' primary' : '') + '" data-foeed="' + ed + '" aria-pressed="' + (B.ed === ed) + '">' + (ed === '2024' ? '{{home.dm.foes.ed2024}}' : '{{home.dm.foes.ed2014}}') + '</button>').join('') + '</div>'
+      + '<div class="foeeds" role="group" aria-label="{{attr:home.dm.foes.bookEd}}">' + ['2024', '2014'].map(ed => '<button type="button" class="btn small' + (B.ed === ed ? ' on' : '') + '" data-foeed="' + ed + '" aria-pressed="' + (B.ed === ed) + '">' + (ed === '2024' ? '{{home.dm.foes.ed2024}}' : '{{home.dm.foes.ed2014}}') + '</button>').join('') + '</div>'
       + '<div class="foerow3">' + fld('foebq', '{{home.dm.foes.bookSearch}}', B.q, 'type="search" maxlength="40" placeholder="{{attr:home.dm.foes.bookSearchPh}}"')
       + '<label class="dmfield"><span class="small muted">{{home.dm.foes.bookCr}}</span><select id="foebcr">' + [
         ['', '{{home.dm.foes.crAll}}'], ['a', '{{home.dm.foes.crA}}'], ['b', '{{home.dm.foes.crB}}'], ['c', '{{home.dm.foes.crC}}'], ['d', '{{home.dm.foes.crD}}'], ['e', '{{home.dm.foes.crE}}']

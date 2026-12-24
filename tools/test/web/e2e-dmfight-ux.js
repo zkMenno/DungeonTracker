@@ -90,6 +90,9 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless H
     if (w < 960) ok(at + 'the enemy list has no scroll box of its own', await d.evaluate(() => { const l = document.querySelector('.foefightl'); return l.scrollHeight <= l.clientHeight + 1; }));
     ok(at + 'one row of choices for what players see, exactly one pressed, one of them says Bloodied', await d.evaluate(() => { const l = [...document.querySelectorAll('.foevis button')]; return l.filter(x => x.getAttribute('aria-pressed') === 'true').length === 1 && l.filter(x => /Bloodied/.test(x.textContent)).length === 1; }), await text('.foevis'));
 
+    if (w >= 960) ok(at + 'the open enemy fits its list\'s box, whole (#1077: the box cut it off)', await d.evaluate(() => { const l = document.querySelector('.foefightl'), r = document.querySelector('.foerow.open'); return r.offsetHeight <= l.clientHeight; }));
+    { const m = await d.evaluate(() => { const b = [...document.querySelectorAll('.foemore .btn')].map(e => e.getBoundingClientRect()); return { n: b.length, tops: new Set(b.map(r => Math.round(r.top + r.height / 2))).size, left: b[0].left < b[1].left, h: Math.min(...b.map(r => r.height)) }; });
+      ok(at + 'Remove, Stat block and Conditions share one line, Remove apart on the left', m.n === 3 && (m.tops === 1 || w === 320) && m.left && m.h >= 44, m); }
     // ── damage: Bloodied, then Down; the count and the order ──
     await d.fill('#foeamt', '6'); await tap('[data-foehurt]'); let s = await seen('.foerow.open .foename');
     ok(at + 'half its HP or less: the row says Bloodied, the name still in view', /Bloodied/.test(await text('.foerow.open .foehead')) && s.in, s);

@@ -602,7 +602,6 @@
       "bookSaved": "{name} saved to your list.",
       "bookHave": "{name} is already on your list.",
       "statShow": "Stat block",
-      "statHide": "Hide stat block",
       "fAtksHelp": "Leave To hit empty for an action with no attack roll, like a breath weapon: its button rolls the damage.",
       "fAtkRc": "Recharge",
       "rcNone": "No recharge",

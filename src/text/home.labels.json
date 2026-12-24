@@ -702,7 +702,6 @@
       "bookSaved": "Message after saving a monster from the book.",
       "bookHave": "Message when a monster from the book is already in My enemies.",
       "statShow": "Button on an enemy row: shows its full stat block.",
-      "statHide": "Button on an enemy row: hides its stat block.",
       "fAtksHelp": "Text: Leave To hit empty for an action with no attack ro…",
       "fAtkRc": "Text: Recharge",
       "rcNone": "Text: No recharge",
