@@ -64,7 +64,7 @@ const answer = (id, name) => { const a = JSON.parse(JSON.stringify(base)), d = a
       if (vp.width === 390 && scheme === 'light') {
         const opts = await p.$$eval('details.vismenu[open] [data-v]', l => l.map(x => x.dataset.v));
         ok('1. the sharing menu has Private, Hidden, Campaign only and Public', JSON.stringify(opts) === '["private","hidden","party","public"]', opts);
-        const tip = await p.textContent('details.vismenu[open] [data-v=hidden] + .vistip');
+        const tip = await p.textContent('details.vismenu[open] [data-v=hidden] .vistip');
         ok('1. …Hidden with a line on what it means', /DM/.test(tip) && tip.length < 160, tip);
         await p.click('details.vismenu[open] [data-v=hidden]');
         await watch.until(p, () => /Hidden/.test(document.querySelector('#msg').textContent));
