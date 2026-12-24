@@ -211,6 +211,17 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
         ok(`home 320 ${scheme}: initials keep an emoji and an accented letter whole (break-it N1)`, ini === '\u{1F409}E\u0301', ini);
         ok(`home 320 ${scheme}: no sideways scroll with a party-shared character`, await noSideways(p), await p.evaluate(() => document.documentElement.scrollWidth));
         await shot(p, `home-party-${w}-${scheme}`);
+        // the tab bar stays on screen while scrolling, so it is one row, every word whole (#1075)
+        const bar = await p.evaluate(() => { const n = document.querySelector('.hometabs'), bs = [...n.querySelectorAll('button')];
+          return { h: Math.round(n.getBoundingClientRect().height), rows: new Set(bs.map(e => Math.round(e.getBoundingClientRect().top))).size, cut: bs.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent), over: n.scrollWidth - n.clientWidth,
+            low: Math.min(...bs.map(e => e.getBoundingClientRect().height)), gap: Math.round(document.querySelector('.htab:not([hidden])').getBoundingClientRect().top - n.getBoundingClientRect().bottom) }; });
+        ok(`home 320 ${scheme}: the four tabs in one row of at most 64 px, whole, 44 px to tap, 20 px above the first card`, bar.rows === 1 && bar.h <= 64 && !bar.cut.length && bar.over <= 0 && bar.low >= 44 && bar.gap === 20, bar);
+        // the list draws again when the server answers: a menu opened before that stays open (#1075)
+        let let1; const held = new Promise(r => { let1 = r; }); await p.route(/\/api\/tables/, async r => { await held; await r.continue(); });
+        await p.goto(B + '/'); await p.waitForSelector('#mine .ch details.vismenu'); await p.click('#mine .ch .vismenu summary');
+        const before = await p.evaluate(() => !!document.querySelector('#mine .vismenu[open]')); let1(); await p.waitForSelector('#shared[data-ready]', { state: 'attached' });
+        ok(`home 320 ${scheme}: the sharing menu stays open when the list draws again`, before && await p.evaluate(() => !!document.querySelector('#mine .vismenu[open]')), { before });
+        await p.keyboard.press('Escape'); await p.unroute(/\/api\/tables/);
       }
       await p.click('[data-hometab=account]'); await p.waitForSelector('.unitseg');
       if (w === 320) {

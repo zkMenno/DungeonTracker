@@ -971,7 +971,7 @@ body:has(main.helpmain,main.legalpage) > header.top{position:sticky;top:var(--st
 @keyframes lostroll{from{opacity:0;transform:translate(-64px,-32px) rotate(-320deg) scale(.6)}}
 }
 @media (max-width:32.5em){
-.lostcard{padding:32px 16px} .lost-title{font-size:min(2.25rem,10.5vw)} .lostbtns{width:100%;max-width:22rem} .lostbtns .btn{white-space:normal;padding-inline:12px} .lostbtns{flex-direction:column;align-items:stretch} .lostbtns .btn{justify-content:center}
+.lostcard{padding:32px 16px} .lost-title{font-size:min(2.25rem,10.5vw)} .lostbtns{width:100%;max-width:22rem;flex-direction:column;align-items:stretch} .lostbtns .btn{white-space:normal;padding-inline:12px;justify-content:center}
 }
 /* ── Support page (/support, src/support.html): chosen Figma opt3 magic apothecary art joined with the pledge card ── */
 /* phones & tablets: 16:9 banner on top fading into the card; desktop (>= 960 px): 2-column joined panel across the
@@ -1334,6 +1334,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .modeseg button{padding:8px 6px;white-space:nowrap}   /* "☀️ Light" stays on one line at 320 */
 #settings .seth{margin:0 0 4px;font-size:var(--read);font-weight:700}
 #settings .setrow > p{margin:0 0 8px}
+#uname .row input{flex:0 1 16rem;min-width:min(9rem,100%)}   /* the box gives way so its button stays beside it at 320 px */
 .addcard .unnudge{margin:12px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* text for screen readers only (the page's h1 where the design has no visible one) */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -1363,7 +1364,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 /* ── Campaigns tab (#321; web/index.js drawCampaigns): a card per D&D Beyond campaign, Refresh, the join box ── */
 .campheadrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .campheadrow .sech{margin:0;min-width:0}
-@media (max-width:24em){ .campheadrow{flex-wrap:nowrap} .campheadrow .btn{min-width:44px;justify-content:center} .crl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }   /* small phones and large text: Refresh is its icon, beside the title */
+@media (max-width:24em){ .campheadrow{flex-wrap:nowrap} .campheadrow .btn{width:44px;padding-inline:0;justify-content:center} .crl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }   /* small phones and large text: Refresh is its icon, beside the title */
 .campheadrow .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;margin-block:-7px}
 /* -7px above and below: the 44 px Refresh button no longer makes the row taller than its title, so "Your campaigns"
    starts at the same height as every other tab's first title (#578; e2e-accountux checks it) */

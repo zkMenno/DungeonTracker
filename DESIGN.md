@@ -272,7 +272,8 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
   solid red is the last step of losing it. One filled button per card.
 - **Where the button sits.** On the right, with the way out to its left. On a phone a form's one button may take the full
   width. Never alone on the left.
-- **Picked.** A tab (where you are) fills with brass on pages; the sheet's tabs keep their own colour. A switch (one of
+- **Picked.** A tab (where you are) fills with brass on pages (on a phone the home page's four stand in one row, icon over
+  word); the sheet's tabs keep their own colour. A switch (one of
   two or three, a setting) fills with ink, as the sheet's `.seg`. A chip (any number can be on) fills with sea, as
   the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
 - **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 16 px text. Checkboxes, radios and sliders are
