@@ -66,7 +66,7 @@ function scan([ref, keep]) {
     await watch.onboard(p); await p.waitForSelector('#vitals', { timeout: 30000 }); await p.waitForTimeout(1500);
     SHEET = new URL(p.url()).pathname; AUTH = await p.evaluate(() => localStorage.getItem('pocketbase_auth')); await p.close();
   }
-  const accountTab = p => p.evaluate(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => /Account/.test(x.textContent)); t.click(); });
+  const accountTab = p => p.evaluate(() => { const t = document.querySelector('[data-hometab=account]'); t.click(); });
   const tabNamed = re => p => p.evaluate(re => { const t = [...document.querySelectorAll('[role=tab]')].find(x => new RegExp(re).test(x.textContent)); t.click(); }, re);
   const sheetTabs = async (p, audit) => { for (const k of await p.evaluate(() => TABS.map(t => t[0]))) { await p.evaluate(k => showTab(k), k); await p.waitForTimeout(400); await audit('tab ' + k); } };
   // [name, path, signed in?, step (optional; gets the page and audit(label) for extra states)]

@@ -16,7 +16,7 @@
     "visPublicTip": "What Public means: hover text on a computer, the line under it on a phone",
     "visPartyLocked": "Campaign only on a character that isn’t verified yet: why it can’t be picked",
     "characters": "Text: Characters",
-    "account2": "Text: Account",
+    "account2": "Home page: the tab with your settings (the same name as the row in the ☰ menu)",
     "yourData": "Text: Your data",
     "sections": "Screen-reader label: Sections",
     "menu": "Desktop side menu on your account pages: its title above the divider (H14-2)",
@@ -217,6 +217,7 @@
       "A short three-step block for players with no character yet: on the first “Add your character” screen and the empty My characters list (#629)."
     ],
     "title": "Heading of the block",
+    "foldSub": "Under the heading where the block is folded (step 1 of 2)",
     "step1": "Step 1: make a character on D&D Beyond, with a link to D&D Beyond’s own guide (opens in a new tab)",
     "step2": "Step 2: make the character public",
     "step3": "Step 3: paste its link here"
@@ -476,6 +477,7 @@
     "rollFailed": "Message: a roll or a check failed",
     "open": "Button / link to the DM Tools",
     "onboard": "First step for a new account: a line for DMs, before the link",
+    "cardText": "Home page, Campaigns tab: the DM Tools card’s text, above its button",
     "codeShare": "Code table: above its code",
     "newCode": "Code table: button for a new code",
     "remove": "Code table: label above the ✕ buttons, and before the name for screen readers",
