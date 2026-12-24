@@ -34,9 +34,9 @@
 .bwh{width:calc(44px * var(--iz,1));height:calc(44px * var(--iz,1));margin:calc(-22px * var(--iz,1)) 0 0 calc(-22px * var(--iz,1));border-radius:50%;background:#E2B04A;
   box-shadow:0 0 0 calc(3px * var(--iz,1)) #2B1D12;opacity:.9;touch-action:none;cursor:grab}
 .bwh:active{cursor:grabbing}
-.bwlist{flex-wrap:nowrap}
+.bwlist{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+.bwlist .bwtl{justify-content:space-between;min-width:0}
 .bwtl{display:inline-flex;align-items:center;gap:6px;padding:0 6px;min-height:44px;font-weight:700;font-size:.9375rem;white-space:nowrap}
 .bwtl span{max-width:12em;overflow:hidden;text-overflow:ellipsis}
-.bwtl select{font:inherit;font-size:16px;min-height:40px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--surface,#fff);color:inherit;padding:0 8px}
-.bwtl select:focus-visible{outline:none;box-shadow:0 0 0 3px var(--focus,#3F7FA8)}
+.bwtl select:focus-visible{outline:var(--focus-ring);outline-offset:1px}
 body.walling .bstage{cursor:crosshair}

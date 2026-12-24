@@ -14,8 +14,6 @@
 .bstickers.edit .bstk.sel{outline:2px solid var(--brass);outline-offset:2px}
 .bstickers.edit .bstk.drag{cursor:grabbing;opacity:.85}
 
-.bskh2{font-size:1.125rem;margin-right:auto;min-width:0;overflow-wrap:anywhere}
-.bskh2 .emo{margin-right:.35em}
 .bskh{font-size:1rem;margin:14px 0 6px}
 .bskrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .bskrow.end{justify-content:flex-end}
