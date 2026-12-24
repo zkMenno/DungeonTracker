@@ -9,11 +9,13 @@
 #   • enemies on the board: names, bloodied, down and conditions only, never HP or AC (decision 1)
 #   • map pictures: only the DM uploads or removes; stored as fresh JPEGs without metadata, at most 4096 px (2048 px
 #     for phones); a hidden map isn't readable by players; at most 5; a decompression bomb is refused; files leave the disk
+#   • a map's name (#1039, 23 Dec): stored clean at the upload, read by whoever may read the map (a list, a view, an
+#     expand, a live update), so never a hidden map's by a player; no filter or sort on it, or it would tell them anyway
 # Uses a code table (no D&D Beyond campaign needed) and its own accounts (brdd, brda, brdb, brdo).
 # Needs the server's data folder to look on disk: PB_DATA (default /home/claude/pbtest/pb_data, tools/devserver.sh).
 # Run: python3 tools/test/web/boardtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 import random
-import json, os, struct, sys, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
+import json, os, struct, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
 import functools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import _su, user, check, all_ok   # the shared test helpers (#534)
 import _http
@@ -22,9 +24,10 @@ req = functools.partial(_http.req, xff=ADDR)
 DATA = os.environ.get('PB_DATA') or os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data')
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()   # carries GPS and camera tags
 
-def form(data, fname='m.jpg', ftype='image/jpeg'):
+def form(data, fname='m.jpg', ftype='image/jpeg', name=None):   # name: the map's own name (#1039), sent before the picture
     k = uuid.uuid4().hex
-    out = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: %s\r\n\r\n' % (k, fname, ftype)).encode() + data + b'\r\n'
+    out = b'' if name is None else ('--%s\r\nContent-Disposition: form-data; name="name"\r\n\r\n' % k).encode() + (name if isinstance(name, bytes) else name.encode()) + b'\r\n'
+    out += ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: %s\r\n\r\n' % (k, fname, ftype)).encode() + data + b'\r\n'
     return out + ('--%s--\r\n' % k).encode(), 'multipart/form-data; boundary=' + k
 def upmap(table, tok, data=PHOTO, **kw):
     for _ in range(2):
@@ -187,6 +190,80 @@ s, _ = req('DELETE', '/api/board/map/' + MID, tok=td)
 gone_by = time.time() + 3
 while jpgs() and time.time() < gone_by: time.sleep(0.05)
 check('the DM removes a map, and both its files leave the disk', s == 200 and had and not jpgs(), [s, had])
+
+# ── Map names (#1039): a table of their own, so the 12 maps above don't count ─────────────────────────────────
+class Live:   # a minimal PocketBase realtime client (server-sent events), as boardrolestest.py's
+    def __init__(self, tok, topics):
+        self.events = []
+        self.r = urllib.request.urlopen(urllib.request.Request(_http.B + '/api/realtime', headers={'Accept': 'text/event-stream', 'X-Forwarded-For': ADDR}), timeout=60)
+        cid = None
+        while cid is None:
+            line = self.r.readline().decode()
+            if line.startswith('data:'): cid = json.loads(line[5:])['clientId']
+        self.sub = req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': topics}, tok)[0]
+        threading.Thread(target=self._read, daemon=True).start()
+    def _read(self):
+        try:
+            for line in self.r:
+                line = line.decode()
+                if line.startswith('data:'): self.events.append(json.loads(line[5:]))
+        except Exception: pass
+    def got(self, pred, secs=5):
+        t = time.time()
+        while time.time() - t < secs:
+            if any(pred(e.get('record') or {}) for e in list(self.events)): return True
+            time.sleep(0.05)
+        return False
+
+s, m = req('POST', '/api/tables', {'name': 'Map names', 'dm': True}, td); TN = m['table']['id']
+for tok, c in [(ta, ca), (tb, cb)]: req('POST', '/api/tables/join', {'code': m['code'], 'character': c['id']}, tok)
+s, _ = req('POST', '/api/tables/codm', {'table': TN, 'character': cb['id']}, td)
+BN = req('POST', '/api/board/open', {'table': TN}, td)[1]['board']['id']
+named = lambda name, tok=td: (lambda r: r[1].get('id', '') if r[0] == 200 else 'refused %d' % r[0])(upmap(TN, tok, name=name))
+mapv = lambda mid, tok: req('GET', '/api/collections/board_maps/records/' + mid, tok=tok)
+mapl = lambda tok, more='': req('GET', '/api/collections/board_maps/records?perPage=50&filter=' + urllib.parse.quote('board="%s"' % BN) + more, tok=tok)[1].get('items', [])
+MINE = named('Abandoned mine')
+check('1 an upload with a name keeps it: the DM, the co-DM and a seated player read it', s == 200 and [mapv(MINE, t)[1].get('name') for t in (td, tb, ta)] == ['Abandoned mine'] * 3, [s, MINE, mapv(MINE, ta)])
+check('1 …in a list too', [[x.get('name') for x in mapl(t)] for t in (td, tb, ta)] == [['Abandoned mine']] * 3, mapl(ta))
+s, r = mapv(MINE, to); check('1 …someone not at the table doesn\'t', s == 404 and mapl(to) == [] and mapv(MINE, None)[0] in (401, 403, 404), [s, r])
+CRYPT = named('Gothic crypt', tb); check('1 …the co-DM\'s upload keeps its name as well', mapv(CRYPT, ta)[1].get('name') == 'Gothic crypt', CRYPT)
+for why, sent, want in [('no name', None, ''), ('only spaces', '  \t \u00a0 ', ''), ('markup', '<b>x</b>', '‹b>x‹/b>'),
+                        ('line breaks and control characters', ' Old\r\nmine\t\tlevel\x002 ', 'Old mine level 2'), ('emoji and accents', 'Café 🐉 forêt', 'Café 🐉 forêt'),
+                        ('61 characters', 'a' * 61, 'a' * 60), ('70 four-byte emoji, cut in the middle of the 61st', '🐉' * 70, '🐉' * 60),
+                        ('a cut in the middle of a letter that would show', 'Ab' + ' ' * 200 + '🐉' * 30, 'Ab ' + '🐉' * 9), ('bytes that are no text', b'Mi\xffne\xc3', 'Mine')]:
+    mid = named(sent); got = mapv(mid, td)[1].get('name'); check('2 %s: stored as %r' % (why, want[:20]), got == want, [mid, got])
+    req('DELETE', '/api/board/map/' + mid, tok=td)
+check('2 a player\'s upload with a name is refused (404)', named('Player map', ta) == 'refused 404' and len(mapl(td)) == 2)
+res = [req('PATCH', '/api/collections/board_maps/records/' + MINE, {'name': 'Renamed'}, t)[0] for t in (ta, tb, td)]
+check('2 nobody renames a map through the records API, the DM neither', all(x in (403, 404) for x in res) and mapv(MINE, td)[1].get('name') == 'Abandoned mine', res)
+
+# live: nobody may follow board_maps itself (realtime_guard.go recordTopic), so a map comes live as the board's expand.
+# First that a shown map's name does come, or the hidden map's part below would pass with nothing working.
+place = lambda mid, **kw: (lambda r: (r[0], ((r[1] or {}).get('board') or {}).get('v', 0)))(req('POST', '/api/board/layout', {'table': TN, 'maps': [dict({'id': mid}, **kw)]}, td))
+onb = lambda r, mid: next((x for x in (r.get('expand') or {}).get('board_maps_via_board') or [] if x['id'] == mid), {})
+lv = Live(ta, ['boards/' + BN + '?options=' + urllib.parse.quote(json.dumps({'query': {'expand': 'board_maps_via_board'}}))])
+s, _ = place(MINE, x=40)
+check('3 a player\'s live update carries a shown map\'s name', lv.sub == 204 and s == 200 and lv.got(lambda r: onb(r, MINE).get('x') == 40 and onb(r, MINE).get('name') == 'Abandoned mine'), [lv.sub, s, lv.events])
+s, v = place(MINE, hidden=True); s2, _ = place(MINE, x=41); s3, _ = place(CRYPT, x=70)
+seen = lv.got(lambda r: onb(r, CRYPT).get('x') == 70 and onb(r, CRYPT).get('name') == 'Gothic crypt')   # the last change has come, so what the hiding sent has too
+after = [e for e in lv.events if (e.get('record') or {}).get('v', 0) >= v]
+check('3 the DM hides it, and moves it while hidden: no live update tells the player its name', [s, s2, s3] == [200] * 3 and v and seen and after and 'Abandoned' not in json.dumps(after), [s, s2, s3, v, seen, after])
+s, r = mapv(MINE, ta); check('3 …no view', s == 404 and 'Abandoned' not in json.dumps(r), [s, r])
+check('3 …no list, which still names the shown map', [x.get('name') for x in mapl(ta)] == ['Gothic crypt'], mapl(ta))
+s, r = req('GET', '/api/collections/boards/records/%s?expand=board_maps_via_board' % BN, tok=ta)
+exp = (r.get('expand') or {}).get('board_maps_via_board') or []
+check('3 …no expand of the board, which names the shown map too', s == 200 and [x.get('name') for x in exp] == ['Gothic crypt'] and 'Abandoned' not in json.dumps(r), [s, exp])
+check('3 …the DM and the co-DM still read it', [mapv(MINE, t)[1].get('name') for t in (td, tb)] == ['Abandoned mine'] * 2)
+
+# a filter or a sort would tell a hidden map's name one question at a time. Each has a twin on "order", which isn't
+# hidden and is answered: so the 400 is about the name, not about how the question is spelled
+for coll, key, tpl in [('board_maps', 'filter', '%s ~ "Aband"'), ('board_maps', 'filter', '%s !~ "Aband"'), ('board_maps', 'sort', '%s'), ('board_maps', 'sort', '-%s'),
+                       ('boards', 'filter', 'board_maps_via_board.%s ~ "Aband"'), ('boards', 'filter', 'board_maps_via_board.%s !~ "Aband"'), ('boards', 'sort', 'board_maps_via_board.%s'),
+                       ('boards', 'filter', '@collection.board_maps.%s ~ "Aband"'), ('board_maps', 'filter', '@collection.board_maps.%s !~ "Aband"')]:
+    ask = lambda f: req('GET', '/api/collections/%s/records?%s=%s' % (coll, key, urllib.parse.quote(tpl % f)), tok=ta)
+    s, r = ask('name'); s2, _ = ask('order')
+    check('4 a player\'s %s %s on %s is refused' % (key, tpl % 'name', coll), (s, s2) == ((403, 403) if '@collection' in tpl else (400, 200)), [s, s2, r])   # PocketBase keeps @collection in a query for superusers
+req('POST', '/api/tables/delete', {'table': TN}, td)
 
 # ── Gone with the table ────────────────────────────────────────────────────────────
 s, _ = req('POST', '/api/tables/delete', {'table': T}, td)

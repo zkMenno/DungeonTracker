@@ -11,6 +11,7 @@
 #   • nothing works after the DM ends it (live updates stop too) or once its 12 hours are over
 #   • code guessing per address: only wrong codes count (#290); slowed after 5 in 15 minutes, refused after 10, even
 #     with the right code. Codes are 8 letters (#320); the 20-address flood is in boardjointest.py
+#   • a screen and a spectator read a shown map's name (#1039), never a hidden one's, and can't filter or sort on it
 # Uses a code table (no D&D Beyond campaign needed) and its own accounts (blkd, blka, blkb, blko, blkx).
 # Every call comes from an address invented for this run (X-Forwarded-For: the local server trusts it, as behind Caddy),
 # so its 10 wrong code tries and the join and upload counts are that address's, not 127.0.0.1's: the board tests after
@@ -25,9 +26,10 @@ ADDR = '10.250.%d.%d' % (random.randint(0, 254), random.randint(1, 254))   # thi
 req = functools.partial(_http.req, xff=ADDR)
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
 
-def upmap(table, tok):
+def upmap(table, tok, name=None):   # name: the map's own (#1039), sent before the picture
     k = uuid.uuid4().hex
-    body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + PHOTO + ('\r\n--%s--\r\n' % k).encode()
+    body = b'' if name is None else ('--%s\r\nContent-Disposition: form-data; name="name"\r\n\r\n%s\r\n' % (k, name)).encode()
+    body += ('--%s\r\nContent-Disposition: form-data; name="file"; filename="m.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + PHOTO + ('\r\n--%s--\r\n' % k).encode()
     return req('POST', '/api/board/map/' + table, tok=tok, raw=body, ctype='multipart/form-data; boundary=' + k)
 def su_list(coll, flt):
     return req('GET', '/api/collections/%s/records?perPage=50&filter=%s' % (coll, urllib.request.quote(flt)), tok=_su())[1].get('items', [])
@@ -69,8 +71,8 @@ req('POST', '/api/tables/join', {'code': m2['code'], 'character': co['id']}, to)
 BID = req('POST', '/api/board/open', {'table': T}, td)[1]['board']['id']
 BID2 = req('POST', '/api/board/open', {'table': T2}, tx)[1]['board']['id']
 req('POST', '/api/board/layout', {'table': T, 'place': [{'k': 'c', 'id': ca['id'], 'x': 1, 'y': 1}, {'k': 'c', 'id': cb['id'], 'x': 3, 'y': 1}]}, td)
-s, mp = upmap(T, td); MAP = mp.get('id') if isinstance(mp, dict) else None
-s, mh = upmap(T, td); HID = mh.get('id') if isinstance(mh, dict) else None
+s, mp = upmap(T, td, 'Abandoned mine'); MAP = mp.get('id') if isinstance(mp, dict) else None
+s, mh = upmap(T, td, 'Gothic crypt'); HID = mh.get('id') if isinstance(mh, dict) else None
 req('POST', '/api/board/layout', {'table': T, 'maps': [{'id': HID, 'hidden': True}]}, td)
 s, mo = upmap(T2, tx); MAP2 = mo.get('id') if isinstance(mo, dict) else None
 check('set-up: two tables, a board each, three maps', all([BID, BID2, MAP, HID, MAP2]), [BID, BID2, MAP, HID, MAP2])
@@ -133,6 +135,25 @@ check('a file token, and with it the shown map', FT and mapfile(MAP) == 200, ft)
 check('…through the masked route only: the stored file is the DM\'s (#398)', rawmap(MAP) == 404)
 check('…not the map the DM hid', mapfile(HID) == 404)
 check('…not another table\'s map', mapfile(MAP2) == 404)
+
+# ── Map names (#1039): the DM's tablet, a screen a player let in, a spectator link ─────────────────────────────
+s, LQ = req('POST', '/api/board/link', {'table': T}, ta); SCR = (screen_join(req, _su, {'code': LQ.get('code', '')})[1] or {}).get('token')
+s, LS = req('POST', '/api/board/link', {'table': T, 'kind': 'spectator'}, td); JS = screen_join(req, _su, {'code': LS.get('code', '')})[1] or {}; SP = JS.get('token')
+check('set-up: a second screen (a player\'s link) and a spectator', SCR and SP and JS.get('kind') == 'spectator', [LQ, LS, JS])
+quo = urllib.request.quote
+for who, g in [('the tablet', G), ('the screen', SCR), ('the spectator', SP)]:
+    s, l = req('GET', '/api/collections/board_maps/records', tok=g)
+    check('%s reads the shown map\'s name, never the hidden one\'s' % who, s == 200 and [(x['id'], x.get('name')) for x in l['items']] == [(MAP, 'Abandoned mine')], [s, l])
+    s, r = req('GET', '/api/collections/board_maps/records/' + HID, tok=g); check('…nor by the hidden map\'s id', s == 404 and 'crypt' not in json.dumps(r), [s, r])
+    if g != SP:   # maps come live as the board's expand, which a spectator may not ask for (board_maps.go spectatorTopicOK)
+        lvm = Live(g, 'boards/' + BID + '?options=' + quo(json.dumps({'query': {'expand': 'board_maps_via_board'}}))); req('POST', '/api/board/layout', {'table': T, 'maps': [{'id': HID, 'x': 9}, {'id': MAP, 'x': 0}]}, td)
+        check('…live, the shown map\'s only', lvm.wait(1) and all([m.get('name') for m in x['record'].get('expand', {}).get('board_maps_via_board', [])] == ['Abandoned mine'] for x in lvm.events), [lvm.sub, lvm.events])
+    for coll, q in [('board_maps', 'filter=' + quo('name ~ "Goth"')), ('board_maps', 'filter=' + quo('name !~ "Goth"')), ('board_maps', 'sort=name'), ('boards', 'filter=' + quo('board_maps_via_board.name ~ "Goth"')),
+                    ('boards', 'filter=' + quo('board_maps_via_board.name !~ "Goth"')), ('boards', 'sort=board_maps_via_board.name'), ('boards', 'filter=' + quo('@collection.board_maps.name ~ "Goth"'))]:
+        s, r = req('GET', '/api/collections/%s/records?%s' % (coll, q), tok=g); check('…%s asked %s: refused' % (coll, urllib.request.unquote(q)), s in (400, 403), [s, r])
+s, r = req('POST', '/api/board/layout', {'table': T, 'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}, G)
+check('the screen\'s own layout answer has the shown map, nothing of the hidden one', s == 200 and [x['id'] for x in r['maps']] == [MAP] and 'crypt' not in json.dumps(r) and HID not in json.dumps(r), [s, r])
+req('POST', '/api/board/link/end', {'table': T}, ta); req('POST', '/api/board/link/end', {'table': T, 'link': LS.get('id')}, td)
 
 # ── What the tablet does ────────────────────────────────────────────────────────────
 s, r = req('POST', '/api/board/move', {'table': T, 'id': ca['id'], 'x': 5, 'y': 5}, G); check('it moves a token (decision 3)', s == 200 and any(t['id'] == ca['id'] and t['x'] == 5 for t in r['board']['tokens']), r)

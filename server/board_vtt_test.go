@@ -204,9 +204,9 @@ func TestVttUploadParts(t *testing.T) {
 	mw.Close()
 	r := httptest.NewRequest("POST", "/api/board/map/x", &body)
 	r.Header.Set("Content-Type", mw.FormDataContentType())
-	vtt, file, err := readMapUploadVtt(r)
-	if err != nil || string(file) != "picture" || len(vtt) == 0 {
-		t.Fatalf("parts: %v %q %d", err, file, len(vtt))
+	vtt, file, name, err := readMapUploadVtt(r)
+	if err != nil || string(file) != "picture" || len(vtt) == 0 || name != "" {
+		t.Fatalf("parts: %v %q %d %q", err, file, len(vtt), name)
 	}
 	body.Reset()
 	mw = multipart.NewWriter(&body)
@@ -215,8 +215,44 @@ func TestVttUploadParts(t *testing.T) {
 	mw.Close()
 	r = httptest.NewRequest("POST", "/api/board/map/x", &body)
 	r.Header.Set("Content-Type", mw.FormDataContentType())
-	if _, _, err := readMapUploadVtt(r); !errors.Is(err, errVttBig) {
+	if _, _, _, err := readMapUploadVtt(r); !errors.Is(err, errVttBig) {
 		t.Errorf("a 2 MB data part: %v, want errVttBig", err)
+	}
+}
+
+// the map's name (#1039): with and without map data, cleaned, cut at 60 characters, "" when there's none; a name after
+// the picture isn't read (the reader stops at "file")
+func TestMapUploadName(t *testing.T) {
+	type part struct{ k, v string }
+	for what, c := range map[string]struct {
+		parts []part
+		want  string
+	}{
+		"a name":                  {[]part{{"name", "Abandoned mine"}, {"file", "picture"}}, "Abandoned mine"},
+		"a name and vtt":          {[]part{{"vtt", "{}"}, {"name", "Abandoned mine"}, {"file", "picture"}}, "Abandoned mine"},
+		"a name before vtt":       {[]part{{"name", "Abandoned mine"}, {"vtt", "{}"}, {"file", "picture"}}, "Abandoned mine"},
+		"none":                    {[]part{{"file", "picture"}}, ""},
+		"only spaces":             {[]part{{"name", " \t\u00a0 "}, {"file", "picture"}}, ""},
+		"markup and line breaks":  {[]part{{"name", " <b>a</b>\r\n b\x00c "}, {"file", "picture"}}, "‹b>a‹/b> b c"},
+		"oversized":               {[]part{{"name", strings.Repeat("x", 1<<20)}, {"file", "picture"}}, strings.Repeat("x", 60)},
+		"oversized, cut in emoji": {[]part{{"name", "Ab" + strings.Repeat(" ", 200) + strings.Repeat("🐉", 30)}, {"file", "picture"}}, "Ab " + strings.Repeat("🐉", 9)},
+		"after the picture":       {[]part{{"file", "picture"}, {"name", "Late"}}, ""},
+	} {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		hasVtt := false
+		for _, p := range c.parts {
+			f, _ := mw.CreateFormField(p.k)
+			_, _ = f.Write([]byte(p.v))
+			hasVtt = hasVtt || p.k == "vtt"
+		}
+		mw.Close()
+		r := httptest.NewRequest("POST", "/api/board/map/x", &body)
+		r.Header.Set("Content-Type", mw.FormDataContentType())
+		vtt, file, name, err := readMapUploadVtt(r)
+		if err != nil || string(file) != "picture" || name != c.want || (vtt != nil) != hasVtt {
+			t.Errorf("%s: name %q (want %q), file %q, vtt %v, %v", what, name, c.want, file, vtt != nil, err)
+		}
 	}
 }
 

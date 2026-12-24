@@ -20,6 +20,8 @@
 #   • #698: a scene keeps the board's cards and focus; a load replaces the cards (each checked again: a handout of another
 #     table, another DM's NPC, markup or a bad size stays out), Undo brings them back; a scene from before cards loads as
 #     before; 12 maps (24 files) save, a scene too dense is refused and leaves the board as it was
+#   • #1039: a map's name goes along with a save, a load and an Undo; a hidden map's stays with the DM; a scene from
+#     before names loads, and a stored name is cleaned again
 # Run: python3 tools/test/web/boardscenestest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import random
 import os, sys
@@ -56,8 +58,8 @@ def multipart(fields, fname, data, ctype):
     for n, v in fields.items(): body += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (k, n, v)).encode()
     body += ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: %s\r\n\r\n' % (k, fname, ctype)).encode() + data + ('\r\n--%s--\r\n' % k).encode()
     return body, 'multipart/form-data; boundary=' + k
-def upmap(table, tok, data):
-    body, ct = multipart({}, 'm.jpg', data, 'image/jpeg'); return req('POST', '/api/board/map/' + table, tok=tok, raw=body, ctype=ct)
+def upmap(table, tok, data, name=None):
+    body, ct = multipart({} if name is None else {'name': name}, 'm.jpg', data, 'image/jpeg'); return req('POST', '/api/board/map/' + table, tok=tok, raw=body, ctype=ct)
 def upsticker(tok, data, name='Cart'):
     body, ct = multipart({'name': name}, 's.png', data, 'image/png'); return req('POST', '/api/board/map/sticker', tok=tok, raw=body, ctype=ct)
 
@@ -370,6 +372,25 @@ check('…the character on its square', [(t['x'], t['y']) for t in nb.get('token
 check('…and no cards (the board\'s own went, as with any load)', cardsOf(B6) == [] and not nb.get('focus'), cardsOf(B6))
 s, r = scene({'op': 'undo'}, td, T6)
 check('…Undo brings the board\'s cards back', s == 200 and sorted(c['text'] for c in cardsOf(B6)) == before6 and len(before6) == 2, [s, cardsOf(B6), before6])
+
+# map names (#1039): saved, loaded at another table, undone; a hidden map's stays with the DM
+(T9, B9), (T10, B10) = tbl('Named maps'), tbl('Named maps there')
+upmap(T9, td, jpeg(800, 600), 'Abandoned mine'); upmap(T9, td, jpeg(640, 480), 'Gothic crypt'); upmap(T9, td, jpeg(500, 400)); upmap(T10, td, jpeg(300, 300), 'Village tavern')
+lay({'maps': [{'id': byOrder(B9)[1]['id'], 'hidden': True}]}, T9)
+names = lambda bid, tok=td: [m.get('name') for m in sorted(maps(bid, tok), key=lambda m: m['order'])]
+s, r = scene({'op': 'save', 'name': 'Named'}, td, T9); SC9 = (r.get('item') or {}).get('id', '')
+s2, r2 = scene({'op': 'load', 'id': SC9}, td, T10)
+check('#1039: a scene loaded at a second table brings the maps\' names, none for a map without one', s == 200 and s2 == 200 and names(B10) == ['Abandoned mine', 'Gothic crypt', ''], [s, s2, names(B10)])
+check('…a hidden map\'s name stays with the DM', names(B10, ta) == ['Abandoned mine', ''] and 'crypt' not in json.dumps(maps(B10, ta)), names(B10, ta))
+s, r = scene({'op': 'undo'}, td, T10); check('…Undo brings back the table\'s own map, name and all', s == 200 and names(B10) == ['Village tavern'], [s, names(B10)])
+d = req('GET', '/api/collections/board_scenes/records/' + SC9, tok=SU)[1]['data']
+d['maps'][0]['name'] = ' <img src=x>\n' + 'x' * 80; d['maps'][1]['name'] = {'a': 1}; d['maps'][2]['name'] = None
+s, _ = req('PATCH', '/api/collections/board_scenes/records/' + SC9, {'data': d}, SU); s2, _ = scene({'op': 'load', 'id': SC9}, td, T10)
+check('…a stored name is cleaned again on a load: no markup, 60 characters', s == 200 and s2 == 200 and names(B10)[0] == '‹img src=x> ' + 'x' * 48 and names(B10)[2] == '' and '<' not in json.dumps(names(B10)), [s, s2, names(B10)])
+for m in d['maps']: m.pop('name', None)
+s, _ = req('PATCH', '/api/collections/board_scenes/records/' + SC9, {'data': d}, SU); s2, _ = scene({'op': 'load', 'id': SC9}, td, T10)
+check('…and a scene saved before names loads, its maps without one', s == 200 and s2 == 200 and names(B10) == ['', '', ''], [s, s2, names(B10)])
+scene({'op': 'delete', 'id': SC9})
 
 # 12 maps: the scene keeps 24 files; a dense one (walls on every map) is too big, and leaves the board as it was
 T8, B8 = tbl('Twelve maps')
