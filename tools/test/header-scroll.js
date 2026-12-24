@@ -53,6 +53,21 @@ withBrowser(async browser => {
     check(label + ': no page errors', !p.errs.length, p.errs);
     await p.close2();
   }
+  // #1051: a redraw of the whole page (render(), which a sync runs) makes a new header; it gets the measured values too, so
+  // it still shrinks as before. Both ways: redrawn at the top, and in the middle of a scroll
+  for (const [w, label, opts] of [[320, '320 px', {}], [390, '390 px', {}], [390, '390 px, 40-character name', { name: 'Bartholomew Thistlewood-Ravensworth IIII' }],
+    [390, '390 px, without scroll-driven animations', { fallback: true }]]) {
+    const p = await sheet(browser, w, opts);
+    const bottom = () => p.evaluate(() => Math.round(document.querySelector('.top').getBoundingClientRect().bottom));
+    const redraw = () => p.evaluate(async () => { render(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
+    const s0 = await at(p, 350), b0 = await bottom();
+    await redraw(); const mid = await at(p, 350), b1 = await bottom();
+    check(label + ': a redraw while scrolled down keeps the header as small as it was', small(s0) && small(mid) && b1 === b0, { b0, b1, mid });
+    await at(p, 0); await redraw(); const top = await at(p, 0), s2 = await at(p, 350), b2 = await bottom();
+    check(label + ': after a redraw at the top, the header shrinks on the next scroll as before', big(top) && small(s2) && b2 === b0, { b0, b2, s2 });
+    check(label + ': no page errors after the redraws', !p.errs.length, p.errs);
+    await p.close2();
+  }
   // reduced motion: big until halfway, then small, nothing in between
   {
     const p = await sheet(browser, 390, { reduce: true });
