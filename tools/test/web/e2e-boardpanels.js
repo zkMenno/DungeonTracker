@@ -6,6 +6,10 @@
 // - a map picked deep in the library leaves the Maps list at its top (it stayed scrolled past its title and ✕);
 // - a picked door's choices sit on the Walls panel itself, not on a second card;
 // - the token's card: Damage and Heal the same size and fill; on a touch screen every chip and small button is 44 px tall.
+// - the rail: Marks has its neighbours' shape and place; on a player's phone View isn't marked by Follow me (on by default);
+//   no tool shows the device's own coloured emoji; Tab reaches Home, the tools and only then the tokens;
+// - in a fight, the "Dash" label is at least 12 px on screen at Fit on a phone; at 200 % text (390 and 320 px) the table's
+//   card, the turn strip and the round buttons don't lie on each other or past the edge.
 // Screenshots: boardpanels-*.png in $OUT. Run: node tools/test/web/e2e-boardpanels.js [server URL].
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = watch.B, { ok, call } = watch;
@@ -66,6 +70,29 @@ const TOOLS = [['#bmapsbtn', 'Maps'], ['#bgridbtn', 'Grid'], ['#bwallbtn', 'Wall
     const low = await q.$$eval('#bpop button', l => l.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).map(e => e.textContent.trim() + ' ' + Math.round(e.getBoundingClientRect().height)));
     ok('a phone\'s token card: every button at least 44 px', !low.length, low);
     await q.screenshot({ path: watch.shot('boardpanels-token-390.png') });
+
+    // ── The rail ──
+    const rail = await d.evaluate(() => [...document.querySelectorAll('.brg:not([hidden]) .brgb')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), getComputedStyle(e).borderTopLeftRadius].join(); }));
+    ok('the rail\'s four buttons share one shape and edge', rail.length === 4 && new Set(rail).size === 1, rail);
+    const emo = await d.evaluate(() => { const l = []; for (const e of document.querySelectorAll('#bbar [aria-hidden=true]')) if (/\p{Extended_Pictographic}/u.test(e.textContent)) l.push(e.textContent); return l; });
+    ok('no coloured emoji in the rail or its lists', !emo.length, emo);
+    await d.keyboard.press('Escape'); await d.evaluate(() => { document.activeElement.blur(); getSelection().removeAllRanges(); }); await open(d);
+    const stops = []; for (let i = 0; i < 12; i++) { await d.keyboard.press('Tab'); stops.push(await d.evaluate(() => { const e = document.activeElement; return e.closest('.btop') ? 'top' : e.closest('#bbar') ? 'rail' : e.closest('.btok') ? 'token' : e.tagName; })); }
+    ok('Tab: the top bar, the rail, then the tokens', stops[0] === 'top' && stops.includes('rail') && (stops.indexOf('token') < 0 || stops.indexOf('token') > stops.lastIndexOf('rail')), stops);
+
+    // ── A fight on a phone, and big text ──
+    ok('(set-up) Pip\'s turn', (await call(d, '/api/tables/turns', { table: tid, turns: { since: Date.now() - 5000, round: 1, cur: 0, list: [{ n: 'Pip Mossbottom', t: 20, c: p.cid }, { n: 'Goblin 1', t: 9 }] }, dm: { since: Date.now() - 5000, round: 1, cur: 0, list: [{ k: 'c:' + p.cid, n: 'Pip Mossbottom', t: 20, c: p.cid }, { k: 'm:goblin 1', n: 'Goblin 1', t: 9 }] } })).s === 200);
+    await open(p); await p.waitForSelector('#bfollow[aria-pressed=true]', { state: 'attached' });
+    ok('a player\'s phone: Follow me is on and View isn\'t marked', !(await p.$('.brg[data-g=view] .brgb.on')));
+    await open(q); await watch.tool(q, '[data-act="fit"]'); await q.waitForSelector('.bdash span', { state: 'attached' });
+    const dash = await q.evaluate(() => { const e = document.querySelector('.bdash span'); return parseFloat(getComputedStyle(e).fontSize) * new DOMMatrix(getComputedStyle(document.querySelector('#bworld')).transform).a; });
+    ok('Fit on a phone: "Dash" is at least 12 px on screen', dash >= 11.9, dash);
+    const cdp = await ctx.newCDPSession(q); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+    for (const w of [390, 320]) { await q.setViewportSize({ width: w, height: 844 }); await open(q); await watch.still(q);
+      const big = await q.evaluate(() => { const B = s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return { s, l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; }; const l = ['.bback', '.btitle', '.btbrow', '#bundo', '#bredo', '.bfs', '#bbar'].map(B).filter(x => x.w), hit = [];
+        l.forEach((a, i) => l.slice(i + 1).forEach(b => { if (a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1) hit.push(a.s + ' × ' + b.s); })); return { hit, off: l.filter(x => x.l < -1 || x.r > innerWidth + 1).map(x => x.s) }; });
+      ok(w + ' at 200 % text: the top of the board, nothing over anything or past the edge', !big.hit.length && !big.off.length, big);
+      await q.screenshot({ path: watch.shot('boardpanels-200pct-' + w + '.png') }); }
     ok('no page errors', !d.errs.length && !errs.length, [d.errs, errs]);
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });

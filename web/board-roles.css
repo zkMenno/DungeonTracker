@@ -23,7 +23,7 @@
 
 /* The spectator board: no controls at all, nothing that opens anything; the map, tokens, spell areas, cover shapes,
    marks and a shown handout stay. A pointer can't change anything (the server refuses it too). */
-body.bspec .bbar, body.bspec .btop .bback, body.bspec #bconn, body.bspec #bpanel, body.bspec #bpop, body.bspec #btray,
+body.bspec .bbar, body.bspec .btop .bback, body.bspec #bcl, body.bspec #bconn, body.bspec #bpanel, body.bspec #bpop, body.bspec #btray,
 body.bspec #bask, body.bspec #blocknote, body.bspec #bempty, body.bspec #btoasts, body.bspec .bpanel, body.bspec #bdtools,
 body.bspec .brallow, body.bspec .bask{display:none !important}
 body.bspec .bstage{cursor:default}
@@ -42,3 +42,5 @@ body.scr #bmapsbtn, body.scr #bfogbtn, body.scr #block{display:none}
 /* The board-link tablet (#865, M18: a shared screen with no account): no "← Home" (it has no home to go to; leaving
    ends its session) and no Follow me (it has no token of its own) */
 body.btab .btop .bback, body.btab #bfollow{display:none}
+/* with no ← button, a fight's three-line title card stands over the rail: the rail starts under it (#1076) */
+@media (min-width:641px){ body.btab:has(#bmove:not([hidden])) .bbar{top:calc(var(--topin) + 32px + 4rem)} }

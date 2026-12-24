@@ -54,11 +54,12 @@
         const after = [...fly.querySelectorAll(':scope > .bb')].find(x => rank(x) > r);
         fly.insertBefore(b, after || null);
       }
-      // a group shows while it holds a tool this person can use; its button is marked while one of its tools is on
+      // a group shows while it holds a tool this person can use; its button is marked while one of its panels is open (not for
+      // a setting that stays on, #1076: Follow me marked View all night on a phone)
       for (const g of ['view', 'build', 'table']) {
         const tools = [...groups[g].querySelectorAll('.bfly > .bb')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none');
         hide(groups[g], !tools.length);
-        groups[g].querySelector('.brgb').classList.toggle('on', tools.some(b => b.getAttribute('aria-pressed') === 'true'));
+        groups[g].querySelector('.brgb').classList.toggle('on', tools.some(b => PANELS.includes(b.id) && b.getAttribute('aria-pressed') === 'true'));
       }
       hide(groups.mark, !groups.mark.querySelector('.bb:not([hidden])'));
       editPaint();

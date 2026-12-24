@@ -1382,6 +1382,7 @@
   function paintBar() {
     const b = st.board, set = (id, on, dis) => { const el = $(id); if (!el) return; if (on !== undefined) el.setAttribute('aria-pressed', String(!!on)); if (dis !== undefined) el.disabled = !!dis; };
     set('#bfollow', st.follow, !myToken());
+    { const f = $('#bfollow'), h = st.isDm && !myToken(); if (f && f.hidden !== h) f.hidden = h; }   // a DM with no hero of their own has nobody to follow
     { const gt = $('#bgoto'); if (gt) { const h = visibleMaps().length < 2; if (gt.hidden !== h) gt.hidden = h; } }
     set('#bundo', undefined, !(b && mayHistory() && (putBack || ((b.undo || []).length && turnHistory()))));
     set('#bredo', undefined, !(b && (b.redo || []).length && mayHistory() && turnHistory()));
@@ -1402,6 +1403,7 @@
     const e = $('#bempty'); if (!e) return;
     const none = !visibleMaps().length;
     e.hidden = !none || !st.board || !!st.panel;
+    e.classList.toggle('aside', !!(st.board && (st.board.tokens || []).length));   // tokens on the bare grid: out of their way, under the top bar (#1076)
     if (!e.hidden) e.innerHTML = st.isDm
       ? '<p><strong>{{board.empty.dmIntro}}</strong></p><p>{{board.empty.dmDrop}}</p><p><button type="button" class="btn primary" data-act="pickmap">{{board.empty.choose}}</button></p>'
       : '<p>{{board.empty.noMap}}</p>';
@@ -2425,7 +2427,7 @@
     const fo = document.activeElement, keep = fo && fo.id === 'bpname' && p.contains(fo) ? [fo.id, fo.selectionStart, fo.selectionEnd] : null;
     p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2 class="bpname2' + (st.pop.full ? ' full' : '') + '" data-act="popname" title="' + esc(i.name) + '">' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + nameCut(i.name, 'bpnm') + '</h2>'
       + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
-      + '<button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      + '<button type="button" class="iconbtn bpx" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + sizeRow(t, i, off) + heightRow(t, off) + dmTools;
     const back = keep && document.getElementById(keep[0]);
     if (back) { back.focus({ preventScroll: true }); try { back.setSelectionRange(keep[1], keep[2]); } catch (_) {} }
@@ -3148,8 +3150,9 @@
   // ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
   function shell() {
     const app = $('#board');
-    app.innerHTML = '<div id="bstage" class="bstage" role="region" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bcards" class="bcards"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
-      + '<header class="btop"><a class="btn bback" href="/" data-act="back">← <span class="bbl">{{board.top.sheet}}</span></a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
+    // the top bar and the rail stand before the map in the page, so Tab reaches Home and the tools before every token
+    // (#1076: 20 tokens came first); z-index keeps them over it (web/board.css)
+    app.innerHTML = '<header class="btop"><a class="btn bback" href="/" data-act="back">← <span class="bbl">{{board.top.sheet}}</span></a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>'
       // top right, apart from the rail (#538): the movement mode, the save state, Undo and Redo, then full screen
       + '<div id="bcl" class="bcl"><span id="bmode" class="bmode" role="status"></span>'
@@ -3163,12 +3166,6 @@
       + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
       + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
       + fsBtn() + '</div></header>'
-      + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
-      + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
-      + '<div id="bribbon" class="bribbon" role="group" aria-label="{{attr:board.ribbon.label}}" hidden></div>'
-      + '<div id="bempty" class="bempty" hidden></div>'
-      + '<div id="btray" class="btray" hidden></div>'
-      + '<div id="btoasts" class="btoasts" aria-live="polite"></div>'
       + '<nav id="bbar" class="bbar" aria-label="{{attr:board.bar.label}}">'
       + '<button type="button" class="bb" data-act="fit"><span aria-hidden="true">⤢</span><span class="blab">{{board.bar.fit}}</span></button>'
       + '<button type="button" class="bb" id="bfollow" data-act="follow" aria-pressed="false"><span aria-hidden="true">◎</span><span class="blab">{{board.bar.follow}}</span></button>'
@@ -3183,6 +3180,13 @@
       + '<button type="button" class="bb" id="bfogbtn" data-act="fog" aria-pressed="false"><span aria-hidden="true">🌫️</span><span class="blab">{{board.bar.fog}}</span></button>'
       + '<button type="button" class="bb" id="block" data-act="lock" aria-pressed="false"><span aria-hidden="true">🔒</span><span class="blab">{{board.bar.lock}}</span></button></span>'
       + '</nav>'
+      + '<div id="bstage" class="bstage" role="region" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfog" class="bfog" aria-hidden="true"></div><div id="bcards" class="bcards"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
+      + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
+      + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
+      + '<div id="bribbon" class="bribbon" role="group" aria-label="{{attr:board.ribbon.label}}" hidden></div>'
+      + '<div id="bempty" class="bempty" hidden></div>'
+      + '<div id="btray" class="btray" hidden></div>'
+      + '<div id="btoasts" class="btoasts" aria-live="polite"></div>'
       + '<section id="bpanel" class="bpanel" hidden></section>'
       + '<section id="bpop" class="bpop" role="dialog" aria-modal="false" hidden></section>'
       + '<input type="file" id="bfile" accept="image/jpeg,image/png,image/webp" hidden>';
