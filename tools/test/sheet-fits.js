@@ -4,7 +4,7 @@
 //     0 with the death saves, with the free roll open), Conditions, Core stats, Speed, short and long rest, the ☰
 //     theme switch, Found something? and an attack's roll card: nothing sticks out of the page or its box, no word runs out of its
 //     button, and no word is broken over two lines
-//   - the picked tab shows whole, clear of the ‹ › arrows over the strip's ends, on every tab
+//   - the picked tab shows whole, clear of the ‹ › arrows and the fade over the strip's ends, on every tab
 //   - Core stats' Speed says the same as the Speed tile, in feet and in metres
 //   - no "All combos" heading over nothing; the main button of a long rest and of an attack sits on the right
 // The text size can't be set in a test, so the browser's default font size is raised (as e2e-textscale.js does).
@@ -23,6 +23,7 @@ const SCREENS = [
   ['Long rest', SWB, '#restbox', p => p.evaluate(() => openRest('long'))],
   ['Theme', RF, '#menubox', async p => { await p.click('#menubtn'); await p.click('[data-act="menuview"][data-v="skin"]'); }],
   ['Found something', RF, '.lootbox', async p => { await p.evaluate(() => { showTab('gear'); openLoot(); }); await p.waitForSelector('#lootname'); }],
+  ['Damage', RF, '#dock .roll', async p => { await p.evaluate(() => document.querySelector('[data-hit]').click()); await wait(p); await p.evaluate(() => document.querySelector('#dock [data-act="rolldmg"]').click()); await wait(p); }],
   ['Attack', RF, '#dock .roll', async p => { await p.evaluate(() => document.querySelector('[data-hit]').click()); await wait(p); }],
 ];
 // what sticks out of box (or the page), runs out of its button, or breaks inside a word
@@ -63,9 +64,9 @@ withBrowser(async b => {
     for (const t of await p.evaluate(() => visTabs())) {
       await p.evaluate(t => showTab(t), t);
       await still(p);
-      const r = await p.evaluate(() => { const a = document.querySelector('#tabs [aria-selected="true"]').getBoundingClientRect(), hit = s => { const e = document.querySelector('.tabarrow.' + s), q = e.getBoundingClientRect(); return q.width && q.left < a.right && q.right > a.left; }, n = document.querySelector('#tabs').getBoundingClientRect();
-        return { l: Math.round(a.left - n.left), r: Math.round(n.right - a.right), under: !!(hit('l') || hit('r')) }; });
-      check('tab ' + t + ' at ' + w + ' px: whole, clear of the arrows', !r.under && r.l >= 0 && r.r >= 0, r);
+      const r = await p.evaluate(() => { const t = document.querySelector('#tabs'), a = t.querySelector('[aria-selected="true"]').getBoundingClientRect(), hit = s => { const e = document.querySelector('.tabarrow.' + s), q = e.getBoundingClientRect(); return q.width && q.left < a.right && q.right > a.left; }, n = document.querySelector('#tabs').getBoundingClientRect();
+        return { l: Math.round(a.left - n.left), r: Math.round(n.right - a.right), under: !!(hit('l') || hit('r')), ends: [t.scrollLeft < 1, t.scrollLeft > t.scrollWidth - t.clientWidth - 1] }; });
+      check('tab ' + t + ' at ' + w + ' px: whole, clear of the arrows and their fade (44 px)', !r.under && (r.l >= 43 || r.ends[0]) && (r.r >= 43 || r.ends[1]) && r.l >= 0 && r.r >= 0, r);
     }
     await p.close2();
   }
@@ -75,6 +76,10 @@ withBrowser(async b => {
     check('Core stats: Speed in ' + small + ', as the tile says', r[0] === big && r[1] === small && r[2] === 'Speed ' + big + (u === 'metric' ? ' m' : ' ft') && r[3].startsWith(big), r);
     await p.close2();
   }
+  // a computer: going back to the hit roll, the lone "Damage roll" button keeps its place on the left (#1098 review: it floated in the middle)
+  { const p = await openSheet(b, RF, 1280); await p.evaluate(() => document.querySelector('[data-hit]').click()); await wait(p); await p.click('#dock [data-act="rolldmg"]'); await wait(p); await p.click('#dock [data-act="rollview"][data-v="hit"]'); await still(p);
+    const gap = await p.evaluate(() => { const b = document.querySelector('#dock .navrow [data-act="rollview"]'); return Math.round(b.getBoundingClientRect().left - b.parentElement.getBoundingClientRect().left); });
+    check('hit roll seen again on a computer: "Damage roll" sits on the left', gap >= 0 && gap <= 12, gap); await p.close2(); }
   const p = await openSheet(b, RF); await p.evaluate(() => showTab('combos')); await still(p);
   const heads = await p.evaluate(() => [combos().length, document.querySelectorAll('[data-panel="combos"] .sechead').length]);
   check('Combos: no "All combos" heading over nothing', heads[0] === 0 && heads[1] === 1, heads);
