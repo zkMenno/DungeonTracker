@@ -105,6 +105,13 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     let no = await stub(d, 503); s = await step(1);
     const once = await asked(no, 1); await no.off();
     ok('#1016: the read fails once (503): DM Tools shows the turn by itself', once && s.s === 200 && await shows(d, names[1], 9000), [no.n, await order(d)]);
+    // two steps, the first one's read slow, the second one's 503 at once: the slow answer mustn't drop the retry
+    s = await step(-1); await shows(d, names[0]); await quiet(); let go, reads = 0; const gate = new Promise(r => { go = r; });
+    const crossed = async r => { if (++reads === 1) { const a = await r.fetch(); await gate; return r.fulfill({ response: a }); } return reads === 2 ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue(); };
+    await d.route('**/api/tables/turns/dm?*', crossed); await step(1); for (let i = 0; i < 100 && reads < 1; i++) await d.waitForTimeout(100);
+    s = await step(1); for (let i = 0; i < 100 && reads < 2; i++) await d.waitForTimeout(100); go();
+    ok('…two steps, the first read slow and the second failed: DM Tools gets to the second', s.s === 200 && await shows(d, names[2], 9000), [reads, await order(d)]); await d.unroute('**/api/tables/turns/dm?*', crossed); await quiet();
+    await step(-1); await shows(d, names[1]); await quiet();
     // back to row 1 for the checks below
     s = await step(-1); ok('…and follows the next change', s.s === 200 && await shows(d, names[0]), await order(d)); await quiet();
 
