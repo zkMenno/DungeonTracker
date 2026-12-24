@@ -143,14 +143,14 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
 /* the HP editor row */
 /* Amount, its box, Damage / Heal / Temp HP and Last used as one framed section (Menno, 18 Nov); the box has a brass border */
-.hpamtsec{display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--raised) 55%,transparent)}
+.hpamtsec{display:grid;gap:10px;margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--raised) 55%,transparent)}
 .hpedit{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
 .hpedit input{min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:8px;border:2px solid var(--brass);background:var(--raised);color:var(--ink);font-family:var(--f-num);
   font-size:1rem;flex:1 1 44px;width:auto;min-width:40px;max-width:80px}
 /* tab strip: scrolls sideways on phones; fades and ‹ › arrows show where there are more tabs (tabEdges, §15) */
 .tabwrap{position:relative;min-width:0}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;scroll-behavior:smooth;scroll-padding-inline:32px}
-.tabwrap::before,.tabwrap::after{content:"";position:absolute;top:0;bottom:2px;width:56px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:1}
+.tabwrap::before,.tabwrap::after{content:"";position:absolute;top:0;bottom:2px;width:44px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:1}
 .tabwrap::before{left:0;background:linear-gradient(to right,var(--bg) 30%,transparent)}
 .tabwrap::after{right:0;background:linear-gradient(to left,var(--bg) 30%,transparent)}
 .tabwrap.can-l::before,.tabwrap.can-r::after{opacity:1}
@@ -212,7 +212,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .cardhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 /* ability tiles */
 .abil{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-@media (max-width:359px){ .abil{grid-template-columns:repeat(2,minmax(0,1fr))} }   /* 3 columns cut "Constitution" at 320 px */
+@media (max-width:359px),(max-width:18em){ .abil{grid-template-columns:repeat(2,minmax(0,1fr))} }   /* 3 columns cut "Constitution" at 320 px, and at a big text size (#1098) */
 .ab{background:var(--raised);border:1px solid var(--line);border-radius:var(--r);padding:8px 6px;text-align:center;cursor:pointer;
   border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 @media (hover:hover) and (pointer:fine){ .ab:hover{border-color:var(--sea)} }
@@ -220,7 +220,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .ab .m{font-family:var(--f-num);font-size:1.5rem;line-height:1.15;color:var(--brass);font-weight:700}
 .ab .s{font-family:var(--f-num);font-size:.8rem;display:inline-block;margin-top:5px;padding:1px 9px;border-radius:999px;
   background:color-mix(in srgb,var(--sea) 14%,transparent);color:var(--sea)}
-.ab .m small,.ab .s small{display:block;font-family:var(--f-body);font-size:.56rem;letter-spacing:.05em;text-transform:uppercase;font-weight:700;color:var(--muted);margin-top:1px}
+.ab .m small,.ab .s small{display:block;font-family:var(--f-body);font-size:min(.56rem,max(10px,11cqi));letter-spacing:.05em;text-transform:uppercase;font-weight:700;color:var(--muted);margin-top:1px}
 .ab.tile{cursor:pointer}
 /* ability tiles: the roll bonus is what you add at the table, so it gets the dice colour; the score sits apart in a quiet pill */
 .ab .ae{display:inline-block;text-decoration:none;margin-right:4px;font-size:.95em}
@@ -231,18 +231,18 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .sdr .sdh ~ .sdh{margin-top:24px}   /* Abilities and Senses stand apart from the section above (Menno, 18 Nov) */
 .sdr .sdcore{grid-template-columns:repeat(3,minmax(0,1fr))}
 .sdr .sdsenses .kv{font-size:.92rem;gap:2px 12px}   /* passives and senses under the abilities (#198 item 18): compact, no tiles */
-.sdr .abil .ab{container-type:inline-size}
-.sdr .abil .ab .k{overflow:hidden;text-overflow:ellipsis}   /* (last resort: the emoji goes first, below) */
+.abil .ab{container-type:inline-size}   /* (the Stats tab's tiles too, #1098) */
+.abil .ab .k{font-size:min(.8rem,17cqi);overflow:hidden;text-overflow:ellipsis}   /* (last resort: the emoji goes first, below) */
 /* A name is never cut: a tile too narrow for emoji and name drops the emoji (measured 12 Nov: "Constitution" 99 px with
    it, 77 without; "Initiative" 78 and 56). Abilities as a set, so the six stay alike. */
-@container (width < 101px){ .sdr .abil:not(.sdcore) .ab .ae{display:none} }
-@container (width < 80px){ .sdr .sdcore .ab .ae{display:none} }
+@container (width < 5.62rem){ .abil:not(.sdcore) .ab .ae{display:none} }
+@container (width < 4.45rem){ .sdr .sdcore .ab .ae{display:none} }
 /* list rows (saves, skills, senses) with proficiency dots; key/value lists */
 .list{display:grid}
 .row{display:flex;align-items:center;gap:10px;padding:5px 4px;min-height:44px;border-bottom:1px solid var(--line);background:transparent;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
 .row:last-child{border-bottom:0}
 .row .nm{flex:1;min-width:0}
-.row .ab3{font-size:.7rem;color:var(--muted);letter-spacing:.06em;font-weight:700;width:30px}
+.row .ab3{font-size:.7rem;color:var(--muted);letter-spacing:.06em;font-weight:700;width:1.67rem;flex:none}
 .dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--muted);flex:none}
 .dot.p{background:var(--sea);border-color:var(--sea)}
 .dot.e{background:var(--brass);border-color:var(--brass);box-shadow:0 0 0 2px var(--brass-soft)}
@@ -259,7 +259,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .chip.brass{background:var(--brass-soft)}
 .chip.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
 .chip.warn{background:transparent;border-color:var(--warn);color:var(--warn)}
-.chip.toggle{cursor:pointer;border-color:var(--line);background:var(--raised);font-size:.85rem;padding:6px 12px}
+.chip.toggle{cursor:pointer;border-color:var(--line);background:var(--raised);font-size:.85rem;padding:6px 14px;min-height:var(--tap);box-sizing:border-box}
 .chip.toggle.on{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}
 /* segmented toggles and option rows */
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--raised)}
@@ -292,9 +292,10 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .atk .tip{margin:4px 0 0}
 .atkstar{margin-right:6px;vertical-align:1px}   /* the star sits before the name in the header, as on spells and combos (#209) */
 .atklist{display:grid;gap:8px}
-.cardhead:has(.atktools){flex-wrap:nowrap;align-items:center}
-.atktools{white-space:nowrap;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
-@media (max-width:380px),(max-width:19em){ .cardhead:has(.atktools){flex-wrap:wrap;row-gap:6px} .atktools{flex-wrap:nowrap} .atktools .helpq{order:1} }   /* no lone "?" above the title (#181) */
+.cardhead:has(.atktools){align-items:center;row-gap:6px}   /* (no room beside a wide title, a look's or a big text size's: the tools go under it together, never the title under its icon, #1098) */
+.atktools{white-space:nowrap;display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-left:auto}
+.atktools .helpq{order:1}   /* the ? at the far right, as on Action resources */
+@media (max-width:14em){ .atktools{white-space:normal} }
 /* action economy: the Action / Bonus / Reaction / Free / Move tags */
 .econ{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 /* "Yer turn at a glance": stacked rows with numbered options */
@@ -513,6 +514,7 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .trbody b{color:var(--ink)}
 .trbody .tl{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
 .trfind .cardhead{margin-bottom:8px}
+.trfind .cardhead .btn{min-height:var(--tap)}
 @media (hover:hover) and (pointer:fine){ .tr > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .feat:last-child{border-bottom:0}
 .feat b{display:block}
@@ -526,7 +528,7 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .clsrows{list-style:none;margin:0 0 8px;padding:0}
 .clsrows:last-child{margin-bottom:0}
 .clsrows li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);min-width:0}
-.clsic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brass-soft);color:var(--ink);font-size:1.35rem;line-height:1}
+.clsic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brass-soft);color:var(--ink);font-size:min(1.35rem,28px);line-height:1}
 .clsic .ic{vertical-align:0}
 .clsn{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere;text-wrap:pretty}
 .clssub{color:var(--muted);font-size:.95rem}
@@ -690,7 +692,7 @@ h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:i
   -webkit-overflow-scrolling:touch}
 .roll .head{display:flex;align-items:center;gap:10px;justify-content:flex-start}
 .roll .title{font-family:var(--f-pirate);font-weight:400;font-size:1.25rem;letter-spacing:.02em}
-.roll .x{border:0;cursor:pointer;font-size:1.3rem;line-height:1}
+.roll .x{border:0;cursor:pointer;font-size:min(1.3rem,24px);line-height:1}
 .roll .nums{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
 .roll .n{font-family:var(--f-num);font-size:1.9rem;line-height:1;font-weight:700}
 .roll .n small{font-size:.75rem;margin-left:4px;font-family:var(--f-body);letter-spacing:.06em;text-transform:uppercase}
@@ -711,12 +713,13 @@ h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:i
 .roll .bd.optrow{display:grid;gap:8px}
 .roll .opt{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .roll .od{font-family:var(--f-body);font-size:1rem;line-height:1.3;text-wrap:pretty}
-.roll .opt .btn{flex:none}
+.roll .opt .btn{flex:none;min-height:var(--tap)}
 /* a rider or reroll row (#51, like the boost rows): the name as a tappable term, one short status line under it */
 .roll .opt.orow{min-height:44px}
 .roll .opt.orow .od{min-width:0;display:grid;gap:1px}
 .roll .opt.orow .onm{overflow-wrap:anywhere}
 .roll .opt.orow .ost{font-size:.85rem;opacity:.8;text-wrap:pretty}
+.roll .nextrow .btn{min-height:var(--tap)}
 .roll .nextrow{align-items:center;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .roll .nextrow .od{margin-right:auto;font-weight:700}
 .roll .stepnote{font-size:1rem;line-height:1.35;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.06);border:1px solid color-mix(in srgb,var(--brass) 55%,transparent);
@@ -810,9 +813,10 @@ details.tip{padding:0}
 .composer textarea:focus,#note-edit:focus{outline:var(--focus-ring);outline-offset:1px}
 /* note composer: header and session counter */
 .comphead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.composer .mode .btn[data-act="addnote"]{order:1;margin-left:auto}   /* on the right, its "Added." to its left (DESIGN.md §12, #1098) */
 .sess{display:flex;align-items:center;gap:6px}
 .sess output{min-width:2ch;text-align:center;font-weight:700;font-size:1.1rem}
-.sessin{width:64px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink);padding:6px 8px;font:inherit}
+.sessin{width:64px;min-height:var(--tap);box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink);padding:6px 8px;font:inherit}
 /* the session title (Menno, 18 Nov): a full-width line under the composer's header; in the edit form beside the number */
 .sesstitle{width:100%;box-sizing:border-box;min-height:44px;margin:0 0 8px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink);padding:6px 8px;font:inherit}
 .mode .sesstitle{flex:1 1 140px;width:auto;min-width:0;margin:0}
@@ -860,10 +864,10 @@ details.tip{padding:0}
    It is a fade drawn over the content in the surface colour rather than a mask-image on the box, because a mask on
    the scrolling box would also clip its border and shadow. It lets taps through and goes at the end of the list. */
 .restbox.more::after{content:'▾ scroll for more';position:sticky;bottom:-12px;display:block;margin:0 -14px -12px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
-.restbox .boxh{font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;color:var(--brass)}   /* brass like the drawers' titles (.dhead .dtitle; Menno, 4 Nov) */
+.restbox .boxh{font-family:var(--f-pirate);font-weight:400;font-size:min(1.35rem,9.5vw);letter-spacing:.02em;color:var(--brass)}   /* brass like the drawers' titles (.dhead .dtitle; Menno, 4 Nov); 9.5vw: it fits beside the ? and × at 200 % text, #1098) */
 .restbox .btnrow .btn{min-height:44px;padding:8px 18px}
 /* every close ✕ clearly visible in every theme: full-strength colour on a faint round backing, stronger on hover */
-.x2{border:0;font-size:1.4rem;line-height:1;cursor:pointer;color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.x2{border:0;font-size:min(1.4rem,26px);line-height:1;cursor:pointer;color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .roll .x,.bubble .bclose{opacity:1;color:var(--bg);background:color-mix(in srgb,var(--bg) 14%,transparent)}
 .restpick{display:grid;gap:8px}
 @media (min-width:700px){ .restpick{grid-template-columns:1fr 1fr} }
@@ -1089,6 +1093,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll .hitl .ln > b:not(.die):not(.lb){color:var(--roll-hit)}
 .roll .hitl .lb,.roll .dmgl .lb{opacity:1;font-weight:700}
 .roll .navrow{justify-content:space-between}
+.roll .navrow > :not(span:empty) + :last-child{margin-left:auto}   /* on a second line (320 px) the main button still sits on the right (#1098) */
 .roll .die.q{min-width:1.6em;text-align:center;border:1px dashed currentColor;background:transparent}
 .roll details.boosts{border-top:1px solid rgba(0,0,0,.18);padding:10px 0 0;margin-top:8px;display:block}
 .roll .boosts summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:4px 4px;min-height:36px}
@@ -1299,6 +1304,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .frsum .xchev{margin-left:auto;width:8px;height:8px;color:var(--brass);border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
 .qrfree[open] > .frsum .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
 .frdice{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+@media (max-width:27em){ .frdice{grid-template-columns:repeat(4,minmax(0,1fr))} }   /* phones: 44 px or more each, and "d100" whole (#1098) */
 .frdie{min-height:44px;padding:4px 0;font-family:var(--f-num);font-weight:700;position:relative}
 .frdie.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
 .frn{position:absolute;top:-7px;right:-4px;min-width:22px;padding:1px 5px;border-radius:999px;background:var(--brass);color:var(--bg);font-size:.75rem;line-height:1.3}
@@ -1310,15 +1316,15 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .frrow{display:flex;justify-content:flex-end;gap:8px} .frrow .btn{min-height:44px}
 /* death saves at 0 HP (§12 dsBox): two rows of three round pips (✓ green, ✕ red), the hint, the roll button;
    the result line on the check card (dsResult) */
-.dthbox{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--hp,#c0392b) 6%,transparent)}
-.dthh{margin:0 0 8px} .dthrow{display:flex;align-items:center;gap:12px;margin:6px 0}
-.dthlbl{min-width:6.5em;font-weight:600}
+.dthbox{margin:4px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--hp,#c0392b) 6%,transparent)}
+.dthh{margin:0 0 8px} .dthrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 8px}
+.dthlbl{min-width:4.6em;font-weight:600}
 .dthpips{display:flex;gap:8px}
 .dthpip{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:transparent;color:var(--bg,#fff);font-weight:800;font-size:1rem;cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s,transform .1s}
 .dthpip:active{transform:scale(.94)} @media (hover:hover) and (pointer:fine){ .dthpip:hover{border-color:var(--ink)} }
 .dthpip.s.on{background:#2e8b57;border-color:#2e8b57;color:#fff} .dthpip.f.on{background:#c0392b;border-color:#c0392b;color:#fff}
-.dthnote{margin:8px 0} .dthbox .rollbtn{width:100%;min-height:44px}
+.dthnote{margin:0 0 8px} .dthbox .rollbtn{width:100%;min-height:44px}
 .dthres{margin:8px 0 4px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .dthres.nat20,.dthres.ok{background:color-mix(in srgb,#2e8b57 16%,transparent)} .dthres.nat1,.dthres.fail{background:color-mix(in srgb,#c0392b 14%,transparent)}
 .dthtally{margin-left:auto;font-family:var(--f-num);font-weight:700}
@@ -1337,7 +1343,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .hpfoot .done{order:1}
 /* the Aye (done) button of every drawer: green, a size up (its letter spacing is set after .jumprow .btn, in the
    jump menu block, so the jump menu's ✓ keeps it) */
-.btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1.05rem;min-height:46px;padding:8px 26px}
+.btn.done{white-space:nowrap;flex:none;background:var(--aye);border-color:var(--aye);color:#fff;font-size:1.05rem;min-height:46px;padding:8px 26px}
 @media (hover:hover) and (pointer:fine){ .btn.done:hover{filter:brightness(1.08)} }
 @media (max-width:420px){ .hpedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} .hpedit label{grid-column:1} .hpedit input{grid-column:2} .hpedit .hprollb{grid-column:3} .hpedit .btn{justify-content:center;min-height:44px} }   /* phones: Amount, the box and 🎲 Roll on one row, Damage / Heal / Temp HP evenly under it */
 .hpedit .btn{white-space:nowrap;padding:4px 9px}
@@ -1379,7 +1385,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* the Sync window's help line: no lone word on its own line; the link a 44 px tall target without moving the text */
 .synchelp{text-wrap:balance}
 .synchelp a{display:inline-block;padding:9px 0;margin:-9px 0}
-.mbtns{display:flex;gap:8px;justify-content:flex-end}
+.mbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .mbtns .btn{min-height:44px;padding:0 16px}
 .btn.danger.solid{background:#B8301C;border-color:#B8301C;color:#fff}
 @keyframes mfade{from{opacity:0}}
@@ -1685,7 +1691,7 @@ section.card.jumped{box-shadow:0 0 0 2px var(--brass);transition:box-shadow .3s}
    4.5:1 or more in every look, light and dark (tools/test/dice-custom.js measures it). */
 a.menulink.homelink{text-decoration:none;color:var(--ink);border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised));transition:background-color .15s,border-color .15s}
 a.menulink.homelink:visited{color:var(--ink)}
-a.menulink.homelink .mico{font-size:1.6rem;line-height:1;font-weight:700;color:var(--brass);width:28px;text-align:center}
+a.menulink.homelink .mico{font-size:min(1.6rem,32px);line-height:1;font-weight:700;color:var(--brass);width:28px;text-align:center}
 @media (hover:hover) and (pointer:fine){ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised));color:var(--ink)} }
 .dsopt{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;cursor:pointer}
 .dsopt.on{border:2px solid var(--brass);box-shadow:0 0 0 1px var(--brass) inset}
@@ -1722,7 +1728,7 @@ a.menulink.homelink .mico{font-size:1.6rem;line-height:1;font-weight:700;color:v
 .dsw.one .dsw6{display:none}
 /* ── Make your own dice (§18b): the list's first row, ✎ on your own sets, and the editor window ─────────── */
 .dsmake{width:100%;margin:0 0 10px;border-style:dashed;border-color:color-mix(in srgb,var(--brass) 60%,var(--line))}
-.dsmake .mico{font-size:1.4rem;width:36px;text-align:center}
+.dsmake .mico{font-size:min(1.4rem,30px);width:36px;text-align:center}
 .dsmake:disabled{cursor:default;opacity:.6}
 @media (hover:hover) and (pointer:fine){ .dsmake:not(:disabled):hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
 /* ✎ and 🗑 on your own sets: 44 px targets, the ring you see drawn 4 px inside (::before), 4 px apart */
@@ -1761,7 +1767,7 @@ a.menulink.homelink .mico{font-size:1.6rem;line-height:1;font-weight:700;color:v
 .dmflat{width:92px;height:92px;display:grid;place-items:center;font-size:2.2rem;clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%)}
 .dmshapes{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:150px}
 .dmshapes button{min-width:44px;min-height:32px;padding:2px 6px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-family:var(--f-num);font-size:.8rem;font-weight:700;cursor:pointer}
-.dmshapes button[aria-pressed="true"],.dmseg button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.dmshapes button[aria-pressed="true"],.dmseg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .dmfields{display:grid;gap:12px;min-width:0}
 /* section headings (Name, Start from, Colours, Finish, Numerals): a size up from the labels they used to be, in the
    page's ink, each with its "?"; the sections below the top one are split by a thin line in the theme's line colour */
@@ -1850,7 +1856,7 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
 .menuh.dsgh:first-of-type{margin-top:4px}
 .dsopt .dst span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsord .jarrows{margin-left:auto;display:flex;gap:6px}
-.mico{flex:none;width:34px;text-align:center;font-size:1.35rem;line-height:1}
+.mico{flex:none;width:34px;text-align:center;font-size:min(1.35rem,30px);line-height:1}
 .dst span{font-size:1rem;color:var(--muted)}
 /* after a new player's first throw: "fancy a different set?" (dicePromptMaybe, §18) */
 .diceask{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;justify-content:center;
@@ -1932,7 +1938,7 @@ h3 .emo{font-size:.9em}
 .bubble .dice,.bubble .dist,.bubble .dc{color:inherit}
 .roll .dice{color:inherit}
 /* drawer header: emoji, title, value */
-.dhead{display:flex;align-items:baseline;gap:.4em;margin:2px 0 8px;font-size:1.4rem;line-height:1.15}
+.dhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4em;margin:2px 0 8px;font-size:min(1.4rem,9.5vw);line-height:1.15}
 .dhead .emo{font-size:1em;margin:0}
 .dhead .dtitle{font-family:var(--f-pirate);color:var(--brass)}
 .ddiv{border:0;border-top:1px dashed color-mix(in srgb,var(--brass) 55%,transparent);margin:2px 0 12px}   /* drawers: under the title (Menno, 8 Nov) */
@@ -1952,8 +1958,9 @@ h3 .emo{font-size:.9em}
 @media (hover:hover) and (pointer:fine){ .helpq:hover{background:var(--brass);color:var(--bg)} }
 .srmenu .helpq{margin:0 10px 0 4px}
 .boxh + .helpq{margin:0 auto 0 10px}   /* the Rest drawer: beside its title, the × stays right */
-.cardhead:has(> .boxh + .helpq + .x2){flex-wrap:nowrap;align-items:center}   /* …on one row at 320 px too: the title wraps, not the × (#181) */
-.cardhead:has(> .boxh + .helpq + .x2) > .boxh{min-width:0;margin:0}
+.cardhead:has(> .x2){flex-wrap:nowrap;align-items:center}   /* …on one row at 320 px too, in every drawer and window: the title wraps, not the × (#181, #1098) */
+.cardhead:has(> .x2) > :first-child{min-width:0;margin:0}
+.cardhead > .x2{flex:none}
 .dhead .dval{margin-left:auto;font-family:var(--f-num);font-weight:700;color:var(--ink);white-space:nowrap}
 .hpm .dhead{margin-bottom:10px}
 /* −/+ : oxblood to spend, sea-green to gain (the text a step toward ink: 4.5:1 on the tinted button) */
@@ -1971,7 +1978,7 @@ h3 .emo{font-size:.9em}
    Also here (they must come after the rest-screen button sizes): the dice-to-throw
    line on attack cards and the weapon stat grid. */
 /* short rest: HP line, hit dice rows, free features, what comes back */
-.srhp{display:flex;gap:12px;align-items:baseline;margin:0 0 8px;font-size:1.05rem}
+.srhp{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;margin:0 0 8px;font-size:1.05rem}
 .srmiss{color:var(--hp)} .srfull{color:var(--good)}
 .srdice{display:grid;gap:8px;padding:10px 12px;border-radius:var(--r);background:color-mix(in srgb,var(--brass) 8%,var(--raised));border:1px solid color-mix(in srgb,var(--brass) 35%,transparent)}
 .srdice .eyebrow{margin:0}
@@ -1979,29 +1986,30 @@ h3 .emo{font-size:.9em}
 .srfree{margin-bottom:10px}
 .srfrow{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
 .srfnote{font-size:1rem;line-height:1.45;min-width:0;flex:1 1 170px}   /* under 170 px beside Restore it would leave a lone word: Restore wraps under (#181) */
-.srfrow .btn{flex:none;white-space:nowrap;margin-left:auto}
+.srfrow .btn{min-height:var(--tap);flex:none;white-space:nowrap;margin-left:auto}
 .nobr{white-space:nowrap}   /* a phrase that never splits over two lines (a spell's "from Warlock", §8b) */
 .srhead .qbtn.term{display:inline-grid!important;place-items:center;text-align:center;line-height:1;margin:0;padding:0!important;text-decoration:none!important;border-bottom-width:1px!important;font-size:.95rem!important;width:28px;height:28px}
 .cardhead > .qbtn.term{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;margin:-8px -8px -8px auto;border:0;line-height:1;text-decoration:none}   /* (a card's ? in its top right, H13-9: 44 px to tap, its 28 px ring drawn inside) */
 .cardhead > .qbtn.term::before{content:"";position:absolute;inset:8px;border:1px solid currentColor;border-radius:50%}
 .qbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--brass);background:transparent;color:var(--brass);font:700 .95rem var(--f-body);cursor:pointer;text-decoration:none!important;padding:0}
-.srrow{display:grid;gap:4px 12px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"f r" "i b";column-gap:10px;row-gap:4px;padding:4px 0;
-  align-items:center}
+/* the dice and Roll on one line, the class and its ticks on the next; whatever has no room wraps to a line of its own, so
+   nothing is squeezed or covered at 320 px or a big text size (#1098; a grid cut "Sorcerer" in two) */
+.srrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:4px 0}
+.srrow::before{content:"";order:2;flex:0 0 100%;margin-top:-4px}
 .srrow.out{opacity:.5}
-.srformula{font-size:1.35rem;font-weight:700;white-space:nowrap;grid-area:f}
+.srformula{font-size:1.35rem;font-weight:700;white-space:nowrap}
 .srformula .dice{color:var(--brass);font-size:1em}
-.srinfo{font-size:1rem;color:var(--muted);grid-area:i}
+.srinfo{font-size:1rem;color:var(--muted);order:3;min-width:0;overflow-wrap:anywhere}
 .srinfo b{color:var(--ink)}
-.srbtns{display:flex;gap:6px;grid-area:b}
+.srbtns{display:flex;gap:6px;order:4;margin-left:auto}
 .srbtns .btn{min-height:38px}
 .restbox .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--sea);font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.srrow .srbtns{justify-self:end}
+.srrow .pips{flex-wrap:wrap;justify-content:flex-end}
 .srrow .srbtns .piplbl{display:none}
-.srrow .pip{width:26px!important;height:26px!important;font-size:.8rem}
-.srroll{grid-area:r;justify-self:end;display:inline-flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
-.srroll .btn{min-height:40px;padding:6px 14px}
+.srrow .pip{width:26px!important;height:26px!important;font-size:min(.8rem,16px)}
+.srroll{order:1;margin-left:auto;display:inline-flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.srroll .btn{white-space:nowrap;min-height:var(--tap);padding:6px 14px}
 .srend{display:flex;justify-content:space-between;gap:10px;margin-top:10px}
-.srend .btn{min-height:42px}
 .srend .srdone{color:var(--good);border-color:var(--good);opacity:.8}
 .srrow + .srrow{border-top:1px dashed color-mix(in srgb,var(--brass) 30%,transparent);padding-top:8px}
 /* dice to throw at the table: big; flat bonus a step smaller; averages small */
@@ -2085,14 +2093,14 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 /* Spells finder: hover and focus */
 .spfilters .chip{cursor:pointer;font-size:.8rem;padding:4px 10px;border:1px solid var(--line);background:var(--raised);
   transition:background-color .15s,border-color .15s,color .15s,transform .15s}
-.spfilters .chip.on{background:var(--brass);color:var(--bg);border-color:var(--brass)}
+.spfilters .chip.on{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}
 .spnone{margin:10px 0 0}
 /* ── One filter bar (#198 items 15, 16; filterBar, §8b): All plus a chip per group, each opening a small popover of
    options. One or two lines on a phone. The popover grows from its chip (DESIGN.md §4: scale .95 + fade, 160 ms). */
 .fltbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
-.fltbar .chip{cursor:pointer;font-size:.85rem;padding:6px 12px;min-height:36px;border:1px solid var(--line);background:var(--raised);
+.fltbar .chip{cursor:pointer;font-size:.85rem;padding:6px 14px;min-height:var(--tap);border:1px solid var(--line);background:var(--raised);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background-color .15s,border-color .15s,color .15s,transform var(--t-press) var(--ease-out)}
-.fltbar .chip.on{background:var(--brass);color:var(--bg);border-color:var(--brass)}
+.fltbar .chip.on{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}   /* a chip that is on is sea everywhere (DESIGN.md §12, #1098) */
 @media (hover:hover) and (pointer:fine){ .fltbar .chip:not(.on):hover{border-color:var(--brass)} }
 .fltgrp{position:relative}
 .fltg{display:inline-flex;align-items:center;gap:6px}
@@ -2175,7 +2183,7 @@ button.chip.ic.term{text-decoration:none}
 @media (hover:hover) and (pointer:fine){ .x:hover{opacity:1;transform:rotate(90deg)} }
 
 /* ── Long rest screen and rest footers ─────────────────────────────────────────────────────────────────── */
-.lrgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.lrgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(13.33rem,100%),1fr))}
 .lrgrp{border:1px solid var(--line);border-radius:12px;background:var(--raised);padding:10px 12px}
 .lrh{font-weight:700;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--brass);margin-bottom:6px}
 .lrrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:3px 0}
@@ -2192,7 +2200,8 @@ button.chip.ic.term{text-decoration:none}
 /* rest footers: Back + Cancel on the left, the actions on the right */
 .restnav{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .restnav .navl,.restnav .navr{display:flex;gap:8px;flex-wrap:wrap}
-.restnav .navr{margin-left:auto}
+.restnav > :last-child{margin-left:auto}   /* the main button on the right, on a second line too (#1098) */
+.restbox .restnav .btn{min-height:var(--tap);padding:8px 12px}
 /* rests: Back / Cancel / done stay pinned to the bottom; only the content above scrolls */
 #restbox .restnav{position:sticky;bottom:-12px;z-index:4;margin:12px -14px -12px!important;padding:10px 14px 12px;background:var(--surface);border-top:1px solid color-mix(in srgb,var(--brass) 25%,transparent)}
 #restbox.more::after{display:none}
@@ -2224,7 +2233,7 @@ button.chip.ic.term{text-decoration:none}
 .irow:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}
 .irn{display:grid;gap:1px;min-width:0}
 .irn .small{overflow-wrap:anywhere}
-.iplus{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-weight:700}
+.iplus{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-weight:700;font-size:min(1rem,22px);line-height:1}
 .ilist > .carry{margin:6px 8px 10px}
 .ilist p.isrc{margin:8px 0 4px;padding:10px 8px 4px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 /* a category with nothing that matches the search hides (Menno, 9 Dec) */
@@ -2279,9 +2288,9 @@ button.chip.ic.term{text-decoration:none}
 .lootsugs .chip.toggle{min-height:44px;font-size:.95rem;text-align:left}
 .mbox p.lootwhat{margin:-2px 0 10px;text-wrap:pretty}
 .lootrow .iconbtn{width:44px;height:44px}
-.lootcoins{padding-top:10px;border-top:1px solid var(--line)}
-.lootcoin{display:flex;align-items:center;gap:8px}
-.lootcoin input{width:7.5em;min-height:44px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));
+.lootcoins{grid-template-columns:minmax(0,1fr);padding-top:10px;border-top:1px solid var(--line)}
+.lootcoin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lootcoin input{width:7.5em;max-width:100%;min-height:44px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));
   background:var(--surface);color:var(--ink);font-family:var(--f-num);font-weight:700;text-align:right;transition:border-color .15s,box-shadow .15s;
   -moz-appearance:textfield;appearance:textfield}
 .lootcoin input::-webkit-inner-spin-button,.lootcoin input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -2491,8 +2500,8 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 @media (hover:hover) and (pointer:fine){ .roll .dicetip:hover{border-bottom-color:var(--brass)} }
 .roll .dicetip:active{filter:brightness(1.1)}
 .roll .dicetip:focus-visible{outline:2px solid var(--brass);outline-offset:3px;box-shadow:0 0 0 2px var(--brass)}
-@container (max-width:369px){ .againbtns .aglong{display:none} .againbtns .agshort{display:inline} }
-@container (max-width:300px){ .againbtns .btn{font-size:.88rem;padding-inline:6px} }   /* 320 px phones: "⬇️ Disadvantage" whole */   /* phones: "With disadvantage" needs ~175 px a button */
+@container (max-width:20.5rem){ .againbtns .aglong{display:none} .againbtns .agshort{display:inline} }
+@container (max-width:16.7rem){ .againbtns .btn{font-size:.88rem;padding-inline:6px} }   /* 320 px phones: "⬇️ Disadvantage" whole */   /* phones: "With disadvantage" needs ~175 px a button */
 /* ☰ → Dice rolling: the "Ask about advantage every time" switch row, under the three choices */
 .askadv{margin-top:10px}
 .askadv .sw::after{content:"";position:absolute;inset:-7px -4px}   /* a 44 px tap area round the 30 px switch */
@@ -2573,7 +2582,7 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .concbox{display:grid;gap:10px;margin:0 0 12px;padding:12px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--rope) 70%,var(--line));background:var(--raised)}
 .concbox.on{border-color:var(--sea);background:linear-gradient(135deg,color-mix(in srgb,var(--sea) 16%,var(--raised)),var(--raised) 75%)}
 .concnow{display:flex;gap:12px;align-items:center}
-.cbrain{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:1.5rem;background:color-mix(in srgb,var(--sea) 22%,transparent);box-shadow:inset 0 0 0 2px var(--sea)}
+.cbrain{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:min(1.5rem,32px);background:color-mix(in srgb,var(--sea) 22%,transparent);box-shadow:inset 0 0 0 2px var(--sea)}
 .concnow.off .cbrain{background:transparent;box-shadow:inset 0 0 0 2px var(--line);filter:grayscale(.6);opacity:.8}
 .concbox.on .cbrain{animation:cpulse 2.4s ease-in-out 2}
 @keyframes cpulse{50%{box-shadow:inset 0 0 0 2px var(--sea),0 0 0 6px color-mix(in srgb,var(--sea) 18%,transparent)}}
@@ -2632,7 +2641,7 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .syncwin .synclast{margin:-2px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .synch{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-size:1.02rem}
 .synch:first-of-type{margin-top:0}
-.syncno{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--brass);color:var(--bg);font-weight:800;font-size:1rem}
+.syncno{flex:none;width:max(26px,1.45rem);height:max(26px,1.45rem);border-radius:50%;display:grid;place-items:center;background:var(--brass);color:var(--bg);font-weight:800;font-size:1rem}
 .syncok{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--good) 14%,transparent);border:1px solid color-mix(in srgb,var(--good) 40%,transparent)}
 .synctabw{overflow-x:auto;margin:0 0 10px;border:1px solid var(--line);border-radius:12px}
 .synctab{width:100%;border-collapse:collapse;font-size:.9rem}
@@ -2750,10 +2759,10 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .skinn{font-size:.92rem}
 .skinmode{display:flex;gap:6px;margin-top:10px}
 .skinpick > .skinmode{margin:0 0 10px}   /* the theme panel: light / dark above the looks (Menno, 2 Dec) */
-.skinmode button{flex:1;padding:8px 10px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
-.skinmode button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.skinmode button{flex:1;min-width:0;min-height:var(--tap);padding:8px 10px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.skinmode button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}   /* a switch fills with ink, as .seg (DESIGN.md §12, #1098) */
 @media (hover:hover) and (pointer:fine){ .skinmode button:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised))} }
-@media (hover:hover) and (pointer:fine){ .skinmode button[aria-pressed="true"]:hover{background:color-mix(in srgb,var(--brass) 88%,#fff)} }
+@media (hover:hover) and (pointer:fine){ .skinmode button[aria-pressed="true"]:hover{background:color-mix(in srgb,var(--ink) 90%,var(--bg))} }
 .skinmode button:active{transform:scale(.97)}
 .skinsw .skini{position:absolute;left:5px;top:5px;right:auto;bottom:auto;width:auto;height:auto;border-radius:0;box-shadow:none;background:none!important;color:var(--sa);font-size:17px;line-height:1;--ia:var(--sa);--iao:.28}
 .skinsw > i{position:absolute;width:7px;height:7px;border-radius:50%;right:4px;bottom:11px;background:var(--ss);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
@@ -2898,8 +2907,8 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .condopt .condn{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .condopt .condon{flex:none;color:var(--hp,#c0392b);font-size:.7rem}
 @media (max-width:420px){ .condgrid .condopt{gap:6px;padding-inline:8px;font-size:.88rem} }
-@media (max-width:360px){ .condgrid{grid-template-columns:1fr} .condgrid .condopt{font-size:.92rem} }
-.condexh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+@media (max-width:360px),(max-width:20em){ .condgrid{grid-template-columns:1fr} .condgrid .condopt{font-size:.92rem} }
+.condexh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .condstep{display:inline-flex;align-items:center;gap:8px} .condstep b{min-width:1.5em;text-align:center;font-family:var(--f-num);font-size:1.15rem}
 .condstep .btn{min-width:40px;min-height:40px}
 .condsrc{margin:0}
@@ -2977,7 +2986,6 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 .unitspick .skinmode{max-width:320px}
 /* ☰ → Customise → Tabs (§18 tabBarRow): Top | Bottom in the open fold, like Units; 44 px targets */
 .tabpos .skinmode{max-width:320px}
-.tabpos .skinmode button{min-height:44px}
 /* Conditions next to Rest in the header (§12b): ⚠️ + "Conditions" (the word goes on narrow phones), a count when
    some are on; the row under the tiles then only lists the ones that are on */
 .condbtn{display:inline-flex;align-items:center;gap:6px}
@@ -3099,8 +3107,8 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 .sess .iconbtn,.nt .check,.nact .linkbtn{position:relative}
 /* #368 sweep: the drawers' × (34 px), the menu's switches (30 px tall), a rest's "?" (28 px) get the same invisible box;
    (the HP amount box is 44 px tall in its own rule, .hpedit input) */
-.x2,.qbtn.term{position:relative}
-.x2::after,.qbtn.term::after,.srmenu .sw::after{content:"";position:absolute;
+.x2,.qbtn.term,.roll .x,.dthpip,.bardseg button{position:relative}   /* (the roll card's × and the death saves since #1098; a bubble's × is placed already) */
+.x2::after,.qbtn.term::after,.srmenu .sw::after,.roll .x::after,.bubble .bclose::after,.dthpip::after,.bardseg button::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 .sess .iconbtn::after,.nt .check::after,.nact .linkbtn::after{content:"";position:absolute;
   top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
@@ -3168,10 +3176,34 @@ body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #
 
 /* the player's own combos (§9b, #932): Edit beside 🎲 Roll; the dialog's message line */
 .combo .cbbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.sechead .cardhead .btn[data-act="cbnew"]{min-height:44px}
+.sechead .cardhead .btn[data-act="cbnew"]{min-height:44px;margin-left:auto}
 .mbox p.cbmsg{margin:-4px 0 10px;color:var(--hp)}
 .mbox p.cbmsg:empty{display:none}
 /* long, unbreakable names (a homebrew spell, a player's title) wrap inside the card and the dialog's pickers */
 .combo .cardhead h3,.steps li > span{min-width:0;overflow-wrap:anywhere}
 .cbbox .ifield select{width:100%;min-width:0;max-width:100%}
 .cbbox .ifield{overflow:hidden}
+
+/* ── A big text size on a phone (#967, #1098) ──────────────────────────────────────────────────────────────
+   The em widths are the screen's width in letters: 14em is a 390 px phone at 200 % text, 19em the same phone at 130 %.
+   Rows that are side by side at the normal size get fewer per line here, so no word runs out of its button. */
+@media (max-width:340px),(max-width:19em){
+  .hpedit .btn{padding-inline:4px;font-size:min(.82rem,4.4vw)} .hpedit .hpbtn > span[aria-hidden]{display:none}
+  .roll .nextrow.redorow{flex-wrap:wrap} .redorow .redolead{flex-basis:9em} .redorow .btn{margin-left:auto}
+}
+@media (max-width:19em){ .againbtns{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:14em){
+  .hpedit{grid-template-columns:repeat(2,minmax(0,1fr))} .hpedit .hprollb,.hpedit .tempb{grid-column:1/-1} .hpedit .btn{font-size:min(.82rem,7vw)} .hpedit input{max-width:none}
+  .hpq{grid-template-columns:repeat(4,minmax(0,1fr))} .hpq > :last-child{grid-column:1/-1} .hpq .btn{font-size:min(1.05rem,7vw)}
+  .frdice{grid-template-columns:repeat(3,minmax(0,1fr))} .frdie{font-size:min(1rem,7vw)}
+  .lrrow b{white-space:normal;text-align:right}
+  .ab .m{font-size:min(1.5rem,45cqi)}
+  .hpfoot,.frline{flex-wrap:wrap} .hpfoot .done{margin-left:auto}
+  .skinmode{flex-direction:column}
+  .roll .ln.hang{grid-template-columns:minmax(0,1fr)} .roll .ln.hang .rn{grid-column:1}
+  .roll .opt{flex-wrap:wrap} .roll .opt .od{flex:1 1 7em} .roll .opt .btn{margin-left:auto} .roll .boosts summary{font-size:min(1rem,6.6vw)}
+  .menulink{gap:8px;padding-inline:8px} .menulink .dst b{font-size:min(1em,8.6vw)}
+  .pager .btn{font-size:min(.95rem,6vw)}
+  .coinhead > .cointotal{clear:both}
+  .concnow .cname{font-size:min(1.05rem,5.4vw)}
+}

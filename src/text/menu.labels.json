@@ -353,7 +353,7 @@
     "spellcasting": "Text: Spellcasting",
     "spellSlotsByLevel": "Text: Spell slots by level, plus free casts.",
     "also": "Text: Also",
-    "back3": "Button: ‹ Back",
+    "back3": "Button: ← Back",
     "cancel": "Button: Cancel",
     "takeLongRest": "Button: 🌙 Take long rest",
     "shortRest1Hour": "Text: ⛺ Short rest · 1 hour",
