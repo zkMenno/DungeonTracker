@@ -221,7 +221,12 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
         await p.goto(B + '/'); await p.waitForSelector('#mine .ch details.vismenu'); await p.click('#mine .ch .vismenu summary');
         const before = await p.evaluate(() => !!document.querySelector('#mine .vismenu[open]')); let1(); await p.waitForSelector('#shared[data-ready]', { state: 'attached' });
         ok(`home 320 ${scheme}: the sharing menu stays open when the list draws again`, before && await p.evaluate(() => !!document.querySelector('#mine .vismenu[open]')), { before });
-        await p.keyboard.press('Escape'); await p.unroute(/\/api\/tables/);
+        // …and a choice saved while the list draws again lands on the menu on screen
+        let let2; const slow = new Promise(r => { let2 = r; }); await p.route(/characters\/records\/\w+$/, async r => { if (r.request().method() !== 'PATCH') return r.continue(); await slow; await r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+        await p.click('#mine .vismenu [data-v=private]'); await p.evaluate(() => drawLists(loadLists.list, loadLists.me)); let2();
+        const saved = await watch.until(p, () => { const m = document.querySelector('#mine .vismenu'); return !m.open && m.querySelector('[data-v=private]').getAttribute('aria-pressed') === 'true' && m.querySelectorAll('[aria-pressed=true]').length === 1; }, null, 5000);
+        ok(`home 320 ${scheme}: a choice saved during a redraw shows on the menu on screen, which closes`, saved, await p.evaluate(() => document.querySelector('#mine .vismenu').outerHTML.slice(0, 300)));
+        await p.unroute(/characters\/records\/\w+$/); await p.keyboard.press('Escape'); await p.unroute(/\/api\/tables/);
         // …and the ⋯ menu closes once it did its job
         await p.click('#mine .ch .chmore summary'); await p.click('#mine .ch [data-move][data-d="-1"]'); await p.waitForTimeout(600);
         ok(`home 320 ${scheme}: the ⋯ menu closes after a tap in it`, !await p.$('#mine .chmore[open]'));

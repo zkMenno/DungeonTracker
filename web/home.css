@@ -756,12 +756,12 @@ body > #msg.bad::before{top:9px}
 .sec .secrow:first-of-type{border-top:0;padding-top:4px}
 .sec .secrow > div{display:grid;gap:2px;min-width:0} .sec .secrow > div span{overflow-wrap:anywhere}
 /* Account → Sign-in & security: the social logins sit in their own raised panel, apart from email, password and sessions */
-.sec .secsocial{position:relative;margin:21px 0 12px;padding:4px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.sec .secsocial{position:relative;margin:29px 0 16px;padding:12px 16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
 /* the line above the social logins block, like the line above every other row (#969 item 4, Menno 17 Dec) */
-.sec .secsocial::before{content:"";position:absolute;left:-1px;right:-1px;top:-10px;height:1px;background:var(--line)}
+.sec .secsocial::before{content:"";position:absolute;left:-1px;right:-1px;top:-17px;height:1px;background:var(--line)}
 .sec .secsocial .seclink:first-of-type{border-top:1px solid var(--line);padding-top:12px}
 .sec .seclinkname{display:inline-flex;align-items:center;gap:10px}
-.sec .seclinkhow{margin:4px 0 12px;text-wrap:pretty}   /* how linking works (#875) */
+.sec .seclinkhow{margin:4px 0 0;text-wrap:pretty}   /* how linking works (#875) */
 .sec .secpwrmrow{margin:12px 0 0}   /* Remove password, inside Change password's fold (#875, A3) */
 .sec .linkbtn{background:none;border:0;padding:12px 2px;margin:-12px 0;font:inherit;font-weight:700;color:var(--hp);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 @media (hover:hover) and (pointer:fine){.sec .linkbtn:hover{text-decoration-thickness:2px}}
@@ -777,7 +777,7 @@ body > #msg.bad::before{top:9px}
 .sec .secrow > .secbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sec .secrow > .secbtns > .btn{white-space:nowrap}   /* "Change password" stays on one line; the buttons wrap instead (#105) */
 /* Recent sign-ins (#63): one line each, time then method; wraps under the time on a narrow phone */
-.sec .secsins{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:6px}
+.sec .secsins{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
 .sec .secsins li{display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0;font-size:var(--read);line-height:1.5}
 .sec .secsins .when{font-variant-numeric:tabular-nums}
 @media (max-width:35em){

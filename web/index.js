@@ -833,12 +833,13 @@ function drawLists(list, me, failed) {
     let b = e.target.closest('[data-v]'); if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
     const v = b.dataset.v;
+    // the list may be drawn again while this saves: from here on it's the menu on screen
+    const here = () => { if (!m.isConnected) m = [...document.querySelectorAll('details.vismenu')].find(x => x.dataset.vis === m.dataset.vis) || m; };
     // a refusal says the server's reason (#806: a sheet your DM hid can't be shared again by you)
     try { await updateChar(m.dataset.vis, { visibility: v }); }
-    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); m.open = false; return; }
-    // the list may have been drawn again while this saved: mark the choice in the list and on the menu now on screen
+    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); here(); m.open = false; return; }
+    here(); b = m.querySelector('[data-v="' + v + '"]') || b;
     const c = (loadLists.list || []).find(x => x.id === m.dataset.vis); if (c) c.visibility = v;
-    if (!m.isConnected) { m = [...document.querySelectorAll('details.vismenu')].find(x => x.dataset.vis === m.dataset.vis) || m; b = m.querySelector('[data-v="' + v + '"]') || b; }
     const was = m.querySelector('[aria-pressed="true"]');
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;

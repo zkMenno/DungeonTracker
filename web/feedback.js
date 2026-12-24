@@ -56,7 +56,7 @@
     if (rep) p.querySelector('.fbwhat b').textContent = String(rep.label || '').slice(0, 120) || '{{plain:common.feedback.reportPicture}}';   // as text, never HTML (R4)
     const close = window.popup(p);   // Tab stays inside, Escape closes, focus goes back on close (web/sw-register.js)
     // shows an error line under the form (empty text hides it)
-    const err = t => { const e = p.querySelector('.fberr'); e.textContent = t || ''; e.hidden = !t; };
+    const err = t => { const e = p.querySelector('.fberr'); e.textContent = t || ''; e.hidden = !t; if (t) e.scrollIntoView({ block: 'nearest' }); };   // (Send stays in sight while the form scrolls)
     // Screenshots (signed in only): at most 3, each shrunk before it's kept; a thumbnail with a × per picture
     const shots = [], MAXSHOTS = 3;
     const paintShots = () => { const ul = p.querySelector('.fbthumbs'); if (!ul) return;

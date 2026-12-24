@@ -16,7 +16,7 @@
   font-family:var(--f-body);font-size:18px;transform:translateY(8px);transition:transform var(--t-menu) var(--ease-out)}
 .fbpop.show .fbcard{transform:none}
 /* the feedback form: one gap between sections, no stray margins inside it (the thank-you card reuses the form) */
-form.fbcard{display:flex;flex-direction:column;gap:var(--fbgap)}
+form.fbcard{display:flex;flex-direction:column;gap:var(--fbgap);scroll-padding-bottom:6rem}
 form.fbcard > *{margin:0}
 .fbcard > h2,.fbhead > h2{margin-right:44px}   /* clear of the ✕ */ .fbhead > .fbsub{margin:0}
 form.fbcard > .fbtick-big{margin:0 auto}
@@ -54,7 +54,7 @@ form.fbcard > .fbtick-big{margin:0 auto}
 .fbmailto a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}@media (hover:hover) and (pointer:fine){ .fbmailto a:hover{color:var(--brass)} }.fbmailto a:active{opacity:.7}
 .fbrow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 /* the form scrolls on a phone; Send stays in sight (DESIGN.md §12) */
-form.fbcard > .fbrow{position:sticky;bottom:-20px;z-index:1;margin:0 -22px -20px;padding:12px 22px 20px;background:var(--surface);border-top:1px solid var(--line)}
+form.fbcard:not(:has(.fbtick-big)) > .fbrow{position:sticky;bottom:-20px;z-index:1;margin:0 -22px -20px;padding:12px 22px 20px;background:var(--surface);border-top:1px solid var(--line)}
 .fbcard .btn{font:inherit;font-weight:700;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .fbcard .btn:hover{border-color:var(--brass)} }
 .fbcard .btn.primary{background:var(--sea);border-color:var(--sea);color:var(--sea-ink)}

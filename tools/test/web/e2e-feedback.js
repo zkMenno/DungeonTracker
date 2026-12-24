@@ -22,6 +22,12 @@ const B = watch.B;
   await p.goto(B + '/'); await p.click('.foot [data-feedback]'); await p.waitForSelector('#fbpop.show');
   await p.click('#fbpop .fbsend');
   ok('an empty message is refused in the box', /few words/.test(await p.textContent('#fbpop .fberr')));
+  // a short phone (#1075): Send stays in sight while the form scrolls, and so does what went wrong
+  await p.setViewportSize({ width: 360, height: 560 }); await p.evaluate(() => { document.querySelector('.fbcard').scrollTop = 0; }); await p.click('#fbpop .fbsend');
+  const at = await p.evaluate(() => { const q = s => document.querySelector('#fbpop ' + s).getBoundingClientRect(), e = q('.fberr'), r = q('.fbrow'), c = q('.fbcard');
+    return { err: [e.top, e.bottom], row: [r.top, r.bottom], card: [c.top, c.bottom] }; });
+  ok('a short phone: Send and the reason it did not go are both in sight', at.row[1] <= at.card[1] + 1 && at.err[0] >= at.card[0] && at.err[1] <= at.row[0] + 1, at);
+  await p.setViewportSize({ width: 390, height: 844 });
   await p.click('[data-kind=idea]'); await p.fill('#fbtext', 'A dark-mode toggle on the front page would be nice'); await p.fill('#fbmail', 'fan@example.test');
   await p.click('#fbpop .fbsend'); await p.waitForSelector('.fbtick-big');
   ok('sending shows a thank-you', /Thank you/.test(await p.textContent('#fbpop')));
