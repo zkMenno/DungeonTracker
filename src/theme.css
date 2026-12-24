@@ -85,7 +85,17 @@ html{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,
   --t-press:120ms;--t-small:160ms;--t-menu:200ms;--t-sheet:280ms;
   /* spacing (DESIGN.md §2; #578, Menno 2 Dec: "whitespace is important"): --space-section is the room between the
      cards of a page (the signed-in tabs, the staff dashboard). One value, so every tab breathes the same. */
-  --space-section:20px}
+  --space-section:20px;
+  /* one shape for every page (DESIGN.md §12; the character sheet is the reference, #1075). --r (8px, above): cards, tiles,
+     windows. --r-field: boxes you type in. --r-box: a row or box inside a card. --r-float: what floats over the page
+     (cards at the bottom, menus). --r-pill: buttons, tabs, chips. --tap: the least height and width of a control. */
+  --r-field:10px;--r-box:12px;--r-float:14px;--r-pill:999px;--tap:44px;
+  --shadow-float:0 10px 30px rgba(0,0,0,.35);--shadow-window:0 12px 40px rgba(0,0,0,.45);--scrim:rgba(4,8,12,.62);
+  --focus-ring:2px solid var(--brass);
+  accent-color:var(--brass)}   /* the keyboard's focus ring: one colour everywhere, 4.8:1 or more in every look; checkboxes, radios
+     and sliders take the same brass, never the browser's blue */
+/* a button that can't be pressed looks it */
+.btn:disabled{opacity:.65;cursor:default}   /* faded, but still readable (WCAG exempts disabled controls) */
 /* One uploader's drop zone (web/uploader.js, #294): every picture upload, on the sheet, the DM screen and the board.
    Here because every page links this file; the buttons are the page's own .btn. Hover only on mouse (DESIGN.md §6). */
 .upzone{border:2px dashed var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0;

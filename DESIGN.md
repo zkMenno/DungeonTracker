@@ -249,3 +249,45 @@ Each line points to the rule it checks; the rule wins where they differ. Spec an
   accessibility tree (role and name per control); `e2e-a11ypages` stays the automatic check.
 
 **Scores:** 5 no issue; 4 a nit only; 3 a visible flaw; 2 broken in some states; 1 broken.
+
+## 12. One design language: the shared parts (24 Dec 2026, #1075)
+
+Menno, 24 Dec: "it is important that it feels consistent throughout and with the same vibe and feeling and design
+system/language. I like the way the character tracker works at its core." So **the character sheet is the reference**:
+the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its parts and its habits. The tokens are in
+`src/theme.css`, which every page loads. A new part starts from this table; a value that isn't here needs a reason.
+
+| Part | Looks like | Tokens |
+|---|---|---|
+| Card, tile, window, drawer | square-ish corners, one thin line, no shadow at rest; a window adds the dim behind it | `--r`, `--shadow-window`, `--scrim` |
+| Row or box inside a card | a character row, a menu row, a how-to box | `--r-box` |
+| Field | 16 px text or more, the label above it, never only a placeholder | `--r-field`, `--tap` |
+| Floating card, menu | sits over the page: brass line when it asks something; never taller than the screen, its words scroll and its buttons stay | `--r-float`, `--shadow-float` |
+| Button, tab, chip | a pill, 44 px at the least | `--r-pill`, `--tap` |
+| Focus ring | brass on every page, 2 px, 2 px away | `--focus-ring` |
+| Room between cards | the same on every page | `--space-section` |
+
+- **What a filled button means.** Sea (blue) acts here: Attack, Check, Save, Share. Brass (gold) takes you on: Roll in, Add
+  my character, Open my sheet, Continue. Green is only the sheet's "Aye" (done). Red outline is a way to lose something;
+  solid red is the last step of losing it. One filled button per card.
+- **Where the button sits.** On the right, with the way out to its left. On a phone a form's one button may take the full
+  width. Never alone on the left.
+- **Picked.** A tab (where you are) fills with brass on pages; the sheet's tabs keep their own colour. A switch (one of
+  two or three, a setting) fills with ink, as the sheet's `.seg`. A chip (any number can be on) fills with sea, as
+  the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
+- **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 16 px text. Checkboxes, radios and sliders are
+  brass by themselves (`accent-color` in `src/theme.css`).
+- **Panels over play** (the sheet's drawers, Map Mode's panels): the title in `--f-pirate`, 400, 1.35rem, brass, no icon; a
+  ringed ? beside it where there is help; a round × at the right. Pages keep the card title below.
+- **Titles.** A page's title is Alegreya SC. A card's title is Alegreya bold with its icon (on the sheet: the look's own
+  title face). A heading inside a card is bold at the text size, 18 px, never smaller than the text under it.
+- **Something went wrong.** A mistake in a form shows in the form, under the field or button it is about, and stays until
+  the next try (`role="alert"`). It says what is wrong and what to do. A toast is only for things with no place on the
+  page (offline, saved, copied). Never the browser's own bubble.
+- **Nothing here yet.** One sentence that says what will be here, and the one button that starts it. Never a bare "none".
+- **Loading.** Keep the room the content will take; a short "…" line in muted text. Nothing on the screen jumps when it
+  arrives (R3).
+- **Links and addresses.** A sample address never breaks inside its number: break after a "/", or show only
+  the part that matters.
+- **Words.** The sheet's voice in `src/text/*.json`: short, second person, D&D words for actions, plain words for safety. The
+  same thing has one name everywhere (Settings, DM Tools, Map Mode, Verify, Leave the table).

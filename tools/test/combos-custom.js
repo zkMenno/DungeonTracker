@@ -109,10 +109,10 @@ withBrowser(async browser => {
   check('a DM\'s gift weapon, shown to the party or not, is in no picker', gift.every(s => !/Moonlit/.test(s)), gift);
 
   // ── delete (one confirm) ──
-  await click(p, '[data-act="cbedit"][data-k="' + id2 + '"]'); await click(p, '.cbmodal [data-i="del"]');
+  await click(p, '[data-act="cbedit"][data-k="' + id2 + '"]'); await p.evaluate(() => { document.querySelector('#cbname').value = 'Typed, not saved'; }); await click(p, '.cbmodal [data-i="del"]');
   check('Delete asks once', await p.evaluate(() => !!document.querySelector('.modal.confirm')));
   await click(p, '.modal.confirm [data-m="0"]');
-  check('No keeps it and brings the dialog back', await p.evaluate(id => !!S.cmb[id] && !!document.querySelector('.cbmodal'), id2));
+  check('No keeps it and brings the dialog back, with what was typed (#1074)', await p.evaluate(id => !!S.cmb[id] && !!document.querySelector('.cbmodal') && document.querySelector('#cbname').value === 'Typed, not saved', id2));
   await click(p, '.cbmodal [data-i="del"]'); await click(p, '.modal.confirm [data-m="1"]');
   check('Yes deletes it: stored as "" (a delete that merges), gone from the tab', await p.evaluate(id => S.cmb[id] === '' && S.at['cmb.' + id] > 0 && !document.querySelector('.combo[data-cb="' + id + '"]') && keepCmb(S.cmb)[id] === '', id2));
 
