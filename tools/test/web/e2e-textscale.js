@@ -5,9 +5,9 @@
 // sticks out of the screen. The try-out sheet also at 320 px (#1045), and the front page, where no text may be cut by its card and no word broken in
 // two, and nothing in its header may lie over the BETA pill (#1013). The OS setting can't be set in a test, so the browser's default font size is raised
 // instead (CDP Page.setFontSizes): the same thing the meta does, the root's starting size times the scale.
-// Board and DM screen are left out (their CSS is still px-based: claude/ notes on #967).
+// DM Tools: its header, tabs, party rows and dice (#1073, #1077). The board is left out (its CSS is still px-based: claude/ notes on #967).
 // Run: node tools/test/web/e2e-textscale.js [server URL], or as part of bash tools/test.sh web. Screenshots in $OUT.
-const { chromium } = require('playwright'), path = require('path'), watch = require('./watch');
+const { chromium } = require('playwright'), path = require('path'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp';
 const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCALES=1 for a look at the normal size
 (async () => {
@@ -116,6 +116,21 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
       return { top: Math.round(q.top), bottom: Math.round(q.bottom), H: innerHeight, sw: document.documentElement.scrollWidth, W: innerWidth, btns: [...n.querySelectorAll('.snrow .btn')].every(ins), end }; });
     await p.screenshot({ path: path.join(OUT, 'textscale-verify-card-' + w + '.png') });
     ok('the "Verify to join" card at ' + w + ' × ' + h + ' and 200 %: whole on the screen, buttons in sight, the last words in reach', N.top >= 0 && N.bottom <= N.H && N.sw <= N.W && N.btns && N.end, N); }
+  // #1073: DM Tools: tab names never over each other, an arrow where more tabs follow, every title and name whole, nothing off the side
+  await watch.call(p, '/api/tables', { name: 'Text scale', dm: true });
+  for (const w of [320, 390]) for (const s of [1].concat(SCALES)) { await p.setViewportSize({ width: w, height: 844 }); await scale(s); await p.goto(B + '/dm.html#overview'); await p.waitForSelector('.dmtabs'); await p.evaluate(() => document.fonts.ready);
+    const look = () => p.evaluate(() => { const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); }, n = document.querySelector('.dmtabs'), b = [...n.querySelectorAll('button')], l = b.map(e => box(e.querySelector('.dmtl')));
+      const N = n.getBoundingClientRect(), on = n.querySelector('[aria-selected="true"]').getBoundingClientRect(), hid = b.some(e => e.getBoundingClientRect().right > N.right + 1);
+      return { n: b.length, over: l.filter((r, i) => i && r.left < l[i - 1].right).length, spill: b.filter((e, i) => l[i].width > e.getBoundingClientRect().width).length, cue: hid === n.classList.contains('morer'), onSeen: on.left >= N.left - 1 && on.right <= N.right + 1, sw: document.documentElement.scrollWidth, W: innerWidth }; });
+    const A = await look(); await dmTab(p, 'settings'); const Z = await look(), good = T => T.n === 7 && !T.over && !T.spill && T.cue && T.onSeen && T.sw <= T.W, at = 'DM Tools at ' + w + ' px and ' + Math.round(s * 100) + ' %: ';
+    ok(at + 'tab names whole and apart, an arrow while more tabs follow, the chosen tab in sight, no sideways page scroll', good(A) && good(Z), { A, Z });
+    await dmTab(p, 'overview'); await p.click('#dmfab'); await p.click('.dmsheet [data-die="20"]'); await p.click('#dmroll'); await p.waitForSelector('.dmsheet .dmres');
+    const D = await p.evaluate(() => { const t = document.querySelector('.dmsheet').getBoundingClientRect(), r = document.querySelector('#dmroll').getBoundingClientRect(), i = document.querySelector('#dmfab'); const cut = [...document.querySelectorAll('.dmsheet .tobtn')].filter(e => { const q = document.createRange(); q.selectNodeContents(e); return new Set([...q.getClientRects()].map(x => Math.round(x.top))).size > 1; }).map(e => e.textContent);
+      const under = document.elementFromPoint(innerWidth / 2, innerHeight - 3);
+      const res = document.querySelector('.dmsheet .dmres').getBoundingClientRect();
+      return { roll: r.top >= t.top && res.top >= t.top && res.bottom <= r.top + 1 && r.bottom <= innerHeight, bare: !under.closest('.dmhid,.dmfield,.dmres'), cut, sw: document.documentElement.scrollWidth, W: innerWidth }; });
+    ok(at + 'the last roll and Roll are on screen in the dice sheet with nothing showing under its row, Disadvantage is not broken in two', D.roll && D.bare && !D.cut.length && D.sw <= D.W, D);
+    await p.screenshot({ path: path.join(OUT, 'textscale-dm-' + w + '-' + Math.round(s * 100) + '.png') }); }
   await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   await check('signed-in home', async () => { await p.goto(B + '/'); await p.waitForSelector('#mine .ch'); });
   // #1015: who can see it: the choice reads whole and its open menu stays on the screen

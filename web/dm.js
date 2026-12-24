@@ -448,8 +448,8 @@
       + '<label class="dmfield"><span class="small muted">{{home.dm.label}}</span><input id="dmlabel" maxlength="80" autocomplete="off" placeholder="{{attr:home.dm.labelPh}}" value="' + esc(t.label) + '"></label>'
       + '<button type="button" class="dmhid" id="dminit" role="switch" aria-checked="' + t.init + '"><span class="dmsw" aria-hidden="true"><span></span></span><span><b>{{home.dm.initiative}}</b><span class="small muted">{{home.dm.initiativeHelp}}</span></span></button>'
       + '<button type="button" class="dmhid" id="dmhid" role="switch" aria-checked="' + t.hid + '"><span class="dmsw" aria-hidden="true"><span></span></span><span><b>{{home.dm.hidden}}</b><span class="small muted">{{home.dm.hiddenHelp}}</span></span></button>'
-      + res + (st.trayMsg ? '<p class="small dmmsg bad" role="status">' + esc(st.trayMsg) + '</p>' : '')
-      + '<div class="row saverow"><button type="button" class="btn" id="dmclear"' + (f || t.m ? '' : ' disabled') + '>{{home.dm.clear}}</button><button type="button" class="btn primary" id="dmroll"' + (f && !st.rolling ? '' : ' disabled') + '>🎲 {{home.dm.roll}}</button></div></section>';
+      + '<div class="dmrollbar">' + res + (st.trayMsg ? '<p class="small dmmsg bad" role="status">' + esc(st.trayMsg) + '</p>' : '')
+      + '<div class="row saverow"><button type="button" class="btn" id="dmclear"' + (f || t.m ? '' : ' disabled') + '>{{home.dm.clear}}</button><button type="button" class="btn primary" id="dmroll"' + (f && !st.rolling ? '' : ' disabled') + '>🎲 {{home.dm.roll}}</button></div></div></section>';
   }
   // both feeds as one list, newest first; a stub (h) is left out when the full roll is in the DM feed
   function merged(){
@@ -761,7 +761,7 @@
       if (x.priv) return '<li><div class="dmoprow"><span class="dmopn">' + esc(x.n || '?') + '</span><span class="small muted dmopc">{{home.dm.ovPrivate}}</span></div></li>';
       const max = Math.max(1, +x.max || 1), hp = Math.max(0, Math.min(max, +x.hp || 0)), temp = Math.max(0, +x.temp || 0), ac = +O.acs[x.id] || 0;
       const cond = (Array.isArray(x.cond) ? x.cond : []).map(String), lvl = hp === 0 ? ' down' : hp * 2 <= max ? ' low' : '';
-      const inner = '<span class="dmopn">' + esc(x.n || '?') + (links[x.id] ? ' <span aria-hidden="true">↗</span>' : '') + '</span>'
+      const inner = '<span class="dmopn">' + esc(x.n || '?') + (links[x.id] ? '\u00a0<span aria-hidden="true">↗</span>' : '') + '</span>'
         + '<span class="dmopnum"><span class="dmophp">' + esc('{{plain:home.dm.ovHp hp=' + hp + ' max=' + max + '}}') + '</span>' + (temp ? ' <span class="dmoptemp">' + esc('{{plain:home.dm.ovTemp n=' + temp + '}}') + '</span>' : '')
         + (ac ? ', <span class="dmopac">' + esc('{{plain:home.dm.ovAc n=' + ac + '}}') + '</span>' : '') + '</span>'
         + '<span class="dmopbar' + lvl + '" aria-hidden="true"><span style="transform:scaleX(' + (hp / max).toFixed(3) + ')"></span></span>'
@@ -810,12 +810,19 @@
     const tabs = !!(st.cur && !st.adding);
     if (tabs && !st.tab) st.tab = hashTab() || (turnsGet().on ? 'combat' : 'overview');
     document.body.classList.toggle('dmtabbed', tabs);
+    const left = ($('.dmtabs') || {}).scrollLeft;   // (the tab row scrolls at large text sizes: a redraw keeps its place)
     st.painting = true;   // (a typed-initiative box taken out here fires change: skipped, see paintTurns)
     try { keepFocus(() => { box.innerHTML = tabs
       ? headerCard() + tabBar() + tabsNow().map(x => panel(x[0])).join('') + diceSheet() + fab()
       : '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? backRow() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
     st.dirty.clear();
+    if (tabs) { const n = $('.dmtabs'); if (left === undefined) tabSeen(); else { n.scrollLeft = left; tabsEdge(); } }
   }
+  // the tab row at large text sizes (#1073, dm.css): which side has more tabs, and the chosen tab in view
+  const tabsEdge = () => { const n = $('.dmtabs'); if (!n) return; const x = n.scrollLeft; n.classList.toggle('morel', x > 4); n.classList.toggle('morer', x < n.scrollWidth - n.clientWidth - 4); };
+  const tabSeen = () => { const n = $('.dmtabs'), b = n && n.querySelector('[aria-selected="true"]'); if (!b) return; const r = b.getBoundingClientRect(), N = n.getBoundingClientRect(), pad = 40;
+    if (r.left < N.left + pad) n.scrollLeft -= N.left + pad - r.left; else if (r.right > N.right - pad) n.scrollLeft += r.right - N.right + pad; tabsEdge(); };
+  box.addEventListener('scroll', e => { if (e.target.classList.contains('dmtabs')) tabsEdge(); }, true); addEventListener('resize', tabsEdge);
   // where the free part of the screen starts: under the tab bar, also when the page's end has pushed the stuck bar up
   const barEnd = () => { const n = $('.dmtabs'); return n ? Math.max(n.getBoundingClientRect().bottom, (parseFloat(getComputedStyle(n).top) || 0) + n.offsetHeight) : 0; };
   // shows tab k (a tap, ← →, a link inside the page or the address changing); nothing slides
@@ -832,6 +839,7 @@
       box.querySelectorAll('[data-dmpanel]').forEach(p => { p.hidden = p.dataset.dmpanel !== k; });
       box.querySelectorAll('[data-dmtab]').forEach(b => { const on = b.dataset.dmtab === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     }
+    tabSeen();
     // scrolled down, the bar is stuck: the tab starts with its first card right under it, not halfway behind it (#1022)
     const p = $('#dmp-' + k), d = p ? p.getBoundingClientRect().top - barEnd() - 16 : 0;
     if (d < 0) scrollBy(0, d);
