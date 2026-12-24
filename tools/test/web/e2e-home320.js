@@ -222,6 +222,13 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
         const before = await p.evaluate(() => !!document.querySelector('#mine .vismenu[open]')); let1(); await p.waitForSelector('#shared[data-ready]', { state: 'attached' });
         ok(`home 320 ${scheme}: the sharing menu stays open when the list draws again`, before && await p.evaluate(() => !!document.querySelector('#mine .vismenu[open]')), { before });
         await p.keyboard.press('Escape'); await p.unroute(/\/api\/tables/);
+        // …and the ⋯ menu closes once it did its job
+        await p.click('#mine .ch .chmore summary'); await p.click('#mine .ch [data-move][data-d="-1"]'); await p.waitForTimeout(600);
+        ok(`home 320 ${scheme}: the ⋯ menu closes after a tap in it`, !await p.$('#mine .chmore[open]'));
+        await p.click('[data-hometab=party]');
+        const rf = await p.evaluate(() => { const b = document.querySelector('#camprefresh'), r = b.getBoundingClientRect(); return { name: b.innerText.trim() || b.textContent.trim(), w: r.width, h: r.height }; });
+        ok(`campaigns 320 ${scheme}: Refresh is 44 px or more both ways and keeps its name`, /Refresh/.test(rf.name) && rf.w >= 44 && rf.h >= 44, rf);
+        await p.click('[data-hometab=chars]');
       }
       await p.click('[data-hometab=account]'); await p.waitForSelector('.unitseg');
       if (w === 320) {

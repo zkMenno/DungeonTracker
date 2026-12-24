@@ -53,6 +53,8 @@ form.fbcard > .fbtick-big{margin:0 auto}
 .fbmailto{margin:14px 0 0;color:var(--muted);text-align:right;font-size:16px;line-height:1.5}
 .fbmailto a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}@media (hover:hover) and (pointer:fine){ .fbmailto a:hover{color:var(--brass)} }.fbmailto a:active{opacity:.7}
 .fbrow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+/* the form scrolls on a phone; Send stays in sight (DESIGN.md §12) */
+form.fbcard > .fbrow{position:sticky;bottom:-20px;z-index:1;margin:0 -22px -20px;padding:12px 22px 20px;background:var(--surface);border-top:1px solid var(--line)}
 .fbcard .btn{font:inherit;font-weight:700;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .fbcard .btn:hover{border-color:var(--brass)} }
 .fbcard .btn.primary{background:var(--brass);border-color:var(--brass);color:var(--bg)}
