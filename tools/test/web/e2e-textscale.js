@@ -108,10 +108,18 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     const at = 'own sheet ' + w + ' px at ' + Math.round(s * 100) + ' %: ';
     ok(at + 'every stat label reads in full', !S.labels.length, S.labels); ok(at + 'the Attack button never lies over a long weapon name', S.long && !S.over, S);
     ok(at + 'to hit, damage and its type stay whole inside the weapon card', !S.out.length, S.out); }
+  // #1070: "Verify to join" ran off the top of the screen at 200 %: the whole card on the screen, its buttons in sight, and every word can be scrolled to
+  for (const [w, h] of [[360, 740], [320, 568]]) { await p.setViewportSize({ width: w, height: h }); await scale(2); await p.goto(sheet); await p.waitForSelector('#verifynudge .vncode');
+    const N = await p.evaluate(async () => { const n = document.querySelector('#verifynudge'), b = n.querySelector('.snbody'); await Promise.all(n.getAnimations().map(a => a.finished));
+      const q = n.getBoundingClientRect(), ins = e => { const x = e.getBoundingClientRect(); return x.top >= q.top && x.bottom <= q.bottom && x.left >= 0 && x.right <= innerWidth; };
+      b.scrollTop = 1e6; const end = b.lastElementChild.getBoundingClientRect().bottom <= b.getBoundingClientRect().bottom + 1;
+      return { top: Math.round(q.top), bottom: Math.round(q.bottom), H: innerHeight, sw: document.documentElement.scrollWidth, W: innerWidth, btns: [...n.querySelectorAll('.snrow .btn')].every(ins), end }; });
+    await p.screenshot({ path: path.join(OUT, 'textscale-verify-card-' + w + '.png') });
+    ok('the "Verify to join" card at ' + w + ' × ' + h + ' and 200 %: whole on the screen, buttons in sight, the last words in reach', N.top >= 0 && N.bottom <= N.H && N.sw <= N.W && N.btns && N.end, N); }
   await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   await check('signed-in home', async () => { await p.goto(B + '/'); await p.waitForSelector('#mine .ch'); });
   // #1015: who can see it: the choice reads whole and its open menu stays on the screen
-  for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/'); await p.click('.vismenu summary'); await p.waitForSelector('.vismenu[open] .visfold');
+  for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/'); await p.waitForSelector('#shared[data-ready]', { state: 'attached' }); await p.click('.vismenu summary'); await p.waitForSelector('.vismenu[open] .visfold');
     const V = await p.evaluate(() => { const l = document.querySelector('.vismenu .vislbl'), r = document.querySelector('.visfold').getBoundingClientRect(); const h = [...document.querySelectorAll('.card h2')].filter(e => e.getClientRects().length).filter(e => { const q = document.createRange(); q.selectNodeContents(e); return q.getBoundingClientRect().right > e.closest('.card').getBoundingClientRect().right; }).map(e => e.textContent);
       return { h, cut: l.scrollWidth - l.clientWidth, left: r.left, right: r.right, W: innerWidth }; });
     ok('who can see it at ' + w + ' px and 200 %: the choice reads whole, the open menu stays on the screen, the card titles inside their cards', !V.h.length && V.cut <= 0 && V.left >= 0 && V.right <= V.W, V); }
