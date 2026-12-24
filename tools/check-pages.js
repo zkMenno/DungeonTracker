@@ -40,7 +40,7 @@ const SHOTS = [
   // signed in (local server only): SHEET is the invented player's sheet, made at the start
   ['home', '/', null, { signed: true }],
   ['homemenu', '/', p => p.click('#tmbtn'), { signed: true }],
-  ['account', '/', p => p.evaluate(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => /Account/.test(x.textContent)); if (t) t.click(); }), { signed: true }],
+  ['account', '/', p => p.evaluate(() => { const t = document.querySelector('[data-hometab=account]'); if (t) t.click(); }), { signed: true }],
   ['mysheet', 'SHEET', null, { signed: true }],
   ['syncwindow', 'SHEET', p => p.evaluate(() => { syncWindow(); }), { signed: true }],   // (not awaited: it waits for a button)
   ['feet', 'SHEET', p => p.evaluate(() => setUnits('imperial')), { signed: true, after: p => p.evaluate(() => setUnits('metric')) }],

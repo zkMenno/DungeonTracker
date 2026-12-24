@@ -109,7 +109,11 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     // ── 4. the DM screen's entry above the tabs ──
     ok('4. the DM screen button is above the tabs, on the Characters tab too', await h.evaluate(() => { document.querySelector('[data-hometab=chars]').click(); const a = document.querySelector('.dmentry a[href="/dm"]');
       return !!(a && a.offsetParent) && !a.closest('.htab'); }));
-    ok('4. …and no longer a card inside the Campaigns tab', await h.evaluate(() => !document.querySelector('.htab .dmlinkcard')));
+    // #969 item 6: the Campaigns tab opens with its own highlighted card; the row above steps aside there, without moving the tabs
+    const dmAt = k => h.evaluate(k => { document.querySelector(`[data-hometab=${k}]`).click(); const see = e => !!e && e.checkVisibility({ visibilityProperty: true });
+      return { row: see(document.querySelector('.dmentry a')), card: see(document.querySelector('.htab[data-tab=party] > .dmcard:first-child a[href="/dm"]')), tabs: Math.round(document.querySelector('.hometabs').getBoundingClientRect().top + scrollY) }; }, k);
+    const onC = await dmAt('chars'), onP = await dmAt('party');
+    ok('4. …the Campaigns tab opens with its own DM Tools card instead, and the tabs stay where they are', onC.row && !onC.card && !onP.row && onP.card && onC.tabs === onP.tabs, { onC, onP });
 
     // ── 5–7: a DM who plays Pip in the campaign they run ──
     const ann = await account('vann', [900000002]);   // Pip

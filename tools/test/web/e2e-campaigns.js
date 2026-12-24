@@ -72,6 +72,9 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     ok('6. verified: at the table without a second check (no Verify on the card)', !(await a.$('.campcard[data-camp="' + CAMP + '"] [data-claim]')));
     { const r = await api('/api/tables', null, ann.tok); const tb = (r.j.tables || []).find(x => x.kind === 'campaign');
       ok('6. …and the server has seated it', !!tb && tb.members.some(m => m.character === ann.chars[0].id), r.j); }
+    // #969 item 7: on a phone "At the table" starts on the row's left edge, Open character ends on its right
+    ok('3. …"At the table" on the left edge, Open character on the right (390 px)', await a.evaluate(() => { const r = document.querySelector('.campme1').getBoundingClientRect(), j = document.querySelector('.campme1 .joined').getBoundingClientRect(), o = document.querySelector('.campme1 .campopen').getBoundingClientRect();
+      return j.left - r.left <= 16 && r.right - o.right <= 16 && Math.abs((j.top + j.bottom) - (o.top + o.bottom)) <= 4; }));
     await shot(a, 'verified-390');
     // #806: Hal sets Corwin Hidden; his own row says so, and Ann's card no longer lists him at the table
     await api('/api/collections/characters/records/' + hal.chars[0].id, { visibility: 'hidden' }, hal.tok, 'PATCH');
