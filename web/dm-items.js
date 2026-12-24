@@ -149,7 +149,7 @@
       return '<section class="card npclist hblist">' + o.secH('🎁', '{{home.dm.items.title}}') + '<p class="small muted hbq0">{{home.dm.items.q0}}</p>'
         + (S.list === null ? (S.err ? o.failed('{{home.dm.items.loadFailed}}') : '<p class="muted" role="status">{{home.dm.items.loading}}</p>')
           : rows ? '<ul class="npcl">' + rows + '</ul>' : '<p class="muted">{{home.dm.items.empty}}</p>')
-        + '<div class="row saverow"><button type="button" class="btn primary" id="hbnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.items.new}}</button></div></section>';
+        + (S.err ? '' : '<div class="row saverow"><button type="button" class="btn primary" id="hbnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.items.new}}</button></div>') + '</section>';
     }
     function waitCard(){
       if (S.list === null) return '';   // not read yet, or it failed: "No gifts waiting" would be a guess
