@@ -824,7 +824,7 @@
     "chestEach": "One item each.",
     "chestParty": "Party loot: take what you like.",
     "chestChoose": "The party chooses {n} in all, {left} left.",
-    "chestFor": "Tap an item to take it for {name}, tap it again to put it back.",
+    "chestFor": "What you take is for {name}.",
     "chestYou": "your character",
     "chestGivenAll": "The loot of {name} has been handed out.",
     "chestDm": "Hand out the loot in the DM Tools, under Items.",

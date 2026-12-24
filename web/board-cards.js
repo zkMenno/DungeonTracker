@@ -117,7 +117,7 @@
   }
   function closeView() {
     const v = $('#bcview'); if (!v || v.hidden) return;
-    v.hidden = true; v.innerHTML = ''; st.view = ''; st.ref = ''; st.chest = null; clearTimeout(streamT);
+    v.hidden = true; v.innerHTML = ''; st.view = ''; st.ref = ''; st.chest = null; st.opening = false; clearTimeout(streamT);
     const el = back && $('#bcards .bcard[data-id="' + back + '"]'); back = '';
     (el || $('#bstage')).focus({ preventScroll: true });   // back to the map
   }
@@ -129,7 +129,7 @@
     const ref = st.ref, n = ++asked;
     clearTimeout(streamT); if (o.stream()) streamT = setTimeout(closeView, window.DT_CHEST_MS || 20000);
     try { const r = await o.pb.send('/api/board/chest', { method: 'POST', body: { table: o.tid, card: st.view, char: o.mine() }, requestKey: null });
-      if (n !== asked || st.ref !== ref) return; st.chest = r.chest; }
+      if (n !== asked || st.ref !== ref) return; if (!st.chest) st.msg = ''; st.chest = r.chest; }
     catch (e) { if (n !== asked || st.ref !== ref) return; if (!st.chest) st.msg = B().errText(e); }
     paintChest();
   }
@@ -155,14 +155,14 @@
     const how = !ch ? '' : ch.mode === 'each' ? '{{plain:board.cards.chestEach}}' : ch.mode === 'party' ? '{{plain:board.cards.chestParty}}' : '{{plain:board.cards.chestChoose n=' + ch.n + ' left=' + Math.max(0, ch.n - ch.picks.length) + '}}';
     const line = !open ? (may ? '{{plain:board.cards.chestTap}}' : '{{plain:board.cards.chestShut}}') : state === 'done' ? '{{plain:board.cards.chestGivenLine}}'
       : !ch ? (st.msg ? '' : '{{plain:board.cards.chestLoading}}') : picks() ? how + ' {{plain:board.cards.chestFor name=' + (o.mineName() || '{{plain:board.cards.chestYou}}') + '}}' : how + (o.isDm() ? ' {{plain:board.cards.chestDm}}' : '');
-    shell('<h2 id="bcvt" class="bhovt">' + esc(nameOf(c)) + '</h2><div class="bchbody' + (st.opening && open ? ' opening' : '') + '"><img class="bchart" alt="" src="' + esc(chestArt(open)) + '">'
+    shell('<h2 id="bcvt" class="bhovt">' + esc(nameOf(c)) + '</h2><div class="bchbody' + (st.opening && open && ch ? ' opening' : '') + '"><img class="bchart" alt="" src="' + esc(chestArt(open)) + '">'
       + (line ? '<p class="bchline">' + esc(line) + '</p>' : '')
       + (ch && open ? (ch.items && ch.items.length ? '<ul class="bchits">' + ch.items.map(x => chestItem(ch, x)).join('') + '</ul>' : coins ? '' : '<p class="bchline">{{board.cards.chestEmpty}}</p>')
         + (coins ? '<p class="bchcoins">' + esc('{{plain:board.cards.chestCoins coins=' + coins + '}}') + '</p>' : '') : '')
       + '</div><p class="small dmmsg' + (st.msg ? ' bad' : '') + '" role="status">' + (st.live || !(may || (picks() && state === 'open')) ? esc(st.msg) : '{{board.cards.chestOffline}}') + '</p>'
       + (o.stream() ? '' : '<div class="bhovbtns"><button type="button" class="btn' + (may || (picks() && state === 'open') ? '' : ' primary') + '" data-bc="shut">{{board.cards.close}}</button>'
         + (may ? '<button type="button" class="btn primary" data-bc="open"' + (st.live && !st.busy ? '' : ' disabled') + '>{{board.cards.chestOpen}}</button>' : '') + '</div>'));
-    if (open) st.opening = false;   // the opening plays once
+    if (open && ch) st.opening = false;   // the opening plays once, with what is in it
     v.querySelector('.bchbody').scrollTop = top;
     const at = n => n && !n.disabled && n, again = key && [...v.querySelectorAll('[data-bc]')].find(b => b.dataset.bc + (b.dataset.i || '') === key);
     const n = at(again) || ((first || key) && (at(v.querySelector('[data-bc="open"]')) || v.querySelector('[data-bc="shut"]'))); if (n) n.focus({ preventScroll: true });
