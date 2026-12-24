@@ -1,4 +1,12 @@
 {
-  "engine": { "pct": 83.6, "commit": "a9bc2e7", "measured": "2026-12-08", "run": "tools/test.sh sheets, 95 tests green, 53 min" },
-  "go": { "pct": 43.46, "commit": "a9bc2e7", "measured": "2026-12-08", "run": "go test ./server (go-portrait), green" }
+  "engine": {
+    "pct": 83.74,
+    "commit": "5223385",
+    "measured": "2026-12-24"
+  },
+  "go": {
+    "pct": 47.93,
+    "commit": "5223385",
+    "measured": "2026-12-24"
+  }
 }
