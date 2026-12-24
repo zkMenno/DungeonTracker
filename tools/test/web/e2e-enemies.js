@@ -59,6 +59,7 @@ const B = watch.B;
 
   // ── hit points ──
   await d.evaluate(() => document.querySelector('.foerow .foehead').click());   // Goblin 1
+  await d.type('#foeamt', '-1e3x'); ok('#1074: the amount box takes digits only, so it shows the number that lands', await d.inputValue('#foeamt') === '13', await d.inputValue('#foeamt'));
   await d.fill('#foeamt', '3'); await d.click('[data-foehurt]');
   ok('3 damage: 4 / 7', await d.evaluate(() => /4\s*\/\s*7/.test(document.querySelector('.foerow .foehp').textContent)));
   await d.fill('#foeamt', '2'); await d.click('[data-foeheal]');

@@ -38,7 +38,7 @@
     const hurt = (c, by) => hold('[data-foe="' + c.id + '"]', () => setHp(c, by), true);   // the turn order above it may change (Down)
     const redrawRes = () => { const el = box.querySelector('#foebres'); if (el && S.book.data[S.book.ed]) el.innerHTML = bookRows(); };
     box.addEventListener('input', e => {
-      if (e.target.id === 'foeamt') S.amt = e.target.value;
+      if (e.target.id === 'foeamt') { const v = e.target.value.replace(/\D/g, ''); if (v !== e.target.value) e.target.value = v; S.amt = v; }   // (what the box shows is what lands, #1074)
       if (e.target.id === 'foebq') { S.book.q = txt(e.target.value, 40); S.book.shown = 40; S.book.msg = ''; redrawRes(); }
       if (e.target.id === 'foegsdc') S.gs.dc = String(e.target.value).slice(0, 3);
     });
