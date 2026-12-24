@@ -75,6 +75,7 @@ const yOf = (p, sel, pad) => p.evaluate(([s, d]) => { const e = document.querySe
   await p.click('[data-act="menu"]'); await settle(p);
   await p.click('[data-act="menuview"][data-v="skin"]'); await settle(p);
   await p.evaluate(() => { const t = document.querySelector('[data-act="menuview"][data-v="skin"]'); if (t) t.scrollIntoView({ block: 'start' }); }); await settle(p, 400);
+  await p.mouse.move(0, 0); await settle(p, 300);   // no theme lit up under the pointer
   await shot(p, 'theme'); await p.evaluate(() => toggleMenu()); await settle(p, 300);
   // Notes: after taking 7 damage and spending coins, the list of what changed
   await p.evaluate(() => { S.hp = D.hpMax - 7; save(); paintVitals(); showTab('notes'); }); await settle(p, 900);

@@ -118,6 +118,7 @@
     { "files": ["server/item_image*.go", "server/pb_migrations/1765120000_item_pics.js", "src/engine/11-gear-and-traits.js", "src/engine/11c-gear-dialogs.js", "web/sheet-boot.js", "tools/test/web/e2e-itempics.js"], "tests": ["go-portrait", "e2e-itempics", "boardquotatest", "slowuploadtest", "e2e-export"] },
     { "files": ["web/index.js"], "tests": ["e2e-verify", "e2e-look", "e2e-home320", "e2e-privseat", "e2e-verifyparty"] },
     { "files": ["web/index.js", "web/home.css", "src/text/home*.json"], "tests": ["e2e-newplayer"], "_why": "the New to D&D? block (#629)" },
+    { "files": ["web/index.js", "web/home.css", "web/hovertip.js"], "tests": ["e2e-vispick"], "_why": "the who-can-see picker (#969 item 9)" },
     { "files": ["web/index.js", "src/text/home*.json"], "tests": ["e2e-homepolish"], "_why": "the break-it nits on the home list (#224)" },
     { "files": ["src/engine/02-boot.js", "src/engine/19-ammo-coins-touch.js", "src/text/sheet*.json"], "tests": ["breakit-nits"], "_why": "the break-it nits on the sheet (#224)" },
     { "files": ["src/engine/15-tabs.js", "src/engine/05-action-animations.js", "src/engine/12-header.js", "src/app.css"], "tests": ["motion-review"], "_why": "the motion review's removals (#151)" },

@@ -85,6 +85,8 @@
       "Tokens",
       "What a token says to screen readers and in its pop."
     ],
+    "turnNow": "Screen-reader words on a token and in the party row: it is this one's turn",
+    "turnNext": "Screen-reader words on a token and in the party row: this one is next",
     "hpOf": "HP, e.g. \"12 of 20 HP\"",
     "bloodied": "An enemy below half its HP"
   },

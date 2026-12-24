@@ -58,7 +58,9 @@
   "token": {
     "hpBar": "about {pct} % of its HP",
     "hpOf": "{hp} of {max} HP",
-    "bloodied": "Bloodied"
+    "bloodied": "Bloodied",
+    "turnNow": "taking their turn",
+    "turnNext": "up next"
   },
   "who": {
     "you": "you",

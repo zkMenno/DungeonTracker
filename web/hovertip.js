@@ -13,7 +13,8 @@
   const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
   // the description, or '' when the control already says it in its own visible text ("Sign in" with aria-label "Sign in")
   const textOf = el => { const v = clean(el.getAttribute('aria-label') || el.dataset.tip || el.getAttribute('title')); if (!v) return '';
-    const shown = clean(el.textContent); return shown && (shown === v || shown.toLowerCase().includes(v.toLowerCase())) ? '' : v; };
+    // (data-tip-side: the sharing menu's boxes hold the same words for phones, hidden with a mouse, so their tip always shows)
+    const shown = clean(el.textContent); return shown && !el.hasAttribute('data-tip-side') && (shown === v || shown.toLowerCase().includes(v.toLowerCase())) ? '' : v; };
   const hide = () => { clearTimeout(timer); if (tip) tip.hidden = true; if (on && held != null) on.setAttribute('title', held); held = null; on = null; };
   // above the control (below it when there's no room), kept 8 px inside the window
   const show = el => { const t = textOf(el); if (!t) return;
