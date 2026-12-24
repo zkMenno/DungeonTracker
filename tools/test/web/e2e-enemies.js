@@ -60,6 +60,7 @@ const B = watch.B;
   // ── hit points ──
   await d.evaluate(() => document.querySelector('.foerow .foehead').click());   // Goblin 1
   await d.type('#foeamt', '-1e3x'); ok('#1074: the amount box takes digits only, so it shows the number that lands', await d.inputValue('#foeamt') === '13', await d.inputValue('#foeamt'));
+  await d.fill('#foeamt', '1,2 HP'); ok('…pasted text too', await d.inputValue('#foeamt') === '12', await d.inputValue('#foeamt'));
   await d.fill('#foeamt', '3'); await d.click('[data-foehurt]');
   ok('3 damage: 4 / 7', await d.evaluate(() => /4\s*\/\s*7/.test(document.querySelector('.foerow .foehp').textContent)));
   await d.fill('#foeamt', '2'); await d.click('[data-foeheal]');
@@ -72,6 +73,8 @@ const B = watch.B;
   await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());   // Goblin 2
   ok('Fight options start closed and say what is on (D8)', await d.evaluate(() => { const o = document.querySelector('#foeopts'); return !!o && !o.open && /On: Behind the screen/.test(o.querySelector('summary').textContent); }));
   ok('Behind the screen is on by default', await d.evaluate(() => document.querySelector('#foehid').getAttribute('aria-checked') === 'true'));
+  await dmTab.sw(d, '#foeeach'); const kept = await d.evaluate(() => [document.querySelector('#foeopts').open, /Roll each/.test(document.querySelector('#foeopts > summary').textContent)]); await d.click('#foeeach');
+  ok('…a switch redraws the card: the fold stays open and its line names the switch', kept[0] && kept[1] && await d.evaluate(() => document.querySelector('#foeopts').open), kept);
   await d.click('[data-foeatk$=":0"]'); await d.waitForSelector('.foeres');
   const hit = await d.evaluate(() => ({ total: +document.querySelector('.foetot').textContent, text: document.querySelector('.foeres').textContent }));
   ok('Scimitar +4: a total from 5 to 24, and a Damage 1d6+2 button', hit.total >= 5 && hit.total <= 24 && /Damage 1d6\+2/.test(hit.text), hit);
@@ -83,6 +86,7 @@ const B = watch.B;
   ok('the DM feed has both rolls, marked as behind the screen', await d.evaluate(() => /Goblin 2: Scimitar damage/.test(document.querySelector('#dmfeed').textContent) && document.querySelector('#dmfeed .rlrow.dmonly, #dmfeed .rlrow')));
   await dmTab(d, 'combat');
   await d.click('[data-foemode][data-v="adv"]');
+  ok('…and the focus stays on it after the redraw', await d.evaluate(() => document.activeElement.dataset.v === 'adv' && 'foemode' in document.activeElement.dataset));
   ok('Advantage: one tap on its own button, the only one picked of the three (D10)', await d.evaluate(() => { const on = [...document.querySelectorAll('[data-foemode][aria-pressed="true"]')]; return document.querySelectorAll('[data-foemode]').length === 3 && on.length === 1 && /Advantage/.test(on[0].textContent); }));
   await d.click('[data-foeatk$=":1"]'); await d.waitForFunction(() => /Shortbow/.test((document.querySelector('.foeres') || {}).textContent || ''));
   ok('…the Shortbow roll shows two d20s with one struck out, then Normal is picked again', await d.evaluate(() => document.querySelectorAll('.foeresd s').length === 1 && /Normal/.test(document.querySelector('[data-foemode][aria-pressed="true"]').textContent)));

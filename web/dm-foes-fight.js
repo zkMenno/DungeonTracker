@@ -337,6 +337,6 @@
       + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')
         + optsHtml(f)
         + (S.ask === 'clear' ? ask('foeaskc', '{{home.dm.foes.clearSure}}', 'foeaskno', 'id="foeclearyes"', '{{home.dm.foes.clear}}')
-          : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button></div>') : '')
+          : '<div class="row saverow"><button type="button" class="btn danger" id="foeclear">{{home.dm.foes.clear}}</button></div>') : '')
       + '</section>';
   }
