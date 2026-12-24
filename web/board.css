@@ -387,6 +387,9 @@ body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin:8px 0}
 .bprow .small:not(.btn){margin-right:auto}
 .bpconds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.bphpq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.bphpq .btn{padding:6px 0;font-size:1.05rem}
+.bmlcount .small[role=status]{margin-right:auto}
 /* Damage and Heal: the same weight, a red and a green heart, as in the sheet's HP drawer (#1076) */
 .bphpb .btn{flex:1 1 0;min-width:0}
 .dmgb span{color:var(--hp)}.healb span{color:var(--good)}
