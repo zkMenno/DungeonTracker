@@ -101,7 +101,7 @@ html{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,
 .upzone{border:2px dashed var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0;
   transition:border-color var(--t-small) ease,background-color var(--t-small) ease}
 .upzone.over{border-color:var(--brass);background-color:rgba(226,176,74,.08)}
-.upzone[aria-busy]{opacity:.7}
+.upzone[aria-busy]{opacity:.7} .upzone[aria-busy] .btn:disabled{opacity:1}   /* (the box fades: its buttons not once more) */
 .upzone:focus-visible,.uppaste:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .upzone .uprow{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .upzone .uphint,.upzone .upmsg{margin:0;text-wrap:pretty;overflow-wrap:anywhere}

@@ -409,9 +409,9 @@ function renderOnboarding() {
     <form id="add" class="card onb">
       <p class="stepno">{{home.onboarding.step1Of2}}</p>
       <h1>{{home.onboarding.addYourCharacter}}</h1>
-      <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}} <span aria-hidden="true">›</span></a></p>
-      <label>{{home.onboarding.yourDndBeyondCharacter}} <input name="url" placeholder="https://www.dndbeyond.com/characters/12345678" required autocomplete="off" inputmode="url"></label>
-      <button class="btn primary">{{home.onboarding.addMyCharacter}} <span aria-hidden="true">→</span></button>
+      <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}} <span aria-hidden="true">→</span></a></p>
+      <label>{{home.onboarding.yourDndBeyondCharacter}} <input name="url" placeholder="{{attr:landing.quick.placeholder}}" required autocomplete="off" inputmode="url"></label>
+      <div class="row saverow"><button class="btn primary">{{home.onboarding.addMyCharacter}} <span aria-hidden="true">→</span></button></div>
       <div class="howto">
         <h2>{{home.onboarding.firstMakeItPublic}}</h2>
         <ol><li>{{home.onboarding.openYourCharacterOn}}</li>
@@ -436,10 +436,10 @@ function renderUsernameStep(c) {
       <p class="stepno">{{home.onboarding.step2Of2}}</p>
       <h1>{{home.onboarding.isIn name=${esc(c.name || '{{plain:home.onboarding.yourCharacter}}')}}}</h1>
       <p>{{home.onboarding.pickAUsernameFor}}</p>
-      <p class="linkpreview"><code>${esc(location.host)}/<b id="upv">${esc(me.username)}</b>/${esc(c.ddb_id)}</code></p>
+      <p class="linkpreview"><code>${esc(location.host)}/<wbr><b id="upv">${esc(me.username)}</b>/<wbr>${esc(c.ddb_id)}</code></p>
       <label>{{home.onboarding.username}} <input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" required></label>
       <p class="small muted">{{home.onboarding.ettersDigits}}</p>
-      <div class="row"><button class="btn primary" value="go">{{home.onboarding.openMySheet}} <span aria-hidden="true">→</span></button></div>
+      <div class="row saverow"><button class="btn primary" value="go">{{home.onboarding.openMySheet}} <span aria-hidden="true">→</span></button></div>
     </form>`;
   const inp = $('#ustep [name=u]');
   inp.oninput = () => { $('#upv').textContent = inp.value.trim().toLowerCase() || '…'; };
@@ -647,7 +647,8 @@ async function renderHome() {
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
   // ← / → (↑ / ↓ in the side menu) / Home / End move between tabs)
   const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'htab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'hbtn-' + t.dataset.tab); });
-    document.querySelectorAll('[data-hometab]').forEach(b => { const on = b.dataset.hometab === k; b.id = 'hbtn-' + b.dataset.hometab; b.setAttribute('aria-controls', 'htab-' + b.dataset.hometab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    document.querySelectorAll('[data-hometab]').forEach(b => { const on = b.dataset.hometab === k; b.id = 'hbtn-' + b.dataset.hometab; b.setAttribute('aria-controls', 'htab-' + b.dataset.hometab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
+      if (on) { const n = b.parentElement; if (n.scrollWidth > n.clientWidth) n.scrollLeft = b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; } });   // (large text: the row scrolls sideways)
     try { localStorage.setItem('home-tab', k); } catch (_) {} };
   document.querySelectorAll('[data-hometab]').forEach(b => b.onclick = () => showTab(b.dataset.hometab));
   document.querySelector('.hometabs').addEventListener('keydown', e => {
@@ -814,10 +815,14 @@ function drawLists(list, me, failed) {
   const order = (a, b) => (b.pinned - a.pinned) || ((a.sort || 1e6) - (b.sort || 1e6)) || String(a.name).localeCompare(String(b.name));
   const mine = list.filter(c => c.owner === me).sort(order);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
+  // the list draws two or three times while a page opens (this device's copy, the server's, the tables): a menu opened
+  // in between stays open (#1075)
+  const wasOpen = [...$('#mine').querySelectorAll('.ch details[open]')].map(d => d.className + d.closest('.ch').querySelector('.open').getAttribute('href'));
   // (.noch marks "no character here yet": the import box below then pulses, home.css)
   $('#mine').innerHTML = (active.length ? active.map(card).join('') : (failed && !mine.length ? '<p class="muted">' + (navigator.onLine ? '{{home.list.couldnTLoadYour}}' : '{{home.list.listOffline}}') + '</p>'
       : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>' + (mine.length ? '' : newPlayer())))
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
+  if (wasOpen.length) $('#mine').querySelectorAll('.ch details').forEach(d => { d.open = wasOpen.includes(d.className + d.closest('.ch').querySelector('.open').getAttribute('href')); });
   bindListTools(active);
   drawCampaigns(list.filter(c => !c.archived), me, card);
   document.querySelectorAll('[data-report]').forEach(b => b.addEventListener('click', () => window.openFeedback('report', { ref: b.dataset.report, label: b.dataset.label })));
@@ -825,12 +830,17 @@ function drawLists(list, me, failed) {
   document.querySelectorAll('.chpic img').forEach(img => { if (img.complete && !img.naturalWidth && img.src) img.remove(); else img.addEventListener('error', () => img.remove(), { once: true }); });
   document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim, b.dataset.box)));
   document.querySelectorAll('details.vismenu').forEach(m => m.addEventListener('click', async e => {
-    const b = e.target.closest('[data-v]'); if (!b) return;
+    let b = e.target.closest('[data-v]'); if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
-    const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
+    const v = b.dataset.v;
+    // the list may be drawn again while this saves: from here on it's the menu on screen
+    const here = () => { if (!m.isConnected) m = [...document.querySelectorAll('details.vismenu')].find(x => x.dataset.vis === m.dataset.vis) || m; };
     // a refusal says the server's reason (#806: a sheet your DM hid can't be shared again by you)
     try { await updateChar(m.dataset.vis, { visibility: v }); }
-    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); m.open = false; return; }
+    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); here(); m.open = false; return; }
+    here(); b = m.querySelector('[data-v="' + v + '"]') || b;
+    const c = (loadLists.list || []).find(x => x.id === m.dataset.vis); if (c) c.visibility = v;
+    const was = m.querySelector('[aria-pressed="true"]');
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
     m.querySelector('summary').setAttribute('aria-label', '{{plain:home.list.whoCanSeeThe}}: ' + VIS[v]);
@@ -870,6 +880,8 @@ async function updateChar(id, data) {
 function bindListTools(active) {
   // update one character, then show `done` (if any) and reload the lists
   const save = async (id, data, done) => { try { await updateChar(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
+  // a ⋯ menu closes once it did its job (drawLists keeps an open one open)
+  document.querySelectorAll('.chmenu button').forEach(b => b.addEventListener('click', () => { b.closest('details').open = false; }));
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => save(b.dataset.pin, { pinned: b.getAttribute('aria-pressed') !== 'true' }));
   document.querySelectorAll('[data-arch]').forEach(b => b.onclick = () => { const c = active.find(x => x.id === b.dataset.arch);
     save(b.dataset.arch, c ? { archived: true, pinned: false } : { archived: false }, c ? '{{home.list.archivedItSUnder}}' : '{{home.list.backInYourList}}'); });
@@ -883,7 +895,7 @@ function bindListTools(active) {
   });
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
     const ch = b.closest('.ch'), name = ch.querySelector('.open b').textContent, box = document.getElementById('claim-' + b.dataset.rm);
-    ch.querySelector('.chmore').open = false; box.hidden = false;
+    box.hidden = false;
     box.innerHTML = `<div class="rmbox"><p>{{home.list.removeAsk name=${esc(name)}}}</p>
       <div class="row"><button class="btn danger" data-rmgo>{{home.list.remove2}}</button><button class="btn" data-rmno>{{home.list.keep}}</button></div></div>`;
     box.querySelector('[data-rmno]').onclick = () => { box.hidden = true; };
@@ -919,7 +931,7 @@ function campName(id, list) {
 }
 // the heading card with Refresh, and the join card
 const campHead = () => `<section class="card camphead"><div class="campheadrow">${secH('🏰', '{{home.camps.title}}')}
-    <button class="btn" type="button" id="camprefresh"><span aria-hidden="true">🔄</span> {{home.camps.refresh}}</button></div>
+    <button class="btn" type="button" id="camprefresh"><span aria-hidden="true">🔄</span> <span class="crl">{{home.camps.refresh}}</span></button></div>
     <p class="small muted">{{home.camps.intro}}</p></section>`;
 const joinCard = () => `<section class="card campjoincard">${secH('🗝️', '{{home.camps.joinTitle}}')}
     <p class="small muted">{{home.camps.joinText}}</p>
@@ -1120,8 +1132,9 @@ function newCharLimit(e) { return !!e && e.status === 429 && ((e.response && e.r
 function addErr(t) {
   const f = $('#add'), old = $('#adderr'); if (old && !t) return old.remove(); if (!t) return;
   if (!f) return msg(t, true);
-  const e = old || Object.assign(document.createElement('p'), { id: 'adderr', className: 'formerr' }); e.setAttribute('role', 'alert'); e.textContent = t;
-  const b = f.classList.contains('onb') && f.querySelector('button.btn.primary'); if (b) b.after(e); else f.after(e);
+  const e = old || Object.assign(document.createElement('p'), { id: 'adderr', className: 'formerr' }); e.setAttribute('role', 'alert');
+  e.innerHTML = esc(t).replace(/\/(?=\w)/g, '/<wbr>');   // an address breaks after a slash, never inside its number (DESIGN.md §12)
+  const b = f.classList.contains('onb') && f.querySelector('button.btn.primary'); if (b) b.closest('.saverow').after(e); else f.after(e);
   e.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 

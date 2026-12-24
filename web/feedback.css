@@ -9,14 +9,14 @@
    word: short lines balance, longer ones wrap pretty (DESIGN.md §2; e2e-feedback checks both popups). */
 
 /* ── Backdrop and card ─────────────────────────────────────────────────────────────────────────────────── */
-.fbpop{--fbgap:22px;position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s}
+.fbpop{--fbgap:22px;position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:var(--scrim);opacity:0;transition:opacity var(--t-menu) var(--ease-out)}
 .fbpop.show{opacity:1}
-.fbcard{position:relative;box-sizing:border-box;width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:22px 22px 20px;border-radius:18px;
-  background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));box-shadow:0 20px 60px rgba(0,0,0,.45);
-  font-family:var(--f-body);font-size:18px;transform:translateY(8px);transition:transform .2s}
+.fbcard{position:relative;box-sizing:border-box;width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:22px 22px 20px;border-radius:var(--r);
+  background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));box-shadow:var(--shadow-window);
+  font-family:var(--f-body);font-size:18px;transform:translateY(8px);transition:transform var(--t-menu) var(--ease-out)}
 .fbpop.show .fbcard{transform:none}
 /* the feedback form: one gap between sections, no stray margins inside it (the thank-you card reuses the form) */
-form.fbcard{display:flex;flex-direction:column;gap:var(--fbgap)}
+form.fbcard{display:flex;flex-direction:column;gap:var(--fbgap);scroll-padding-bottom:6rem}
 form.fbcard > *{margin:0}
 .fbcard > h2,.fbhead > h2{margin-right:44px}   /* clear of the ✕ */ .fbhead > .fbsub{margin:0}
 form.fbcard > .fbtick-big{margin:0 auto}
@@ -39,7 +39,7 @@ form.fbcard > .fbtick-big{margin:0 auto}
 .fbkinds{display:flex;gap:8px;margin:0 0 14px}
 .fbkinds button{flex:1;padding:10px 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .fbkinds button:hover{border-color:var(--brass)} }
-.fbkinds button[aria-checked="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.fbkinds button[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 /* ── Form fields, the details tick box, the error line ─────────────────────────────────────────────────── */
 .fblbl{display:block;margin:4px 0 6px;font-weight:700}
 .fblbl span{font-weight:400;color:var(--muted)}
@@ -53,9 +53,11 @@ form.fbcard > .fbtick-big{margin:0 auto}
 .fbmailto{margin:14px 0 0;color:var(--muted);text-align:right;font-size:16px;line-height:1.5}
 .fbmailto a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}@media (hover:hover) and (pointer:fine){ .fbmailto a:hover{color:var(--brass)} }.fbmailto a:active{opacity:.7}
 .fbrow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+/* the form scrolls on a phone; Send stays in sight (DESIGN.md §12) */
+form.fbcard:not(:has(.fbtick-big)) > .fbrow{position:sticky;bottom:-20px;z-index:1;margin:0 -22px -20px;padding:12px 22px 20px;background:var(--surface);border-top:1px solid var(--line)}
 .fbcard .btn{font:inherit;font-weight:700;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .fbcard .btn:hover{border-color:var(--brass)} }
-.fbcard .btn.primary{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.fbcard .btn.primary{background:var(--sea);border-color:var(--sea);color:var(--sea-ink)}
 @media (hover:hover) and (pointer:fine){ .fbcard .btn.primary:hover{filter:brightness(1.08)} }
 .fbcard .btn:disabled{opacity:.6;cursor:wait}
 /* ── Thank-you card: the big tick, centred text and buttons ────────────────────────────────────────────── */

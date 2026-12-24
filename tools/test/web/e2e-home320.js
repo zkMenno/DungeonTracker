@@ -211,6 +211,35 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
         ok(`home 320 ${scheme}: initials keep an emoji and an accented letter whole (break-it N1)`, ini === '\u{1F409}E\u0301', ini);
         ok(`home 320 ${scheme}: no sideways scroll with a party-shared character`, await noSideways(p), await p.evaluate(() => document.documentElement.scrollWidth));
         await shot(p, `home-party-${w}-${scheme}`);
+        // the tab bar stays on screen while scrolling, so it is one row, every word whole (#1075)
+        const bar = await p.evaluate(() => { const n = document.querySelector('.hometabs'), bs = [...n.querySelectorAll('button')];
+          return { h: Math.round(n.getBoundingClientRect().height), rows: new Set(bs.map(e => Math.round(e.getBoundingClientRect().top))).size, cut: bs.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent), over: n.scrollWidth - n.clientWidth,
+            low: Math.min(...bs.map(e => e.getBoundingClientRect().height)), gap: Math.round(document.querySelector('.htab:not([hidden])').getBoundingClientRect().top - n.getBoundingClientRect().bottom) }; });
+        ok(`home 320 ${scheme}: the four tabs in one row of at most 64 px, whole, 44 px to tap, 20 px above the first card`, bar.rows === 1 && bar.h <= 64 && !bar.cut.length && bar.over <= 0 && bar.low >= 44 && bar.gap === 20, bar);
+        // the list draws again when the server answers: a menu opened before that stays open (#1075)
+        let let1; const held = new Promise(r => { let1 = r; }); await p.route(/\/api\/tables/, async r => { await held; await r.continue(); });
+        await p.goto(B + '/'); await p.waitForSelector('#mine .ch details.vismenu'); await p.click('#mine .ch .vismenu summary');
+        const before = await p.evaluate(() => !!document.querySelector('#mine .vismenu[open]')); let1(); await p.waitForSelector('#shared[data-ready]', { state: 'attached' });
+        ok(`home 320 ${scheme}: the sharing menu stays open when the list draws again`, before && await p.evaluate(() => !!document.querySelector('#mine .vismenu[open]')), { before });
+        // …and a choice saved while the list draws again lands on the menu on screen
+        let let2; const slow = new Promise(r => { let2 = r; }); await p.route(/characters\/records\/\w+$/, async r => { if (r.request().method() !== 'PATCH') return r.continue(); await slow; await r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+        await p.click('#mine .vismenu [data-v=private]'); await p.evaluate(() => drawLists(loadLists.list, loadLists.me)); let2();
+        const saved = await watch.until(p, () => { const m = document.querySelector('#mine .vismenu'); return !m.open && m.querySelector('[data-v=private]').getAttribute('aria-pressed') === 'true' && m.querySelectorAll('[aria-pressed=true]').length === 1; }, null, 5000);
+        ok(`home 320 ${scheme}: a choice saved during a redraw shows on the menu on screen, which closes`, saved, await p.evaluate(() => document.querySelector('#mine .vismenu').outerHTML.slice(0, 300)));
+        await p.unroute(/characters\/records\/\w+$/);
+        // …and a refused choice closes the menu on screen too, says why, and keeps the old choice
+        let let3; const slow3 = new Promise(r => { let3 = r; }); await p.route(/characters\/records\/\w+$/, async r => { if (r.request().method() !== 'PATCH') return r.continue(); await slow3; await r.fulfill({ status: 400, contentType: 'application/json', body: '{"status":400,"message":"Your DM hid this sheet.","data":{}}' }); });
+        await p.click('#mine .vismenu summary'); await p.click('#mine .vismenu [data-v=public]'); await p.evaluate(() => { drawLists(loadLists.list, loadLists.me); }); let3();
+        const no = await watch.until(p, () => { const m = document.querySelector('#mine .vismenu'); return !m.open && m.querySelector('[data-v=private]').getAttribute('aria-pressed') === 'true' && /Your DM hid this sheet/.test(document.body.innerText); }, null, 5000);
+        ok(`home 320 ${scheme}: a refused choice during a redraw closes the menu on screen and says why`, no, await p.evaluate(() => document.querySelector('#mine .vismenu').outerHTML.slice(0, 300)));
+        await p.unroute(/characters\/records\/\w+$/); await p.keyboard.press('Escape'); await p.unroute(/\/api\/tables/);
+        // …and the ⋯ menu closes once it did its job
+        await p.click('#mine .ch .chmore summary'); await p.click('#mine .ch [data-move][data-d="-1"]'); await p.waitForTimeout(600);
+        ok(`home 320 ${scheme}: the ⋯ menu closes after a tap in it`, !await p.$('#mine .chmore[open]'));
+        await p.click('[data-hometab=party]');
+        const rf = await p.evaluate(() => { const b = document.querySelector('#camprefresh'), r = b.getBoundingClientRect(); return { name: b.innerText.trim() || b.textContent.trim(), w: r.width, h: r.height }; });
+        ok(`campaigns 320 ${scheme}: Refresh is 44 px or more both ways and keeps its name`, /Refresh/.test(rf.name) && rf.w >= 44 && rf.h >= 44, rf);
+        await p.click('[data-hometab=chars]');
       }
       await p.click('[data-hometab=account]'); await p.waitForSelector('.unitseg');
       if (w === 320) {
