@@ -488,6 +488,7 @@
     "core": "Text: Core (first section of the Core stats drawer: Armour, Initiative, Speed)",
     "armourClass": "Text: under the Armour number in the Core stats drawer",
     "metres": "Text: under the Speed number in the Core stats drawer",
+    "feet": "Text: under the Speed number in the Core stats drawer, when the sheet is in feet",
     "tempShort": "HP window: short word after a temporary HP amount in the floating confirmation (\"+7 temp\")",
     "recent": "Small print: before the HP window’s last-used amounts",
     "recentFill": "Screen-reader label: a last-used amount’s button (it fills the Amount box)",
@@ -840,7 +841,6 @@
       "The conditions row under the stat tiles, its drawer, and what conditions say on the roll steps."
     ],
     "title": "Drawer heading",
-    "none": "Drawer: count when there are none",
     "exhDown": "Drawer: exhaustion − (screen readers)",
     "exhUp": "Drawer: exhaustion + (screen readers)",
     "fromDdb": "Drawer: where the conditions come from",
