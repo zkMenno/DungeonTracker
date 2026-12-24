@@ -288,18 +288,18 @@ func pad36(i int) string {
 	return s
 }
 
-// readMapUploadVtt: the map upload's parts, the "vtt" data (optional, before the picture) and the "file" picture (as
-// readMapUpload). vtt is nil when the upload has none.
-func readMapUploadVtt(r *http.Request) (vtt []byte, file []byte, err error) {
+// readMapUploadVtt: the map upload's parts, the "vtt" data and the map's "name" (#1039; both optional, before the
+// picture) and the "file" picture (as readMapUpload). vtt is nil when the upload has none, name "".
+func readMapUploadVtt(r *http.Request) (vtt []byte, file []byte, name string, err error) {
 	mr, err := r.MultipartReader()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	for {
 		var p *multipart.Part
 		p, err = mr.NextPart()
 		if err != nil {
-			return vtt, nil, err
+			return vtt, nil, name, err
 		}
 		switch p.FormName() {
 		case "vtt":
@@ -307,16 +307,23 @@ func readMapUploadVtt(r *http.Request) (vtt []byte, file []byte, err error) {
 			n, e := io.Copy(&b, io.LimitReader(p, vttMaxBytes+1))
 			p.Close()
 			if e != nil {
-				return nil, nil, e
+				return nil, nil, "", e
 			}
 			if n > vttMaxBytes {
-				return nil, nil, errVttBig
+				return nil, nil, "", errVttBig
 			}
 			vtt = b.Bytes()
+		case "name":
+			b, e := io.ReadAll(io.LimitReader(p, mapNameMax*4+1)) // no more than 60 characters can take; a longer one is cut
+			p.Close()
+			if e != nil {
+				return nil, nil, "", e
+			}
+			name = mapNameOf(string(b))
 		case "file":
 			b, e := io.ReadAll(io.LimitReader(p, mapMaxBytes+1))
 			p.Close()
-			return vtt, b, e
+			return vtt, b, name, e
 		default:
 			p.Close()
 		}
