@@ -190,13 +190,16 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
       return (await fetch('/api/board/map/' + tid, { method: 'POST', body: f, headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } })).status; }, [tid, name, pic.toString('base64')]);
     const LONG = 'Benachrichtigungseinstellungen'.repeat(2);
     ok('(set-up) two maps with worst-case names', await send(LONG) === 200 && await send('<b>x</b>') === 200);
+    // the server cleans "<" out of a name, so the page's own escaping is tested with an answer that still holds markup
+    let raw = 0; await db.route(u => u.pathname === '/api/collections/board_maps/records', async route => { const a = await route.fetch(), t = await a.text(); raw += (t.match(/‹b>x‹\/b>/g) || []).length;
+      await route.fulfill({ response: a, body: t.replace(/‹b>x‹\/b>/g, '<b>x</b>') }); });
     const fits = () => db.evaluate(() => { const p = document.querySelector('#bpanel'), all = [...p.querySelectorAll('.bmpick,.breveal .bcheck')]; return { over: p.scrollWidth - p.clientWidth, in: all.every(e => e.getBoundingClientRect().right <= innerWidth), bold: !!p.querySelector('.bmpick b:not(.num), .bcheck b'), text: all.map(e => e.textContent.trim()) }; });
     for (const [w, h] of [[320, 640], [390, 844], [1280, 800]]) for (const m of ['light', 'dark']) {
       await db.setViewportSize({ width: w, height: h }); await db.emulateMedia({ colorScheme: m }); await mapsPanel(); await settle(db);
-      const f = await fits(); ok('Maps at ' + w + ' ' + m + ': worst-case names add no markup and no sideways scroll', f.over <= 1 && f.in && !f.bold && f.text.includes(LONG) && f.text.some(t => /^[‹<]b>x/.test(t)), f);
+      const f = await fits(); ok('Maps at ' + w + ' ' + m + ': worst-case names add no markup and no sideways scroll', f.over <= 1 && f.in && !f.bold && f.text.includes(LONG) && f.text.includes('<b>x</b>'), f);
       await db.screenshot({ path: path.join(OUT, 'mapnames-maps-' + w + '-' + m + '.png') });
       await watch.tool(db, '#bfogbtn'); await db.waitForSelector('.breveal'); await settle(db);
-      const g = await fits(); ok('Fog at ' + w + ' ' + m + ': the same, "on Village tavern" and "on Map 2"', g.over <= 1 && g.in && !g.bold && g.text.some(t => /on Village tavern$/.test(t)) && g.text.some(t => /on Map 2$/.test(t)), g);
+      const g = await fits(); ok('Fog at ' + w + ' ' + m + ': the same, "on Village tavern" and "on Map 2"', g.over <= 1 && g.in && !g.bold && g.text.some(t => /on Village tavern$/.test(t)) && g.text.some(t => /on Map 2$/.test(t)) && g.text.some(t => t.endsWith('on <b>x</b>')), g);
       await db.evaluate(() => document.querySelector('.breveal').scrollIntoView({ block: 'start' })); await db.screenshot({ path: path.join(OUT, 'mapnames-fog-' + w + '-' + m + '.png') });
     }
     { const cdp = await db.context().newCDPSession(db), big = s => cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * s, fixed: 13 * s } });
@@ -207,6 +210,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
       const g = await fits(); ok('Fog at 320 and 200 % text: no sideways scroll', g.over <= 1 && g.in, g);
       for (const [n, t] of [['tavern', TWO], ['long', LONG]]) { await db.evaluate(t => [...document.querySelectorAll('.breveal .bcheck')].find(e => e.textContent.trim().endsWith(t)).scrollIntoView({ block: 'center' }), t); await db.screenshot({ path: path.join(OUT, 'mapnames-fog-320-200pct-' + n + '.png') }); }
       await big(1); await db.setViewportSize({ width: 320, height: 640 }); await mapsPanel(); await settle(db); await db.evaluate(t => [...document.querySelectorAll('.bmpick')].find(e => e.textContent.trim() === t).scrollIntoView({ block: 'center' }), LONG); await db.screenshot({ path: path.join(OUT, 'mapnames-maps-320-long.png') }); }
+    ok('(the page did get a name with markup in it)', raw > 0, raw);
     ok('no page errors for the player', !a.errs.length, a.errs.slice(0, 5)); }
 
   ok('no page errors', !db.errs.length && !d.errs.length, db.errs.concat(d.errs).slice(0, 5));
