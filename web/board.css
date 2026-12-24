@@ -127,10 +127,10 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .btok.bloodied .bface::after{content:"";position:absolute;inset:0;background:rgba(179,38,30,.38);border-radius:50%}
 /* down: grey and tilted 8°, and stays so; the tilt and fade take 300 ms (#239; the grey itself snaps: no filter motion) */
 .btok.down .bface{filter:grayscale(1);opacity:.7;transform:rotate(8deg)}
-.btok.active .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--brass),0 2px 6px rgba(0,0,0,.3)}
-/* turn markers (#939 G4): the ▶ on the token whose turn it is (colour never alone), a faint dashed ring on the next */
-.btok.active::before{content:"▶";position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:2px;z-index:2;font-size:max(calc(10px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none}
-.btok.next .bface{outline:max(1.5px,calc(var(--sq) * .02)) dashed color-mix(in srgb,var(--brass) 55%,transparent);outline-offset:max(2px,calc(var(--sq) * .03))}
+.btok.active .bface{box-shadow:0 0 0 max(calc(3px * var(--iz,1)),calc(var(--sq) * .03 + 3px)) var(--brass),0 2px 6px rgba(0,0,0,.3)}
+/* turn markers (#939 G4): the ▶ over the token whose turn it is, pointing down at it (at its side it read as "Pip → Kestra" between two close tokens; colour never alone), a faint dashed ring on the next */
+.btok.active::before{content:"▶";position:absolute;left:50%;bottom:100%;transform:translateX(-50%) rotate(90deg);margin-bottom:calc(2px * var(--iz,1));z-index:2;font-size:max(calc(12px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none}
+.btok.next .bface{outline:calc(2px * var(--iz,1) + .6px) dashed color-mix(in srgb,var(--brass) 80%,transparent);outline-offset:calc(2px * var(--iz,1))}   /* about 2 px on screen at any zoom (browsers cut an outline to whole px before the zoom: the .6) */
 .bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:min(calc(var(--sq) * .16),max(calc(5px * var(--iz,1)),calc(var(--sq) * .08)));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center;transition:transform 300ms var(--ease-out)}
 .bhp.low i{background:#C0392B}
@@ -635,8 +635,9 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
 .bsz::before{content:"";position:absolute;inset:-8px}   /* a 44 px target around the 28 px dot */
 .bsz::after{content:"";position:absolute;inset:9px;border-right:2px solid var(--sea-ink,#0b1a24);border-bottom:2px solid var(--sea-ink,#0b1a24)}
-.btok.sel .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--brass),0 0 0 calc(var(--sq) * .03 + 6px) var(--surface)}
-.btok.sel::after{content:"✓";position:absolute;left:50%;top:-14%;transform:translateX(-50%);font-size:max(11px,calc(var(--sq) * .18));font-weight:700;line-height:1;padding:2px 5px;border-radius:99px;background:var(--brass);color:var(--sea-ink,#0b1a24);pointer-events:none}
+.btok.sel .bface{box-shadow:0 0 0 max(calc(3px * var(--iz,1)),calc(var(--sq) * .03 + 3px)) var(--brass),0 0 0 max(calc(5px * var(--iz,1)),calc(var(--sq) * .03 + 6px)) var(--surface)}
+.btok.sel.active::before{margin-bottom:max(calc(8px * var(--iz,1)),calc(var(--sq) * .16))}   /* over the ✓ */
+.btok.sel::after{content:"✓";position:absolute;left:50%;top:calc(var(--sq) * -.14);transform:translateX(-50%);font-size:max(11px,calc(var(--sq) * .18));font-weight:700;line-height:1;padding:2px 5px;border-radius:99px;background:var(--brass);color:var(--sea-ink,#0b1a24);pointer-events:none}
 .bsel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:15;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;
   width:max-content;max-width:calc(100vw - 24px);border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 6px 18px rgba(0,0,0,.3)}
 .bsel[hidden]{display:none}
@@ -721,6 +722,9 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 @media (hover:hover) and (pointer:fine){.bribi:hover img,.bribi:hover span{box-shadow:0 0 0 3px var(--ring)}}
 .bribi:active img,.bribi:active span{transform:scale(.94)}
 .bribi.active img,.bribi.active span{box-shadow:0 0 0 3px var(--brass)}
+/* …and the ▶ its token has: colour is never the only sign */
+.bribi.active::before{content:"▶";position:absolute;left:50%;top:-5px;transform:translateX(-50%) rotate(90deg);z-index:1;font-size:12px;line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000}
+.bribi.next img,.bribi.next span{outline:2px dashed color-mix(in srgb,var(--brass) 80%,transparent);outline-offset:2px}
 .bribi i{position:absolute;left:4px;right:4px;bottom:1px;height:4px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}
 .bribi i b{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
 .bribi.down img,.bribi.down span{filter:grayscale(1);opacity:.7}
