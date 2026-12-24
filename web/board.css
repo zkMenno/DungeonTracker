@@ -706,13 +706,14 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 .bcard.chest{align-items:center;background:none;box-shadow:none;padding:0;gap:.2em;text-align:center;max-height:none;overflow:visible}
 .bcart{display:block;width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4));-webkit-user-drag:none}
 .bcard.chest .bct{max-width:100%;padding:.2em .7em;border-radius:calc(var(--fs) * .8);background:var(--surface);box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--line)}
-.bcard.chest .bchid{align-self:center;background:var(--surface);box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--line)}
+.bcard.chest .bchid{align-self:center;font-size:.9em;color:var(--ink);background:var(--surface);box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--line)}
 @media (hover:hover) and (pointer:fine){ .bcard.chest:hover{box-shadow:none} .bcard.chest:hover .bct{box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass)} }
 #bcview{grid-template-rows:minmax(0,1fr)}   /* the window never taller than the screen: its words scroll, its buttons stay */
 .bcbox:has(.bchbody){grid-template-rows:auto minmax(0,1fr)}
 .bcard.chest.done .bcart{filter:grayscale(.7);opacity:.75}
+.bcard.chest.hid{opacity:1} .bcard.chest.hid .bcart{opacity:.7}   /* the picture dims, its name and state stay readable */
 .bchbody{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;align-content:start;justify-items:center;padding:2px}
-.bchart{width:min(160px,40vw,24dvh);aspect-ratio:1;object-fit:contain}
+.bchart{width:min(160px,36vw,18dvh);aspect-ratio:1;object-fit:contain}
 .bchline,.bchcoins{margin:0;text-align:center;text-wrap:balance}
 .bchcoins{font-weight:700}
 .bchits{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
@@ -720,11 +721,13 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
   background:var(--raised);color:var(--ink);font:inherit}
 .bchn{font-weight:700;overflow-wrap:anywhere;min-width:0;max-width:100%}
 .bchs{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
-button.bchit{cursor:pointer;transition:border-color var(--t-small) ease,background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
+button.bchit{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;transition:border-color var(--t-small) ease,background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
 button.bchit:active{transform:scale(.97)}
 button.bchit:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 .bchit.mine{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))} .bchit.mine .bchs{color:var(--ink)}
-button.bchit:disabled{cursor:default;opacity:.6}
+.bcht{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bchgo{flex:none;font-size:.875rem;font-weight:700;color:var(--sea);border:1.5px solid currentColor;border-radius:var(--r-pill);padding:4px 12px} .bchit.mine .bchgo{color:var(--ink)}
+button.bchit:disabled{cursor:default;background:none;border-style:dashed} button.bchit:disabled .bchn{color:var(--muted)}
 @media (hover:hover) and (pointer:fine){ button.bchit:not(:disabled):hover{border-color:var(--brass)} }
 .bchbody.opening>*{animation:bchopen var(--t-sheet) var(--ease-out)}
 @keyframes bchopen{from{opacity:0;transform:translateY(-6px) scale(.97)}}

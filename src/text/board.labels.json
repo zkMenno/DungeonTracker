@@ -990,6 +990,8 @@
     "chestDm": "Chest window, after the share line, for the DM",
     "chestLeft": "Chest window: under an item there are more of",
     "chestTaken": "Chest window: an item a Hidden character took",
+    "chestTake": "Chest window: on an item a player can take",
+    "chestPut": "Chest window: on an item this player took",
     "chestGone": "Chest window: a homebrew item that was deleted",
     "chestCoins": "Chest window: the coins in it",
     "chestOffline": "Chest window: no connection",

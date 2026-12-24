@@ -142,7 +142,7 @@
     if (!picks() || ch.state !== 'open') return '<li class="bchit">' + body + '</li>';
     const full = ch.mode === 'each' ? ch.picks.some(p => p.mine) : ch.mode === 'choose' && ch.picks.length >= ch.n;
     const off = !live() || st.busy || gone || (!mine && (!(x.left > 0) || full));
-    return '<li><button type="button" class="bchit' + (mine ? ' mine' : '') + '" data-bc="pick" data-i="' + x.i + '" aria-pressed="' + mine + '"' + (off ? ' disabled' : '') + '>' + body + '</button></li>';
+    return '<li><button type="button" class="bchit' + (mine ? ' mine' : '') + '" data-bc="pick" data-i="' + x.i + '" aria-pressed="' + mine + '"' + (off ? ' disabled' : '') + '><span class="bcht">' + body + '</span>' + (off ? '' : '<span class="bchgo">' + (mine ? '{{board.cards.chestPut}}' : '{{board.cards.chestTake}}') + '</span>') + '</button></li>';
   }
   function paintChest(first) {
     const c = st.items.find(x => x.id === st.view), ch = st.chest; if (!c || !st.ref) return;
@@ -160,7 +160,7 @@
       + (ch && open ? (ch.items && ch.items.length ? '<ul class="bchits">' + ch.items.map(x => chestItem(ch, x)).join('') + '</ul>' : coins ? '' : '<p class="bchline">{{board.cards.chestEmpty}}</p>')
         + (coins ? '<p class="bchcoins">' + esc('{{plain:board.cards.chestCoins coins=' + coins + '}}') + '</p>' : '') : '')
       + '</div><p class="small dmmsg' + (st.msg ? ' bad' : '') + '" role="status">' + (st.live || !(may || (picks() && state === 'open')) ? esc(st.msg) : '{{board.cards.chestOffline}}') + '</p>'
-      + (o.stream() ? '' : '<div class="bhovbtns"><button type="button" class="btn' + (may ? '' : ' primary') + '" data-bc="shut">{{board.cards.close}}</button>'
+      + (o.stream() ? '' : '<div class="bhovbtns"><button type="button" class="btn' + (may || (picks() && state === 'open') ? '' : ' primary') + '" data-bc="shut">{{board.cards.close}}</button>'
         + (may ? '<button type="button" class="btn primary" data-bc="open"' + (st.live && !st.busy ? '' : ' disabled') + '>{{board.cards.chestOpen}}</button>' : '') + '</div>'));
     if (open) st.opening = false;   // the opening plays once
     v.querySelector('.bchbody').scrollTop = top;

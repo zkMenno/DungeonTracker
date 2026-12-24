@@ -82,6 +82,7 @@ const B = watch.B;
 
   // ── Picks ──
   await a.tap('.bchit[data-i="1"]');
+  ok('while there is something to take, Close isn\'t the filled button', await a.evaluate(() => !document.querySelector('#bcview .btn.primary') && document.querySelectorAll('#bcview .bchgo').length > 0));
   ok('Pip takes a potion: pressed there, named on the screen, 2 left', await until(a, () => !!document.querySelector('.bchit.mine[data-i="1"][aria-pressed="true"]')) && await until(tab, () => /2 of 3 left/.test(document.querySelector('#bcview').textContent)));
   await c.tap('.bchit[data-i="0"]');
   ok('the Hidden character\'s pick is "Taken" on the screen and Pip\'s phone', await until(tab, () => /Taken/.test(document.querySelector('.bchit').textContent)) && await until(a, () => { const x = document.querySelector('.bchit[data-i="0"]'); return /Taken/.test(x.textContent) && x.disabled; }));
@@ -99,6 +100,11 @@ const B = watch.B;
   await a.keyboard.press('Escape'); ok('Escape closes it, focus back on the chest', await shut(a) && await a.evaluate(() => document.activeElement.matches('.bcard.chest')));
   await a.keyboard.press('Enter'); await shown(a); await a.focus('.bchit[data-i="2"]'); await a.keyboard.press('Enter');
   ok('Enter on an item puts it back, and focus stays on it', await until(a, () => { const x = document.querySelector('.bchit[data-i="2"]'); return x.getAttribute('aria-pressed') === 'false' && document.activeElement === x; }));
+
+  await a.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  ok('200 % text at 390 px: nothing cut off sideways, Close in view', await a.evaluate(() => { const y = document.querySelector('.bchbody'), k = document.querySelector('#bcview [data-bc="shut"]').getBoundingClientRect(); return y.scrollWidth <= y.clientWidth && k.bottom <= innerHeight && [...document.querySelectorAll('.bchit')].every(x => x.scrollWidth <= x.clientWidth + 1); }));
+  await shoot(a, 'phone-text200-390'); await a.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  await a.keyboard.press('Escape'); await shut(a); await shoot(a, 'phone-map-open-390'); await a.focus('.bcard.chest'); await a.keyboard.press('Enter'); await shown(a);
 
   // ── A loaded scene: new cards, the same chest ──
   await call(d, '/api/board/scene', { table: tid, op: 'save', name: 'Vault' });

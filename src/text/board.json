@@ -830,6 +830,8 @@
     "chestDm": "Hand out the loot in the DM Tools, under Items.",
     "chestLeft": "{left} of {of} left",
     "chestTaken": "Taken",
+    "chestTake": "Take",
+    "chestPut": "Put back",
     "chestGone": "No longer here",
     "chestCoins": "Coins: {coins}. The DM shares them out.",
     "chestOffline": "Back online to open or pick.",
