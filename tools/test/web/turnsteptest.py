@@ -230,6 +230,8 @@ no = lambda r: r[0] == 409 and r[1].get('code') == 'turnsMoved'
 s, r = order(FA, **{'from': []}); A1 = r['turns']['at']; check('#1041: a table without a fight takes any order', s == 200 and now3().get('since') == FA, [s, r])
 s, r = order(FA, A1, 2); A2 = r['turns']['at']
 s, r2 = order(FA, A2, 3); check('7: the server\'s times only rise', A1 < A2 < r2['turns']['at'], [A1, A2, r2])
+AHEAD = int(time.time() * 1000) + 60000; req('PATCH', '/api/collections/tables/records/' + T3, {'turns': dict(now3(), at=AHEAD)}, _su())   # as if the server's clock was set back a minute
+s, r2 = order(FA, AHEAD, 3); check('7: …also when its clock goes back', s == 200 and r2['turns']['at'] == AHEAD + 1, r2)
 check('7: …the DM\'s order carries the players\' time', stored(T3)[0]['turns_dm']['at'] == r2['turns']['at'], stored(T3))
 r = order(FA, A1, 9); check('the same fight, an older base: 409 with the running order', no(r) and r[1]['turns']['round'] == 3 and r[1]['ended'] is None, r)
 r = order(FA, 0, 9); check('…and no base at all is the oldest', no(r), r)

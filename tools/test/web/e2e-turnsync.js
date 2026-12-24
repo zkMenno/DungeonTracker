@@ -126,6 +126,12 @@ const B = watch.B;
     ok('a step\'s read arrives after End and Undo, before End is out: the fight runs on', await until(async () => await runs() === f) && await stays(f) && (await here(m)).on, [await rec(), await here(m)]);
     await m.unroute('**/api/tables/turns', ends);
 
+    // the server's database was put back to an older copy (review): what this device heard is newer than the server's note
+    await until(async () => { await idle(m); return true; }); await m.click('#dmend'); await until(async () => !await runs()); await idle(m);
+    await m.evaluate(k => { const o = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({ at: o.at + 3600000, f: 1600000000000 })); }, 'dm-heard-' + tid);
+    await newFight(m); await until(async () => !(await here(m)).on); f = await newFight(m);
+    ok('after a restore of the server: New fight is refused once at most, then goes out', await until(async () => await runs() === f) && await stays(f), [await rec(), await here(m), f]);
+
     // ── 18: a second tab's slow first look, while the first tab starts a new fight ──────────────────────────
     await idle(m); await m.click('#dmend'); await until(async () => !await runs()); await idle(m);
     const m2 = await m.context().newPage(); m2.setDefaultTimeout(20000); watch(m2, errs); let go; const held = new Promise(r => { go = r; }); let got = false;

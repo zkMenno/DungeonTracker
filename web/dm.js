@@ -608,14 +608,17 @@
     clearTimeout(st.retry);
     // from, ends, id, undo (#1041, server table_utils turnsFresh): an order for a fight that ended or was replaced meanwhile
     // is refused, so a device that wakes never puts it back
-    const base = st.srvAt[tid], moved = [], p = T.p || {}, now = () => st.cur && st.cur.id === tid && turnsGet().since === T.since;
+    const knew = heardAll(tid).at, base = st.srvAt[tid], moved = [], p = T.p || {}, now = () => st.cur && st.cur.id === tid && turnsGet().since === T.since;
     try { const r = await api('/api/tables/turns', Object.assign({ table: tid, turns: body }, T.p === undefined ? {} : { from: p.from || null }, dm ? { dm } : {}, base ? { base } : {}, p.ends ? { ends: p.ends, id: p.id } : {}, p.undo ? { undo: p.undo } : {}));
       const e = (r && (r.turns || r.ended)) || {}; heard(tid, e.at, e.since || e.of);
       if (now()) { const N = turnsGet(); if (N.p !== null && JSON.stringify(N.p) === JSON.stringify(T.p)) taken(N); }
       if (st.cur && st.cur.id === tid) { if (unsaved && body) st.early = body.since; st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
       const s = e && e.status;
-      if (s === 409 && e.response && e.response.code === 'turnsMoved') { const n = e.response.ended; st.unsent = false; if (again) st.again = true;
+      if (s === 409 && e.response && e.response.code === 'turnsMoved') { const n = e.response.ended, a = n || e.response.turns; st.unsent = false;
+        // older than what this device knew before it sent: the server went back (a database restored), so its word counts
+        if (a && +a.at < knew) { st.srvAt[tid] = +a.at; store.set('dm-heard-' + tid, JSON.stringify({ at: +a.at, f: +a.since || +a.of || 0 })); }
+        if (again) st.again = true;
         // over on the server: over here too (another press here meanwhile goes next)
         if (n && now()) { heard(tid, n.at, n.of); endHere(); st.again = false; }
         else if (!n && now()) moved.push(e.response.turns || {}); }   // (sent again for the save: still owed once the newer turn is taken on)
