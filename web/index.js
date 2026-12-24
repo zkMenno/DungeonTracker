@@ -244,7 +244,7 @@ async function renderLogin(mode) {
   async function loginGo(e) {
     // what goes wrong shows under the box it is about, and stays until the next try (DESIGN.md §12)
     const under = (box, t) => box ? fieldErr(box, t) : t && msg(t, true);   // (the card went meanwhile: the pop-up)
-    const codeErr = t => { if (f.code && f.isConnected) { f.code.focus(); f.code.select(); } under($('#codebox'), t); };
+    const codeErr = t => { if (f.code && backTo(f.code)) f.code.select(); under($('#codebox'), t); };
     const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim().replace(/[A-Z]/g, c => c.toLowerCase());   // any case is the same account (#451; the server does it too)
     f.querySelectorAll('.pwerr').forEach(p => { p.hidden = true; });   // a new try: the last one's message goes
     if (!f.email.checkValidity()) { f.email.focus(); return under($('#embox'), email ? '{{plain:home.login.notAnEmail}}' : '{{plain:home.login.typeYourEmailFirst2}}'); }
@@ -255,7 +255,7 @@ async function renderLogin(mode) {
       // (it differs for accounts with and without a password), so it is shown as it is; the fixed text is the fallback.
       // Anything else: the mail didn't go out.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        const box = f.code || f.email; if (box.isConnected) box.focus();   // (the button was off while it sent, so it lost the focus)
+        backTo(f.code || f.email);   // (the button was off while it sent, so it lost the focus)
         under($('#codebox') || $('#embox'), netErr(err) || (err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
           : '{{plain:home.login.couldnTSendThe}}')); }
       return;

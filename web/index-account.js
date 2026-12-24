@@ -40,7 +40,7 @@ async function saveName(e) {
   try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); msg('{{plain:home.account.savedYourLinksNow name=' + r.username + '}}'); renderHome(); }
   catch (err) { const t = (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}';
     if (!e.target.offsetParent) return msg(t, true);   // another tab is open by now: the pop-up
-    e.target.u.focus(); fieldErr(e.target, t); }
+    backTo(e.target.u); fieldErr(e.target, t); }
 }
 
 // ── Passwords ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -55,6 +55,13 @@ function peek() {
   });
 }
 new MutationObserver(() => peek()).observe(document.getElementById('main'), { childList: true, subtree: true });
+// After a refusal: the focus back in the box it is about, unless the player types in another box by now (on a slow line
+// the rest of a password would land in this one, in plain sight). True when the box has it.
+function backTo(box) {
+  const a = document.activeElement;
+  if (box.isConnected && !(a && a !== box && a.matches('input,textarea'))) box.focus();
+  return document.activeElement === box;
+}
 // Errors in a form show right under its boxes (not as a pop-up at the top or bottom of the page; DESIGN.md §12).
 // fieldErr(box, '') hides it.
 function fieldErr(box, text) {

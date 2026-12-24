@@ -32,6 +32,13 @@ const B = watch.B, MAIL = watch.MAIL;
   await p.context().setOffline(true); await p.fill('input[name=email]', email); await p.click('button[value=code]'); await watch.until(p, () => { const e = document.querySelector('#embox .pwerr'); return e && !e.hidden; });
   const off = { t: await emErr(), focus: await p.evaluate(() => document.activeElement.name) }; await p.context().setOffline(false);
   ok('offline: a code that can’t be sent says so in the card, the email box in focus', !!off.t && off.focus === 'email', off);
+  // a send that fails late, while the player types a password by now: the focus stays there, the password stays whole
+  let fail; const held = new Promise(r => { fail = r; }); await p.route(/request-otp/, async r => { await held; await r.fulfill({ status: 429, contentType: 'application/json', body: '{"status":429,"message":"Too many codes asked for this email.","data":{}}' }); });
+  await p.click('button[value=code]'); await p.click('input[name=password]'); await p.keyboard.type('Secret'); fail(); await watch.until(p, () => /Too many codes/.test((document.querySelector('#embox .pwerr') || {}).textContent)); await p.keyboard.type('-pass-1');
+  const late = await p.evaluate(() => [document.querySelector('#authemail').value, document.querySelector('#authpw').value]);
+  ok('a send that fails late leaves the focus where the player types', late[0] === email && late[1] === 'Secret-pass-1', { email: late[0] === email, pw: late[1].length });
+  await p.unroute(/request-otp/); await p.evaluate(() => { document.querySelector('#authpw').value = ''; document.querySelector('#authemail').value = ''; document.querySelector('#pwforgot').click(); });
+  ok('Forgot your password with no email: one message, not two', await p.evaluate(() => [...document.querySelectorAll('#login .pwerr')].filter(e => !e.hidden).length === 1));
   await p.fill('input[name=email]', email); await p.click('button[value=code]');
   await p.waitForSelector('input[name=code]');
   const code = await codeFor(email); ok('a code arrives by email for a new address', !!code);
