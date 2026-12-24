@@ -106,7 +106,7 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dmmain .dmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}
 .dmheadt{display:block;min-width:0;flex-grow:1;flex-shrink:1;flex-basis:min-content} .dmheadb{margin-left:auto} .dmhead>.dmban{flex:0 0 100%}
-.dmname{overflow-wrap:break-word;font-family:var(--f-display);font-size:1.5rem;line-height:1.15}
+.dmmain .dmname{overflow-wrap:break-word;font-family:var(--f-display);font-size:min(1.4rem,11vw);line-height:1.15}
 }
 /* the tab row on a phone, or with large text on a wider screen: a picture over a short word, each 44 px or more. Where the seven don't
    fit it scrolls sideways (#1073), and a fade with an arrow says more tabs follow (.morel / .morer: dm.js tabsEdge). The strip
@@ -219,7 +219,7 @@ details.dmbecome:not([open]){gap:0}
 .dmturnl li.on .dmtn::before{content:"▶";position:absolute;left:0;color:var(--brass)}   /* beside the name's first line, also when a long word fills it */
 /* Party sheets (#39, dm.js partyCard): one link a sheet; the name wraps whole, the race and classes under it */
 .dmpartyl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
-.dmpartya{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "s s";gap:2px 12px;align-items:baseline;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .12s ease,transform var(--t-press) var(--ease-out)}
+.dmpartya{display:grid;align-content:center;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "s s";gap:2px 12px;align-items:baseline;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .12s ease,transform var(--t-press) var(--ease-out)}
 @media (hover:hover) and (pointer:fine){
 .dmpartya:hover{border-color:var(--brass)}
 }
@@ -329,7 +329,7 @@ details.dmbecome:not([open]){gap:0}
 @media (max-width:22.5em){ .foebk .foetctl .btn{padding-left:8px;padding-right:8px;font-size:1rem} }
 .foemode{margin-left:auto}
 #foebres>.saverow{margin-top:12px}
-.foelic{margin:12px 0 0;font-size:.875rem}
+#foebres>.foelic{margin:12px 0 0;font-size:.875rem}
 .foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
 .foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
