@@ -146,7 +146,7 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   // Account: the username box and the Units and Light/dark switches pushed the page 36 px sideways at 200 % (break-ui, 19 Dec)
   await check('account', async () => { await p.goto(B + '/'); await p.waitForSelector('[role=tab]');
-    await p.evaluate(() => [...document.querySelectorAll('[role=tab]')].find(e => /Account/.test(e.textContent)).click()); await p.waitForSelector('#uname input'); });
+    await p.evaluate(() => document.querySelector('[data-hometab=account]').click()); await p.waitForSelector('#uname input'); });
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });

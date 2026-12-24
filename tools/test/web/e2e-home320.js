@@ -239,8 +239,34 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
         await p.click('[data-hometab=party]');
         const rf = await p.evaluate(() => { const b = document.querySelector('#camprefresh'), r = b.getBoundingClientRect(); return { name: b.innerText.trim() || b.textContent.trim(), w: r.width, h: r.height }; });
         ok(`campaigns 320 ${scheme}: Refresh is 44 px or more both ways and keeps its name`, /Refresh/.test(rf.name) && rf.w >= 44 && rf.h >= 44, rf);
-        await p.click('[data-hometab=chars]');
+        // a choice saved after the server read the list but before the list is drawn (#1082): the menu, the list in memory
+        // and the list kept on this device show the new one. The answer is held back while the choice is saved.
+        { let go; const gate = new Promise(r => { go = r; }); let read; const got = new Promise(r => { read = r; });
+          await p.unroute(/\/api\/collections\/characters\/records(\?|$)/);
+          await p.route(/\/api\/collections\/characters\/records\?/, async r => { const res = await r.fetch(); read(); await gate; await r.fulfill({ response: res }); });
+          await p.goto(B + '/'); await p.click('[data-hometab=chars]'); await p.waitForSelector('#mine .ch details.vismenu'); await got;
+          const was = await p.evaluate(async () => (await pb.collection('characters').getOne(document.querySelector('#mine .vismenu').dataset.vis)).visibility), want = was === 'public' ? 'private' : 'public';
+          await p.click('#mine .ch .vismenu summary');
+          // (this device's copy may already say the wanted one: the earlier parts of this test wrote it; then set it back first)
+          await p.evaluate(v => document.querySelector(`#mine .vismenu [data-v=${v}]`).setAttribute('aria-pressed', 'false'), want);
+          const put = p.waitForResponse(r => r.request().method() === 'PATCH' && /characters\/records\//.test(r.url())); await p.click(`#mine .vismenu [data-v=${want}]`); await put;
+          await watch.until(p, () => !document.querySelector('#mine .vismenu[open]'), null, 5000);
+          go(); await p.waitForSelector('#shared[data-ready]', { state: 'attached' });
+          const now = await p.evaluate(() => { const m = document.querySelector('#mine .vismenu'); return { menu: m.querySelector('[aria-pressed=true]').dataset.v, mem: loadLists.list.find(c => c.id === m.dataset.vis).visibility,
+            kept: JSON.parse(localStorage.getItem('sheet-list')).find(c => c.id === m.dataset.vis).visibility }; });
+          ok(`home 320 ${scheme}: a choice saved while the list loads stays on screen, in memory and on this device`, now.menu === want && now.mem === want && now.kept === want, { was, want, now });
+          await p.unroute(/\/api\/collections\/characters\/records\?/); }
       }
+      // #969 items 6, 8 and 10: the DM Tools strip as wide as the tabs, in one row; the invite's buttons on the card's two
+      // edges and its text as wide as the card; Inscribe on the right edge with the name box filling the row
+      { const box = sel => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height) }; }, sel);
+        await p.click('[data-hometab=chars]'); const strip = await box('.dmentry'), layout = await box('.homelayout'), dm = await box('.dmentry a');
+        ok(`home ${w} ${scheme}: the DM Tools strip is as wide as what is under it, in one row, its button at the right`, strip.l === layout.l && strip.r === layout.r && strip.h <= 56 && strip.r - dm.r <= 6, { strip, layout, dm });
+        await p.click('[data-hometab=party]'); const text = await box('.invite > p'), row = await box('.invite .saverow'), copy = await box('#invcopy'), share = await box('#invshare');
+        const wrap = await p.evaluate(() => getComputedStyle(document.querySelector('.invite > p')).textWrapStyle || getComputedStyle(document.querySelector('.invite > p')).textWrap);
+        ok(`campaigns ${w} ${scheme}: Copy link on the left edge, Share invite on the right, the text not cut short`, copy.l === row.l && share.r === row.r && text.l === row.l && text.r === row.r && /pretty/.test(wrap), { text, row, copy, share, wrap });
+        await p.click('[data-hometab=account]'); const nm = await box('#uname .row'), inp = await box('#uname input'), go = await box('#uname button');
+        ok(`settings ${w} ${scheme}: Inscribe on the right edge, the name box fills the rest of the row`, go.r === nm.r && inp.l === nm.l && go.l - inp.r <= 16 && inp.h > 0, { nm, inp, go }); }
       await p.click('[data-hometab=account]'); await p.waitForSelector('.unitseg');
       if (w === 320) {
       const lone = await loneWord(p, '.htab[data-tab=account] .pwseg button, .htab[data-tab=account] .secbtns .btn, .htab[data-tab=account] .btn');

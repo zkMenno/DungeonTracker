@@ -128,7 +128,7 @@
     "signOutEverywhere": "Sign out everywhere",
     "signOutEverywhereWhy": "For a lost phone or a shared computer. Every device has to sign in again.",
     "removePassword": "Remove the password",
-    "removePasswordWhy": "If someone else may know it. They sign in with emailed codes until they set a new one in Account.",
+    "removePasswordWhy": "If someone else may know it. They sign in with emailed codes until they set a new one in Settings.",
     "moveToNewEmail": "Move to a new email",
     "moveToNewEmailWhy": "Only when they lost the old address and you’re sure it’s them. Social logins are unlinked and every device signed out; they sign in with a code at the new address.",
     "storage": "Upload allowance",
