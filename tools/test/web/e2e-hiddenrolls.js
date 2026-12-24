@@ -45,8 +45,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
   await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 2, null, { timeout: 10000 });
   if (await d.$('#dmend')) await d.click('#dmend'); await d.click('#dmfight');
-  if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await d.click('#foeeach');
-  if (await d.getAttribute('#foehid', 'aria-checked') === 'true') await d.click('#foehid');
+  if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await dmTab.sw(d, '#foeeach');
+  if (await d.getAttribute('#foehid', 'aria-checked') === 'true') await dmTab.sw(d, '#foehid');
   ok('"Behind the screen" is off', await d.getAttribute('#foehid', 'aria-checked') !== 'true');
 
   // the players' feed, as Pip's sheet holds it, and the DM's both feeds
@@ -107,7 +107,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
   await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 4, null, { timeout: 10000 });
   if (await d.$('#dmend')) await d.click('#dmend'); await d.click('#dmfight');
-  if (await d.getAttribute('#foeeach', 'aria-checked') === 'true') await d.click('#foeeach');
+  if (await d.getAttribute('#foeeach', 'aria-checked') === 'true') await dmTab.sw(d, '#foeeach');
   ok('"Roll each" is off and "Behind the screen" still off', await d.getAttribute('#foeeach', 'aria-checked') !== 'true' && await d.getAttribute('#foehid', 'aria-checked') !== 'true');
   const n2 = (await pfeed()).length;
   await d.waitForSelector('#foeinit:not([disabled])'); await d.click('#foeinit');
@@ -155,7 +155,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
   await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });
   if (await d.$('#dmend')) await d.click('#dmend'); await d.click('#dmfight');
-  if (await d.getAttribute('#foeeach', 'aria-checked') === 'true') await d.click('#foeeach');
+  if (await d.getAttribute('#foeeach', 'aria-checked') === 'true') await dmTab.sw(d, '#foeeach');
   const n4 = (await pfeed()).length;
   await d.waitForSelector('#foeinit:not([disabled])'); await d.click('#foeinit');
   await a.waitForFunction(n => SR.feed.length >= n + 2, n4, { timeout: 8000 }).catch(() => {});

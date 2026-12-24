@@ -366,12 +366,14 @@ body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,
 /* "New to D&D?" (#629): the empty list and the first "Add your character" screen. A plain bordered box, no left bar */
 .newdnd{margin-top:16px;padding:16px;border-radius:12px;border:1px dashed var(--line);min-width:0}
 #main .newdnd h2{margin:0 0 4px;font-size:1.25rem}
-.newdnd summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;list-style:none;margin:-16px;padding:16px;border-radius:12px}
+.newdnd summary{display:flex;align-items:center;gap:12px;min-height:var(--tap);margin:-16px;padding:8px 16px;box-sizing:border-box;cursor:pointer;list-style:none;border-radius:12px}
 .newdnd summary::-webkit-details-marker{display:none}
-.newdnd summary .small{display:block} .newdnd summary .xchev{flex:none;margin-right:4px}
-.newdnd[open] summary{margin-bottom:0;padding-bottom:12px} .newdnd[open] summary .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
-.newdnd summary:active{background:color-mix(in srgb,var(--brass) 10%,transparent)}
-@media (hover:hover) and (pointer:fine){.newdnd summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)}}
+#main .newdnd summary h2{margin:0;font-size:1.125rem}
+.newdnd summary .xchev{margin-left:auto;flex:none;color:var(--brass)}
+.newdnd[open] summary .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
+.newdnd[open] summary{margin-bottom:8px}
+@media (hover:hover) and (pointer:fine){ .newdnd summary:hover{background:var(--raised)} }
+.newdnd summary:active{background:var(--raised)}
 .newdnd ol{margin:0;padding-left:24px;display:grid;gap:4px;line-height:1.45;font-size:var(--read)}
 .newdnd li{overflow-wrap:anywhere;text-wrap:pretty}
 .newdnd a{color:var(--ink);text-decoration:underline}

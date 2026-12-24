@@ -16,13 +16,12 @@ const GUIDE = 'https://www.dndbeyond.com/posts/1059-how-to-create-your-first-dun
     return { shown: !!n && n.offsetHeight > 0, steps: n ? n.querySelectorAll('li').length : 0, href: a && a.href, target: a && a.target, rel: a && a.rel,
       wide: document.documentElement.scrollWidth > innerWidth }; });
   await watch.signUp(p, B, 'newplayer' + Date.now() + '@example.test');
-  // folded on step 1 (#1075, U17): the how-to box above it already says how to make a character public
-  const fold = () => p.evaluate(() => { const n = document.querySelector('details.newdnd'), s = n && n.querySelector('summary'), l = n && n.querySelector('ol');
-    return { open: !!n && n.open, name: s ? s.textContent : '', tap: s ? s.getBoundingClientRect().height : 0, list: !!l && l.checkVisibility() }; });
-  let f = await fold(), s;
-  ok('first "Add your character" screen: "New to D&D?" is there, folded shut, 44 px or more to tap', !f.open && !f.list && /New to D&D\?/.test(f.name) && f.tap >= 44, JSON.stringify(f));
-  await p.focus('.newdnd summary'); await p.keyboard.press('Enter'); f = await fold(); s = await look();
-  ok('…Enter on it (or a tap) opens its three steps', f.open && f.list && s.shown && s.steps === 3, JSON.stringify([f, s]));
+  let s = await look();
+  ok('first "Add your character" screen shows "New to D&D?" with three steps', s.shown && s.steps === 3, JSON.stringify(s));
+  // folded there: the box above already says how to make a character public (#1075); one tap or Enter opens it
+  const fold = () => p.evaluate(() => { const d = document.querySelector('details.newdnd'), r = d.querySelector('summary').getBoundingClientRect(); return { open: d.open, h: r.height, list: d.querySelector('ol').checkVisibility() }; });
+  let f = await fold(); ok('…folded, its line 44 px or more to tap', !f.open && !f.list && f.h >= 44, f);
+  await p.focus('.newdnd summary'); await p.keyboard.press('Enter'); f = await fold(); ok('…Enter opens it', f.open && f.list, f); s = await look();
   ok('its link is D&D Beyond\'s own guide, in a new tab', s.href === GUIDE && s.target === '_blank' && /noopener/.test(s.rel), JSON.stringify(s));
   ok('nothing wider than a 390 px phone', !s.wide);
   if (process.env.OUT) await p.screenshot({ path: require('path').join(process.env.OUT, 'newplayer-onboarding-390.png'), fullPage: true });
@@ -38,7 +37,7 @@ const GUIDE = 'https://www.dndbeyond.com/posts/1059-how-to-create-your-first-dun
   await p.evaluate(async () => { const l = await pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }) });
     for (const c of l) await pb.collection('characters').delete(c.id); try { localStorage.removeItem('sheet-list'); } catch (_) {} await loadLists(); });
   await p.waitForSelector('#mine .noch');
-  s = await look(); ok('an empty My characters list shows "New to D&D?", not folded', s.shown && s.steps === 3 && !(await p.$('details.newdnd')) && s.href === GUIDE, JSON.stringify(s));
+  s = await look(); ok('an empty My characters list shows "New to D&D?"', s.shown && s.steps === 3 && s.href === GUIDE, JSON.stringify(s));
   if (process.env.OUT) await p.screenshot({ path: require('path').join(process.env.OUT, 'newplayer-home-390.png'), fullPage: true });
   ok('no page errors', !errs.length, errs.join(' | '));
   await b.close();

@@ -98,6 +98,10 @@ const B = watch.B;
   const ph = await d.evaluate(() => { const tops = [...document.querySelectorAll('[data-dmtab]')].map(b => Math.round(b.getBoundingClientRect().top)), hs = [...document.querySelectorAll('[data-dmtab]')].map(b => b.getBoundingClientRect().height);
     return { row: new Set(tops).size === 1, tall: hs.every(x => x >= 44), fab: document.querySelector('#dmfab').getClientRects().length > 0, head: document.querySelector('#dmdicebtn').getClientRects().length > 0, wide: document.documentElement.scrollWidth <= innerWidth }; });
   ok('390 px: the seven tabs in one row, each 44 px tall or more; the round 🎲 shows, the header button doesn\'t; nothing sideways', ph.row && ph.tall && ph.fab && !ph.head && ph.wide, ph);
+  // #1077: on a phone the table's name is the title, so the first card starts in the upper half (it started past it), also with a long name
+  const top = await d.evaluate(() => { const h = document.querySelector('h1'), m = document.querySelector('.dmhead a[href^="/board/"]').getBoundingClientRect(), n = document.querySelector('.dmhead').getBoundingClientRect(); scrollTo(0, 0);
+    return { h1: h.textContent.trim(), h1Tall: h.getBoundingClientRect().height, card: Math.round(document.querySelector('#dmoparty').getBoundingClientRect().top + scrollY), map: m.right <= n.right && m.bottom <= n.bottom }; });
+  ok('390 px: the page title is for screen readers only, Open map sits inside the header, the first card starts above 380 px of 844', /Dungeon Master Tools/.test(top.h1) && top.h1Tall <= 1 && top.map && top.card < 380, top);
   await d.click('#dmfab');
   await d.waitForFunction(() => { const s = document.querySelector('#dmsheet'); return s && getComputedStyle(s).opacity === '1'; });   // (its fade done)
   await d.screenshot({ path: watch.shot('dmtabs-dice-390-dark.png') });

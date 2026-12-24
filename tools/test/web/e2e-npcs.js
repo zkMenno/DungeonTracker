@@ -26,7 +26,7 @@
 //  12. The one uploader (#294): the picture area holds the drop zone and the DM's storage line; a picture dragged
 //      onto the zone, or pasted into it, opens Remove background (Cancel sends nothing); a picture pasted into the notes
 //      sends nothing; storage full (an admin's 1 MB, 3 MB used): the full message with that quota, nothing stored.
-//  10. Screenshots (npcs-*.png in $OUT): the tab bar at 320 px (and nothing spills out of it), the list and the open
+//  10. Screenshots (npcs-*.png in $OUT): the tab bar at 320 px (it scrolls there, #1077), the list and the open
 //      profile at 390 and 1280, light and dark, and the framing step; the enemy picture upload shows the same step.
 // Run: node tools/test/web/e2e-npcs.js [server URL], or through bash tools/verify.sh e2e-npcs.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), zlib = require('zlib'), fs = require('fs');
@@ -254,8 +254,8 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
       const ctx = await b.newContext({ storageState: state, viewport: { width: w, height: 844 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
       const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
       await p.goto(B + '/dm.html#npcs'); await p.waitForSelector('#dmnpcs .npcrow');
-      const bar = await p.evaluate(() => { const n = document.querySelector('.dmtabs'); return { fits: n.scrollWidth <= n.clientWidth + 1, clipped: [...n.querySelectorAll('.dmtl')].filter(l => l.scrollWidth > l.clientWidth + 1).map(l => l.textContent) }; });
-      ok(w + ' px: the six tabs fit the bar, no label cut', bar.fits && !bar.clipped.length, bar);
+      const bar = await p.evaluate(() => { const n = document.querySelector('.dmtabs'); return { fits: n.scrollWidth <= n.clientWidth + 1, more: n.matches('.morel,.morer'), clipped: [...n.querySelectorAll('.dmtl')].filter(l => l.scrollWidth > l.clientWidth + 1).map(l => l.textContent) }; });
+      ok(w + ' px: the tabs ' + (w === 390 ? 'fit the bar' : 'scroll, with an arrow') + ', no label cut', (w === 390 ? bar.fits : !bar.fits && bar.more) && !bar.clipped.length, bar);
       if (w === 320) { await p.locator('.dmtabs').screenshot({ path: OUT + '/npcs-tabs-320.png' }); await p.screenshot({ path: OUT + '/npcs-list-320.png' }); }
       else {
         await p.screenshot({ path: OUT + '/npcs-list-390.png' }); await p.emulateMedia({ colorScheme: 'dark' }); await p.screenshot({ path: OUT + '/npcs-list-390-dark.png' });
