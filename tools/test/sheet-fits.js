@@ -1,7 +1,7 @@
 // The sheet's drawers, windows and roll card hold a narrow phone and a big text size (#1098), and three things that
 // drifted from DESIGN.md §12 stay right. On test sheets in the web app (lib.js, no PocketBase):
 //   - at 320 px, at 390 px, and at 390 and 320 px with the phone's text size at 200 % (and 390 px at 130 %): HP (full, at
-//     0 with the death saves, with the free roll open), Conditions, Core stats, Speed, short and long rest, the ☰
+//     0 with the death saves, with the free roll open), Conditions, Core stats, Speed, short and long rest, an item picked in Add item, the ☰
 //     theme switch, Found something? and an attack's roll card: nothing sticks out of the page or its box, no word runs out of its
 //     button or sits under another one, and no word is broken over two lines
 //   - the picked tab shows whole, clear of the ‹ › arrows and the fade over the strip's ends, on every tab
@@ -23,9 +23,13 @@ const SCREENS = [
   ['Long rest', SWB, '#restbox', p => p.evaluate(() => openRest('long'))],
   ['Theme', RF, '#menubox', async p => { await p.click('#menubtn'); await p.click('[data-act="menuview"][data-v="skin"]'); }],
   ['Found something', RF, '.lootbox', async p => { await p.evaluate(() => { showTab('gear'); openLoot(); }); await p.waitForSelector('#lootname'); }],
+  ['Add item, one picked', RF, '.ibox', async p => { await p.evaluate(() => { showTab('gear'); openItemPicker(); }); await p.waitForSelector('.ibox [data-i="pick"]'); await p.evaluate(() => document.querySelector('.ibox [data-n="Potion of Healing"]').click()); }],
+  ['Attack, one or two hands', 'stoutreed', '#dock .roll', async p => { await p.evaluate(() => { startAttack(D.weapons.find(w => w.versatile), { mode: 'norm' }); }); await wait(p); }],
   ['Damage', RF, '#dock .roll', async p => { await p.evaluate(() => document.querySelector('[data-hit]').click()); await wait(p); await p.evaluate(() => document.querySelector('#dock [data-act="rolldmg"]').click()); await wait(p); }],
   ['Attack', RF, '#dock .roll', async p => { await p.evaluate(() => document.querySelector('[data-hit]').click()); await wait(p); }],
 ];
+// their main buttons, which sit on the right
+const MAIN = { 'Long rest': '[data-act="finishlong"]', Attack: '#dock [data-act="rolldmg"]', 'Attack, one or two hands': '#dock [data-act="rolldmg"]', 'Add item, one picked': '.ibox [data-i="add"]' };
 // what sticks out of box (or the page), runs out of its button, is covered by one, or breaks inside a word
 const look = (p, sel) => p.evaluate(sel => {
   const box = document.querySelector(sel), B = box.getBoundingClientRect(), out = [], split = [], spill = [], under = [], w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let n;
@@ -53,8 +57,8 @@ withBrowser(async b => {
       const L = await look(p, sel);
       check(name + ' at ' + at + ': nothing sticks out, no word leaves its button, is covered or breaks in two', L.page <= 0 && L.wide <= 1 && !L.out.length && !L.spill.length && !L.under.length && !L.split.length, L);
       await shot(p, 'sheet-fits-' + name.replace(/\W+/g, '-').toLowerCase() + '-' + w + '-' + s * 100);
-      if (name === 'Long rest' || name === 'Attack') {
-        const gap = await p.evaluate(([sel, main]) => { const x = document.querySelector(sel).getBoundingClientRect(), m = [...document.querySelectorAll(main)].pop().getBoundingClientRect(); return Math.round(x.right - m.right); }, [sel, name === 'Attack' ? '#dock [data-act="rolldmg"]' : '[data-act="finishlong"]']);
+      if (MAIN[name]) {
+        const gap = await p.evaluate(([sel, main]) => { const x = document.querySelector(sel).getBoundingClientRect(), m = [...document.querySelectorAll(main)].pop().getBoundingClientRect(); return Math.round(x.right - m.right); }, [sel, MAIN[name]]);
         check(name + ' at ' + at + ': the main button sits on the right', gap >= 0 && gap <= 24, gap);
       }
       check(name + ' at ' + at + ': no page errors', !p.errs.length, p.errs);
