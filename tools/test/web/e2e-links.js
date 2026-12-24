@@ -39,7 +39,7 @@ const B = watch.B;
     ok('…a late refusal takes no typed words from another box', words[0] === 'Hello world' && !/world/.test(words[1]), words); await p.unroute(/users\/records\//); await p.keyboard.press('Escape'); await watch.until(p, () => !document.querySelector('#fbpop.show')); }
   // …nor from an open window where the player is on a button (#1092)
   { let go; const held = new Promise(r => { go = r; }); await p.route(/users\/records\//, async r => { if (r.request().method() !== 'PATCH') return r.continue(); await held; await r.continue(); });
-    await p.evaluate(() => { document.querySelector('#ustep .pwerr').hidden = true; }); await p.click('#ustep .btn.primary'); await p.click('.foot [data-feedback]'); await p.waitForSelector('#fbpop.show'); await p.focus('#fbpop .fbcancel'); go();
+    await p.evaluate(() => { document.querySelector('#ustep .pwerr').hidden = true; }); await p.click('#ustep .btn.primary'); await p.click('.foot [data-feedback]'); await p.waitForSelector('#fbpop.show'); await watch.until(p, () => document.activeElement.id === 'fbtext'); await p.focus('#fbpop .fbcancel'); go();
     await watch.until(p, () => !document.querySelector('#ustep .pwerr').hidden);
     ok('…nor the focus from a button in an open window', await p.evaluate(() => document.activeElement === document.querySelector('#fbpop .fbcancel'))); await p.unroute(/users\/records\//); await p.keyboard.press('Escape'); await watch.until(p, () => !document.querySelector('#fbpop.show')); }
   await p.fill('#ustep input[name=u]', 'a!'); await p.click('#ustep button[value=go]');

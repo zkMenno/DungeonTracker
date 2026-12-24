@@ -371,7 +371,7 @@ body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,
 #main .newdnd summary h2{margin:0;font-size:1.125rem}
 .newdnd summary .xchev{margin-left:auto;flex:none;color:var(--brass)}
 .newdnd[open] summary .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
-.newdnd[open] summary{margin-bottom:4px}
+.newdnd[open] summary{margin-bottom:8px}
 @media (hover:hover) and (pointer:fine){ .newdnd summary:hover{background:var(--raised)} }
 .newdnd summary:active{background:var(--raised)}
 .newdnd ol{margin:0;padding-left:24px;display:grid;gap:4px;line-height:1.45;font-size:var(--read)}
