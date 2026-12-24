@@ -2640,7 +2640,7 @@
     if (st.mapLib) { libPanel(p); return; }
     p.innerHTML = panelHead('{{board.maps.title}}', { help: true })
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
-      + '<p class="small muted bhow">{{board.maps.limits}}</p><div class="bprow"><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
+      + '<p class="small muted' + (st.maps.length >= MAPS_MAX ? '' : ' bhow') + '">{{board.maps.limits}}</p><div class="bprow"><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>'
       + '<h3 class="bskh">{{board.maps.library}}</h3><div class="bprow"><button type="button" class="btn" data-act="maplib">{{board.maps.libraryOpen n=' + (mlib && mlib.maps ? mlib.maps.length : 216) + '}}</button></div>'
       + '<h3 class="bskh">{{board.maps.ground}}</h3><p class="small muted bhow">{{board.maps.groundHow}}</p><ul class="bskset bground">'
       + terrain().ids.map(id => '<li><button type="button" class="bskb" data-act="ground" data-id="' + esc(id) + '"' + (st.maps.length >= MAPS_MAX ? ' disabled' : '') + '><img src="' + tileSrc(id) + '" alt="" loading="lazy" decoding="async"><span class="small">' + esc(tileName(id)) + '</span></button></li>').join('') + '</ul>';

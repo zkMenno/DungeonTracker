@@ -363,9 +363,10 @@
     }
     row.innerHTML = head('{{board.walls.button}}', true) + '<div class="bdrow">' + TOOLS.map(([k, ic, lab]) => '<button type="button" class="bb" data-wact="tool" data-v="' + k + '" aria-pressed="' + (st.tool === k) + '"><span aria-hidden="true">' + ic + '</span><span class="blab">' + lab + '</span></button>').join('')
       + '<span class="bdsep"></span><button type="button" class="bb" data-wact="panel" data-v="tokens"><span aria-hidden="true">🔥</span><span class="blab">{{board.walls.tokenLights}}</span></button>'
-      + (st.chain ? '<button type="button" class="bb" data-wact="finish"><span class="blab bdshow">{{board.walls.finish}}</span></button>' : '')
+      + (st.chain ? '<button type="button" class="bb" data-wact="finish"><span class="blab">{{board.walls.finish}}</span></button>' : '')
       + '</div>' + sel
       + '<p class="bdhint small">' + (st.tool ? HINT[st.tool] : '{{board.walls.hintPick}}') + '</p>';
+    const picked = row.querySelector('.bwsel'); if (picked) picked.scrollIntoView({ block: 'end' });   // a phone's panel is low: the state and Delete, not the tools
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   function onClick(e) {

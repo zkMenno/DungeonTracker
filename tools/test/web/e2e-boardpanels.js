@@ -56,7 +56,12 @@ const TOOLS = [['#bmapsbtn', 'Maps'], ['#bgridbtn', 'Grid'], ['#bwallbtn', 'Wall
     await d.click('#bwtools [data-v="edit"]'); await d.mouse.click(450, 400);
     ok('a picked door: its choices are on the Walls panel, all in view', await until(d, () => { const s = document.querySelector('#bwtools .bwsel'), p = document.querySelector('#bwtools').getBoundingClientRect(); if (!s) return false; const r = s.getBoundingClientRect();
       return /Closed/.test(s.textContent) && r.bottom <= p.bottom && r.right <= p.right && getComputedStyle(s).backgroundColor === 'rgba(0, 0, 0, 0)'; }), await d.$eval('#bwtools', e => e.innerText));
-    await d.screenshot({ path: watch.shot('boardpanels-door-1280.png') }); await d.keyboard.press('Escape');
+    await d.screenshot({ path: watch.shot('boardpanels-door-1280.png') });
+    for (const [w, h] of [[390, 844], [320, 568]]) { await d.setViewportSize({ width: w, height: h }); await d.click('#bwtools [data-v="d"]'); await watch.still(d);
+      await d.evaluate(() => document.querySelector('#bwtools .bwsel').scrollIntoView({ block: 'end' }));   // (the resize isn't a pick)
+      ok(w + ': a picked door\'s Closed, Locked and Delete are in view', await d.evaluate(() => { const p = document.querySelector('#bwtools').getBoundingClientRect(); return ['[data-v=c]', '[data-v=l]', '[data-wact=del]'].every(s => { const r = document.querySelector('#bwtools .bwsel ' + s).getBoundingClientRect(); return r.top >= p.top && r.bottom <= p.bottom; }); }));
+      ok(w + ': messages show over an open panel', await d.evaluate(() => +getComputedStyle(document.querySelector('.btoasts')).zIndex > +getComputedStyle(document.querySelector('#bwtools')).zIndex)); }
+    await d.setViewportSize({ width: 1280, height: 800 }); await d.keyboard.press('Escape');
     await d.click('#btray [data-placeall]').catch(() => {}); await d.waitForSelector('.btok[data-id="gobc1"]');
 
     // ── The token's card ──
