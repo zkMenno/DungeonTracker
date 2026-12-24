@@ -242,7 +242,8 @@ async function renderLogin(mode) {
   });
   async function loginGo(e) {
     // what goes wrong shows under the box it is about, and stays until the next try (DESIGN.md §12)
-    const emErr = t => fieldErr($('#codebox') || $('#embox'), t), codeErr = t => { fieldErr($('#codebox'), t); f.code.focus(); f.code.select(); };
+    const under = (box, t) => box ? fieldErr(box, t) : t && msg(t, true);   // (the card went meanwhile: the pop-up)
+    const emErr = t => under($('#codebox') || $('#embox'), t), codeErr = t => { under($('#codebox'), t); if (f.code && f.isConnected) { f.code.focus(); f.code.select(); } };
     const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim().replace(/[A-Z]/g, c => c.toLowerCase());   // any case is the same account (#451; the server does it too)
     if (go === 'code' || go === 'resend') {
       if (!f.email.checkValidity()) { f.email.focus(); return emErr(email ? '{{plain:server.account.thatDoesnTLook}}' : '{{plain:home.login.typeYourEmailFirst2}}'); }
@@ -273,7 +274,7 @@ async function renderLogin(mode) {
     }
     const perr = (t, bad) => { const p = $('#pwerr'); if (!p) return msg(t, bad); msg(''); p.textContent = t || ''; p.hidden = !t; };
     const password = f.password.value;
-    if (!email) { f.email.focus(); return perr('{{plain:home.login.typeYourEmailFirst2}}', true); }
+    if (!f.email.checkValidity()) { f.email.focus(); return perr(email ? '{{plain:server.account.thatDoesnTLook}}' : '{{plain:home.login.typeYourEmailFirst2}}', true); }
     if (password.length < 8) { f.querySelector('.pwbox').open = true; return perr('{{plain:home.login.passwordsAreAtLeast}}', true); }
     perr(''); msg('{{plain:home.login.signingIn}}');
     try {

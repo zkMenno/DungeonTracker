@@ -17,11 +17,18 @@ const B = watch.B, MAIL = watch.MAIL;
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const p = await (await b.newContext({ viewport:{width:390, height:844} })).newPage(); p.setDefaultTimeout(15000);
   const email = 'code'+Date.now()+'@example.test';
-  await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.click('button[value=code]');
+  // a mistake in the email shows under it, in our words, before anything is sent
+  await p.goto(B + '/#signin'); await p.waitForSelector('#login'); const emErr = () => p.evaluate(() => { const e = document.querySelector('#embox .pwerr'); return e && !e.hidden ? e.textContent : ''; });
+  await p.click('button[value=code]'); const none = await emErr(); await p.fill('input[name=email]', 'no address'); await p.click('button[value=code]'); const bad = await emErr();
+  ok('no email, or not an address: said under the box', /Type your email first/.test(none) && /look like an email address/.test(bad), { none, bad });
+  await p.fill('input[name=email]', email); await p.click('button[value=code]');
   await p.waitForSelector('input[name=code]');
   const code = await codeFor(email); ok('a code arrives by email for a new address', !!code);
   await p.fill('input[name=code]', code === '000000' ? '111111' : '000000'); await p.click('button[value=otp]'); await p.waitForTimeout(800);
-  ok('a wrong code is refused', /didn’t work/.test(await p.textContent('#msg')));
+  // under the code row, and it stays (no pop-up; DESIGN.md §12)
+  const wrong = await p.evaluate(() => { const e = document.querySelector('#codebox .pwerr'), c = document.querySelector('[name=code]'); return { t: e && !e.hidden && e.textContent, alert: e && e.getAttribute('role'),
+    below: !!e && e.getBoundingClientRect().top >= c.getBoundingClientRect().bottom, pop: document.querySelector('#msg').textContent, focus: document.activeElement === c, sel: c.selectionEnd - c.selectionStart }; });
+  ok('a wrong code is refused, under the code box, which has the focus with the code selected', /didn’t work/.test(wrong.t) && wrong.alert === 'alert' && wrong.below && !wrong.pop && wrong.focus && wrong.sel === 6, wrong);
   await p.fill('input[name=code]', code); await p.click('button[value=otp]'); await p.waitForSelector('#add');
   ok('the right code signs in (account made on the way)', await p.evaluate(e => pb.authStore.record && pb.authStore.record.email === e && pb.authStore.record.verified === true, email));
   // signed out: the same email gets a new code and signs in again
