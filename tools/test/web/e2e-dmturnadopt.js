@@ -30,7 +30,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     const tid = await d.evaluate(() => localStorage.getItem('dm-table'));
     const tk = await d.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).token);
     // the DM's session from outside the page (the board's requests): works while DM Tools is offline or closed
-    const api = async (path, body) => { const r = await fetch(B + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'content-type': 'application/json', Authorization: tk }, watch.OWN), body: body ? JSON.stringify(body) : undefined });
+    const posts = [], room = async () => { while (posts.filter(x => x > Date.now() - 60000).length > 35) await d.waitForTimeout(500); };   // the server takes 60 turn sends a minute per account: waits until there's room
+    const api = async (path, body) => { if (body && /tables\/turns/.test(path)) posts.push(Date.now()); const r = await fetch(B + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'content-type': 'application/json', Authorization: tk }, watch.OWN), body: body ? JSON.stringify(body) : undefined });
       let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; };
     const at = async () => ((await api('/api/collections/tables/records/' + tid)).j.turns || {}).at;
     const step = async dir => api('/api/tables/turns/step', { table: tid, dir, at: await at() });
@@ -42,7 +43,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     // (a send it would make for the roll starts as the feed arrives), so the server's answer is read afterwards
     let open = 0, rolled = 0;
     const track = p => { const mine = r => /\/api\/tables\/turns/.test(r.url());
-      p.on('request', r => { if (mine(r)) open++; }); p.on('requestfinished', r => { if (mine(r)) open--; }); p.on('requestfailed', r => { if (mine(r)) open--; }); };
+      p.on('request', r => { if (mine(r)) { open++; if (r.method() === 'POST') posts.push(Date.now()); } }); p.on('requestfinished', r => { if (mine(r)) open--; }); p.on('requestfailed', r => { if (mine(r)) open--; }); };
     const quiet = async () => { for (let n = 0, i = 0; i < 100 && n < 3; i++) { n = open ? 0 : n + 1; await d.waitForTimeout(50); } };
     const roll = async () => { const label = 'Adopt check ' + (++rolled);
       await call(d, '/api/roll', { table: tid, dice: [{ n: 1, s: 20 }], mod: 0, kind: 'other', to: 'table', label });
@@ -260,17 +261,29 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     await dmTab(d, 'combat'); await d.click('#dmfight'); const mine2 = (await here()).since, began = await until(async () => (await srv() || {}).since === mine2);
     await show(''); await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForFunction(t => localStorage.getItem('dm-table') === t, tid); await quiet();
     await dmTab(d, 'combat'); await d.click('#dmend'); ok('…the other table deleted: End fight here reaches the server', began && await until(async () => !await srv()), [began, await srv()]);
+    await room();
+    // the same with a new other table (shown once made): the clean-up empties this one meanwhile; and a send of this one still open
+    const extra = async name => { await dmTab(d, 'settings'); await d.click('#dmanother'); await d.waitForSelector('#dmmake'); await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', name); await d.click('#dmmakego'); await d.waitForFunction(t => localStorage.getItem('dm-table') !== t, tid); await d.waitForSelector('#dmpick', { state: 'attached' }); };
+    const drop = async () => { await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForFunction(t => localStorage.getItem('dm-table') === t, tid); await quiet(); };
+    await d.click('#dmfight'); const known = await until(async () => (await srv() || {}).since === (await here()).since && (await here()).p === null);
+    await extra('Third night'); await empty(); await drop();
+    ok('…deleted after the clean-up took this fight away: it ends here and doesn\'t go back', known && await until(async () => !(await here()).on) && !await srv(), [known, await srv(), await here()]);
+    await extra('Fourth night'); await show(tid); await dmTab(d, 'combat'); let open3; const gate3 = new Promise(r => { open3 = r; }), late = async r => { const a = await r.fetch(); await gate3; await r.fulfill({ response: a }); };
+    await d.route('**/api/tables/turns', late, { times: 1 }); await d.click('#dmfight'); const mine3 = (await here()).since; await until(async () => (await srv() || {}).since === mine3);
+    await d.evaluate(() => { const p = document.querySelector('#dmpick'); p.value = [...p.options].find(o => !o.selected).value; p.dispatchEvent(new Event('change', { bubbles: true })); });
+    await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForFunction(t => localStorage.getItem('dm-table') === t, tid); await d.waitForTimeout(500); open3(); await quiet();
+    await dmTab(d, 'combat'); await d.click('#dmend'); ok('…deleted while a send of this table was open: End fight here reaches the server', await until(async () => !await srv()), [mine3, await srv()]);
 
     // ── a read fails, then the live stream is down while the co-DM starts a new fight: the retry finds that one ─
     // while __deaf the page hears nothing, as offline for real (setOffline keeps an open stream up); each listener is wrapped once
     await d.addInitScript(() => { const P = EventSource.prototype, add = P.addEventListener, off = P.removeEventListener, made = new WeakMap();
       const wrap = f => { if (!made.has(f)) made.set(f, e => { if (!window.__deaf) f(e); }); return made.get(f); };
       P.addEventListener = function (t, f, o) { return add.call(this, t, wrap(f), o); }; P.removeEventListener = function (t, f, o) { return off.call(this, t, wrap(f), o); }; });
-    await api('/api/tables/turns', { table: tid, turns: null }); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await quiet(); await newFight();
-    no = await stub(d, 503); await step(1); await asked(no, 1); await d.evaluate(() => { window.__deaf = true; });
-    co = theirs(); await api('/api/tables/turns', co); await no.off();
+    await room(); await api('/api/tables/turns', { table: tid, turns: null }); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await quiet(); await newFight();
+    no = await stub(d, 503); s = await step(1); await asked(no, 1); await d.evaluate(() => { window.__deaf = true; });
+    co = theirs(); const took = await api('/api/tables/turns', co); await no.off();
     await d.waitForFunction(([k, s]) => JSON.parse(localStorage.getItem(k)).since === s, [key, co.turns.since], { timeout: 15000 }).catch(() => {}); await quiet();
-    ok('the retry after a new fight elsewhere takes that fight on, and leaves it on the server', await theirsStays(co), [await here(), await srv()]);
+    ok('the retry after a new fight elsewhere takes that fight on, and leaves it on the server', await theirsStays(co), [s.s, took.s, await here(), await srv()]);
     ok('no script errors or CSP blocks', !d.errs.length, d.errs);
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
