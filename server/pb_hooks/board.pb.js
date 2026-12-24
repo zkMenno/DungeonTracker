@@ -36,6 +36,7 @@
 //   places, moves and removes cover shapes, removes any spell area, renames any character or summon token, changes the
 //   grid and where the shown maps sit; never the lock, hidden maps, enemy visibility, fog, HP numbers, sheets or rolls,
 //   and nothing hidden reaches it. A spectator (kind "spectator", opened by the DM or co-DM) only opens the board.
+//   Both get units ("metric" or "imperial") from open: their link's host's, since they have no account (#1050).
 // Who: signed in; the table's DM, or a player seated at it (open, move), or a tablet of this table. Anyone else, and a table that doesn't exist,
 // get the same 404 as the other table routes. Each write reads the board again inside its transaction, so two moves
 // at the same moment can't undo each other.
@@ -55,6 +56,8 @@ routerAdd("POST", "/api/board/open", (e) => {
   if (rec && !B.J(rec, "doors")) $app.runInTransaction(tx => { const r = B.boardOf(tx, at.t.id, false); if (r && !B.J(r, "doors")) { B.doorsFill(tx, r); r.set("v", r.getInt("v") + 1); tx.save(r); } rec = r || rec; });
   const isDm = at.isDm;   // the DM or the co-DM (#292)
   const out = Object.assign(B.fogOut(rec, isDm ? B.fightRec($app, at.t.id) : null, isDm), { role: at.role }, isDm ? { acs: B.seatAcs($app, at.t.id), hidden: B.hiddenSeats($app, at.t.id) } : {});
+  // the table screen, a central screen and a spectator have no account: they read distances in the units of whoever opened their link (#1050; empty = imperial, #969)
+  if (at.guest) { out.units = "imperial"; try { if ($app.findRecordById("users", $app.findRecordById("board_links", at.auth.getString("link")).getString("made_by")).getString("units") === "metric") out.units = "metric"; } catch (_) {} }
   if (at.spec && out.board) delete out.board.doors;   // a spectator sees no door marks (#770; its record reads: server/board_maps.go enrichBoard)
   return e.json(200, out);   // the DM: and the enemies under fog (#338); role: #292; the seats' AC (#347); Hidden seats, id and name (#806)
 }, $apis.requireAuth("users", "board_guests"));

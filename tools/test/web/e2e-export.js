@@ -101,6 +101,10 @@ const B = watch.B;
   const hbOut = await api('POST', '/api/collections/dm_gifts/records', { table: table.id, to: otherChar.id, hb: hb.id, by: uid, state: 'pending', qty: 1, item: { name: 'Export homebrew blade', dm: true } });
   const hbIn = await api('POST', '/api/collections/dm_gifts/records', { to: char.id, by: other.id, state: 'accepted', qty: 1, item: { name: 'Export gift received', dm: true } });
   const otherMap = await form('board_maps', { board: board.id, w: 100, h: 100, x: 0, y: 0, scale: 1, order: 1, by: other.id, walls: mapWalls, lights: mapLights }, [['file', jpgBuf, 'image/jpeg', 'om.jpg']]);
+  // a map this account uploads itself, with a name (#1039): the route's own multipart request, name before the picture
+  const named = await p.evaluate(async ([b64, t]) => { const fd = new FormData(); fd.append('name', 'Export named mine'); fd.append('file', new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/jpeg' }), 'n.jpg');
+    const r = await fetch('/api/board/map/' + t, { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }); return Object.assign(await r.json(), { _status: r.status }); }, [jpg, table.id]);
+  ok('set-up: a map uploaded with a name', named._status === 200 && !!named.id, named);
   ok('set-up: the DM\'s journal, scene, undo copy, sticker, handout, board map and card; the other account seated', [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat, hb, hbOut, hbIn].every(x => x._status === 200),
     [board, journal, scene, undo, sticker, handout, bmap, otherMap, cpic, npc, otherJournal, ipic, otherIpic, bcard, otherChar, otherSeat, hb, hbOut, hbIn].map(x => x._status + ' ' + (x.message || '')));
   // Download my data.
@@ -161,6 +165,8 @@ const B = watch.B;
   const omDm = await p.evaluate(async u => (await fetch(u, { headers: { Authorization: pb.authStore.token } })).status, omU);
   const omThem = (await fetch(B + omU, { headers: { Authorization: otherTok } })).status;
   ok('a co-DM\'s map is in the co-DM\'s download (list and file), not the DM\'s (#771)', omThem === 200 && omDm === 404 && !(data.boardMaps || []).some(m => m.id === otherMap.id) && (data.boardMaps || []).some(m => m.id === bmap.id), { omThem, omDm, dm: (data.boardMaps || []).map(m => m.id) });
+  ok('…the name of the map it uploaded (#1039); the other member\'s download holds neither the map nor its name', (data.boardMaps || []).some(m => m.id === named.id && m.name === 'Export named mine')
+    && !JSON.stringify(otherData).includes(named.id) && !JSON.stringify(otherData).includes('Export named mine'), { dm: (data.boardMaps || []).map(m => [m.id, m.name]), other: (otherData.maps || []).map(m => [m.id, m.name]) });
   ok('…a player seated at the table exports none of the DM\'s board cards (#698)', Array.isArray(otherData.cards) && !otherData.cards.length && !JSON.stringify(otherData).includes('mimic'), otherData.cards);
   const codm = await api('PATCH', '/api/collections/tables/records/' + table.id, { codm: other.id });
   const codmData = await (await fetch(B + '/api/account/dm-data', { headers: { Authorization: otherTok } })).json();

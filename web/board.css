@@ -413,7 +413,8 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bslide{display:grid;gap:2px;margin:8px 0 0;font-weight:600}
 .bslide input[type=range]{width:100%;min-height:44px}
 .bcheck{display:flex;gap:8px;align-items:center;min-height:44px}
-.bcheck input{width:22px;height:22px}
+.bcheck > span,.bmpick{min-width:0;overflow-wrap:anywhere}   /* a map's name (#1039) wraps, never pushes the panel sideways */
+.bcheck input{width:22px;height:22px;flex:none}
 .bmlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .bmrow{border:1px solid var(--line);border-radius:var(--r-box);padding:4px 8px 4px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}   /* its name and its buttons on one line */
 .bmrow > *{flex:1 1 100%;min-width:0}
