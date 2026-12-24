@@ -42,6 +42,11 @@ const B = watch.B, { ok } = watch;
     m = await marks(p); ok(`320 ${scheme}: a refused choice leaves the ✓ where it was`, m.on === to && m.tick === to, m);
     await p.context().close();
   }
+  { const p = await open({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true }, state, 'light'), cdp = await p.context().newCDPSession(p);
+    await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 2 }); await menu(p); await p.evaluate(() => document.querySelector('#mine .vismenu').scrollIntoView()); await shot(p, '320-text200');
+    const cut = await p.evaluate(() => { const out = []; for (const e of document.querySelectorAll('#mine .vismenu .visname')) { const n = e.firstChild; for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) out.push(m[0]); } }
+      const x = document.querySelector('#mine .vismenu [aria-pressed=true]'), t = x.querySelector('.vischk').getBoundingClientRect(), a = x.querySelector('.visname').getBoundingClientRect(); return { out, size: getComputedStyle(x).fontSize, over: t.right > a.left && t.top < a.bottom && t.bottom > a.top && t.left < a.right, wide: document.documentElement.scrollWidth > innerWidth }; });
+    ok('320, 200 % text: every name keeps its words whole, the ✓ clear of them', !cut.out.length && !cut.over && !cut.wide && parseFloat(cut.size) > 22, cut); await p.context().close(); }
   const d = await open({ viewport: { width: 1280, height: 860 } }, state, 'dark'); await menu(d);
   ok('1280, mouse: the description is not in the box', await d.isHidden('#mine .vismenu [data-v=hidden] .vistip'));
   await d.hover('#mine .vismenu [data-v=private]'); await d.hover('#mine .vismenu [data-v=hidden]');   // (the first may scroll the page, and a scroll puts a tip away)
