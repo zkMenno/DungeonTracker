@@ -674,7 +674,7 @@
     if (d && +d.since && +d.since === T.since) {
       const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
       if (+d.at > (st.srvAt[tid] || 0) && !same) { const i = list.findIndex(x => rowKey(x) === d.key);
-        store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || ''), p: null })); }
+        store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
     } else if (d) turnsAdopt(v, force);
     if (d) { if (+d.since === turnsGet().since) heard(tid, d.at, d.since); heard(tid, v && v.at, v && v.since); }
     const pub = turnsPublic();
@@ -687,7 +687,7 @@
   function turnsAdopt(v, force){
     if (!v || typeof v !== 'object' || !+v.since) return;
     const T = turnsGet(), p = T.p, other = +v.since !== T.since;
-    if (!force && +v.at < heardAll(st.cur.id).at) return;   // older than what this device heard (the table list, read a while ago)
+    if (+v.at < heardAll(st.cur.id).at) return;   // older than what this device heard (the table list read a while ago, a slow read)
     if (p && other && (p.ends === +v.since || (p.from || []).includes(+v.since))) return;
     if (!force && +v.at <= T.at && !(other && p === null)) return;
     // The server keeps the players' rows (#263: Hidden enemies out), so its cur counts those: kept as pc with its row's
