@@ -78,7 +78,7 @@ s,_ = turns(td, T, dict(fight, cur=2)); s2,v = view(tb, T); check('Next turn: th
 s,_ = req('POST','/api/tables/kick',{'table':T,'character':cb['id']},td); s2,v = view(tb, T)
 check('a player taken off the table can\'t read it any more', s==200 and s2==404, v)
 s,r = turns(td, T, None); s2,v = view(ta, T)
-check('End fight (null): stored as no turn order, the players read none', s==200 and r['turns'] is None and not v.get('turns'), v)
+check('End fight (null): stored as no turn order, the players read none', s==200 and r['turns'] is None and not (v.get('turns') or {}).get('since') and not (v.get('turns') or {}).get('list'), v)   # (an end note without names or numbers, #1041)
 s,r = turns(td, T, {}); check('…{} means the same', s==200 and r['turns'] is None)
 
 print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

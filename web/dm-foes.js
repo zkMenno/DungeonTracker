@@ -510,14 +510,11 @@
         // another tab on this device changed this table while the save travelled (#504): its unsent flag and its newer
         // copy here stay, and it sends them itself
         const d = diskEntry(tid), other = !!(d && d.dirty && d.by && d.by !== SRC);
-        // #356: the server reads the players' turn strip through the fight it has stored, and a fight save only takes
-        // rows away. The order goes out at once, this save 400 ms later: an enemy just shown again (Hidden → shown) was
-        // still Hidden when its order arrived. So once a save changed who players may see, the order goes out again.
-        const seen = JSON.stringify(fight.copies.map(c => [c.id, c.vis || ''])); if (seen !== x.seen) { x.seen = seen; if (S.tid === tid) H.order(true); }
         if (r.merged && (x.gen || 0) === gen && !other) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
         // …and when the DM changed the fight while this save travelled, lay that damage on the newer copy here, or the
         // next save (whose base is now r.v) would put the HP back and the player's hit would be lost (review, 19 Nov)
         else { if (!other && !(d && !d.dirty && +d.v > +x.v)) keepFight(tid); if (r.merged && r.fight) landMerged(tid, fight, r.fight); }
+        if (S.tid === tid) H.order();   // an order that went out before this save goes again (dm.js st.early, #356, #1041)
       } catch (e) {
         // the server wasn't reached: tried again after the backoff (a change meanwhile used to restart it every 0.4 s)
         if (!gone(e)) { later('fight', tid, () => fightSend(tid)); busy.fight[tid] = false; return; }
@@ -554,7 +551,7 @@
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, turnOwed, st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, turnOwed, unsaved: () => diskDirty(S.tid), st };
   };
 
   const alive = c => c.hp > 0;
@@ -604,5 +601,5 @@
   // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
   const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
   const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
-  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, toRoll, allDown, label, endFight, away: () => !!S.away, ready: readyCount, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, toRoll, allDown, label, endFight, away: () => !!S.away, unsaved: () => SY.unsaved(), ready: readyCount, alive: aliveRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();
