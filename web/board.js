@@ -1372,9 +1372,9 @@
     else { const tb0 = $('#bturnbar'), top = innerWidth <= 900 && tb0 && !tb0.hidden ? tb0 : $('.btop'); el.style.bottom = 'auto'; el.style.top = ((top ? top.getBoundingClientRect().bottom : 56) + 4) + 'px'; }
     // the picture its token shows: one that won't load is the initial here too
     const face = id => { const im = document.querySelector('#btokens [data-id="' + id + '"] .bface img'); return im && !im.hidden && im.getAttribute('src') || ''; };
-    const html = toks.map(t => { const i = info(t), on = activeChar() === t.id, pic = face(t.id), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
-      const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '') + turnSay(on, !on && nextChar() === t.id);
-      return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (on ? ' active' : '') + '" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
+    const html = toks.map(t => { const i = info(t), on = activeChar() === t.id, next = !on && nextChar() === t.id, pic = face(t.id), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
+      const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '') + turnSay(on, next);
+      return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (on ? ' active' : next ? ' next' : '') + '" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
         + (pic ? '<img alt="" draggable="false" src="' + esc(pic) + '">' : '<span aria-hidden="true">' + esc((i.name || '?').slice(0, 1).toUpperCase()) + '</span>')
         + (hp !== null ? '<i aria-hidden="true"><b style="transform:scaleX(' + hp.toFixed(3) + ')"></b></i>' : '') + '</button>'; }).join('');
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }

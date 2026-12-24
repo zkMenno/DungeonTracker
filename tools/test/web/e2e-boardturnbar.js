@@ -107,7 +107,8 @@ const B = watch.B, { ok, call } = watch;
       ok('#939. the next ring: about 2 px on screen when the map is small, thinner than the turn\'s', w.z < 0.7 && w.next >= 1.6 && w.on > w.next, w); }
     for (const w of [320, 390]) { await d.setViewportSize({ width: w, height: 844 });
       const g = await d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { const q = x => document.querySelector(x), b = x => q(x).getBoundingClientRect(); r({ shown: !q('#bempty').hidden, move: !q('#bmove').hidden, gap: b('#bempty').top - b('#bturnbar').bottom }); }))));
-      ok('#939. ' + w + ': the "Choose a map" note stands clear under the turn strip', g.shown && g.move && g.gap >= 4, g); }
+      const g2 = await d.evaluate(() => { const q = x => document.querySelector(x), b = x => q(x).getBoundingClientRect(), m = q('#bmove'); m.hidden = true; const gap = b('#bempty').top - b('#bturnbar').bottom; m.hidden = false; return gap; });
+      ok('#939. ' + w + ': the "Choose a map" note stands clear under the turn strip, with the move line and without', g.shown && g.move && g.gap >= 4 && g2 >= 4, [g, g2]); }
     await d.setViewportSize({ width: 1280, height: 800 });
     ok('…one round line: the title card\'s round and #bmode go', !(await shown(d, '#bround')) && !(await shown(d, '#bmode')));
     ok('15. the co-DM\'s board has the strip too', await stripSays(c, /Corin’s turn/));
@@ -217,7 +218,8 @@ const B = watch.B, { ok, call } = watch;
     // #939 (24 Dec): a portrait that won't load is the initial in the row too, as on its token (Pip's D&D Beyond picture is refused in this test)
     ok('#939. a portrait that won\'t load: the initial, no broken picture', pics.length > 0 && await until(a, id => { const e = document.querySelector('#bribbon .bribi[data-id="' + id + '"]'); return !!e && !e.querySelector('img') && e.querySelector('span').textContent === 'P'; }, a.cid), pics.length);
     { const on = await a.evaluate(id => { const e = document.querySelector('#bribbon .bribi[data-id="' + id + '"]'); return { say: e.getAttribute('aria-label'), mark: getComputedStyle(e, '::before').content }; }, c.cid);
-      ok('#939. the row marks Corin\'s turn with a ▶ and in words', /▶/.test(on.mark) && /, taking their turn$/.test(on.say), on); }
+      ok('#939. the row marks Corin\'s turn with a ▶ and in words, Pip next with the dashed ring', /▶/.test(on.mark) && /, taking their turn$/.test(on.say)
+        && await a.evaluate(id => getComputedStyle(document.querySelector('#bribbon .bribi[data-id="' + id + '"] span')).outlineStyle, a.cid) === 'dashed', on); }
     { const sp = await a.context().newPage(); await sp.goto(a.sheetUrl); await sp.waitForSelector('#vitals'); await watch.saved(sp).catch(() => {});   // the play record the DM's HP change needs
       await sp.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;   // a Private sheet refuses the DM's HP change: Party
         await fetch('/api/collections/characters/records/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); }, a.cid);
