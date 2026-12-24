@@ -91,7 +91,7 @@ function bindDragList(root, name, rowSel, keyOf, done, opts){
 // below / above (app.css draws the strips as sticky pseudo-elements that take no room). A watcher on the page finds new
 // ones as they're painted; each is measured on scroll and when it or its content changes size.
 // (tooltips have no strips: their scrollbar is enough, Menno 25 Nov)
-const HINT_SEL = '#jumpmenu,.ilist,.idet,.mbox.lootbox,.syncwin,.snlist,.mbox .chlist,.owncard';
+const HINT_SEL = '#jumpmenu,.ilist,.idet,.mbox.lootbox,.syncwin,.snlist,.mbox .chlist,.owncard,.syncnudge .snbody';
 const HINT_RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const b = e.target.closest('.shint'); if (b && b._hint) b._hint(); })) : null;
 const HINT_OBS = new WeakSet();
 function hintScroll(el){
