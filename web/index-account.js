@@ -58,10 +58,10 @@ new MutationObserver(() => peek()).observe(document.getElementById('main'), { ch
 // After a refusal: the focus back in the box it is about, unless the player types in another box by now (on a slow line
 // the rest of a password would land in this one, in plain sight). True when the box has it.
 function backTo(box) {
-  const a = document.activeElement;
-  if (box.isConnected && !(a && a !== box && a.matches('input,textarea'))) box.focus();
+  if (box.isConnected && !typingElsewhere(box)) box.focus();
   return document.activeElement === box;
 }
+function typingElsewhere(box) { const a = document.activeElement; return !!a && a.matches('input,textarea') && !box.contains(a); }
 // Errors in a form show right under its boxes (not as a pop-up at the top or bottom of the page; DESIGN.md §12).
 // fieldErr(box, '') hides it.
 function fieldErr(box, text) {
@@ -69,7 +69,7 @@ function fieldErr(box, text) {
   if (!p) { p = document.createElement('p'); p.className = 'pwerr'; p.setAttribute('role', 'alert');
     const row = box.querySelector('.saverow, .authsub'); if (row) row.before(p); else box.appendChild(p); }   // above the Save button
   p.textContent = text || ''; p.hidden = !text;
-  if (text) { msg(''); p.scrollIntoView({ block: 'nearest' }); }   // in sight at large text too
+  if (text) { msg(''); if (!typingElsewhere(box)) p.scrollIntoView({ block: 'nearest' }); }   // in sight at large text too
 }
 // the server's message for a failed request, or a general one
 const apiErr = e => netErr(e) || (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';

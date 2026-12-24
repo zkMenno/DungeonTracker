@@ -244,8 +244,9 @@ async function renderLogin(mode) {
   async function loginGo(e) {
     // what goes wrong shows under the box it is about, and stays until the next try (DESIGN.md §12)
     const under = (box, t) => box ? fieldErr(box, t) : t && msg(t, true);   // (the card went meanwhile: the pop-up)
-    const codeErr = t => { if (f.code && backTo(f.code)) f.code.select(); under($('#codebox'), t); };
+    const codeErr = t => { if (f.code && backTo(f.code) && f.code.value === tried) f.code.select(); under($('#codebox'), t); };   // (not while it is typed again)
     const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim().replace(/[A-Z]/g, c => c.toLowerCase());   // any case is the same account (#451; the server does it too)
+    const tried = f.code && f.code.value;
     f.querySelectorAll('.pwerr').forEach(p => { p.hidden = true; });   // a new try: the last one's message goes
     if (!f.email.checkValidity()) { f.email.focus(); return under($('#embox'), email ? '{{plain:home.login.notAnEmail}}' : '{{plain:home.login.typeYourEmailFirst2}}'); }
     if (go === 'code' || go === 'resend') {
@@ -455,7 +456,7 @@ function renderUsernameStep(c) {
     if (!inp.checkValidity()) { inp.focus(); return fieldErr(f, '{{plain:server.ddb.usernamesAre320}}'); }
     if (u !== me.username) {
       try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); }
-      catch (err) { inp.focus(); return fieldErr(f, (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}'); }
+      catch (err) { backTo(inp); return fieldErr(f, (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}'); }
     }
     location.href = '/' + (pb.authStore.record.username) + '/' + c.ddb_id;
   });
