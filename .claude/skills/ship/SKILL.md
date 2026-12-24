@@ -30,7 +30,8 @@ keeps waits short.
   one CI run, then release. Fetch and merge first; never force (the text editor also commits to `staging`).
 - **Any chat may merge and ship when Menno asks** ("merge", "ship it"), using the merge chat's steps. Builders don't
   land tier 2 work unasked.
-- **Parallel chats:** at most 6 builder chats, each with at most 2 sub-agents (count in `claude/threads.md` "WIP").
+- **Parallel chats:** at most 6 builder chats, each with at most 2 sub-agents (count in `claude/threads.md` "WIP"; merge
+  chats and the hubs don't count).
   Parallel chats never share files, test files or `tools/test.sh` lines; an overlapping block waits in "Queued".
 
 ## Before handing over
