@@ -14,6 +14,10 @@
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = watch.B;
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
+// How long live updates may take to come back once there is room. Two limits, so a stalled test machine and a real bug look
+// different (#1052). TRY: a new try comes within this time (keepLive waits at most 30 s × 1.25 plus its 2.5 s looks, so
+// 40 s). BACK: live again, with room for one try that hangs: the SDK drops it after 15 s, and the next comes up to 40 s later.
+const TRY = 45000, BACK = 100000;
 const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tables right now. Your turn in 5 s.', data: {} });
 (async () => {
   const { ok } = watch;
@@ -21,9 +25,9 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   // p.full: while true, every new live connection of this page is refused with "busy" (the cap reached)
-  const guard = async p => { p.full = false; p.connects = 0; p.liveOk = 0;
+  const guard = async p => { p.full = false; p.connects = 0; p.liveOk = 0; p.okAt = 0;
     await p.route(/\/api\/realtime(\?.*)?$/, r => { if (r.request().method() !== 'GET') return r.continue(); p.connects++;
-      if (p.full) return r.fulfill({ status: 429, contentType: 'application/json', body: BUSY }); p.liveOk++; return r.continue(); }); };
+      if (p.full) return r.fulfill({ status: 429, contentType: 'application/json', body: BUSY }); p.liveOk++; p.okAt = p.okAt || Date.now(); return r.continue(); }); };
   const player = async (email, link) => {
     const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
     p.errs = []; watch(p, p.errs); await guard(p);
@@ -113,8 +117,9 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   await h2.screenshot({ path: watch.shot('loadedges-live-paused-390.png') });
   // the cap stays full past the old retries (about a minute), then there is room
   await h2.waitForTimeout(Math.max(0, opened + 70000 - Date.now()));
-  h2.full = false;
-  const back2 = await watch.until(h2, () => window.SHEET.pb.realtime.isConnected, null, 45000);
+  h2.full = false; const room = Date.now();
+  const back2 = await watch.until(h2, () => window.SHEET.pb.realtime.isConnected, null, BACK);
+  ok('…once there is room, the sheet tries again within 45 s', h2.okAt && h2.okAt - room <= TRY, { secs: h2.okAt ? Math.round((h2.okAt - room) / 1000) : 'never' });
   ok('…once there is room, live updates come back by themselves', back2, { connects: h2.connects, secs: Math.round((Date.now() - opened) / 1000) });
   const r6 = await check(a);
   ok('…the other player\'s next roll arrives live, once', r6.srv && r6.srv.shared && await watch.until(h2, id => SR.feed.filter(e => e.id === id).length === 1, r6.srv && r6.srv.id, 10000),
@@ -143,10 +148,10 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   await d.waitForTimeout(3000);
   ok('(set-up) the board hasn\'t had them yet', (await pip()).x === 3, await pip());
   d.full = false; d2.full = false;
-  const caught = await watch.until(d, cid => { const x = (window.BOARD.state().tokens || []).find(k => k.id === cid); return window.BOARD.state().live && x && x.x === 6; }, a.cid, 45000);
+  const caught = await watch.until(d, cid => { const x = (window.BOARD.state().tokens || []).find(k => k.id === cid); return window.BOARD.state().live && x && x.x === 6; }, a.cid, BACK);
   ok('…once there is room the board is live again and shows the move', caught, { pip: await pip(), live: await d.evaluate(() => window.BOARD.state().live) });
   await require('./dmtab')(d2, 'rolls');
-  for (let i = 0; i < 90 && !d2.liveOk; i++) await d2.waitForTimeout(500);   // (polls the test's own counter of live connects)
+  for (let i = 0; i < BACK / 500 && !d2.liveOk; i++) await d2.waitForTimeout(500);   // (polls the test's own counter of live connects)
   const r7 = await check(a);
   ok('…the DM screen connects again by itself and the next roll arrives live', d2.liveOk > 0 && r7.srv && r7.srv.shared
     && await watch.until(d2, () => /Stealth/.test((document.querySelector('#dmp-rolls') || {}).textContent || ''), null, 10000), { liveOk: d2.liveOk, srv: r7.srv });
