@@ -81,6 +81,8 @@ const TOOLS = [['#bmapsbtn', 'Maps'], ['#bgridbtn', 'Grid'], ['#bwallbtn', 'Wall
     await pop(d);
     const hp = await d.evaluate(() => { const f = s => { const e = document.querySelector('#bpop ' + s), c = getComputedStyle(e), r = e.getBoundingClientRect(); return { bg: c.backgroundColor, h: Math.round(r.height), w: Math.round(r.width) }; }; return [f('.dmgb'), f('.healb')]; });
     ok('Damage and Heal: the same size and fill', hp[0].bg === hp[1].bg && hp[0].h === hp[1].h && Math.abs(hp[0].w - hp[1].w) <= 1, hp);
+    for (let i = 0; i < 3; i++) await d.click('#bpop [data-n="1"][data-d="-1"]');
+    ok('three quick taps on −1: 7 → 4 of 7 HP, none lost', await until(d, () => /^4\s*of 7/.test(document.querySelector('#bpop .bphp').textContent.trim())), await d.textContent('#bpop .bphp'));
     const auth = await d.evaluate(() => localStorage.getItem('pocketbase_auth'));
     const ctx = await b.newContext({ ...opts, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-GB' }); await ctx.addInitScript(a => localStorage.setItem('pocketbase_auth', a), auth);
     const q = await ctx.newPage(); q.touch = true; q.setDefaultTimeout(30000); const errs = []; watch(q, errs); await open(q); await pop(q);
