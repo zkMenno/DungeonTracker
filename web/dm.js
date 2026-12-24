@@ -285,7 +285,7 @@
   const failed = text => '<p class="small dmmsg bad" role="alert">' + text + '</p><div class="row saverow"><button type="button" class="btn" data-dmagain>{{home.dm.retry}}</button></div>';
   box.addEventListener('click', async e => { const b = e.target.closest('[data-dmagain]'), k = b && b.closest('[data-dmpanel]').dataset.dmpanel; if (!b) return;
     await { party: journal, npcs, items }[k].again();
-    if (document.activeElement === document.body) { const n = document.querySelector('#dmp-' + k + ' :is([data-dmagain],input[id],textarea[id],button[id]:not(:disabled))'); if (n) n.focus({ preventScroll: true }); } });   // (the button went with the redraw; one with an id keeps the focus through the next, keepFocus)
+    if (document.activeElement === document.body) { const p = $('#dmp-' + k), n = p.querySelector('[data-dmagain]') || p.querySelector({ party: '#dmjadd', npcs: '#npcnew', items: '#hbnew' }[k]); if (n) n.focus({ preventScroll: true }); } });   // (the button went with the redraw; never a text box: it opens a phone's keyboard)
   const standIn = (cls, id, emo, title, bad, fail, wait) => '<section class="card ' + cls + '" id="' + id + '">' + secH(emo, title) + (bad ? failed(fail) : '<p class="muted" role="status">' + wait + '</p>') + '</section>';
   // ── The DM journal and the party log (web/dm-journal.js; #339): the Party tab
   const journal = lazy({ file: 'dm-journal.js', name: 'DMJournal', tab: 'party', id: 'dmjournal', hooks: { api, failText, campaignOf: t => campaignOf(t) },

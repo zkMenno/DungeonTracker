@@ -16,7 +16,8 @@
     const pinBtn = (k, id, on) => '<button type="button" class="btn small" data-' + k + 'pin="' + o.esc(id) + '" aria-pressed="' + on + '">' + (on ? '{{home.dm.journal.unpin}}' : '{{home.dm.journal.pin}}') + '</button>';
 
     async function load(){
-      const t = o.table(); S.tid = t ? t.id : ''; S.items = []; S.party = []; S.msg = ''; S.edit = S.editP = S.ask = ''; S.editText = S.editPText = null;
+      const t = o.table(), again = t && S.tid === t.id;   // Try again on the same table keeps the notes and an open edit with its text (#1077)
+      S.tid = t ? t.id : ''; S.msg = ''; if (!again) { S.items = []; S.party = []; S.edit = S.editP = S.ask = ''; S.editText = S.editPText = null; }
       if (!t) return;
       S.loading = true; S.failed = S.failedP = false; o.repaint();
       try { const r = await o.api('/api/journal', { table: t.id, op: 'list' }); if (S.tid === t.id) S.items = r.items || []; } catch (_) { if (S.tid === t.id) S.failed = true; }

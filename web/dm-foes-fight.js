@@ -277,7 +277,7 @@
       // one row (#1077): Remove apart on the left; what the other two open shows under it
       h += S.ask === c.id ? ask('foeask', '{{home.dm.foes.removeSure name=' + esc(c.name) + '}}', 'foeaskno', 'data-foeaskyes="' + c.id + '"', '{{home.dm.foes.remove}}')
         : '<div class="row saverow foemore"><button type="button" class="btn danger" data-foeremove="' + c.id + '">{{home.dm.foes.remove}}</button>'
-          + (ty.x ? '<button type="button" class="btn quiet" data-foestat="' + c.id + '" aria-expanded="' + (S.stat === c.id) + '">' + '{{home.dm.foes.statShow}}' + '</button>' : '')
+          + (ty.x ? '<button type="button" class="btn" data-foestat="' + c.id + '" aria-expanded="' + (S.stat === c.id) + '">' + '{{home.dm.foes.statShow}}' + '</button>' : '')
           + '<button type="button" class="btn" data-foecond="' + c.id + '" aria-expanded="' + (S.cond === c.id) + '"><span class="foemoreic" aria-hidden="true">⚠️ </span>{{home.dm.foes.condTitle}}' + (c.cond.length ? ' (' + c.cond.length + ')' : '') + '</button></div>';
       if (S.cond === c.id) h += '<div class="foeconds" role="group" aria-label="{{attr:home.dm.foes.condTitle}}">' + CONDS.map(([n, e]) => '<button type="button" class="btn small foecond' + (c.cond.includes(n) ? ' on' : '') + '" data-foect="' + c.id + '" data-n="' + n + '" aria-pressed="' + c.cond.includes(n) + '"><span aria-hidden="true">' + e + '</span> ' + n + '</button>').join('') + '</div>';
       if (ty.notes) h += '<p class="small muted foenotes">' + esc(ty.notes) + '</p>';
