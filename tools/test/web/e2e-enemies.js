@@ -69,6 +69,7 @@ const B = watch.B;
 
   // ── attack and damage behind the screen ──
   await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click());   // Goblin 2
+  ok('Fight options start closed and say what is on (D8)', await d.evaluate(() => { const o = document.querySelector('#foeopts'); return !!o && !o.open && /On: Behind the screen/.test(o.querySelector('summary').textContent); }));
   ok('Behind the screen is on by default', await d.evaluate(() => document.querySelector('#foehid').getAttribute('aria-checked') === 'true'));
   await d.click('[data-foeatk$=":0"]'); await d.waitForSelector('.foeres');
   const hit = await d.evaluate(() => ({ total: +document.querySelector('.foetot').textContent, text: document.querySelector('.foeres').textContent }));
@@ -80,10 +81,10 @@ const B = watch.B;
   await d.waitForFunction(() => /Goblin 2: Scimitar/.test(document.querySelector('#dmfeed').textContent), null, { timeout: 8000 });
   ok('the DM feed has both rolls, marked as behind the screen', await d.evaluate(() => /Goblin 2: Scimitar damage/.test(document.querySelector('#dmfeed').textContent) && document.querySelector('#dmfeed .rlrow.dmonly, #dmfeed .rlrow')));
   await dmTab(d, 'combat');
-  await d.click('[data-foemode]');
-  ok('Advantage: the switch cycles Normal, Advantage, Disadvantage', await d.evaluate(() => /Advantage/.test(document.querySelector('[data-foemode]').textContent)));
+  await d.click('[data-foemode][data-v="adv"]');
+  ok('Advantage: one tap on its own button, the only one picked of the three (D10)', await d.evaluate(() => { const on = [...document.querySelectorAll('[data-foemode][aria-pressed="true"]')]; return document.querySelectorAll('[data-foemode]').length === 3 && on.length === 1 && /Advantage/.test(on[0].textContent); }));
   await d.click('[data-foeatk$=":1"]'); await d.waitForFunction(() => /Shortbow/.test((document.querySelector('.foeres') || {}).textContent || ''));
-  ok('…the Shortbow roll shows two d20s with one struck out, then the switch resets', await d.evaluate(() => document.querySelectorAll('.foeresd s').length === 1 && /Normal/.test(document.querySelector('[data-foemode]').textContent)));
+  ok('…the Shortbow roll shows two d20s with one struck out, then Normal is picked again', await d.evaluate(() => document.querySelectorAll('.foeresd s').length === 1 && /Normal/.test(document.querySelector('[data-foemode][aria-pressed="true"]').textContent)));
 
   // ── a natural 20 doubles the damage dice (the server answer is stubbed for this one roll) ──
   let sent = null;
@@ -230,7 +231,7 @@ const B = watch.B;
   ok('…its Rend +14 goes out with disadvantage (two d20s, one struck)', rolls.length === 1 && rolls[0].mode === 'dis' && /Rend$/.test(rolls[0].label) && await d.evaluate(() => document.querySelectorAll('.foerow.open .foeresd s').length === 1), rolls);
   await d.waitForFunction(() => window.__throws.length && window.__throws[0].gone, null, { timeout: 8000 }).catch(() => {});
   ok('3D dice: an enemy attack with disadvantage throws its two d20s, which land and go', await d.evaluate(() => window.__throws.length === 1 && window.__throws[0].dice === 2 && window.__throws[0].gone), await d.evaluate(() => window.__throws));
-  await d.click('.foerow.open [data-foemode]');   // the DM's own Advantage: with Poisoned they cancel out
+  await d.click('.foerow.open [data-foemode][data-v="adv"]');   // the DM's own Advantage: with Poisoned they cancel out
   rolls.length = 0; await d.click('.foerow.open [data-foeatk$=":0"]'); await d.waitForFunction(() => !document.querySelector('.foerow.open [data-foeatk$=":0"]').disabled);
   ok('…Advantage picked as well: they cancel out, a normal roll', rolls.length === 1 && rolls[0].mode === '', rolls);
 
@@ -249,7 +250,7 @@ const B = watch.B;
   // the turn order: the dragon rolls initiative, the Lair row sits at 20 and loses ties
   if (await d.$('#dmend')) await d.click('#dmend'); await d.click('#dmfight');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 2, null, { timeout: 15000 });
-  await d.click('#foelair'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3);
+  await dmTab.sw(d, '#foelair'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3);
   const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(li => ({ n: li.querySelector('.dmtn').textContent, t: +li.querySelector('.dmtt').textContent.replace(/\D/g, ''), lair: li.classList.contains('lair') })));
   const li = order.findIndex(x => x.lair);
   ok('Lair actions on: a Lair row at 20, after every row on 20 or more and before the rest', li >= 0 && order[li].t === 20 && order.every((x, i) => i === li || (i < li ? x.t >= 20 : x.t < 20)), order);
@@ -276,9 +277,9 @@ const B = watch.B;
   await d.screenshot({ path: watch.shot('dm-phase4-390.png'), fullPage: true });
 
   // the Behind the screen switch is remembered on this device; so is the lair (it's part of the fight)
-  await d.click('#foehid'); await d.reload(); await d.waitForSelector('#foehid');
+  await dmTab.sw(d, '#foehid'); await d.reload(); await d.waitForSelector('#foehid', { state: 'attached' });
   ok('Behind the screen switched off survives a reload, the lair row and the conditions too', await d.evaluate(() => document.querySelector('#foehid').getAttribute('aria-checked') === 'false' && document.querySelector('#foelair').getAttribute('aria-checked') === 'true' && /Restrained/.test(document.querySelector('.foerow .foetags').textContent)));
-  await d.click('#foehid'); await d.reload(); await d.waitForSelector('#foehid');
+  await dmTab.sw(d, '#foehid'); await d.reload(); await d.waitForSelector('#foehid', { state: 'attached' });
   ok('…and switched back on, it stays on', await d.evaluate(() => document.querySelector('#foehid').getAttribute('aria-checked') === 'true'));
 
   // the form: ability scores and saves are optional; a blank To hit is an action with no attack roll
@@ -369,7 +370,7 @@ const B = watch.B;
   const last = topics[topics.length - 1] || [], ff = last.filter(x => /^foe_fights\//.test(x)), rf = last.filter(x => /^roll_feeds\//.test(x));
   ok('#64: switching tables twice leaves one fight subscription (and the two roll feeds of the table showing)', ff.length === 1 && rf.length === 2, last);
   // the turn highlight: each goblin its own row (Roll each), Next turn once; then the one at the top goes Down
-  await q.click('#dmfight'); if (await q.getAttribute('#foeeach', 'aria-checked') !== 'true') await q.click('#foeeach');
+  await q.click('#dmfight'); if (await q.getAttribute('#foeeach', 'aria-checked') !== 'true') await dmTab.sw(q, '#foeeach');
   await q.click('#foeinit'); await q.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 20000 });
   await q.click('#dmnext');
   const onName = () => q.evaluate(() => { const li = document.querySelector('#dmturns li.on .dmtn'); return li ? li.textContent : ''; });

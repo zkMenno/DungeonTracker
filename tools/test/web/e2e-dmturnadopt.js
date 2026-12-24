@@ -53,7 +53,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     ok('the DM\'s fight is on the account', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
     await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });
     await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
-    if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await d.click('#foeeach');
+    if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await dmTab.sw(d, '#foeeach');
     await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 15000 });
     let names = (await order(d)).map(x => x.replace(/\*$/, ''));
     // DM Tools sends after each initiative roll (1, 2, then 3 rows): wait until the server holds all three rows and no
