@@ -66,7 +66,13 @@ function sheetHtml(pack, data, tryHtml = TRY) {
 // All invented characters, never a real player's (#984).
 const BUILT = [['quillfeather', 'quillfeather', 'quillfeather.html'], ['stoutreed', 'stoutreed', 'stoutreed.html'],
   ['trial-brute', 'trial-brute', 'trial-brute.html'], ['trial-mage', 'trial-mage', 'trial-mage.html']];
-for (const [pack, data, out] of BUILT) fs.writeFileSync(path.join(DIST, out), sheetHtml(pack, fs.readFileSync(path.join(ROOT, 'data', data + '.json'), 'utf8').trim()));
+// Written whole (a temp file, then renamed), like fixtureSheet below: every test process writes them when it loads this file,
+// so in a --parallel run another test could read a half-written one (#1052: "no #trial-brute-data script").
+for (const [pack, data, out] of BUILT) {
+  const f = path.join(DIST, out);
+  fs.writeFileSync(f + '.' + process.pid, sheetHtml(pack, fs.readFileSync(path.join(ROOT, 'data', data + '.json'), 'utf8').trim()));
+  fs.renameSync(f + '.' + process.pid, f);
+}
 // Fixture sheets: a made-up character in tools/test/fixtures/sheets/<name>.json, for class features no built sheet
 // has (rogue-fighter: a halfling Rogue 3 / Fighter 3 Battle Master, for Sneak Attack, Steady Aim, superiority dice
 // and Halfling Luck; sorc-warlock-bard: Kestra Galeborn, a dragonborn Sorcerer 8 / Warlock 6 / Bard 6, the same

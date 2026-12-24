@@ -92,6 +92,7 @@ const yOf = (p, sel, pad) => p.evaluate(([s, d]) => { const e = document.querySe
   await shot(p, 'gear', await yOf(p, '.panel.on .gmenu:not([hidden])', 300));
   await p.keyboard.press('Escape'); await p.evaluate(() => { showTab('combat'); scrollTo(0, 0); }); await settle(p, 300);
   // Offline (#854): the sheet with the "wandered off the map" bar
+  await p.mouse.move(0, 0);   // no tab lit up under the pointer
   await ctx.setOffline(true); await p.evaluate(() => dispatchEvent(new Event('offline'))); await settle(p, 900);
   await shot(p, 'offline');
   await ctx.setOffline(false); await p.evaluate(() => dispatchEvent(new Event('online'))); await settle(p, 900);
