@@ -229,7 +229,7 @@
   },
   "sharing": {
     "title": "Sharing and your party",
-    "shotSharingAlt": "A character on the home page with its sharing menu open: Private, Hidden, Campaign only and Public.",
+    "shotSharingAlt": "A character on the home page with its sharing menu open: Private (the chosen one, with a check mark), Hidden, Campaign only and Public.",
     "shotSharingCap": "Choose who sees each character.",
     "p01": "Choose who sees your tracker, and look at your party’s sheets.",
     "h02": "Who can see your tracker",
