@@ -3,7 +3,7 @@
 // pb_migrations/1765700000_chests.js; checks, views and Hand out: chests_utils.js). Menno: "the DM fills a chest …
 // players open it together … makes loot a shared table moment." The DM screen's 🎁 Items › Chests fills and places
 // chests; every seated sheet shows a placed one, opens it and picks; the DM's Hand out puts the picks on the sheets.
-//   • GET  /api/chests?table=T                 → {chests, dm}: T's DM and seated co-DM every chest with its contents
+//   • GET  /api/chests?table=T&char=C          → {chests, dm} (char: the sheet that asks, for mine; #1069): T's DM and seated co-DM every chest with its contents
 //       (and left once done); a seated player the placed, open and done ones, contents and coins once open. A pick is
 //       {i, who, mine}: who is a Hidden character's name only for its owner and T's DM (null: "Taken"; #806 D12 A).
 //   • POST /api/chests {table, op, …}          → {chest} ({ok} for remove). T's DM or seated co-DM (C2):
@@ -21,9 +21,9 @@ routerAdd("GET", "/api/chests", (e) => {
   if (!T) throw new NotFoundError("{{plain:server.chest.gone}}");
   const dm = C.dmLike($app, T, me);
   if (!dm) { try { $app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: T.id, me }); } catch (_) { throw new NotFoundError("{{plain:server.chest.gone}}"); } }
-  const seats = C.seatsOf($app, T);
+  const seats = C.seatsOf($app, T), ch = String(e.request.url.query().get("char") || "");
   const chests = $app.findRecordsByFilter("table_chests", dm ? "table = {:t}" : "table = {:t} && state != 'draft'", "created", C.MAX.chests, 0, { t: T.id })
-    .map(r => C.view($app, T, r, me, dm, seats));
+    .map(r => C.view($app, T, r, me, dm, seats, ch));
   return e.json(200, { chests, dm });
 }, $apis.requireAuth("users"));
 
@@ -82,7 +82,7 @@ routerAdd("POST", "/api/chests/{id}/open", (e) => {
     if (r.getString("state") === "placed") { r.set("state", "open"); r.set("opened", new Date().toISOString().replace("T", " ")); tx.save(r); }
   });
   if (!ok) throw new NotFoundError("{{plain:server.chest.gone}}");
-  return e.json(200, { chest: C.view($app, T, $app.findRecordById("table_chests", id), me, C.dmLike($app, T, me), C.seatsOf($app, T)) });
+  return e.json(200, { chest: C.view($app, T, $app.findRecordById("table_chests", id), me, C.dmLike($app, T, me), C.seatsOf($app, T), String(b.char || "")) });
 }, $apis.requireAuth("users"));
 
 routerAdd("POST", "/api/chests/{id}/pick", (e) => {
@@ -119,5 +119,5 @@ routerAdd("POST", "/api/chests/{id}/pick", (e) => {
   if (no === "noPicks") throw new ApiError(409, "{{plain:server.chest.noPicks}}");
   if (no === "each") throw new BadRequestError("{{plain:server.chest.oneEach}}");
   if (no === "gone") throw new BadRequestError("{{plain:server.chest.itemGone}}");
-  return e.json(200, { chest: C.view($app, T, $app.findRecordById("table_chests", id), me, C.dmLike($app, T, me), C.seatsOf($app, T)) });
+  return e.json(200, { chest: C.view($app, T, $app.findRecordById("table_chests", id), me, C.dmLike($app, T, me), C.seatsOf($app, T), String(b.char || "")) });
 }, $apis.requireAuth("users"));

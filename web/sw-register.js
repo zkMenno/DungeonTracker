@@ -353,7 +353,7 @@ window.loginCheck = (pb, opts) => {
   // they are the account's now, not the device's (D6; the device's looks and dice above stay: since slice B the
   // account's own values cover them on its sheets, and claimLocal's flag keeps them out of another account's seed)
   const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-|prefs$)|dt-prefs$)/.test(k)
-    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k)
+    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-|heard-)/.test(k)
     || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back|dt-pref-last)$/.test(k) || /^(dt-board-view-|dt-sync-|dt-gifts-)/.test(k);
   // this tab's sessionStorage (reload markers, a sheet summary kept over a sync, a toast waiting): all of it, except the
   // staff sign-in of Site admin (dt-staff, its own login with its own sign-out, web/admin.js)
