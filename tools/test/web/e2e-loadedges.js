@@ -28,6 +28,9 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   const guard = async p => { p.full = false; p.connects = 0; p.liveOk = 0; p.okAt = 0;
     await p.route(/\/api\/realtime(\?.*)?$/, r => { if (r.request().method() !== 'GET') return r.continue(); p.connects++;
       if (p.full) return r.fulfill({ status: 429, contentType: 'application/json', body: BUSY }); p.liveOk++; p.okAt = p.okAt || Date.now(); return r.continue(); }); };
+  // there is room again for this page's live connection; triesSoon: its next try came within TRY of that
+  const makeRoom = p => { p.okAt = 0; p.room = Date.now(); p.full = false; };
+  const triesSoon = (p, who) => ok('…once there is room, ' + who + ' tries again within 45 s', p.okAt && p.okAt - p.room <= TRY, { secs: p.okAt ? Math.round((p.okAt - p.room) / 1000) : 'never' });
   const player = async (email, link) => {
     const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
     p.errs = []; watch(p, p.errs); await guard(p);
@@ -117,9 +120,9 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   await h2.screenshot({ path: watch.shot('loadedges-live-paused-390.png') });
   // the cap stays full past the old retries (about a minute), then there is room
   await h2.waitForTimeout(Math.max(0, opened + 70000 - Date.now()));
-  h2.full = false; const room = Date.now();
+  makeRoom(h2);
   const back2 = await watch.until(h2, () => window.SHEET.pb.realtime.isConnected, null, BACK);
-  ok('…once there is room, the sheet tries again within 45 s', h2.okAt && h2.okAt - room <= TRY, { secs: h2.okAt ? Math.round((h2.okAt - room) / 1000) : 'never' });
+  triesSoon(h2, 'the sheet');
   ok('…once there is room, live updates come back by themselves', back2, { connects: h2.connects, secs: Math.round((Date.now() - opened) / 1000) });
   const r6 = await check(a);
   ok('…the other player\'s next roll arrives live, once', r6.srv && r6.srv.shared && await watch.until(h2, id => SR.feed.filter(e => e.id === id).length === 1, r6.srv && r6.srv.id, 10000),
@@ -147,11 +150,13 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   ok('(set-up) Pip\'s token moves while the board can\'t listen', (await watch.call(d, '/api/board/move', { table: tid, id: a.cid, x: 6, y: 2 })).s === 200);
   await d.waitForTimeout(3000);
   ok('(set-up) the board hasn\'t had them yet', (await pip()).x === 3, await pip());
-  d.full = false; d2.full = false;
+  makeRoom(d); makeRoom(d2);
   const caught = await watch.until(d, cid => { const x = (window.BOARD.state().tokens || []).find(k => k.id === cid); return window.BOARD.state().live && x && x.x === 6; }, a.cid, BACK);
+  triesSoon(d, 'the board');
   ok('…once there is room the board is live again and shows the move', caught, { pip: await pip(), live: await d.evaluate(() => window.BOARD.state().live) });
   await require('./dmtab')(d2, 'rolls');
   for (let i = 0; i < BACK / 500 && !d2.liveOk; i++) await d2.waitForTimeout(500);   // (polls the test's own counter of live connects)
+  triesSoon(d2, 'the DM screen');
   const r7 = await check(a);
   ok('…the DM screen connects again by itself and the next roll arrives live', d2.liveOk > 0 && r7.srv && r7.srv.shared
     && await watch.until(d2, () => /Stealth/.test((document.querySelector('#dmp-rolls') || {}).textContent || ''), null, 10000), { liveOk: d2.liveOk, srv: r7.srv });
