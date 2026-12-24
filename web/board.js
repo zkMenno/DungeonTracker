@@ -2383,7 +2383,7 @@
   }
   // −5, −1, +1, +5 in the token's card (#1076), as in the sheet's HP drawer: 1 damage without the keyboard. The taps wait in
   // line, so five quick ones are five saves, none laid over another
-  const quickHp = (act, off) => '<div class="bphpq">' + [-5, -1, 1, 5].map(n => '<button type="button" class="btn num" data-act="' + act + '" data-d="' + Math.sign(n) + '" data-n="' + Math.abs(n) + '"' + (off ? ' disabled' : '')
+  const quickHp = (act, off) => '<div class="bphpq">' + [-5, -1, 1, 5].map(n => '<button type="button" class="btn num" data-act="' + act + 'q" data-d="' + Math.sign(n) + '" data-n="' + Math.abs(n) + '"' + (off ? ' disabled' : '')
     + ' aria-label="' + (n < 0 ? '{{attr:sheet.header.damage}}' : '{{attr:sheet.header.heal}}') + ' ' + Math.abs(n) + '">' + (n < 0 ? '−' : '+') + Math.abs(n) + '</button>').join('') + '</div>';
   let hpLine = Promise.resolve();
   const inLine = fn => { hpLine = hpLine.then(fn, fn); };
@@ -2494,7 +2494,8 @@
     if (act === 'rename') { st.pop.naming = true; st.pop.nm = null; paintPop(); const f = $('#bpname'); if (f) { f.focus({ preventScroll: true }); f.select(); } return; }
     if (act === 'namesave') { saveName(t); return; }
     const dmOn = t.k === 'c' && st.isDm && !info(t).mine;   // the DM on a player's character: the server route
-    const amt = btn && btn.dataset.n && /^(hp|scrhp)$/.test(act) ? +btn.dataset.n : Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
+    const step = /^(hp|scrhp)q$/.test(act); if (step) act = act.slice(0, -1);   // the quick steps carry their own amount
+    const amt = step ? +btn.dataset.n : Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
     if (act === 'scrhp') {   // the central screen on an enemy (#292): the server changes the DM's fight; the board's summary shows it
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
