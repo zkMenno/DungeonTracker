@@ -406,7 +406,8 @@ html.home-app body:has(#main:empty) :is(.foot,.bgdice),body:has(#landing[hidden]
 /* sign-in: the painted d20 gate (web/media/signin/signin-gate.webp, 4:5) left of the card, joined into one panel across the
    shared .wrap width (1288 px of content) from 1100 px, its right edge fading into the card (Figma 246:3395, 10 Dec, #841).
    Decorative (the div is aria-hidden and comes after the card in reading order); phones and narrow windows keep the card
-   alone and never load the picture (a background only fetches where it shows) */
+   alone and never load the picture (a background only fetches where it shows); phones get their own crop of it as a short
+   welcome after the sign-in (.gatein, below) */
 .authart{display:none}
 @media (min-width:68.75em){
 .authpage{display:grid;grid-template-columns:1fr 1fr;margin-top:24px;border-radius:var(--r,14px);box-shadow:0 24px 60px -20px rgba(0,0,0,.55)}
@@ -417,6 +418,26 @@ html.home-app body:has(#main:empty) :is(.foot,.bgdice),body:has(#landing[hidden]
 .authpage .auth > *{max-width:524px}
 }
 .auth .eyebrow{margin:0 0 4px}
+/* the welcome after a sign-in on a phone (#968; welcome() in index.js takes it away after 660 ms, or at a tap): the gate
+   fades in (120 ms), its d20 turns a third and glows (280 ms; a third, so it lands on the painted one), then you go through the
+   gate (240 ms) into the page behind. --gate: the picture, from index.js. .gateart keeps the picture's 8:15 and covers the screen; i is the d20, cut from it. */
+.gatein{position:fixed;inset:0;z-index:200;overflow:hidden;background:#121b26;touch-action:none;animation:gatefade 120ms var(--ease-out) both,gateout 240ms linear 420ms forwards}
+.gateart{position:absolute;left:50%;top:50%;width:max(100vw,100dvh * 8 / 15);aspect-ratio:8/15;translate:-50% -50%;transform-origin:51% 48%;
+  background:var(--gate) center/100% 100%;animation:gatezoom 240ms var(--ease-in-out) 420ms forwards}
+.gateart i{position:absolute;left:40%;top:14.27%;width:18%;height:9.6%}
+.gateart i::before,.gateart i::after{content:"";position:absolute;inset:0}
+.gateart i::before{background:var(--gate) 48.78% 15.782%/555.556% 1041.667%;clip-path:polygon(42% .2%,88.5% 17.2%,96.4% 66.7%,59.9% 98.8%,13% 82.6%,3.5% 34.6%);animation:gateturn 280ms var(--ease-in-out) 120ms both}
+.gateart i::after{inset:-70%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,236,170,.95),rgba(255,196,84,.55) 40%,transparent);mix-blend-mode:screen;animation:gateglow 280ms var(--ease-out) 120ms both}
+@keyframes gatefade{from{opacity:0}}
+@keyframes gateout{to{opacity:0}}
+@keyframes gatezoom{to{transform:scale(2.4)}}
+@keyframes gateturn{from{transform:rotate(-120deg)}}
+@keyframes gateglow{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+.gatein{animation:gatefade 150ms linear both,gateout 150ms linear 250ms forwards}
+.gateart,.gateart i::before,.gateart i::after{animation:none}
+.gateart i{display:none}
+}
 @media (max-width:32.5em){
 .auth{padding:24px 16px 16px;margin-top:12px}
 .brand{font-size:20px;gap:8px}

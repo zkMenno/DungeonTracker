@@ -192,6 +192,7 @@ async function renderLogin(mode) {
           + `<p class="small muted authoff" id="backoff"${off ? '' : ' hidden'}>{{home.top.switchOffline}}</p>`;
       })()}</div>
     </form><div class="authart" aria-hidden="true"></div></div>`;
+  gateReady();
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
   const backBtn = $('#backacct'); if (backBtn) backBtn.onclick = () => { const b = window.knownAccounts && window.knownAccounts.get()[0]; if (b) backToAccount(b); };
   // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord/Twitch, and a password
@@ -218,7 +219,7 @@ async function renderLogin(mode) {
     const prov = (providers || []).find(p => p.name === b.dataset.oauth);   // its display name, not the button's text (that has the icon)
     msg('{{plain:home.login.opening name=' + ((prov && prov.displayName) || b.dataset.oauth) + '}}');
     // a stale session would make the server refuse (account.pb.js: no linking to a signed-in account)
-    try { pb.authStore.clear(); await pb.collection('users').authWithOAuth2({ provider: b.dataset.oauth }); msg(''); signedIn(); }
+    try { pb.authStore.clear(); await pb.collection('users').authWithOAuth2({ provider: b.dataset.oauth }); msg(''); signedIn(true); }
     catch (err) { msg('{{plain:home.login.thatSignInDidn}}', true); }
   });
   bindOauth();
@@ -264,7 +265,7 @@ async function renderLogin(mode) {
     if (go === 'otp') {
       const code = f.code.value.trim(); if (!/^\d{6}$/.test(code)) return codeErr('{{plain:home.login.theCodeIs6}}');
       msg('{{plain:home.login.signingIn}}');
-      try { await pb.collection('users').authWithOTP(otpId, code); otpId = null; msg(''); signedIn(); }
+      try { await pb.collection('users').authWithOTP(otpId, code); otpId = null; msg(''); signedIn(true); }
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
       // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
       // a code used on another device or run out: the server says so (data.otpId.code "code_gone", server/
@@ -281,7 +282,7 @@ async function renderLogin(mode) {
     perr(''); msg('{{plain:home.login.signingIn}}');
     try {
       await pb.collection('users').authWithPassword(email, password);
-      pwRemember(email); msg(''); signedIn();
+      pwRemember(email); msg(''); signedIn(true);
     } catch (err) {
       msg('');
       // offline or unreachable: say so, never "wrong password" (27 Oct review)
@@ -292,9 +293,38 @@ async function renderLogin(mode) {
   }
 }
 
+// ── The welcome after a sign-in on a phone (#968) ──────────────────────────────────────────────────────────
+// Phones don't show the gate beside the sign-in card, so there it greets you once per sign-in: it fades in, its d20 turns
+// and glows, and you walk through it into the page, which is already drawn behind it. 660 ms in all (DESIGN.md §3 and §4: seen
+// rarely, so it may); a tap or a key ends it at once, reduced motion gets a plain fade of 400 ms. The picture comes in with the
+// sign-in card (gateReady): not here yet, no welcome, so nothing ever waits for it. Styles: home.css .gatein.
+const PHONE = '(max-width:37.5em) and (orientation:portrait)';
+let gateImg = null;
+function gateReady() {
+  if (gateImg || !matchMedia(PHONE).matches || (navigator.connection && navigator.connection.saveData)) return;
+  gateImg = new Image(); gateImg.src = '/media/signin/signin-gate-phone.webp'; gateImg.decode().catch(() => { gateImg = null; });
+}
+function welcome() {
+  if (!gateImg || !gateImg.complete || !gateImg.naturalWidth || !matchMedia(PHONE).matches) return;
+  // Google, Apple…: their tab is still in front when the sign-in lands, so it plays when this one shows (within 10 s)
+  if (document.hidden) { const t = Date.now(); document.addEventListener('visibilitychange', () => { if (Date.now() - t < 10000) welcome(); }, { once: true }); return; }
+  const g = document.createElement('div');
+  g.className = 'gatein'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<div class="gateart"><i></i></div>';
+  g.style.setProperty('--gate', 'url("' + gateImg.src + '")');   // the very address that came in, not the build's ?v= one: that would load again
+  const end = () => { clearTimeout(t); removeEventListener('keydown', end, true); g.remove(); };
+  let t = setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 660);
+  addEventListener('keydown', end, true);
+  // a tap: out of sight as the finger lands, gone as it lifts, so it never presses what's behind
+  g.addEventListener('pointerdown', e => { g.setPointerCapture(e.pointerId); clearTimeout(t); g.style.animation = 'none'; g.style.opacity = 0; });
+  g.addEventListener('click', end);
+  for (const k of ['pointerup', 'pointercancel']) g.addEventListener(k, () => { t = setTimeout(end, 300); });   // (a swipe or a long press gives no click)
+  document.body.appendChild(g);
+}
+
 // Just signed in: back to where you came from (?next=, same site only), or add the character pasted on the front
 // page, or onboarding (no characters yet), or home.
-async function signedIn() {
+// fresh: from the sign-in card itself, not a page opened with a saved login.
+async function signedIn(fresh) {
   // another account's data on this device: gone first (#47). Its unsent changes only once the player says so (#405 item
   // 7, Menno 27 Nov "Ask first"): Sign out keeps them for that account (sent when it signs back in), Delete wipes them.
   const me0 = pb.authStore.record && pb.authStore.record.id, waiting = window.claimPending(me0);
@@ -314,6 +344,7 @@ async function signedIn() {
     if (u.origin === location.origin) { location.href = u.href; return; } } catch (_) {} }
   const pend = ss.get(PENDING); ss.set(PENDING, null);
   if (pend) return addById(+pend, true);
+  if (fresh) welcome();
   // has characters? This device's saved list says so at once; only without one the server is asked
   let count = 0;
   try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
