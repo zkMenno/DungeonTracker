@@ -11,7 +11,7 @@
 //            target: for staff-* events and wrong-code: {id, email, name} of the staff account it was about (saved
 //                    now: the record may be gone by the flush), or that account's email as a string,
 //            detail: for staff-* events only, e.g. "moderator → admin" (other details may name players: never mailed),
-//            n:      for mail-budget, the code mails sent so far }
+//            n, kind, max: for mail-budget, the code mails sent so far, and which cap (mail_utils.js budgetAlert) }
 //   Floor (security) events are FLOOR below, decided by the event name: they go at once to every admin, the actor
 //   and the target, can't be switched off and skip the hourly cap. wrong-code goes to the target only, always.
 // Recipients are worked out at flush time from the staff records then (a removed member gets nobody else's events,
@@ -96,7 +96,7 @@ module.exports.notify = function notify(event, data) {
     if (target && !target.id) { const r = find(target.email); if (r) target.id = r.id; }
     if (!by && d.actor && isFloor(ev)) { const r = find(String(d.actor)); if (r) by = { id: r.id, email: r.email() }; }
     push({ ev, at: Date.now(), actor: String(d.actor || ""), by, target, floor: isFloor(ev),
-      detail: /^staff-/.test(ev) ? String(d.detail || "").slice(0, 200) : "", n: +d.n || 0, pre: !!d.pre });
+      detail: /^staff-/.test(ev) ? String(d.detail || "").slice(0, 200) : "", n: +d.n || 0, kind: String(d.kind || ""), max: +d.max || 0, pre: !!d.pre });
   } catch (err) { $app.logger().warn("notify queue failed", "event", String(event), "error", String(err)); }
 };
 
@@ -118,6 +118,9 @@ function send(to, subject, html) {
 function mailFor(it) {
   const m = require(`${__hooks}/mail_utils.js`);
   if (it.ev === SELF) return { subject: "{{plain:emails.staffWarn.subject}}", html: m.layout({ title: "{{plain:emails.staffWarn.title}}", lead: "{{emails.staffWarn.lead}}", note: "{{emails.staffWarn.note}}" }) };
+  if (it.ev === "mail-budget" && it.kind) return { subject: "{{plain:emails.budget.newSubject}}", html: m.layout({ title: "{{plain:emails.budget.newTitle}}",
+    lead: it.kind === "hour" ? "{{emails.budget.hourLead n=" + it.n + " max=" + it.max + "}}" : "{{emails.budget.newDayLead n=" + it.n + " max=" + it.max + "}}",
+    after: "{{emails.budget.newAfter}}", note: it.kind === "hour" ? "{{emails.budget.hourNote}}" : "{{emails.budget.newDayNote}}" }) };
   if (it.ev === "mail-budget") return { subject: "{{plain:emails.budget.subject}}", html: m.layout({ title: "{{plain:emails.budget.title}}",
     lead: "{{emails.budget.lead n=" + it.n + " max=" + m.mailToday().budget + "}}", note: "{{emails.budget.note}}" }) };
   const what = NAME[it.ev], t = times(it.at);
@@ -166,7 +169,7 @@ module.exports.flush = function flush() {
     const it = q[i];
     if (it.floor) {   // the same event about the same account with the same detail: once in 10 minutes (a promote then a demote both go)
       const about = it.target ? it.target.email : it.by ? it.by.email : it.actor;
-      if (!take("notify-fl:" + it.ev + ":" + String(about || "").toLowerCase() + ":" + String(it.detail || ""), 600000, 1)) continue;
+      if (!take("notify-fl:" + it.ev + ":" + String(about || "").toLowerCase() + ":" + String(it.detail || it.kind || ""), 600000, 1)) continue;
     }
     let mail = null;
     for (const r of recipients(it, staff)) {
