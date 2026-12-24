@@ -57,6 +57,9 @@ check('…also after the board\'s step', s == 200 and g.get('list') == TY and g.
 # the same order again (another DM screen that took it on): nothing moves; a change in it does, also one only players see
 def again(rows): return send(rows, 1, base=AT, tok=tc)   # (the co-DM sends: the DM's own 60 a minute are for the steps below)
 s, r3 = again(TY); check('#1058: an order equal to the stored one changes nothing: no new time', s == 200 and r3['turns']['at'] == AT and pub()['at'] == AT and stored()[0]['turns_dm']['at'] == AT, [r3, AT])
+# …but one stored a while ago gets a new time: a paused fight opened again must not run into the 6-hour clean-up
+OLD = AT - 6 * 3600000 + 10000; req('PATCH', '/api/collections/tables/records/' + T, {'turns': dict(pub(), at=OLD)}, _su()); req('PATCH', '/api/collections/foe_fights/records/' + stored()[0]['id'], {'turns_dm': dict(stored()[0]['turns_dm'], at=OLD)}, _su())
+s, r3 = send(TY, 1, base=OLD, tok=tc); check('…stored almost 6 hours ago: it gets a new time', s == 200 and r3['turns']['at'] > OLD + 5 * 3600000 and pub()['at'] == r3['turns']['at'] == stored()[0]['turns_dm']['at'], [OLD, r3]); AT = r3['turns']['at']
 s, r3 = again([dict(TY[0], t=16, y=Y + 1), TY[1]]); check('…one with another number does', s == 200 and r3['turns']['at'] > AT and pub()['list'][0]['t'] == 16, r3); AT = r3['turns']['at']
 req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'hidden'}, ta); s, r3 = again([dict(TY[0], t=16, y=Y + 1), TY[1]])
 check('…and the same rows once a seat was hidden meanwhile', s == 200 and r3['turns']['at'] >= AT and 'Pip' not in json.dumps(pub()['list']), [r3, pub()]); AT = r3['turns']['at']

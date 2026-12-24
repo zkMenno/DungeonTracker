@@ -586,9 +586,10 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     if (dm && dm.full) { const f = u.fightOf(tx, T), was = f.order && f.order.full && had && f.order.since === had.since && had.since === turns.since ? f.order : null;
       u.typedSeated(tx, T, dm, was); turns = u.playersCopy(tx, T, dm, f.fight, f.fog);
       // the same order and the same players' copy again (another DM screen that just took this one on, #1058): nothing is
-      // stored and no time moves, so it never makes the first screen's next press old
+      // stored and no time moves, so it never makes the first screen's next press old. Only for 5 minutes: a paused fight
+      // opened again later gets a new time, as before, or the 6-hour clean-up would take it
       const same = require(`${__hooks}/board_utils.js`).sameJson, less = o => Object.assign({}, o, { at: 0 });
-      if (was && was.at === had.at && same(less(was), less(dm)) && same(less(had), less(turns))) { turns = had; return; } }
+      if (was && was.at === had.at && now - was.at < 300000 && same(less(was), less(dm)) && same(less(had), less(turns))) { turns = had; return; } }
     u.turnsStore(tx, T, turns, dmOrder);
   });
   if (gone) throw nope();
