@@ -311,7 +311,7 @@
     "li22": "<b>New fight</b> starts the order; <b>Next turn</b> moves on and counts rounds; <b>End fight</b> clears it, and <b>Undo</b> takes that back.",
     "h23": "👹 Enemies",
     "li24": "<b>My enemies</b> is your list of monsters, kept on your account: name, armour class, hit points, up to six attacks. <b>Add to fight</b> adds one or more copies.",
-    "li25": "<b>🐉 Monster book</b>, always on the Combat tab: the official SRD monsters (2024 or 2014 rules), each with its painted token. Search by name, narrow it by creature type, challenge or size, then add them to the fight or save them to your list. Each brings its attacks and a <b>Stat block</b>.",
+    "li25": "<b>🐲 Monster book</b>, always on the Combat tab: the official SRD monsters (2024 or 2014 rules), each with its painted token. Search by name, narrow it by creature type, challenge or size, then add them to the fight or save them to your list. Each brings its attacks and a <b>Stat block</b>.",
     "li26": "<b>In the fight:</b> tap an enemy to change its hit points, roll an attack and then its damage (a natural 20 doubles the damage dice). Rolls stay behind the screen unless you switch that off.",
     "li27": "<b>At 0 hit points</b> an enemy is <b>Down</b> and leaves the turn order.",
     "li28": "<b>Roll initiative</b> rolls once for each kind of enemy and puts them in the turn order. Press <b>New fight</b> first so your players see it.",
