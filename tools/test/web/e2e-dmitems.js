@@ -58,6 +58,19 @@ const OUT = process.env.OUT || '/tmp/verify';
     const it = (sheet.j.items || [])[0] || {};
     ok('…stored in lb (4.44), with the Shortsword\'s damage as its sheet fields', it.weight === 4.44 && it.sheet && it.sheet.damage === '1d6', it);
 
+    // ── 2a. a metric DM who changes only the text keeps the stored pounds (#1068: 1 lb came back as 1.11, 0.1 lb as 0) ──
+    for (const lb of [1, 0.1]) {
+      const w = (await watch.call(d, '/api/homebrew', { table: tid, name: 'Weighed ' + lb, weight: lb })).j.item;
+      await d.reload(); await d.waitForSelector('[data-hb="' + w.id + '"]'); await d.click('[data-hb="' + w.id + '"]');
+      const save = async () => { await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test((document.querySelector('#hbform .dmmsg:not(.bad)') || {}).textContent || '')); return (await watch.call(d, '/api/homebrew?table=' + tid)).j.items.find(x => x.id === w.id).weight; };
+      await d.fill('#hbtext', 'Only the text'); const one = await save();
+      await d.fill('#hbtext', 'And again'); const two = await save();
+      await d.click('#hbmore summary'); const shown = await d.inputValue('#hbw'); await d.fill('#hbw', '9'); const typed = await save(); await d.fill('#hbw', shown); const back = await save();
+      ok(lb + ' lb, metric: a text-only save keeps it, twice; a typed 9 kg is stored as 20 lb, and the first number typed again counts as typed', one === lb && two === lb && typed === 20 && back === Math.round(shown / 0.45 * 100) / 100, [one, two, typed, shown, back]);
+      await d.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/homebrew/' + id, { method: 'DELETE', headers: { Authorization: tk } }); }, w.id);
+    }
+    await d.reload(); await d.waitForSelector('#dmitems .hbrow'); await d.click('#dmitems .hbrow');
+
     // ── 2b. unsaved changes (#1071): Hand out asks to inscribe first, another item asks before the text goes ──
     await d.fill('#hbtext', 'Typed, not inscribed'); await d.check('[data-hbto]'); await d.click('#hbgive');
     ok('Hand out with unsaved changes: "Inscribe your changes first", nothing goes out', /Inscribe your changes first/.test(await d.textContent('#hbform')) && !(await d.$('.hbwait')));

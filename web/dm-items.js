@@ -77,6 +77,7 @@
     const snap = () => JSON.stringify(['name', 'filter', 'base', 'rarity', 'text', 'attune', 'charges', 'weight', 'cost', 'on'].map(k => String(S.F[k]).replace(/\r\n?/g, '\n')));
     const dirty = () => { readForm(); return !!S.F && snap() !== S.was; };
     const open = it => { S.leave = null; S.F = it ? Object.assign({}, F0, it, { weight: wShow(it.weight), charges: it.charges || '', cost: it.cost || '' }) : Object.assign({}, F0, { charges: '', weight: '', cost: '' });
+      S.F.lb = it ? it.weight : 0; S.F.wAs = S.F.weight;   // the stored pounds, and how the field showed them: a field left alone sends them back whole (#1068: 1 lb came back as 1.11)
       S.was = snap();
       S.ask = false; S.more = false; S.msg = ''; S.bad = false; S.gmsg = ''; S.pick = new Set(); S.qty = 1; S.pic = null; S.pask = false; S.pmsg = ''; book(); if (it) loadPic(it.id); };
     // ── The item's picture (item_pics' row with homebrew = the item; its read rule lets the DM side in) ──
@@ -100,15 +101,15 @@
       S.bad = true;
       if (!F.name.trim()) { S.msg = '{{plain:home.dm.items.errName}}'; return paint(); }
       if (F.text.length > 2000) { S.msg = '{{plain:home.dm.items.errText}}'; return paint(); }
-      S.busy = true; S.msg = ''; S.gmsg = ''; S.leave = null; paint(); const sent = snap();
+      S.busy = true; S.msg = ''; S.gmsg = ''; S.leave = null; paint(); const sent = snap(), wSent = F.weight;
       const body = { table: t.id, name: F.name, filter: F.filter, base: F.base, rarity: F.rarity, text: F.text, sheet: sheetOf(F), attune: F.attune,
-        charges: Math.floor(+F.charges) || 0, weight: wRead(F.weight), cost: +F.cost || 0 };
+        charges: Math.floor(+F.charges) || 0, weight: F.weight === F.wAs ? F.lb : wRead(F.weight), cost: +F.cost || 0 };
       if (F.id) Object.assign(body, { updated: F.updated }, isDm() ? { on: F.on } : {});
       try {
         const it = (await api('/api/homebrew' + (F.id ? '/' + encodeURIComponent(F.id) : ''), F.id ? 'PATCH' : 'POST', body)).item;
         if (S.tid !== t.id) { S.busy = false; return paint(); }
         S.list = S.list.filter(x => x.id !== it.id).concat(it).sort((a, b) => a.name.localeCompare(b.name));
-        Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on }); if (S.F === F) { S.was = sent; if (snap() === sent) S.leave = null; } S.msg = '{{plain:home.dm.items.saved}}'; S.bad = false;
+        Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on, lb: it.weight, wAs: wSent }); if (S.F === F) { S.was = sent; if (snap() === sent) S.leave = null; } S.msg = '{{plain:home.dm.items.saved}}'; S.bad = false;
       } catch (e) { S.msg = fail(e); }
       S.busy = false; paint();
     }

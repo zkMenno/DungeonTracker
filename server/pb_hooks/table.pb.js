@@ -515,7 +515,12 @@ routerAdd("POST", "/api/tables/delete", (e) => {
 // table can read it (tables.turns; their sheets listen to the table record and show "Round 2 · Your turn!").
 // turns: {since, round, cur, list: [{n, t, c?}]} (table_utils checkTurns), or null to end the fight. dm (#863): the
 // DM's whole order (table_utils checkDmOrder); with it the server builds the players' copy itself (playersCopy) and
-// keeps the order for the board's step. base: the last turns.at this DM Tools knows (409 turnsMoved when older). Only the
+// keeps the order for the board's step. base: the last turns.at this DM Tools knows (409 turnsMoved when older). from,
+// ends, id, undo (#1041, table_utils turnsFresh): from is there on every send of a DM Tools that knows End fight's note:
+// null, or the fights a New fight was started after, until the server has taken it; ends: the fight End fight ends, id:
+// that press; undo: the id of the End fight taken back. With from, an order for a fight that ended or was replaced
+// meanwhile is refused too; a page from before it (no from) gets the older rule. A 409 and the answer to End fight carry
+// ended: {of, at, id} (or null). Only the
 // table's DM: anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM's
 // device sends the whole order each time (local first, then sent; the last one to arrive wins). Its rate: 60 a
 // minute per account (allowTurns), and the per-IP "/api/tables/" limit.
@@ -564,19 +569,26 @@ routerAdd("POST", "/api/tables/turns", (e) => {
   // base (#863, D3): the last server time this DM Tools knows. The turn moved since (the board's step, the other DM
   // screen) in the same fight: refused, so a late send never undoes a step. No base (an old page): as before.
   const base = b.base === undefined || b.base === null ? null : Number(b.base);
-  let gone = false, moved = null;
+  const num = v => Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : 0;
+  const send = b.from === undefined ? null : { since: turns ? turns.since : 0, ends: num(b.ends), base: num(b.base), from: (Array.isArray(b.from) ? b.from : []).slice(0, 50).map(num).filter(Boolean), undo: num(b.undo) };
+  let gone = false, moved = null, ended = null;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", t.id);
     if (!u.turnsMay(e.auth, T, tx)) { gone = true; return; }   // DM or co-DM again on the table read here (the seat outside it: leaving clears codm too)
-    const had = u.turnsOf(T);
-    if (base !== null && turns && had && had.since === turns.since && Number(had.at) > base) { moved = had; return; }
+    const had = u.turnsOf(T); ended = u.endOf(T);
+    if (send ? !u.turnsFresh(send, had, ended) : base !== null && turns && had && had.since === turns.since && Number(had.at) > base) { moved = { turns: had }; return; }
+    if (!turns && !had && (ended || !(send && send.ends))) return;   // ended already: its note stays
+    // the server's times only rise, so they tell which of two changes came last, also within one millisecond
+    const at = Math.max(now, Number((had || ended || {}).at || 0) + 1);
+    if (!turns) { ended = { of: had ? had.since : send.ends, at, id: num(b.id) }; u.turnsStore(tx, T, Object.assign({ since: 0 }, ended), null); return; }
+    ended = null; turns.at = at; if (dmOrder) dmOrder.at = at;
     // the whole order (#863, D2): the players' copy is built here from it, on the seats, fight and fog of this moment
     if (dm && dm.full) { const f = u.fightOf(tx, T); turns = u.playersCopy(tx, T, dm, f.fight, f.fog); }
     u.turnsStore(tx, T, turns, dmOrder);
   });
   if (gone) throw nope();
-  if (moved) return e.json(409, { code: "turnsMoved", message: u.TURN_NO.turnsMoved, turns: moved });
-  return e.json(200, { ok: true, turns });
+  if (moved) return e.json(409, { code: "turnsMoved", message: u.TURN_NO.turnsMoved, turns: moved.turns, ended });
+  return e.json(200, Object.assign({ ok: true, turns }, turns ? {} : { ended }));
 }, $apis.requireAuth("users"));
 
 // POST /api/tables/turns/step {table, dir: 1 | -1, at} → {ok, turns, dm: {n, kind, round}} (#863, Menno 11 Dec): Next
@@ -677,6 +689,7 @@ routerAdd("GET", "/api/tables", (e) => {
     // a campaign table's join code too, for its Join QR (#287): everyone at it, like a code table's
     out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), campaign: t.getString("campaign"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm || coOf(t, tid) ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
+      ended: u.endOf(t),   // the last fight's end note (#1041), for DM Tools' first look
       codm: !!me && t.getString("codm") === me && !!t.getString("dm"),   // the asker is this table's co-DM (#292)
       // a Hidden seat (#806): only its own player, the DM and the seated co-DM see it (D11: a code table's DM, its name only)
       members: (seats[tid] || []).filter(m => !m.getBool("hidden") || isDm || m.getString("user") === me || coOf(t, tid)).slice(0, 50).map(m => Object.assign({ character: m.getString("character"), name: m.getString("name") },

@@ -261,7 +261,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
       watch(id, cb) {
         let live = true, timer = null, busy = false, again = false;
         const read = () => { if (busy) { again = true; return; } busy = true;
-          pb.send('/api/chests?table=' + encodeURIComponent(id), { requestKey: null })
+          pb.send('/api/chests?table=' + encodeURIComponent(id) + '&char=' + encodeURIComponent(ch.id), { requestKey: null })
             .then(r => { if (live) cb((r && r.chests) || []); }, () => {})
             .finally(() => { busy = false; if (again && live) { again = false; read(); } }); };
         const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };

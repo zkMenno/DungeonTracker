@@ -140,7 +140,7 @@ const B = watch.B;
   await dmTab(d, 'overview');
   ok('Overview with 16 enemies waiting: "16 enemies ready. Roll initiative to start." (D4)', await d.evaluate(() => /16 enemies ready\. Roll initiative to start\./.test(document.querySelector('#dmoturns').textContent)));
   await dmTab(d, 'combat'); await d.click('#foeinit', { timeout: 5000 }).catch(() => {});
-  await d.waitForFunction(() => /goblin/i.test(document.querySelector('#dmturns .dmturnl')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  await d.waitForFunction(() => /goblin/i.test(document.querySelector('#dmturns .dmturnl')?.textContent || '') && !document.querySelector('#foeinit'), null, { timeout: 15000 }).catch(() => {});   // (the row can come live before the roll's own answer takes the button away)
   ok('…Roll initiative from the turn order rolls the goblins in', await d.evaluate(() => { const l = document.querySelector('#dmturns .dmturnl'), r = document.querySelector('#foeinit'); return !!l && /goblin/i.test(l.textContent) && !r; }));
 
   // #867 (D1): no field, switch or number sits under the 🎲 on any tab at 320 or 390, at any scroll position (the

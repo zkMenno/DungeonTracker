@@ -153,15 +153,17 @@ const livePicks = (rec, seats) => (J(rec, "picks") || []).filter(p => p && typeo
 // A chest as the caller sees it (GET /api/chests and every write's answer). dm: the caller is dmLike at T; owner:
 // they are T's DM (a Hidden character's name shows only to its owner and the DM, #806 D12 A). Players get no draft
 // (the route leaves them out), contents and coins only once open. No character id leaves: a pick is {i, who, mine}.
-function view(app, T, rec, me, dm, seats, gs) {
+// ch: the character whose sheet asks; mine is then that character's picks only (#1069: one player's two characters each
+// get their own One each). Without it (the DM screen, a sheet from before) mine is any character of the caller's.
+function view(app, T, rec, me, dm, seats, ch) {
   const owner = T.getString("dm") === me, state = rec.getString("state"), items = J(rec, "items") || [];
   const who = c => { const s = seats[c]; return !s ? null : s.hid && s.user !== me && !owner ? null : s.name; };
   const picks = livePicks(rec, seats), done = state === "done";
   const shown = done ? J(rec, "picks") || [] : picks;
   const o = { id: rec.id, name: rec.getString("name"), mode: rec.getString("mode"), n: rec.getInt("n") || 1, state, opened: rec.getString("opened"), updated: rec.getString("updated"),
-    picks: shown.map(p => ({ i: p.i, who: who(p.c), mine: !!seats[p.c] && seats[p.c].user === me })) };
+    picks: shown.map(p => ({ i: p.i, who: who(p.c), mine: !!seats[p.c] && seats[p.c].user === me && (!ch || p.c === ch) })) };
   if (dm || state === "open" || done) {
-    gs = gs || gifts(app, T, items);
+    const gs = gifts(app, T, items);
     const left = J(rec, "left") || {};
     o.items = items.map((e, i) => ({ i, k: e.k, id: e.k === "h" ? e.id : undefined, qty: e.qty, gone: !gs[i],
       left: done ? ((left.items || []).find(x => x.i === i) || { qty: 0 }).qty : e.qty - picks.filter(p => p.i === i).length,
