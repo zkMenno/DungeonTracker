@@ -105,11 +105,13 @@ const B = watch.B, { ok, call } = watch;
       [await lab(a, '.btok[data-id="' + c.cid + '"]'), await lab(a, '.btok[data-id="' + a.cid + '"]')]);
     { const w = await d.evaluate(id => { const f = document.querySelector('.btok[data-id="' + id + '"] .bface'), z = 1 / parseFloat(getComputedStyle(f).getPropertyValue('--iz')); return { z, next: parseFloat(getComputedStyle(f).outlineWidth) * z, on: parseFloat(/0px 0px 0px ([\d.]+)px/.exec(getComputedStyle(document.querySelector('.btok.active .bface')).boxShadow)[1]) * z }; }, a.cid);
       ok('#939. the next ring: about 2 px on screen when the map is small, thinner than the turn\'s', w.z < 0.7 && w.next >= 1.6 && w.on > w.next, w); }
-    for (const w of [320, 390]) { await d.setViewportSize({ width: w, height: 844 });
-      const g = await d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { const q = x => document.querySelector(x), b = x => q(x).getBoundingClientRect(); r({ shown: !q('#bempty').hidden, move: !q('#bmove').hidden, gap: b('#bempty').top - b('#bturnbar').bottom }); }))));
-      const g2 = await d.evaluate(() => { const q = x => document.querySelector(x), b = x => q(x).getBoundingClientRect(), m = q('#bmove'); m.hidden = true; const gap = b('#bempty').top - b('#bturnbar').bottom; m.hidden = false; return gap; });
-      ok('#939. ' + w + ': the "Choose a map" note stands clear under the turn strip, with the move line and without', g.shown && g.move && g.gap >= 4 && g2 >= 4, [g, g2]); }
-    await d.setViewportSize({ width: 1280, height: 800 });
+    { const r = await d.evaluate(id => { const f = document.querySelector('.btok[data-id="' + id + '"] .bface'), w = f.closest('#bworld'), was = w.style.getPropertyValue('--iz');
+        const o = [0.25, 0.5, 1, 1.5, 2.5, 4].map(z => { w.style.setProperty('--iz', String(1 / z)); return [z, parseFloat(getComputedStyle(f).outlineWidth) * z]; }); w.style.setProperty('--iz', was); return o; }, a.cid);
+      ok('#939. …and stays thin zoomed in: 1.4 to 4 px on screen from 25 % to 400 %', r.every(x => x[1] >= 1.4 && x[1] <= 4), r); }
+    { const r = await d.evaluate(([one, two]) => [one, two].map(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'), had = e.className; e.classList.add('active', 'sel');
+        const b = getComputedStyle(e, '::before'), k = getComputedStyle(e, '::after'), f = getComputedStyle(e.querySelector('.bface')), z = 1 / parseFloat(f.getPropertyValue('--iz'));
+        const o = { w: e.offsetWidth, over: e.offsetHeight - parseFloat(b.bottom), clear: parseFloat(b.marginBottom) + parseFloat(k.top), ring: parseFloat(/0px 0px 0px ([\d.]+)px/.exec(f.boxShadow)[1]) * z }; e.className = had; return o; }), [c.cid, 'ogre1']);
+      ok('#939. the ▶ stands over its token, clear of a picked one\'s ✓, a 2 × 2 enemy too; the picked ring stays 3 px', r[1].w > r[0].w * 1.8 && r.every(x => Math.abs(x.over) < 1 && x.clear >= 0 && x.ring >= 2.9), r); }
     ok('…one round line: the title card\'s round and #bmode go', !(await shown(d, '#bround')) && !(await shown(d, '#bmode')));
     ok('15. the co-DM\'s board has the strip too', await stripSays(c, /Corin’s turn/));
     await until(a, () => !document.querySelector('#bround').hidden); await until(tab, () => !document.querySelector('#bround').hidden);

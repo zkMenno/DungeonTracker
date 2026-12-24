@@ -130,7 +130,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .btok.active .bface{box-shadow:0 0 0 max(calc(3px * var(--iz,1)),calc(var(--sq) * .03 + 3px)) var(--brass),0 2px 6px rgba(0,0,0,.3)}
 /* turn markers (#939 G4): the ▶ over the token whose turn it is, pointing down at it (at its side it read as "Pip → Kestra" between two close tokens; colour never alone), a faint dashed ring on the next */
 .btok.active::before{content:"▶";position:absolute;left:50%;bottom:100%;transform:translateX(-50%) rotate(90deg);margin-bottom:calc(2px * var(--iz,1));z-index:2;font-size:max(calc(12px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none}
-.btok.next .bface{outline:max(calc(2px * var(--iz,1)),calc(var(--sq) * .02)) dashed color-mix(in srgb,var(--brass) 80%,transparent);outline-offset:max(calc(2px * var(--iz,1)),calc(var(--sq) * .03))}   /* 2 px on screen at any zoom */
+.btok.next .bface{outline:calc(2px * var(--iz,1) + .4px) dashed color-mix(in srgb,var(--brass) 80%,transparent);outline-offset:calc(2px * var(--iz,1))}   /* about 2 px on screen at any zoom (browsers cut an outline to whole px before the zoom: the .4) */
 .bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:min(calc(var(--sq) * .16),max(calc(5px * var(--iz,1)),calc(var(--sq) * .08)));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center;transition:transform 300ms var(--ease-out)}
 .bhp.low i{background:#C0392B}
@@ -284,11 +284,8 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 .bempty button{pointer-events:auto}
 .bempty p{margin:0 0 8px}.bempty p:last-child{margin:0}
 /* tokens stand on the bare grid already: the note moves up, out of their way, and under the turn strip, its messages and the "locked" pill (#1076) */
-@media (min-width:641px){ .bempty.aside{top:calc(var(--topin) + 136px);transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:10px 16px} .bempty.aside p{margin:0} .bempty.aside[hidden]{display:none} }
-.bempty.aside p:first-child:not(:only-child){display:none}
-@media (max-width:640px){ .bempty.aside p:not(:last-child){display:none} }   /* the DM's button alone, no card: nothing is dropped on a phone, and the card hid the enemies behind it */
+@media (min-width:641px){ .bempty.aside{top:calc(var(--topin) + 136px);transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:10px 16px} .bempty.aside p{margin:0} .bempty.aside p:first-child:not(:only-child){display:none} .bempty.aside[hidden]{display:none} }
 @media (max-width:640px){ .bempty{top:calc(var(--topin) + 64px + 2.5rem);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
-@media (max-width:640px){ .bempty.aside:has(button){left:auto;right:calc(env(safe-area-inset-right) + 20px);padding:0;background:none;box-shadow:none} }   /* under Next turn's right edge */
 .btray{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray[hidden]{display:none}
@@ -582,12 +579,11 @@ body.drawing .bstage{cursor:crosshair}
 }
 /* in a fight the title card has the turn lines too: the notes under it go lower (#861) */
 @media (max-width:640px){ body:has(#bround:not([hidden])) .bempty,body:has(#bround:not([hidden])) .blocknote{top:calc(var(--topin) + 140px)} }
-/* …and under the DM's turn strip (#863); --mv: the title card's move line pushes the strip down too */
+/* …and under the DM's turn strip (#863) */
 @media (max-width:640px){
-  body:has(#bmove:not([hidden])){--mv:1.25rem}
-  body:has(#bturnbar:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 200px + var(--mv,0px))}
-  body:has(#bturnbar:not([hidden]) .btbnotes p:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 260px + var(--mv,0px))}
-  body:has(#bturnbar:not([hidden]) .btbmsg:not([hidden])):has(#bturnbar:not([hidden]) .btbfoe:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 320px + var(--mv,0px))}
+  body:has(#bturnbar:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 188px)}
+  body:has(#bturnbar:not([hidden]) .btbnotes p:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 248px)}
+  body:has(#bturnbar:not([hidden]) .btbmsg:not([hidden])):has(#bturnbar:not([hidden]) .btbfoe:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 308px)}
 }
 /* a small phone, so Full screen still fits the top row (#861's break-ui pass: at 320 it went off the right edge):
    offline, "Reconnecting…" takes Undo and Redo's place (they can't work offline); with the DM's Done, ← stands alone
@@ -641,7 +637,7 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 .bsz::after{content:"";position:absolute;inset:9px;border-right:2px solid var(--sea-ink,#0b1a24);border-bottom:2px solid var(--sea-ink,#0b1a24)}
 .btok.sel .bface{box-shadow:0 0 0 max(calc(3px * var(--iz,1)),calc(var(--sq) * .03 + 3px)) var(--brass),0 0 0 max(calc(5px * var(--iz,1)),calc(var(--sq) * .03 + 6px)) var(--surface)}
 .btok.sel.active::before{margin-bottom:max(calc(8px * var(--iz,1)),calc(var(--sq) * .16))}   /* over the ✓ */
-.btok.sel::after{content:"✓";position:absolute;left:50%;top:-14%;transform:translateX(-50%);font-size:max(11px,calc(var(--sq) * .18));font-weight:700;line-height:1;padding:2px 5px;border-radius:99px;background:var(--brass);color:var(--sea-ink,#0b1a24);pointer-events:none}
+.btok.sel::after{content:"✓";position:absolute;left:50%;top:calc(var(--sq) * -.14);transform:translateX(-50%);font-size:max(11px,calc(var(--sq) * .18));font-weight:700;line-height:1;padding:2px 5px;border-radius:99px;background:var(--brass);color:var(--sea-ink,#0b1a24);pointer-events:none}
 .bsel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:15;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;
   width:max-content;max-width:calc(100vw - 24px);border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 6px 18px rgba(0,0,0,.3)}
 .bsel[hidden]{display:none}
