@@ -4,7 +4,11 @@
 // rules bubble), aria-labels; typed notes are left alone. A try-out sheet has no account, so the choice is this
 // device's (ui.unitsPick). The account default and the per-character record are covered by apitest.py and e2e-account.
 // Run: node tools/test/units.js (after the build), or via bash tools/test.sh sheets.
-const { check, withBrowser, openSheet, shot } = require('./lib');
+const { check, withBrowser, openSheet, still, shot } = require('./lib');
+
+// opens ☰ › Units once the menu has finished folding open: pressed while it still moves, on a busy machine the row is no longer
+// under the pointer at the release, and the browser then gives the row no click (#1093)
+const openUnits = async p => { await p.evaluate(() => toggleMenu()); await still(p); await p.click('#menubox [data-act=menuview][data-v=units]'); await p.waitForSelector('#menubox .unitspick'); };
 
 withBrowser(async browser => {
   const p = await openSheet(browser, 'trial-brute', 390, 'dark', null);   // (the default units: imperial, #969)
@@ -16,7 +20,7 @@ withBrowser(async browser => {
   await p.evaluate(() => { const v = ls.get(UI_KEY); v.units = 'metric'; ls.set(UI_KEY, v); });
   await p.reload(); await p.waitForSelector('[data-term="Speed"]');
   check('#969 …an old metric choice on this device is dropped: still feet after a reload, and ui.units is gone', (await tile()).includes(metric.ft + 'ft') && await p.evaluate(() => !('units' in ui)), await tile());
-  await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-act=menuview][data-v=units]'); await p.waitForSelector('#menubox .unitspick');
+  await openUnits(p);
   check('☰ → Customise: Units is the last row and folds open, Imperial first and on', await p.evaluate(() => { const r = document.querySelector('#menubox .unitspick');
     // the last row of its group: no other row after it before the next group heading (Help) or the end
     const u = document.querySelector('#menubox .menulink[data-v=units]'); if (!u) return false;
@@ -41,7 +45,7 @@ withBrowser(async browser => {
   check('…and things drawn later (the Speed drawer)', await p.evaluate(() => { const t = document.body.innerText; return /\d+ (ft|feet)/.test(t) && !/\d m\b/.test(t); }));
   await shot(p, 'units-imperial-390-dark');
   await p.keyboard.press('Escape');
-  await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-act=menuview][data-v=units]'); await p.waitForSelector('#menubox .unitspick');
+  await openUnits(p);
   await p.click('#menubox [data-act=units][data-u=metric]'); await p.waitForTimeout(300);
   check('Metric again: the page is back in metres', (await tile()).includes(metric.m + 'm') && await p.evaluate(() => ui.unitsPick === 'metric'), await tile());
   // the text conversion itself
@@ -54,7 +58,7 @@ withBrowser(async browser => {
   // straight into Units, so the next tap on Units shut it; on a laptop the fade's end then hid the reopened menu.
   for (const w of [390, 1280]) {
     const q = await openSheet(browser, 'trial-brute', w);
-    await q.evaluate(() => toggleMenu()); await q.click('#menubox [data-act=menuview][data-v=units]'); await q.waitForSelector('#menubox .unitspick');
+    await openUnits(q);
     await q.evaluate(() => { toggleMenu(); toggleMenu(); });   // shut, then open again at once
     const at = await q.evaluate(() => ({ view: menuView, pick: !!document.querySelector('#menubox .unitspick') }));
     await q.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#menubox')), null, { timeout: 3000 }).catch(() => {});
