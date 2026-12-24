@@ -715,7 +715,7 @@
     // a number typed here that the server's order lacks always goes out (#1058); an order equal to the server's changes nothing there
     const pub = turnsPublic(), dm = turnsDm(), theirs = d && Array.isArray(d.list) ? d.list : null;
     const owed = !!theirs && !!dm && (dm.list || []).some(x => x.y && !theirs.some(r => r.k === x.k && (r.t === x.t || +r.y >= x.y)));
-    if (JSON.stringify(turnsGet()) !== before && !owed && (!pub || !pub.list.length || rowsOf(dm) === st.rows)) st.sent = sigNow();
+    if (JSON.stringify(turnsGet()) !== before && !owed && (!pub || !pub.list.length || (turnsGet().since === T.since && rowsOf(dm) === st.rows))) st.sent = sigNow();
     if (d) paintTurns();
     st.readFor = tid; if (d) turnsSend();   // no answer: missRead tries again
   }
