@@ -70,21 +70,22 @@ const cmbRoom = () => cmbLive(S.cmb).length < CMB_MAX.n && Object.keys(S.cmb || 
 // a name typed by the player → a safe title: one line, at most CMB_MAX.t characters, no markup (like ➕ Found something)
 const cmbTitle = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, CMB_MAX.t).trim().replace(/</g, '‹');
 let cbBox = null;   // the open dialog, if any
+// (draft: what the open Edit held when Delete asked, so Cancel there brings it back whole, #1074)
 // ＋ New combo (no id) or Edit (id): the three pickers, the name, Inscribe; Delete (one confirm) when editing
-function cbDialog(id){
+function cbDialog(id, draft){
   if (VIEW || cbBox) return;
   const old = id && S.cmb && S.cmb[id] && typeof S.cmb[id] === 'object' ? S.cmb[id] : null;
   if (id && !old) return;
   if (!old && !cmbRoom()) return paintCombos();
-  const picks = cmbPicks(), val = p => p ? p[0] + '|' + p[1] : '';
+  const cur = draft || old, picks = cmbPicks(), val = p => p ? p[0] + '|' + p[1] : '';
   // an old pick that is gone from the sheet stays offered (marked), so editing the name doesn't drop it
   if (old) ['a', 'b', 'r'].forEach(s => { const p = old[s]; if (p && !picks[s].some(q => val(q) === val(p))) picks[s].unshift(p); });
   const wrap = document.createElement('div'); wrap.className = 'modal cbmodal'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-labelledby', 'cbtitle');
   const sel = (s, label) => '<label class="ifield"><span class="eyebrow">'+label+'</span><select data-s="'+s+'"><option value="">{{sheet.combos.my.none}}</option>'
-    + picks[s].map(p => '<option value="'+esc(val(p))+'"'+(old && val(old[s]) === val(p) ? ' selected' : '')+'>'+esc(cmbHas(p) ? cmbWords(s, p) : '{{plain:sheet.combos.my.gone what='+cmbWords(s, p)+'}}')+'</option>').join('')+'</select></label>';
+    + picks[s].map(p => '<option value="'+esc(val(p))+'"'+(cur && val(cur[s]) === val(p) ? ' selected' : '')+'>'+esc(cmbHas(p) ? cmbWords(s, p) : '{{plain:sheet.combos.my.gone what='+cmbWords(s, p)+'}}')+'</option>').join('')+'</select></label>';
   wrap.innerHTML = '<div class="mbox lootbox cbbox"><div class="cardhead"><h3 id="cbtitle">'+(old ? '{{sheet.combos.my.editTitle}}' : '{{sheet.combos.my.newTitle}}')+'</h3><button class="x2" data-i="close" aria-label="{{attr:sheet.combos.my.close}}">×</button></div>'
     + sel('a', '{{sheet.combos.my.action}}') + sel('b', '{{sheet.combos.my.bonus}}') + sel('r', '{{sheet.combos.my.reaction}}')
-    + '<label class="ifield"><span class="eyebrow">{{sheet.combos.my.name}}</span><input id="cbname" class="qrsearch" type="text" maxlength="'+CMB_MAX.t+'" autocomplete="off" enterkeyhint="done" value="'+esc(old ? old.t : '')+'"></label>'
+    + '<label class="ifield"><span class="eyebrow">{{sheet.combos.my.name}}</span><input id="cbname" class="qrsearch" type="text" maxlength="'+CMB_MAX.t+'" autocomplete="off" enterkeyhint="done" value="'+esc(cur ? cur.t : '')+'"></label>'
     + '<p class="cbmsg" aria-live="polite"></p>'
     + '<div class="mbtns">'+(old ? '<button class="btn danger cbdel" data-i="del">{{sheet.combos.my.delete}}</button>' : '')+'<button class="btn" data-i="close">{{sheet.words.cancel}}</button><button class="btn primary" data-i="save">{{sheet.combos.my.save}}</button></div></div>';
   const release = modalKeys(wrap, () => close());
@@ -101,8 +102,9 @@ function cbDialog(id){
     const b = ev.target.closest('[data-i]'); if (!b) return;
     if (b.dataset.i === 'close') return close();
     if (b.dataset.i === 'del') {
+      const held = Object.assign(entry(), { t: name.value });
       close();   // (one dialog at a time: No brings this one back)
-      if (!await confirmBox('{{sheet.combos.my.deleteQ}}', '{{sheet.combos.my.deleteBody}}', '{{sheet.combos.my.delete}}', true)) return cbDialog(id);
+      if (!await confirmBox('{{sheet.combos.my.deleteQ}}', '{{sheet.combos.my.deleteBody}}', '{{sheet.combos.my.delete}}', true)) return cbDialog(id, held);
       S.cmb = Object.assign({}, S.cmb, { [id]: '' }); save(); return paintCombos();
     }
     if (b.dataset.i === 'save') {

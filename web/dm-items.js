@@ -43,9 +43,10 @@
     async function load(){
       const t = o.table(); if (!t) return;
       if (S.tid !== t.id) { S.tid = t.id; S.F = null; S.list = null; S.err = false; }   // another table: its own library and seats
-      try { const j = await api('/api/homebrew?table=' + encodeURIComponent(t.id), 'GET'); S.list = j.items || []; S.waiting = j.waiting || []; S.seats = j.seats || []; S.err = false; }
-      catch (_) { if (S.list === null) S.err = true; }
-      paint(); if (chests) chests.load();
+      if (chests) chests.load();
+      try { const j = await api('/api/homebrew?table=' + encodeURIComponent(t.id), 'GET'); if (S.tid !== t.id) return; S.list = j.items || []; S.waiting = j.waiting || []; S.seats = j.seats || []; S.err = false; }
+      catch (_) { if (S.tid !== t.id) return; if (S.list === null) S.err = true; }   // (a late answer of the table shown before: dropped, #1072)
+      paint();
     }
     // the book's weapons and armour, for "Based on" (the ➕ Add item list, /items.json)
     function book(){
@@ -71,7 +72,11 @@
       if (el('hbqty')) S.qty = el('hbqty').value;
       document.querySelectorAll('[data-hbto]').forEach(c => { if (c.checked) S.pick.add(c.dataset.hbto); else S.pick.delete(c.dataset.hbto); });
     }
-    const open = it => { S.F = it ? Object.assign({}, F0, it, { weight: wShow(it.weight), charges: it.charges || '', cost: it.cost || '' }) : Object.assign({}, F0);
+    // what the form holds, to tell unsaved changes (#1071): Hand out gives the saved item, and another row replaces the form
+    const snap = () => JSON.stringify(['name', 'filter', 'base', 'rarity', 'text', 'attune', 'charges', 'weight', 'cost', 'on'].map(k => String(S.F[k]).replace(/\r\n?/g, '\n')));
+    const dirty = () => { readForm(); return !!S.F && snap() !== S.was; };
+    const open = it => { S.leave = null; S.F = it ? Object.assign({}, F0, it, { weight: wShow(it.weight), charges: it.charges || '', cost: it.cost || '' }) : Object.assign({}, F0, { charges: '', weight: '', cost: '' });
+      S.was = snap();
       S.ask = false; S.more = false; S.msg = ''; S.bad = false; S.gmsg = ''; S.pick = new Set(); S.qty = 1; S.pic = null; S.pask = false; S.pmsg = ''; book(); if (it) loadPic(it.id); };
     // ── The item's picture (item_pics' row with homebrew = the item; its read rule lets the DM side in) ──
     async function loadPic(id){
@@ -94,28 +99,30 @@
       S.bad = true;
       if (!F.name.trim()) { S.msg = '{{plain:home.dm.items.errName}}'; return paint(); }
       if (F.text.length > 2000) { S.msg = '{{plain:home.dm.items.errText}}'; return paint(); }
-      S.busy = true; S.msg = ''; paint();
+      S.busy = true; S.msg = ''; S.gmsg = ''; S.leave = null; paint(); const sent = snap();
       const body = { table: t.id, name: F.name, filter: F.filter, base: F.base, rarity: F.rarity, text: F.text, sheet: sheetOf(F), attune: F.attune,
         charges: Math.floor(+F.charges) || 0, weight: wRead(F.weight), cost: +F.cost || 0 };
       if (F.id) Object.assign(body, { updated: F.updated }, isDm() ? { on: F.on } : {});
       try {
         const it = (await api('/api/homebrew' + (F.id ? '/' + encodeURIComponent(F.id) : ''), F.id ? 'PATCH' : 'POST', body)).item;
+        if (S.tid !== t.id) { S.busy = false; return paint(); }
         S.list = S.list.filter(x => x.id !== it.id).concat(it).sort((a, b) => a.name.localeCompare(b.name));
-        Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on }); S.msg = '{{plain:home.dm.items.saved}}'; S.bad = false;
+        Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on }); if (S.F === F) { S.was = sent; if (snap() === sent) S.leave = null; } S.msg = '{{plain:home.dm.items.saved}}'; S.bad = false;
       } catch (e) { S.msg = fail(e); }
       S.busy = false; paint();
     }
     async function del(){
       const F = S.F; if (!F || S.busy) return;
       S.busy = true; paint();
-      try { await api('/api/homebrew/' + encodeURIComponent(F.id), 'DELETE'); S.list = S.list.filter(x => x.id !== F.id); S.F = null; S.msg = ''; S.waiting = S.waiting.filter(g => g.hb !== F.id); }
-      catch (e) { if (e && e.status === 404) { S.list = S.list.filter(x => x.id !== F.id); S.F = null; } else { S.msg = fail(e); S.bad = true; } }
+      try { await api('/api/homebrew/' + encodeURIComponent(F.id), 'DELETE'); S.list = (S.list || []).filter(x => x.id !== F.id); S.F = null; S.msg = ''; S.waiting = S.waiting.filter(g => g.hb !== F.id); }
+      catch (e) { if (e && e.status === 404) { S.list = (S.list || []).filter(x => x.id !== F.id); S.F = null; } else { S.msg = fail(e); S.bad = true; } }
       S.busy = false; S.ask = false; paint();
       if (!S.F) { const n = document.getElementById('hbnew'); if (n) n.focus(); }
     }
     async function give(){
       const F = S.F, t = o.table(); if (!F || !F.id || S.busy || !t) return;
       const to = S.seats.map(s => s.id).filter(id => S.pick.has(id));
+      if (dirty()) { S.gmsg = '{{plain:home.dm.items.giveUnsaved}}'; S.gbad = true; return paint(); }
       if (!to.length) { S.gmsg = '{{plain:home.dm.items.givePick}}'; S.gbad = true; return paint(); }
       S.busy = true; S.gmsg = ''; paint();
       try { await api('/api/homebrew/' + encodeURIComponent(F.id) + '/give', 'POST', { table: t.id, to, qty: Math.min(99, Math.max(1, Math.floor(+S.qty) || 1)) });
@@ -169,6 +176,8 @@
       const names = (S.book || []).filter(x => F.filter === 'Armor' ? x.k === 'armor' : F.filter === 'Weapon' ? x.k === 'weapon' : true).map(x => x.n);
       const giveOk = F.id && F.on;
       return '<section class="card npcprof hbform" id="hbform" aria-label="{{attr:home.dm.items.form}}">'
+        + (S.leave ? '<div class="row saverow npcask" role="group" aria-labelledby="hbleaveq"><span class="small" id="hbleaveq">{{home.dm.items.leaveSure}}</span>'
+            + '<button type="button" class="btn danger" id="hbleaveyes">{{home.dm.items.leave}}</button><button type="button" class="btn primary" id="hbleaveno">{{home.dm.items.stay}}</button></div>' : '')
         + '<h3 class="hbsec">{{home.dm.items.secItem}}</h3>'
         + field('hbname', '{{home.dm.items.fName}}', F.name, ' maxlength="60"')
         + '<div class="foerow2">' + sel('hbkind', '{{home.dm.items.fKind}}', FILTERS, F.filter)
@@ -206,10 +215,15 @@
     o.root.addEventListener('click', e => {
       const t = e.target.closest('#dmitems button'); if (!t || t.disabled) return;
       readForm();
-      if (t.dataset.hb) { open(S.list.find(x => x.id === t.dataset.hb)); o.repaint(); const n = document.getElementById('hbname'); if (n) n.focus(); return; }
+      const go = id => { open(id ? S.list.find(x => x.id === id) : null); o.repaint(); const n = document.getElementById('hbname'); if (n) n.focus(); };
+      // another item, or a new one, while this one has unsaved changes: asks first, in the form
+      if (t.dataset.hb || t.id === 'hbnew') { const id = t.dataset.hb || '';
+        if (S.F && dirty()) { if (id && id === S.F.id) return; S.leave = { id }; paint(); const n = document.getElementById('hbleaveno'); if (n) n.focus(); return; }
+        return go(id); }
       if (t.dataset.hbback) return takeBack(t.dataset.hbback);
       switch (t.id) {
-        case 'hbnew': open(null); o.repaint(); { const n = document.getElementById('hbname'); if (n) n.focus(); } return;
+        case 'hbleaveyes': return go(S.leave.id);
+        case 'hbleaveno': S.leave = null; paint(); { const n = document.getElementById('hbname'); if (n) n.focus(); } return;
         case 'hbclose': S.F = null; o.repaint(); return;
         case 'hbsave': return save();
         case 'hbdel': S.ask = true; paint(); { const n = document.getElementById('hbdelno'); if (n) n.focus(); } return;

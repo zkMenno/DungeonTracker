@@ -2837,7 +2837,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 /* ── Drop-downs on the sheet (➕ Add item's base item): the open list in the look's colours where the browser can
    (customizable selects, Chrome / Edge / Brave 135+); elsewhere the browser's own list ─────────────────────────── */
 @supports (appearance: base-select) {
-  .ifield select{appearance:base-select;-webkit-appearance:base-select}
+  .ifield select{appearance:base-select;-webkit-appearance:base-select;display:block;line-height:max(41px,1.4em);white-space:nowrap;overflow:clip;overflow-clip-margin:content-box}   /* (a long name ends before the arrow) */
   .ifield select::picker-icon{display:none}
   .ifield select::picker(select){appearance:base-select;border:1.5px solid var(--brass);border-radius:12px;background:var(--surface);color:var(--ink);padding:4px;box-shadow:0 14px 34px -12px rgba(0,0,0,.55);margin-top:4px;max-height:50vh}
   .ifield select option{padding:8px 12px;border-radius:8px;background:transparent;color:var(--ink)}
@@ -3174,4 +3174,4 @@ body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #
 /* long, unbreakable names (a homebrew spell, a player's title) wrap inside the card and the dialog's pickers */
 .combo .cardhead h3,.steps li > span{min-width:0;overflow-wrap:anywhere}
 .cbbox .ifield select{width:100%;min-width:0;max-width:100%}
-.cbbox .ifield,.cbbox .ifield select{overflow:hidden;text-overflow:ellipsis}
+.cbbox .ifield{overflow:hidden}
