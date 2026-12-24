@@ -63,6 +63,14 @@ const B = watch.B;
     ok('Hidden → ' + what + ': the goblin\'s row is back on Pip\'s strip by name within 1.5 s, nothing else touched (' + back + ' ms)', back >= 0 && back <= 1500, await rows());
     ok('…and the server\'s stored strip has it too (a fresh read)', /Goblin 1/.test(JSON.stringify((await call(a, '/api/collections/tables/records/' + tid)).j.turns)), (await call(a, '/api/collections/tables/records/' + tid)).j.turns);
   }
+  // #1041: hidden while the server is busy with the order (503), so only the fight save took the row away; shown again, the
+  // order is the one that was sent before: it must go out all the same
+  const no = r => r.fulfill({ status: 503, contentType: 'application/json', body: '{"status":503,"message":"no","data":{}}' });
+  const failed = d.waitForResponse(r => /api\/tables\/turns$/.test(r.url()) && r.status() === 503); await d.route('**/api/tables/turns', no);
+  await pick('fvgob1', 'h'); await failed; await a.waitForFunction(() => !/Goblin 1/.test(JSON.stringify(TR.turns || {})), null, { timeout: 5000 }).catch(() => {});
+  const gone = !/Goblin 1/.test(JSON.stringify(await rows())); await d.unroute('**/api/tables/turns', no); await pick('fvgob1', 'b');
+  const again = await a.waitForFunction(() => /Goblin 1/.test(JSON.stringify(TR.turns || {})), null, { timeout: 9000 }).then(() => true, () => false);
+  ok('#1041: hidden while the order couldn\'t be sent, then shown: the goblin is back on Pip\'s strip', gone && again, [gone, await rows()]);
   for (const [n, p] of [['DM screen', d], ['Pip sheet', a]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });
