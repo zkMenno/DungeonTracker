@@ -286,7 +286,7 @@
   "dm": {
     "title": "Dungeon Master Tools",
     "p01": "Your players’ rolls live, the fight, and your own dice behind the screen.",
-    "li02": "Open them with <b>🛡️ DM Tools</b> at the top of your home page, or <b>Run as DM</b> on a campaign’s card on the <b>🏰&nbsp;Campaigns</b> tab.",
+    "li02": "Open them with <b>🛡️ DM Tools</b> at the top of your home page, or <b>Run as DM</b> on a campaign’s card on the <b>🏰 Campaigns</b> tab.",
     "li03": "Their tabs: <b>Overview</b> (the party’s HP, the turn order and the last rolls at a glance), <b>Party</b>, <b>Combat</b>, <b>NPCs</b>, <b>Items</b>, <b>Rolls</b> and <b>Settings</b>.",
     "shotDmAlt": "The DM Tools: the table’s name with Open map, the seven tabs, the party with its hit points and armour class, the turn order and the last rolls.",
     "shotDmCap": "The DM Tools and their tabs.",
@@ -451,7 +451,7 @@
     "li05": "A new device starts with one picked at random; change it any time.",
     "h06": "Light or dark",
     "li07": "<b>🖥️ Auto</b> follows your device.",
-    "li08": "<b>☀️ Light</b> or <b>🌙 Dark</b> sets it for your own sheets. For the home page, <b>☰ → ⚙️&nbsp;Settings</b> has the same choice.",
+    "li08": "<b>☀️ Light</b> or <b>🌙 Dark</b> sets it for your own sheets. For the home page, <b>☰ → ⚙️ Settings</b> has the same choice.",
     "li09": "They sit above the themes, in the same panel.",
     "h10": "Dice and the table",
     "li11": "<b>🔷 Dice sets</b> and <b>🎲 Dice rolling:</b> see <a href=\"#rolling\">Rolling dice</a>.",
