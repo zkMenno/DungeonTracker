@@ -36,7 +36,7 @@ const SENSITIVE = [
   [/^(Dockerfile|\.dockerignore|tools\/deploy-wait\.sh)$/, 'deploy files'],
   // the gates and the rules that judge a change. Left out on purpose: tools/test.sh, tools/test/map.json, flaky.txt and
   // lib.js, which nearly every test job edits (they never reach players, and an edited test or a flaky.txt line already
-  // goes through "Changes checks" and the review, CLAUDE.md "Verification loop"; review of 8 Dec, nit 4)
+  // goes through "Changes checks" and the review, CLAUDE.md "Verification"; review of 8 Dec, nit 4)
   [/^(\.githooks\/|tools\/(release-eligible|coverage|gates)\.|tools\/coverage-baseline\.json$|tools\/verify\.sh$|tools\/test\/(gates-check\.js|web\/secretscan\.sh)$|REVIEW\.md$|CLAUDE\.md$|PIPELINE\.md$|\.claude\/agents\/)/, 'the gates and rules themselves'],
 ];
 
