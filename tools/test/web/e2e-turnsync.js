@@ -105,6 +105,19 @@ const B = watch.B;
     await m.click('#dmend'); await until(() => x.n); await m.click('#dmundo'); await m.click('#dmend'); await m.click('#dmundo'); await y.off(); await x.off();
     ok('18: End (answer lost), Undo, End, Undo: the fight runs on', await until(async () => await runs() === f) && await stays(f) && (await here(m)).on, [await rec(), await here(m)]);
 
+    // ── a read of the turn that comes back late (review of #1016) ────────────────────────────────────────────
+    // held: p's reads of the turn are answered, but only arrive at go()
+    const slow = async p => { let go; const gate = new Promise(r => { go = r; }), o = { n: 0 }, h = async r => { const a = await r.fetch(); o.n++; await gate; await r.fulfill({ response: a }).catch(() => {}); };
+      await p.route('**/api/tables/turns/dm?*', h); o.go = async () => { go(); await p.unroute('**/api/tables/turns/dm?*', h); await p.waitForTimeout(300); }; return o; };
+    ok('(a new fight)', !!await fight(m)); await deaf(m, true); await step(); let late = await slow(m); await m.click('#dmnext'); await until(() => late.n); await deaf(m, false);
+    await l.click('#dmend'); await until(async () => !(await here(m)).on); await late.go();
+    ok('the phone\'s Next refused, the laptop ends the fight, then the phone\'s read arrives: the fight stays over', !(await here(m)).on && await stays(0), [await here(m), await rec()]);
+    f = await fight(m); ok('(a new fight)', !!f); late = await slow(m); await step(); await until(() => late.n);
+    let out, back; const send = new Promise(r => { out = r; }), answer = new Promise(r => { back = r; }), ends = async r => { if (r.request().method() !== 'POST' || (r.request().postDataJSON() || {}).turns) return r.continue(); await send; const a = await r.fetch(); await answer; await r.fulfill({ response: a }); };
+    await m.route('**/api/tables/turns', ends); await m.click('#dmend'); await m.click('#dmundo'); await late.go(); out(); await until(async () => !await runs()); await m.waitForTimeout(500); back();
+    ok('a step\'s read arrives after End and Undo, before End is out: the fight runs on', await until(async () => await runs() === f) && await stays(f) && (await here(m)).on, [await rec(), await here(m)]);
+    await m.unroute('**/api/tables/turns', ends);
+
     // ── 18: a second tab's slow first look, while the first tab starts a new fight ──────────────────────────
     await idle(m); await m.click('#dmend'); await until(async () => !await runs()); await idle(m);
     const m2 = await m.context().newPage(); m2.setDefaultTimeout(20000); watch(m2, errs); let go; const held = new Promise(r => { go = r; }); let got = false;
