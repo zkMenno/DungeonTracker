@@ -90,6 +90,8 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless H
     if (w < 960) ok(at + 'the enemy list has no scroll box of its own', await d.evaluate(() => { const l = document.querySelector('.foefightl'); return l.scrollHeight <= l.clientHeight + 1; }));
     ok(at + 'one row of choices for what players see, exactly one pressed, one of them says Bloodied', await d.evaluate(() => { const l = [...document.querySelectorAll('.foevis button')]; return l.filter(x => x.getAttribute('aria-pressed') === 'true').length === 1 && l.filter(x => /Bloodied/.test(x.textContent)).length === 1; }), await text('.foevis'));
 
+    { const m = await d.evaluate(() => { const b = [...document.querySelectorAll('.foemore .btn')].map(e => e.getBoundingClientRect()); return { n: b.length, tops: new Set(b.map(r => Math.round(r.top + r.height / 2))).size, left: b[0].left < b[1].left, h: Math.min(...b.map(r => r.height)) }; });
+      ok(at + 'Remove, Stat block and Conditions share one line, Remove apart on the left', m.n === 3 && (m.tops === 1 || w === 320) && m.left && m.h >= 44, m); }
     // ── damage: Bloodied, then Down; the count and the order ──
     await d.fill('#foeamt', '6'); await tap('[data-foehurt]'); let s = await seen('.foerow.open .foename');
     ok(at + 'half its HP or less: the row says Bloodied, the name still in view', /Bloodied/.test(await text('.foerow.open .foehead')) && s.in, s);
@@ -118,6 +120,16 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless H
     await d.waitForLoadState('networkidle').catch(() => {}); ok(at + '…and stays once the server has answered', await back() === before && !!await d.$('#dmend'), await back());
     await d.reload(); await dmTab(d, 'combat'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3).catch(() => {});
     ok(at + '…also after a reload', await back() === before, await back());
+    // ── #1077: a dragon (the tallest row), the Monster book's buttons, and an order before New fight ──
+    await d.fill('#foebq', 'adult red'); await d.waitForSelector('[data-foebadd*="adult-red-dragon"]'); await tap('[data-foebadd*="adult-red-dragon"]');
+    const B2 = await d.evaluate(() => { const [s, a] = ['[data-foebsave]', '[data-foebadd]'].map(q => document.querySelector(q).getBoundingClientRect()); return { line: Math.abs((s.top + s.bottom) / 2 - (a.top + a.bottom) / 2) < 3, right: a.left > s.right, one: a.height <= 52 && s.height <= 52 }; });
+    ok(at + 'Monster book: Save to my list and Add to fight share a line, Add to fight on the right', B2.line && B2.right && B2.one, B2);
+    ok(at + 'the dragon\'s closed row names what is left', /Legendary actions: 3 of 3 left/.test(await text('.foerow:last-child .foetags')), await text('.foerow:last-child .foetags'));
+    await tap('.foerow:last-child .foehead'); if (w >= 960) { const D = await d.evaluate(() => ({ row: document.querySelector('.foerow.open').offsetHeight, box: document.querySelector('.foefightl').clientHeight })); ok(at + 'an open dragon fits the list\'s box, whole (the box cut it off)', D.row <= D.box, D); }
+    await d.click('#dmend'); await settle();
+    await tap('[data-dmtab="rolls"]'); await d.click('[data-die="20"]'); await d.click('#dminit'); await d.fill('#dmlabel', 'bandits'); await d.click('#dmroll'); await dmTab(d, 'combat'); await d.waitForSelector('#dmfight');
+    await d.waitForSelector('#dmturns .dmturnl li'); const N2 = await d.evaluate(() => ({ fight: document.querySelector('#dmfight').classList.contains('primary'), next: document.querySelector('#dmnext').classList.contains('primary') }));
+    ok(at + 'someone rolled before New fight: New fight is the main button, Next turn is not', N2.fight && !N2.next, N2);
     ok(at + 'nothing wider than the screen', await wide()); ok(at + 'no page errors', !d.errs.length, d.errs);
     await ctx.close();
   }

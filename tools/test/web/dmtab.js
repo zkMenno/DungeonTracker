@@ -5,3 +5,5 @@ module.exports = async (p, k) => {
   await p.click('[data-dmtab="' + k + '"]');
   await p.waitForSelector('#dmp-' + k + ':not([hidden])');
 };
+// one of the fight's switches (#foehid, #foeeach, #foelair, #foehb): they sit under Fight options, closed until tapped (#1077 D8)
+module.exports.sw = async (p, sel) => { if (!await p.$('#foeopts[open]')) await p.click('#foeopts > summary'); await p.click(sel); };

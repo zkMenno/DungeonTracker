@@ -38,7 +38,7 @@ const B = watch.B;
 
     // ── the hands ─────────────────────────────────────────────────────────────────────────────────────────
     const newFight = async p => { await p.click('#dmfight'); return (await here(p)).since; };
-    const rows = async p => { if (await p.getAttribute('#foeeach', 'aria-checked').catch(() => 'true') !== 'true') await p.click('#foeeach'); await p.click('#foeinit'); };
+    const rows = async p => { if (await p.getAttribute('#foeeach', 'aria-checked').catch(() => 'true') !== 'true') await dmTab.sw(p, '#foeeach'); await p.click('#foeinit'); };
     // a fresh fight, started on p, that both devices show and the server holds with its two rows
     const fight = async p => { await until(() => sent.filter(x => x > Date.now() - 60000).length < 25, 60000);   // (an account may send 60 a minute, and both devices are one account)
       if (await runs()) { await l.click('#dmend'); await until(async () => !await runs()); } await until(async () => !(await here(m)).on && !(await here(l)).on);
