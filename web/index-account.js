@@ -299,7 +299,7 @@ function bindUnits(me){
 }
 const helpCard = () => `<section class="card">${secH('💬', '{{home.help.helpFeedback}}')}
     <p class="muted">{{home.help.somethingBrokenConfusingOr}}</p>
-    <div class="row"><button class="btn" type="button" data-feedback="bug">{{home.help.reportABug}}</button><button class="btn" type="button" data-feedback="idea">{{home.help.shareAnIdea}}</button></div></section>`;
+    <div class="row saverow"><button class="btn" type="button" data-feedback="bug">{{home.help.reportABug}}</button><button class="btn" type="button" data-feedback="idea">{{home.help.shareAnIdea}}</button></div></section>`;
 // ── Storage card (#294; server/storage_usage.go): one line, the account's own uploads against its quota (admin and
 // Patreon space included), always shown when signed in. It was the Patreon card's line, hidden with that card while
 // the server has no Patreon client. The upload dialogs show the same line (web/uploader.js Uploader.usage).
@@ -358,10 +358,10 @@ async function patreonBack(showTab) {
 // Your data: download everything, and (in the danger zone) delete the account
 const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.yourData}}')}
     <p class="small muted">{{home.data.everythingThisAppKeeps}}</p>
-    <div class="row"><button class="btn" id="export">{{home.data.downloadMyData}}</button></div></section>
+    <div class="row saverow"><button class="btn" id="export">{{home.data.downloadMyData}}</button></div></section>
   <section class="card dangerzone">${secH('⚠️', '{{home.data.theDangerZone}}')}
     <p class="small muted">{{home.data.deletingYourAccountRemoves}}</p>
-    <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">{{home.data.deleteMyAccount}} <span class="xchev" aria-hidden="true"></span></button></div>
+    <div class="row saverow"><button class="btn danger xbtn" id="delacct" aria-expanded="false">{{home.data.deleteMyAccount}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div id="delbox" hidden></div></section>`;
 // Downloads everything this app keeps about you as one JSON file: the account (with its units choice), your
 // characters (with their own pictures, if any), their trackers, the notes you wrote (own and party log), your seats

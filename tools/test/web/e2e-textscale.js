@@ -84,6 +84,7 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     return out; });
   ok('front page at 200 %: no headline word split over two lines', !split.length, split); await scale(1);
   await check('sign-in card', async () => { await p.goto(B + '/#signin'); await p.waitForSelector('input[name=email]'); });
+  await check('page not found', async () => { await p.goto(B + '/no-such-page'); await p.waitForSelector('.lostcard'); });   // its card ran 91 px off the screen at 200 % (#1075)
   await check('try-out sheet', async () => { await p.goto(B + '/try?c=mage'); await p.waitForSelector('#vitals'); });
   // #1045: its bar's button ran off a 320 px screen at 200 %
   await p.setViewportSize({ width: 320, height: 640 });

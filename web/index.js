@@ -835,12 +835,17 @@ function drawLists(list, me, failed) {
   document.querySelectorAll('.chpic img').forEach(img => { if (img.complete && !img.naturalWidth && img.src) img.remove(); else img.addEventListener('error', () => img.remove(), { once: true }); });
   document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim, b.dataset.box)));
   document.querySelectorAll('details.vismenu').forEach(m => m.addEventListener('click', async e => {
-    const b = e.target.closest('[data-v]'); if (!b) return;
+    let b = e.target.closest('[data-v]'); if (!b) return;
     if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
-    const v = b.dataset.v, was = m.querySelector('[aria-pressed="true"]');
+    const v = b.dataset.v;
+    // the list may be drawn again while this saves: from here on it's the menu on screen
+    const here = () => { if (!m.isConnected) m = [...document.querySelectorAll('details.vismenu')].find(x => x.dataset.vis === m.dataset.vis) || m; };
     // a refusal says the server's reason (#806: a sheet your DM hid can't be shared again by you)
     try { await updateChar(m.dataset.vis, { visibility: v }); }
-    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); m.open = false; return; }
+    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); here(); m.open = false; return; }
+    here(); b = m.querySelector('[data-v="' + v + '"]') || b;
+    const c = (loadLists.list || []).find(x => x.id === m.dataset.vis); if (c) c.visibility = v;
+    const was = m.querySelector('[aria-pressed="true"]');
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
     m.querySelector('summary').setAttribute('aria-label', '{{plain:home.list.whoCanSeeThe}}: ' + VIS[v]);
@@ -864,7 +869,6 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return;
 let waiting = 0;
 addEventListener('beforeunload', e => { if (waiting) { e.preventDefault(); e.returnValue = ''; } });
 async function updateChar(id, data) {
-  if (!('visibility' in data)) document.querySelectorAll('.chmore[open]').forEach(d => { d.open = false; });   // its ⋯ menu did its job (drawLists keeps an open one open)
   try { return await pb.collection('characters').update(id, data); }
   catch (e) {
     if (!e || e.status !== 429) throw e;
@@ -881,6 +885,8 @@ async function updateChar(id, data) {
 function bindListTools(active) {
   // update one character, then show `done` (if any) and reload the lists
   const save = async (id, data, done) => { try { await updateChar(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
+  // a ⋯ menu closes once it did its job (drawLists keeps an open one open)
+  document.querySelectorAll('.chmenu button').forEach(b => b.addEventListener('click', () => { b.closest('details').open = false; }));
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => save(b.dataset.pin, { pinned: b.getAttribute('aria-pressed') !== 'true' }));
   document.querySelectorAll('[data-arch]').forEach(b => b.onclick = () => { const c = active.find(x => x.id === b.dataset.arch);
     save(b.dataset.arch, c ? { archived: true, pinned: false } : { archived: false }, c ? '{{home.list.archivedItSUnder}}' : '{{home.list.backInYourList}}'); });
@@ -894,7 +900,7 @@ function bindListTools(active) {
   });
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
     const ch = b.closest('.ch'), name = ch.querySelector('.open b').textContent, box = document.getElementById('claim-' + b.dataset.rm);
-    ch.querySelector('.chmore').open = false; box.hidden = false;
+    box.hidden = false;
     box.innerHTML = `<div class="rmbox"><p>{{home.list.removeAsk name=${esc(name)}}}</p>
       <div class="row"><button class="btn danger" data-rmgo>{{home.list.remove2}}</button><button class="btn" data-rmno>{{home.list.keep}}</button></div></div>`;
     box.querySelector('[data-rmno]').onclick = () => { box.hidden = true; };
