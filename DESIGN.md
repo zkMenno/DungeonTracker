@@ -264,15 +264,21 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
 | Field | 16 px text or more, the label above it, never only a placeholder | `--r-field`, `--tap` |
 | Floating card, menu | sits over the page: brass line when it asks something; never taller than the screen, its words scroll and its buttons stay | `--r-float`, `--shadow-float` |
 | Button, tab, chip | a pill, 44 px at the least | `--r-pill`, `--tap` |
-| Focus ring | brass on every page, 2 px, 2 px away | `--ring` |
+| Focus ring | brass on every page, 2 px, 2 px away | `--focus-ring` |
 | Room between cards | the same on every page | `--space-section` |
 
 - **What a filled button means.** Sea (blue) acts here: Attack, Check, Save, Share. Brass (gold) takes you on: Roll in, Add
   my character, Open my sheet, Continue. Green is only the sheet's "Aye" (done). Red outline is a way to lose something;
-  solid red is the last step of losing it. One filled button per card. On pages, brass also fills the chosen tab or
-  segment; the sheet's tabs keep their own colour.
+  solid red is the last step of losing it. One filled button per card.
 - **Where the button sits.** On the right, with the way out to its left. On a phone a form's one button may take the full
   width. Never alone on the left.
+- **Picked.** A tab (where you are) fills with brass on pages; the sheet's tabs keep their own colour. A switch (one of
+  two or three, a setting) fills with ink, as the sheet's `.seg`. A chip (any number can be on) fills with sea, as
+  the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
+- **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 16 px text. Checkboxes, radios and sliders are
+  brass by themselves (`accent-color` in `src/theme.css`).
+- **Panels over play** (the sheet's drawers, Map Mode's panels): the title in `--f-pirate`, 400, 1.35rem, brass, no icon; a
+  ringed ? beside it where there is help; a round × at the right. Pages keep the card title below.
 - **Titles.** A page's title is Alegreya SC. A card's title is Alegreya bold with its icon (on the sheet: the look's own
   title face). A heading inside a card is bold at the text size, 18 px, never smaller than the text under it.
 - **Something went wrong.** A mistake in a form shows in the form, under the field or button it is about, and stays until

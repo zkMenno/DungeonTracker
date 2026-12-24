@@ -44,7 +44,7 @@ h3{font-size:1.05rem}
 .eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
 .muted{color:var(--muted)}
 .small{font-size:1rem}
-:focus-visible{outline:var(--ring);outline-offset:2px;border-radius:6px}
+:focus-visible{outline:var(--focus-ring);outline-offset:2px;border-radius:6px}
 input,textarea,select{font-size:max(16px,1em)}
 
 /* ── Header: sticky top bar, name and crest, buttons ───────────────────────────────────────────────────── */
@@ -94,7 +94,6 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 @media (hover:hover) and (pointer:fine){ .btn:hover{border-color:var(--sea)} }
 .btn.primary{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}
 .btn.small{padding:4px 10px;min-height:30px;font-size:.82rem}
-.btn[disabled]{opacity:.65;cursor:default}   /* faded, but still readable (WCAG exempts disabled controls) */
 /* vitals tiles (HP, AC, speed, initiative, roll) and the HP editor */
 .vitals{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(5,minmax(0,1fr));gap:6px}   /* HP, Core stats, Armour, Speed, Initiative, Roll (#77) */
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
@@ -808,7 +807,7 @@ details.tip{padding:0}
 /* ── Notes tab ─────────────────────────────────────────────────────────────────────────────────────────── */
 .composer{display:grid;gap:8px}
 .composer textarea,#note-edit{width:100%;min-height:84px;resize:vertical;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);color:var(--ink);padding:10px 12px;font:inherit;line-height:1.45}
-.composer textarea:focus,#note-edit:focus{outline:var(--ring);outline-offset:1px}
+.composer textarea:focus,#note-edit:focus{outline:var(--focus-ring);outline-offset:1px}
 /* note composer: header and session counter */
 .comphead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .sess{display:flex;align-items:center;gap:6px}
@@ -1006,7 +1005,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coin.c-sp{--cc:#5E6B79} .coin.c-cp{--cc:#9A4F22} .coin.c-ep{--cc:#7A6A1E} .coin.c-pp{--cc:#4F5D70}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .coin.c-sp{--cc:#c4ced9} :root:not([data-theme="light"]) .coin.c-cp{--cc:#d2834f} :root:not([data-theme="light"]) .coin.c-ep{--cc:#d9c47e} :root:not([data-theme="light"]) .coin.c-pp{--cc:#e3e9f0} }
 :root[data-theme="dark"] .coin.c-sp{--cc:#c4ced9} :root[data-theme="dark"] .coin.c-cp{--cc:#d2834f} :root[data-theme="dark"] .coin.c-ep{--cc:#d9c47e} :root[data-theme="dark"] .coin.c-pp{--cc:#e3e9f0}
-.coin:focus-visible{outline:var(--ring);outline-offset:2px}
+.coin:focus-visible{outline:var(--focus-ring);outline-offset:2px}
 .amtlabel{display:flex;align-items:center;gap:6px;font-size:1rem;color:var(--muted)}
 .amtlabel b{color:var(--ink)}
 .amtrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -1194,7 +1193,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 #hpedit:not([hidden]){overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
 .hpmenu.more::after{content:'▾ scroll for more';position:sticky;bottom:-10px;display:block;margin:0 -12px -10px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
 /* scrolled down: the matching strip above (Menno, 18 Nov); it takes no room (height cancelled by its margin), so nothing jumps */
-.hpmenu.moreup::before{content:'▴ scroll for more';position:sticky;top:-10px;z-index:3;display:block;height:34px;box-sizing:border-box;margin:-10px -12px -24px;padding:6px 0 0;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
+.hpmenu.moreup::before{content:'▴ scroll for more';position:sticky;top:-10px;z-index:3;display:block;height:max(34px,1.9rem);box-sizing:border-box;margin:-10px -12px calc(10px - max(34px,1.9rem));padding:6px 0 0;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
 /* the same strips on every other box that scrolls inside itself (.shint, §18c hintScroll; Menno, 18 Nov). Each box says
    its padding (--shb bottom, --sht top, --shl / --shr sides) and background (--shbg) so the strip meets its edges. */
 .shint{--shh:max(34px,1.9rem);--shb:0px;--sht:0px;--shl:0px;--shr:0px;--shbg:var(--surface)}
@@ -1255,7 +1254,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .turnbar{min-width:0;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0;background:none;border:0;border-radius:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
 @media (hover:hover) and (pointer:fine){ .turnbar:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .turnbar:active{background:color-mix(in srgb,var(--ink) 12%,transparent)}
-.turnbar:focus-visible{outline:var(--ring);outline-offset:-3px}
+.turnbar:focus-visible{outline:var(--focus-ring);outline-offset:-3px}
 /* two fixed lines instead of wrapped text, so no word is ever left alone on a line: a small "Round 2" label over
    whose turn it is (one line, cut with … for a very long name), and "You're next" as a pill on the right */
 .turntxt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
@@ -2060,7 +2059,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
   .qrrow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);border-bottom-color:transparent}
   .jumpbtn:hover{filter:brightness(1.1)}
 }
-:is(button,[role="radio"],.coin):focus-visible{outline:var(--ring);outline-offset:2px}
+:is(button,[role="radio"],.coin):focus-visible{outline:var(--focus-ring);outline-offset:2px}
 /* desktop: the arrow on Roll damage points up and nudges up (after the hover rules) */
 @media (min-width:1040px) and (pointer:fine){ .roll .nextrow [data-act="rolldmg"]::after{content:"↑";animation-name:nudgev} }
 @keyframes nudgev{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
@@ -2940,7 +2939,10 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
   max-height:calc(100dvh - 32px - var(--tbh,0px) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}   /* never taller than the screen: the words scroll, the buttons stay (#1070) */
 @keyframes snin{from{transform:translate(-50%,16px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.syncnudge{animation:mfade .15s var(--ease-out)}}
-.snbody{display:grid;gap:6px;text-wrap:pretty;grid-template-columns:minmax(0,1fr);min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere} .snbody p{margin:0}
+.snbody{display:grid;gap:6px;text-wrap:pretty;grid-template-columns:minmax(0,1fr);min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
+  padding:4px;margin:-4px}   /* (the 4 px: room for a focus ring at the scroll box's edge) */
+.snbody.shint{--shb:4px;--sht:4px;--shl:4px;--shr:4px}
+.snbody p{margin:0}
 .snlist{margin:0;padding-left:18px;display:grid;gap:3px;max-height:40vh;overflow:auto;overscroll-behavior:contain}
 .snwarn{color:var(--hp,#c0392b)}
 .snrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}

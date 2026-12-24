@@ -91,7 +91,11 @@ html{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,
      (cards at the bottom, menus). --r-pill: buttons, tabs, chips. --tap: the least height and width of a control. */
   --r-field:10px;--r-box:12px;--r-float:14px;--r-pill:999px;--tap:44px;
   --shadow-float:0 10px 30px rgba(0,0,0,.35);--shadow-window:0 12px 40px rgba(0,0,0,.45);--scrim:rgba(4,8,12,.62);
-  --ring:2px solid var(--brass)}   /* the keyboard's focus ring: one colour everywhere, 4.8:1 or more in every look */
+  --focus-ring:2px solid var(--brass);
+  accent-color:var(--brass)}   /* the keyboard's focus ring: one colour everywhere, 4.8:1 or more in every look; checkboxes, radios
+     and sliders take the same brass, never the browser's blue */
+/* a button that can't be pressed looks it */
+.btn:disabled{opacity:.65;cursor:default}   /* faded, but still readable (WCAG exempts disabled controls) */
 /* One uploader's drop zone (web/uploader.js, #294): every picture upload, on the sheet, the DM screen and the board.
    Here because every page links this file; the buttons are the page's own .btn. Hover only on mouse (DESIGN.md §6). */
 .upzone{border:2px dashed var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0;
