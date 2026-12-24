@@ -2511,7 +2511,7 @@
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
       if (t.k === 'f') { inLine(() => fightChange(t.id, c => { c.hp = Math.max(0, Math.min(c.max, c.hp + d * amt)); })); return; }
-      if (t.k === 's') { inLine(() => summonHp(t, d * amt)); return; }
+      if (t.k === 's') { inLine(() => summonHp(t.id, d * amt)); return; }
       if (dmOn) { inLine(() => dmChange(t.id, { delta: d * amt })); return; }
       inLine(() => playChange(t.id, (s, D) => {
         const was = Math.min(Math.max(0, +s.hp || 0), D.hpMax);
@@ -2567,17 +2567,19 @@
   }
   // A summon's HP (#258, P2-3 a): a D&D Beyond creature's on its caster's sheet (the companion's {hp, temp} in play
   // state.pet, field "pet.<id>", as §12c saves it), else the board's own (POST /api/board/fx op hp)
-  function summonHp(t, delta) {
+  // Looked up by id when its turn in the line comes, and the save is awaited: the next tap counts from this one's HP (#1076)
+  async function summonHp(id, delta) {
+    const t = st.board && st.board.tokens.find(x => x.k === 's' && x.id === id); if (!t) return;
     const i = summonInfo(t); if (!i.readable) return;
     if (t.pet != null) {
-      playChange(t.of, s => { const cr = (st.chars[t.of].rec.data.creatures || []).find(c => String(c.id) === String(t.pet)); if (!cr) return [];
+      await playChange(t.of, s => { const cr = (st.chars[t.of].rec.data.creatures || []).find(c => String(c.id) === String(t.pet)); if (!cr) return [];
         const ps = s.pet && s.pet[cr.id] && typeof s.pet[cr.id] === 'object' ? s.pet[cr.id] : { hp: i.hp, temp: i.temp };
         let hp = Math.min(cr.hpMax, Math.max(0, +ps.hp || 0)), temp = Math.max(0, +ps.temp || 0);
         if (delta < 0) { const tp = Math.min(temp, -delta); temp -= tp; hp = Math.max(0, hp - (-delta - tp)); } else hp = Math.min(cr.hpMax, hp + delta);
         s.pet = Object.assign({}, s.pet, { [cr.id]: { hp, temp } }); return ['pet.' + cr.id]; });
       return;
     }
-    fxSend({ op: 'hp', id: t.id, now: Math.max(0, Math.min(i.max, i.hp + delta)) });
+    await fxSend({ op: 'hp', id: t.id, now: Math.max(0, Math.min(i.max, i.hp + delta)) });
   }
   // the spell-area route (POST /api/board/fx, #256): every board takes the answer in, this one at once
   async function fxSend(body) {
