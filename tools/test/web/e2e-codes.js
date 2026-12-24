@@ -21,6 +21,13 @@ const B = watch.B, MAIL = watch.MAIL;
   await p.goto(B + '/#signin'); await p.waitForSelector('#login'); const emErr = () => p.evaluate(() => { const e = document.querySelector('#embox .pwerr'); return e && !e.hidden ? e.textContent : ''; });
   await p.click('button[value=code]'); const none = await emErr(); await p.fill('input[name=email]', 'no address'); await p.click('button[value=code]'); const bad = await emErr();
   ok('no email, or not an address: said under the box', /Type your email first/.test(none) && /look like an email address/.test(bad), { none, bad });
+  // the same for the password way in: nothing is sent, the box has the focus, and the old message goes on the next try
+  let sent = 0; p.on('request', r => { if (r.method() === 'POST' && /\/api\/collections\/users\//.test(r.url())) sent++; });
+  await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1'); await p.press('input[name=password]', 'Enter'); await p.waitForTimeout(300);
+  const viaPw = { t: await emErr(), sent, focus: await p.evaluate(() => document.activeElement.name) };
+  ok('a bad address with a password: same message under the email box, nothing sent, the box has the focus', /look like an email address/.test(viaPw.t) && !viaPw.sent && viaPw.focus === 'email', viaPw);
+  await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'short'); await p.press('input[name=password]', 'Enter'); await p.waitForTimeout(300);
+  ok('the next try takes the old message away', !(await emErr()) && await p.evaluate(() => !document.querySelector('#pwerr').hidden)); await p.fill('input[name=password]', '');
   await p.fill('input[name=email]', email); await p.click('button[value=code]');
   await p.waitForSelector('input[name=code]');
   const code = await codeFor(email); ok('a code arrives by email for a new address', !!code);

@@ -30,6 +30,7 @@ const B = watch.B;
   await p.fill('#ustep input[name=u]', 'admin'); await p.click('#ustep button[value=go]'); await p.waitForTimeout(800);
   const nameErr = () => p.evaluate(() => { const e = document.querySelector('#ustep .pwerr'); return e && !e.hidden ? e.textContent : ''; });
   ok('a reserved name is refused, in words, in the card (#1075)', /taken/.test(await nameErr()), await nameErr());
+  ok('…and the box has the focus', await p.evaluate(() => document.activeElement === document.querySelector('#ustep [name=u]')));
   await p.fill('#ustep input[name=u]', 'a!'); await p.click('#ustep button[value=go]');
   ok('a name that can’t be: our own words in the card, not the browser’s bubble', /3–20 letters/.test(await nameErr()), await nameErr());
   const room = await p.evaluate(() => document.querySelector('#ustep .btn.primary').getBoundingClientRect().top - document.querySelector('#ustep .pwerr').getBoundingClientRect().bottom);

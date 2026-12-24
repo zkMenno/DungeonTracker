@@ -38,7 +38,9 @@ async function saveName(e) {
   if (u === me.username) return msg('{{plain:home.account.thatSAlreadyYour}}');
   if (!e.target.u.checkValidity()) { e.target.u.focus(); return fieldErr(e.target, '{{plain:server.ddb.usernamesAre320}}'); }
   try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); msg('{{plain:home.account.savedYourLinksNow name=' + r.username + '}}'); renderHome(); }
-  catch (err) { fieldErr(e.target, (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}'); }
+  catch (err) { const t = (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}';
+    if (!e.target.offsetParent) return msg(t, true);   // another tab is open by now: the pop-up
+    e.target.u.focus(); fieldErr(e.target, t); }
 }
 
 // ── Passwords ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -60,7 +62,7 @@ function fieldErr(box, text) {
   if (!p) { p = document.createElement('p'); p.className = 'pwerr'; p.setAttribute('role', 'alert');
     const row = box.querySelector('.saverow, .authsub'); if (row) row.before(p); else box.appendChild(p); }   // above the Save button
   p.textContent = text || ''; p.hidden = !text;
-  if (text) msg('');
+  if (text) { msg(''); p.scrollIntoView({ block: 'nearest' }); }   // in sight at large text too
 }
 // the server's message for a failed request, or a general one
 const apiErr = e => netErr(e) || (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';

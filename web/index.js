@@ -243,24 +243,24 @@ async function renderLogin(mode) {
   async function loginGo(e) {
     // what goes wrong shows under the box it is about, and stays until the next try (DESIGN.md §12)
     const under = (box, t) => box ? fieldErr(box, t) : t && msg(t, true);   // (the card went meanwhile: the pop-up)
-    const emErr = t => under($('#codebox') || $('#embox'), t), codeErr = t => { under($('#codebox'), t); if (f.code && f.isConnected) { f.code.focus(); f.code.select(); } };
+    const codeErr = t => { if (f.code && f.isConnected) { f.code.focus(); f.code.select(); } under($('#codebox'), t); };
     const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim().replace(/[A-Z]/g, c => c.toLowerCase());   // any case is the same account (#451; the server does it too)
+    f.querySelectorAll('.pwerr').forEach(p => { p.hidden = true; });   // a new try: the last one's message goes
+    if (!f.email.checkValidity()) { f.email.focus(); return under($('#embox'), email ? '{{plain:home.login.notAnEmail}}' : '{{plain:home.login.typeYourEmailFirst2}}'); }
     if (go === 'code' || go === 'resend') {
-      if (!f.email.checkValidity()) { f.email.focus(); return emErr(email ? '{{plain:server.account.thatDoesnTLook}}' : '{{plain:home.login.typeYourEmailFirst2}}'); }
-      emErr('');
       msg('{{plain:home.login.sendingACode}}');
       try { otpId = (await pb.collection('users').requestOTP(email)).otpId; otpEmail = email; otpAt = Date.now(); msg(''); renderLogin(mode); const c = document.querySelector('[name=code]'); if (c) c.focus(); }
       // 429: this email (or this connection) asked for too many codes lately. The server's message says what to do
       // (it differs for accounts with and without a password), so it is shown as it is; the fixed text is the fallback.
       // Anything else: the mail didn't go out.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        emErr(netErr(err) || (err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
+        under($('#codebox') || $('#embox'), netErr(err) || (err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
           : '{{plain:home.login.couldnTSendThe}}')); }
       return;
     }
     if (go === 'otp') {
       const code = f.code.value.trim(); if (!/^\d{6}$/.test(code)) return codeErr('{{plain:home.login.theCodeIs6}}');
-      fieldErr($('#codebox'), ''); msg('{{plain:home.login.signingIn}}');
+      msg('{{plain:home.login.signingIn}}');
       try { await pb.collection('users').authWithOTP(otpId, code); otpId = null; msg(''); signedIn(); }
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
       // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
@@ -274,7 +274,6 @@ async function renderLogin(mode) {
     }
     const perr = (t, bad) => { const p = $('#pwerr'); if (!p) return msg(t, bad); msg(''); p.textContent = t || ''; p.hidden = !t; };
     const password = f.password.value;
-    if (!f.email.checkValidity()) { f.email.focus(); return perr(email ? '{{plain:server.account.thatDoesnTLook}}' : '{{plain:home.login.typeYourEmailFirst2}}', true); }
     if (password.length < 8) { f.querySelector('.pwbox').open = true; return perr('{{plain:home.login.passwordsAreAtLeast}}', true); }
     perr(''); msg('{{plain:home.login.signingIn}}');
     try {
@@ -454,7 +453,7 @@ function renderUsernameStep(c) {
     if (!inp.checkValidity()) { inp.focus(); return fieldErr(f, '{{plain:server.ddb.usernamesAre320}}'); }
     if (u !== me.username) {
       try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); }
-      catch (err) { return fieldErr(f, (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}'); }
+      catch (err) { inp.focus(); return fieldErr(f, (err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}'); }
     }
     location.href = '/' + (pb.authStore.record.username) + '/' + c.ddb_id;
   });
