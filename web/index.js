@@ -438,8 +438,13 @@ document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who
 // My characters list; gone once a character exists. Copy and a link only.
 // The DM's way in sits right under the title (#869, A1: half the launch audience runs the game, and at the bottom it
 // was ~1,150 px down a phone); an account with characters never sees this step.
+// Folded on the first screen, where the box above it already says how to make a character public (Menno, 24 Dec, #1075);
+// open on the empty list, where nothing else says it.
+const newSteps = '<ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol>';
 const newPlayer = () => `<aside class="newdnd" aria-labelledby="newdnd-h"><h2 id="newdnd-h">{{home.newPlayer.title}}</h2>
-  <ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol></aside>`;
+  ${newSteps}</aside>`;
+const newPlayerFold = () => `<details class="newdnd"><summary><h2>{{home.newPlayer.titleFold}}</h2><span class="xchev" aria-hidden="true"></span></summary>
+  ${newSteps}</details>`;
 function renderOnboarding() {
   header();
   $('#main').innerHTML = `
@@ -456,7 +461,7 @@ function renderOnboarding() {
           <li>{{home.onboarding.copyTheAddressFrom}}</li></ol>
         <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
-      ${newPlayer()}
+      ${newPlayerFold()}
     </form>`;
   $('#add').addEventListener('submit', addCharacter);
   const u = $('#add [name=url]'); if (u) u.focus();
@@ -680,12 +685,13 @@ async function renderHome() {
       <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p><p class="small addsteps">{{home.list.stepByStep}}</p>${auto ? unNudge(me) : ''}</section>
     ${coffeeCard()}
     </div>
-    <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
+    <div class="htab" data-tab="party">${dmCard()}${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
     + '<div class="htab" data-tab="account">' + settingsCard(me) + secCard(me) + storageCard() + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
   // ← / → (↑ / ↓ in the side menu) / Home / End move between tabs)
-  const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'htab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'hbtn-' + t.dataset.tab); });
+  const showTab = k => { $('.dmentry').classList.toggle('off', k === 'party');   // the Campaigns tab has its own DM Tools card; the row keeps its room, so the tabs don't move
+    document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'htab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'hbtn-' + t.dataset.tab); });
     document.querySelectorAll('[data-hometab]').forEach(b => { const on = b.dataset.hometab === k; b.id = 'hbtn-' + b.dataset.hometab; b.setAttribute('aria-controls', 'htab-' + b.dataset.hometab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
       if (on) { const n = b.parentElement; if (n.scrollWidth > n.clientWidth) n.scrollLeft = b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; } });   // (large text: the row scrolls sideways)
     try { localStorage.setItem('home-tab', k); } catch (_) {} };
@@ -715,8 +721,11 @@ const inviteCard = () => `<section class="card invite">${secH('✉️', '{{home.
     <p class="small muted">{{home.invite.playingWithFriendsWho}}</p>
     <div class="row saverow"><button class="btn" id="invcopy">{{home.invite.copyLink}}</button><button class="btn primary" id="invshare">{{home.invite.shareInvite}}</button></div></section>`;
 // The DM screen (/dm, web/dm.js): its own entry at the top of the home page, above the tabs, on every tab (#322;
-// it used to be a card at the bottom of the Party tab, where DMs didn't find it). A DM'd campaign's card also has Run as DM.
+// it used to be a card at the bottom of the Party tab, where DMs didn't find it). The Campaigns tab opens with its own
+// highlighted card instead (dmCard, #969 item 6). A DM'd campaign's card also has Run as DM.
 const dmEntry = () => `<div class="dmlinkcard dmentry"><span class="small muted">{{home.dm.entryText}}</span><a class="btn small" href="/dm"><span aria-hidden="true">🛡️</span> {{home.dm.entry}}</a></div>`;
+const dmCard = () => `<section class="card dmcard">${secH('🛡️', '{{home.dm.entry}}')}<p class="small muted">{{home.dm.cardText}}</p>
+    <div class="row saverow"><a class="btn primary" href="/dm">{{home.dm.open}} <span aria-hidden="true">→</span></a></div></section>`;
 // Copy puts note + link on the clipboard; Share uses the share sheet where there is one, else copies.
 function bindInvite() {
   const url = location.origin + '/';
@@ -770,8 +779,17 @@ function avatarSrc(u) {
 }
 // Fills the Characters list and the Campaigns tab's cards (with the sheets shared with you), with visibility and verify controls on
 // your own. The list is saved on this device, so it still shows offline.
+// visSaved: who-can-see choices saved on this page (id → {v, at}). A list the server read before such a save still has the
+// old choice, so loadLists puts the newer one in before it draws or keeps that list (#1082).
+const visSaved = new Map();
+function keepVis(id, v) {
+  visSaved.set(id, { v, at: performance.now() });
+  const c = (loadLists.list || []).find(x => x.id === id); if (c) c.visibility = v;
+  try { const l = JSON.parse(localStorage.getItem('sheet-list')), o = Array.isArray(l) && l.find(x => x.id === id);
+    if (o) { o.visibility = v; localStorage.setItem('sheet-list', JSON.stringify(l)); } } catch (_) {}
+}
 async function loadLists() {
-  const me = pb.authStore.record.id;
+  const me = pb.authStore.record.id, t0 = performance.now();
   if (loadLists.me !== me) forgetLists();   // another account than the last one drawn: start from nothing (#388)
   loadLists.me = me;
   window.claimLocal(me);   // only this account's saved list is drawn (#47)
@@ -797,6 +815,7 @@ async function loadLists() {
     list = own.concat(others);
     // own pictures (#83) need a file token (a few minutes; one for the whole list): without one, D&D Beyond's portrait
     try { ftok = list.some(c => c.portrait) ? await pb.files.getToken() : ''; } catch (_) { ftok = ''; }
+    list.forEach(c => { const s = visSaved.get(c.id); if (s && s.at >= t0) c.visibility = s.v; });
     // saved only while the same login holds: a sign-out meanwhile (the login check failing) has wiped this device (#47)
     if (pb.authStore.isValid && pb.authStore.record && pb.authStore.record.id === me) try { localStorage.setItem('sheet-list', JSON.stringify(list)); } catch (_) {} }
   catch (e) {
@@ -878,7 +897,7 @@ function drawLists(list, me, failed) {
     try { await updateChar(m.dataset.vis, { visibility: v }); }
     catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); here(); m.open = false; return; }
     here(); b = m.querySelector('[data-v="' + v + '"]') || b;
-    const c = (loadLists.list || []).find(x => x.id === m.dataset.vis); if (c) c.visibility = v;
+    keepVis(m.dataset.vis, v);
     const was = m.querySelector('[aria-pressed="true"]');
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
     m.querySelector('summary .vissym').textContent = VIS_ICO[v]; m.querySelector('summary .vislbl').textContent = b.querySelector('.visname').textContent;
