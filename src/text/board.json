@@ -118,7 +118,7 @@
   },
   "grid": {
     "title": "Grid",
-    "size": "Square size (map pixels)",
+    "size": "Square size",
     "dragHow": "Drag the map to slide the grid until its lines sit on the map’s own squares.",
     "show": "Show the grid lines",
     "twoCorners": "Tap two corners",
@@ -299,7 +299,7 @@
     "use": "Use this"
   },
   "cover": {
-    "title": "Cover the map",
+    "title": "Cover",
     "add": "Add a cover. It lands in the middle of the screen.",
     "rect": "Rectangle",
     "square": "Square",
@@ -327,7 +327,7 @@
     "save": "Save name"
   },
   "fog": {
-    "title": "Fog of war",
+    "title": "Fog",
     "how": "Drag over the map to paint. Two fingers move and zoom. With a mouse, drag with the right button (or hold Space) to move the map.",
     "tool": "What a stroke does",
     "add": "Add fog",
@@ -608,7 +608,7 @@
     "kindScreen": "Table screen",
     "kindSpectator": "Spectator",
     "kindScreenText": "A screen on the table: everyone sees it, so it never shows enemy numbers or anything hidden. It moves tokens, renames, places cover and sets the grid.",
-    "kindSpectatorText": "A view-only map for a stream or a recording: no controls, nothing hidden, and a green, blue, magenta or see-through background for OBS (add ?bg=green to its address, or press B on it).",
+    "kindSpectatorText": "A view-only map for a stream or a recording: no controls but Full screen, nothing hidden, and a green, blue, magenta or see-through background for OBS (add ?bg=green to its address, or press B on it).",
     "showSpectator": "Show a spectator view",
     "screensIn": "Screens on this map",
     "oneScreen": "Table screen,",
@@ -745,8 +745,8 @@
     "hide": "Hide from players",
     "bigger": "Bigger",
     "smaller": "Smaller",
-    "removeFoe": "Remove from the map",
-    "offBoard": "Off the board",
+    "removeFoe": "Take off the map",
+    "offBoard": "Take off the map",
     "duplicate": "Duplicate",
     "colour": "Colour",
     "cover": "Cover",
