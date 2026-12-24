@@ -18,6 +18,10 @@ const GUIDE = 'https://www.dndbeyond.com/posts/1059-how-to-create-your-first-dun
   await watch.signUp(p, B, 'newplayer' + Date.now() + '@example.test');
   let s = await look();
   ok('first "Add your character" screen shows "New to D&D?" with three steps', s.shown && s.steps === 3, JSON.stringify(s));
+  // folded there: the box above already says how to make a character public (#1075); one tap or Enter opens it
+  const fold = () => p.evaluate(() => { const d = document.querySelector('details.newdnd'), r = d.querySelector('summary').getBoundingClientRect(); return { open: d.open, h: r.height, list: d.querySelector('ol').checkVisibility() }; });
+  let f = await fold(); ok('…folded, its line 44 px or more to tap', !f.open && !f.list && f.h >= 44, f);
+  await p.focus('.newdnd summary'); await p.keyboard.press('Enter'); f = await fold(); ok('…Enter opens it', f.open && f.list, f);
   ok('its link is D&D Beyond\'s own guide, in a new tab', s.href === GUIDE && s.target === '_blank' && /noopener/.test(s.rel), JSON.stringify(s));
   ok('nothing wider than a 390 px phone', !s.wide);
   if (process.env.OUT) await p.screenshot({ path: require('path').join(process.env.OUT, 'newplayer-onboarding-390.png'), fullPage: true });
