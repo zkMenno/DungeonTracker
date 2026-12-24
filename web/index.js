@@ -200,7 +200,7 @@ async function renderLogin(mode) {
   // (the pw-reset flag in this tab makes pwPrompt say "Choose a new password")
   $('#pwforgot').onclick = () => {
     $('#login').querySelectorAll('.pwerr').forEach(p => { p.hidden = true; });   // one message at a time
-    if (!$('#authemail').value.trim()) { $('#authemail').focus(); fieldErr($('.pwpanel'), '{{plain:home.login.typeYourEmailFirst}}'); return; }
+    if (!$('#authemail').value.trim()) { $('#authemail').focus(); fieldErr($('#embox'), '{{plain:home.login.typeYourEmailFirst}}'); return; }
     ss.set('pw-reset', '1'); fieldErr($('.pwpanel'), '');
     const send = document.querySelector('button[value=code]');
     if (send) $('#login').requestSubmit(send); else { const c = document.querySelector('[name=code]'); if (c) c.focus(); }

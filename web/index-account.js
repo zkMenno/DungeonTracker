@@ -61,7 +61,7 @@ function backTo(box) {
   if (box.isConnected && !typingElsewhere(box)) box.focus();
   return document.activeElement === box;
 }
-function typingElsewhere(box) { const a = document.activeElement; return !!a && a.matches('input,textarea') && !box.contains(a); }
+function typingElsewhere(box) { const a = document.activeElement; return !!a && !box.contains(a) && (a.matches('input,textarea') || !!a.closest('[role=dialog]')); }   // (or uses an open window)
 // Errors in a form show right under its boxes (not as a pop-up at the top or bottom of the page; DESIGN.md §12).
 // fieldErr(box, '') hides it.
 function fieldErr(box, text) {

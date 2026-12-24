@@ -47,6 +47,15 @@ const B = watch.B, MAIL = watch.MAIL;
   const wrong = await p.evaluate(() => { const e = document.querySelector('#codebox .pwerr'), c = document.querySelector('[name=code]'); return { t: e && !e.hidden && e.textContent, alert: e && e.getAttribute('role'),
     below: !!e && e.getBoundingClientRect().top - document.querySelector('button[value=otp]').getBoundingClientRect().bottom >= 8, pop: document.querySelector('#msg').textContent, focus: document.activeElement === c, sel: c.selectionEnd - c.selectionStart }; });
   ok('a wrong code is refused, clear under the code box and its button; the box has the focus with the code selected', /didn’t work/.test(wrong.t) && wrong.alert === 'alert' && wrong.below && !wrong.pop && wrong.focus && wrong.sel === 6, wrong);
+  // a "wrong code" answer that comes late: a code typed again stays whole; while a password is typed the page stays put
+  let go; const hold = () => { const h = new Promise(r => { go = r; }); return p.route(/auth-with-otp/, async r => { await h; await r.fulfill({ status: 400, contentType: 'application/json', body: '{"status":400,"message":"Failed to authenticate.","data":{}}' }); }); };
+  const shown = () => watch.until(p, () => { const e = document.querySelector('#codebox .pwerr'); return e && !e.hidden; });
+  await hold(); await p.fill('input[name=code]', '000000'); await p.click('button[value=otp]'); await p.fill('input[name=code]', ''); await p.click('input[name=code]'); await p.keyboard.type('22'); go(); await shown(); await p.keyboard.type('33');
+  ok('a late refusal keeps the code that is typed again', await p.inputValue('input[name=code]') === '2233', await p.inputValue('input[name=code]')); await p.unroute(/auth-with-otp/);
+  await p.setViewportSize({ width: 390, height: 664 }); await hold(); await p.fill('input[name=code]', '000000'); await p.click('button[value=otp]'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.click('input[name=password]'); await p.keyboard.type('Sec');
+  await p.evaluate(() => scrollTo(0, 1e5)); const y0 = await p.evaluate(() => scrollY); go(); await shown(); await p.waitForTimeout(100); const y1 = await p.evaluate(() => scrollY); await p.keyboard.type('ret');
+  ok('…and does not move the page or the password being typed', y0 > 0 && y1 === y0 && await p.inputValue('input[name=password]') === 'Secret', { y0, y1 }); await p.unroute(/auth-with-otp/);
+  await p.fill('input[name=password]', ''); await p.setViewportSize({ width: 390, height: 844 });
   await p.fill('input[name=code]', code); await p.click('button[value=otp]'); await p.waitForSelector('#add');
   ok('the right code signs in (account made on the way)', await p.evaluate(e => pb.authStore.record && pb.authStore.record.email === e && pb.authStore.record.verified === true, email));
   // signed out: the same email gets a new code and signs in again
