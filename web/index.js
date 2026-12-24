@@ -28,13 +28,15 @@ const VIS_ICO = { private: '🔑', hidden: '🙈', party: '🍻', public: '🔗'
 // the same setting on someone else's sheet ("My party" would be the reader's, QA 27 Nov)
 const VIS_OTHER = { private: '{{home.list.visPrivate}}', party: '{{home.list.sharedWithParty}}', public: '{{home.list.visPublic}}' };
 // A character's sharing menu (your own rows): a button with the choice, opening the four choices, each with what it
-// means (data-tip: web/hovertip.js shows it on a computer; .vistip is the line under it on a phone, CSS). Campaign
+// means (data-tip: web/hovertip.js shows it on a computer; .vistip is the line under its name on a phone, inside the
+// button, so the whole box can be tapped: #969 item 9); the chosen one has a ✓ (CSS, from aria-pressed). Campaign
 // only waits for Verify (aria-disabled, so its reason still shows on hover). A house menu, not a <select>: a native
 // dropdown's options can't carry a description (#548).
 const visMenu = c => { const cur = VIS[c.visibility] ? c.visibility : 'private';
   return `<details class="vismenu" data-vis="${esc(c.id)}"><summary class="btn small" aria-label="{{attr:home.list.whoCanSeeThe}}: ${VIS[cur]}"><span class="vissym" aria-hidden="true">${VIS_ICO[cur]}</span><span class="vislbl">${VIS[cur]}</span><span class="viscaret" aria-hidden="true">▾</span></summary>
     <div class="visfold">${Object.keys(VIS).map(k => { const locked = k === 'party' && !c.verified && cur !== 'party', tip = locked ? '{{plain:home.list.visPartyLocked}}' : VIS_TIP[k];
-      return `<div class="visrow"><button type="button" data-v="${k}" aria-pressed="${cur === k}"${locked ? ' aria-disabled="true"' : ''} data-tip="${esc(tip)}" data-tip-side><span aria-hidden="true">${VIS_ICO[k]}</span> <span class="visname">${VIS[k]}</span></button><span class="vistip small muted">${esc(tip)}</span></div>`; }).join('')}</div></details>`; };
+      const id = 'vis-' + k + '-' + esc(c.id);
+      return `<div class="visrow"><button type="button" data-v="${k}" aria-pressed="${cur === k}"${locked ? ' aria-disabled="true"' : ''} aria-labelledby="${id}" aria-describedby="${id}-tip" data-tip="${esc(tip)}" data-tip-side><span class="visico" aria-hidden="true">${VIS_ICO[k]}</span><span class="visname" id="${id}">${VIS[k]}</span><span class="vischk" aria-hidden="true">✓</span><span class="vistip small muted" id="${id}-tip">${esc(tip)}</span></button></div>`; }).join('')}</div></details>`; };
 const PENDING = 'pending-ddb';   // a character link pasted on the front page, added right after sign-in (this tab only)
 const isAuto = u => /^player-[a-z0-9]{5}$/.test(u || '');   // the name every new account starts with
 

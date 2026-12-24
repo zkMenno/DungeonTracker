@@ -1115,13 +1115,14 @@ body:not(.front) main h2{font-size:1.25rem}
   transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
 @starting-style{ .vismenu[open] .visfold{opacity:0;transform:scale(.95)} }
 .visrow{display:grid;gap:2px}
-.visrow button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:10px;
+.visrow button{display:grid;grid-template-columns:auto minmax(0,1fr) 1.25em;align-items:center;gap:2px 8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:10px;
   background:none;color:var(--ink);font:inherit;font-weight:700;text-align:left;cursor:pointer;transition:transform var(--t-press) var(--ease-out)}
 .visrow button[aria-pressed="true"]{border-color:var(--brass);background:var(--brass-soft)}
-.visrow button[aria-disabled="true"]{opacity:.55;cursor:default}
+.visrow button[aria-disabled="true"]{cursor:default} .visrow button[aria-disabled="true"] > :is(.visico,.visname){opacity:.55}   /* its reason stays readable */
+.vischk{visibility:hidden;color:var(--brass);text-align:right} .visrow button[aria-pressed="true"] .vischk{visibility:visible}
 .visrow button:active{transform:scale(.97)}
 .visrow button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.vistip{padding:0 12px 6px 40px;line-height:1.35;text-wrap:pretty}
+.vistip{grid-column:2/-1;font-weight:400;line-height:1.35;text-wrap:pretty}
 @media (hover:hover) and (pointer:fine){
 .visrow button:not([aria-disabled="true"]):hover{border-color:var(--line);background:var(--raised)}
 .vistip{display:none}
