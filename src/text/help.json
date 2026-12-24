@@ -288,7 +288,7 @@
     "p01": "Your players’ rolls live, the fight, and your own dice behind the screen.",
     "li02": "Open them with <b>🛡️ DM Tools</b> at the top of your home page, or <b>Run as DM</b> on a campaign’s card on the <b>🏰 Campaigns</b> tab.",
     "li03": "Their tabs: <b>Overview</b> (initiative now, the last rolls and the party’s HP at a glance), <b>Party</b>, <b>Combat</b>, <b>Rolls</b> and <b>Settings</b>.",
-    "shotDmAlt": "The DM Tools: the tabs, the dice tray and the feed of the players’ rolls.",
+    "shotDmAlt": "The DM Tools: the tabs, the party with its hit points and armour class, and the turn order.",
     "shotDmCap": "The DM Tools and their tabs.",
     "h04": "Become a campaign’s DM",
     "p05": "At least one player must have verified their character first.",

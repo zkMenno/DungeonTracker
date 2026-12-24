@@ -31,7 +31,7 @@ const B = watch.B, MAIL = watch.MAIL;
     return !!r && r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && /Running the game/.test(a.parentElement.textContent); }));
   await p.fill('#add input[name=url]', 'not a link'); await p.click('#add button.primary');
   const under = () => p.evaluate(() => { const e = document.querySelector('#adderr'), b = document.querySelector('#add button.primary');
-    return !!e && e.previousElementSibling === b && !!e.textContent.trim() && !document.querySelector('#msg').textContent && getComputedStyle(e).borderLeftWidth === getComputedStyle(e).borderTopWidth; });
+    return !!e && e.previousElementSibling === b.closest('.saverow') && !!e.textContent.trim() && !document.querySelector('#msg').textContent && getComputedStyle(e).borderLeftWidth === getComputedStyle(e).borderTopWidth; });
   ok('a wrong link: the message sits under the Add button, same edge all round, no pop-up', await under());
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000099'); await p.click('#add button.primary');
   await p.waitForFunction(() => { const e = document.querySelector('#adderr'); return e && !/look like/.test(e.textContent); });

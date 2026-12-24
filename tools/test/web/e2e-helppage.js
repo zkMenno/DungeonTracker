@@ -180,7 +180,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
         cap: ((fig.querySelector('figcaption') || {}).textContent || '').trim().length > 5, fits: !!i && r.width > 0 && r.left >= col.left - 1 && r.right <= col.right + 1 }; }));
     const bad = f.filter(x => !x.frame || !x.cap || !x.fits || !x.lazy);
     ok('320 px: every help picture sits in the phone frame, lazy-loaded, with a caption, inside its column', f.length >= 13 && !bad.length, bad.length ? bad : f.length);
-    const want = ['sync', 'sharing', 'gear', 'table', 'offline'], have = f.map(x => (x.src || '').replace(/^.*\/|\.webp$/g, ''));
+    const want = ['sync', 'sharing', 'gear', 'table', 'offline'], have = f.map(x => (x.src || '').replace(/^.*\/|\.webp(\?v=.*)?$/g, ''));
     ok('…and the screens explained in words have a picture too: ' + want.join(', '), want.every(n => have.includes(n)), have);
     await r.close(); }
 

@@ -270,9 +270,12 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
 - **What a filled button means.** Sea (blue) acts here: Attack, Check, Save, Share. Brass (gold) takes you on: Roll in, Add
   my character, Open my sheet, Continue. Green is only the sheet's "Aye" (done). Red outline is a way to lose something;
   solid red is the last step of losing it. One filled button per card.
+- **Icon or arrow, not both.** A button with a picture in front (the d20 on Open my character, the dice on Try a sample
+  character) says where it goes by its words and has no arrow; plain buttons and links follow the arrow rule in §2.
 - **Where the button sits.** On the right, with the way out to its left. On a phone a form's one button may take the full
   width. Never alone on the left.
-- **Picked.** A tab (where you are) fills with brass on pages; the sheet's tabs keep their own colour. A switch (one of
+- **Picked.** A tab (where you are) fills with brass on pages (on a phone the home page's four stand in one row, icon over
+  word; in a list down the side the open one is brass text on a brass tint); the sheet's tabs keep their own colour. A switch (one of
   two or three, a setting) fills with ink, as the sheet's `.seg`. A chip (any number can be on) fills with sea, as
   the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
 - **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 16 px text. Checkboxes, radios and sliders are
