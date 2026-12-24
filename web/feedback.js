@@ -65,8 +65,9 @@
       const add = p.querySelector('.fbadd'); if (add) add.disabled = shots.length >= MAXSHOTS; };
     const addShots = async files => {
       const pics = [...files].filter(f => /^image\//.test(f.type)); if (!pics.length) return false;
-      err(pics.length > MAXSHOTS - shots.length ? '{{plain:common.feedback.threeAtMost}}' : '');
-      for (const f of pics.slice(0, Math.max(0, MAXSHOTS - shots.length))) { shots.push(await shrinkShot(f)); paintShots(); }
+      const room = Math.max(0, MAXSHOTS - shots.length);
+      for (const f of pics.slice(0, room)) { shots.push(await shrinkShot(f)); paintShots(); }
+      err(pics.length > room ? '{{plain:common.feedback.threeAtMost}}' : '');   // last: the thumbnails would push it out of sight
       return true; };
     if (me) {
       const input = p.querySelector('.fbfile');

@@ -226,6 +226,12 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
         await p.click('#mine .vismenu [data-v=private]'); await p.evaluate(() => drawLists(loadLists.list, loadLists.me)); let2();
         const saved = await watch.until(p, () => { const m = document.querySelector('#mine .vismenu'); return !m.open && m.querySelector('[data-v=private]').getAttribute('aria-pressed') === 'true' && m.querySelectorAll('[aria-pressed=true]').length === 1; }, null, 5000);
         ok(`home 320 ${scheme}: a choice saved during a redraw shows on the menu on screen, which closes`, saved, await p.evaluate(() => document.querySelector('#mine .vismenu').outerHTML.slice(0, 300)));
+        await p.unroute(/characters\/records\/\w+$/);
+        // …and a refused choice closes the menu on screen too, says why, and keeps the old choice
+        let let3; const slow3 = new Promise(r => { let3 = r; }); await p.route(/characters\/records\/\w+$/, async r => { if (r.request().method() !== 'PATCH') return r.continue(); await slow3; await r.fulfill({ status: 400, contentType: 'application/json', body: '{"status":400,"message":"Your DM hid this sheet.","data":{}}' }); });
+        await p.click('#mine .vismenu summary'); await p.click('#mine .vismenu [data-v=public]'); await p.evaluate(() => { drawLists(loadLists.list, loadLists.me); }); let3();
+        const no = await watch.until(p, () => { const m = document.querySelector('#mine .vismenu'); return !m.open && m.querySelector('[data-v=private]').getAttribute('aria-pressed') === 'true' && /Your DM hid this sheet/.test(document.body.innerText); }, null, 5000);
+        ok(`home 320 ${scheme}: a refused choice during a redraw closes the menu on screen and says why`, no, await p.evaluate(() => document.querySelector('#mine .vismenu').outerHTML.slice(0, 300)));
         await p.unroute(/characters\/records\/\w+$/); await p.keyboard.press('Escape'); await p.unroute(/\/api\/tables/);
         // …and the ⋯ menu closes once it did its job
         await p.click('#mine .ch .chmore summary'); await p.click('#mine .ch [data-move][data-d="-1"]'); await p.waitForTimeout(600);
