@@ -105,7 +105,7 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
    wouldn't fit beside it (min-content: its longest word) */
 body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dmmain .dmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}
-.dmheadt{display:block;min-width:0;flex-grow:1;flex-shrink:1;flex-basis:min-content} .dmheadb{margin-left:auto} .dmhead>.dmban{flex:0 0 100%}
+.dmheadt{display:block;min-width:0;flex-grow:1;flex-shrink:1;flex-basis:min-content} .dmheadb{margin-left:auto} .dmhead>.dmban{flex:none;margin-top:-12px}
 .dmmain .dmname{overflow-wrap:break-word;font-family:var(--f-display);font-size:min(1.4rem,11vw);line-height:1.15}
 }
 /* the tab row on a phone, or with large text on a wider screen: a picture over a short word, each 44 px or more. Where the seven don't

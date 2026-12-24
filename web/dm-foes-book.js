@@ -109,7 +109,7 @@
   function bookCard(){
     const B = S.book, D = B.data[B.ed], types = D ? LOOKS.filter(l => D.m.some(m => lookFromKind(kindOf(m)) === l)) : [];
     const chip = (v, label) => '<button type="button" class="btn small foecond' + (B.ty === v ? ' on' : '') + '" data-foety="' + v + '" aria-pressed="' + (B.ty === v) + '">' + label + '</button>';
-    return '<section class="card dmbook" id="dmbook">' + H.secH('🐉', '{{home.dm.foes.bookTitle}}') + '<div class="foebook" role="group" aria-label="{{attr:home.dm.foes.bookTitle}}">'
+    return '<section class="card dmbook" id="dmbook">' + H.secH('🐲', '{{home.dm.foes.bookTitle}}') + '<div class="foebook" role="group" aria-label="{{attr:home.dm.foes.bookTitle}}">'
       + '<div class="foeeds" role="group" aria-label="{{attr:home.dm.foes.bookEd}}">' + ['2024', '2014'].map(ed => '<button type="button" class="btn small' + (B.ed === ed ? ' on' : '') + '" data-foeed="' + ed + '" aria-pressed="' + (B.ed === ed) + '">' + (ed === '2024' ? '{{home.dm.foes.ed2024}}' : '{{home.dm.foes.ed2014}}') + '</button>').join('') + '</div>'
       + '<div class="foerow3">' + fld('foebq', '{{home.dm.foes.bookSearch}}', B.q, 'type="search" maxlength="40" placeholder="{{attr:home.dm.foes.bookSearchPh}}"')
       + '<label class="dmfield"><span class="small muted">{{home.dm.foes.bookCr}}</span><select id="foebcr">' + [
