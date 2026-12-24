@@ -127,10 +127,10 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .btok.bloodied .bface::after{content:"";position:absolute;inset:0;background:rgba(179,38,30,.38);border-radius:50%}
 /* down: grey and tilted 8°, and stays so; the tilt and fade take 300 ms (#239; the grey itself snaps: no filter motion) */
 .btok.down .bface{filter:grayscale(1);opacity:.7;transform:rotate(8deg)}
-.btok.active .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--brass),0 2px 6px rgba(0,0,0,.3)}
+.btok.active .bface{box-shadow:0 0 0 max(calc(3px * var(--iz,1)),calc(var(--sq) * .03 + 3px)) var(--brass),0 2px 6px rgba(0,0,0,.3)}
 /* turn markers (#939 G4): the ▶ on the token whose turn it is (colour never alone), a faint dashed ring on the next */
 .btok.active::before{content:"▶";position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:2px;z-index:2;font-size:max(calc(10px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none}
-.btok.next .bface{outline:max(1.5px,calc(var(--sq) * .02)) dashed color-mix(in srgb,var(--brass) 55%,transparent);outline-offset:max(2px,calc(var(--sq) * .03))}
+.btok.next .bface{outline:max(calc(2px * var(--iz,1)),calc(var(--sq) * .02)) dashed color-mix(in srgb,var(--brass) 80%,transparent);outline-offset:max(calc(2px * var(--iz,1)),calc(var(--sq) * .03))}   /* 2 px on screen at any zoom */
 .bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:min(calc(var(--sq) * .16),max(calc(5px * var(--iz,1)),calc(var(--sq) * .08)));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center;transition:transform 300ms var(--ease-out)}
 .bhp.low i{background:#C0392B}
@@ -579,11 +579,12 @@ body.drawing .bstage{cursor:crosshair}
 }
 /* in a fight the title card has the turn lines too: the notes under it go lower (#861) */
 @media (max-width:640px){ body:has(#bround:not([hidden])) .bempty,body:has(#bround:not([hidden])) .blocknote{top:calc(var(--topin) + 140px)} }
-/* …and under the DM's turn strip (#863) */
+/* …and under the DM's turn strip (#863); --mv: the title card's move line pushes the strip down too */
 @media (max-width:640px){
-  body:has(#bturnbar:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 188px)}
-  body:has(#bturnbar:not([hidden]) .btbnotes p:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 248px)}
-  body:has(#bturnbar:not([hidden]) .btbmsg:not([hidden])):has(#bturnbar:not([hidden]) .btbfoe:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 308px)}
+  body:has(#bmove:not([hidden])){--mv:1.25rem}
+  body:has(#bturnbar:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 200px + var(--mv,0px))}
+  body:has(#bturnbar:not([hidden]) .btbnotes p:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 260px + var(--mv,0px))}
+  body:has(#bturnbar:not([hidden]) .btbmsg:not([hidden])):has(#bturnbar:not([hidden]) .btbfoe:not([hidden])) :is(.bempty,.blocknote){top:calc(var(--topin) + 320px + var(--mv,0px))}
 }
 /* a small phone, so Full screen still fits the top row (#861's break-ui pass: at 320 it went off the right edge):
    offline, "Reconnecting…" takes Undo and Redo's place (they can't work offline); with the DM's Done, ← stands alone
@@ -721,6 +722,8 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
 @media (hover:hover) and (pointer:fine){.bribi:hover img,.bribi:hover span{box-shadow:0 0 0 3px var(--ring)}}
 .bribi:active img,.bribi:active span{transform:scale(.94)}
 .bribi.active img,.bribi.active span{box-shadow:0 0 0 3px var(--brass)}
+/* …and the ▶ its token has: colour is never the only sign */
+.bribi.active::before{content:"▶";position:absolute;left:-5px;top:16px;transform:translateY(-50%);z-index:1;font-size:12px;line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000}
 .bribi i{position:absolute;left:4px;right:4px;bottom:1px;height:4px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}
 .bribi i b{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
 .bribi.down img,.bribi.down span{filter:grayscale(1);opacity:.7}

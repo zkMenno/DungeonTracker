@@ -60,6 +60,7 @@ const B = watch.B, { ok, call } = watch;
 
     // ── the boards ────────────────────────────────────────────────────────────────────────────────────────────────
     const open = async p => { await p.goto(B + '/board/' + tid); await p.waitForSelector('#bbar'); await p.waitForFunction(() => document.body.classList.contains('ready')); };
+    const pics = []; await a.context().route(u => /dndbeyond/.test(u.hostname) && /\.(png|jpe?g|webp)$/i.test(u.pathname), r => { pics.push(r.request().url()); r.abort(); });   // (#939: Pip's picture never loads)
     for (const p of [d, a, c]) await open(p);
     const link = await call(d, '/api/board/link', { table: tid });
     const tctx = await b.newContext({ ...opts, viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
@@ -98,6 +99,16 @@ const B = watch.B, { ok, call } = watch;
     ok('G4. Corin\'s turn: his token rings with a ▶ on Pip\'s board', await until(a, id => /\bactive\b/.test((document.querySelector('.btok[data-id="' + id + '"]') || {}).className || ''), c.cid)
       && /▶/.test(await mark(a, c.cid)), await cls(a, c.cid));
     ok('G4. …Pip, next, gets the dashed ring on the DM\'s board and his own', /\bnext\b/.test(await cls(d, a.cid)) && /\bnext\b/.test(await cls(a, a.cid)) && !/\bactive\b/.test(await cls(a, a.cid)));
+    // #939 (24 Dec): the turn in words, not only a ring; the next ring 2 px on screen at any zoom, never thicker than the turn's
+    const lab = (p, sel) => p.evaluate(s => (document.querySelector(s) || { getAttribute() { return ''; } }).getAttribute('aria-label') || '', sel);
+    ok('#939. a screen reader hears it: Corin "taking their turn", Pip "up next"', /, taking their turn$/.test(await lab(a, '.btok[data-id="' + c.cid + '"]')) && /, up next$/.test(await lab(a, '.btok[data-id="' + a.cid + '"]')),
+      [await lab(a, '.btok[data-id="' + c.cid + '"]'), await lab(a, '.btok[data-id="' + a.cid + '"]')]);
+    { const w = await d.evaluate(id => { const f = document.querySelector('.btok[data-id="' + id + '"] .bface'), z = 1 / parseFloat(getComputedStyle(f).getPropertyValue('--iz')); return { z, next: parseFloat(getComputedStyle(f).outlineWidth) * z, on: parseFloat(/0px 0px 0px ([\d.]+)px/.exec(getComputedStyle(document.querySelector('.btok.active .bface')).boxShadow)[1]) * z }; }, a.cid);
+      ok('#939. the next ring: about 2 px on screen when the map is small, thinner than the turn\'s', w.z < 0.7 && w.next >= 1.6 && w.on > w.next, w); }
+    for (const w of [320, 390]) { await d.setViewportSize({ width: w, height: 844 });
+      const g = await d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => { const q = x => document.querySelector(x), b = x => q(x).getBoundingClientRect(); r({ shown: !q('#bempty').hidden, move: !q('#bmove').hidden, gap: b('#bempty').top - b('#bturnbar').bottom }); }))));
+      ok('#939. ' + w + ': the "Choose a map" note stands clear under the turn strip', g.shown && g.move && g.gap >= 4, g); }
+    await d.setViewportSize({ width: 1280, height: 800 });
     ok('…one round line: the title card\'s round and #bmode go', !(await shown(d, '#bround')) && !(await shown(d, '#bmode')));
     ok('15. the co-DM\'s board has the strip too', await stripSays(c, /Corin’s turn/));
     await until(a, () => !document.querySelector('#bround').hidden); await until(tab, () => !document.querySelector('#bround').hidden);
@@ -203,6 +214,10 @@ const B = watch.B, { ok, call } = watch;
     await watch.tool(a, '#bribbtn');
     const pr = await until(a, () => !!document.querySelector('#bribbon:not([hidden]) .bribi')) && await rib(a);
     ok('G3. …View › Party: both characters, Shade (Hidden) never (the server keeps a Hidden seat off every board, board.pb.js)', !!pr && pr.ids.slice().sort().join() === both, pr);
+    // #939 (24 Dec): a portrait that won't load is the initial in the row too, as on its token (Pip's D&D Beyond picture is refused in this test)
+    ok('#939. a portrait that won\'t load: the initial, no broken picture', pics.length > 0 && await until(a, id => { const e = document.querySelector('#bribbon .bribi[data-id="' + id + '"]'); return !!e && !e.querySelector('img') && e.querySelector('span').textContent === 'P'; }, a.cid), pics.length);
+    { const on = await a.evaluate(id => { const e = document.querySelector('#bribbon .bribi[data-id="' + id + '"]'); return { say: e.getAttribute('aria-label'), mark: getComputedStyle(e, '::before').content }; }, c.cid);
+      ok('#939. the row marks Corin\'s turn with a ▶ and in words', /▶/.test(on.mark) && /, taking their turn$/.test(on.say), on); }
     { const sp = await a.context().newPage(); await sp.goto(a.sheetUrl); await sp.waitForSelector('#vitals'); await watch.saved(sp).catch(() => {});   // the play record the DM's HP change needs
       await sp.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;   // a Private sheet refuses the DM's HP change: Party
         await fetch('/api/collections/characters/records/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'party' }) }); }, a.cid);

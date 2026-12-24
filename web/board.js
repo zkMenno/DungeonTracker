@@ -1053,8 +1053,8 @@
         const im = el.querySelector('img'); im.addEventListener('error', () => {
           const k = im.dataset.k || '', again = /[?&]token=/.test(im.getAttribute('src') || '') && im.dataset.retry !== k;
           im.hidden = true; im.dataset.k = '';
-          if (again) { im.dataset.retry = k; st.fileTokenAt = 0; freshToken(); return; }
-          im.dataset.bad = k; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
+          if (again) { im.dataset.retry = k; st.fileTokenAt = 0; freshToken(); paintRibbon(); return; }
+          im.dataset.bad = k; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); paintRibbon(); });
         box.appendChild(el);
       }
       if (st.dragging && st.dragging.id === t.id && st.dragging.moved) continue;   // under the finger: the drag places it
@@ -1098,6 +1098,8 @@
   // nothing and the next row covers the label (#1029); any other token keeps its picture and badge at any size
   const kindOf = t => info(t).name.replace(/\s\d{1,2}$/, '');
   const crowded = t => (st.board.tokens || []).some(o => o.id !== t.id && o.k === t.k && Math.abs(o.x + o.sz / 2 - t.x - t.sz / 2) < (o.sz + t.sz) / 2 + 0.05 && Math.abs(o.y + o.sz / 2 - t.y - t.sz / 2) < (o.sz + t.sz) / 2 + 0.05 && kindOf(o) === kindOf(t));
+  // whose turn it is, in words: the ring and ▶ say it only to the eye (a token's and the party ribbon's name)
+  const turnSay = (now, next) => now ? ', {{plain:board.token.turnNow}}' : next ? ', {{plain:board.token.turnNext}}' : '';
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, bx = tokBox(t), tiny = t.ti === true && t.sz === 1, o = tokOff(t);
     // Tiny (#347): half a square, in the middle of its square (areas, reach and the ruler still use the whole square);
@@ -1119,7 +1121,7 @@
     const af = activeFoes(), on = activeChar() === t.id || !!(af && af.has(t.id));
     el.classList.toggle('active', on); el.classList.toggle('next', !on && nextChar() === t.id);
     el.classList.toggle('fogd', !!t.fog);   // the DM's board: an enemy under fog (#338), hidden from players
-    el.setAttribute('aria-label', label(t, i) + (showAc ? ', {{plain:board.tokens.acTag n=' + i.ac + '}}' : '') + (st.sel.has(t.id) ? ', {{plain:board.tokens.selTag}}' : '') + (t.fog ? ', {{plain:board.fog.underTag}}' : '') + (Number(t.h) ? ', ' + heightText(t.h) : ''));
+    el.setAttribute('aria-label', label(t, i) + (showAc ? ', {{plain:board.tokens.acTag n=' + i.ac + '}}' : '') + (st.sel.has(t.id) ? ', {{plain:board.tokens.selTag}}' : '') + (t.fog ? ', {{plain:board.fog.underTag}}' : '') + (Number(t.h) ? ', ' + heightText(t.h) : '') + turnSay(on, !on && nextChar() === t.id));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
     // a picture is known by its address without the file token, so a new token (#394) never reloads one on screen;
     // a new picture waits for a fresh token when ours is old (showing the initial meanwhile)
@@ -1368,10 +1370,12 @@
     if (innerWidth < 600) { const tr = $('#btray'), th = tr && !tr.hidden ? innerHeight - tr.getBoundingClientRect().top + 8 : 0;
       el.style.top = 'auto'; el.style.bottom = 'calc(env(safe-area-inset-bottom) + ' + (12 + th) + 'px)'; }
     else { const tb0 = $('#bturnbar'), top = innerWidth <= 900 && tb0 && !tb0.hidden ? tb0 : $('.btop'); el.style.bottom = 'auto'; el.style.top = ((top ? top.getBoundingClientRect().bottom : 56) + 4) + 'px'; }
-    const html = toks.map(t => { const i = info(t), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
-      const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '');
-      return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (activeChar() === t.id ? ' active' : '') + '" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
-        + (i.pic ? '<img alt="" draggable="false" src="' + esc(i.pic) + '">' : '<span aria-hidden="true">' + esc((i.name || '?').slice(0, 1).toUpperCase()) + '</span>')
+    // the picture its token shows: one that won't load is the initial here too
+    const face = id => { const im = document.querySelector('#btokens [data-id="' + id + '"] .bface img'); return im && !im.hidden && im.getAttribute('src') || ''; };
+    const html = toks.map(t => { const i = info(t), on = activeChar() === t.id, pic = face(t.id), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
+      const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '') + turnSay(on, !on && nextChar() === t.id);
+      return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (on ? ' active' : '') + '" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
+        + (pic ? '<img alt="" draggable="false" src="' + esc(pic) + '">' : '<span aria-hidden="true">' + esc((i.name || '?').slice(0, 1).toUpperCase()) + '</span>')
         + (hp !== null ? '<i aria-hidden="true"><b style="transform:scaleX(' + hp.toFixed(3) + ')"></b></i>' : '') + '</button>'; }).join('');
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
