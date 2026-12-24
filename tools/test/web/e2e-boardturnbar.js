@@ -106,7 +106,7 @@ const B = watch.B, { ok, call } = watch;
     { const w = await d.evaluate(id => { const f = document.querySelector('.btok[data-id="' + id + '"] .bface'), z = 1 / parseFloat(getComputedStyle(f).getPropertyValue('--iz')); return { z, next: parseFloat(getComputedStyle(f).outlineWidth) * z, on: parseFloat(/0px 0px 0px ([\d.]+)px/.exec(getComputedStyle(document.querySelector('.btok.active .bface')).boxShadow)[1]) * z }; }, a.cid);
       ok('#939. the next ring: about 2 px on screen when the map is small, thinner than the turn\'s', w.z < 0.7 && w.next >= 1.6 && w.on > w.next, w); }
     { const r = await d.evaluate(id => { const f = document.querySelector('.btok[data-id="' + id + '"] .bface'), w = f.closest('#bworld'), was = w.style.getPropertyValue('--iz');
-        const o = [0.25, 0.5, 1, 1.5, 2.5, 4].map(z => { w.style.setProperty('--iz', String(1 / z)); return [z, parseFloat(getComputedStyle(f).outlineWidth) * z]; }); w.style.setProperty('--iz', was); return o; }, a.cid);
+        const o = [0.25, 0.5, 1, 1.3, 1.5, 2.5, 4].map(z => { w.style.setProperty('--iz', String(1 / z)); return [z, parseFloat(getComputedStyle(f).outlineWidth) * z]; }); w.style.setProperty('--iz', was); return o; }, a.cid);
       ok('#939. …and stays thin zoomed in: 1.4 to 4 px on screen from 25 % to 400 %', r.every(x => x[1] >= 1.4 && x[1] <= 4), r); }
     { const r = await d.evaluate(([one, two]) => [one, two].map(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'), had = e.className; e.classList.add('active', 'sel');
         const b = getComputedStyle(e, '::before'), k = getComputedStyle(e, '::after'), f = getComputedStyle(e.querySelector('.bface')), z = 1 / parseFloat(f.getPropertyValue('--iz'));
