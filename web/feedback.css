@@ -9,11 +9,11 @@
    word: short lines balance, longer ones wrap pretty (DESIGN.md §2; e2e-feedback checks both popups). */
 
 /* ── Backdrop and card ─────────────────────────────────────────────────────────────────────────────────── */
-.fbpop{--fbgap:22px;position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s}
+.fbpop{--fbgap:22px;position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:var(--scrim);opacity:0;transition:opacity var(--t-menu) var(--ease-out)}
 .fbpop.show{opacity:1}
-.fbcard{position:relative;box-sizing:border-box;width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:22px 22px 20px;border-radius:18px;
-  background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));box-shadow:0 20px 60px rgba(0,0,0,.45);
-  font-family:var(--f-body);font-size:18px;transform:translateY(8px);transition:transform .2s}
+.fbcard{position:relative;box-sizing:border-box;width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:22px 22px 20px;border-radius:var(--r);
+  background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));box-shadow:var(--shadow-window);
+  font-family:var(--f-body);font-size:18px;transform:translateY(8px);transition:transform var(--t-menu) var(--ease-out)}
 .fbpop.show .fbcard{transform:none}
 /* the feedback form: one gap between sections, no stray margins inside it (the thank-you card reuses the form) */
 form.fbcard{display:flex;flex-direction:column;gap:var(--fbgap)}

@@ -19,7 +19,7 @@
   },
   "quick": {
     "label": "Have your public character link ready?<br> Paste it here.",
-    "placeholder": "https://www.dndbeyond.com/characters/12345678",
+    "placeholder": "dndbeyond.com/characters/12345678",
     "start": "Start",
     "readOnly": "Read-only: nothing ever changes on D&D Beyond.",
     "sync": "Levelled up there? Sync the changes in one tap."

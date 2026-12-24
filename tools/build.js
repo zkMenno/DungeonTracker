@@ -342,7 +342,7 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
 // Site admin, 404 and signed-in (#523: seven near-copies). <head> (o.head: head()'s options) with noindex unless
 // o.index, home.css and o.css; the top bar with o.back (the Back link by default); o.src's page (its first comment
 // dropped) or o.main, then o.tail; the footer, the dice shapes (<symbol>s), o.scripts, home-anim.js.
-const BACK = '<a class="btn login toplogin" href="/">{{common.pages.back}}</a>';
+const BACK = '<a class="btn login toplogin" href="/"><span aria-hidden="true">←</span> {{common.pages.back}}</a>';
 const framePage = (file, o) => fs.writeFileSync(out+'/web/'+file, H(head(TITLE(TX(o.title)), o.head)
   + (o.index ? '' : '<meta name="robots" content="noindex">') + ['home.css', ...(o.css || [])].map(c => '<link rel="stylesheet" href="/' + c + '">').join('') + '\n'
   + TOPBAR(o.back ?? BACK) + (o.src ? R(o.src).replace(/<!--[\s\S]*?-->\n?/, '') : o.main) + (o.tail ?? '\n') + (o.noBand ? '<footer class="foot">' + SITE_FOOT_SMALL + '</footer>\n' : SITE_FOOT) + DICE_DEFS
@@ -360,7 +360,7 @@ const framePage = (file, o) => fs.writeFileSync(out+'/web/'+file, H(head(TITLE(T
 // makes Back (#helpback) close the tab Help was opened in (every link to Help opens a new tab, #115). The pictures are phone
 // screenshots in web/media/help/, taken from the invented test characters by tools/help-shots.js.
 framePage('help.html', { title: 'common.pages.help', head: { url: '/help', desc: TX('common.pages.helpDescription'), canonical: true }, index: true, src: 'src/help.html',
-  back: '<a class="btn login toplogin" id="helpback" href="/">{{common.pages.back}}</a>', scripts: '<script src="/help.js" defer></script>' });
+  back: '<a class="btn login toplogin" id="helpback" href="/"><span aria-hidden="true">←</span> {{common.pages.back}}</a>', scripts: '<script src="/help.js" defer></script>' });
 // ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
 // /dm (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
