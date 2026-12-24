@@ -161,7 +161,7 @@ const B = watch.B;
   await part('hide bloodied', async () => {
   await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });
   await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
-  if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await d.click('#foeeach');
+  if (await d.getAttribute('#foeeach', 'aria-checked') !== 'true') await dmTab.sw(d, '#foeeach');
   await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length >= 3, null, { timeout: 15000 });
   const stripB = () => a.evaluate(() => (TR.turns && TR.turns.list || []).filter(x => x.b).map(x => x.n));
   // #528: wait for both marks on both screens (the turn order and the board arrive apart; the first bloodied row alone
@@ -172,7 +172,7 @@ const B = watch.B;
   const before = { board: await bloodied(), strip: await stripB() };
   ok('before: Pip\'s board shows the wolf and the boss bloodied, and the turn strip too', before.board.every(Boolean) && before.strip.length === 2, before);
   ok('in a fight, a player\'s group move is refused (a turn moves one token)', (await call(a, '/api/board/move', { table: tid, many: [{ id: 'btwolf', x: 20, y: 20 }, { id: 'btboss', x: 22, y: 20 }] })).s === 400);
-  let t0 = Date.now(); await d.click('#foehb');
+  let t0 = Date.now(); await dmTab.sw(d, '#foehb');
   const hid = await pb.waitForFunction(() => ['btwolf', 'btboss'].every(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'); return e && !e.classList.contains('bloodied'); }), null, { timeout: 4000 }).then(() => Date.now() - t0).catch(() => -1);
   ok('the table\'s "Hide Bloodied" switch: neither shows bloodied on Pip\'s board (' + hid + ' ms)', hid >= 0, hid);
   const stripOff = await a.waitForFunction(() => !(TR.turns && TR.turns.list || []).some(x => x.b), null, { timeout: 4000 }).then(() => true).catch(() => false);
@@ -181,7 +181,7 @@ const B = watch.B;
   ok('…and the board record a player reads says bloodied for no enemy', recB.length >= 2 && recB.every(f => f.b === false), recB);
   ok('…while the DM\'s own board still shows them bloodied', await db.$eval(sel('btwolf'), e => e.classList.contains('bloodied')));
   await d.locator('#dmfight2').screenshot({ path: watch.shot('boardtokens-dm-screen-1280.png') });
-  await d.click('#foehb');
+  await dmTab.sw(d, '#foehb');
   await pb.waitForFunction(() => document.querySelector('.btok[data-id="btwolf"]').classList.contains('bloodied'), null, { timeout: 4000 }).catch(() => {});
   await d.click('[data-foe="btboss"]'); if (await d.getAttribute('[data-foe="btboss"]', 'aria-expanded') !== 'true') await d.click('[data-foe="btboss"]');
   t0 = Date.now(); await d.click('[data-foehb="btboss"]');
