@@ -6,7 +6,7 @@
 // - the board-link tablet, 1024 × 768, zoomed out until a square is ~20 px (its Fit on a big map) on screen: every token is drawn at least
 //   28 px (up to 1.5× its square, from its middle) and its badges and condition icons at least 12 px;
 // - the archpriest shows 3 condition icons, then "+9";
-// - the tablet has no "← Home" and no Follow me; the DM's laptop keeps both;
+// - the tablet has no "← Home" and no Follow me; the DM's laptop keeps "← DM Tools" (Follow me needs a hero of their own, #1076);
 // - turned to 768 × 1024, the grid's lines are redrawn for the new zoom (about 1.2 screen px);
 // - the DM's laptop at 1440 × 900: AC badges at least 12 px; a drag still lands a grown token on its own square; its size
 //   handle dragged out a square draws it twice as wide during the drag (the growth kept).
@@ -79,7 +79,7 @@ const B = watch.B, { ok, call } = watch;
     await d.goto(B + '/board/' + tid); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelectorAll('.btok').length === 20);
     const ds = await sizes(d);
     ok('DM laptop 1440 at Fit: AC badges, copy badges and condition icons at least 12 px', ds.minFont >= 11.9, ds);
-    ok('the DM keeps "← DM Tools" and Follow me', await shown(d, '.btop .bback') && await shown(d, '#bfollow'));
+    ok('the DM keeps "← DM Tools"; no Follow me without a hero of their own (#1076)', await shown(d, '.btop .bback') && !(await shown(d, '#bfollow')));
     await d.screenshot({ path: watch.shot('boardtablet-1440.png') });
     // a grown token dragged one square right lands there
     await zoomOut(d, 18); await d.waitForTimeout(200);

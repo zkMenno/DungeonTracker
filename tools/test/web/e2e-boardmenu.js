@@ -64,11 +64,11 @@ const B = watch.B;
 
   // ── The goblin: right-click, Remove, Ctrl+Z ──
   let m = await right(db, await mid(db, tok('bmgob1')));
-  ok('a right-click on the goblin opens its menu', !!m && m.title === 'Goblin 1' && !m.sheet && ['Pick', 'Conditions and HP', 'Hide from players', 'Remove from the map'].every(x => m.items.includes(x)), m);
+  ok('a right-click on the goblin opens its menu', !!m && m.title === 'Goblin 1' && !m.sheet && ['Pick', 'Conditions and HP', 'Hide from players', 'Take off the map'].every(x => m.items.includes(x)), m);
   const shots = [];
   for (const scheme of ['light', 'dark']) { await db.emulateMedia({ colorScheme: scheme }); const f = watch.shot('boardmenu-laptop-' + scheme + '.png'); await db.screenshot({ path: f }); shots.push(f); }
   await db.emulateMedia({ colorScheme: 'light' });
-  await pickItem(db, 'Remove from the map');
+  await pickItem(db, 'Take off the map');
   ok('Remove takes the goblin off the map', await until(db, () => !document.querySelector('.btok[data-id="bmgob1"]')) && !(await board()).tokens.some(x => x.id === 'bmgob1'));
   await db.keyboard.press('Control+z');
   ok('Ctrl+Z puts the goblin back on its square', await until(db, () => !!document.querySelector('.btok[data-id="bmgob1"]')) && (await board()).tokens.some(x => x.id === 'bmgob1' && x.x === 2 && x.y === 2));
@@ -181,7 +181,7 @@ const B = watch.B;
   const dctx = await b.newContext(opts(Object.assign({ storageState: await d.context().storageState() }, PHONE)));
   const dp = await open(dctx); await watch.tool(dp, '[data-act="fit"]');
   m = await hold(dp, await mid(dp, tok('bmgob1')));
-  ok('the DM\'s long press on the goblin opens the sheet, Pick first', !!m && m.sheet && m.items[0] === 'Pick' && m.items.includes('Remove from the map'), m);
+  ok('the DM\'s long press on the goblin opens the sheet, Pick first', !!m && m.sheet && m.items[0] === 'Pick' && m.items.includes('Take off the map'), m);
   for (const scheme of ['light', 'dark']) { await dp.emulateMedia({ colorScheme: scheme }); const f = watch.shot('boardmenu-phone-' + scheme + '.png'); await dp.screenshot({ path: f }); shots.push(f); }
   await dp.emulateMedia({ colorScheme: 'light' });
   await dp.keyboard.press('Escape');
@@ -190,14 +190,14 @@ const B = watch.B;
   for (const scheme of ['light', 'dark']) { await dp.emulateMedia({ colorScheme: scheme }); const f = watch.shot('boardedit-phone-' + scheme + '.png'); await dp.screenshot({ path: f }); shots.push(f); }
   await dp.emulateMedia({ colorScheme: 'light' }); await dp.click('#bdone');
   m = await hold(dp, await mid(dp, tok('bmgob1')));
-  await pickItem(dp, 'Remove from the map');
+  await pickItem(dp, 'Take off the map');
   ok('Remove from the sheet takes it off', await until(dp, () => !document.querySelector('.btok[data-id="bmgob1"]')));
   await dp.click('#bundo');
   ok('the ↶ button puts it back', await until(dp, () => !!document.querySelector('.btok[data-id="bmgob1"]')));
   ok('the long press didn\'t also pick the goblin', await dp.evaluate(() => !document.querySelector('.btok.sel')));
   const ap = await open(a.context()); await watch.tool(ap, '[data-act="fit"]');
   m = await hold(ap, await mid(ap, tok(pip.id)));
-  ok('Pip\'s long press on Pip: Pick first, none of the DM\'s items', !!m && m.items[0] === 'Pick' && !m.items.some(x => /Remove|Off the board|Hide/.test(x)), m);
+  ok('Pip\'s long press on Pip: Pick first, none of the DM\'s items', !!m && m.items[0] === 'Pick' && !m.items.some(x => /Take off|Remove|Hide/.test(x)), m);
   await ap.keyboard.press('Escape');
   m = await hold(ap, await mid(ap, tok('bmgob1')));
   ok('Pip\'s long press on the goblin: no DM items', !!m && !m.items.some(x => /Remove|Hide|Bigger|Smaller/.test(x)), m);
