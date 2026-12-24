@@ -5,10 +5,8 @@
    150 ms opacity fade only (DESIGN.md §3, §7: reduced motion keeps the fade). 44 px tap targets, no hover on touch.
    The panel, its head, buttons and form fields are shared with the scenes and stickers panels (.bscpanel, .bsclab in
    web/board-scenes.css; #533): one rule each, here. */
-.bhopanel,.bscpanel{z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:14px 16px}
-@media (max-width:640px){ .bhopanel,.bscpanel{left:8px;right:8px;width:auto;max-height:60dvh;transform-origin:bottom center} }
-.bhopanel .bphead,.bscpanel .bphead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.bhoh2{font-size:1.125rem;margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.bhopanel,.bscpanel{z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain}
+@media (max-width:640px){ .bhopanel,.bscpanel{z-index:29;left:8px;right:8px;width:auto;max-height:60dvh;transform-origin:bottom center} }
 .bhoh{font-size:1rem;margin:12px 0 6px}
 .bhopanel .btn.small,.bscpanel .btn.small{min-height:44px;padding:6px 14px}
 .bhocount{font-size:.75rem;font-variant-numeric:tabular-nums;min-width:1.2em;text-align:center}
@@ -16,14 +14,18 @@
 @media (max-width:640px){ .bb .bhocount{font-size:.75rem;margin-left:-4px} }
 .bholist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .bhorow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.bhorow:has(.bhoacts){border:1px solid var(--line);border-radius:var(--r-box);padding:8px;background:var(--raised)}   /* the DM's buttons on the handout's own card */
+.bhorow:has(.bhoacts) .bhoopen{border:0;padding:4px;flex-basis:100%}
+.bhorow .bhoacts{margin-left:auto}
 .bhoopen{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px;
   display:flex;align-items:center;flex:1 1 160px;min-width:0;text-align:left;cursor:pointer;transition:transform var(--t-press) var(--ease-out),border-color var(--t-small) ease}
 .bhoopen:active{transform:scale(.97)}
+.bhoopen .emo{margin-right:.4em}
 .bhoname{min-width:0;overflow-wrap:anywhere;font-weight:600}
 .bhoacts{display:flex;gap:6px;flex:none}
 .bhopanel .btn.danger,.bscpanel .btn.danger{border-color:var(--hp);color:var(--hp)}
 .bholab{display:grid;gap:4px;margin-bottom:8px}
-.bholab input,.bholab textarea,.bsclab input,.bsclab textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;box-sizing:border-box;width:100%}
+.bholab input,.bholab textarea,.bsclab input,.bsclab textarea{width:100%}   /* their look: web/board.css "Fields" */
 .bholab textarea,.bsclab textarea{resize:vertical;min-height:88px}
 .bholab input:focus-visible,.bholab textarea:focus-visible,.bsclab input:focus-visible,.bsclab textarea:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .bhorowbtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}

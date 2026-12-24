@@ -54,11 +54,12 @@
         const after = [...fly.querySelectorAll(':scope > .bb')].find(x => rank(x) > r);
         fly.insertBefore(b, after || null);
       }
-      // a group shows while it holds a tool this person can use; its button is marked while one of its tools is on
+      // a group shows while it holds a tool this person can use; its button is marked while one of its panels is open (not for
+      // a setting that stays on, #1076: Follow me marked View all night on a phone)
       for (const g of ['view', 'build', 'table']) {
         const tools = [...groups[g].querySelectorAll('.bfly > .bb')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none');
         hide(groups[g], !tools.length);
-        groups[g].querySelector('.brgb').classList.toggle('on', tools.some(b => b.getAttribute('aria-pressed') === 'true'));
+        groups[g].querySelector('.brgb').classList.toggle('on', tools.some(b => PANELS.includes(b.id) && b.getAttribute('aria-pressed') === 'true'));
       }
       hide(groups.mark, !groups.mark.querySelector('.bb:not([hidden])'));
       editPaint();
@@ -167,9 +168,14 @@
 
   // The panels' "?" (#866, M8): every tool panel and tools row folds its how-to text (.bhow, .bdhint) behind one "?";
   // pressing any of them shows or hides the help in every panel (body.bhelpon, web/board.css), so it stays as the DM
-  // left it while panels repaint. cls: the button's look in a tools row ('bb'), else the panel head's icon button.
+  // left it while panels repaint. The "?" sits in the panel's head (head, below).
   const helpOn = () => document.body.classList.contains('bhelpon');
-  window.BoardHelp = Object.freeze({ btn: cls => '<button type="button" class="' + (cls || 'iconbtn') + ' bhelpbtn" aria-expanded="' + helpOn() + '" aria-label="{{attr:board.help.label}}" title="{{attr:board.help.label}}"><span aria-hidden="true">?</span></button>' });
+  const helpHtml = () => '<button type="button" class="bhelpbtn" aria-expanded="' + helpOn() + '" aria-label="{{attr:board.help.label}}" title="{{attr:board.help.label}}"><span aria-hidden="true">?</span></button>';
+  // The one head every panel wears (#1076; DESIGN.md §12 "Panels over play", as the sheet's drawers): its title, the ringed
+  // "?" beside it when the panel folds help away, the round ✕ at the right. close: the ✕'s own data-… hook; before: a
+  // button in front of the title (the map library's way back); id: the title's id, for aria-labelledby.
+  window.BoardHelp = Object.freeze({ head: (title, close, { help = false, before = '', id = '' } = {}) => '<div class="bphead">' + before + '<h2 class="bptitle"' + (id ? ' id="' + id + '"' : '') + '>' + title + '</h2>' + (help ? helpHtml() : '')
+    + '<button type="button" class="iconbtn bpx" ' + close + ' aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div>' });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.bhelpbtn'); if (!b) return;
     document.body.classList.toggle('bhelpon', !helpOn());

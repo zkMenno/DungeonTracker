@@ -299,7 +299,7 @@
     "use": "Use this"
   },
   "cover": {
-    "title": "Cover the map",
+    "title": "Cover",
     "add": "Add a cover. It lands in the middle of the screen.",
     "rect": "Rectangle",
     "square": "Square",
@@ -327,7 +327,7 @@
     "save": "Save name"
   },
   "fog": {
-    "title": "Fog of war",
+    "title": "Fog",
     "how": "Drag over the map to paint. Two fingers move and zoom. With a mouse, drag with the right button (or hold Space) to move the map.",
     "tool": "What a stroke does",
     "add": "Add fog",
@@ -745,8 +745,8 @@
     "hide": "Hide from players",
     "bigger": "Bigger",
     "smaller": "Smaller",
-    "removeFoe": "Remove from the map",
-    "offBoard": "Off the board",
+    "removeFoe": "Take off the map",
+    "offBoard": "Take off the map",
     "duplicate": "Duplicate",
     "colour": "Colour",
     "cover": "Cover",

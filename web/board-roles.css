@@ -12,18 +12,18 @@
 @media (prefers-reduced-motion: reduce){.brcard{animation:none}}
 
 .brkind{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
-.brkind .btn.on{border-color:var(--brass, currentColor);box-shadow:inset 0 0 0 1px var(--brass, currentColor)}
+.brkind .btn.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}   /* one of two: a switch (DESIGN.md §12 "Picked") */
 .brh{font-size:.95rem;margin:14px 0 6px}
 .brlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .brlist li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .brlist li span{min-width:0;overflow-wrap:anywhere}
 .brpick{display:grid;gap:4px;margin:6px 0;min-width:0}
-.brpick select{max-width:100%;min-width:0;min-height:44px;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 10px}
+.brpick select{max-width:100%;min-width:0;font:inherit;font-size:max(16px,1rem);min-height:var(--tap);padding:8px 12px;border:1.5px solid var(--line);border-radius:var(--r-field);background:var(--raised);color:var(--ink)}   /* the shared field look, here too: DM Tools loads this file, not board.css */
 @media (hover: hover){.brpick select:hover{border-color:var(--brass, var(--ink))}}
 
 /* The spectator board: no controls at all, nothing that opens anything; the map, tokens, spell areas, cover shapes,
    marks and a shown handout stay. A pointer can't change anything (the server refuses it too). */
-body.bspec .bbar, body.bspec .btop .bback, body.bspec #bconn, body.bspec #bpanel, body.bspec #bpop, body.bspec #btray,
+body.bspec .bbar, body.bspec .btop .bback, body.bspec #bcl, body.bspec #bconn, body.bspec #bpanel, body.bspec #bpop, body.bspec #btray,
 body.bspec #bask, body.bspec #blocknote, body.bspec #bempty, body.bspec #btoasts, body.bspec .bpanel, body.bspec #bdtools,
 body.bspec .brallow, body.bspec .bask{display:none !important}
 body.bspec .bstage{cursor:default}
@@ -42,3 +42,5 @@ body.scr #bmapsbtn, body.scr #bfogbtn, body.scr #block{display:none}
 /* The board-link tablet (#865, M18: a shared screen with no account): no "← Home" (it has no home to go to; leaving
    ends its session) and no Follow me (it has no token of its own) */
 body.btab .btop .bback, body.btab #bfollow{display:none}
+/* with no ← button, a fight's three-line title card stands over the rail: the rail starts under it (#1076) */
+@media (min-width:641px){ body.btab:has(#bmove:not([hidden])) .bbar{top:calc(var(--topin) + 32px + 4rem)} }

@@ -13,9 +13,17 @@
 <link rel="stylesheet" href="/engine/skins.css">
 <link rel="stylesheet" href="/home.css">
 <link rel="stylesheet" href="/dm.css">
+<link rel="stylesheet" href="/icons.css">
 <script src="/sw-register.js"></script>
+<script src="/icons.js" defer></script>
 <script src="/pocketbase.umd.js"></script>
 <script src="/tablet.js" defer></script>
+<style>
+/* one narrow card in the middle of the screen, as sign-in: it stretched over a tablet's whole width, against the top edge (#1076) */
+main.dmmain{min-height:100dvh;box-sizing:border-box;align-content:center;justify-items:center;padding:24px 16px}
+#tablet{width:min(480px,100%)}
+#tablet .saverow{justify-content:flex-end}
+</style>
 </head><body>
 <main class="legalmain dmmain"><div id="tablet"><section class="card"><p class="small muted">…</p></section></div></main>
 </body></html>
