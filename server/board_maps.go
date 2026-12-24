@@ -3,6 +3,7 @@
 //
 //	POST   /api/board/map/{table}   multipart, one file "file" (JPEG, PNG or WebP, at most 10 MB): a new map, the table's DM only;
 //	                                 a "vtt" part before it: a Universal VTT file's walls, doors and lights (#482, board_vtt.go)
+//	                                 a "name" part before it: the map's name (#1039; none: the board says "Map n")
 //	DELETE /api/board/map/{id}      the DM removes one (PocketBase deletes both files)
 //
 // Built on the own-portrait route (server/portrait.go) and its hardening (#83, #111, #170, #216), so a map can't do
@@ -56,10 +57,21 @@ const (
 	mapBig      = 4096     // "file": long side, px
 	mapSmall    = 2048     // "small": long side, px (phones)
 	mapQuality  = 82
+	mapNameMax  = 60 // characters (pb_migrations/1765720000_map_name.js)
 	mapMax      = 12 // maps a board (Menno's proposal of 18 Nov, decided with the spec; 5 → 12 for a whole session on one map, #698, Menno 8 Dec)
 )
 
 var errMapFull = errors.New("full")
+
+// mapNameOf (#1039): a map's name as board_maps keeps it, as pb_hooks/scenes_utils.js plain(s, 60) cleans it for a scene
+func mapNameOf(s string) string {
+	s = strings.ReplaceAll(plainText(s, false), "<", "‹")
+	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(jsSpace, r) }), " ")
+	if r := []rune(s); len(r) > mapNameMax {
+		return string(r[:mapNameMax])
+	}
+	return s
+}
 
 // mapCost: the bytes a map of cfg takes while it's decoded and worked on. At least 4 bytes a pixel whatever it decodes
 // to: makeSized keeps up to mapBig px, so the resize's first pass is a 4-byte copy at the picture's full height and the
@@ -213,7 +225,7 @@ func readMapUpload(r *http.Request) ([]byte, error) {
 }
 
 // addMap stores a new map on the table's board (made if there's none yet), in a transaction that checks the DM again.
-func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int, vtt *vttOut) (*core.Record, error) {
+func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int, vtt *vttOut, name string) (*core.Record, error) {
 	var out *core.Record
 	err := e.App.RunInTransaction(func(tx core.App) error {
 		t, err := tx.FindRecordById("tables", tableId)
@@ -278,6 +290,7 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int, v
 		m.Set("hidden", false)
 		m.Set("bytes", len(big)+len(small))
 		m.Set("by", e.Auth.Id)
+		m.Set("name", name)
 		if vtt != nil { // a Universal VTT file's walls, doors and lights (#482, board_vtt.go)
 			m.Set("walls", vtt.Walls)
 			m.Set("lights", vtt.Lights)
@@ -322,7 +335,7 @@ func uploadMap(e *core.RequestEvent) error {
 	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy))
-	vttSrc, src, err := readMapUploadVtt(e.Request) // a map file's walls come as "vtt" before the picture (#482)
+	vttSrc, src, name, err := readMapUploadVtt(e.Request) // a map file's walls come as "vtt" before the picture (#482)
 	_ = rc.SetReadDeadline(time.Time{})
 	var tooBig *http.MaxBytesError
 	switch {
@@ -373,7 +386,7 @@ func uploadMap(e *core.RequestEvent) error {
 	case err != nil:
 		return e.InternalServerError("", err)
 	}
-	m, err := addMap(e, tableId, big, small, w, h, vtt)
+	m, err := addMap(e, tableId, big, small, w, h, vtt, name)
 	switch {
 	case errors.Is(err, errNotYours):
 		return e.NotFoundError("", nil)
@@ -430,6 +443,14 @@ func registerBoardMaps(app core.App) {
 	app.OnFileDownloadRequest("board_maps").BindFunc(boardMapsFileGate) // the DM-like only; players get the masked copy (#398, board_mapmask.go)
 	app.OnFileDownloadRequest("board_maps").BindFunc(mapCache)
 	app.OnRecordEnrich("boards").BindFunc(enrichBoard)
+	app.OnRecordEnrich("board_maps").BindFunc(enrichMap)
+}
+
+// enrichMap (#1039): board_maps.name is a hidden field, so nobody can filter or sort on it (that would tell a hidden
+// map's name). An answer or live update gets here only after the map's view rule let its reader see the map.
+func enrichMap(e *core.RecordEnrichEvent) error {
+	e.Record.Unhide("name")
+	return e.Next()
 }
 
 // spectatorQueryOK (#770): a spectator's record reads may carry only the queries the board page itself sends (an

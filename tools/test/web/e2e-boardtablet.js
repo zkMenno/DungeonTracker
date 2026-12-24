@@ -9,7 +9,8 @@
 // - the tablet has no "← Home" and no Follow me; the DM's laptop keeps "← DM Tools" (Follow me needs a hero of their own, #1076);
 // - turned to 768 × 1024, the grid's lines are redrawn for the new zoom (about 1.2 screen px);
 // - the DM's laptop at 1440 × 900: AC badges at least 12 px; a drag still lands a grown token on its own square; its size
-//   handle dragged out a square draws it twice as wide during the drag (the growth kept).
+//   handle dragged out a square draws it twice as wide during the drag (the growth kept);
+// - the tablet reads distances in the units of who opened its link, here the DM (#1050): feet, and metres once the DM's account is metric.
 // Screenshots: boardtablet-1024.png, boardtablet-768.png, boardtablet-1440.png in $OUT.
 // Run: node tools/test/web/e2e-boardtablet.js [server URL], or through bash tools/verify.sh e2e-boardtablet.
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -67,6 +68,14 @@ const B = watch.B, { ok, call } = watch;
     ok('the archpriest shows 3 condition icons, then "+9"', ts.arch && ts.arch.icons === 3 && ts.arch.text === '+9', ts.arch);
     await tab.click('[data-act=fit]').catch(() => tab.evaluate(() => document.querySelector('[data-act=fit]').click()));
     await tab.waitForTimeout(300); await tab.screenshot({ path: watch.shot('boardtablet-1024.png') });
+    // #1050: a screen without an account reads its link's host's units
+    const high = want => watch.until(tab, w => (document.querySelector('.btok[data-id=drag1] .bht') || {}).textContent === w, want, 8000);
+    await call(d, '/api/board/move', { table: tid, id: 'drag1', h: 9 });
+    ok('the dragon 9 m up reads "↑ 30 ft" on the tablet', await high('↑ 30 ft'));
+    await d.evaluate(async () => { const a = JSON.parse(localStorage.getItem('pocketbase_auth')); await fetch('/api/collections/users/records/' + (a.record || a.model).id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: a.token }, body: JSON.stringify({ units: 'metric' }) }); });
+    await tctx.setOffline(true); await watch.until(tab, () => document.body.classList.contains('offline')); await tctx.setOffline(false);
+    ok('…and "↑ 9 m" once the DM\'s account is metric (after a reconnect, no reload)', await high('↑ 9 m'), await tab.evaluate(() => (document.querySelector('.btok[data-id=drag1] .bht') || {}).textContent));
+    await tab.screenshot({ path: watch.shot('boardtablet-metric-1024.png') });
     ok('the tablet has no "← Home" and no Follow me', !(await shown(tab, '.btop .bback')) && !(await shown(tab, '#bfollow')));
     // turned: the grid's line width follows the new zoom (1.2 screen px, web/board.js gridMask)
     await tab.setViewportSize({ width: 768, height: 1024 }); await tab.waitForTimeout(600);

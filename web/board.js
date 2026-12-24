@@ -484,9 +484,9 @@
   const tokOff = t => { const tiny = t.ti === true && t.sz === 1, base = tiny ? G().sq / 2 : GR.drawn(t.sz, G()) * G().sq; return (tiny ? G().sq / 4 : 0) - base * (grown - 1) / 2; };
   const tokBox = t => { const d = GR.drawn(t.sz, G()), p = sqToWorld(t.x + (t.sz - d) / 2, t.y + (t.sz - d) / 2); return { x: p.x, y: p.y, w: d * G().sq }; };
   // a distance as this board reads it (#980): kept in metres, shown in the account's units, feet unless it says metric
-  // (as the sheets, engine §3b unitsAccount; 1.5 m = 5 ft). A tablet has no account of its own: feet.
+  // (as the sheets, engine §3b unitsAccount; 1.5 m = 5 ft). A tablet has no account of its own: its link's host's (readBoard, #1050).
   const dist = m => { const r = pb.authStore.record;
-    return r && r.units === 'metric' ? '{{plain:board.units.m n=' + Math.round(m * 10) / 10 + '}}' : '{{plain:board.units.ft n=' + Math.round(m / 1.5 * 5) + '}}'; };
+    return (TABLET ? st.units : r && r.units) === 'metric' ? '{{plain:board.units.m n=' + Math.round(m * 10) / 10 + '}}' : '{{plain:board.units.ft n=' + Math.round(m / 1.5 * 5) + '}}'; };
   // a count of squares or hexes for the texts, one decimal
   const nText = n => String(Math.round(n * 10) / 10);
   const clampZ = z => st.zLock || Math.min(4, Math.max(0.05, z));
@@ -878,9 +878,9 @@
   const REVEAL_M = [3, 6, 9, 18];
   function revealPart() {
     const maps = visibleMaps().slice().sort((a, b) => a.order - b.order), rv = st.board.reveal || {};
-    return '<h3 class="bpsub">{{board.fog.revealTitle}}</h3><p class="small muted bhow">{{board.fog.revealHow}}</p>' + maps.map((m, i) => {
-      const r = rv[m.id], name = maps.length > 1 ? ' {{plain:board.fog.revealMap n=' + (i + 1) + '}}' : '';
-      return '<div class="breveal"><label class="bcheck"><input type="checkbox" data-reveal="' + esc(m.id) + '"' + (r ? ' checked' : '') + '> {{board.fog.reveal}}' + name + '</label>'
+    return '<h3 class="bpsub">{{board.fog.revealTitle}}</h3><p class="small muted bhow">{{board.fog.revealHow}}</p>' + maps.map(m => {
+      const r = rv[m.id], name = maps.length > 1 ? ' {{board.fog.revealMap name=' + esc(mapName(m)) + '}}' : '';
+      return '<div class="breveal"><label class="bcheck"><input type="checkbox" data-reveal="' + esc(m.id) + '"' + (r ? ' checked' : '') + '> <span>{{board.fog.reveal}}' + name + '</span></label>'
         + (r ? '<div class="bprow" role="group" aria-label="{{attr:board.fog.revealRadius}}">' + REVEAL_M.map(n => '<button type="button" class="chip' + (r.m === n ? ' on' : '') + '" data-act="revealm" data-map="' + esc(m.id) + '" data-m="' + n + '" aria-pressed="' + (r.m === n) + '">' + dist(n) + '</button>').join('') + '</div>'
           + '<label class="bcheck"><input type="checkbox" data-revealdv="' + esc(m.id) + '"' + (r.dv ? ' checked' : '') + '> {{board.fog.revealDv}}</label>' : '') + '</div>';
     }).join('');
@@ -1569,7 +1569,7 @@
         st.isDm ? api('/api/board/walls', { table: TID }).then(r => (r && r.maps) || {}, () => ({})) : {},   // walls and lights: the DM-like only (#770)
       ]);
       st.fileToken = token; st.fileTokenAt = Date.now();
-      st.maps = list.map(m => ({ id: m.id, collectionId: m.collectionId, file: m.file, small: m.small, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, order: +m.order || 0, hidden: !!m.hidden,
+      st.maps = list.map(m => ({ id: m.id, collectionId: m.collectionId, file: m.file, small: m.small, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, order: +m.order || 0, hidden: !!m.hidden, name: typeof m.name === 'string' ? m.name : '',
         walls: (wl[m.id] || {}).walls || [], lights: (wl[m.id] || {}).lights || [] }));   // (web/board-walls.js draws them)
     } catch (_) { /* kept as they were; the next reconnect reads them again */ }
     drawAll(); if (st.panel === 'maps') paintPanel();
@@ -1641,6 +1641,7 @@
   async function readBoard() {
     const r = await api('/api/board/open', { table: TID });
     if (typeof r.role === 'string') st.role = r.role;   // dm, codm, player, screen or spectator (#292)
+    if (typeof r.units === 'string') st.units = r.units;   // a tablet's: its link's host's (#1050)
     if (r.acs && typeof r.acs === 'object') st.acs = r.acs;   // the DM's board: the seats' AC (#347), only in this answer
     if (Array.isArray(r.hidden)) st.hidSeats = new Set(r.hidden.map(h => String(h && typeof h === 'object' ? h.id || h.character || '' : h)));   // Hidden seats (#806): never in a group (#864)
     takeBoard(r.board, { quiet: true, noSlide: true, fogged: r.fogged });   // the start, or what changed while this page wasn't listening
@@ -2143,7 +2144,10 @@
   let removing = null;   // a removal still waiting for the server: Ctrl+Z waits for it, since the live update can hide the token first
   let undoEl = null;   // the tray's toast whose Undo is putBack: it goes with it (#1026)
   function removed(what, run) { putBack = { what, run }; toast('{{plain:board.menu.removed what=' + what + '}}'); paintBar(); }
-  const mapName = m => m.name || '{{plain:board.maps.mapN n=' + (st.maps.slice().sort((a, b) => a.order - b.order).indexOf(m) + 1) + '}}';
+  // a map's name (#1039): a library map's or a ground's own, stored with it (board_maps.name; text, never markup: esc() it in
+  // HTML); an upload's is "Map 2", its place in the list. The second of the same name says so: "Village tavern (2)"
+  const mapName = m => { const l = st.maps.slice().sort((a, b) => a.order - b.order), n = m.name ? l.filter(x => x.name === m.name).indexOf(m) + 1 : 0;
+    return !m.name ? '{{plain:board.maps.mapN n=' + (l.indexOf(m) + 1) + '}}' : n > 1 ? '{{plain:board.maps.sameName name=' + m.name + ' n=' + n + '}}' : m.name; };
   async function removeTokens(list) {
     const copies = list.map(t => Object.assign({}, t)), what = list.length === 1 ? info(list[0]).name : String(list.length);
     closePop(); for (const t of list) st.sel.delete(t.id); selBar();
@@ -2645,7 +2649,7 @@
             + '<div class="bprow"><button type="button" class="btn" data-act="corners">{{board.grid.twoCorners}}</button><button type="button" class="btn primary" data-act="gridsave">{{board.grid.save}}</button></div>');
       return;
     }
-    const rows = st.maps.slice().sort((a, b) => a.order - b.order).map((m, i) => '<li class="bmrow' + (st.mapSel === m.id ? ' sel' : '') + '"><button type="button" class="bmpick" data-act="mapsel" data-id="' + m.id + '">{{board.maps.mapN n=' + (i + 1) + '}}' + (m.hidden ? ' <span class="small muted">{{board.maps.hiddenNote}}</span>' : '') + '</button>'
+    const rows = st.maps.slice().sort((a, b) => a.order - b.order).map(m => '<li class="bmrow' + (st.mapSel === m.id ? ' sel' : '') + '"><button type="button" class="bmpick" data-act="mapsel" data-id="' + m.id + '">' + esc(mapName(m)) + (m.hidden ? ' <span class="small muted">{{board.maps.hiddenNote}}</span>' : '') + '</button>'
       + '<span class="bprow"><button type="button" class="btn small" data-act="maphide" data-id="' + m.id + '">' + (m.hidden ? '{{board.maps.show}}' : '{{board.maps.hide}}') + '</button><button type="button" class="btn small" data-act="mapdel" data-id="' + m.id + '">{{board.maps.remove}}</button></span>'
       + (st.mapSel === m.id ? '<label class="bslide"><span>{{board.maps.scale}} <b class="num">' + Math.round(m.scale * 100) + ' %</b></span><input type="range" data-scale="' + m.id + '" min="5" max="400" step="1" value="' + Math.round(m.scale * 100) + '"></label>' + lineupRow(m) : '') + '</li>').join('');
     if (st.mapLib) { libPanel(p); return; }
@@ -2786,12 +2790,12 @@
     Object.assign(m, place); drawAll(); paintPanel();
     layout({ maps: [place] }).then(ok => { if (ok) toast('{{plain:board.maps.linedUp}}'); });
   }
-  async function upload(file, spot) {
+  async function upload(file, spot, name) {   // name: a library map's or a ground's (#1039); an upload stays "Map 2", its file's name can be a spoiler
     if (!file) return;
     const t = toast('{{plain:board.maps.uploading}}'), at = spot || newSpot();
     const pic = await shrinkPic(file);
     if (!pic || pic.size > PIC_ROOM) { toast('{{plain:board.maps.tooBig}}', 'bad', t); return; }
-    const fd = new FormData(); fd.append('file', pic);
+    const fd = new FormData(); if (name) fd.append('name', name); fd.append('file', pic);   // (name first: the server stops reading at the file)
     try {
       const res = await saving(fetch('/api/board/map/' + TID, { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }));
       const j = await res.json().catch(() => ({}));
@@ -2825,7 +2829,7 @@
     for (let ty = 0; ty < c.height; ty += 4 * SQ) for (let tx = 0; tx < c.width; tx += 4 * SQ) x.drawImage(img, tx, ty, 4 * SQ, 4 * SQ);
     const b = await new Promise(res => c.toBlob(res, 'image/webp', 0.85)); c.width = c.height = 0;
     if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
-    const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: b.type }), at);
+    const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: b.type }), at, tileName(id));
     if (!mid) return;
     await layout({ maps: [Object.assign({ id: mid, scale: Math.min(20, Math.max(0.05, G().sq / SQ)) }, at)] }, true);
     await readMaps(); fit();
@@ -2907,7 +2911,7 @@
     try {
       const r = await fetch(libSrc(id)).catch(() => null), b = r && r.ok ? await r.blob() : null;
       if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
-      const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: 'image/webp' }), at);   // beside the others (#691)
+      const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: 'image/webp' }), at, e.name);   // beside the others (#691)
       const m = mid && st.maps.find(x => x.id === mid); if (!m) return;
       await layout({ maps: [Object.assign({ id: mid, scale: Math.min(20, Math.max(0.05, e.w * G().sq / m.w)) }, at)] }, true);
       await readMaps(); fit(); st.mapLib = false;
