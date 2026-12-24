@@ -535,7 +535,7 @@ function fitScrollHdr(){
     if (bt >= 8 && ch && bh) { up = Math.round(bt); s = Math.min(1, bh / ch); dy = Math.round((bt + bh / 2) - (ct + ch / 2)); dx = -Math.round(cw * (1 - s) / 2); }
   }
   const from = Math.max(0, Math.round(app.getBoundingClientRect().top + scrollY)), key = [up, from, dx, dy, s].join('|');
-  if (fitScrollHdr.key === key) return; fitScrollHdr.key = key;
+  if (fitScrollHdr.key === key && fitScrollHdr.top === top) return; fitScrollHdr.key = key; fitScrollHdr.top = top;   // (a redraw makes a new .top, without the values below: #1051)
   hdrUp = up; hdrFrom = from; crestS = s;
   top.classList.toggle('nohs', !up);   // nothing to scroll away (desktop, or measured before layout): no scroll-driven fade (#198 items 7, 20)
   const st = top.style; st.setProperty('--hdrup', up + 'px'); st.setProperty('--hs0', from + 'px');
