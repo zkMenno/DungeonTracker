@@ -37,6 +37,11 @@ const B = watch.B;
     await watch.until(p, () => !document.querySelector('#ustep .pwerr').hidden); await p.keyboard.type('world');
     const words = await p.evaluate(() => [document.querySelector('#fbtext').value, document.querySelector('#ustep [name=u]').value]);
     ok('…a late refusal takes no typed words from another box', words[0] === 'Hello world' && !/world/.test(words[1]), words); await p.unroute(/users\/records\//); await p.keyboard.press('Escape'); await watch.until(p, () => !document.querySelector('#fbpop.show')); }
+  // …nor from an open window where the player is on a button (#1092)
+  { let go; const held = new Promise(r => { go = r; }); await p.route(/users\/records\//, async r => { if (r.request().method() !== 'PATCH') return r.continue(); await held; await r.continue(); });
+    await p.evaluate(() => { document.querySelector('#ustep .pwerr').hidden = true; }); await p.click('#ustep .btn.primary'); await p.click('.foot [data-feedback]'); await p.waitForSelector('#fbpop.show'); await watch.until(p, () => document.activeElement.id === 'fbtext'); await p.focus('#fbpop .fbcancel'); go();
+    await watch.until(p, () => !document.querySelector('#ustep .pwerr').hidden);
+    ok('…nor the focus from a button in an open window', await p.evaluate(() => document.activeElement === document.querySelector('#fbpop .fbcancel'))); await p.unroute(/users\/records\//); await p.keyboard.press('Escape'); await watch.until(p, () => !document.querySelector('#fbpop.show')); }
   await p.fill('#ustep input[name=u]', 'a!'); await p.click('#ustep button[value=go]');
   ok('a name that can’t be: our own words in the card, not the browser’s bubble', /3–20 letters/.test(await nameErr()), await nameErr());
   const room = await p.evaluate(() => document.querySelector('#ustep .btn.primary').getBoundingClientRect().top - document.querySelector('#ustep .pwerr').getBoundingClientRect().bottom);
