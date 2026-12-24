@@ -7,7 +7,7 @@ an agent gets its step's input and nothing else. `CLAUDE.md` wins on any clash; 
 Ready template, the merge chat's steps) are README "Deploy › Shipping"; what a reviewer checks is `REVIEW.md`; the
 agents are in `.claude/agents/`.
 
-**Tiers** (README "Shipping"): **tier 1** is the fast lane (tests only, copy and docs, device-only UI); **tier 2** is the
+**Tiers** (`ship` skill "Lanes"): **tier 1** is the fast lane (tests only, copy and docs, device-only UI); **tier 2** is the
 merge lane; **sensitive** is tier 2 that touches stored data, sign-in or accounts, permissions, server hooks,
 migrations, email, privacy or legal text, money, keys or deploy files (README "What counts as sensitive"; when unsure,
 sensitive). A job with one tier 2 part is tier 2; one sensitive part makes it sensitive.
@@ -42,8 +42,8 @@ What it does: turns the ask into something a second agent can attack and a revie
   scope; **acceptance checks**, each a test name (`tools/test/<name>.js`, `tools/test/web/<name>.py|js`) or a
   screenshot pair from `tools/check-pages.js` (390 and 1280 px, light and dark where it matters), never "works"; the files
   it touches; the `REVIEW.md` items its files trigger; **slices**.
-- Sensitive: the same comment, and for anything longer a project doc `claude/<name>-spec.md` (the shape of
-  `claude/dm-screen-spec.md`): decisions table, what is stored and who may read or write it (API rules, hooks), the
+- Sensitive: the same comment, and for anything longer a project doc `claude/<name>-spec.md` with a
+  decisions table, what is stored and who may read or write it (API rules, hooks), the
   migration and its `down()`, old records without the new field, risks. Hard-to-undo choices are options for Menno (rule
   5 below).
 - **Slices** share no files (test files and `tools/test.sh` lines included, as for parallel chats) and can each be built
@@ -170,7 +170,7 @@ account or a plugin: a chat has them only when its host offers them, and they ne
 | Step | In the repo | Account skills and outside frameworks |
 |---|---|---|
 | 1 Idea | | superpowers `brainstorming` (explore before committing to a shape) |
-| 2 Spec | agent `dt-spec`; `claude/dm-screen-spec.md` as the shape | superpowers `writing-plans` (slicing) |
+| 2 Spec | agent `dt-spec`; section 2 for a sensitive spec's shape | superpowers `writing-plans` (slicing) |
 | 3 Spec attack | agent `dt-attack` | ui-craft `break-ui` (worst-case data); superpowers `systematic-problem-solving` |
 | 4 Build | skill `ponytail`; agent `dt-build`; skill `verify` (`tools/verify.sh`); `DESIGN.md` | superpowers `parallel-work`, `executing-plans`; ui-craft `animate`, `gestures`, `mobile-native` |
 | 5 Review | agents `dt-review` and `dt-judge`; `REVIEW.md`; `DESIGN.md` §11 | superpowers `two-stage-review`; ui-craft `review-animations`, `emil-design-eng`; `ponytail-review` for on-demand reviews |
