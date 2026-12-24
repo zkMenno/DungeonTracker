@@ -799,6 +799,7 @@
       "partyTitle": "Heading of the campaign's party log (campaign tables only)",
       "partyText": "Under the party log heading",
       "partyEmpty": "The party log is empty",
+      "partyFailed": "Under the party log heading, when the log couldn't be read",
       "correct": "Button: edit a player's party log entry",
       "correctLabel": "Screen readers: the correction box",
       "edited": "After the date of an entry the DM corrected"
@@ -868,6 +869,7 @@
       "loadFailed": "NPC profile: The NPC list couldn't be read (offline or the server unreachable)",
       "empty": "NPC profile: The NPC list when the DM has none",
       "noMatch": "NPC profile: The NPC list when the search matches nothing",
+      "pick": "NPCs tab on a laptop: the empty right half while no profile is open",
       "new": "NPC profile: Primary button under the list: opens an empty profile",
       "profile": "NPC profile: Screen-reader name of the open profile card",
       "fPic": "NPC profile: Label of the profile's picture row",

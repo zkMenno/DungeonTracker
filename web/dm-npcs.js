@@ -50,6 +50,7 @@
 
     async function load(){
       if (!S.roles.length) fetch('/npc-roles.json').then(r => r.ok ? r.json() : null).then(j => { S.roles = (j && Array.isArray(j.r) ? j.r : []).filter(e => e && typeof e.i === 'string' && typeof e.n === 'string'); paint(); }).catch(() => {});
+      if (S.err) { S.err = false; paint(); }
       try { S.list = (await api('/api/npcs', 'GET')).npcs || []; S.err = false; await token(); } catch (_) { S.err = true; }
       paint(); usage();
     }
@@ -208,7 +209,7 @@
         + '<span class="npcrt"><b class="npcrn">' + E(n.name) + '</b>' + (n.role || n.shown ? '<span class="small muted">' + E(n.role ? roleName(n.role) : n.shown) + '</span>' : '') + '</span></button></li>').join('');
       return '<section class="card npclist">' + o.secH('🎭', '{{home.dm.npcs.title}}')
         + (all.length ? '<label class="dmfield"><span class="small muted">{{home.dm.npcs.search}}</span><input id="npcq" type="search" autocomplete="off" enterkeyhint="search" value="' + E(S.q) + '"></label>' : '')
-        + (S.list === null ? '<p class="muted" role="status">' + (S.err ? '{{home.dm.npcs.loadFailed}}' : '{{home.dm.npcs.loading}}') + '</p>'
+        + (S.list === null ? (S.err ? o.failed('{{home.dm.npcs.loadFailed}}') : '<p class="muted" role="status">{{home.dm.npcs.loading}}</p>')
           : rows ? '<ul class="npcl">' + rows + '</ul>' : '<p class="muted">' + (all.length ? '{{home.dm.npcs.noMatch}}' : '{{home.dm.npcs.empty}}') + '</p>')
         + '<div class="row saverow"><button type="button" class="btn primary" id="npcnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.npcs.new}}</button></div></section>';
     }
@@ -251,7 +252,7 @@
             + '<button type="button" class="btn" id="npcclose">{{home.dm.npcs.close}}</button><button type="button" class="btn primary" id="npcsave"' + b + '>{{home.dm.npcs.save}}</button></div>')
         + '</section>';
     }
-    const card = () => '<div class="dmcols dmcols-npcs' + (S.F ? ' open' : '') + '" id="dmnpcs"><div class="dmcol">' + listCard() + '</div><div class="dmcol">' + (S.F ? profile() : '') + '</div></div>';
+    const card = () => '<div class="dmcols dmcols-npcs' + (S.F ? ' open' : '') + '" id="dmnpcs"><div class="dmcol">' + listCard() + '</div><div class="dmcol">' + (S.F ? profile() : (S.list || []).length ? '<p class="muted npchint">{{home.dm.npcs.pick}}</p>' : '') + '</div></div>';
 
     // ── Taps and typing inside the tab (dm.js's own listener knows none of these ids) ──
     o.root.addEventListener('click', e => {

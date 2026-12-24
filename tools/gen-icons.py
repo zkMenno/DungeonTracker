@@ -94,6 +94,17 @@ I['mugs'] = ('<g transform="rotate(10 7 20)">'+a('M4 11h6.5v8.5H4z')+s(MUG+'M4 1
   + '<g transform="matrix(-1 0 0 1 24 0) rotate(10 7 20)">'+a('M4 11h6.5v8.5H4z')+s(MUG+'M4 11H2.5a1 1 0 00-1 1v3.5a1 1 0 001 1H4')+'</g>')   # Party: two tankards clinking, foam on top, the ale in brass (8 Nov: the old pair merged into one block at 16 px)
 I['mushroom'] = a('M3.5 12a8.5 6.5 0 0117 0z')+s('M3.5 12a8.5 6.5 0 0117 0zM9 12v6.5a2 2 0 002 2h2a2 2 0 002-2V12')+cf(8,9,1.1)+cf(13,7,1)+cf(16,10,.9)
 I['key'] = cs(7.5,12,4)+ca(7.5,12,4)+s('M11.5 12H21M18 12v3M15 12v2.5')+cf(7,12,1.1)
+# ── DM Tools' own cards (#1077): these stood as the device's coloured emoji beside ours ──
+CHAIR='M7.5 12.5h9.5v3H7.5z'
+I['chair'] = a(CHAIR)+s(CHAIR+'M7.5 3.5v17M7.5 3.5h2.8v9M17 15.5v5')
+I['books'] = a('M4 5h4.5v15H4zM14.1 7.8l3.9-1.1 3 11.9-3.9 1.1z')+s('M4 5h4.5v15H4zM8.5 7.5H13V20H8.5zM14.1 7.8l3.9-1.1 3 11.9-3.9 1.1zM4 8.5h4.5M8.5 16.5H13')
+NOTEBOOK='M6.5 4H18a1 1 0 011 1v14a1 1 0 01-1 1H6.5z'
+I['notebook'] = a(NOTEBOOK)+s(NOTEBOOK+'M4.5 8H8M4.5 12H8M4.5 16H8M12 8.5h4M12 11.5h4')
+I['hush'] = ca(12,11,8)+cs(12,11,8)+cf(9,8.8,1.1)+cf(15,8.8,1.1)+s('M8.8 14h1M14.2 14h1M12 11.5v10')
+TICKET='M3.5 7h17v3.2a1.9 1.9 0 000 3.6V17h-17v-3.2a1.9 1.9 0 000-3.6z'
+I['ticket'] = a(TICKET)+s(TICKET+'M14.5 7.5v1.5M14.5 11.2v1.6M14.5 15v1.5')
+DRAGON='M6.5 20.5c-.1-1-.1-1.9 0-2.8L3 16.8l4.2-1.8c.3-.9.7-1.7 1.3-2.4L4 11.2l4.5-1.7L6 3l5.5 4c3.3.1 5.4 1.5 6.7 4l2.3 1.8-.9 2.8-4.3.4-2.9-1.1c-.4 1.9.3 3.7 1.4 5.6z'
+I['dragon'] = a(DRAGON)+s(DRAGON)+cf(13.2,10.6,1.1)
 I['oldkey'] = cs(6.5,7,3.5)+ca(6.5,7,3.5)+s('M9 9.5L19.5 20M15.5 16l2.2-2.2M17.5 18l2.2-2.2')+cs(6.5,7,1.2)
 I['cabinet'] = a('M5 3.5h14v17H5z')+s('M5 3.5h14v17H5zM5 9.2h14M5 14.8h14M10 6.3h4M10 12h4M10 17.6h4')
 I['huff'] = ca(12,12,8.5)+cs(12,12,8.5)+s('M8 10l2.5 1M16 10l-2.5 1M9 16h6M3.5 17.5c-1 .4-1.6 1.2-1.6 2.2M20.5 17.5c1 .4 1.6 1.2 1.6 2.2')
@@ -231,6 +242,7 @@ MAP = {
  'wizardhat':'🧙','gradcap':'🎓','memo':'📝','hourglass':'⏳','storm':'🌩️','speaker':'🔊','poison':'☣️','skull':'💀','dizzy':'💫','hammer':'🔨',
  'pouch':'👝','zzz':'💤','quill':'✍️','palette':'🎨','cloud':'☁️','boot':'👢','note':'🎵','scissors':'✂️','heartcrack':'💔','reckless':'💢','shieldplus':'⛨','dove':'🕊️','footprints':'👣','monocle':'🧐',
  'angry':'😠','paw':'🐾','feather':'🪶','moneybag':'💰','moneywings':'💸','cart':'🛒','castle':'🏰','rocket':'🚀','dot':'🟣','envelope':'📧 ✉️',
+ 'chair':'🪑','books':'📚','notebook':'📓','hush':'🤫','ticket':'🎟️','dragon':'🐉',
  'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚','coffee':'☕','card':'💳','phoneadd':'📲','ruler':'📏','d20':'🔷','d10':'🔶',
 }
 import json, sys, os

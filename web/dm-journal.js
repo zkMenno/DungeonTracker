@@ -11,21 +11,21 @@
 // table() (the table showing), campaignOf(t) (its campaign id, read once: dm.js), repaint()}. Texts: src/text/home.json "dm.journal".
 (() => {
   window.DMJournal = { init(o) {
-    const S = { tid: '', items: [], party: [], busy: false, msg: '', bad: false, edit: '', editP: '', ask: '', loading: false, draft: '', editText: null, editPText: null };
+    const S = { tid: '', items: [], party: [], busy: false, msg: '', bad: false, edit: '', editP: '', ask: '', loading: false, failed: false, failedP: false, draft: '', editText: null, editPText: null };
     const when = s => { const d = new Date(String(s || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
     const pinBtn = (k, id, on) => '<button type="button" class="btn small" data-' + k + 'pin="' + o.esc(id) + '" aria-pressed="' + on + '">' + (on ? '{{home.dm.journal.unpin}}' : '{{home.dm.journal.pin}}') + '</button>';
 
     async function load(){
       const t = o.table(); S.tid = t ? t.id : ''; S.items = []; S.party = []; S.msg = ''; S.edit = S.editP = S.ask = ''; S.editText = S.editPText = null;
       if (!t) return;
-      S.loading = true; o.repaint();
-      try { const r = await o.api('/api/journal', { table: t.id, op: 'list' }); if (S.tid === t.id) S.items = r.items || []; } catch (e) { if (S.tid === t.id) { S.msg = o.failText(e); S.bad = true; } }
+      S.loading = true; S.failed = S.failedP = false; o.repaint();
+      try { const r = await o.api('/api/journal', { table: t.id, op: 'list' }); if (S.tid === t.id) S.items = r.items || []; } catch (_) { if (S.tid === t.id) S.failed = true; }
       if (t.kind === 'campaign') {
         try {
           const camp = await o.campaignOf(t);
           const list = camp ? await o.pb.collection('notes').getList(1, 100, { filter: o.pb.filter('scope = "party" && campaign = {:c}', { c: camp }), sort: '-pinned,-created', fields: 'id,text,by,pinned,dm_edit,created,at', requestKey: null }) : { items: [] };
           if (S.tid === t.id) S.party = list.items || [];
-        } catch (_) { /* the party log stays empty here; the journal still works */ }
+        } catch (_) { if (S.tid === t.id) S.failedP = true; }   // (the journal still works)
       }
       if (S.tid === t.id) { S.loading = false; o.repaint(); }
     }
@@ -36,7 +36,7 @@
       catch (e) { S.msg = o.failText(e); S.bad = true; }
       S.busy = false; o.repaint();
     }
-    const journal = (body, msg) => call('/api/journal', body, r => { S.items = r.items || []; S.edit = ''; S.ask = ''; S.editText = null; if (msg) S.msg = msg; });
+    const journal = (body, msg) => call('/api/journal', body, r => { S.items = r.items || []; S.failed = false; S.edit = ''; S.ask = ''; S.editText = null; if (msg) S.msg = msg; });
 
     function entry(x){
       const E = o.esc;
@@ -56,9 +56,9 @@
     }
     function card(){
       const t = o.table(); if (!t) return '';
-      const list = S.items.length ? '<ul class="dmjlist">' + S.items.map(entry).join('') + '</ul>' : S.loading ? '<p class="muted" role="status">{{home.dm.journal.loading}}</p>' : '<p class="small muted">{{home.dm.journal.empty}}</p>';
+      const list = S.items.length ? '<ul class="dmjlist">' + S.items.map(entry).join('') + '</ul>' : S.loading ? '<p class="muted" role="status">{{home.dm.journal.loading}}</p>' : S.failed ? o.failed('{{home.dm.journal.loadFailed}}') : '<p class="small muted">{{home.dm.journal.empty}}</p>';
       const party = t.kind !== 'campaign' ? '' : '<h3 class="dmjh"><span class="emo" aria-hidden="true">🍻</span>{{home.dm.journal.partyTitle}}</h3><p class="small muted">{{home.dm.journal.partyText}}</p>'
-        + (S.party.length ? '<ul class="dmjlist">' + S.party.map(partyEntry).join('') + '</ul>' : '<p class="small muted">' + (S.loading ? '{{home.dm.journal.loading}}' : '{{home.dm.journal.partyEmpty}}') + '</p>');
+        + (S.party.length ? '<ul class="dmjlist">' + S.party.map(partyEntry).join('') + '</ul>' : S.failedP ? o.failed('{{home.dm.journal.partyFailed}}') : '<p class="small muted">' + (S.loading ? '{{home.dm.journal.loading}}' : '{{home.dm.journal.partyEmpty}}') + '</p>');
       return '<section class="card dmjournal" id="dmjournal">' + o.secH('📓', '{{home.dm.journal.title}}') + '<p class="small muted">{{home.dm.journal.private}}</p>'
         + '<label class="dmfield"><span class="dmlab">{{home.dm.journal.newLabel}}</span><textarea id="dmjnew" class="dmjtext" maxlength="4000" rows="3">' + o.esc(S.draft) + '</textarea></label>'
         + '<div class="row saverow"><button type="button" class="btn primary" id="dmjadd"' + (S.busy ? ' disabled' : '') + '>{{home.dm.journal.add}}</button></div>'

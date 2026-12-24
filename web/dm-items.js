@@ -44,6 +44,7 @@
       const t = o.table(); if (!t) return;
       if (S.tid !== t.id) { S.tid = t.id; S.F = null; S.list = null; S.err = false; }   // another table: its own library and seats
       if (chests) chests.load();
+      if (S.err) { S.err = false; paint(); }
       try { const j = await api('/api/homebrew?table=' + encodeURIComponent(t.id), 'GET'); if (S.tid !== t.id) return; S.list = j.items || []; S.waiting = j.waiting || []; S.seats = j.seats || []; S.err = false; }
       catch (_) { if (S.tid !== t.id) return; if (S.list === null) S.err = true; }   // (a late answer of the table shown before: dropped, #1072)
       paint();
@@ -146,11 +147,12 @@
         + '<span class="npcrt"><b class="npcrn">' + E(it.name) + '</b><span class="small muted">' + E([rarOf(it.rarity), kindOf(it.filter)].filter(Boolean).join(', '))
         + (it.on ? '' : '. {{plain:home.dm.items.notHere}}') + '</span></span></button></li>').join('');
       return '<section class="card npclist hblist">' + o.secH('🎁', '{{home.dm.items.title}}') + '<p class="small muted hbq0">{{home.dm.items.q0}}</p>'
-        + (S.list === null ? '<p class="muted" role="status">' + (S.err ? '{{home.dm.items.loadFailed}}' : '{{home.dm.items.loading}}') + '</p>'
+        + (S.list === null ? (S.err ? o.failed('{{home.dm.items.loadFailed}}') : '<p class="muted" role="status">{{home.dm.items.loading}}</p>')
           : rows ? '<ul class="npcl">' + rows + '</ul>' : '<p class="muted">{{home.dm.items.empty}}</p>')
         + '<div class="row saverow"><button type="button" class="btn primary" id="hbnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.items.new}}</button></div></section>';
     }
     function waitCard(){
+      if (S.list === null) return '';   // not read yet, or it failed: "No gifts waiting" would be a guess
       const rows = S.waiting.map(g => { const it = g.name || '?', who = g.toName || '?';
         return '<li class="hbwait"><span class="hbwn">' + E('{{plain:home.dm.items.waitRow item=' + it + ' name=' + who + '}}') + (g.qty > 1 ? ' <span class="muted">×' + E(g.qty) + '</span>' : '') + '</span>'
           + '<button type="button" class="btn small" data-hbback="' + E(g.id) + '" aria-label="' + E('{{plain:home.dm.items.takeBackName item=' + it + ' name=' + who + '}}') + '"' + (S.busy ? ' disabled' : '') + '>{{home.dm.items.takeBack}}</button></li>'; }).join('');
@@ -209,7 +211,7 @@
             + '<div class="row saverow"><button type="button" class="btn primary" id="hbgive"' + b + '><span aria-hidden="true">🎁</span> {{home.dm.items.give}}</button></div>')
         + '</section>';
     }
-    const card = () => '<div class="dmcols dmcols-npcs dmcols-items' + (S.F ? ' open' : '') + '" id="dmitems"><div class="dmcol">' + listCard() + (chests ? chests.card() : '') + waitCard() + '</div><div class="dmcol">' + (S.F ? form() : '') + '</div></div>';
+    const card = () => '<div class="dmcols dmcols-npcs dmcols-items' + (S.F ? ' open' : '') + '" id="dmitems"><div class="dmcol">' + listCard() + '</div><div class="dmcol">' + (S.F ? form() : '') + (chests ? chests.card() : '') + waitCard() + '</div></div>';
 
     // ── Taps and typing inside the tab (dm.js's own listener knows none of these ids) ──
     o.root.addEventListener('click', e => {

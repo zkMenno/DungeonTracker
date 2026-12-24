@@ -28,6 +28,7 @@
     async function load(){
       const t = o.table(); if (!t) return;
       if (S.tid !== t.id) { S.tid = t.id; S.list = null; S.F = null; S.err = false; follow(t.id); }   // another table: its own chests and ping
+      if (S.err) { S.err = false; paint(); }
       try { const l = (await api('/api/chests?table=' + encodeURIComponent(t.id), 'GET')).chests || []; if (S.tid !== t.id) return; S.list = l; S.err = false; }   // (a late answer of the table shown before: dropped, #1072)
       catch (_) { if (S.tid !== t.id) return; if (S.list === null) S.err = true; }
       paint();
@@ -171,7 +172,7 @@
     function card(){
       const all = S.list || [];
       return '<section class="card chests" id="dmchests">' + o.secH('🧰', '{{home.dm.chests.title}}') + '<p class="small muted hbq0">{{home.dm.chests.intro}}</p>'
-        + (S.list === null ? '<p class="muted" role="status">' + (S.err ? '{{home.dm.chests.loadFailed}}' : '{{home.dm.chests.loading}}') + '</p>'
+        + (S.list === null ? (S.err ? o.failed('{{home.dm.chests.loadFailed}}') : '<p class="muted" role="status">{{home.dm.chests.loading}}</p>')
           : all.length ? '<ul class="chlist">' + all.map(row).join('') + '</ul>' : !S.F ? '<p class="muted">{{home.dm.chests.empty}}</p>' : '')
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
         + (S.F ? form() : '<div class="row saverow"><button type="button" class="btn primary" id="chnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.chests.new}}</button></div>')

@@ -271,25 +271,31 @@
     const repaint = () => keepFocus(() => swap(o.id, () => me.card()));
     const open = () => get || (get = new Promise((ok, no) => { const s = document.createElement('script'), f = '/' + o.file;
       s.src = f + (LAZY_V[f] ? '?v=' + LAZY_V[f] : ''); s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); })
-      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, repaint }, o.hooks)); repaint(); if (o.co || !co()) mod.load(); },
+      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint }, o.hooks)); repaint(); if (o.co || !co()) mod.load(); },
         () => { get = null; bad = true; repaint(); }));
     const me = {
       load: () => { if (mod) mod.load(); },
       card: () => { if (mod) return mod.card(); if (st.tab === o.tab && !bad) open(); return o.stand(bad); },
       open: () => { if (!mod) open(); },
+      again: () => mod ? mod.load() : open(),   // Try again
     };
     return me;
   }
-  const standIn = (cls, id, emo, title, text) => '<section class="card ' + cls + '" id="' + id + '">' + secH(emo, title) + '<p class="muted" role="status">' + text + '</p></section>';
+  // a list that didn't load (#1077): what failed and Try again, never the "nothing here yet" line, which reads as "your notes are gone"
+  const failed = text => '<p class="small dmmsg bad" role="alert">' + text + '</p><div class="row saverow"><button type="button" class="btn" data-dmagain>{{home.dm.retry}}</button></div>';
+  box.addEventListener('click', async e => { const b = e.target.closest('[data-dmagain]'), k = b && b.closest('[data-dmpanel]').dataset.dmpanel; if (!b) return;
+    await { party: journal, npcs, items }[k].again();
+    if (document.activeElement === document.body) { const n = document.querySelector('#dmp-' + k + ' :is([data-dmagain],input[id],textarea[id],button[id]:not(:disabled))'); if (n) n.focus({ preventScroll: true }); } });   // (the button went with the redraw; one with an id keeps the focus through the next, keepFocus)
+  const standIn = (cls, id, emo, title, bad, fail, wait) => '<section class="card ' + cls + '" id="' + id + '">' + secH(emo, title) + (bad ? failed(fail) : '<p class="muted" role="status">' + wait + '</p>') + '</section>';
   // ── The DM journal and the party log (web/dm-journal.js; #339): the Party tab
   const journal = lazy({ file: 'dm-journal.js', name: 'DMJournal', tab: 'party', id: 'dmjournal', hooks: { api, failText, campaignOf: t => campaignOf(t) },
-    stand: bad => st.cur ? standIn('dmjournal', 'dmjournal', '📓', '{{home.dm.journal.title}}', bad ? '{{home.dm.journal.loadFailed}}' : '{{home.dm.journal.loading}}') : '' });
+    stand: bad => st.cur ? standIn('dmjournal', 'dmjournal', '📓', '{{home.dm.journal.title}}', bad, '{{home.dm.journal.loadFailed}}', '{{home.dm.journal.loading}}') : '' });
   // ── 🎭 The DM's NPCs (web/dm-npcs.js; #694): the NPCs tab, the DM's only
   const npcs = lazy({ file: 'dm-npcs.js', name: 'DMNpcs', tab: 'npcs', id: 'dmnpcs',
-    stand: bad => '<div class="dmcols dmcols-npcs" id="dmnpcs"><div class="dmcol">' + standIn('npclist', 'dmnpcsl', '🎭', '{{home.dm.npcs.title}}', bad ? '{{home.dm.npcs.loadFailed}}' : '{{home.dm.npcs.loading}}') + '</div></div>' });
+    stand: bad => '<div class="dmcols dmcols-npcs" id="dmnpcs"><div class="dmcol">' + standIn('npclist', 'dmnpcsl', '🎭', '{{home.dm.npcs.title}}', bad, '{{home.dm.npcs.loadFailed}}', '{{home.dm.npcs.loading}}') + '</div></div>' });
   // ── 🎁 The DM's homebrew items (web/dm-items.js; #766): the Items tab, the DM's and the co-DM's (co: loads for both)
   const items = lazy({ file: 'dm-items.js', name: 'DMItems', tab: 'items', id: 'dmitems', co: true,
-    stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad ? '{{home.dm.items.loadFailed}}' : '{{home.dm.items.loading}}') + '</div></div>' });
+    stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad, '{{home.dm.items.loadFailed}}', '{{home.dm.items.loading}}') + '</div></div>' });
   // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card
   const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
     repaint: () => { if (st.cur && !st.adding) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
@@ -304,7 +310,7 @@
   }
   // "Run another campaign" under the table you run, and the way back from there: no page load (the feeds keep listening)
   const anotherRow = () => '<div class="row dmanother"><button type="button" class="btn quiet" id="dmanother"><span aria-hidden="true">➕</span> {{home.dm.runAnother}}</button></div>';
-  const backRow = () => '<div class="row dmback"><button type="button" class="btn" id="dmbackto"><span aria-hidden="true">‹</span> {{home.dm.backToTable}}</button></div>';
+  const backRow = () => '<div class="row dmback"><button type="button" class="btn" id="dmbackto"><span aria-hidden="true">←</span> {{home.dm.backToTable}}</button></div>';
   function addDone(){ st.adding = false; if (/[?&]new\b/.test(location.search)) try { history.replaceState(null, '', '/dm'); } catch (_) {} }
   function becomeBody(c){
     return ''
@@ -682,8 +688,8 @@
     // a tab that doesn't hold this table's fight (#504: open in another tab) starts none: the holding tab does
     const btns = (T.on ? '<button type="button" class="btn dmendb' + (allDown ? ' primary' : '') + '" id="dmend">{{home.dm.endFight}}</button>' : '')
       + foes.initBtn(first)
-      + (T.on || away ? '' : '<button type="button" class="btn primary" id="dmfight">{{home.dm.newFight}}</button>')
-      + (rows.length ? nextBtn('dmnext', (T.on || away) && !allDown && !first) : '');
+      + (rows.length ? nextBtn('dmnext', (T.on || away) && !allDown && !first) : '')
+      + (T.on || away ? '' : '<button type="button" class="btn primary" id="dmfight">{{home.dm.newFight}}</button>');   // (the main one on the right)
     const sent = st.refused ? '{{home.dm.turnsFailed}}' : T.on || over ? (st.unsent ? '{{home.dm.turnsNotSent}}' : '') : '';
     const says = over ? '{{home.dm.fightOver}}' + (sent ? ' ' + sent : '') : sent || (away ? (rows.length ? '' : '{{home.dm.turnsEmpty}}')
       : !T.on ? (roll || rows.length ? '{{home.dm.helpNewFoes}}' : '{{home.dm.helpNew}}')
@@ -782,7 +788,7 @@
     const list = merged().slice(0, 3);
     return '<section class="card dmolast" id="dmolast">' + secH('📜', '{{home.dm.ovRolls}}')
       + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<p class="muted">{{home.dm.empty}}</p>')
-      + '<div class="row saverow"><button type="button" class="btn" id="dmallrolls">{{home.dm.allRolls}} <span aria-hidden="true">›</span></button></div></section>';
+      + '<div class="row saverow"><button type="button" class="btn" id="dmallrolls">{{home.dm.allRolls}} <span aria-hidden="true">→</span></button></div></section>';
   }
   // Your dice sit in the Rolls tab; from any other tab the 🎲 button opens them over the page (Menno's 2a), so there
   // is still one tray (one id) on the page
@@ -796,7 +802,7 @@
       case 'items': return items.card();
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
       case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + (st.cur.kind === 'campaign' ? seatedCard() : '') + campimg.card() + anotherRow() + '</div></div>'
-        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + campimg.card() + anotherRow() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
+        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + campimg.card() + '</div><div class="dmcol">' + boardCard() + '</div></div>' + anotherRow();
     }
     return '';
   }

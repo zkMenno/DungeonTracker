@@ -140,7 +140,7 @@ body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-
 .dmlinks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .dmlinks li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.dmcoderow code{font-family:var(--f-num,monospace);font-size:1.3rem;font-weight:700;letter-spacing:.06em;user-select:all}
+.dmcoderow code{font-family:var(--f-num,monospace);white-space:nowrap;font-size:min(1.3rem,7.4vw);font-weight:700;letter-spacing:.06em;user-select:all}
 details.dmbecome>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
 details.dmbecome>summary::-webkit-details-marker{display:none}
 details.dmbecome>summary::after{content:"＋";margin-left:auto;color:var(--muted);transition:transform .15s}
@@ -327,6 +327,8 @@ details.dmbecome:not([open]){gap:0}
 .foebk .foetctl{grid-column:1/-1} .foebk .foetctl .btn{padding-left:10px;padding-right:10px;white-space:nowrap} .foetok{grid-row:1}
 }
 @media (max-width:22.5em){ .foebk .foetctl .btn{padding-left:8px;padding-right:8px;font-size:1rem} }
+.foemode{margin-left:auto}
+#foebres>.saverow{margin-top:12px}
 .foelic{margin:12px 0 0;font-size:.875rem}
 .foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
 .foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}
@@ -435,8 +437,8 @@ details.dmbecome:not([open]){gap:0}
 .dmanother,.dmback{justify-content:center}
 /* ── 🎭 NPCs (#694, web/dm-npcs.js): the list (a row per NPC: its round face, name and role) and the open profile.
    Laptop: the list left, the profile right. Phone: an open profile takes the tab, Close goes back to the list. */
-.npcl,.npcfres{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.npcrow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 8px;border:1px solid transparent;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;
+.npcl,.npcfres{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.npcrow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-box);background:var(--raised);color:inherit;font:inherit;text-align:left;cursor:pointer;
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform var(--t-press) var(--ease-out)}
 .npcrow:active{transform:scale(.97)}
 .npcrow[aria-current="true"]{background:color-mix(in srgb,var(--brass) 12%,transparent);border-color:color-mix(in srgb,var(--brass) 50%,transparent)}
@@ -460,8 +462,9 @@ details.dmbecome:not([open]){gap:0}
 .npcprof .dmmsg:empty{display:none}
 .npcask{align-items:center}
 .npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
-.npcshowhint{margin:-4px 0 0;text-align:right;text-wrap:pretty}
-@media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child{display:none} }
+.npcshowhint{margin:-4px 0 0;text-wrap:pretty}
+@media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child,.dmcols-items.open>.dmcol:last-child>.card:not(:first-child),.npchint{display:none} }
+.npchint{margin:0;padding:24px;text-align:center;border:1px dashed var(--line);border-radius:var(--r)}
 @media (min-width:960px){ .dmcols-npcs{grid-template-columns:minmax(0,5fr) minmax(0,7fr)} }
 /* ── 🎁 Items (#766, web/dm-items.js): the NPCs tab's list and form layout (.dmcols-npcs, .npcrow, .npcprof), with the
    form in sections (D7: simple first, the rest folded in More), the seated characters to hand out to, and Waiting. */
