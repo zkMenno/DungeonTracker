@@ -467,8 +467,8 @@ html.home-app body:has(#main:empty) :is(.foot,.bgdice),body:has(#landing[hidden]
 }
 /* the narrowest phones: four 56 px swatches don't fit in a row any more, so four rows of two */
 @media (max-width:340px){
-.top,.topnav{gap:6px}
-}   /* the top bar fits a 320 px screen */
+.top,.topnav{gap:6px} .top{padding-inline:clamp(10px,calc(32px - 1rem),16px)}
+}   /* the top bar fits a 320 px screen: 16 px at the sides, 10 px at large text, where the logo needs the room */
 /* ── Background dice: d4 … d20 outlines tumbling behind the page (src/bgdice.html, .bgdice) ────────────── */
 /* the page content sits above the dice; the layer is 100% wide, not 100vw (that includes the scrollbar and
    would make a sideways scroll) */
@@ -759,6 +759,7 @@ body > #msg.bad::before{top:9px}
 .sec .secsocial{position:relative;margin:17px 0 16px;padding:12px 16px 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
 /* the line above the social logins block, like the line above every other row (#969 item 4, Menno 17 Dec) */
 .sec .secsocial::before{content:"";position:absolute;left:-1px;right:-1px;top:-17px;height:1px;background:var(--line)}
+.sec #secpwbox:not([hidden]) + .secsocial{margin-top:29px}   /* the open password box above keeps its own 12 px */
 .sec .secsocial .seclink:first-of-type{border-top:1px solid var(--line);padding-top:12px}
 .sec .seclinkname{display:inline-flex;align-items:center;gap:10px}
 .sec .seclinkhow{margin:4px 0 0;text-wrap:pretty}   /* how linking works (#875) */
