@@ -113,6 +113,9 @@ const SHEETS = { stoutreed: 'stoutreed.html', 'trial-brute': 'trial-brute.html',
   'rogue-fighter': fixtureSheet('rogue-fighter'), 'sorc-warlock-bard': fixtureSheet('sorc-warlock-bard'),
   'cleric-wizard': fixtureSheet('cleric-wizard'), 'druid-sorc': fixtureSheet('druid-sorc'), 'warlock-high': fixtureSheet('warlock-high'), 'legacy-2014': fixtureSheet('legacy-2014'),
   'wild-sorc': fixtureSheet('wild-sorc'), 'soulknife': fixtureSheet('soulknife'), 'bard-lore': fixtureSheet('bard-lore'), 'paladin-barb': fixtureSheet('paladin-barb'), 'wild-barb': fixtureSheet('wild-barb') };
+// How long a page may take to open or reload: Playwright's own limit, not the 8 s for a click or a wait. No test here checks
+// how fast a page opens, and one stall of a busy test machine (10 s) failed header-scroll and breakit-sheet at once (#1052).
+const NAV_MS = 30000;
 const ROLL_MS = 4500;   // a roll's burst + 3D dice before the numbers are written in
 
 let failed = 0;
@@ -169,7 +172,7 @@ async function openSheet(browser, sheet, width = 390, scheme = 'dark', units = '
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
   await offlineExternal(ctx);
   const page = await ctx.newPage(); page.errs = [];
-  page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
+  page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000); page.setDefaultNavigationTimeout(NAV_MS);
   await covPage(page);
   const f = SHEETS[sheet] || sheet;
   await serverUp; await page.goto(url(path.isAbsolute(f) ? f : path.join(DIST, f)));
@@ -231,4 +234,4 @@ async function viaMenu(p, sel){
   await p.evaluate(s => { const b = document.querySelector(s), m = b && b.closest('.gmenu'); if (m && m.hidden) document.querySelector('[aria-controls="'+m.id+'"]').click(); }, sel);
   await p.click(sel);
 }
-module.exports = { viaMenu, check, withBrowser, openSheet, covPage, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };
+module.exports = { viaMenu, NAV_MS, check, withBrowser, openSheet, covPage, offlineExternal, wait, settled, still, shot, fixtureSheet, sheetHtml, serve, url, serverUp, SHEETS, OUT, DIST, WEB };
