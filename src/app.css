@@ -259,7 +259,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .chip.brass{background:var(--brass-soft)}
 .chip.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
 .chip.warn{background:transparent;border-color:var(--warn);color:var(--warn)}
-.chip.toggle{cursor:pointer;border-color:var(--line);background:var(--raised);font-size:.85rem;padding:6px 14px;min-height:var(--tap);box-sizing:border-box}
+.chip.toggle{cursor:pointer;border-color:var(--line);background:var(--raised);font-size:.85rem;padding:6px 12px;min-height:var(--tap);box-sizing:border-box}
 .chip.toggle.on{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}
 /* segmented toggles and option rows */
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--raised)}
@@ -1304,7 +1304,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .frsum .xchev{margin-left:auto;width:8px;height:8px;color:var(--brass);border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
 .qrfree[open] > .frsum .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
 .frdice{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-@media (max-width:27em){ .frdice{grid-template-columns:repeat(4,minmax(0,1fr))} }   /* phones: 44 px or more each, and "d100" whole (#1098) */
+@media (max-width:27em){ .frdice{grid-template-columns:repeat(4,minmax(0,min(4rem,17vw)));justify-content:space-between} }   /* phones: 44 px or more each, "d100" whole, the same size in the HP drawer and in Quick roll (#1098) */
 .frdie{min-height:44px;padding:4px 0;font-family:var(--f-num);font-weight:700;position:relative}
 .frdie.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
 .frn{position:absolute;top:-7px;right:-4px;min-width:22px;padding:1px 5px;border-radius:999px;background:var(--brass);color:var(--bg);font-size:.75rem;line-height:1.3}
@@ -2098,7 +2098,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 /* ── One filter bar (#198 items 15, 16; filterBar, §8b): All plus a chip per group, each opening a small popover of
    options. One or two lines on a phone. The popover grows from its chip (DESIGN.md §4: scale .95 + fade, 160 ms). */
 .fltbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
-.fltbar .chip{cursor:pointer;font-size:.85rem;padding:6px 14px;min-height:var(--tap);border:1px solid var(--line);background:var(--raised);
+.fltbar .chip{cursor:pointer;font-size:.85rem;padding:6px 12px;min-height:var(--tap);border:1px solid var(--line);background:var(--raised);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background-color .15s,border-color .15s,color .15s,transform var(--t-press) var(--ease-out)}
 .fltbar .chip.on{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}   /* a chip that is on is sea everywhere (DESIGN.md §12, #1098) */
 @media (hover:hover) and (pointer:fine){ .fltbar .chip:not(.on):hover{border-color:var(--brass)} }
@@ -3196,7 +3196,7 @@ body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #
 @media (max-width:14em){
   .hpedit{grid-template-columns:repeat(2,minmax(0,1fr))} .hpedit .hprollb,.hpedit .tempb{grid-column:1/-1} .hpedit .btn{font-size:min(.82rem,7vw)} .hpedit input{max-width:none}
   .hpq{grid-template-columns:repeat(4,minmax(0,1fr))} .hpq > :last-child{grid-column:1/-1} .hpq .btn{font-size:min(1.05rem,7vw)}
-  .frdice{grid-template-columns:repeat(3,minmax(0,1fr))} .frdie{font-size:min(1rem,7vw)}
+  .frdice{grid-template-columns:repeat(3,minmax(0,1fr));justify-content:stretch} .frdie{font-size:min(1rem,7vw)}
   .lrrow b{white-space:normal;text-align:right}
   .ab .m{font-size:min(1.5rem,45cqi)}
   .hpfoot,.frline,.mbtns{flex-wrap:wrap} .ibox .mbtns.iadd .btn.primary{max-width:100%;margin-left:auto} .hpfoot .done{margin-left:auto}
