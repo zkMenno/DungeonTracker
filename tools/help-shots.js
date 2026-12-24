@@ -51,7 +51,8 @@ const yOf = (p, sel, pad) => p.evaluate(([s, d]) => { const e = document.querySe
   }
   const pipUrl = p.url();   // (Pip was added last; the Table picture opens its sheet again)
   // the sheet: Pip, at full health, with the automatic throw (the same picture as "Throw it yourself" after the throw)
-  await p.evaluate(() => { FEATURES.throwDice = false; S.hp = D.hpMax; save(); render(); }); await settle(p, 900);
+  await p.evaluate(() => { FEATURES.throwDice = false; S.hp = D.hpMax; save(); render(); }); await settle(p, 2500);
+  await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => { FEATURES.throwDice = false; }); await settle(p, 1500);   // a fresh header: after a redraw it keeps an empty strip when the page scrolls (#1051)
   await shot(p, 'sheet');
   // tap a rule: the Armour Class bubble
   await p.click('[data-term="Armour Class"]'); await settle(p); await shot(p, 'rule'); await p.keyboard.press('Escape'); await settle(p, 300);
