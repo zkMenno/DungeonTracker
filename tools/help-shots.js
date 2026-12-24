@@ -112,7 +112,7 @@ const yOf = (p, sel, pad) => p.evaluate(([s, d]) => { const e = document.querySe
   await shot(p, 'sharing', await yOf(p, '.vismenu', 160));
   await p.evaluate(() => { const d = document.querySelector('.vismenu'); if (d) d.open = false; }); await settle(p, 300);
   const tab = async name => { await p.evaluate(n => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().startsWith(n)); if (t) t.click(); }, name); await settle(p, 700); };
-  await tab('Account'); await site(); await p.evaluate(() => window.scrollTo(0, 0)); await settle(p, 300); await shot(p, 'account');
+  await tab('Settings'); await site(); await p.evaluate(() => window.scrollTo(0, 0)); await settle(p, 300); await shot(p, 'account');
 
 
   // ── Map mode (#309; 2 Dec): a code table with Pip seated, a drawn dungeon map, three goblins; the phone's view ──

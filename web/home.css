@@ -530,7 +530,8 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .ifbox.done{animation:ifpop .25s cubic-bezier(.2,.8,.2,1.4)}
 @keyframes ifpop{from{transform:scale(.85)}}
 }
-.invite .row{flex-wrap:wrap}
+.invite .row{flex-wrap:wrap;justify-content:space-between} .invite > p{text-wrap:pretty}   /* Copy link left, Share right; the text takes the card's width (#969 item 8) */
+@media (max-width:22em){ .invite .btn{padding-inline:12px} }   /* both buttons in one row at 320 px */
 /* ── Character rows: ⭐ playing now, ⋯ menu (order, archive, remove), archived list ─────────────────────── */
 .chstar{appearance:none;background:none;border:0;padding:4px 8px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center;min-width:44px;min-height:44px;display:inline-grid;place-items:center;transition:transform .1s var(--ease-out)}   /* 44 px to tap */
 .chstar.on{color:var(--brass)}
@@ -1047,7 +1048,7 @@ body:not(.front) main h2{font-size:1.25rem}
 /* the home page's four tabs in one row on a phone, the icon over the word: a bar that stays on screen is one row at most
    (DESIGN.md §10; it was two, 100 px) */
 .homelayout > .hometabs{flex-wrap:nowrap;gap:2px;padding:4px}
-.homelayout > .hometabs button{flex:1 0 auto;display:grid;justify-items:center;gap:2px;padding:6px 4px;font-size:.8125rem;line-height:1.2;border-radius:var(--r-field)}
+.homelayout > .hometabs button{flex:1 0 auto;display:grid;justify-items:center;gap:2px;padding:5px 2px;font-size:clamp(.8125rem,4vw,1rem);line-height:1.2;border-radius:var(--r-field)}   /* as big as four words in one row allow (#969 item 5) */
 }
 @media (max-width:19em){ .addrow{flex-wrap:wrap;justify-content:flex-end} .addrow input{flex-basis:100%} }   /* large text: the button under its box, so the sample link is whole */
 @media (max-width:19em){   /* large text on a phone: the row scrolls sideways (the shadow stands in for .stuck::before, which the scroll box clips) */
@@ -1368,7 +1369,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 #settings .setrow > p{margin:0 0 8px}
 
 @media (max-width:19em){ #uname .row{justify-content:flex-end} }
-#uname .row input{flex:1 1 7.5rem;min-width:0;max-width:16rem;scroll-margin-top:calc(5rem + var(--stagebar,0px))}   /* the box gives way so its button stays beside it at 320 px */
+#uname .row input{flex:1 1 7.5rem;min-width:0;scroll-margin-top:calc(5rem + var(--stagebar,0px))}   /* the box gives way so its button stays beside it at 320 px */
 .addcard .unnudge{margin:12px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* text for screen readers only (the page's h1 where the design has no visible one) */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -1432,12 +1433,19 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 }
 .campme1 > .claim{flex-basis:100%;margin:4px 0 0}
 .campme1 .joined{color:var(--muted);white-space:nowrap}
+@media (max-width:40em){ .campmeacts:has(.joined){flex-basis:100%} .campmeacts .joined{margin-right:auto} }   /* a phone: "At the table" on the left edge, its button on the right (#969 item 7) */
 .campwho{margin:12px 0 0;text-wrap:pretty;overflow-wrap:anywhere}
 .campdm{margin:4px 0 8px}
 .campacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}   /* Play as … then Run as DM (primary, on the right) */
 .campacts .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow-wrap:anywhere}
 /* the DM screen's own entry above the home tabs (#322) */
-.dmentry{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+/* one strip as wide as the tabs under it: the question on its left edge, the button on its right (#969 item 6) */
+.dmentry{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:4px 4px 4px 16px;border:1px solid var(--line);border-radius:var(--r-float);background:var(--surface)}
+@media (max-width:22em){ .dmentry{padding-left:12px} .dmentry > .small{font-size:.9375rem} }   /* one row at 320 px */
+.dmentry.off{visibility:hidden}
+.dmcard{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--surface))}
+.dmcard .btn.primary{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+@media (min-width:40em){ .dmcard{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center} .dmcard .sech{grid-column:1/-1} .dmcard > p,.dmcard > .row{margin:0} }
 .dmentry .btn{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px}
 .campempty{text-wrap:pretty}
 .campjoinmsg:empty{display:none}
