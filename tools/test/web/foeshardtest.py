@@ -9,7 +9,7 @@
 # Uses the saved D&D Beyond answers: the fixture campaign Saltreach Crossing (900200001) holds the code DM-FIXT01 in its
 # description, so a superuser setting an account's waiting DM code to it stands in for "the DM pasted it". Own accounts
 # (fhr, fha, fhb, fhp). Runs on the same fresh database as the other server tests, after rolltest.py (whose campaign
-# table it reuses; on a database without one it seats a verified Pip of its own to make it).
+# table it reuses; when that table is missing or empty it seats a verified Pip of its own).
 # Run: python3 tools/test/web/foeshardtest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 import os, urllib.request, urllib.error, urllib.parse, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok   # the shared test helpers (#534)
@@ -39,12 +39,14 @@ CAMP = 'https://www.dndbeyond.com/campaigns/900200001'
 # #814: the campaign table itself (kind 'campaign', as /api/dm/* picks it: table_utils dmTable). Code tables can carry the
 # campaign too; when one came first, the code went onto a claim for the wrong table and A never became the DM.
 camp = lambda: req('GET','/api/collections/tables/records'+q("kind='campaign' && campaign='900200001'"),tok=SU)[1].get('items',[])
-if not camp():   # run on its own: seat a verified Pip (900000002, in the campaign) so the campaign table exists
+seats = lambda: req('GET','/api/collections/memberships/records'+q("table.kind='campaign' && table.campaign='900200001'"),tok=SU)[1].get('items',[])
+if not seats():   # run on its own, or an earlier test left the table empty (#1079): the server reads the campaign through a
+    # seated character's sheet, so without one nobody can prove they're the DM. Seat a verified Pip (900000002)
     (tp,ip) = user('fhp')
     pip = req('POST','/api/collections/characters/records',{'ddb_id':900000002,'owner':ip,'data':{'id':900000002},'visibility':'private'},tp)[1]
     req('PATCH','/api/collections/characters/records/'+pip['id'],{'verified':True},SU); req('GET','/api/tables?character='+pip['id'],tok=tp)
 CT = (camp() or [{}])[0].get('id','')
-check('setup: the campaign table is there', CT)
+check('setup: the campaign table is there, with someone at it', CT and seats())
 # becomes the DM by code: asks for one, the superuser sets it to the one in the fixture's description, checks
 def become_dm(tok, uid):
     dm('claim',{'campaign':CAMP},tok)

@@ -5,11 +5,14 @@
 // text survives a change, rows drag only in Custom order, and a drag sticks after a reload. On the Stats tab the skills
 // come right after the abilities, with the same choice.
 // Run: node tools/test/qr-sort.js (after the build), or via tools/test.sh sheets.
-const { check, withBrowser, openSheet, shot } = require('./lib');
+const { check, withBrowser, openSheet, still, shot } = require('./lib');
 
-// drags a row onto another one a little above it (both in view) with the mouse (bindDragList: press, move past 6 px, release)
+// drags a row onto another one a little above it with the mouse (bindDragList: press, move past 6 px, release). The page is
+// put with that other row in the middle first: after a reload the browser brings back an old scroll position, a different
+// one on a busy machine, and with the row right under the pinned header the first 6 px up were already off the list, so
+// the drag never started (#1081)
 async function drag(p, from, to){
-  await from.scrollIntoViewIfNeeded(); const a = await from.boundingBox(), b = await to.boundingBox();
+  await to.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await still(p); const a = await from.boundingBox(), b = await to.boundingBox();
   await p.mouse.move(a.x + 40, a.y + a.height / 2); await p.mouse.down();
   await p.mouse.move(a.x + 40, a.y + a.height / 2 - 10, { steps: 3 });
   await p.mouse.move(b.x + 40, b.y + 4, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(200);
@@ -71,7 +74,7 @@ withBrowser(async browser => {
   await p.selectOption('#qrsort', 'sheet'); s = await secs();
   check('Default order brings the D&D Beyond order back', JSON.stringify(s) === JSON.stringify(before));
   check('no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await p.evaluate(() => closeRollBox());
+  await p.evaluate(() => closeRollBox()); await p.waitForFunction(() => document.querySelector('#rollbox').hidden);   // (folded shut: the page under it moves up)
 
   // ── Stats tab skills (#79) ──
   await p.evaluate(() => { ui.tab = 'stats'; render(); }); await p.waitForTimeout(300);
