@@ -99,7 +99,8 @@ const TOOLS = [['#bmapsbtn', 'Maps'], ['#bgridbtn', 'Grid'], ['#bwallbtn', 'Wall
 
     // ── A fight on a phone, and big text ──
     ok('(set-up) Pip\'s turn', (await call(d, '/api/tables/turns', { table: tid, turns: { since: Date.now() - 5000, round: 1, cur: 0, list: [{ n: 'Pip Mossbottom', t: 20, c: p.cid }, { n: 'Goblin 1', t: 9 }] }, dm: { since: Date.now() - 5000, round: 1, cur: 0, list: [{ k: 'c:' + p.cid, n: 'Pip Mossbottom', t: 20, c: p.cid }, { k: 'm:goblin 1', n: 'Goblin 1', t: 9 }] } })).s === 200);
-    await open(p); await p.waitForSelector('#bfollow[aria-pressed=true]', { state: 'attached' });
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/board/.test(k)) localStorage.removeItem(k); });   // a phone's first visit (the wide note check above kept its view)
+    await p.goto('about:blank'); await open(p); await p.waitForSelector('#bfollow[aria-pressed=true]', { state: 'attached' });
     ok('a player\'s phone: Follow me is on and View isn\'t marked', !(await p.$('.brg[data-g=view] .brgb.on')));
     await open(q); await watch.tool(q, '[data-act="fit"]'); await q.waitForSelector('.bdash span', { state: 'attached' });
     const dash = await q.evaluate(() => { const e = document.querySelector('.bdash span'); return parseFloat(getComputedStyle(e).fontSize) * new DOMMatrix(getComputedStyle(document.querySelector('#bworld')).transform).a; });

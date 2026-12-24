@@ -190,7 +190,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .brgi{font-size:1.25rem;line-height:1}
 .brgl,.brgb.bb .blab{font-size:.8125rem;font-weight:700;line-height:1.1;text-align:center;white-space:nowrap}
 .brgb.bb .blab{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
-.brgb.bb{border-radius:12px;min-width:60px;min-height:56px;padding:6px 4px;flex:1}   /* Marks is a tool button (.bb) in the rail: the same shape as its neighbours (#1076) */
+.brgb.bb{border-radius:12px;min-width:60px;min-height:56px;padding:6px 4px;gap:2px;flex:1}   /* Marks is a tool button (.bb) in the rail: the same shape as its neighbours (#1076) */
 .brgb.bb > span[aria-hidden]{font-size:1.25rem;line-height:1}
 @media (hover:hover) and (pointer:fine){ .brgb:hover{border-color:var(--brass)} }
 /* a group's tools: beside the rail, level with its button, one column with their names */
@@ -259,6 +259,7 @@ body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:
   .btbrow{flex-wrap:wrap;justify-content:flex-end;border-radius:16px;gap:4px 6px;padding:4px 8px 8px;background:var(--surface)}
   .btbround{flex:1 0 100%;max-width:none;box-sizing:border-box;padding:4px 4px 0;text-align:right}
   .bcl .bb.btbnext{font-size:.9375rem}
+  .btbrow .bb:not(.btbnext){border-color:var(--line)}   /* ‹ alone: a line, so it reads as a button */
   .btbnotes{position:static;margin:6px 0 0 auto;max-width:100%}
 }
 /* a tablet upright (641–900 px): the strip on its own row under the top bar, as on phones (#1029: it squeezed the name to
