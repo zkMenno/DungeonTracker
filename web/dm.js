@@ -642,11 +642,11 @@
   async function missRead(){
     const m = st.miss; if (!m || !m.t || !st.cur) return; clearTimeout(m.t); m.t = 0; const tid = st.cur.id, here = () => st.cur && st.cur.id === tid && st.miss === m;
     try { const r = await pb.collection('tables').getOne(tid, { fields: 'id,turns', requestKey: null }); if (!here()) return; const v = r.turns;
-      if (m.force || (v && +v.since && +v.at > (st.srvAt[tid] || 0))) st.take(r, m.force); else { missDone(); st.take(r); } }
+      if (v && +v.since && (m.force || +v.at > (st.srvAt[tid] || 0))) st.take(r, m.force); else { missDone(); st.take(r); } }
     catch (e) { if (!here()) return; if (mayPass(e)) missLater(); else missOver(m.force); }
   }
   // the server refused the read (not this screen's table any more): nothing waits, so the turn card doesn't say so
-  function missOver(force){ missDone(); if (force && st.unsent) { st.unsent = false; paintTurns(); } }
+  function missOver(force){ missDone(); if (force) { st.unsent = false; paintTurns(); } }
   addEventListener('online', () => { st.wait = 0; missRead(); turnsSend(); });
   // The DM's whole order for the server (#863, D1; table_utils checkDmOrder): every row, by its key (rowKey), the DM's
   // name for it and its number (none behind the screen: s), so the board's Next turn steps over no Hidden, fogged or
