@@ -14,7 +14,7 @@ const settingsCard = me => `<section class="card" id="settings">${secH('⚙️',
 function nameCard(me) {
   const auto = isAuto(me.username);
   return `<form id="uname" class="setrow"><h3 class="seth">{{home.account.yourUsername}}</h3>
-      <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
+      <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<wbr><b id="unpv">${esc(me.username || 'name')}</b>/<wbr>123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
       <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
       <button class="btn${auto ? ' primary' : ''}">{{home.account.save}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>`;
 }

@@ -169,7 +169,7 @@
     "firstMakeItPublic": "First, make it public on D&D Beyond",
     "openYourCharacterOn": "Open your character on <b>dndbeyond.com</b>.",
     "goToCharacterSettings": "Go to <b>Manage</b> → <b>Character Settings</b> → <b>Character Privacy</b> and pick <b>Public</b>.",
-    "copyTheAddressFrom": "Copy the address from your browser (it looks like dndbeyond.com/characters/12345678) and paste it above.",
+    "copyTheAddressFrom": "Copy the address from your browser (it looks like dndbeyond.com/<wbr>characters/<wbr>12345678) and paste it above.",
     "readOnlyDungeonTracker": "📖 <b>Read-only.</b> Dungeon Tracker only reads your sheet. It never changes anything on D&D Beyond.",
     "step2Of2": "Step 2 of 2",
     "pickAUsernameFor": "Pick a username for Dungeon Tracker. It’s in your sheet links, so your party can find your character:",
