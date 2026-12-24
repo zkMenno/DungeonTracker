@@ -441,7 +441,9 @@ module.exports.checkTurns = function checkTurns(b, now) {
 // fight), {since, long: true} (an order too long to keep: the step then says to use DM Tools), or
 // {since, round, cur, at, full: true, list: [{k, n, t, c?, s?, b?, d?, l?}]}: every row, Hidden seats included. k: the
 // row's key as DM Tools makes it (dm.js rowKey: "c:<character>", "lair", or "m:" + the fight's init key, at most 80
-// characters after "m:", as foes_utils keeps init keys); s: rolled behind the screen; l: the Lair row. Throws (a 400).
+// characters after "m:", as foes_utils keeps init keys); s: rolled behind the screen; l: the Lair row; y (#1058): on a
+// character's row, when the DM typed its number (ms, the device's clock), so the DM's other screens take the number on;
+// a wrong y is left out, never refused (a device whose clock is off still sends its order). Throws (a 400).
 const DM_ROWS = 40, DM_KEY = /^(lair|c:[a-z0-9]{10,15}|m:[\s\S]+)$/;
 module.exports.checkDmOrder = function checkDmOrder(b, turns, now) {
   const bad = m => { throw new Error(m); }, yes = (v, m) => { if (v !== undefined && v !== null && typeof v !== "boolean") bad(m); return v === true; };
@@ -462,6 +464,7 @@ module.exports.checkDmOrder = function checkDmOrder(b, turns, now) {
     const out = { k: x.k, n, t };
     if (x.c !== undefined && x.c !== null && x.c !== "") { if (!ID.test(String(x.c))) bad("dm: c is a record id"); out.c = String(x.c); }
     for (const f of ["s", "b", "d", "l"]) if (yes(x[f], "dm: " + f + " is true or false")) out[f] = true;
+    if (Number.isInteger(x.y) && x.y > 0 && x.y <= now + DAY && x.k.indexOf("c:") === 0) out.y = x.y;
     return out;
   });
   const cur = Number(b.cur);
