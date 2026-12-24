@@ -148,6 +148,7 @@
     "typeYourEmailFirst": "Type your email first, then press “Forgot your password?” again.",
     "thatSignInDidn": "That sign-in didn’t finish. Try again, or use your email.",
     "typeYourEmailFirst2": "Type your email first.",
+    "notAnEmail": "That doesn’t look like an email address. Check it and try again.",
     "sendingACode": "Sending a code…",
     "tooManyCodesAsked": "Too many codes were asked for this email. Wait an hour, or use your password.",
     "couldnTSendThe": "Couldn’t send the email right now. Use a password for the moment (below).",

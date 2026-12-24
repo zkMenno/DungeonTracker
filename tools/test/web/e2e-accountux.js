@@ -97,6 +97,12 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   ok('#10 #874 …its button opens Settings with the username box selected', await p.evaluate(() => document.activeElement === document.querySelector('#settings #uname [name=u]') && !document.querySelector('.htab[data-tab=account]').hidden));
   const valid = await p.evaluate(() => { const i = document.querySelector('#uname [name=u]'); i.value = 'good_name-1'; const a = i.checkValidity(); i.value = 'no spaces'; return a && !i.checkValidity(); });
   ok('#9 the username pattern works (accepts good_name-1, refuses spaces) and the console has no pattern error', valid && !cons.some(t => /Pattern attribute|not a valid regular expression/i.test(t)), cons.filter(t => /attern/.test(t)));
+  // a name that can't be, or is taken: said in the card, in sight, with the box in focus; it goes on the next try (#1075)
+  const un = () => p.evaluate(() => { const e = document.querySelector('#uname .pwerr'), r = e && e.getBoundingClientRect(); return { t: e && !e.hidden ? e.textContent : '', seen: !!r && r.top >= 0 && r.bottom <= innerHeight, focus: document.activeElement === document.querySelector('#uname [name=u]') }; });
+  await p.fill('#uname [name=u]', 'a!'); await p.click('#uname .btn'); const cant = await un();
+  ok('#1075 Account: a name that can’t be is refused in the card, the box in focus', /3–20 letters/.test(cant.t) && cant.seen && cant.focus, cant);
+  await p.fill('#uname [name=u]', 'admin'); await p.click('#uname .btn'); await watch.until(p, () => /taken/.test((document.querySelector('#uname .pwerr') || {}).textContent)); const taken = await un();
+  ok('#1075 Account: a taken name too', /taken/.test(taken.t) && taken.seen && taken.focus, taken);
   // a rename: after it, the nudge is gone (next time the page is drawn)
   await p.fill('#uname [name=u]', 'ux' + String(stamp).slice(-8)); await p.press('#uname [name=u]', 'Enter');
   await p.waitForFunction(() => !/^player-/.test(pb.authStore.record.username)); await shut();

@@ -163,6 +163,7 @@
     "typeYourEmailFirst": "Text: Type your email first, then press Forgot your password?…",
     "thatSignInDidn": "Text: That sign-in didn’t finish. Try again, or use your email.",
     "typeYourEmailFirst2": "Text: Type your email first.",
+    "notAnEmail": "Sign-in card: the email box holds something that is no email address",
     "sendingACode": "Text: Sending a code…",
     "tooManyCodesAsked": "Text: Too many codes asked for this email. Wait an hour or use…",
     "couldnTSendThe": "Text: Couldn’t send the email right now. Use a password for…",
