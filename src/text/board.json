@@ -608,7 +608,7 @@
     "kindScreen": "Table screen",
     "kindSpectator": "Spectator",
     "kindScreenText": "A screen on the table: everyone sees it, so it never shows enemy numbers or anything hidden. It moves tokens, renames, places cover and sets the grid.",
-    "kindSpectatorText": "A view-only map for a stream or a recording: no controls, nothing hidden, and a green, blue, magenta or see-through background for OBS (add ?bg=green to its address, or press B on it).",
+    "kindSpectatorText": "A view-only map for a stream or a recording: no controls but Full screen, nothing hidden, and a green, blue, magenta or see-through background for OBS (add ?bg=green to its address, or press B on it).",
     "showSpectator": "Show a spectator view",
     "screensIn": "Screens on this map",
     "oneScreen": "Table screen,",

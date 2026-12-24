@@ -396,7 +396,7 @@ body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .chip{border-radius:999px;padding:6px 10px;font-size:.875rem;min-height:36px;display:inline-flex;align-items:center;gap:4px}
 .chip.on{background:var(--sea);border-color:var(--sea);color:var(--sea-ink)}   /* any number can be on: sea, as the sheet's (DESIGN.md §12 "Picked") */
 /* one of several (a tool, a size, a radius, what players see): ink, as a switch, on every panel */
-:is(.bfogtools,.bpvis) .chip.on,.chip.on:is([data-act=size],[data-act=revealm],[data-sk=cat]),.bdrow .bb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+:is(.bfogtools,.bpvis,.bfxforms) .chip.on,.chip.on:is([data-act=size],[data-act=revealm],[data-sk=cat]),.bdrow .bb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 @media (pointer:coarse){ button.chip,.bpop .btn.small,.bpanel .btn.small{min-height:var(--tap)} .bstep .btn.small,.bpop button.chip{min-width:var(--tap);justify-content:center} }
 span.chip{cursor:default}
 /* a 44 px tall tap area on the 36 px chips and small buttons of the token card (#368); rows sit 6–8 px apart, so two
@@ -450,7 +450,7 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bcheck input:not(:checked){appearance:none;flex:none;border:1.5px solid var(--muted);border-radius:4px;background:var(--raised)}   /* dark mode's own empty box is a grey block */
 .bwalk{border-radius:6px;background:color-mix(in srgb,#2F8F4E 16%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,#2F8F4E 75%,transparent)}
 .bdash{border-radius:8px;background:color-mix(in srgb,#B3261E 10%,transparent);border:2px dashed color-mix(in srgb,#B3261E 70%,transparent);box-sizing:border-box}
-.bdash span{position:absolute;left:50%;top:76%;transform:translate(-50%,.4em);   /* just past the walk's lower edge: at the top it lay under the bar or off the screen */
+.bdash span{position:absolute;left:50%;transform:translate(-50%,.4em);   /* its top: web/board.js paintReach; at the band's top edge it lay under the bar or off the screen */
   font-weight:700;font-size:max(calc(12px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;   /* 12 px on screen at any zoom: at Fit on a phone it was a red smudge (#1076) */
   padding:.25em .65em;border-radius:99px;background:#8C1D18;color:#FFF6E6;white-space:nowrap}
 .baskto{border-radius:6px;box-shadow:inset 0 0 0 3px var(--brass);background:color-mix(in srgb,var(--brass) 22%,transparent)}

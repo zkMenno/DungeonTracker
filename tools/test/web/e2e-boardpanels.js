@@ -105,6 +105,10 @@ const TOOLS = [['#bmapsbtn', 'Maps'], ['#bgridbtn', 'Grid'], ['#bwallbtn', 'Wall
     await open(q); await watch.tool(q, '[data-act="fit"]'); await q.waitForSelector('.bdash span', { state: 'attached' });
     const dash = await q.evaluate(() => { const e = document.querySelector('.bdash span'); return parseFloat(getComputedStyle(e).fontSize) * new DOMMatrix(getComputedStyle(document.querySelector('#bworld')).transform).a; });
     ok('Fit on a phone: "Dash" is at least 12 px on screen', dash >= 11.9, dash);
+    const gap = () => q.evaluate(() => { const w = document.querySelector('.bwalk').getBoundingClientRect(), l = document.querySelector('.bdash span').getBoundingClientRect(); return Math.round(l.top - w.bottom); });
+    const full = await gap(); { const m = await call(p, '/api/board/move', { table: tid, id: p.cid, x: 10, y: 5 }); ok('(set-up) Pip walks 4 of 6 squares', m.s === 200, m); }
+    await until(q, () => { const w = document.querySelector('.bwalk').getBoundingClientRect(), l = document.querySelector('.bdash').getBoundingClientRect(); return w.width / l.width < 0.4; });
+    ok('"Dash" stands just past the walk\'s edge, also after part of the move', full >= 0 && full < 12 && await gap() >= 0 && await gap() < 12, [full, await gap()]);
     const cdp = await ctx.newCDPSession(q); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
     for (const w of [390, 320]) { await q.setViewportSize({ width: w, height: 844 }); await open(q); await watch.still(q);
       const big = await q.evaluate(() => { const B = s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return { s, l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; }; const l = ['.bback', '.btitle', '.btbrow', '#bundo', '#bredo', '.bfs', '#bbar'].map(B).filter(x => x.w), hit = [];

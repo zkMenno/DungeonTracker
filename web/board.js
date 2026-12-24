@@ -1184,6 +1184,8 @@
       el.style.transform = 'translate(' + a.x + 'px,' + a.y + 'px)'; el.style.width = el.style.height = ((2 * n + t.sz) * sq) + 'px'; };
     put(box.querySelector('.bwalk'), r.walk); put(box.querySelector('.bdash'), r.walk + r.dash);
     box.querySelector('.bdash').hidden = !r.dash;
+    // "Dash" just past the walk's lower edge, wherever that is after part of the move (#1076), in % of the red band's height
+    { const n = r.walk + r.dash; box.querySelector('.bdash span').style.top = (100 * (n + r.walk + t.sz) / (2 * n + t.sz)) + '%'; }
     let hx = box.querySelector('.bhexreach');
     if (GR.hex(G())) {
       if (!hx) { hx = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); hx.setAttribute('class', 'bhexreach'); hx.setAttribute('aria-hidden', 'true'); box.appendChild(hx); }
