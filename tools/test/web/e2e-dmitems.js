@@ -58,6 +58,16 @@ const OUT = process.env.OUT || '/tmp/verify';
     const it = (sheet.j.items || [])[0] || {};
     ok('…stored in lb (4.44), with the Shortsword\'s damage as its sheet fields', it.weight === 4.44 && it.sheet && it.sheet.damage === '1d6', it);
 
+    // ── 2b. unsaved changes (#1071): Hand out asks to inscribe first, another item asks before the text goes ──
+    await d.fill('#hbtext', 'Typed, not inscribed'); await d.check('[data-hbto]'); await d.click('#hbgive');
+    ok('Hand out with unsaved changes: "Inscribe your changes first", nothing goes out', /Inscribe your changes first/.test(await d.textContent('#hbform')) && !(await d.$('.hbwait')));
+    await d.click('#hbnew');
+    ok('New item with unsaved changes: asks first, the text still there', !!(await d.$('#hbleaveno')) && await d.inputValue('#hbtext') === 'Typed, not inscribed');
+    await shots('leave-1280');
+    await d.click('#hbleaveno'); ok('…Keep writing keeps it', !(await d.$('#hbleaveno')) && await d.inputValue('#hbtext') === 'Typed, not inscribed');
+    await d.click('#hbnew'); await d.click('#hbleaveyes'); ok('…Leave them: an empty form', await d.inputValue('#hbname') === '' && !(await d.$('#hbleaveno')));
+    await d.click('#dmitems .hbrow'); ok('…an untouched form opens another item without asking; the saved text is as it was', /flames burst/.test(await d.inputValue('#hbtext')));
+
     // ── 3. hand out and take back ──
     await d.check('[data-hbto]'); await d.click('#hbgive');
     await d.waitForSelector('.hbwait');
