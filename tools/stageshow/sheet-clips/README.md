@@ -1,4 +1,4 @@
-# Landing clips from the sheet: crit-attack and hp-spell (#567, re-shot 9 Dec)
+# Landing clips from the sheet: crit-attack and hp-spell (#567, re-shot 9 and 24 Dec)
 
 `web/media/crit-attack.mp4` (the hero phone) and `web/media/hp-spell.mp4` (How it works), each with its `.webp` poster (the first frame). Both are a full iPhone screen, 9:19.5 (402 × 874 css px, the iPhone 17's), filmed at 2× (804 × 1748) and served at 540 × 1174 as WebM (VP9) with an MP4 fallback (Menno, 9 Dec). `cut.py` also writes a full-size 804 × 1748 master to /tmp/sheet-clips for the Demos folder (not in the repo). At 3× (the phone's own 1206 × 2622) headless Chromium films at ~16 fps, too choppy. Recorded from a local server with the invented characters Corwin Tidewell (900000001) and Pip Mossbottom (900000002), in the pirate look automated browsers get.
 - crit-attack (about 20 s): Corwin's shortbow lands a natural 20, thrown in the Sunken Topaz dice set, then doubled damage. Ends where it starts.
@@ -6,7 +6,7 @@
 
 A soft fingertip glides to each button and rests a beat before the tap, so the clip reads like a player using it (Menno, 9 Dec).
 
-The landing asks for `crit-attack.*?v=3` and `hp-spell.*?v=2`: front-page media are cached a day, so a re-shoot under the same name bumps that number in `src/landing.html`.
+A re-shoot under the same name needs no version number: the build adds one from the file's content (`tools/build.js`). The hero poster is the front page's first picture: save it again from the full-size master at 540 px and WebP quality 50 (about 36 KB).
 
 ## Re-recording after the sheet changes
 1. `NOSHOTS=1 bash tools/verify.sh` (a fresh local server on :8090 with the saved D&D Beyond answers).
