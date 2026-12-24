@@ -72,6 +72,14 @@ const B = watch.B;
       ok('10: …and the new one stays, with its two rows' + what, await stays(f2) && (await rec()).list.length === 2, await rec());
       for (const id of ['tsgob1', 'tswolf']) await heal(l, id, 10);
     }
+    // #1016 (review): a New fight waits on the phone, the laptop's fight is heard but not taken; the phone's send is refused
+    // and the read after it fails once: tried again, and the laptop's fight taken on
+    ok('(a new fight)', !!await fight(l)); let w = await line(m, 'busy'); await m.click('#dmend'); await newFight(m); await until(() => w.n);
+    await l.click('#dmend'); await until(async () => !await runs()); const f3 = await newFight(l); await rows(l); await until(async () => ((await rec()).list || []).length === 2);
+    let no = 0; const once = async r => { if (no++) return r.continue(); await r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); };
+    await m.waitForTimeout(500); await m.route('**/api/tables/turns/dm?*', once); await w.off(); await until(() => no);
+    ok('#1016: refused for a fight heard before, the read after it failing once: the phone gets to that fight', await until(async () => (await here(m)).since === f3) && await stays(f3), [await here(m), f3, no]);
+    await m.unroute('**/api/tables/turns/dm?*', once);
     await m.evaluate(() => localStorage.removeItem('test-ahead')); await open(m);
 
     // ── 14, 16: a busy server, and the board steps meanwhile ────────────────────────────────────────────────

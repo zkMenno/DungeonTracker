@@ -71,7 +71,7 @@
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
     srvAt: {}, readFor: '', rows: '', later: null,   // #863: the newest server time heard per table, the table whose order was read at load, the rows last sent, a change heard while sending
-    miss: 0, missWait: 0,                  // #1016: the timer of a read of the turn that failed and is tried again, and its last wait
+    miss: null, missWait: 0,               // #1016: a read of the turn that failed and is tried again ({t: its timer, at: the newest server time not read, force: this screen's order was refused for it}), and its last wait
     party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
     seats: { tid: '', list: null, msg: '', busy: '' },   // a campaign table's seats with their Hidden mark (#806), a Hide's answer, the seat being changed
     link: { tid: '', on: false, code: '', until: '', screens: 0, msg: '', busy: false },   // 🗺️ the board link of the table showing
@@ -130,7 +130,7 @@
   // next roll. The table record is followed (its read rule: the DM and the seated); turnsAdopt takes a newer one only.
   function listenTurns(id){
     let had = !!(st.cur && st.cur.turns && +st.cur.turns.since);   // had: the server's order was on
-    const got = st.take = rec => {
+    const got = st.take = (rec, force) => {   // force: a read tried again for an order of this screen's that was refused (missRead)
       if (!st.cur || st.cur.id !== id || !rec) return;
       const v = rec.turns, on = !!(v && typeof v === 'object' && +v.since);
       // End fight on the other screen: the server's order went from on to its end note (#1041; to none: the 6-hour
@@ -140,10 +140,10 @@
       had = true;
       // nothing newer than this screen knows (its own send's echo included), by the server's times only (#863: never
       // this device's clock, which may be minutes off); heard while this screen sends: looked at once the send is done
-      if (+v.at <= (st.srvAt[id] || 0)) return;
+      if (+v.at <= (st.srvAt[id] || 0) && !force) return;
       confirmed(+v.since);
       if (st.sending) { st.later = v; return; }
-      adoptRead(id, v);
+      adoptRead(id, v, force);
     };
     st.unsub.push(window.follow(pb, 'tables', id, { have: true, fields: 'id,turns', on: e => got(e.record),
       read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); }, () => false) }));
@@ -633,13 +633,17 @@
   // change). The table is read afresh then and taken as a live change is (listenTurns got). A press here that isn't out
   // yet stays (its p, #1041), and an order sent meanwhile is refused by the server while a newer turn is unread here
   const mayPass = e => !e || !e.status || e.status === 429 || e.status >= 500;
-  const missDone = () => { clearTimeout(st.miss); st.miss = 0; st.missWait = 0; };
-  function missLater(){ if (st.miss) return; st.missWait = Math.min(60000, st.missWait * 2 || 5000); st.miss = setTimeout(missRead, st.missWait); }
+  const missDone = () => { if (st.miss) clearTimeout(st.miss.t); st.miss = null; st.missWait = 0; };
+  function missLater(at, force){ const m = st.miss || (st.miss = { at: 0 }); m.at = Math.max(m.at, +at || 0); m.force = m.force || !!force; if (m.t) return;   // one waits already: its time stands
+    st.missWait = Math.min(60000, st.missWait * 2 || 5000); m.t = setTimeout(missRead, st.missWait); }
   async function missRead(){
-    if (!st.miss || !st.cur) return; clearTimeout(st.miss); st.miss = 0; const tid = st.cur.id, here = () => st.cur && st.cur.id === tid;
-    try { const r = await pb.collection('tables').getOne(tid, { fields: 'id,turns', requestKey: null }); if (here()) st.take(r); }
-    catch (e) { if (here() && mayPass(e)) missLater(); }
+    const m = st.miss; if (!m || !m.t || !st.cur) return; clearTimeout(m.t); m.t = 0; const tid = st.cur.id, here = () => st.cur && st.cur.id === tid && st.miss === m;
+    try { const r = await pb.collection('tables').getOne(tid, { fields: 'id,turns', requestKey: null }); if (!here()) return; const v = r.turns;
+      if (m.force || (v && +v.since && +v.at > (st.srvAt[tid] || 0))) st.take(r, m.force); else { missDone(); st.take(r); } }
+    catch (e) { if (!here()) return; if (mayPass(e)) missLater(); else missOver(m.force); }
   }
+  // the server refused the read (not this screen's table any more): nothing waits, so the turn card doesn't say so
+  function missOver(force){ missDone(); if (force && st.unsent) { st.unsent = false; paintTurns(); } }
   addEventListener('online', () => { st.wait = 0; missRead(); turnsSend(); });
   // The DM's whole order for the server (#863, D1; table_utils checkDmOrder): every row, by its key (rowKey), the DM's
   // name for it and its number (none behind the screen: s), so the board's Next turn steps over no Hidden, fogged or
@@ -669,14 +673,14 @@
     let d = null, err = null; try { d = await api('/api/tables/turns/dm?table=' + encodeURIComponent(tid)); } catch (e) { err = e; }
     if (!st.cur || st.cur.id !== tid) return;
     // not read: tried again, and an order of this screen's that was refused for it isn't out yet (the turn card says so)
-    if (!d && mayPass(err)) { missLater(); if (force) { st.unsent = true; paintTurns(); } } else missDone();
+    if (!d) { if (!mayPass(err)) missOver(force); else { missLater(v && v.at, force); if (force) { st.unsent = true; paintTurns(); } } }
     const T = turnsGet(), before = JSON.stringify(T);
     if (d && +d.since && +d.since === T.since) {
       const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
       if (+d.at > (st.srvAt[tid] || 0) && !same) { const i = list.findIndex(x => rowKey(x) === d.key);
         store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
     } else if (d) turnsAdopt(v, force);
-    if (d) { if (+d.since === turnsGet().since) heard(tid, d.at, d.since); heard(tid, v && v.at, v && v.since); }
+    if (d) { if (+d.since === turnsGet().since) heard(tid, d.at, d.since); heard(tid, v && v.at, v && v.since); if (st.miss && st.miss.at <= (st.srvAt[tid] || 0)) missDone(); }   // (a slow read of an older step leaves the newer one's retry)
     const pub = turnsPublic();
     if (JSON.stringify(turnsGet()) !== before) { if (!pub || !pub.list.length || rowsOf(turnsDm()) === st.rows) st.sent = sigNow(); paintTurns(); }
     st.readFor = tid; if (d) turnsSend();   // no answer: missRead tries again
