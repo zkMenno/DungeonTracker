@@ -38,7 +38,7 @@
     const hurt = (c, by) => hold('[data-foe="' + c.id + '"]', () => setHp(c, by), true);   // the turn order above it may change (Down)
     const redrawRes = () => { const el = box.querySelector('#foebres'); if (el && S.book.data[S.book.ed]) el.innerHTML = bookRows(); };
     box.addEventListener('input', e => {
-      if (e.target.id === 'foeamt') S.amt = e.target.value;
+      if (e.target.id === 'foeamt') { const v = e.target.value.replace(/\D/g, ''); if (v !== e.target.value) e.target.value = v; S.amt = v; }   // (what the box shows is what lands, #1074)
       if (e.target.id === 'foebq') { S.book.q = txt(e.target.value, 40); S.book.shown = 40; S.book.msg = ''; redrawRes(); }
       if (e.target.id === 'foegsdc') S.gs.dc = String(e.target.value).slice(0, 3);
     });
@@ -72,7 +72,7 @@
       if (d.foevis) { const c = copyOf(d.foevis); if (c) { setVis(c, d.v); focus('[data-foevis="' + c.id + '"][data-v="' + d.v + '"]'); } return; }
       if (d.foect) { const c = copyOf(d.foect); if (c) { toggleCond(c, d.n); focus('[data-foect="' + c.id + '"][data-n="' + d.n + '"]'); } return; }
       if (d.foegp) { S.gs.pick[d.foegp] = !S.gs.pick[d.foegp]; H.repaint(); return focus('[data-foegp="' + d.foegp + '"]'); }
-      if (d.foemode) { const m = S.mode[d.foemode] || ''; S.mode[d.foemode] = m === '' ? 'adv' : m === 'adv' ? 'dis' : ''; return H.repaint(); }
+      if (d.foemode) { S.mode[d.foemode] = d.v; H.repaint(); return focus('[data-foemode="' + d.foemode + '"][data-v="' + d.v + '"]'); }
       if (d.foeremove) { if (S.busy) return; S.ask = d.foeremove; H.repaint(); return focus('#foeaskno'); }
       if (d.foeaskyes) return removeCopy(d.foeaskyes);
       if (d.foeedit) { const t = S.lib.find(x => x.id === d.foeedit); if (t) { S.form = formFrom(t); S.ask = ''; S.picMsg = ''; H.repaint(); focus('#foename'); loadPics(); } return; }

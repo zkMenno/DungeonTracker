@@ -440,10 +440,13 @@ document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who
 // My characters list; gone once a character exists. Copy and a link only.
 // The DM's way in sits right under the title (#869, A1: half the launch audience runs the game, and at the bottom it
 // was ~1,150 px down a phone); an account with characters never sees this step.
-// fold: on step 1 it is folded shut, since the how-to box above it already says how to make a character public (#1075, U17).
-const newPlayer = fold => { const h = '<h2 id="newdnd-h">{{home.newPlayer.title}}</h2>', ol = '<ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol>';
-  return fold ? `<details class="newdnd"><summary><span>${h}<span class="small muted">{{home.newPlayer.foldSub}}</span></span><span class="xchev" aria-hidden="true"></span></summary>${ol}</details>`
-    : `<aside class="newdnd" aria-labelledby="newdnd-h">${h}${ol}</aside>`; };
+// Folded on the first screen, where the box above it already says how to make a character public (Menno, 24 Dec, #1075);
+// open on the empty list, where nothing else says it.
+const newSteps = '<ol><li>{{home.newPlayer.step1}}</li><li>{{home.newPlayer.step2}}</li><li>{{home.newPlayer.step3}}</li></ol>';
+const newPlayer = () => `<aside class="newdnd" aria-labelledby="newdnd-h"><h2 id="newdnd-h">{{home.newPlayer.title}}</h2>
+  ${newSteps}</aside>`;
+const newPlayerFold = () => `<details class="newdnd"><summary><h2>{{home.newPlayer.titleFold}}</h2><span class="xchev" aria-hidden="true"></span></summary>
+  ${newSteps}</details>`;
 function renderOnboarding() {
   header();
   $('#main').innerHTML = `
@@ -460,7 +463,7 @@ function renderOnboarding() {
           <li>{{home.onboarding.copyTheAddressFrom}}</li></ol>
         <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
-      ${newPlayer(true)}
+      ${newPlayerFold()}
     </form>`;
   $('#add').addEventListener('submit', addCharacter);
   const u = $('#add [name=url]'); if (u) u.focus();

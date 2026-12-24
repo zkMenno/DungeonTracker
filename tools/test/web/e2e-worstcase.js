@@ -154,6 +154,8 @@ const B = watch.B, MAIL = watch.MAIL;
   await d.click('#foenew'); await d.click('#foeabopen'); await d.waitForSelector('#foeab5');
   await fits('the enemy form with ability scores and saves');
   await d.click('#foecancel');
+  await d.click('#foeopts > summary');   // the four fight switches (#1077 D8): in the overflow, focus and hover checks below too
+  await fits('Fight options open');
   await d.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await d.waitForTimeout(200);
   await fits('the whole page, scrolled to the bottom');
   // for the contact sheet: the enemy tracker (an open row with a rolled attack) at 320 px, dark and light
