@@ -281,6 +281,7 @@
     "core": "Core",
     "armourClass": "armour class",
     "metres": "metres",
+    "feet": "feet",
     "tempShort": "temp",
     "recent": "Last used:",
     "recentFill": "Put {n} in the Amount box",
@@ -549,7 +550,6 @@
   },
   "cond": {
     "title": "Conditions",
-    "none": "none",
     "exhDown": "One exhaustion level less",
     "exhUp": "One exhaustion level more",
     "fromDdb": "These start as D&D Beyond had them at the last sync. What you change here stays in this app until the next sync (change them on D&D Beyond to keep them). A long rest takes one exhaustion level off.",

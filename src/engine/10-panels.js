@@ -35,7 +35,7 @@ function combosPanel(){
     + (VIEW ? '' : '<button type="button" class="btn small" data-act="cbnew"'+(full ? ' disabled aria-describedby="cbfull"' : '')+'>{{sheet.combos.my.new}}</button>')+'</div>'
     + (full ? '<p class="small muted" id="cbfull">{{sheet.combos.my.full n='+CMB_MAX.n+'}}</p>' : !mine.length ? '<p class="small muted">{{sheet.combos.my.empty}}</p>' : '')+'</section>'
     + (mine.length ? '<div class="combos mycombos">'+mine.map(comboCard).join('')+'</div>' : '');
-  const allHead = favs.length || mySec ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">💥</span>{{sheet.combos.allCombos}}</h2></section>' : '';
+  const allHead = all.length && (favs.length || mySec) ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">💥</span>{{sheet.combos.allCombos}}</h2></section>' : '';
   return favSec + mySec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos">'+all.map(comboCard).join('')+'</div>');
 }
 // repaint the Combos tab in place, keeping the scroll position
