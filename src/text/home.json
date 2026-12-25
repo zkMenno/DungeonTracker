@@ -429,6 +429,7 @@
     "offline": "You’re offline, or the server can’t be reached. Your table shows up again once you’re back.",
     "actionFailed": "That didn’t go through. Try again in a moment.",
     "rollFailed": "That roll didn’t go through. Try again in a moment.",
+    "initNotShared": "Too many rolls in one minute. This one isn’t in the turn order. Wait a minute, then roll again.",
     "open": "Open the DM Tools",
     "onboard": "Running the game instead?",
     "cardText": "Running the game? Your players’ rolls, their sheets, the turn order and your enemies are in one place.",
