@@ -13,6 +13,10 @@
 #   5 passing it on: while it is private, giving it is refused with why and asking for it is the 404 of an item that isn't
 #     there (also for its own DM); nothing of it in anyone's gift list; shown to the party both work; hidden again, an
 #     open ask waits. An ordinary added item is given and asked for as before
+#   6 removed: a used gift that its player took off the sheet leaves no word of its name (uses, charges, the change
+#     list's snapshot, their times and makers) for Bree, U's DM, a visitor, an expand, a live update and the live message
+#     when the character is deleted; Pip and T's DM side read the tracker whole. The same without the removal's marker (it
+#     goes after 30 days). A name D&D Beyond lists keeps its count
 #   4 only the sheet's owner may change play (the strip writes nothing back; play's updateRule)
 # Accounts made by the test superuser (REVIEW.md R11); characters from the saved D&D Beyond answers (DDB_FIXTURES).
 # Run: python3 tools/test/web/homebrewstriptest.py [server URL], or bash tools/verify.sh homebrewstriptest.
@@ -30,7 +34,7 @@ C = {n: mk(n, d, v) for n, d, v in (('pip', 900000002, 'public'), ('bree', 90000
 s, m = req('POST', '/api/tables', {'name': 'Strip night', 'dm': True}, tok('dm')); T, CODE = m['table']['id'], m['code']
 for n in ('codm', 'pip', 'bree', 'hid'): req('POST', '/api/tables/join', {'code': CODE, 'character': C[n]['id']}, tok(n))
 s2, _ = req('POST', '/api/tables/codm', {'table': T, 'character': C['codm']['id']}, tok('dm'))
-s3, m = req('POST', '/api/tables', {'name': 'Other night', 'dm': True}, tok('udm')); UT = m['table']['id']
+s3, m = req('POST', '/api/tables', {'name': 'Other night', 'dm': True}, tok('udm')); UT, UCODE = m['table']['id'], m['code']
 s4, _ = req('POST', '/api/tables/join', {'code': m['code'], 'character': C['pip']['id']}, tok('pip'))
 req('PATCH', '/api/collections/characters/records/' + C['hid']['id'], {'visibility': 'hidden'}, SU)   # Hidden (#806)
 check('(set-up: Pip (Public) at T with Bree, a co-DM and a Hidden character; Pip at U too)', [s, s2, s3, s4] == [200] * 4, [s, s2, s3, s4])
@@ -166,6 +170,46 @@ save(True); r = req('POST', '/api/gifts/%s/accept' % ASK, {}, tok('pip')); check
 
 save(False); req('PATCH', '/api/collections/play/records/' + PID, {'state': state(pic='', qty=3)}, tok('pip'))   # a treasure chest's book item (chests_utils srdGift)
 r = askFor('bree', K); r2 = handOn(K); check('5 a book item from a chest, not shown: Bree can\'t ask for it (404), Pip can give it', r[0] == 404 and r2[0] == 200, [r, r2])
+
+# ── 6 removed: no word of the name is left ──
+U['rem'] = user('hsrem' + sfx); C['rem'] = mk('rem', 900000002, 'public')
+for code in (CODE, UCODE): req('POST', '/api/tables/join', {'code': code, 'character': C['rem']['id']}, tok('rem'))
+s, r = req('PATCH', '/api/collections/characters/records/' + C['rem']['id'], {'data': {'id': 900000002, 'inventory': [{'id': 1, 'name': 'Rope, Hempen (50 feet)', 'qty': 3}]}}, SU)
+RG = {}
+for n in ('Flame Tongue', 'Rope'):
+    h = req('POST', '/api/homebrew', {'table': T, 'name': n, 'filter': 'Weapon', 'charges': 3, 'text': 'x'}, tok('dm'))[1]['item']['id']
+    g = req('POST', '/api/homebrew/%s/give' % h, {'table': T, 'to': [C['rem']['id']]}, tok('dm'))[1]['gifts'][0]['id']
+    RG[n] = (g, req('POST', '/api/dmgifts/%s/accept' % g, {}, tok('rem'))[0])
+check('(set-up: a player accepts two gifts, uses both and removes them)', s == 200 and all(x[1] == 200 for x in RG.values()), [s, r, RG])
+def left(marker=True):
+    return {'hp': 9, 'addm': dict({'add-g' + g: {'gone': now} for g, _ in RG.values()} if marker else {}, **{rope['id']: {'inv': dict(rope, name='Lamp'), 'had': 0, 'at': now}}),
+            'added': [{'inv': dict(rope, name='Lamp'), 'had': 0, 'at': now}], 'spent': {'Flame Tongue': 1, 'Rope': 2, 'Arrows': 3}, 'i_flame-tongue': 2,
+            'base': {'hp': 9, 'i_flame-tongue': 1, 'spent': {'Flame Tongue': 1}}, 'at': {'i_flame-tongue': now, 'spent.Flame Tongue': now, 'spent.Arrows': now}, 'by': {'spent.Flame Tongue': 'd1'}}
+s, r = req('POST', '/api/collections/play/records', {'character': C['rem']['id'], 'state': left()}, tok('rem')); PID2 = (r or {}).get('id', 'x' * 15)
+word = lambda x: 'flame' in json.dumps(x).lower()
+seen = lambda t: req('GET', '/api/collections/play/records/' + PID2, tok=t)
+for marker in (True, False):
+    if not marker: req('PATCH', '/api/collections/play/records/' + PID2, {'state': left(False)}, tok('rem'))
+    w = '6 removed' + ('' if marker else ', its marker gone too')
+    for n, t in (('Bree', tok('bree')), ('U\'s DM', tok('udm')), ('a signed-out visitor', None)):
+        s, r = seen(t); st = (r or {}).get('state') or {}
+        check('%s: %s gets no word of its name; the other counts stay' % (w, n), s == 200 and not word(st) and st.get('spent') == {'Rope': 2, 'Arrows': 3} and st.get('at', {}).get('spent.Arrows') == now and st.get('hp') == 9, [s, st])
+    for n, t in (('its player', tok('rem')), ('T\'s DM', tok('dm')), ('T\'s seated co-DM', tok('codm'))):
+        s, r = seen(t); check('%s: %s reads the tracker whole' % (w, n), s == 200 and r['state'].get('spent') == left()['spent'] and r['state'].get('i_flame-tongue') == 2, [s, r])
+s, r = req('GET', '/api/collections/characters/records/%s?expand=play_via_character' % C['rem']['id'], tok=tok('bree'))
+check('6 …nor through characters?expand=play_via_character', s == 200 and '"Arrows"' in json.dumps(r) and not word(r), [s, r])
+while not events.empty(): events.get()
+cid3, s = live(tok('bree'), 'play/' + PID2)
+def heard(action):
+    end = time.time() + 6
+    while time.time() < end:
+        try: name, d = events.get(timeout=1)
+        except queue.Empty: continue
+        if name and name.startswith('play/' + PID2) and d and d.get('action') == action: return d
+req('PATCH', '/api/collections/play/records/' + PID2, {'state': dict(left(), hp=8)}, tok('rem')); d = heard('update')
+check('6 …nor in Bree\'s live update', s == 204 and d and d['record']['state'].get('hp') == 8 and not word(d), [s, d])
+s, r = req('DELETE', '/api/collections/characters/records/' + C['rem']['id'], tok=SU); d = heard('delete')
+check('6 …nor in the live message when the character is deleted', s == 204 and d and not word(d), [s, r, d])
 
 # ── 4 only the owner writes play ──
 s, col = req('GET', '/api/collections/play', tok=SU)

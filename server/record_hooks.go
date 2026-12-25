@@ -27,7 +27,7 @@ func registerRecordHooks(app core.App) {
 	app.OnRecordEnrich("characters").BindFunc(enrichCharacter)
 	app.OnRecordAuthRequest("users").BindFunc(logSignIn)
 	app.OnRecordUpdateRequest("users").BindFunc(keepUserName)
-	app.OnRecordEnrich("play").BindFunc(enrichPlay)
+	app.OnRecordEnrich("play").BindFunc(func(e *core.RecordEnrichEvent) error { return enrichPlay(app, e) })
 	app.OnRecordsListRequest().BindFunc(guardListQuery)
 	app.OnRealtimeSubscribeRequest().BindFunc(guardSubQuery)
 }
