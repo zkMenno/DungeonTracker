@@ -46,6 +46,9 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     const top = [...document.querySelectorAll('.top .brand,.top .betatag,.top .toplogin')].map(e => e.getBoundingClientRect()).filter(r => r.width);
     return { cut, split, over: top.some((r, i) => i && r.left < top[i - 1].right) }; });
   // how many lines a button's words take
+  // the example text in an empty field: how much wider than the field's own room it is (0 or less: it reads whole; #1159)
+  const phCut = sel => p.evaluate(s => { const e = document.querySelector(s), c = getComputedStyle(e), f = getComputedStyle(e, '::placeholder'), g = document.createElement('canvas').getContext('2d');
+    g.font = f.fontStyle + ' ' + f.fontWeight + ' ' + f.fontSize + ' ' + f.fontFamily; return Math.ceil(g.measureText(e.placeholder).width - (e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))); }, sel);
   await p.addInitScript(() => { window.lines = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), tops = new Set(); let n;
     while ((n = w.nextNode())) if (n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) tops.add(Math.round(q.top / 8)); } return tops.size; }; });
   const check = async (what, open) => {
@@ -87,7 +90,8 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/#signin'); await p.waitForSelector('button[value=code]');   // #1130
     const c = await p.evaluate(() => { const e = document.querySelector('button[value=code]'), r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return { l: q.left - b.left, r: b.right - q.right, t: q.top - b.top, b: b.bottom - q.bottom }; });
     await p.screenshot({ path: path.join(OUT, 'textscale-signin-' + w + '.png'), fullPage: true });
-    ok('sign-in at ' + w + ' px and 200 %: "Email me a code" stays inside its button', Object.values(c).every(x => x >= 0), c); }
+    ok('sign-in at ' + w + ' px and 200 %: "Email me a code" stays inside its button', Object.values(c).every(x => x >= 0), c);
+    const cut = await phCut('#authemail'); ok('…and the example address reads whole in its field', cut <= 0, cut); }
   await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   await check('sign-in card', async () => { await p.goto(B + '/#signin'); await p.waitForSelector('input[name=email]'); });
   await check('page not found', async () => { await p.goto(B + '/no-such-page'); await p.waitForSelector('.lostcard'); });   // its card ran 91 px off the screen at 200 % (#1075)
@@ -171,7 +175,8 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
         while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/[^\s\u00a0-]+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) out.push(m[0]); } }
         const p = document.querySelector('#bpanel'); return { split: [...new Set(out)].slice(0, 8), wide: p.scrollWidth > p.clientWidth + 1 }; });
       await p.screenshot({ path: path.join(OUT, 'textscale-maplib-' + w + '.png') });
-      ok('the map library at ' + w + ' px and 200 %: no word broken in two, nothing off the side', !L.split.length && !L.wide, L); } }
+      ok('the map library at ' + w + ' px and 200 %: no word broken in two, nothing off the side', !L.split.length && !L.wide, L);
+      const cut = await phCut('#bmlq'); ok('…and the search\'s example reads whole', cut <= 0, cut); } }
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });

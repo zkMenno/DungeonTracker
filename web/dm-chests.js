@@ -12,13 +12,13 @@
 // A book item is stored the way ➕ Add item builds it (engine §11c invFrom, without a base item; generic magic items
 // that need a base weapon or armour aren't offered). What is typed goes into S.F as it is typed, so a redraw (a live
 // update, dm-items.js's own) and a failed save keep it.
-// Loaded before dm.js (src/dm.html); web/dm-items.js calls window.DMChests.init(o) → {card(), load()}, with its own
+// Loaded before dm.js (src/dm.html); web/dm-items.js calls window.DMChests.init(o) → {card(), load(), dirty(), askLeave(go)}, with its own
 // hooks plus lib() (the homebrew items it loaded). Every value from the server or the DM goes through esc().
 // Texts: src/text/home.json "dm.chests".
 (() => {
   window.DMChests = { init(o) {
     const E = o.esc, COINS = ['pp', 'gp', 'ep', 'sp', 'cp'];
-    const S = { list: null, err: false, tid: '', F: null, msg: '', bad: false, busy: false, ask: '', q: '', book: null, sub: null, t: 0 };
+    const S = { list: null, err: false, tid: '', F: null, msg: '', bad: false, busy: false, ask: '', leave: null, was: '', q: '', book: null, sub: null, t: 0 };
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
     const fail = e => e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.chests.failed}}') : '{{plain:home.dm.chests.offline}}';
     const isDm = () => { const t = o.table(); return !!t && !!t.dm; };
@@ -65,10 +65,14 @@
       else return false;
       return true;
     }
+    // what the form holds, to tell unsaved changes: another table or leaving DM Tools (dm.js) asks first (#1159)
+    const snap = F => JSON.stringify([F.name, F.mode, F.mode === 'choose' ? String(F.n) : '', COINS.map(k => +F.coins[k] || 0), F.items.map(x => [x.k, x.id || x.name, String(x.qty)])]);
+    const dirty = () => !!S.F && snap(S.F) !== S.was;
+    const askLeave = go => { S.leave = { go }; paint(); focus('chleaveno'); };
     const open = c => { S.F = c ? { id: c.id, name: c.name, mode: c.mode, n: c.n, coins: Object.assign({}, c.coins),
         items: (c.items || []).map(x => ({ k: x.k, id: x.id, item: x.item, qty: x.qty, name: x.item ? x.item.name : '{{plain:home.dm.chests.gone}}' })) }
       : { id: '', name: '{{plain:home.dm.chests.defName}}', mode: 'each', n: 1, coins: {}, items: [] };
-      S.msg = ''; S.bad = false; S.q = ''; S.ask = ''; book(); };
+      S.was = snap(S.F); S.leave = null; S.msg = ''; S.bad = false; S.q = ''; S.ask = ''; book(); };
     // what the search finds: the homebrew items used here first, then the book's; 8 at most
     function found(){
       const q = S.q.trim().toLowerCase(); if (q.length < 2) return [];
@@ -90,7 +94,7 @@
       if (!F.name.trim()) { S.msg = '{{plain:home.dm.chests.errName}}'; return o.repaint(); }
       const coins = {}; COINS.forEach(k => { const v = Math.floor(+F.coins[k]) || 0; if (v > 0) coins[k] = Math.min(100000, v); });
       const items = F.items.map(x => Object.assign(x.k === 'h' ? { k: 'h', id: x.id } : { k: 'srd', item: x.item }, { qty: Math.min(20, Math.max(1, Math.floor(+x.qty) || 1)) }));
-      S.busy = true; S.msg = ''; o.repaint();
+      S.busy = true; S.msg = ''; S.leave = null; o.repaint();
       try { const c = (await api('/api/chests', 'POST', Object.assign({ table: t.id, op: 'save', name: F.name, mode: F.mode, n: Math.min(5, Math.max(1, Math.floor(+F.n) || 1)), items, coins }, F.id ? { id: F.id } : {}))).chest;
         if (S.tid !== t.id) { S.busy = false; return paint(); }
         put(c); S.F = null; S.msg = '{{plain:home.dm.chests.saved}}'; S.bad = false; }
@@ -152,7 +156,7 @@
     }
     function form(){
       const F = S.F, b = S.busy ? ' disabled' : '', hits = found();
-      return '<div class="chform" id="chform" role="group" aria-label="{{attr:home.dm.chests.form}}">' + o.secH('🧰', F.id ? '{{home.dm.chests.form}}' : '{{home.dm.chests.new}}')
+      return '<div class="chform" id="chform" role="group" aria-label="{{attr:home.dm.chests.form}}">' + o.secH('🧰', F.id ? '{{home.dm.chests.form}}' : '{{home.dm.chests.new}}') + (S.leave ? o.leaveQ('ch') : '')
         + '<label class="dmfield"><span class="small muted">{{home.dm.chests.fName}}</span><input id="chname" autocomplete="off" maxlength="40" value="' + E(F.name) + '"></label>'
         + '<div class="foerow2"><label class="dmfield"><span class="small muted">{{home.dm.chests.fMode}}</span><select id="chmode">'
           + ['each', 'party', 'choose'].map(m => '<option value="' + m + '"' + (F.mode === m ? ' selected' : '') + '>' + E(MODE[m]) + '</option>').join('') + '</select></label>'
@@ -198,12 +202,14 @@
         return act('handout', d.chgive); }
       if (t.id === 'chnew') { open(null); o.repaint(); return focus('chname'); }
       if (t.id === 'chclose') { S.F = null; S.msg = ''; o.repaint(); return focus('chnew'); }
+      if (t.id === 'chleaveyes') { const L = S.leave; S.leave = S.F = null; o.repaint(); return L.go(); }
+      if (t.id === 'chleaveno') { S.leave = null; o.repaint(); return focus('chname'); }
       if (t.id === 'chsave') return save();
     });
     // the search answers as you type; the share mode shows or hides how many picks
     o.root.addEventListener('input', e => { if (typed(e.target) && e.target.id === 'chfind') paint(); });
     o.root.addEventListener('change', e => { if (typed(e.target) && e.target.id === 'chmode') paint(); });
     o.root.addEventListener('keydown', e => { if (e.target.id === 'chfind' && e.key === 'Enter') { e.preventDefault(); const h = found(); if (h.length) { add(h[0]); paint(); } } });
-    return { card, load };
+    return { card, load, dirty, askLeave };
   } };
 })();

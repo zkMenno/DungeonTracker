@@ -287,7 +287,7 @@
       card: () => { if (mod) return mod.card(); if (st.tab === o.tab && !bad) open(); return o.stand(bad); },
       open: () => { if (!mod) open(); },
       again: () => mod ? mod.load() : open(),   // Try again
-      tab: o.tab, dirty: () => !!mod && mod.dirty(), askLeave: go => mod.askLeave(go),   // the NPC and item forms' unsaved changes (#1109)
+      tab: o.tab, dirty: () => !!mod && mod.dirty(), askLeave: go => mod.askLeave(go),   // the NPC, item and chest forms' unsaved changes (#1109, #1159)
     };
     return me;
   }
@@ -296,7 +296,7 @@
   box.addEventListener('click', async e => { const b = e.target.closest('[data-dmagain]'), k = b && b.closest('[data-dmpanel]').dataset.dmpanel; if (!b) return;
     await { party: journal, npcs, items }[k].again();
     if (document.activeElement === document.body) { const p = $('#dmp-' + k), n = p && (p.querySelector('[data-dmagain]') || p.querySelector({ party: '#dmjadd', npcs: '#npcnew', items: '#hbnew' }[k])); if (n) n.focus({ preventScroll: true }); } });   // (the button went with the redraw; never a text box: it opens a phone's keyboard)
-  // the question before unsaved changes go, one for the NPC and the item form (px: their ids; #1071, #1109)
+  // the question before unsaved changes go, one for the NPC, the item and the chest form (px: their ids; #1071, #1109, #1159)
   const leaveQ = px => '<div class="row saverow npcask" role="group" aria-labelledby="' + px + 'leaveq"><span class="small" id="' + px + 'leaveq">{{home.dm.items.leaveSure}}</span>'
     + '<button type="button" class="btn danger" id="' + px + 'leaveyes">{{home.dm.items.leave}}</button><button type="button" class="btn primary" id="' + px + 'leaveno">{{home.dm.items.stay}}</button></div>';
   const standIn = (cls, id, emo, title, bad, fail, wait) => '<section class="card ' + cls + '" id="' + id + '">' + secH(emo, title) + (bad ? failed(fail) : '<p class="muted" role="status">' + wait + '</p>') + '</section>';
@@ -309,7 +309,7 @@
   // ── 🎁 The DM's homebrew items (web/dm-items.js; #766): the Items tab, the DM's and the co-DM's (co: loads for both)
   const items = lazy({ file: 'dm-items.js', name: 'DMItems', tab: 'items', id: 'dmitems', co: true,
     stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad, '{{home.dm.items.loadFailed}}', '{{home.dm.items.loading}}') + '</div></div>' });
-  // Leaving DM Tools with an NPC or item not inscribed (#1109): a link on the page asks in the form, then goes on (a.click():
+  // Leaving DM Tools with an NPC, item or chest not inscribed (#1109): a link on the page asks in the form, then goes on (a.click():
   // the other form is asked about too); Back, a reload and closing the tab get the browser's own question.
   // So does a link while the form's tab isn't there (a table you co-run has no NPCs tab).
   // shortcut: an iPhone never asks on Back (Safari has no such question); a kept draft if a DM loses text that way
@@ -320,6 +320,13 @@
     if (!m || !st.cur || st.adding || !tabOk(m.tab) || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !/^http/.test(a.protocol) || a.href.split('#')[0] === location.href.split('#')[0]) return;
     e.preventDefault(); showTab(m.tab); m.askLeave(() => a.click());
   }, true);
+  // Another table from the picker drops the Items tab's open forms (an item, a chest: they belong to the table shown), so
+  // the form asks first (#1159); then back on Settings, where the picker is. An NPC is the DM's own and stays open.
+  function toTable(t){
+    if (!items.dirty()) return pick(t);
+    const s = $('#dmpick'); if (s) s.value = st.cur.id;
+    showTab('items'); items.askLeave(() => { toTable(t); if (!items.dirty()) { showTab('settings'); const n = $('#dmpick'); if (n) n.focus({ preventScroll: true }); } });
+  }
   // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card
   const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
     repaint: () => { if (st.cur && !st.adding) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
@@ -1059,7 +1066,7 @@
     }
   });
   box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; if (e.target.dataset.initc) st.initDraft[e.target.dataset.initc] = e.target.value; });
-  box.addEventListener('change', e => { if (e.target.id === 'dmpick') { const t = st.tables.find(x => x.id === e.target.value); if (t) pick(t); }
+  box.addEventListener('change', e => { if (e.target.id === 'dmpick') { const t = st.tables.find(x => x.id === e.target.value); if (t) toTable(t); }
     if (e.target.dataset.initc && !st.painting) initCommit(e.target.dataset.initc, e.target.value); });
   // Escape closes the innermost thing open (DESIGN.md §3.3; #107): a question here (✕, New code, Stop being
   // the DM or Delete), else the enemy tracker's (a question, the Monster book, an open row), and the focus goes back to

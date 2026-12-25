@@ -384,7 +384,10 @@ body.front,html:not(.home-app) body:has(> #landing:not([hidden])),body.signedin,
 code{font-size:1rem;overflow-wrap:anywhere}   /* a long username in a link sample wraps instead of widening the page (break-ui, 10 Nov) */
 .formerr{margin:12px 0 4px;padding:12px 16px 12px calc(20px + 1.1em);border-radius:12px;position:relative;line-height:1.5;font-size:var(--read);color:var(--ink);
   background:color-mix(in srgb,var(--hp) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--hp) 45%,transparent)}
-.formerr::before{content:"⚠️";position:absolute;left:12px;top:12px}
+/* the warning sign of the messages in a form: our own drawing (icons.svg #i-warning), not the device's emoji, which web/icons.js
+   can't swap in a ::before (#1112, #1159) */
+.formerr::before,.msg.bad::before,.pwerr::before{content:"";width:1.2em;height:1.2em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5L21.5 20h-19z' fill='black' fill-opacity='.3' stroke='none'/%3E%3Cpath d='M12 3.5L21.5 20h-19zM12 9.5v5M12 17.2v.01'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5L21.5 20h-19z' fill='black' fill-opacity='.3' stroke='none'/%3E%3Cpath d='M12 3.5L21.5 20h-19zM12 9.5v5M12 17.2v.01'/%3E%3C/svg%3E") center/contain no-repeat}
+.formerr::before{position:absolute;left:12px;top:calc(12px + .15em)}
 .addrow{display:flex;gap:8px;margin:12px 0 4px} .addrow input{flex:1;min-width:0;border:1px solid var(--line)}
 @media (hover:hover) and (pointer:fine){
 .ch:hover{border-color:var(--brass)}
@@ -726,7 +729,7 @@ body.front .foot{padding-bottom:96px}
 :is(p,li,dd,small,.small,.faqlist details,.trust,.foot) a:not(.btn):not([class*="card"]):active{opacity:.7}
 /* ── Messages (#msg) ───────────────────────────────────────────────────────────────────────────────────── */
 /* messages under password boxes: a small callout in the card's width, not loose coloured text */
-.msg.bad::before{content:"⚠️";position:absolute;left:12px;top:10px}
+.msg.bad::before{position:absolute;left:12px;top:calc(12px + .15em)}
 .msg:empty{display:none}
 @media (prefers-reduced-motion:no-preference){
 .msg:not(:empty){animation:msgin var(--t-fade) var(--ease)} @keyframes msgin{from{opacity:0;transform:translateY(-4px)}}
@@ -739,9 +742,9 @@ body > #msg{position:fixed;left:50%;z-index:90;margin:0;width:max-content;opacit
   font-size:var(--read);line-height:1.45}
 body > #msg:empty{display:none}
 body > #msg.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
-/* an error pop-up: a red edge and the ⚠️ */
+/* an error pop-up: a red edge and the warning sign */
 body > #msg.bad{background:var(--ink);color:var(--bg);border:0;padding-left:calc(20px + 1.1em)}
-body > #msg.bad::before{top:9px}
+body > #msg.bad::before{top:calc(12px + .125em)}
 /* ── Your data → Delete my account ─────────────────────────────────────────────────────────────────────── */
 /* space above the box, the question on one line, then the field */
 #delbox{margin-top:12px}
@@ -765,6 +768,7 @@ body > #msg.bad::before{top:9px}
 .authlbl{display:block;font-weight:700;margin:0 0 4px}
 .authrow{display:flex;gap:8px;align-items:stretch}
 .authrow input{flex:1;min-width:0;font-size:1rem;padding:12px 16px}
+.authrow input::placeholder{font-size:min(1em,8vw)}   /* the example reads whole at 200 % text on a 320 px phone (#1159) */
 .authrow .btn{white-space:nowrap;padding:12px 24px;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .authhint{margin:8px 0 0}
 .authsub{margin-top:12px;flex-wrap:wrap}
@@ -1184,7 +1188,7 @@ body > main:has(.vismenu[open],.chmore[open]){z-index:2}   /* an open menu at th
 .pwseg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}   /* a switch fills with ink, as the sheet's .seg; brass is for tabs (DESIGN.md §12) */
 .pwerr{margin:12px 0 0;padding:12px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);
   background:color-mix(in srgb,var(--hp) 12%,var(--surface));color:var(--ink);font-size:1rem;line-height:1.45}
-.pwerr::before{content:"⚠️ "}
+.pwerr::before{display:inline-block;vertical-align:-.22em;margin-right:.35em}
 #codebox .pwerr,#ustep .pwerr{margin:12px 0} #settings #uname .pwerr{margin:12px 0 0}   /* the same room to the button above and below */
 /* ── Pop-ups, code boxes, danger zone, dropdowns ───────────────────────────────────────────────────────── */
 /* the ✓ pop-up (done() in index.js: a password or email saved) */
