@@ -51,6 +51,7 @@
     "allYourCharactersAre": "Text: All your characters are archived.",
     "noneYetPasteA": "Text: None yet. Paste a D&D Beyond link below.",
     "archived2": "Fold-out title: 🗄️ Archived ({n})",
+    "savingWho": "Home list: a new choice of who can see a character is on its way (keep the … at the end: the note then stays until the save is back)",
     "saved": "Text: Saved: {who}.",
     "couldnTChangeWho": "Text: Couldn’t change who can see it.",
     "couldnTSaveThat": "Text: Couldn’t save that. Try again.",

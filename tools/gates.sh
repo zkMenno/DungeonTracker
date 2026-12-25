@@ -3,7 +3,7 @@
 # Tests stay in tools/test.sh (it also runs the coverage ratchet on full runs); this adds the checks around them.
 #   bash tools/gates.sh secrets    gitleaks on the whole tree and on this branch's commits since origin/staging
 #   bash tools/gates.sh coverage   the coverage ratchet on the last full run's numbers (tools/coverage.js check)
-#   bash tools/gates.sh tier       may this branch take the fast lane? (the same file list, on origin/staging...HEAD)
+#   bash tools/gates.sh tier       any sensitive file on this branch? (the same list, origin/staging...HEAD; before the fast lane)
 #   bash tools/gates.sh release    may staging go live without Menno? (tools/release-eligible.js; step 7)
 # Exit non-zero when a gate fails; secrets prints file, line and rule, never the value.
 set -u

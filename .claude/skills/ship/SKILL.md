@@ -13,13 +13,14 @@ bundle.
 
 - **Every builder** works on `<topic>-<date>` from the latest `staging`. It doesn't rebase onto other builders' work.
 - **Fast lane (tier 1):** the builder lands it on staging itself, its branches bundled in one PR. `bash tools/gates.sh tier`
-  must answer "open", or LOOK with the reviewer's `Tier 1 stands: <why>`.
+  must answer "open", or LOOK with the reviewer's `Tier 1 stands: <why>`; anything else is not the fast lane.
 - **Merge lane (tier 2):** the builder parks the branch with a `Ready: <topic>` issue (label `ready-to-merge`) and tells Menno.
   It doesn't push to `staging` or `main`, open a PR or merge unless he asks.
 - **Merge batch** (`⚔️📱 Merge batch <date>-<x>`): tier 2 only, at most 5 issues, one PR. Split it when the reviewer's scope is
   too wide (a migration plus a new upload path).
 - **`merge-ok` is for one commit:** the head named in the Ready issue. Commits after it need a review of those lines and a
-  new `merge-ok`. Merging staging in without conflicts doesn't count.
+  new `merge-ok`: whoever changes the head takes the label off and says why on the issue. The merge chat checks that the
+  label is newer than the last code commit. Merging staging in without conflicts doesn't count.
 - **Any chat may merge and ship when Menno asks** ("merge", "ship it"), with the merge chat's steps.
 - **At most 6 builder chats at a time, 2 sub-agents each** (`claude/threads.md` "WIP"; hubs and merge chats don't count).
   Parallel chats never share files, test files or `tools/test.sh` lines; an overlapping block waits in "Queued".
@@ -44,9 +45,12 @@ A merge chat fast-forwards `main` to the tested staging commit by itself when al
   issue, 08:00–22:00 Paris);
 - `tools/check-pages.js` on staging is clean and looked at.
 
-Then tell Menno in one line with the commit and the rollback, and log both in `claude/todo.md`. Anything else waits for his
+Then tell Menno in one line with the commit and the rollback (revert the PRs through `staging` and ship that; the live commit
+before this one is the target), and log both in `claude/todo.md`. Anything else waits for his
 "ship it", which works at any hour. **The brake:** an open issue labelled `hold-live`, or "stop self-shipping". From 18 to 31
-January 2027 (public launch) every release needs his "ship it".
+January 2027 (public launch) every release needs his "ship it": the Coordinator opens a `hold-live` issue on 17 January and
+closes it after the 31st when Menno agrees. The script doesn't know these dates, so in those weeks look for that issue
+first; missing: open it.
 
 ## Shared docs
 Builders leave `claude/todo.md` alone, except a fast-lane chat's "Waiting for ship it" line. The merge chat reads it fresh,

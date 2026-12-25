@@ -293,7 +293,7 @@ This repo is public, so its runs on GitHub's standard runners are free; the 2,00
 
 The steps are in [`PIPELINE.md`](PIPELINE.md); lanes, batch size, test levels and going live in the `ship` skill ([`.claude/skills/ship/SKILL.md`](.claude/skills/ship/SKILL.md)). This section holds the rest: what counts as sensitive, and the commands and template for each kind of chat.
 
-> **What counts as *sensitive*:** anything touching accounts, sign-in, permissions, data-writing hooks, migrations, the data model, email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged. When unsure, treat it as sensitive.
+> **What counts as *sensitive*:** anything touching accounts, sign-in, permissions, stored data and the data model (how a sheet saves and syncs included), server hooks, migrations, email, legal or privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged. When unsure, treat it as sensitive.
 
 #### A builder chat
 
@@ -336,7 +336,7 @@ The steps are in [`PIPELINE.md`](PIPELINE.md); lanes, batch size, test levels an
 #### Fast lane (tier 1)
 
 1. Collect the chat's fast-lane branches and land them together in **one** `staging` push (one CI run), at the end or at a natural break.
-2. Create `fastlane-<date>-<topic>` from the latest `origin/staging`, merge each job branch, run `bash tools/gates.sh tier` (it must answer "open", or LOOK with the reviewer's `Tier 1 stands: <why>`), and run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` plus `staging`'s old version of any edited test (any failing old test must be an intentional behaviour change named in the PR). **Docs only:** `npm run check`, no suite (costs zero Actions minutes).
+2. Create `fastlane-<date>-<topic>` from the latest `origin/staging`, merge each job branch, run `bash tools/gates.sh tier` once more on the whole (`ship` skill "Lanes"), and run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` plus `staging`'s old version of any edited test (any failing old test must be an intentional behaviour change named in the PR). **Docs only:** `npm run check`, no suite (costs zero Actions minutes).
 3. Open **one** PR into `staging` (via `gh api` REST) containing what's in it, tests run, timings line, each job's `Review:` line (light review, step 4 of the builder), `Extras noted:`, and `Verified:`, then squash-merge pinned to the tested head (`-f sha=<tested head>`). Never force-push; if `staging` moved, merge it in and re-run `affected`.
 4. After staging CI goes green: run and inspect `tools/check-pages.js` on staging; close each job's issue with the staging commit; add one line per job to `claude/todo.md` *"Waiting for ship it"* (read fresh); record merged branches in `claude/branches-to-delete.md`.
 5. Live: `ship` skill "Live".
