@@ -32,7 +32,9 @@ const B = watch.B, { ok } = watch, SINK = process.env.MAILSINK || '/tmp/mailsink
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [];
   // a player on the Settings tab. An account with no character has no tabs, so the page is drawn by hand (renderHome)
   const settings = async p => { await p.evaluate(async () => { localStorage.setItem('home-tab', 'account'); await renderHome(); }); await p.waitForSelector('#seclinks .seclink'); };
-  const signedIn = async (a, opts) => { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', reducedMotion: 'reduce', ...opts }), p = await ctx.newPage(); p.setDefaultTimeout(20000); watch(p, errs);
+  const signedIn = async (a, { storage, ...opts } = {}) => { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', reducedMotion: 'reduce', ...opts });
+    if (storage === false) await ctx.addInitScript(() => addEventListener('storage', e => e.stopImmediatePropagation(), true));
+    const p = await ctx.newPage(); p.setDefaultTimeout(20000); watch(p, errs);
     await p.goto(B + '/#signin'); await p.waitForSelector('#login'); await p.fill('input[name=email]', a.email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
     await p.fill('input[name=password]', PW); await p.click('#pwgo'); await p.waitForSelector('#add'); await p.waitForFunction(() => !document.querySelector('.gatein')); await settings(p); return p; };   // (the phone's welcome picture is over)
   const shots = async (p, name, sel) => { const v = p.viewportSize();
@@ -67,11 +69,11 @@ const B = watch.B, { ok } = watch, SINK = process.env.MAILSINK || '/tmp/mailsink
       const g = document.querySelector('#linkgo'), f = g.onclick; g.onclick = e => { inside = true; f(e); inside = false; }; });
     who = 'g1' + t + '|elsewhere' + t + '@example.test'; let w = await openWin(p);
     ok('the service\'s window opens within the tap', await p.evaluate(() => window.__in) === true);
-    ok('…meanwhile the box waits, with Try again and Cancel', /Waiting for Google/.test(await p.textContent('#linkinfo')) && /Try again/.test(await p.textContent('#linkgo')) && await p.isVisible('#linkno'));
+    ok('…meanwhile the box waits, with Open Google again (not gold) and Cancel', /Waiting for Google/.test(await p.textContent('#linkinfo')) && /Open Google again/.test(await p.textContent('#linkgo')) && !(await p.$('#linkgo.primary')) && await p.isVisible('#linkno'));
     await shots(p, 'waiting', '#linkbox');
     const tok = await p.evaluate(() => pb.authStore.token); await w.click('#yes'); await p.waitForSelector('#seclinks [data-unlink]');
     ok('back from the service: the row says Google is linked, the window is closed', await row(p) === 'Google Disconnect, Discord Link' && /Google linked/.test(await p.textContent('#donepop')) && (w.isClosed() || await w.waitForEvent('close', { timeout: 5000 }).then(() => true, () => false)), await row(p));
-    ok('…on the server too, and this page is still the same sign-in', (await rows(A)).join() === 'google:g1' + t && await p.evaluate(() => pb.authStore.token) === tok && await p.evaluate(() => pb.authStore.record.id) === A.id);
+    ok('…on the server too, and this page is still the same sign-in', (await rows(A)).join() === 'google:g1' + t && await p.evaluate(() => pb.authStore.token) === tok && await p.evaluate(() => pb.authStore.record.id) === A.id && await p.evaluate(() => document.activeElement.id) === 'sectitle');
     await shots(p, 'linked', '.secsocial'); await p.evaluate(() => { const d = document.querySelector('#donepop'); if (d) d.remove(); });
 
     // ── cancelled at the service; a closed window; Cancel, then finishing anyway ──
@@ -80,19 +82,40 @@ const B = watch.B, { ok } = watch, SINK = process.env.MAILSINK || '/tmp/mailsink
     ok('cancelled at the service: "Nothing was linked", and Open Discord is there again', /Nothing was linked/.test(await err(p)) && /Open Discord/.test(await p.textContent('#linkgo')), await err(p));
     await shots(p, 'cancelled', '#linkbox');
     w = await openWin(p); await w.close(); await p.waitForTimeout(300);
-    ok('the window closed: the box still offers Try again', /Try again/.test(await p.textContent('#linkgo')) && await p.isEnabled('#linkgo'));
+    ok('the window closed: the box still offers to open it again', /Open Discord again/.test(await p.textContent('#linkgo')) && await p.isEnabled('#linkgo'));
     const old = await openWin(p), url = await old.getAttribute('#yes', 'href'), late = await p.context().newPage(); await late.goto(B + '/legal.html');
     await p.click('#linkno'); await p.waitForFunction(() => !document.querySelector('#linkbox'));
     await late.goto(url).catch(() => {}); await p.waitForTimeout(1200);
     ok('Cancel, then finishing at the service anyway: nothing is linked', (await rows(A)).length === 1 && await row(p) === 'Google Disconnect, Discord Link', await rows(A)); await late.close();
-    // Try again while the first window is open: only the second counts
+    // opened again while the first window is open: only the second counts
     await toOpen(p, A, 'discord'); const w1 = await openWin(p), u1 = await w1.getAttribute('#yes', 'href'); const w2 = await openWin(p);
     const l2 = await p.context().newPage(); await l2.goto(u1).catch(() => {}); await p.waitForTimeout(800);
-    ok('Try again: the first window no longer links anything', (await rows(A)).length === 1 && /Waiting for Discord/.test(await p.textContent('#linkinfo')), await rows(A)); await l2.close();
+    ok('opened again: the first window no longer links anything', (await rows(A)).length === 1 && /Waiting for Discord/.test(await p.textContent('#linkinfo')), await rows(A)); await l2.close();
     await w2.click('#yes'); await p.waitForFunction(() => document.querySelectorAll('#seclinks [data-unlink]').length === 2);
     ok('…the second does', (await rows(A)).length === 2);
     ok('an unsent change is still on the device after links and cancels', await p.evaluate(k => !!localStorage.getItem(k), 'note-queue-x' + t));
 
+    // ── the card or the page drawn again while a try is open: that try ends, and links nothing ──
+    { const G = await account('eg'), g = await signedIn(G); let i = 0;
+      for (const [how, redraw] of [['another login disconnected', async () => { await g.click('[data-unlink]'); await g.waitForSelector('.askpop.show'); await g.click('.askpop [data-a="1"]'); await g.waitForFunction(() => !document.querySelector('[data-unlink]')); }],
+        ['the page drawn again (a new username does it)', () => g.evaluate(() => renderHome()).then(() => g.waitForSelector('[data-link=discord]'))]]) {
+        if (!i++) { await toOpen(g, G, 'google'); who = 'g7' + t + '|g7' + t + '@example.test'; const v = await openWin(g); await v.click('#yes'); await g.waitForSelector('[data-unlink]'); await g.evaluate(() => document.querySelector('#donepop').remove()); }
+        await toOpen(g, G, 'discord'); who = 'd7' + t + '|d7' + t + '@example.test'; const v = await openWin(g), u = await v.getAttribute('#yes', 'href'); await redraw();
+        const z = await g.context().newPage(); await z.goto(u).catch(() => {}); await g.waitForTimeout(900); await z.close();
+        ok(how + ' while a window is open: that window links nothing, the row says Link', !(await rows(G)).some(x => /^discord/.test(x)) && /Discord Link/.test(await row(g)) && !(await g.$('#linkbox')), [await rows(G), await row(g)]);
+        await g.evaluate(() => { const d = document.querySelector('#donepop'); if (d) d.remove(); }); }
+      // linked by a try whose answer is still on its way, then opened again: the used code is no reason for a new one
+      await toOpen(g, G, 'discord'); let free; const held = new Promise(r => { free = r; }), linked = new Promise(r => { g.route(/auth-with-oauth2/, async q => { const a = await q.fetch(); r(); await held; await q.fulfill({ response: a }).catch(() => {}); }, { times: 1 }); });
+      const v1 = await openWin(g); await v1.click('#yes'); await linked; const v2 = await openWin(g); await v2.click('#yes'); await g.waitForSelector('[data-unlink]'); free();
+      ok('opened again after the server linked it already: the row says linked, no new code asked', /Discord Disconnect/.test(await row(g)) && !(await g.$('#linkbox')), await row(g));
+      await g.evaluate(() => { const d = document.querySelector('#donepop'); if (d) d.remove(); });
+      // a link code typed in the password box (each account has one pending code)
+      await g.click('#secpw'); await g.click('#pwsend'); await g.waitForSelector('#pwcode'); await g.waitForFunction(() => pb.authStore.token);
+      await g.route(/account\/confirm/, async q => { const a = await q.fetch(); await q.fulfill({ response: a, json: { ok: true, purpose: 'link', key: 'k' } }); }, { times: 1 });
+      for (let i = 0; i < 60 && !mails(G.email).length; i++) await new Promise(r => setTimeout(r, 100));
+      await g.fill('#pwcode', mails(G.email).pop()); await g.fill('#pwnew', 'New-pass-123'); await g.fill('#pwnew2', 'New-pass-123'); await g.click('#pwok');
+      ok('a code asked for something else, typed in the password box: "isn\'t right", never "Password saved"', await watch.until(g, () => /isn.t right/.test((document.querySelector('#secpwbox .pwerr') || {}).textContent || ''), null, 5000) && !(await g.$('#donepop')));
+      await g.context().close(); }
     // ── a login that opens another account ──
     const C = await account('ec'), q = await signedIn(C); await toOpen(q, C, 'google'); who = 'g1' + t + '|elsewhere' + t + '@example.test'; w = await openWin(q); await w.click('#yes');
     await watch.until(q, () => /another Dungeon Tracker account/.test((document.querySelector('#linkbox .pwerr') || {}).textContent || ''), null, 8000);
@@ -114,7 +137,8 @@ const B = watch.B, { ok } = watch, SINK = process.env.MAILSINK || '/tmp/mailsink
 
     // ── signing out, or in as someone else, in another tab while the service answers ──
     const D = await account('ed'), E = await account('ee');
-    for (const other of [null, E]) { const x = await signedIn(D); await toOpen(x, D, other ? 'discord' : 'google'); who = 's' + (other ? 2 : 1) + t + '|s' + (other ? 2 : 1) + t + '@example.test'; w = await openWin(x);
+    // (the page's own answer to such a change, a reload, is kept away here: a frozen or slow tab doesn't get to it)
+    for (const other of [null, E]) { const x = await signedIn(D, { storage: false }); await toOpen(x, D, other ? 'discord' : 'google'); who = 's' + (other ? 2 : 1) + t + '|s' + (other ? 2 : 1) + t + '@example.test'; w = await openWin(x);
       let go; hold = new Promise(r => { go = r; }); await w.click('#yes'); await x.waitForTimeout(500);
       const y = await x.context().newPage(); await y.goto(B + '/legal.html'); const r = other && (await api('/api/collections/users/auth-with-password', { identity: other.email, password: PW })).j;
       await y.evaluate(r => { if (r) localStorage.setItem('pocketbase_auth', JSON.stringify({ token: r.token, record: r.record })); else localStorage.removeItem('pocketbase_auth'); }, r);

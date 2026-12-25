@@ -75,6 +75,11 @@ function fieldErr(box, text) {
 const apiErr = e => netErr(e) || (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';
 // POST to an account route (server/pb_hooks/account.pb.js) as the signed-in user
 const account = (path, body) => pb.send('/api/account/' + path, { method: 'POST', body: body || {} });
+// A code typed for one thing: each account has one pending code, so a code asked for something else in another tab is
+// taken too, and changes nothing here. Then this says the code isn't right, never "saved" (review of #1083).
+const confirmCode = async (purpose, body) => { const r = await account('confirm', body); if (r.purpose !== purpose) throw new Error('{{plain:server.account.thatCodeIsnT}}'); return r; };
+// The open link box and its try end when the page draws the Settings tab again (bindSec sets it)
+let stopLinking = () => {};
 // Runs fn with btn switched off until it settles, so a double tap on a slow connection sends one request, not two (QA
 // 26 Nov, #14: a second "confirm" used up a code try or swapped the success note for "code used"). A button that is
 // already busy does nothing.
@@ -130,7 +135,7 @@ function pwPrompt(me) {
     const { pw, err } = readPair($('#firstpw'), $('#firstpw2')); if (err) return fieldErr(card, err);
     fieldErr(card, ''); const code = $('#firstcodein');
     try {
-      if (code) return saved(await account('confirm', { code: code.value.trim(), password: pw }));   // second round: with the code
+      if (code) return saved(await confirmCode('password', { code: code.value.trim(), password: pw }));   // second round: with the code
       saved(await account('first-password', { password: pw }));
     } catch (e) {
       if (apiErr(e) !== 'fresh-code-needed') return fieldErr(card, apiErr(e));
@@ -155,7 +160,7 @@ const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.accou
     <div class="secbox" id="secembox" hidden></div>
     <div class="secrow"><div><b>{{home.account.password2}}</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
     <div class="secbox" id="secpwbox" hidden></div>
-    <div class="secsocial"><div class="secrow"><div><b>{{home.account.linkedTitle}}</b><span class="muted" id="seclinktxt">{{home.account.linkedLoading}}</span></div></div>
+    <div class="secsocial"><div class="secrow"><div><b id="sectitle" tabindex="-1">{{home.account.linkedTitle}}</b><span class="muted" id="seclinktxt">{{home.account.linkedLoading}}</span></div></div>
     <div id="seclinks"></div><p class="small muted seclinkhow" id="seclinkhow" hidden>{{home.account.linkedHow}}</p></div>
     <div class="secrow"><div><b>{{home.account.signinsTitle}}</b><span class="muted" id="secsintxt">{{home.account.signinsWhat}}</span></div></div>
     <ul class="secsins" id="secsins" aria-labelledby="secsintxt"></ul>
@@ -189,7 +194,7 @@ function bindSec() {
         $('#emcode').focus();
         $('#emok').onclick = () => busy($('#emok'), async () => {
           fieldErr(box, '');
-          try { const r = await account('confirm', { code: $('#emcode').value.trim(), code2: $('#emcode2').value.trim() }); keepSignedIn(r);
+          try { const r = await confirmCode('email', { code: $('#emcode').value.trim(), code2: $('#emcode2').value.trim() }); keepSignedIn(r);
             $('#secemail').textContent = r.email; close('#secembox', '#secem'); done('{{plain:home.account.emailChanged}}', '{{plain:home.account.youNowSignIn email=' + r.email + '}}'); }
           catch (e) { fieldErr(box, apiErr(e)); } });
       } catch (e) { fieldErr(box, apiErr(e)); }
@@ -219,7 +224,7 @@ function bindSec() {
         $('#pwok').onclick = () => busy($('#pwok'), async () => {
           const { pw, err } = readPair($('#pwnew'), $('#pwnew2')); if (err) return fieldErr(box, err);
           fieldErr(box, '');
-          try { const r = await account('confirm', { code: $('#pwcode').value.trim(), password: pw }); keepSignedIn(r);
+          try { const r = await confirmCode('password', { code: $('#pwcode').value.trim(), password: pw }); keepSignedIn(r);
             pwRemember(r.email); close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.signInWithIt}}'); }
           catch (e) { fieldErr(box, apiErr(e)); } });
       } catch (e) { fieldErr(box, apiErr(e)); }
@@ -242,15 +247,15 @@ function bindSec() {
   // nothing may be awaited before it. The call goes through a second PocketBase client that holds this session's token
   // in memory: the SDK saves the answer's token, and on the page's own client that would sign this account in again
   // after a sign-out or a switch in another tab. A window the player closes never reports back, so nothing waits on
-  // it: Try again and Cancel stay there. What the page says is what the server has: it reads the logins again.
+  // it: opening it again and Cancel stay there. What the page says is what the server has: it reads the logins again.
   let link = null;   // the open box: { btn, box, prov, name, key (from the code), n (the try), pb2, waiting }
   const linkMark = done => { try { localStorage.setItem('dt-link', JSON.stringify({ at: Date.now(), done })); } catch (_) {} };   // for /signed-in's words (web/signed-in.js)
   const stopTry = l => { l.n++; if (l.pb2) { l.pb2.cancelRequest('link'); l.pb2 = null; linkMark(true); } l.waiting = false; };
   const closeLink = () => { if (!link) return; const l = link; link = null; stopTry(l); l.box.remove(); l.btn.setAttribute('aria-expanded', 'false'); };
+  stopLinking(); stopLinking = closeLink;
   const linkRows = () => pb.collection('_externalAuths').getFullList({ filter: pb.filter('recordRef = {:id}', { id: pb.authStore.record.id }), requestKey: null });
   // the login is there: say so, draw the rows and the sign-in list again
-  const linkDone = async l => { link = null; await paintLinks(); paintSignins(); done('{{plain:home.account.linkDone service=' + l.name + '}}', '{{plain:home.account.linkDoneText}}');
-    const b = [...document.querySelectorAll('#seclinks [data-unlink]')].find(x => x.dataset.name === l.name); if (b) b.focus(); };
+  const linkDone = async l => { link = null; await paintLinks(); paintSignins(); done('{{plain:home.account.linkDone service=' + l.name + '}}', '{{plain:home.account.linkDoneText}}'); const h = $('#sectitle'); if (h) h.focus(); };   // (not on Disconnect)
   const openLink = b => {
     closeLink(); close('#secembox', '#secem'); close('#secpwbox', '#secpw');
     const l = link = { btn: b, prov: b.dataset.link, name: NAMES[b.dataset.link] || b.dataset.link, n: 0, box: document.createElement('div') }, box = l.box;
@@ -275,7 +280,7 @@ function bindSec() {
         $('#linkcode').focus();
       } catch (e) { if (link !== l) return; if (!$('#linkcode')) $('#linkinfo').textContent = '{{plain:home.account.firstWeEmailYou}}'; fieldErr(l.box, apiErr(e)); } });
     ok.onclick = () => busy(ok, async () => { fieldErr(l.box, '');
-      try { const r = await account('confirm', { code: $('#linkcode').value.trim() }); if (link !== l) return; l.key = r.key; askLinkOpen(l, ''); }
+      try { const r = await confirmCode('link', { code: $('#linkcode').value.trim() }); if (link !== l) return; l.key = r.key; askLinkOpen(l, ''); }
       catch (e) { if (link === l) fieldErr(l.box, apiErr(e)); } });
     if (why) $('#linkinfo').textContent = '{{plain:home.account.firstWeEmailYou}}'; else await send.onclick();
     if (why) send.focus();
@@ -296,18 +301,19 @@ function bindSec() {
     const over = e => { if (l.n !== n || link !== l) return; l.pb2 = null; linkMark(true); if (pb.authStore.record && pb.authStore.record.id === me) linkOver(l, e); };
     pb2.collection('users').authWithOAuth2({ provider: l.prov, createData: { link: l.key }, requestKey: 'link' }).then(() => over(null), over);
     l.waiting = true; fieldErr(l.box, '');
-    $('#linkinfo').textContent = '{{plain:home.account.linkWaiting service=' + l.name + '}}'; $('#linkgo').textContent = '{{plain:home.account.linkRetry}}';
+    $('#linkinfo').textContent = '{{plain:home.account.linkWaiting service=' + l.name + '}}'; const go = $('#linkgo'); go.classList.remove('primary');
+    go.innerHTML = `${esc('{{plain:home.account.linkRetry service=' + l.name + '}}')} <span aria-hidden="true">→</span>`;
   };
   // a try ended. The server's own refusals are shown as they are; after anything else the logins are read again, since
   // an answer can get lost after the server linked it
   const LINK_NO = ['{{plain:server.account.linkTaken}}', '{{plain:server.account.linkOther}}', '{{plain:server.account.linkUnverified}}', '{{plain:server.account.linkSignedOut}}'];
   const linkOver = async (l, e) => {
     const t = e && e.status === 400 && e.response ? String(e.response.message || '') : '';
-    if (t === '{{plain:server.account.linkAgain}}') return askLinkCode(l, t);
     if (LINK_NO.includes(t)) return askLinkOpen(l, t);
     let list = null; try { list = await linkRows(); } catch (_) {}
     if (link !== l) return;
     if (list && list.some(x => x.provider === l.prov)) return linkDone(l);
+    if (t === '{{plain:server.account.linkAgain}}') return askLinkCode(l, t);   // (after the look: an earlier try may have used the code to link it)
     askLinkOpen(l, list ? '{{plain:home.account.linkNothing}}' : '{{plain:home.account.linkUnknown}}');
   };
   const cancelLink = async l => { const was = l.waiting, b = l.btn; closeLink(); b.focus(); if (!was) return;
@@ -320,7 +326,7 @@ function bindSec() {
     // the services this server offers that aren't linked yet, each with a Link button (none when they can't be read)
     let more = []; try { more = (await fetchProviders()).map(p => p.name).filter(n => !list.some(l => l.provider === n)); } catch (_) {}
     if (!box.isConnected) return;
-    link = null;
+    closeLink();   // a try still open ends with its box
     txt.textContent = list.length ? '{{plain:home.account.linkedSome}}' : '{{plain:home.account.linkedNone}}'; $('#seclinkhow').hidden = !more.length;
     box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b class="seclinkname"><span class="oico" aria-hidden="true">${ICON[l.provider] || '🔑'}</span>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.disconnect}}</button></div>`).join('')
       + more.map(n => `<div class="secrow seclink"><div><b class="seclinkname"><span class="oico" aria-hidden="true">${ICON[n] || '🔑'}</span>${esc(NAMES[n] || n)}</b></div><button class="btn small" type="button" data-link="${esc(n)}" aria-expanded="false" aria-label="{{attr:home.account.linkOne}} ${esc(NAMES[n] || n)}">{{home.account.linkOne}}</button></div>`).join('');
@@ -583,7 +589,7 @@ function askDelete() {
     const typed = $('#delname').value.trim().toLowerCase().replace(/^["“”'‘’]+|["“”'‘’]+$/g, '');
     if (typed !== me.username) return msg('{{plain:home.data.thatSNotYour}}', true);
     // the code first: the server answers "Ask for a code first" when none was sent, and says what's wrong with a typed one
-    try { await account('confirm', { code: $('#delcode') ? $('#delcode').value.trim() : '' }); } catch (e) { return msg(apiErr(e), true); }
+    try { await confirmCode('delete', { code: $('#delcode') ? $('#delcode').value.trim() : '' }); } catch (e) { return msg(apiErr(e), true); }
     msg('');
     box.innerHTML = `<div class="claim delclaim dellast"><p>{{home.data.deleteLast name=${esc(me.username)}}}</p>
       <div class="row"><button class="btn danger solid" id="delyes">{{home.data.yesDeleteForever}}</button><button class="btn" id="delno2">{{home.data.noKeepMyAccount}}</button></div></div>`;

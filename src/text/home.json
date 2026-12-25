@@ -294,7 +294,7 @@
     "linkReady": "That’s you. Now open {service} and pick the login to link.",
     "linkOpen": "Open {service}",
     "linkWaiting": "Waiting for {service}. Finish there, then come back here.",
-    "linkRetry": "Try again",
+    "linkRetry": "Open {service} again",
     "linkNothing": "Nothing was linked. Try again, or cancel.",
     "linkOffline": "You’re offline, so nothing was linked. Try again once you’re back.",
     "linkUnknown": "We couldn’t check if it was linked. Reload the page once you’re back online.",
