@@ -57,11 +57,12 @@ withBrowser(async browser => {
   const names = await own.evaluate(async () => {
     DATA.name = 'Rolf 7m'; render(); showTab('notes'); NOTES.push({ id: 'n1', text: 'The pit is 9 m deep', kind: 'story', at: Date.now(), session: 1, stitle: 'Shaft 12m' }); notesReady = true; paintNotes();
     window.SHEET.character = window.SHEET.character || { id: 'me' }; srToast({ by: 'Ann 7m', c: 'x', l: 'Longsword', t: 12, g: [{ n: 1, s: 20, v: [12] }] });
+    viewNote(); HO.items = [{ id: 'h1', kind: 'note', title: 'Shaft 12m', note: 'It is 9 m deep' }]; hoOpen('h1');
     const app = document.createElement('p'); app.textContent = 'Reach 9 m'; document.body.appendChild(app);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const t = s => (document.querySelector(s) || {}).textContent || '';
-    return { head: t('.who h1'), note: t('.ntext'), title: t('.nmeta'), roll: t('.srtoast .srwho'), app: app.textContent }; });
-  check('#1131 names and notes keep "7m", "9 m" and "12m" as written (header, note, its title, a roll), the app\'s own 9 m is 30 ft',
-    names.head.includes('Rolf 7m') && names.note === 'The pit is 9 m deep' && names.title.includes('Shaft 12m') && names.roll.includes('Ann 7m') && names.app === 'Reach 30 ft', names);
+    return { head: t('.who h1'), note: t('.ntext'), title: t('.nmeta'), roll: t('.srtoast .srwho'), locked: t('#viewnote'), hand: t('.homodal'), handSaid: document.querySelector('.homodal').getAttribute('aria-label'), app: app.textContent }; });
+  check('#1131 names and notes keep "7m", "9 m" and "12m" as written (header, note, its title, a roll, the read-only note, a handout and its spoken name), the app\'s own 9 m is 30 ft',
+    names.head.includes('Rolf 7m') && names.note === 'The pit is 9 m deep' && names.title.includes('Shaft 12m') && names.roll.includes('Ann 7m') && names.locked.includes('Rolf 7m') && names.hand.includes('Shaft 12m') && names.hand.includes('It is 9 m deep') && /Shaft 12m/.test(names.handSaid) && names.app === 'Reach 30 ft', names);
   check('#1131 no page errors', !own.errs.length, own.errs); await own.close2();
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();

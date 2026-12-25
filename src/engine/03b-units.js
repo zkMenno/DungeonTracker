@@ -52,7 +52,7 @@ const UNIT_RX = [
 function unitText(s){ let t = String(s); for (const [rx, f] of UNIT_RX) t = t.replace(rx, f); return t; }
 // Parts of the page that hold only what a player or DM wrote (names, notes, handouts), never the app's own amounts: a
 // name that ends in "7m" isn't 7 metres (#1131). A name inside one of the app's sentences goes through escName().
-const UNIT_NAMES = '.namebtn .nm,.viewbar b,.syncnudge b,.sfxbox,.ntext,.nmeta,.turnstrip,.srwho,.srtname,.srkick,.srmark,.srtags,#srpanel .cardhead,.honame,.hotitle,.hotext,.holine,.chtitle,.chwho,.chdone,.petname,.combo.my h3';
+const UNIT_NAMES = '.namebtn .nm,.viewbar b,.syncnudge b,.sfxbox,.ntext,.nmeta,.turnstrip,.srwho,.srtname,.srkick,.srmark,.srtags,#srpanel .cardhead,.homodal,.viewnote,.chtitle,.chwho,.chdone,.petname,.combo.my h3';
 // tags whose text is typed by the player or isn't shown
 const UNIT_SKIP = 'script,style,textarea,input,select,option,[contenteditable],[contenteditable] *,.nounits,.nounits *,code,' + UNIT_NAMES.split(',').map(s => s + ',' + s + ' *').join(',');
 const escName = s => '<span class="nounits">' + esc(s) + '</span>';
