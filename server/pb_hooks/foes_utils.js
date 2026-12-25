@@ -111,10 +111,10 @@ function cleanFight(o) {
   const nums = o.num && typeof o.num === "object" ? o.num : {};
   for (const k of Object.keys(nums)) if (f.types[k]) f.num[k] = num(nums[k], 0, 999, 0);
   const init = o.init && typeof o.init === "object" ? o.init : {};
-  for (const k of Object.keys(init).slice(0, 60)) {
-    const ids = (Array.isArray(init[k]) ? init[k] : []).filter(i => seen.has(i));
-    if (ids.length) f.init[txt(k, 80).toLowerCase()] = ids;
-  }
+  // A turn row whose enemies were taken out keeps its entry, empty (#1127): without one the DM screen reads the row as a
+  // name the DM typed, and it gets turns again. 60 at most, those with enemies first
+  const rows = Object.keys(init).filter(k => Array.isArray(init[k])).map(k => [txt(k, 80).toLowerCase(), init[k].filter(i => seen.has(i))]);
+  for (const [k, ids] of rows.filter(r => r[1].length).concat(rows.filter(r => !r[1].length)).slice(0, 60)) if (!f.init[k] || ids.length) f.init[k] = ids;
   return f;
 }
 // A fight for the account: refused (a readable error, the route makes it a 400) when it isn't an object or is too big

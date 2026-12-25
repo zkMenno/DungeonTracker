@@ -103,7 +103,8 @@ function readPair(a, b) {
 }
 // A fresh token after a password or email change (the server ends the old sessions): keep this device signed in.
 // r: the route's answer {token, record, email}.
-function keepSignedIn(r) { if (r && r.token) pb.authStore.save(r.token, Object.assign({}, r.record, { email: r.email }));
+function keepSignedIn(r) { stopLinking();   // an open link try holds the ended token
+  if (r && r.token) pb.authStore.save(r.token, Object.assign({}, r.record, { email: r.email }));
   const em = r && r.email, s = document.querySelector('#tmbox .tmhead .dst > span');   // the ☰ menu shows the new email too (QA 26 Nov, #8)
   if (em && s) s.textContent = em; }
 // The Account tab's password row, redrawn from pb.authStore (bindSec sets it). The Characters tab's "Save a password"
@@ -301,6 +302,8 @@ function bindSec() {
     if (!navigator.onLine) return fieldErr(l.box, '{{plain:home.account.linkOffline}}');
     stopTry(l); const n = l.n, me = pb.authStore.record.id;
     const pb2 = l.pb2 = new PocketBase(pb.baseURL, { token: pb.authStore.token, record: pb.authStore.record, isValid: true, save() {}, clear() {}, onChange() { return () => {}; } });
+    // a tab can hear late about a sign-out in another tab (a frozen phone tab): each request looks again whose sign-in this is
+    pb2.beforeSend = (url, options) => { if ((pb.authStore.record || {}).id !== me) throw new Error('signed out'); return { url, options }; };
     linkMark(false);
     const over = e => { if (l.n !== n || link !== l) return; l.pb2 = null; linkMark(true); if (pb.authStore.record && pb.authStore.record.id === me) linkOver(l, e); };
     pb2.collection('users').authWithOAuth2({ provider: l.prov, createData: { link: l.key }, requestKey: 'link' }).then(() => over(null), over);

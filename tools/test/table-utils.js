@@ -180,6 +180,8 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   check('foes: a fight keeps only its own types\' copies, each once, at most 40 (a type named "constructor" is just a name)', Object.keys(F.types).sort().join() === 'constructor,gob1' && F.copies.length <= 40 && F.copies[0].hp === 7 && F.copies.filter(c => c.id === 'cp01').length === 1, F.copies.length);
   check('foes: conditions known and once, legendary actions within the type\'s count, spent only recharging actions', F.copies[0].cond.join() === 'Prone' && F.copies[0].lu === 5 && F.copies[0].sp.join() === '0', F.copies[0]);
   check('foes: initiative rows point only at copies in the fight; the lair switch is true or false', F.init.goblins.join() === 'cp01' && F.lair === false && !F.num.nope, F.init);
+  { const G = f.checkFight({ types: { gob1: t }, copies: [{ id: 'cp01', t: 'gob1', max: 7, hp: 7 }], init: Object.assign({ gone: ['cp09'], empty: [], odd: 'cp01' }, Object.fromEntries(Array.from({ length: 70 }, (_, i) => ['old ' + i, []])), { Alive: ['cp01'] }) }).init;
+    check('foes: a turn row whose enemies were taken out keeps an empty entry (#1127); at most 60, a row with enemies always among them', G.gone && !G.gone.length && G.empty && !G.odd && G.alive.join() === 'cp01' && Object.keys(G).length === 60, G); }
   let big = false; try { f.checkFight({ types: Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['ty' + String(i).padStart(2, '0'), Object.assign({}, t, { x: '🐉'.repeat(2600) })])) }); } catch (_) { big = true; }
   check('foes: a fight over 200 KB is refused', big);
   const T = b => { try { return u.checkTurns({ since: NOW - 1000, round: 1, cur: 0, list: [{ n: 'Goblins', t: null, b }] }, NOW).list[0]; } catch (_) { return 'refused'; } };

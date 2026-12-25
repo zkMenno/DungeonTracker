@@ -102,7 +102,8 @@
         // #868: Add enemies, at the top of the fight: the Monster book's search, scrolled to (no smooth scroll: DESIGN.md)
         case 'foeaddmore': { const q = box.querySelector('#foebq'); if (q) { q.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); } return; }
         case 'foeclear': if (S.busy) return; S.ask = 'clear'; H.repaint(); return focus('#foeaskno');
-        case 'foeclearyes': S.fight = cleanFight(null); S.open = ''; S.ask = ''; S.last = {}; S.info = ''; S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; saveFight(); H.repaint(); return H.order();
+        case 'foeclearyes': S.fight = cleanFight({ init: S.fight.init });   // the turn rows stay known as gone (#1127)
+          S.open = ''; S.ask = ''; S.last = {}; S.info = ''; S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; saveFight(); H.repaint(); return H.order();
         case 'foeaskno': S.ask = ''; return H.repaint();
         case 'foebmore': S.book.shown += 40; return H.repaint();
         case 'foenew': S.form = blank(); H.repaint(); return focus('#foename');

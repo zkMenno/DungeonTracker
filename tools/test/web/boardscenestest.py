@@ -202,7 +202,14 @@ check('the first board still works after its map went (the scene loads from its 
 # ── Undo ───────────────────────────────────────────────────────────────────────────────────────────────
 s, r = scene({'op': 'list'}, td, T2); check('the second table now has an Undo', s == 200 and r['undo'] is True, r)
 s, r = scene({'op': 'list'}, td, T1); check('…the first table doesn\'t', s == 200 and r['undo'] is False, r)
+# the scene's boss rolled for initiative; DM Tools is closed when the Undo takes it out again (#1127)
+f2['init'] = {'boss': [newboss]}; req('POST', '/api/foes/fight', {'table': T2, 'fight': f2}, td)
+SINCE = int(time.time() * 1000) - 60000; rows = [{'n': 'Bandits', 't': 15}, {'n': 'Boss', 't': 12}]
+s, r = req('POST', '/api/tables/turns', {'table': T2, 'turns': {'since': SINCE, 'round': 1, 'cur': 0, 'list': rows}, 'dm': {'since': SINCE, 'round': 1, 'cur': 0, 'list': [dict(x, k='m:' + x['n'].lower()) for x in rows]}}, td)
+strip = lambda: [x['n'] for x in (req('GET', '/api/collections/tables/records/' + T2, tok=td)[1].get('turns') or {}).get('list', [])]
+check('(set-up) a fight runs with the scene\'s boss and a name the DM typed', s == 200 and strip() == ['Bandits', 'Boss'], [s, r, strip()])
 s, r = scene({'op': 'undo'}, td, T2); ub = r.get('board') or {}
+check('…and the boss leaves the players\' turn order; the typed name stays (#1127)', strip() == ['Bandits'], strip())
 check('Undo puts the board back: its own map, grid and the old boss on its square', s == 200 and len(maps(B2)) == 1 and maps(B2)[0]['w'] == 600 and ub['grid']['sq'] == 100
       and [(t['id'], t['x']) for t in ub['tokens'] if t['k'] == 'f'] == [('scboss', 1)] and not ub.get('stickers') and not ub.get('fog'), [s, ub, maps(B2)])
 f2 = req('GET', '/api/foes/fight?table=' + T2, tok=td)[1]['fight']

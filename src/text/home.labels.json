@@ -577,6 +577,7 @@
       "optNone": "Fight options, closed: no switch is on",
       "modeTitle": "Open enemy, for screen readers: the choice Normal, Advantage, Disadvantage",
       "rollInit": "Text: Roll initiative",
+      "initLimit": "Under Roll initiative, when the server shares no more rolls this minute; {n}: how many enemies still have to roll",
       "addMore": "Button at the top of Enemies in the fight: jumps to the Monster book's search",
       "hidTitle": "Text: Behind the screen",
       "hidHelp": "Text: Attacks, damage, saves and recharge rolls are for…",

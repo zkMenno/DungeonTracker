@@ -48,18 +48,28 @@
       if (S.each && todo.length <= MAX_DEPLOY) list.forEach(c => jobs.push({ name: c.name, ids: [c.id], ib: ty.ib }));
       else jobs.push({ name: groupName(ty, list), ids: list.map(c => c.id), ib: ty.ib });
     }
-    const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
+    // The answers go onto the fight as it is then: Clear, Remove, a merged save or the DM's other screen may have replaced
+    // it while a die rolled (#1127). A row whose enemies went meanwhile, or whose answer got lost (the server may have
+    // rolled it), gets an empty entry: never a row that looks typed by the DM.
+    const tid = S.tid, since = H.fightSince(), here = () => S.tid === tid && H.fightSince() === since; S.busy = true; S.msg = S.stuck = ''; H.repaint();
+    const mark = (key, ids) => { if (!here()) return; const I = S.fight.init; I[key] = Array.from(new Set((I[key] || []).concat(ids.filter(copyOf)))); saveFight(); };
     try {
       for (const j of jobs) {
-        if (S.tid !== tid || S.fight !== f) break;   // the DM moved to another table, or cleared the fight
-        await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', allHidden(j.ids.map(copyOf).filter(Boolean)));
+        if (!here()) break;   // another table, or a new fight
+        const left = unrolled(S.fight).map(c => c.id); if (!j.ids.some(id => left.includes(id))) continue;   // gone, or rolled on the DM's other screen
         const key = txt('Initiative ' + j.name, 80).replace(/^initiative\b[\s:·-]*/i, '').toLowerCase();
-        f.init[key] = Array.from(new Set((f.init[key] || []).concat(j.ids)));
-        saveFight();
+        let r; try { r = await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', allHidden(j.ids.map(copyOf).filter(Boolean))); }
+        catch (e) { mark(key, []); throw e; }
+        // over the server's 15 shared rolls a minute (table_utils allowShare) the die is rolled but no turn order gets it:
+        // not rolled, then; the rest waits for the next press (#1108)
+        if (!r.shared) { if (here()) S.stuck = 'limit'; break; }
+        mark(key, j.ids);
       }
-    } catch (e) { S.msg = navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
+    } catch (e) { if (here()) S.stuck = failMsg(e); }
     S.busy = false; H.repaint(); H.order();
   }
+  // Why Roll initiative stopped with enemies left to roll, for the line under its button (dm.js turnsCard); '' when it didn't
+  const stuck = () => { ensure(); const n = unrolled(S.fight).length; if (!n) S.stuck = ''; return S.away || !S.stuck ? '' : S.stuck === 'limit' ? '{{plain:home.dm.foes.initLimit n=' + n + '}}' : S.stuck; };
   const failMsg = e => navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}';
   // What a copy's conditions do to a roll of kind 'attack' or 'save' (ab: 'dex'…), as the sheet's condFx (engine §12b)
   // without exhaustion: {adv: [names], dis: [names], fail: the condition that makes the save fail, or null}
@@ -200,11 +210,11 @@
     H.repaint(); H.order();   // the turn order may change: Down leaves it, and "bloodied" goes to the players' strip (dm.js sends only on a change)
   }
   function removeCopy(id){
-    const f = S.fight, c = copyOf(id), was = c && alive(c);
+    const f = S.fight;
     f.copies = f.copies.filter(x => x.id !== id);
-    for (const k of Object.keys(f.init)) { f.init[k] = f.init[k].filter(i => i !== id); if (!f.init[k].length) delete f.init[k]; }
+    for (const k of Object.keys(f.init)) f.init[k] = f.init[k].filter(i => i !== id);   // an emptied entry stays: the row is gone, not typed by the DM (#1127)
     delete S.gs.pick[id]; delete S.gs.res[id];
-    S.open = ''; S.last = {}; saveFight(); H.repaint(); if (was) H.order();
+    S.open = ''; S.last = {}; saveFight(); H.repaint(); H.order();
   }
   // What the players see of this copy (#263; Menno 19 Nov: the DM changes it any moment mid-session, so it's one tap on
   // the open row): the board and the players' turn strip follow within a second (the fight's send waits 400 ms)
@@ -305,7 +315,7 @@
   }
   // the turn order's Roll initiative (#868, D3; dm.js puts it in its card's row of buttons): only while an enemy still has
   // to roll (#1023). toRoll: 'first' when none has rolled yet, 'more' for later arrivals, '' for nothing to roll
-  const toRoll = () => { ensure(); const f = S.fight; return S.away || !unrolled(f).length ? '' : Object.keys(f.init).length ? 'more' : 'first'; };   // a tab that doesn't hold the table rolls nothing (#504)
+  const toRoll = () => { ensure(); const f = S.fight; return S.away || !unrolled(f).length ? '' : Object.values(f.init).some(ids => ids.length) ? 'more' : 'first'; };   // a tab that doesn't hold the table rolls nothing (#504)
   const initBtn = main => toRoll() ? '<button type="button" class="btn' + (main ? ' primary' : '') + '" id="foeinit"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.rollInit}}</button>' : '';
   const allDown = () => { ensure(); return S.fight.copies.length > 0 && !S.fight.copies.some(alive); };
   // a turn-order row's name on the DM's own screen (#1025): "Wolf ×4" with one down reads "Wolf ×3", and the last one up
