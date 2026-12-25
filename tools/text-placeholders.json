@@ -18,6 +18,7 @@
   "code": "a code or a character's code",
   "coin": "a coin, like gp",
   "coins": "an amount of money",
+  "service": "a sign-in service: Google, Apple, Discord or Twitch",
   "chest": "the name of a treasure chest",
   "colossus": "an extra note about Colossus Slayer, or nothing",
   "con": "the Constitution modifier, like +2",

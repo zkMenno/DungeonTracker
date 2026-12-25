@@ -5,7 +5,8 @@
     "moveAccount": "move your account to a new email address ({email})",
     "newPassword": "set a new password",
     "deleteAccount": "delete your account",
-    "openAdmin": "open Site admin"
+    "openAdmin": "open Site admin",
+    "linkLogin": "link a {name} login to your account"
   },
   "moved": {
     "subject": "Your Dungeon Tracker account moved to a new email",
@@ -13,6 +14,12 @@
     "lead": "Your Dungeon Tracker account now signs in with <b>{email}</b> instead of this address.",
     "note": "Wasn’t you? Sign in with this address’s password if you have one, or write to support@dungeontracker.com straight away.",
     "noteSupport": "Our support team made this change after a request for help. Wasn’t you? Write to support@dungeontracker.com straight away."
+  },
+  "linked": {
+    "subject": "A {name} login was linked to your Dungeon Tracker account",
+    "title": "{name} login linked",
+    "lead": "You can now sign in to Dungeon Tracker with {name}. Your email address stays the same.",
+    "note": "Wasn’t you? Open Settings, Sign-in &amp; security: disconnect that login, then sign out everywhere else. Need help? Write to support@dungeontracker.com."
   },
   "codes": {
     "adminNote": "Didn’t ask for this? Someone may be signed in to your account: sign out everywhere and change your password.",

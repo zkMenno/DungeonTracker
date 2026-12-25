@@ -1204,7 +1204,10 @@ body > main:has(.vismenu[open],.chmore[open]){z-index:2}   /* an open menu at th
 /* the 6-digit code box: only as wide as six digits, the button right next to it */
 .codebox .authrow .codein,#codebox input[name=code]{flex:0 1 14rem;max-width:14rem}
 .codein{letter-spacing:.35em;font-variant-numeric:tabular-nums;font-weight:700;text-align:center}
-#secpwbox .codein,#secembox .codein{max-width:14rem}
+#secpwbox .codein,#secembox .codein,#linkbox .codein{max-width:14rem}
+#linkbox .saverow{flex-wrap:wrap} #linkbox > p:first-child{margin-top:0} #linkbox .linkbtn{display:block;min-height:44px;padding-left:0;color:var(--ink)}   /* (.sec's own are red: they remove something) */
+@media (max-width:26em){ #linkbox .btn{padding-inline:12px} }   /* a phone: Cancel and the button beside it in one row */
+#sectitle:focus-visible{outline:var(--focus-ring);outline-offset:2px;border-radius:4px}   /* focus goes here once a login is linked */
 #firstcode .codein{max-width:14rem}
 .codebox .authrow{justify-content:flex-start}
 /* Save password sits on the right */
