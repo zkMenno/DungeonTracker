@@ -29,6 +29,10 @@ func TestBoardGateLiveDrawing(t *testing.T) {
 		{"POST /api/board/doorx", false, false},
 		{"GET /api/board/card/" + tbl + "/" + tbl, true, true}, // #697: a shown NPC card's picture
 		{"GET /api/collections/board_cards/records", true, true},
+		{"POST /api/board/chest", true, true}, // #944: a chest on the map, read only
+		{"GET /api/chests", false, false},
+		{"POST /api/chests/" + tbl + "/open", false, false},
+		{"POST /api/chests/" + tbl + "/pick", false, false},
 		{"POST /api/board/cards", false, false}, // the DM-like's own
 	}
 	for _, c := range cases {

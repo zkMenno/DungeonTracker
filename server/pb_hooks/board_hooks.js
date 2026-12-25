@@ -107,7 +107,7 @@ function access(e, dmOnly) {
   return { t, me, isDm, guest, spec, screen: guest && !spec, auth: e.auth, by: guest ? "tablet" : me,
     role: spec ? "spectator" : guest ? "screen" : isDm ? (t.getString("dm") === me ? "dm" : "codm") : "player" };
 }
-const SPECTATOR_OK = ["/api/board/open"];
+const SPECTATOR_OK = ["/api/board/open", "/api/board/chest"];   // (chest: a read, #944)
 // who owns a character ("" if none), from its small columns, not its sheet (#524; table_utils.js charRow)
 const ownerOf = (app, cid) => { const c = cid ? require((typeof __hooks === "undefined" ? "." : __hooks) + "/table_utils.js").charRow(app, cid) : null; return c ? c.getString("owner") : ""; };
 const atTable = (app, tableId, at) => at.guest ? guestLive(app, at.auth, tableId) : seated(app, tableId, at.me);
