@@ -280,13 +280,14 @@
     const repaint = () => keepFocus(() => swap(o.id, () => me.card()));
     const open = () => get || (get = new Promise((ok, no) => { const s = document.createElement('script'), f = '/' + o.file;
       s.src = f + (LAZY_V[f] ? '?v=' + LAZY_V[f] : ''); s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); })
-      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint }, o.hooks)); repaint(); if (o.co || !co()) return mod.load(); },
+      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint, leaveQ }, o.hooks)); repaint(); if (o.co || !co()) return mod.load(); },
         () => { get = null; bad = true; repaint(); }));
     const me = {
       load: () => { if (mod) mod.load(); },
       card: () => { if (mod) return mod.card(); if (st.tab === o.tab && !bad) open(); return o.stand(bad); },
       open: () => { if (!mod) open(); },
       again: () => mod ? mod.load() : open(),   // Try again
+      tab: o.tab, dirty: () => !!mod && mod.dirty(), askLeave: go => mod.askLeave(go),   // the NPC and item forms' unsaved changes (#1109)
     };
     return me;
   }
@@ -295,6 +296,9 @@
   box.addEventListener('click', async e => { const b = e.target.closest('[data-dmagain]'), k = b && b.closest('[data-dmpanel]').dataset.dmpanel; if (!b) return;
     await { party: journal, npcs, items }[k].again();
     if (document.activeElement === document.body) { const p = $('#dmp-' + k), n = p && (p.querySelector('[data-dmagain]') || p.querySelector({ party: '#dmjadd', npcs: '#npcnew', items: '#hbnew' }[k])); if (n) n.focus({ preventScroll: true }); } });   // (the button went with the redraw; never a text box: it opens a phone's keyboard)
+  // the question before unsaved changes go, one for the NPC and the item form (px: their ids; #1071, #1109)
+  const leaveQ = px => '<div class="row saverow npcask" role="group" aria-labelledby="' + px + 'leaveq"><span class="small" id="' + px + 'leaveq">{{home.dm.items.leaveSure}}</span>'
+    + '<button type="button" class="btn danger" id="' + px + 'leaveyes">{{home.dm.items.leave}}</button><button type="button" class="btn primary" id="' + px + 'leaveno">{{home.dm.items.stay}}</button></div>';
   const standIn = (cls, id, emo, title, bad, fail, wait) => '<section class="card ' + cls + '" id="' + id + '">' + secH(emo, title) + (bad ? failed(fail) : '<p class="muted" role="status">' + wait + '</p>') + '</section>';
   // ── The DM journal and the party log (web/dm-journal.js; #339): the Party tab
   const journal = lazy({ file: 'dm-journal.js', name: 'DMJournal', tab: 'party', id: 'dmjournal', hooks: { api, failText, campaignOf: t => campaignOf(t) },
@@ -305,6 +309,17 @@
   // ── 🎁 The DM's homebrew items (web/dm-items.js; #766): the Items tab, the DM's and the co-DM's (co: loads for both)
   const items = lazy({ file: 'dm-items.js', name: 'DMItems', tab: 'items', id: 'dmitems', co: true,
     stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad, '{{home.dm.items.loadFailed}}', '{{home.dm.items.loading}}') + '</div></div>' });
+  // Leaving DM Tools with an NPC or item not inscribed (#1109): a link on the page asks in the form, then goes on (a.click():
+  // the other form is asked about too); Back, a reload and closing the tab get the browser's own question.
+  // So does a link while the form's tab isn't there (a table you co-run has no NPCs tab).
+  // shortcut: an iPhone never asks on Back (Safari has no such question); a kept draft if a DM loses text that way
+  const unsaved = () => [npcs, items].find(m => m.dirty());
+  addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href]'), m = a && unsaved();
+    if (!m || !st.cur || st.adding || !tabOk(m.tab) || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !/^http/.test(a.protocol) || a.href.split('#')[0] === location.href.split('#')[0]) return;
+    e.preventDefault(); showTab(m.tab); m.askLeave(() => a.click());
+  }, true);
   // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card
   const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
     repaint: () => { if (st.cur && !st.adding) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
@@ -343,7 +358,7 @@
     // a code table you made is deleted, not stepped down from (the server refuses that: nobody would run it)
     const leave = t.made ? (st.leaving
       ? '<p class="small">' + esc('{{plain:home.dm.deleteSure name=' + (t.name || '') + '}}') + '</p><div class="row saverow"><button type="button" class="btn" id="dmleaveno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmdelyes">{{home.dm.deleteYes}}</button></div>'
-      : '<div class="row saverow"><button type="button" class="btn small quiet" id="dmleave">{{home.dm.deleteTable}}</button></div>')
+      : '<div class="row saverow"><button type="button" class="btn small danger" id="dmleave">{{home.dm.deleteTable}}</button></div>')
       : st.leaving
       ? '<p class="small">' + esc('{{plain:home.dm.leaveSure name=' + (t.name || '') + '}}') + '</p><div class="row saverow"><button type="button" class="btn" id="dmleaveno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmleaveyes">{{home.dm.leaveYes}}</button></div>'
       : '<div class="row saverow"><button type="button" class="btn small quiet" id="dmleave">{{home.dm.leave}}</button></div>';
@@ -422,21 +437,21 @@
   }
   // The Board card, with the players' Join QR at its end (#287): it opens /map?code=<the table's join code> (a
   // campaign table has one too, for this: Menno, 19 Nov). Hidden until the DM asks for it.
-  function boardCard(){ return boardLinkCard().replace(/<\/section>$/, () => joinPart() + '</section>'); }
-  function joinPart(){
+  function boardCard(){ return boardLinkCard(joinPart()); }
+  function joinPart(){   // [the open QR, its button: to the left of the card's own in one row (#1112)]
     const t = st.cur, code = t.code, url = location.origin + '/map';
-    const btn = '<div class="row saverow"><button type="button" class="btn" id="dmjoinqr" aria-expanded="' + !!st.joinQr + '">' + (st.joinQr ? '{{server.join.dmHide}}' : '{{server.join.dmShow}}') + '</button></div>';
-    if (!st.joinQr || !code) return btn;
-    return '<div class="dmcode dmjoin"><b>{{server.join.panelTitle}}</b>' + (window.qrcode ? '<div class="dmqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code)) + '</div>' : '')
+    const btn = '<button type="button" class="btn" id="dmjoinqr" aria-expanded="' + !!st.joinQr + '">' + (st.joinQr ? '{{server.join.dmHide}}' : '{{server.join.dmShow}}') + '</button>';
+    if (!st.joinQr || !code) return ['', btn];
+    return ['<div class="dmcode dmjoin"><b>{{server.join.panelTitle}}</b>' + (window.qrcode ? '<div class="dmqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code)) + '</div>' : '')
       + '<p class="small">{{server.join.scan}}</p>'
       + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><div class="dmcoderow"><code>' + esc(code) + '</code></div>'
-      + '</div>' + btn;
+      + '</div>', btn];
   }
-  function boardLinkCard(){
+  function boardLinkCard([joinQr, joinBtn]){
     const L = st.link, url = location.origin + '/tablet';
     const msg = L.msg ? '<p class="small dmmsg" role="status">' + esc(L.msg) + '</p>' : '';
     if (!L.on) return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + '<p class="small muted">{{server.boardLink.dmText}}</p>' + msg
-      + otherLinks(L) + '<div class="row saverow"><button type="button" class="btn primary" id="dmblink"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.showTablet}}</button></div></section>';
+      + otherLinks(L) + joinQr + '<div class="row saverow">' + joinBtn + '<button type="button" class="btn primary" id="dmblink"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.showTablet}}</button></div></section>';
     const a = st.ask && st.ask.k === 'blink';
     const until = esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}');
     const shown = L.code
@@ -446,7 +461,7 @@
     const ask = a ? '<div class="dmask" role="group" aria-labelledby="dmaskq"><p class="small" id="dmaskq">{{server.boardLink.newCodeSure}}</p>'
       + '<div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmblinkyes">{{server.boardLink.newCodeYes}}</button></div></div>' : '';
     return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + shown + '<p class="small muted">' + until + '</p>' + msg + ask + otherLinks(L)
-      + '<div class="row saverow">' + (L.code ? '' : '<button type="button" class="btn" id="dmblinknew"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.newCode}}</button>')
+      + joinQr + '<div class="row saverow">' + joinBtn + (L.code ? '' : '<button type="button" class="btn" id="dmblinknew"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.newCode}}</button>')
       + '<button type="button" class="btn danger" id="dmblinkend"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.end}}</button></div></section>';
   }
   function trayCard(){
@@ -455,7 +470,7 @@
     const res = L ? '<div class="dmres' + (L.hid ? ' hid' : '') + '" role="status"><span class="dmrl">' + esc(L.label) + (L.hid ? ' ({{home.dm.yourHidden}})' : '') + '</span>'
       + '<span class="dmrd">' + L.dice.map((g, i) => i === 0 && L.d20 ? L.d20.dice.map(v => v === L.d20.pick ? '<b>' + (+v) + '</b>' : '<s>' + (+v) + '</s>').join(' ') : (L.vals[i] || []).map(Number).join(' + ')).join(', ')
       + (L.mod ? ' ' + sgn(L.mod) : '') + '</span><b class="dmrt">' + (+L.total) + '<small>{{home.dm.total}}</small></b></div>' : '';
-    return '<section class="card dmtray" id="dmtray">' + secH('🎲', '{{home.dm.trayTitle}}')
+    return '<section class="card dmtray" id="dmtray">' + (diceOver() ? '' : secH('🎲', '{{home.dm.trayTitle}}'))   // (over the page the bar above it holds the title)
       + '<div class="frdice">' + SIDES.map(s => '<button type="button" class="btn frdie' + (t.d[s] ? ' on' : '') + '" data-die="' + s + '" aria-label="{{attr:home.dm.addDie}} d' + s + '">d' + s + (t.d[s] ? '<span class="frn">×' + t.d[s] + '</span>' : '') + '</button>').join('') + '</div>'
       + '<div class="frline"><span class="frformula' + (f ? '' : ' muted') + '">' + (f ? esc(f) : '{{home.dm.pickDice}}') + '</span>'
       + '<span class="frmod"><button type="button" class="btn small" data-mod="-1" aria-label="{{attr:home.dm.modDown}}">−</button><b>' + sgn(t.m) + '</b><button type="button" class="btn small" data-mod="1" aria-label="{{attr:home.dm.modUp}}">+</button></span></div>'
@@ -894,7 +909,7 @@
   }
   const panel = k => '<div class="dmpanel" role="tabpanel" id="dmp-' + k + '" aria-labelledby="dmt-' + k + '" data-dmpanel="' + k + '"' + (st.tab === k ? '' : ' hidden') + '>' + panelBody(k) + '</div>';
   const diceSheet = () => diceOver() ? '<div class="dmsheetbg" id="dmsheetbg"></div><div class="dmsheet" id="dmsheet" role="dialog" aria-modal="true" aria-label="{{attr:home.dm.yourDice}}">'
-    + '<div class="row dmsheetbar"><button type="button" class="btn small" id="dmdiceclose">{{home.dm.closeDice}}</button></div>' + trayCard() + '</div>' : '';
+    + '<div class="row dmsheetbar"><h2>{{home.dm.yourDice}}</h2><button type="button" id="dmdiceclose" aria-label="{{attr:home.dm.closeDice}}">✕</button></div>' + trayCard() + '</div>' : '';
   // (on its dock along a phone's bottom edge, #867: dm.css)
   const fab = () => '<div class="dmdock"' + (diceOver() ? ' hidden' : '') + '><button type="button" class="dmfab" id="dmfab" aria-haspopup="dialog" aria-label="{{attr:home.dm.yourDice}}"' + (diceOver() ? ' hidden' : '') + '><span aria-hidden="true">🎲</span></button></div>';
   function paint(){
