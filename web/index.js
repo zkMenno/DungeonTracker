@@ -354,11 +354,11 @@ async function signedIn(fresh) {
     if (u.origin === location.origin) { location.href = u.href; return; } } catch (_) {} }
   const pend = ss.get(PENDING); ss.set(PENDING, null);
   if (pend) return addById(+pend, true);
-  if (fresh) welcome();
   // has characters? This device's saved list says so at once; only without one the server is asked
   let count = 0;
   try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
   if (!count) { count = 1; try { count = (await pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' })).totalItems; } catch (_) {} }
+  if (fresh) welcome();   // with the page, never before it: on a slow line it was over first, and the sign-in card showed again, without ☰ (#1132)
   // back from Patreon (#647): the Account tab finishes the link, also for an account with no character yet (a DM)
   return count || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
 }

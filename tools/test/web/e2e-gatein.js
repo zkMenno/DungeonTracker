@@ -1,7 +1,7 @@
 // The welcome after a sign-in on a phone (#968; welcome() in web/index.js, .gatein in web/home.css): the painted gate,
 // its d20 turning, and through it into the page. Checks, at 390 and 320 px: it plays once per sign-in by an emailed code, by a
 // password and through a provider (stubbed: the SDK's OAuth call signs in with the password), and never on a reload; it
-// is gone within 700 ms with the ☰ button then under the finger; the page is drawn behind it meanwhile; a tap and a key end
+// is gone within 700 ms with the ☰ button then under the finger, also on a slow line (#1132); the page is drawn behind it meanwhile; a tap and a key end
 // it at once; reduced motion gets a fade with nothing moving; a sign-in without the picture, on a computer, or on the way to
 // a pasted character has none. Screenshots in $OUT: gatein-<width>-<theme>[-reduced]-<ms>.png, stills at set moments.
 // Run: node tools/test/web/e2e-gatein.js [server URL], or as part of bash tools/test.sh web.
@@ -40,6 +40,10 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
     ok(at + 'none on a reload', await p.evaluate(() => gates.length === 0));
     await p.context().close();
   }
+  { // a slow line, no list on this device yet: the page's one question takes longer than the welcome lasts (#1132)
+    const p = await phone({ serviceWorkers: 'block' }); await card(p); await ready(p);
+    await p.route(/collections\/characters\/records/, async r => { await new Promise(f => setTimeout(f, 1000)); await r.continue().catch(() => {}); }); await p.click('#pwgo'); await gone(p);
+    const g = await p.evaluate(() => gates); ok('a slow line: the welcome comes with the page, ☰ under the finger when it goes', g.length === 1 && g[0].menu, g); await p.context().close(); }
   { // an emailed code
     const p = await phone(), em = mail(); await p.goto(B + '/#signin'); await p.fill('input[name=email]', em); await p.click('button[value=code]'); await p.waitForSelector('input[name=code]');
     await p.fill('input[name=code]', await codeFor(em)); await ready(p); await p.click('button[value=otp]'); await gone(p);
