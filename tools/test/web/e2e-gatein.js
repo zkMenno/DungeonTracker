@@ -1,7 +1,7 @@
 // The welcome after a sign-in on a phone (#968; welcome() in web/index.js, .gatein in web/home.css): the painted gate,
 // its d20 turning, and through it into the page. Checks, at 390 and 320 px: it plays once per sign-in by an emailed code, by a
 // password and through a provider (stubbed: the SDK's OAuth call signs in with the password), and never on a reload; it
-// is gone within 700 ms with the ☰ button then under the finger; the page is drawn behind it meanwhile; a tap and a key end
+// is gone within 700 ms with the ☰ button then under the finger, also on a slow line (#1132); the page is drawn behind it meanwhile; a tap and a key end
 // it at once; reduced motion gets a fade with nothing moving; a sign-in without the picture, on a computer, or on the way to
 // a pasted character has none. Screenshots in $OUT: gatein-<width>-<theme>[-reduced]-<ms>.png, stills at set moments.
 // Run: node tools/test/web/e2e-gatein.js [server URL], or as part of bash tools/test.sh web.
@@ -40,6 +40,17 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
     ok(at + 'none on a reload', await p.evaluate(() => gates.length === 0));
     await p.context().close();
   }
+  // a slow line, no list on this device yet: the page's one question takes longer than the welcome lasts, then is answered or fails (#1132)
+  // or never answered (its 8 s limit is called by the test)
+  for (const how of ['answered', 'failing', 'lost']) { const p = await phone({ serviceWorkers: 'block' }), at = 'a slow line, the question ' + how + ': '; let asked = 0, go; const held = new Promise(r => { go = r; });
+    await card(p); await ready(p); await p.route(/collections\/characters\/records\?page=1&perPage=1&/, async r => { asked++; await held; await (how === 'failing' ? r.abort() : how === 'lost' ? 0 : r.continue()); });
+    await p.evaluate(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => ms === 8000 ? (window.limit = f, 0) : st(f, ms, ...a); });
+    const box = await p.locator('#pwgo').boundingBox(); await p.click('#pwgo'); await p.waitForFunction(() => pb.authStore.isValid && document.querySelector('#login').inert);
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await p.waitForTimeout(800);   // (longer than the welcome lasts: nothing may start or go in it)
+    const w = await p.evaluate(() => ({ n: gates.length, note: document.querySelector('#msg').textContent, card: !!document.querySelector('#login') }));
+    ok(at + 'the card waits and says so, a second tap does nothing', w.n === 0 && /^Signing in/.test(w.note) && w.card && asked === 1, { w, asked });
+    if (how === 'lost') await p.evaluate(() => limit()); else go(); await gone(p); const g = await p.evaluate(() => ({ gates, note: document.querySelector('#msg.show') && document.querySelector('#msg').textContent, add: !!document.querySelector('#add'), inn: pb.authStore.isValid }));
+    ok(at + 'then one welcome, with the page: ☰ under the finger when it goes', g.gates.length === 1 && g.gates[0].menu && g.add && g.inn && !/^Signing in/.test(g.note || ''), g); await p.context().close(); }
   { // an emailed code
     const p = await phone(), em = mail(); await p.goto(B + '/#signin'); await p.fill('input[name=email]', em); await p.click('button[value=code]'); await p.waitForSelector('input[name=code]');
     await p.fill('input[name=code]', await codeFor(em)); await ready(p); await p.click('button[value=otp]'); await gone(p);

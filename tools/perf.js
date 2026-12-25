@@ -3,6 +3,9 @@
 // (needs the local PocketBase like the web tests, with the saved D&D Beyond answers: DDB_FIXTURES), or by hand:
 //   node tools/perf.js http://127.0.0.1:8090            (a running tools/devserver.sh; prints a table, exits 1 over budget)
 //   PERF_JSON=/tmp/perf.json node tools/perf.js <url>   (also writes the numbers as JSON, for a before/after)
+//   PERF_WEIGHT=1 node tools/perf.js <url>              (only the KB, about 45 s: no slowed phone, no engine numbers. The
+//                               bytes are exact, so this part is a test, e2e-weight, in every smoke, affected and full
+//                               run: a page over its budget turns the run red, #1150)
 // What it does:
 //   • puts a small stand-in for the live site's Caddy in front of PocketBase (EDGE below): it compresses text
 //     answers the way Caddy does (gzip at the default level; live uses zstd, about the same size) unless PocketBase
@@ -13,16 +16,18 @@
 //     visit: browser cache and service worker in place), plus "first": the warm profile's first open counted at the
 //     edge, the service worker's background downloads included (kb and requests only)
 //   • pages: the front page signed out, the try-out sheet (try.html?c=brute), a signed-in sheet (Kestra Galeborn,
-//     the 3-class level 20 test character, D&D Beyond id 900000003, on a fresh account made here) and the DM screen
+//     the 3-class level 20 test character, D&D Beyond id 900000003, on a fresh account made here), the DM screen
+//     and Map Mode (the DM's board: one character, one enemy, no map picture)
 //   • per page: KB over the wire, requests, first paint (FCP), largest paint (LCP), "ready" (the sheet's tiles or the
 //     DM screen's first card drawn), and the main thread's blocked time (long tasks over 50 ms, as in Lighthouse's TBT)
 //   • on the open sheet: the engine's derive() and a full render(), and one tap (Coins +1 on the gold tile) from
 //     click to the next frame
 // The numbers move a little from run to run (±10 %) and with the machine: the budgets (BUDGET) leave room for that.
-// Measured on this repo's dev machine (2 cores); CI has no budget run. Change a budget only with a reason next to it.
+// Measured on this repo's dev machine (2 cores). Change a budget only with a reason next to it.
 const http = require('http'), zlib = require('zlib'), { chromium } = require('playwright');
 const PB = (process.argv[2] || 'http://127.0.0.1:' + (process.env.PB_PORT || 8090)).replace(/\/$/, '');
 const CHROMIUM = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
+const WEIGHT = process.env.PERF_WEIGHT === '1';   // only the bytes, no slowed phone (see the header)
 // The phone (see the header). Throughputs in bytes a second.
 const NET = { offline: false, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8, latency: 150 }, CPU = 4;
 // Budgets per page and visit, set from the 8 Nov 2026 numbers (after the speed batch) with room for run-to-run noise:
@@ -32,22 +37,24 @@ const NET = { offline: false, downloadThroughput: 1.6e6 / 8, uploadThroughput: 7
 // Measured then (median of 3): sheet cold ready 3.4 s / 496 KB, warm 1.8 s; try-out cold 4.4 s; DM screen cold 1.9 s;
 // a full render() with its layout ~0.8 s and a Coins tap ~160 ms at 4× slower CPU.
 const BUDGET = {
-  // kb re-measured 2 Dec 2026 after #533 (front page and CSS weight), each with about 10 % room: home cold 475,
-  // try cold 382, sheet cold 431 KB (DM cold 219: its budget stays); first visit with the service worker: home 481,
-  // try 397, DM 227, sheet 543 KB. (The 11 Nov "home first" 770 still counted ~145 KB of fonts coming down twice,
-  // fixed since by #395, so a 140 KB regression would have passed.)
-  'home cold':  { kb: 520, lcp: 2500, tbt: 1500 },
+  // kb: measured 25 Dec 2026 (#1150, after #1147) plus 5 % (the lean pass's advice, #1105). Home cold 584, first 587; try 425,
+  // 436; sheet 478, 587; DM 244, 243; board 292, 281. The warm ones stay as they were (KB: home 0, try 1, sheet 32, DM 4),
+  // the board's (14) is new. DM cold was 230 (Menno, 10 Dec, #787); chests, gifts and homebrew came after it. The board has no time budgets: its frames and CPU are tools/test/web/board-perf.js's.
+  'home cold':  { kb: 613, lcp: 2500, tbt: 1500 },
   'home warm':  { kb: 60, lcp: 1200, tbt: 800 },
-  'try cold':   { kb: 420, ready: 6500, tbt: 2500 },
+  'try cold':   { kb: 446, ready: 6500, tbt: 2500 },
   'try warm':   { kb: 60, ready: 3200, tbt: 2200 },
-  'sheet cold': { kb: 475, ready: 5500, tbt: 2500 },
+  'sheet cold': { kb: 502, ready: 5500, tbt: 2500 },
   'sheet warm': { kb: 60, ready: 3200, tbt: 2200 },
-  'dm cold':    { kb: 230, ready: 3000, tbt: 600 },   // 230 (Menno, 10 Dec, #787): 223 after the journal and NPCs moved to their tab's first open (was 235); the rest is needed at first paint (fonts, enemies, header), and the account's settings (#699) add ~2.5 KB
+  'dm cold':    { kb: 256, ready: 3000, tbt: 600 },
   'dm warm':    { kb: 30, ready: 1800, tbt: 400 },
-  'home first':  { kb: 530 },
-  'try first':   { kb: 440 },
-  'dm first':    { kb: 250 },
-  'sheet first': { kb: 600 },
+  'home first':  { kb: 616 },
+  'try first':   { kb: 458 },
+  'dm first':    { kb: 255 },
+  'sheet first': { kb: 616 },
+  'board cold':  { kb: 307 },
+  'board first': { kb: 295 },
+  'board warm':  { kb: 30 },
   engine:       { derive: 80, render: 1500, tap: 400 },
 };
 
@@ -71,6 +78,7 @@ function edge() {
       res.writeHead(r.statusCode, h); const z = zlib.createGzip(); tally(z); r.pipe(z).pipe(res);
     });
     p.on('error', () => { res.writeHead(502); res.end(); });
+    res.on('close', () => p.destroy());   // a page that is gone lets go of its live connection too (it kept this script waiting 5 minutes)
     req.pipe(p);
   });
   return new Promise(ok => srv.listen(0, '127.0.0.1', () => ok(srv)));
@@ -104,7 +112,8 @@ async function visit(p, cdp, url, ready) {
 async function phone(ctx) {
   const p = await ctx.newPage(), cdp = await ctx.newCDPSession(p);
   await p.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());   // the visit statistics: never here
-  await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', NET); await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+  await cdp.send('Network.enable');
+  if (!WEIGHT) { await cdp.send('Network.emulateNetworkConditions', NET); await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU }); }
   return { p, cdp };
 }
 // A phone-sized browser context; init: {fn, arg} run in every page before its scripts (the login).
@@ -130,7 +139,8 @@ async function coldWarm(browser, name, url, ready, init) {
   const ctx = await context(browser, init, true), { p, cdp } = await phone(ctx);
   WIRE.bytes = 0; WIRE.requests = 0;
   await p.goto(url, { waitUntil: 'load', timeout: 90000 }); if (ready) await p.waitForFunction(ready, null, { timeout: 90000, polling: 100 });
-  await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready.then(() => new Promise(r => setTimeout(r, 3000)))).catch(() => {});
+  const worker = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => new Promise(r => setTimeout(r, 3000, true))), new Promise(r => setTimeout(r, 30000, false))]));
+  if (!worker) throw new Error(name + ': no service worker after 30 s');   // else the run hangs on a broken worker (#1150)
   for (let last = -1, t = 0; WIRE.bytes !== last && t < 20; t++) { last = WIRE.bytes; await p.waitForTimeout(1000); }   // until the worker's downloads stop
   out[name + ' first'] = { kb: Math.round(WIRE.bytes / 1024), requests: WIRE.requests };
   out[name + ' warm'] = await visit(p, cdp, url, ready);
@@ -143,17 +153,34 @@ async function api(method, path, body, token) {
   const r = await fetch(PB + path, { method, headers: Object.assign({ 'content-type': 'application/json' }, token ? { Authorization: token } : {}), body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => null); if (!r.ok) throw new Error(method + ' ' + path + ' → ' + r.status + ' ' + JSON.stringify(j)); return j;
 }
-// One run of every page: {"<page> cold|warm": visit numbers, engine: {derive, render, tap}}.
-async function run(browser, B, login) {
+// The login as an init script (context() below runs it once per browser profile).
+const signedIn = auth => ({ fn: a => { try { if (!localStorage.getItem('perf-in')) { localStorage.setItem('pocketbase_auth', a); localStorage.setItem('perf-in', '1'); } } catch (_) {} }, arg: JSON.stringify({ token: auth.token, record: auth.record }) });
+// The board's own DM, so the table doesn't change what the other pages load: a table with one character seated and an
+// enemy, both on the board, and no map picture (that weight is the DM's own). Returns {login, table}.
+async function boardTable(account) {
+  const dm = await account('dm'), pc = await account('pc');
+  const c = await api('POST', '/api/collections/characters/records', { ddb_id: 900000001, owner: pc.record.id, data: {}, visibility: 'private' }, pc.token);
+  const t = await api('POST', '/api/tables', { name: 'Perf', dm: true }, dm.token), table = t.table.id;
+  await api('POST', '/api/tables/join', { code: t.code, character: c.id }, pc.token);
+  await api('POST', '/api/foes/fight', { table, fight: { types: { gob1: { id: 'gob1', name: 'Goblin', ac: 15, hp: 7, ib: 2, atk: [] } }, copies: [{ id: 'g1aa', t: 'gob1', name: 'Goblin', max: 7, hp: 7 }], num: { gob1: 1 }, init: {} } }, dm.token);
+  await api('POST', '/api/board/open', { table }, dm.token);
+  await api('POST', '/api/board/layout', { table, place: [{ k: 'c', id: c.id, x: 4, y: 4 }, { k: 'f', id: 'g1aa', x: 6, y: 4 }] }, dm.token);
+  return { login: signedIn(dm), table };
+}
+// One run of every page: {"<page> cold|first|warm": visit numbers, engine: {derive, render, tap}}.
+async function run(browser, B, login, board) {
   const R = {};
   const tiles = () => !!document.querySelector('#vitals .tile, #vitals > *');
-  for (const [name, url, ready] of [['home', '/'], ['try', '/try?c=brute', tiles]]) {
+  for (const [name, url, ready] of [['home', '/', () => !!document.querySelector('.hero-pc-l')], ['try', '/try?c=brute', tiles]]) {
     const v = await coldWarm(browser, name, B + url, ready); Object.assign(R, v.out); await v.ctx.close(); }
   const dm = await coldWarm(browser, 'dm', B + '/dm', () => !!document.querySelector('#dm .card') && !/…|\.\.\./.test(document.querySelector('#dm').textContent.slice(0, 80)), login);
   Object.assign(R, dm.out); await dm.ctx.close();
   const sh = await coldWarm(browser, 'sheet', B + '/900000003', tiles, login);
   Object.assign(R, sh.out);
-  {
+  const bd = await coldWarm(browser, 'board', B + '/board/' + board.table, () => document.body.classList.contains('ready'), board.login);
+  Object.assign(R, bd.out); await bd.ctx.close();
+  if (WEIGHT) await sh.ctx.close();
+  else {
     // the engine, on the open (warm) sheet, still slowed 4×
     R.engine = await sh.p.evaluate(async () => {
       /* global derive, render, DATA */
@@ -179,16 +206,17 @@ const median = xs => { const s = xs.slice().sort((a, b) => a - b); return s[(s.l
   try {
     // a fresh account with Kestra (the saved D&D Beyond answer 900000003), opened once untimed: the first open reads
     // D&D Beyond and stores the compact sheet, which a returning player's visit doesn't do
-    const email = 'perf' + Date.now() + '@example.test', pw = 'Perf-pass-123';
     // made by the test superuser (tools/devserver.sh): the API refuses sign-up requests since #45
     const su = (await api('POST', '/api/collections/_superusers/auth-with-password', { identity: 'admin@example.test', password: 'TestPass-12345' })).token;
-    await api('POST', '/api/collections/users/records', { email, password: pw, passwordConfirm: pw }, su);
-    const auth = await api('POST', '/api/collections/users/auth-with-password', { identity: email, password: pw });
+    const account = async n => { const email = 'perf' + Date.now() + n + '@example.test', pw = 'Perf-pass-123';
+      await api('POST', '/api/collections/users/records', { email, password: pw, passwordConfirm: pw }, su);
+      return api('POST', '/api/collections/users/auth-with-password', { identity: email, password: pw }); };
+    const auth = await account('');
     await api('POST', '/api/collections/characters/records', { ddb_id: 900000003, owner: auth.record.id, data: {}, visibility: 'private' }, auth.token);
-    const login = { fn: a => { try { if (!localStorage.getItem('perf-in')) { localStorage.setItem('pocketbase_auth', a); localStorage.setItem('perf-in', '1'); } } catch (_) {} }, arg: JSON.stringify({ token: auth.token, record: auth.record }) };
+    const login = signedIn(auth), board = await boardTable(account);
     { const ctx = await browser.newContext(); await ctx.addInitScript(login.fn, login.arg); const p = await ctx.newPage();
       await p.goto(B + '/900000003'); await p.waitForSelector('#vitals', { timeout: 90000 }); await p.waitForTimeout(1500); await ctx.close(); }
-    for (let i = 0; i < N; i++) runs.push(await run(browser, B, login));
+    for (let i = 0; i < N; i++) runs.push(await run(browser, B, login, board));
   } finally { await browser.close(); srv.closeAllConnections(); srv.close(); }
   for (const k of Object.keys(runs[0])) { R[k] = {}; for (const c of Object.keys(runs[0][k])) R[k][c] = median(runs.map(r => r[k][c])); }
   if (N > 1) console.log('(median of ' + N + ' runs)');
@@ -199,13 +227,15 @@ const median = xs => { const s = xs.slice().sort((a, b) => a - b); return s[(s.l
   console.log('page'.padEnd(12) + cols.map(c => c.padStart(9)).join('') + '   (ms; kb over the wire)');
   for (const [k, v] of Object.entries(R)) {
     if (k === 'engine') continue;
-    const b = BUDGET[k] || {}, bad = cols.filter(c => b[c] != null && v[c] > b[c]);
+    const b = BUDGET[k] || {}, bad = (WEIGHT ? ['kb'] : cols).filter(c => b[c] != null && v[c] > b[c]);
     over += bad.length;
     console.log(k.padEnd(12) + cols.map(c => String(v[c] ?? '').padStart(9)).join('') + (bad.length ? '   over budget: ' + bad.map(c => c + ' ' + v[c] + ' > ' + b[c]).join(', ') : ''));
   }
-  const eb = BUDGET.engine, ebad = Object.keys(eb).filter(c => R.engine[c] != null && R.engine[c] > eb[c]); over += ebad.length;
-  console.log('engine      derive ' + R.engine.derive + ' ms · render ' + R.engine.render + ' ms · tap (Coins +1) ' + R.engine.tap + ' ms' + (ebad.length ? '   over budget: ' + ebad.join(', ') : ''));
+  if (R.engine) {
+    const eb = BUDGET.engine, ebad = Object.keys(eb).filter(c => R.engine[c] != null && R.engine[c] > eb[c]); over += ebad.length;
+    console.log('engine      derive ' + R.engine.derive + ' ms · render ' + R.engine.render + ' ms · tap (Coins +1) ' + R.engine.tap + ' ms' + (ebad.length ? '   over budget: ' + ebad.join(', ') : ''));
+  }
   if (process.env.PERF_JSON) require('fs').writeFileSync(process.env.PERF_JSON, JSON.stringify(R, null, 1) + '\n');
-  console.log(over ? 'FAIL perf: ' + over + ' over budget' : 'PASS perf: every page within budget');
+  console.log(over ? 'FAIL perf: ' + over + ' over budget (make the page lighter, or raise BUDGET in tools/perf.js with the reason beside it)' : 'PASS perf: every page within budget');
   process.exitCode = over ? 1 : 0;
 })().catch(e => { console.log('FAIL perf crashed: ' + (e && e.stack || e)); process.exitCode = 1; });

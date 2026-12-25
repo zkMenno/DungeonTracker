@@ -125,7 +125,7 @@
     shown.forEach(x => { if (x.s.getBoundingClientRect().top <= line) c = x; });
     if (c && c.open) c.subs.forEach(h => { if (h.getBoundingClientRect().top <= line) sub = h; });
     if (c && c.s.getBoundingClientRect().bottom < line) c = null;   // past its end, before the next one
-    if (bar.getBoundingClientRect().top > 1) { c = null; sub = null; }   // the bar isn't stuck yet: you're still at the top
+    if (bar.getBoundingClientRect().top > (parseFloat(getComputedStyle(bar).top) || 0) + 1) { c = null; sub = null; }   // the bar isn't stuck yet (on a computer it sticks under the header, #1159): you're still at the top
     bar.classList.toggle('reading', !!c);
     secs.forEach(x => { if (x === c) x.link.setAttribute('aria-current', 'location'); else x.link.removeAttribute('aria-current'); });
     nowSec.textContent = c ? c.title.split(':')[0] : '';   // ("Map Mode: a simple VTT…": its name, so the line isn't cut on a phone, #1114)
