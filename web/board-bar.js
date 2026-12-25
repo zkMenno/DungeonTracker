@@ -97,6 +97,7 @@
     document.addEventListener('click', e => {
       const b = e.target.closest && e.target.closest('button'); if (!b || !PANELS.includes(b.id) || b.disabled || b.getAttribute('aria-pressed') === 'true') return;
       if (b.id === 'bdrawbtn') shut();
+      for (const x of document.querySelectorAll('.bphead')) if (x.parentElement.id !== 'bpop') x.parentElement.style.maxHeight = '';   // (the "?"'s, below)
       for (const o of pressed(PANELS)) if (o !== b) o.click();
     }, true);
     // Escape: the open flyout, else the open panels (not while typing; a token's pop, a question, a picked token or a
@@ -180,7 +181,9 @@
     + '<button type="button" class="iconbtn bpx" ' + close + ' aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div>' });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.bhelpbtn'); if (!b) return;
-    document.body.classList.toggle('bhelpon', !helpOn());
+    // on a phone the panel stands on the bottom edge: the help scrolls inside its height, so the "?" and ✕ stay under the finger (#1112)
+    const p = b.closest('.bphead').parentElement, on = !helpOn(); if (innerWidth <= 640) p.style.maxHeight = on ? p.offsetHeight + 'px' : '';
+    document.body.classList.toggle('bhelpon', on);
     for (const x of document.querySelectorAll('.bhelpbtn')) x.setAttribute('aria-expanded', String(helpOn()));
   });
 

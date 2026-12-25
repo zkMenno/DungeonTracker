@@ -498,7 +498,7 @@
   // carry their number alone in the middle, where the row below can't cover it, and under 14 px none do (#1029); and
   // the DM's AC badges by a square's size on screen (#1027: touching tokens' labels ran into each other): shown from
   // 56 px, where they fit; the token's card has it at any size
-  function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); b.classList.toggle('dots', s < 14); } }
+  function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); b.classList.toggle('sm', s < 22); b.classList.toggle('dots', s < 14); } }
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px)' + (st.view.r ? ' rotate(' + (st.view.r * 90) + 'deg)' : '') + ' scale(' + st.view.z + ')';
@@ -1151,10 +1151,10 @@
     if (hasPic) { if (img.dataset.k !== key) { img.src = i.pic; img.dataset.k = key; } img.hidden = false; ini.textContent = ''; }
     else { img.hidden = true; img.removeAttribute('src'); img.dataset.k = ''; ini.textContent = useLook ? '' : i.emo || signs[t.id] || initialOf(i.name) + (i.foe ? copyNo(i.name) : ''); }   // (an enemy with no picture or type icon: F1, F2… as the badge says, #1027)
     ini.classList.toggle('long', ini.textContent.length > 2);
-    // a character on tiny squares (#1158; acFit's .dots): its sign on its colour, the picture away; a tile of one square when
-    // others stand against it, so no neighbour covers the letter
-    const sign = signs[t.id] || ''; el.classList.toggle('hero', !!sign);
-    if (sign) { const f = el.querySelector('.bface'); if (f.dataset.sign !== sign) f.dataset.sign = sign; f.classList.toggle('two', sign.length > 1); el.classList.toggle('tight', grown >= 1.5 && touched(t)); }   // (.dots squares are always drawn grown this far)
+    // on tiny squares (#1158; acFit's .sm and .dots) a character, and an enemy of one square (G2), show their sign on their colour; a
+    // tile of one square when others stand against them, so no neighbour covers it
+    const sign = signs[t.id] || (t.k === 'f' && t.sz === 1 ? initialOf(i.name) + copyNo(i.name) : ''); el.classList.toggle('sgn', !!sign); el.classList.toggle('plain', i.foe || !hasPic);
+    if (sign) { const f = el.querySelector('.bface'); if (f.dataset.sign !== sign) f.dataset.sign = sign; f.classList.toggle('two', sign.length === 2); f.classList.toggle('three', sign.length > 2); el.classList.toggle('tight', grown >= 1.4 && touched(t)); }   // (.sm squares are always drawn grown this far)
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
     // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
     const useBadge = useLook || (i.foe && hasPic);
@@ -2362,7 +2362,7 @@
     if (!p || !el || !p.classList.contains('sheet') || st.zLock) return;
     const r = el.getBoundingClientRect(), low = innerHeight - p.offsetHeight - 12, tb = $('#bturnbar'), top = Math.max(64 + stageBar(), tb && !tb.hidden ? tb.getBoundingClientRect().bottom + 8 : 0);   // under the turn strip
     if (r.bottom <= low || low - top < r.height) return;
-    const x0 = st.pop.was ? st.pop.was.x0 : v.x, y0 = st.pop.was ? st.pop.was.y0 : v.y, rl = $('#bbar'), rr = rl && !p.classList.contains('over') ? rl.getBoundingClientRect().right + 12 : 0, g = glideOn(true);
+    const x0 = st.pop.was ? st.pop.was.x0 : v.x, y0 = st.pop.was ? st.pop.was.y0 : v.y, rl = $('#bbar'), rr = rl && !p.classList.contains('over') ? rl.getBoundingClientRect().right + 12 + 1.5 * G().sq * v.z : 0, g = glideOn(true);
     v.y -= Math.round((r.top + r.bottom) / 2 - (top + low) / 2); if (r.left < rr) v.x += Math.round(rr - r.left);
     st.pop.was = { x0, y0, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid();
   }
@@ -2484,7 +2484,7 @@
     // lost focus, so Enter did nothing and a phone's keyboard closed (#617). The name only: the HP box keeping focus
     // after a tap would hold an iPhone's keyboard open over the board
     const fo = document.activeElement, keep = fo && fo.id === 'bpname' && p.contains(fo) ? [fo.id, fo.selectionStart, fo.selectionEnd] : null;
-    p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2 class="bpname2' + (st.pop.full ? ' full' : '') + '" data-act="popname" title="' + esc(i.name) + '">' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + nameCut(i.name, 'bpnm') + '</h2>'
+    p.innerHTML = '<div class="bphead"><span class="bdot" aria-hidden="true" style="--ring:' + i.ring + '">' + esc(i.emo ? '' : signs[t.id] || initialOf(i.name) + (i.foe ? copyNo(i.name) : '')) + '</span><h2 class="bpname2' + (st.pop.full ? ' full' : '') + '" data-act="popname" title="' + esc(i.name) + '">' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + nameCut(i.name, 'bpnm') + '</h2>'
       + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
       + '<button type="button" class="iconbtn bpx" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + sizeRow(t, i, off) + heightRow(t, off) + dmTools;

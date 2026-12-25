@@ -1,4 +1,4 @@
-// Who is who on a phone's map (#1158, #1164; web/board.js signsNow, paintPop and popClear, web/board.css .hero, web/board-bar.js).
+// Who is who on a phone's map (#1158, #1164; web/board.js signsNow, paintPop and popClear, web/board.css .sgn, web/board-bar.js).
 // Why: at Fit on a phone a party's tokens were plain dots, so only colour told them apart; the token card lay over the tools;
 // and a long press low on the map pressed an item of the menu that opened under the finger.
 // A code table, a party of eight standing together (two K's, two P's, a 30-letter name, Æ) and ten enemies far off, by API;
@@ -55,13 +55,15 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
             over: [[.5, .5], [.2, .5], [.8, .5]].some(([x, y]) => { const e = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !e || !e.closest('.btok[data-id="' + id + '"]'); }) }; }); }, heroes);
       ok('#1158. ' + at + ': at Fit every party token has a sign, all different', new Set(q.map(x => x.sign)).size === 8 && q.every(x => x.sign && x.sign !== 'none') && q[2].sign === 'Pi' && q[3].sign === 'Pp', q);
       ok('#1158. ' + at + ': …large enough, white on its colour at 4.5:1, nothing over it', q.every(x => x.px >= 7.5 && x.ratio >= 4.5 && !x.over), q);
+      const foes = await d.evaluate(() => [...document.querySelectorAll('.btok.foe .bface')].map(f => getComputedStyle(f, '::before').content.replace(/"/g, '')));
+      ok('#1158. ' + at + ': …and every goblin its letter and number', new Set(foes).size === 10 && foes.every(x => /^G\d+$/.test(x)), foes);
       await d.screenshot({ path: watch.shot('boardwho-fit-' + w + (dark ? '-dark' : '') + '.png') });
     }
     // in a fight: nothing that hangs off a token lies over the next one's letter, and the turn still shows
     { const list = heroes.map((c, i) => ({ n: NAMES[i], t: 20 - i, c })), since = Date.now() - 9000;
       const r = await call(d, '/api/tables/turns', { table: tid, turns: { since, round: 1, cur: 2, list }, dm: { since, round: 1, cur: 2, list: list.map(x => Object.assign({ k: 'c:' + x.c }, x)) } });
       ok('#1158. in a fight the active token wears a brass frame', r.s === 200 && await watch.until(d, i => { const e = document.querySelector('.btok[data-id="' + i + '"].active .bface'); return !!e && getComputedStyle(e).boxShadow.split('px,').length > 1; }, heroes[2]), r);
-      const seen = await d.evaluate(() => [...document.querySelectorAll('.hero.tight')].map(e => ({ n: e.getAttribute('aria-label'), off: [...e.querySelectorAll('.bhp,.bconds,.bht')].filter(x => x.getClientRects().length).map(x => x.className) })).filter(x => x.off.length));
+      const seen = await d.evaluate(() => [...document.querySelectorAll('.sgn.tight')].map(e => ({ n: e.getAttribute('aria-label'), off: [...e.querySelectorAll('.bhp,.bconds,.bht')].filter(x => x.getClientRects().length).map(x => x.className) })).filter(x => x.off.length));
       ok('#1158. …and no bar, icon or arrow lies over a letter', !seen.length && await d.evaluate(i => getComputedStyle(document.querySelector('.btok[data-id="' + i + '"]'), '::before').display === 'none', heroes[2]), seen);
       await d.screenshot({ path: watch.shot('boardwho-fight-390-dark.png') });
       // the open card in a fight: its token isn't under the turn strip either
@@ -109,7 +111,8 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
       await watch.tool(d, btn); await d.waitForSelector(panel + ':not([hidden]) .bhelpbtn');
       await settled(); const vis = () => d.evaluate(s => [...document.querySelectorAll(s + ' .bhow')].map(e => e.getClientRects().length > 0), panel), before = await vis();
       await d.screenshot({ path: watch.shot('boardwho-help' + panel.replace('#', '-') + '.png') });
-      await d.click(panel + ' .bhelpbtn'); const after = await vis();
+      const q0 = await box(panel + ' .bhelpbtn'); await d.click(panel + ' .bhelpbtn'); const after = await vis(), q1 = await box(panel + ' .bhelpbtn');
+      ok('#1112. ' + panel + ': the "?" stays under the finger', Math.abs(q0.y - q1.y) < 1, { q0, q1 });
       ok('#1112. ' + panel + ': its help folds behind "?"', before.length > 0 && !before.includes(true) && !after.includes(false), { before, after });
       await d.click(panel + ' .bhelpbtn'); await d.click(panel + ' .bpx');
     }

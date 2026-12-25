@@ -637,20 +637,22 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
 /* tiny squares (#1029): in a crowd the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
 #btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}
 #btokens.acx .btok.numd :is(.bbadge span,.bface img,.blook){display:none}
-#btokens.dots .btok:not(.hero):is(.numd,:not(:has(.bbadge:not([hidden])))) :is(.bbadge,.bini){display:none}
-#btokens.dots .btok:not(.hero):is(.numd,:not(:has(.bbadge:not([hidden])))) .bface{background:var(--ring)}   /* a dot in its ring's colour: dark on dark vanished */
-/* …but a character keeps a sign (#1158): its letter in white on its colour, darkened to 4.5:1; a square tile, one square wide, where others touch it */
-#btokens.dots .hero{z-index:2} #btokens.dots .hero.active{z-index:3}
-#btokens.dots .hero .bface>*{display:none}
-#btokens.dots .hero .bface{background:color-mix(in srgb,var(--ring) 72%,#000)}
-#btokens.dots .hero .bface::before{content:attr(data-sign);position:relative;z-index:1;font:700 calc(var(--sq) * .64)/1 var(--f-display,inherit);color:#fff}
-#btokens.dots .hero .bface.two::before{font-size:calc(var(--sq) * .5);letter-spacing:-.02em}
-#btokens.dots .hero.tight{pointer-events:none}   /* its own tile only: its grown box lies over the neighbour's letter */
-#btokens.dots .hero.tight .bface{pointer-events:auto;inset:17%;border-radius:22%;box-shadow:0 0 0 calc(.75px * var(--iz,1)) var(--surface)}
+#btokens.dots .btok:not(.sgn,:has(.bbadge:not([hidden]))) .bini{display:none}
+#btokens.dots .btok:not(.sgn,:has(.bbadge:not([hidden]))) .bface{background:var(--ring)}   /* a summon: a dot in its caster's colour; dark on dark vanished */
+/* …but a character and an enemy keep their sign (#1158; web/board.js paintToken): white on their colour, darkened to 4.5:1. A disc on
+   its own; a tile of one square where others touch it, and that one already under 22 px (.sm), unless it has a picture to show */
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain){z-index:2} #btokens.sm .sgn.active{z-index:3}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) :is(.bface>*,.bbadge){display:none}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface{background:color-mix(in srgb,var(--ring) 72%,#000)}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface::before{content:attr(data-sign);position:relative;z-index:1;font:700 calc(var(--sq) * .64)/1 var(--f-display,inherit);color:#fff;font-variant-numeric:lining-nums}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) * .5);letter-spacing:-.02em}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface.three::before{font-size:calc(var(--sq) * .36);letter-spacing:-.03em}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain){pointer-events:none}   /* its own tile only: its grown box lies over the neighbour's letter */
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface{pointer-events:auto;inset:17%;border-radius:22%;box-shadow:0 0 0 calc(.75px * var(--iz,1)) var(--surface)}
 /* …and what hangs outside the tile covers the next one's letter: the bar, conditions and height are in its card; whose turn it is, a brass frame instead of the ▶ */
-#btokens.dots .hero.tight :is(.bhp,.bconds,.bht),#btokens.acx .hero.tight.active::before{display:none}
-#btokens.dots .hero.tight.active .bface{box-shadow:0 0 0 calc(1.75px * var(--iz,1)) var(--brass),0 0 0 calc(2.25px * var(--iz,1)) var(--surface)}
-#btokens.dots .hero.tight.next .bface{outline-offset:calc(-1px * var(--iz,1))}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) :is(.bhp,.bconds,.bht),#btokens.sm .sgn.tight.active::before{display:none}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).active .bface{box-shadow:0 0 0 calc(1.75px * var(--iz,1)) var(--brass),0 0 0 calc(2.25px * var(--iz,1)) var(--surface)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).next .bface{outline-offset:calc(-1px * var(--iz,1))}
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
