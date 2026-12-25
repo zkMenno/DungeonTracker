@@ -22,4 +22,22 @@
       <a class="btn cta" href="/#signin">{{common.signedIn.retry}}</a>
     </div>
   </div>
+  <!-- the same two cards after linking a login under Settings (#1083) -->
+  <div class="lostcard" id="linkok" hidden>
+    <div class="lostdie" aria-hidden="true"><svg viewBox="0 0 100 100"><use href="#d20"/></svg><span>20</span></div>
+    <p class="eyebrow">{{common.signedIn.linkEyebrow}}</p>
+    <h1 class="lost-title">{{common.signedIn.linkTitle}}</h1>
+    <p class="signedtext">{{common.signedIn.linkText}}</p>
+    <div class="lostbtns">
+      <a class="btn cta" href="/"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{common.signedIn.home}}</a>
+    </div>
+  </div>
+  <div class="lostcard" id="linkfail" hidden>
+    <p class="eyebrow">{{common.signedIn.linkFailedEyebrow}}</p>
+    <h1 class="lost-title">{{common.signedIn.linkFailedTitle}}</h1>
+    <p class="signedtext">{{common.signedIn.linkFailedText}}</p>
+    <div class="lostbtns">
+      <a class="btn cta" href="/">{{common.signedIn.home}}</a>
+    </div>
+  </div>
 </main>

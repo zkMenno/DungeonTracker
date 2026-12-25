@@ -18,7 +18,7 @@ s, r = req('PATCH', '/api/collections/users/records/'+ip, {'password': 'New-Pass
 check('a PATCH with password + the right oldPassword answers 400', s == 400, [s, r])
 check('…and the password is unchanged (the old one signs in, the new one doesn’t)', signin('h388p@example.test', 'Passw0rd-h388p') == 200 and signin('h388p@example.test', 'New-Pass-9999') == 400)
 s, r = req('PATCH', '/api/collections/users/records/'+ip, {'oldPassword': 'guess-1'}, tp)
-check('oldPassword alone (a guess) is refused before it is checked', s == 400 and 'Account tab' in msg(r), [s, r])
+check('oldPassword alone (a guess) is refused before it is checked', s == 400 and 'Settings tab' in msg(r), [s, r])
 s, r = req('PATCH', '/api/collections/users/records/'+ip, {'username': 'h388-renamed'}, tp)
 check('a username change still works', s == 200 and r.get('username') == 'h388-renamed', [s, r])
 s, r = req('PATCH', '/api/collections/users/records/'+ip, {'password': 'Super-Set-1234', 'passwordConfirm': 'Super-Set-1234'}, SU)
