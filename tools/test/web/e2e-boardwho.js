@@ -115,6 +115,9 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
       const q0 = await box(panel + ' .bhelpbtn'); await d.click(panel + ' .bhelpbtn'); const after = await vis(), q1 = await box(panel + ' .bhelpbtn');
       ok('#1112. ' + panel + ': the "?" stays under the finger', Math.abs(q0.y - q1.y) < 1, { q0, q1 });
       ok('#1112. ' + panel + ': its help folds behind "?"', before.length > 0 && !before.includes(true) && !after.includes(false), { before, after });
+      if (btn === '#btabbtn') { await d.click('#bpanel [data-act="linkmake"]'); await d.waitForSelector('#bpanel .blinkqr svg'); await settled();
+        const s = await d.evaluate(() => { const p = document.querySelector('#bpanel'); return { h: p.offsetHeight, need: p.scrollHeight, most: Math.floor(innerHeight * .55), held: p.style.maxHeight }; });
+        ok('#1112. with the help open, a new code gets the panel\'s full room', !s.held && s.h >= Math.min(s.need, s.most) - 2, s); }
       await d.click(panel + ' .bhelpbtn'); await d.click(panel + ' .bpx');
     }
     ok('no errors on the page', !d.errs.length, d.errs.slice(0, 5));
