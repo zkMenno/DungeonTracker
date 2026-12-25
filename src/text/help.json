@@ -258,7 +258,7 @@
     "li24": "<b>Invite your party</b> on the Campaigns tab.",
     "li25": "<b>Join a campaign</b> there: paste its D&D Beyond link or your DM’s table code.",
     "hGifts": "Giving and asking for items",
-    "pGifts": "Your verified character can give items to the others in its D&D Beyond campaign, and ask for theirs. The other character must be verified too, its sheet can’t be <b>Private</b> or <b>Hidden</b>, and you need a connection.",
+    "pGifts": "Your verified character can give items to the others in its D&D Beyond campaign, and ask for theirs. The other character must be verified too, its sheet can’t be <b>Private</b> or <b>Hidden</b>, and you need to be online.",
     "liGive": "<b>Give:</b> on <b>🎒 Gear</b>, tap <b>Edit</b> on the item, then <b>Give…</b>, and pick who gets it. It leaves your list and waits under <b>Lost or left behind</b>. Changed your mind? Tap <b>Take back</b> there before they accept.",
     "liAsk": "<b>Ask:</b> on a party member’s sheet, open <b>🎒 Gear</b>, tap <b>Edit</b> on the item, then <b>Ask for it…</b> and they choose <b>Give</b> or <b>Refuse</b>.",
     "liGiftCards": "<b>Gifts and asks</b>, at the top of <b>🎒 Gear</b>, holds what waits for your answer, gifts from your DM too. Your own asks are there as well, with <b>Take back</b>.",
