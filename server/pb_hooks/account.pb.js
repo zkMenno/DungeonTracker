@@ -1,7 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Account settings routes: set, change or remove a password, change the email, sign out everywhere else.
 // Called from the Account tab on the home page (web/index.js). All routes need a signed-in user.
-// Also: a Google/Apple/Discord/Twitch sign-in is refused while signed in; ten password tries per account per 15 minutes
+// Also: a Google/Apple/Discord/Twitch sign-in is refused while signed in, except to link that login after an emailed
+// code (#1083); ten password tries per account per 15 minutes
 // (three tries per sign-in code is in Go: otpTries in server/pocketbase-main.go).
 // Most players sign in with emailed codes and never had a password, so no change asks for the old one. Proof comes
 // from 6-digit codes instead: a password change sends one to the current email; an email change sends one to the new
@@ -11,23 +12,63 @@
 // Each handler runs in its own VM, so every constant and helper is defined inside the handler that uses it.
 // Every route that changes the password or email answers with a fresh token: PocketBase ends the old sessions.
 
-// ── Signing in with Google, Apple, Discord or Twitch never links to a signed-in account ──────────────────────────────
+// ── Google, Apple, Discord or Twitch while signed in: only to link that login, with a permission from an emailed code ──
 // PocketBase attaches a provider login to whoever is signed in when the OAuth2 call arrives (its "fallback" record).
 // Someone holding a player's signed-in phone or token could so add their own Google login to that account: a way back
 // in that "sign out everywhere", a password change or removal don't end (security audit 1 Nov 2026). The app's
-// buttons only show to signed-out visitors (web/index.js clears any stale session first), so a signed-in OAuth2
-// request is always refused. Linking by email (an existing account with the provider's confirmed address) still works.
+// sign-in buttons only show to signed-out visitors (web/index.js clears any stale session first), so a signed-in OAuth2
+// request is refused, unless it carries the one-use key of a "link" code this account's owner just typed (#1083, Menno
+// 25 Dec; /api/account/confirm below, link_utils.js). The key ties the permission to the browser that typed the code.
+// PocketBase picks the account that already has this login first, then the signed-in one: so a login of another account,
+// or one whose address is another account's (that player's own "Continue with Google" would open this account), is
+// refused before anything is written. The account is read again here, after the exchange with the service (up to 30 s):
+// a "sign out everywhere" or a new password in between wins. Linking refuses an unverified account. The answer's token
+// is for the same account. One hook holds all of this: PocketBase loads the hook files in no fixed order (a Go map), so
+// two files' hooks on one event run in either order (it was split with ddb.pb.js, which reset an unverified account
+// before this refusal about every other start; found 25 Dec).
+// Linking by email (an existing account with the provider's confirmed address) still works.
 // A new account from an outside login takes its fields from the provider only: the request's own createData (an email,
 // a password) is dropped. With it, a script could ask for a taken address and get "Value must be unique" back, or make
-// an account with a password for any address (#45 review, 12 Nov 2026). The app never sends createData.
+// an account with a password for any address (#45 review, 12 Nov 2026). The app sends only its link key in it (above).
 onRecordAuthWithOAuth2Request((e) => {
-  if (e.auth) throw new BadRequestError("{{plain:server.account.signOutFirst}}");
+  const key = String((e.createData || {}).link || "");   // (null when the page sends none)
   e.createData = {};
-  return e.next();
+  if (!key) {
+    if (e.auth) throw new BadRequestError("{{plain:server.account.signOutFirst}}");
+    // the provider proves the address, so a password set on an unverified account before that (by whoever typed this
+    // email) stops working, and any outside login linked to it before the proof goes too: someone who signed up with
+    // your address could otherwise keep a way in (security review 29 Oct 2026; the emailed code does the same, ddb.pb.js)
+    if (e.record && !e.record.verified()) {
+      e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
+      try { for (const x of $app.findAllExternalAuthsByRecord(e.record)) $app.delete(x); } catch (err) { $app.logger().warn("oauth links not cleared", "error", String(err)); }
+    }
+    return e.next();
+  }
+  if (!e.auth || e.auth.collection().name !== "users") throw new BadRequestError("{{plain:server.account.linkSignedOut}}");
+  const L = require(`${__hooks}/link_utils.js`), mu = require(`${__hooks}/mail_utils.js`), st = $app.store(), id = e.auth.id;
+  const got = L.take(st, id, e.providerName, key, Date.now());
+  if (!got) throw new BadRequestError("{{plain:server.account.linkAgain}}");
+  const me = $app.findRecordById("users", id);
+  if (me.tokenKey() !== e.auth.tokenKey()) throw new BadRequestError("{{plain:server.account.linkSignedOut}}");
+  if (!me.verified()) throw new BadRequestError("{{plain:server.account.linkUnverified}}");
+  // a login that can't be linked here gives the permission back: another one may be picked without a new code
+  const no = text => { L.putBack(st, id, got); throw new BadRequestError(text); };
+  if (e.record && e.record.id !== id) no("{{plain:server.account.linkTaken}}");
+  const other = mu.findAnyCase(e.oAuth2User.email);
+  if (other && other.id !== id) no("{{plain:server.account.linkTaken}}");
+  const mine = $app.findAllExternalAuthsByRecord(me).find(x => x.provider() === e.providerName);
+  if (mine && mine.providerId() !== e.oAuth2User.id) no("{{plain:server.account.linkOther}}");
+  e.next();
+  if (mine) return;   // this very login was linked already: nothing new, no mail
+  const s = $app.settings().meta, name = L.nameOf(e.providerName);
+  try { $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: me.email() }],
+    subject: "{{plain:emails.linked.subject name=" + name + "}}",
+    html: mu.layout({ title: "{{plain:emails.linked.title name=" + name + "}}", lead: "{{emails.linked.lead name=" + mu.esc(name) + "}}", note: "{{emails.linked.note}}" }) })); }
+  catch (err) { $app.logger().warn("linked-login mail not sent", "error", String(err)); }
 }, "users");
 
 // ── Codes for a password or email change ───────────────────────────────────────────────────────────────────
-// POST /api/account/code {purpose: "password"} | {purpose: "delete"} | {purpose: "email", email} → {sent, current}
+// POST /api/account/code {purpose: "password"} | {purpose: "delete"} | {purpose: "link", provider} | {purpose: "email", email} → {sent, current}
 // Sends the code(s) and stores {purpose, to, code, code2, at, tries} under "acct:<user id>".
 // The one-a-minute limit is checked before any account lookup, so the "address already has an account" branch can't be
 // probed in bulk. That branch answers exactly like a real send, in about the same time, and counts against the same
@@ -35,7 +76,7 @@ onRecordAuthWithOAuth2Request((e) => {
 // never be confirmed (tools/test/web/emailhinttest.py).
 routerAdd("POST", "/api/account/code", (e) => {
   const body = e.requestInfo().body || {}, me = e.auth;
-  const purpose = body.purpose === "email" || body.purpose === "delete" ? body.purpose : "password";
+  const purpose = ["email", "delete", "link"].indexOf(body.purpose) >= 0 ? body.purpose : "password";
   let to = me.email();
   const key = "acct:" + me.id, ask = "acct-ask:" + me.id;
   // the address is checked for its shape first (a typo doesn't use up the minute; the check reveals nothing)
@@ -43,6 +84,13 @@ routerAdd("POST", "/api/account/code", (e) => {
     to = String(body.email || "").trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
     if (to === me.email().toLowerCase()) throw new BadRequestError("{{plain:server.account.thatSAlreadyYour}}");
+  }
+  // linking a login (#1083): only a service this server offers, and a verified account (these too don't use up the minute)
+  const provider = purpose === "link" ? String(body.provider || "") : "";
+  if (purpose === "link") {
+    const o = $app.findCollectionByNameOrId("users").oauth2;
+    if (!o.enabled || !o.providers.some(p => p.name === provider)) throw new BadRequestError("{{plain:server.account.linkNoService}}");
+    if (!me.verified()) throw new BadRequestError("{{plain:server.account.linkUnverified}}");
   }
   // one request a minute, read and counted in one atomic step (setFunc, #88), before anything that touches accounts
   // (so the "already has an account" answer below can't be asked for in bulk, not even by requests sent all at once)
@@ -56,7 +104,7 @@ routerAdd("POST", "/api/account/code", (e) => {
   if (purpose === "email") { try { $app.findAuthRecordByEmail("users", to); taken = true; } catch (_) {} }
   const code = $security.randomStringWithAlphabet(6, "0123456789");
   const code2 = purpose === "email" ? $security.randomStringWithAlphabet(6, "0123456789") : "";
-  $app.store().set(key, JSON.stringify({ purpose, to, code, code2, at: Date.now(), tries: 0 }));
+  $app.store().set(key, JSON.stringify({ purpose, to, code, code2, provider, at: Date.now(), tries: 0 }));
   const s = $app.settings().meta;
   // sends one code mail; `what` completes "Your code to …"
   // the email budget (mail_utils.js allowMail) counts these too; over it the request fails before anything is sent.
@@ -73,7 +121,8 @@ routerAdd("POST", "/api/account/code", (e) => {
     if (taken) sleep(150 + Math.floor(Math.random() * 250)); else mail(to, code, "{{plain:emails.codeFor.changeEmail}}");
     mail(me.email(), code2, "{{plain:emails.codeFor.moveAccount email=" + to.replace(/[<>&"]/g, "") + "}}");
   }
-  else mail(to, code, purpose === "delete" ? "{{plain:emails.codeFor.deleteAccount}}" : "{{plain:emails.codeFor.newPassword}}");
+  else mail(to, code, purpose === "delete" ? "{{plain:emails.codeFor.deleteAccount}}"
+    : purpose === "link" ? "{{plain:emails.codeFor.linkLogin name=" + require(`${__hooks}/link_utils.js`).nameOf(provider) + "}}" : "{{plain:emails.codeFor.newPassword}}");
   return e.json(200, { sent: to, current: purpose === "email" ? me.email() : "" });
 }, $apis.requireAuth("users"));
 
@@ -82,7 +131,8 @@ routerAdd("POST", "/api/account/code", (e) => {
 // the code proved it). Three wrong tries or 10 minutes end the request. The email is checked for an existing account
 // again here, because one may have signed up with it since the code went out. The old address gets a notice.
 // A "delete" code changes nothing here: it allows this account's own delete for the next 10 minutes (the delete hook
-// below, #453), and the answer carries no new token.
+// below, #453), and the answer carries no new token. A "link" code changes nothing either: its answer carries the key that
+// lets this browser link one login of that service in the next 10 minutes (the sign-in hook at the top, #1083).
 routerAdd("POST", "/api/account/confirm", (e) => {
   const body = e.requestInfo().body || {}, key = "acct:" + e.auth.id, raw = String($app.store().get(key) || "");
   if (!raw) throw new BadRequestError("{{plain:server.account.askForACode}}");
@@ -102,6 +152,12 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   if (st.purpose === "delete") {
     $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id); $app.store().set("del-ok:" + e.auth.id, String(Date.now()));
     return e.json(200, { ok: true, purpose: "delete" });
+  }
+  if (st.purpose === "link") {
+    const pass = $security.randomString(32);
+    $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id);
+    require(`${__hooks}/link_utils.js`).give($app.store(), e.auth.id, st.provider, pass, Date.now());
+    return e.json(200, { ok: true, purpose: "link", key: pass });
   }
   const rec = $app.findRecordById("users", e.auth.id);
   if (st.purpose === "password") { rec.setPassword(pw); rec.set("pw_set", true); }
