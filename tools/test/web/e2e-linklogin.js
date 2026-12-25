@@ -146,6 +146,16 @@ const B = watch.B, { ok } = watch, SINK = process.env.MAILSINK || '/tmp/mailsink
       const now = await y.evaluate(() => { const a = JSON.parse(localStorage.getItem('pocketbase_auth') || 'null'); return a ? a.record.id : ''; });
       ok(other ? 'another account signed in meanwhile in another tab: it stays signed in' : 'signed out meanwhile in another tab: nobody is signed back in', now === (other ? other.id : ''), now); await x.context().close(); }
 
+    // ── leaving the account in this tab, or a list that can't load, ends the open try: finishing at the service links nothing ──
+    const L = await account('el'); await api('/api/collections/_externalAuths/records', { collectionRef: 'users', recordRef: L.id, provider: 'discord', providerId: 'dl' + t }, su);
+    for (const [i, [what, leave]] of [
+      ['signed out in this tab', x => x.evaluate(() => signOut(true))],
+      ['Add another account in this tab', x => x.evaluate(() => addAnotherAccount())],
+      ['the list of logins can no longer load', async x => { await x.route(/_externalAuths/, r => r.request().method() === 'GET' ? r.abort() : r.continue()); await x.click('[data-unlink]'); await x.click('.askpop [data-a="1"]'); }],
+    ].entries()) { const x = await signedIn(L); await toOpen(x, L, 'google'); who = 'l' + i + t + '|l' + i + t + '@example.test'; w = await openWin(x);
+      await leave(x); await x.waitForTimeout(500); await w.click('#yes').catch(() => {}); await x.waitForTimeout(2000);
+      ok(what + ': finishing at the service links nothing', !(await rows(L)).some(r => /^google/.test(r)), await rows(L)); await x.context().close(); }
+
     // ── 320 px and 200 % text ──
     for (const scale of [1, 2]) { const F = await account('ef' + scale), z = await signedIn(F, { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
       if (scale > 1) { const c = await z.context().newCDPSession(z); await c.send('Emulation.setEmulatedOSTextScale', { scale }); await z.reload(); await z.waitForSelector('#add'); await settings(z); }

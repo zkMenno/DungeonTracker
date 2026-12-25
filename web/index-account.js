@@ -79,7 +79,7 @@ const account = (path, body) => pb.send('/api/account/' + path, { method: 'POST'
 // taken too, and changes nothing here. Then this says the code isn't right, never "saved" (review of #1083).
 const confirmCode = async (purpose, body) => { const r = await account('confirm', body); if (r.purpose !== purpose) throw new Error('{{plain:server.account.thatCodeIsnT}}'); return r; };
 // The open link box and its try end when the page draws the Settings tab again (bindSec sets it)
-let stopLinking = () => {};
+let stopLinking = () => {}, linkWatch = null;
 // Runs fn with btn switched off until it settles, so a double tap on a slow connection sends one request, not two (QA
 // 26 Nov, #14: a second "confirm" used up a code try or swapped the success note for "code used"). A button that is
 // already busy does nothing.
@@ -253,6 +253,10 @@ function bindSec() {
   const stopTry = l => { l.n++; if (l.pb2) { l.pb2.cancelRequest('link'); l.pb2 = null; linkMark(true); } l.waiting = false; };
   const closeLink = () => { if (!link) return; const l = link; link = null; stopTry(l); l.box.remove(); l.btn.setAttribute('aria-expanded', 'false'); };
   stopLinking(); stopLinking = closeLink;
+  // …and when another account, or nobody, is signed in here: every sign-out and switch passes this one place. Without it
+  // the service's window could still link its login to the account that was just left (review of #1083)
+  const mine = (pb.authStore.record || {}).id;
+  if (linkWatch) linkWatch(); linkWatch = pb.authStore.onChange((_, r) => { if (!r || r.id !== mine) stopLinking(); });
   const linkRows = () => pb.collection('_externalAuths').getFullList({ filter: pb.filter('recordRef = {:id}', { id: pb.authStore.record.id }), requestKey: null });
   // the login is there: say so, draw the rows and the sign-in list again
   const linkDone = async l => { link = null; await paintLinks(); paintSignins(); done('{{plain:home.account.linkDone service=' + l.name + '}}', '{{plain:home.account.linkDoneText}}'); const h = $('#sectitle'); if (h) h.focus(); };   // (not on Disconnect)
@@ -322,7 +326,7 @@ function bindSec() {
     const box = $('#seclinks'), txt = $('#seclinktxt'); if (!box || !txt) return;
     let list = [];
     try { list = await linkRows(); }
-    catch (_) { txt.textContent = '{{plain:home.account.linkedCouldnt}}'; box.innerHTML = ''; return; }
+    catch (_) { closeLink(); txt.textContent = '{{plain:home.account.linkedCouldnt}}'; box.innerHTML = ''; return; }
     // the services this server offers that aren't linked yet, each with a Link button (none when they can't be read)
     let more = []; try { more = (await fetchProviders()).map(p => p.name).filter(n => !list.some(l => l.provider === n)); } catch (_) {}
     if (!box.isConnected) return;

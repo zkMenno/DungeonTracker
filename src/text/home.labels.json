@@ -324,7 +324,7 @@
     "linkedLoading": "…while the list loads",
     "linkedNone": "…when none are linked",
     "linkedSome": "…when some are linked (listed under it, each with Disconnect)",
-    "linkedHow": "…under the list: how to link one (sign out, sign in with it using the same email)",
+    "linkedHow": "…under the list: how to link one (Link, then a code by email)",
     "linkOne": "Button on a service that isn't linked yet",
     "linkSending": "Linking a login: while the code is sent",
     "linkCheck": "Linking a login: the button after typing the code",
