@@ -40,10 +40,15 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
     ok(at + 'none on a reload', await p.evaluate(() => gates.length === 0));
     await p.context().close();
   }
-  { // a slow line, no list on this device yet: the page's one question takes longer than the welcome lasts (#1132)
-    const p = await phone({ serviceWorkers: 'block' }); await card(p); await ready(p);
-    await p.route(/collections\/characters\/records/, async r => { await new Promise(f => setTimeout(f, 1000)); await r.continue().catch(() => {}); }); await p.click('#pwgo'); await gone(p);
-    const g = await p.evaluate(() => gates); ok('a slow line: the welcome comes with the page, ☰ under the finger when it goes', g.length === 1 && g[0].menu, g); await p.context().close(); }
+  // a slow line, no list on this device yet: the page's one question takes longer than the welcome lasts, then is answered or fails (#1132)
+  for (const fails of [false, true]) { const p = await phone({ serviceWorkers: 'block' }), at = 'a slow line' + (fails ? ', the question failing: ' : ': '); let asked = 0, go; const held = new Promise(r => { go = r; });
+    await card(p); await ready(p); await p.route(/collections\/characters\/records\?page=1&perPage=1&/, async r => { asked++; await held; await (fails ? r.abort() : r.continue()); });
+    const box = await p.locator('#pwgo').boundingBox(); await p.click('#pwgo'); await p.waitForFunction(() => pb.authStore.isValid && document.querySelector('#login').inert);
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await p.waitForTimeout(800);   // (longer than the welcome lasts: nothing may start or go in it)
+    const w = await p.evaluate(() => ({ n: gates.length, note: document.querySelector('#msg').textContent, card: !!document.querySelector('#login') }));
+    ok(at + 'the card waits and says so, a second tap does nothing', w.n === 0 && /^Signing in/.test(w.note) && w.card && asked === 1, { w, asked });
+    go(); await gone(p); const g = await p.evaluate(() => ({ gates, note: document.querySelector('#msg.show') && document.querySelector('#msg').textContent, add: !!document.querySelector('#add'), inn: pb.authStore.isValid }));
+    ok(at + 'then one welcome, with the page: ☰ under the finger when it goes', g.gates.length === 1 && g.gates[0].menu && g.add && g.inn && !/^Signing in/.test(g.note || ''), g); await p.context().close(); }
   { // an emailed code
     const p = await phone(), em = mail(); await p.goto(B + '/#signin'); await p.fill('input[name=email]', em); await p.click('button[value=code]'); await p.waitForSelector('input[name=code]');
     await p.fill('input[name=code]', await codeFor(em)); await ready(p); await p.click('button[value=otp]'); await gone(p);

@@ -357,10 +357,14 @@ async function signedIn(fresh) {
   // has characters? This device's saved list says so at once; only without one the server is asked
   let count = 0;
   try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
+  // while it is asked the sign-in card takes no second tap (#1132: another try then drew twice, or signed out again)
+  const card = !count && fresh && $('#login'); if (card) { card.inert = true; msg('{{plain:home.login.signingIn}}'); }
   if (!count) { count = 1; try { count = (await pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' })).totalItems; } catch (_) {} }
-  if (fresh) welcome();   // with the page, never before it: on a slow line it was over first, and the sign-in card showed again, without ☰ (#1132)
+  if (card) msg('');
   // back from Patreon (#647): the Account tab finishes the link, also for an account with no character yet (a DM)
-  return count || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
+  const page = count || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
+  if (fresh) welcome();   // over the page just drawn, never before it: on a slow line the welcome was over first, and the sign-in card showed again, without ☰ (#1132)
+  return page;
 }
 
 // ── Signed-in top bar: the ☰ menu ──────────────────────────────────────────────────────────────────────────
