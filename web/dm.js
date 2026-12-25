@@ -311,12 +311,13 @@
     stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad, '{{home.dm.items.loadFailed}}', '{{home.dm.items.loading}}') + '</div></div>' });
   // Leaving DM Tools with an NPC or item not inscribed (#1109): a link on the page asks in the form, then goes on (a.click():
   // the other form is asked about too); Back, a reload and closing the tab get the browser's own question.
+  // So does a link while the form's tab isn't there (a table you co-run has no NPCs tab).
   // shortcut: an iPhone never asks on Back (Safari has no such question); a kept draft if a DM loses text that way
   const unsaved = () => [npcs, items].find(m => m.dirty());
   addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href]'), m = a && unsaved();
-    if (!m || !st.cur || st.adding || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !/^http/.test(a.protocol) || a.href.split('#')[0] === location.href.split('#')[0]) return;
+    if (!m || !st.cur || st.adding || !tabOk(m.tab) || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !/^http/.test(a.protocol) || a.href.split('#')[0] === location.href.split('#')[0]) return;
     e.preventDefault(); showTab(m.tab); m.askLeave(() => a.click());
   }, true);
   // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card

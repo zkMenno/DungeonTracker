@@ -113,7 +113,7 @@
       try {
         const n = (await api('/api/npcs', 'POST', body)).npc;
         S.list = S.list.filter(x => x.id !== n.id).concat(n).sort((a, b) => a.name.localeCompare(b.name));
-        F.id = n.id; F.updated = n.updated; F.foe = sent.foe = n.foe; if (S.F === F) S.was = snap(sent); S.msg = '{{plain:home.dm.npcs.saved}}'; S.bad = false;
+        F.id = n.id; F.updated = n.updated; F.foe = sent.foe = n.foe; if (S.F === F) { S.was = snap(sent); if (!dirty()) S.leave = null; } S.msg = '{{plain:home.dm.npcs.saved}}'; S.bad = false;
       } catch (e) { S.msg = fail(e); }   // the typed form stays as it is
       S.busy = false; paint();
     }

@@ -218,6 +218,10 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
       await d.click('#npcleaveyes'); ok('…Leave them: opens that NPC', await d.inputValue('#npcname') === 'Bram');
       await d.fill('#npcnotes', T); await dmTab(d, 'combat'); await d.click('.top a[href="/"]');
       ok('a link home with typed notes, from another tab: stays, shows the NPCs tab and asks', await asks() && await kept() && /\/dm/.test(d.url()) && await d.evaluate(() => !document.querySelector('#dmp-npcs').hidden), d.url());
+      let go; await d.route('**/api/npcs', async r => { if (r.request().method() === 'POST') await new Promise(z => { go = z; }); await r.continue(); });
+      await d.click('#npcleaveno'); await d.fill('#npcnotes', 'Saved while asking'); await d.click('#npcsave'); await d.click('#npcclose'); const asked = await asks(); go();
+      ok('Close while Inscribe is still sending asks; once saved, the question goes by itself', asked && await watch.until(d, () => /Inscribed/.test(document.querySelector('#npcprof .dmmsg').textContent) && !document.querySelector('#npcleaveno') && !!document.querySelector('#npcclose')));
+      await d.unroute('**/api/npcs'); await d.fill('#npcnotes', T);
       let native = 0; const dlg = x => { native++; return x.accept(); }; d.on('dialog', dlg);
       await d.reload(); await d.waitForSelector('#dmnpcs .npcrow'); ok('a reload (as Back and closing the tab) with typed notes: the browser asks', native === 1, native);
       await openRow(d, 'Bram'); await d.reload(); await d.waitForSelector('#dmnpcs .npcrow'); ok('…with nothing typed: it doesn\'t', native === 1, native);
@@ -426,6 +430,14 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     ok('co-DM: no NPCs tab, and #npcs opens none', !co.tabs.includes('npcs') && !co.panel && co.tabs.length === 5, co);   // (Overview, Combat, Items #766, Rolls, Table)
     ok('(e) co-DM: no Show the table anywhere on the DM screen', !co.show, co);
 
+    // #1109: typed text in an NPC of their own table, then the table they co-run (no NPCs tab): a link still works, the browser asks
+    { const own = (await call(c, '/api/tables', { name: 'Own table', dm: true })).j, dl = []; c.on('dialog', x => { dl.push(x.type()); return x.accept(); });
+      await c.goto(B + '/dm.html'); await c.reload(); await c.waitForSelector('.dmtabs'); await dmTab(c, 'settings');
+      const mine = await c.evaluate(t => [...document.querySelectorAll('#dmpick option')].map(x => x.value).find(v => v !== t), tid);
+      await c.selectOption('#dmpick', mine); await c.waitForSelector('[data-dmtab="npcs"]'); await dmTab(c, 'npcs'); await c.waitForSelector('#npcnew:not([disabled])'); await c.click('#npcnew'); await c.fill('#npcname', 'Half typed');
+      await dmTab(c, 'settings'); await c.selectOption('#dmpick', tid); await c.waitForSelector('[data-dmtab="npcs"]', { state: 'detached' });
+      await c.click('.top a[href="/"]'); const left = await c.waitForURL(u => u.pathname === '/', { timeout: 10000 }).then(() => true, () => false);
+      ok('a link on a table they co-run, with an NPC of their own table not inscribed: the browser asks, then it goes there', left && dl.join() === 'beforeunload', [own, left, dl]); }
     ok('no page errors', ![d, e, c].some(p => p.errs.length), [d, e, c].map(p => p.errs.slice(0, 3)));
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });
