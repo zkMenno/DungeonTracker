@@ -253,6 +253,7 @@
   // read it the same way; kind 'init' (a kind the server already takes from the sheets) marks it too. 80 characters,
   // as the label box allows.
   const initLabel = (on, l) => !on || /^initiative\b/i.test(l) ? l : ('Initiative ' + l).trim().slice(0, 80);
+  const initName = l => (l || '').replace(/^initiative\b[\s:·-]*/i, '').trim() || '{{plain:home.dm.monsters}}';   // the turn row an initiative label names
   async function roll(){
     const t = st.tray; if (!count() || st.rolling || !st.cur) return;
     const dice = SIDES.filter(s => t.d[s] > 0).map(s => ({ n: +t.d[s], s }));
@@ -262,6 +263,8 @@
       const label = initLabel(t.init, (t.label || '').replace(/</g, '‹').slice(0, 80)) || formula();
       const r = await api('/api/roll', { table: st.cur.id, dice, mode, mod: t.m, label, kind: t.init ? 'init' : 'other', to: t.hid ? 'dm' : 'table' });
       st.last = { dice, vals: r.vals, d20: r.d20, total: r.total, mod: t.m, label, hid: t.hid };
+      // a name an enemy had that was taken out of the fight: a row of the DM's own now (#1127)
+      if (r.shared && /^initiative\b/i.test(label) && foes.typed(initName(label).toLowerCase()) && merged().some(e => e.id === r.id)) { paintTurns(); turnsSend(); }
     } catch (e) { st.trayMsg = navigator.onLine ? (errText(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
     st.rolling = false; paintTray();
   }
@@ -561,7 +564,7 @@
   function turnOrder(all){
     const T = turnsGet(), best = new Map();
     merged().filter(e => !e.h && e.at > T.since && (e.k === 'init' || (!e.c && /^initiative\b/i.test(e.l || '')))).forEach(e => {
-      const name = e.c ? e.by : ((e.l || '').replace(/^initiative\b[\s:·-]*/i, '').trim() || '{{plain:home.dm.monsters}}');
+      const name = e.c ? e.by : initName(e.l);
       const key = e.c ? 'c:' + e.c : 'm:' + name.toLowerCase();
       // hid: from the DM feed (a player's roll "to the DM only", or the DM's own behind the screen): the players get
       // the name, never the number
@@ -572,8 +575,9 @@
       if (!x || !Number.isFinite(+x.t) || (r && +r.at >= +x.at)) return;
       best.set(k, { name: (r && r.name) || memberName(c) || x.n || '?', t: +x.t, pc: true, c, hid: false, at: +x.at, typed: true }); });
     // the Lair row (dm-foes.js, when its switch is on, and only beside other rows) acts on 20 and loses ties (the rule)
+    // an enemy taken out of the fight has no row at all (#1127; foes.gone).
     // a Name only enemy that's down stays, marked down (#290; foes.down): Next passes it, the players read "Down"
-    const rows = [...best.values()].map(x => { const k = x.name.toLowerCase(); return x.pc || foes.alive(k) ? x : Object.assign({}, x, { down: true }, foes.down(k) ? {} : { gone: true }); }).filter(x => all || !x.gone);
+    const rows = [...best.values()].map(x => { const k = x.name.toLowerCase(); return x.pc || foes.alive(k) ? x : foes.gone(k) ? null : Object.assign({}, x, { down: true }, foes.down(k) ? {} : { gone: true }); }).filter(x => x && (all || !x.gone));
     return rows.concat(rows.some(x => !x.gone) ? foes.lair() : []).sort((a, b) => b.t - a.t || (!!a.lair - !!b.lair) || (b.pc - a.pc) || a.name.localeCompare(b.name));
   }
   // What the players may see (the server checks the shape again, table_utils checkTurns): null without a fight.
