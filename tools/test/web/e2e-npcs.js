@@ -26,6 +26,7 @@
 //  12. The one uploader (#294): the picture area holds the drop zone and the DM's storage line; a picture dragged
 //      onto the zone, or pasted into it, opens Remove background (Cancel sends nothing); a picture pasted into the notes
 //      sends nothing; storage full (an admin's 1 MB, 3 MB used): the full message with that quota, nothing stored.
+//  13. Unsaved changes ask first (#1109): Close, New, another NPC, a link that leaves DM Tools; a reload gets the browser's question.
 //  10. Screenshots (npcs-*.png in $OUT): the tab bar at 320 px (it scrolls there, #1077), the list and the open
 //      profile at 390 and 1280, light and dark, and the framing step; the enemy picture upload shows the same step.
 // Run: node tools/test/web/e2e-npcs.js [server URL], or through bash tools/verify.sh e2e-npcs.
@@ -139,6 +140,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
       await fetch(B + '/api/collections/users/records/' + uid, { method: 'PATCH', headers: J, body: JSON.stringify({ storage_mb: 1 }) });
       const fp = await (await fetch(B + '/api/collections/foe_pics/records', { method: 'POST', headers: J, body: JSON.stringify({ owner: uid, eid: 'np' + String(t).slice(-6), bytes: 3 << 20 }) })).json();
       const p0 = await srv0();
+      ok('Picture and Stat block read as the fields\' labels, the storage line doesn\'t (#1112)', JSON.stringify(await d.evaluate(() => ['#npcpiclab', '#npcfoelab', '.npcuse'].map(s => getComputedStyle(document.querySelector('#npcprof ' + s)).fontWeight))) === '["600","600","400"]');
       await d.click('#npcclose'); await openRow(d, 'Bram');
       ok('…over its quota: the line says so', await watch.until(d, () => /Storage: 3 MB of 1 MB used/.test((document.querySelector('#npcprof .npcuse') || {}).textContent || '')), await use());
       const [ch0] = await Promise.all([d.waitForEvent('filechooser'), d.click(PICK)]); await ch0.setFiles(wide);
@@ -162,7 +164,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     const reread = () => d.waitForResponse(r => /\/api\/npcs$/.test(r.url()) && r.request().method() === 'GET');
     let rr = reread(); await inscribe(d, 'another device or tab');
     ok('…a save after another tab\'s: the "changed in another tab" line, the typed line kept', /another device or tab/.test(await msg(d)) && await d.inputValue('#npcshown') === 'Pours a fine ale', await msg(d));
-    await rr; await d.click('#npcclose'); await openRow(d, 'Bram');
+    await rr; await d.click('#npcclose'); await d.click('#npcleaveyes'); await openRow(d, 'Bram');   // (the typed line isn't inscribed: Close asks, #1109)
     ok('…Close and open again: the newer record (the other tab\'s notes)', await d.inputValue('#npcnotes') === 'Paid the guild.', await d.inputValue('#npcnotes'));
     await d.fill('#npcshown', 'Pours a fine ale'); await inscribe(d, 'Inscribed');
     ok('…and Inscribe goes through without a reload', await msg(d) === 'Inscribed.', await msg(d));
@@ -193,7 +195,39 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     ok('…the counter says it is over', await d.evaluate(() => document.querySelector('#npcnotesn').classList.contains('bad')));
     await inscribe(d, '4 KB');
     ok('notes over 4 KB refused before sending', /over 4 KB/.test(await msg(d)) && posts.length === n0, [await msg(d), posts.length - n0]);
-    await d.click('#npcclose');
+    await d.click('#npcclose'); await d.click('#npcleaveyes');
+
+    // ── 13. unsaved changes ask first (#1109): Close, New, another NPC, and a link that leaves DM Tools ──
+    { const asks = () => d.evaluate(() => { const y = document.querySelector('#npcleaveyes'); return !!y && y.getClientRects().length > 0 && document.activeElement.id === 'npcleaveno'; }), T = 'Typed, not inscribed';
+      const kept = async () => await d.inputValue('#npcnotes') === T;
+      await openRow(d, 'Bram'); await d.click('#npcclose'); ok('an untouched NPC closes without asking', !(await d.$('#npcprof')));
+      await openRow(d, 'Bram'); await d.fill('#npcnotes', T); await d.click('#npcclose');
+      ok('Close with typed notes: asks first, where the buttons were, the text still there', await asks() && await kept() && !(await d.$('#npcclose')));
+      await d.screenshot({ path: OUT + '/npcs-leave-close-1280.png', fullPage: true });
+      await d.click('#npcleaveno'); ok('…Keep writing: the text and the buttons are back, focus on Close', await kept() && await d.evaluate(() => document.activeElement.id === 'npcclose'));
+      for (const w of [390, 320]) { await d.setViewportSize({ width: w, height: 844 });
+        await d.evaluate(() => { document.activeElement.blur(); scrollBy(0, document.querySelector('#npcclose').getBoundingClientRect().bottom - document.querySelector('.dmdock').getBoundingClientRect().top + 4); });   // Close just above the dock, as a DM scrolling down finds it
+        await d.click('#npcclose');
+        ok('…on a phone of ' + w + ' px both answers are in sight, not behind the dice dock or the tab bar', await d.evaluate(() => ['npcleaveyes', 'npcleaveno'].every(i => { const n = document.getElementById(i), r = n.getBoundingClientRect(); return [r.top + 3, r.bottom - 3].every(y => n.contains(document.elementFromPoint(r.left + r.width / 2, y))); })));
+        await d.click('#npcleaveno'); }
+      await d.setViewportSize({ width: 1280, height: 800 });
+      await d.click('#npcnew'); ok('New NPC with typed notes: asks first', await asks() && await kept());
+      await d.screenshot({ path: OUT + '/npcs-leave-new-1280.png', fullPage: true });
+      await d.click('#npcleaveyes'); ok('…Leave them: an empty form', await d.inputValue('#npcname') === '' && await d.inputValue('#npcnotes') === '');
+      await d.fill('#npcname', 'Half a name'); await openRow(d, 'Bram'); ok('another NPC while a new one has a name: asks first', await asks() && await d.inputValue('#npcname') === 'Half a name');
+      await d.click('#npcleaveyes'); ok('…Leave them: opens that NPC', await d.inputValue('#npcname') === 'Bram');
+      await d.fill('#npcnotes', T); await dmTab(d, 'combat'); await d.click('.top a[href="/"]');
+      ok('a link home with typed notes, from another tab: stays, shows the NPCs tab and asks', await asks() && await kept() && /\/dm/.test(d.url()) && await d.evaluate(() => !document.querySelector('#dmp-npcs').hidden), d.url());
+      let go; await d.route('**/api/npcs', async r => { if (r.request().method() === 'POST') await new Promise(z => { go = z; }); await r.continue(); });
+      await d.click('#npcleaveno'); await d.fill('#npcnotes', 'Saved while asking'); await d.click('#npcsave'); await d.click('#npcclose'); const asked = await asks(); go();
+      ok('Close while Inscribe is still sending asks; once saved, the question goes by itself', asked && await watch.until(d, () => /Inscribed/.test(document.querySelector('#npcprof .dmmsg').textContent) && !document.querySelector('#npcleaveno') && !!document.querySelector('#npcclose')));
+      await d.unroute('**/api/npcs'); await d.fill('#npcnotes', T);
+      let native = 0; const dlg = x => { native++; return x.accept(); }; d.on('dialog', dlg);
+      await d.reload(); await d.waitForSelector('#dmnpcs .npcrow'); ok('a reload (as Back and closing the tab) with typed notes: the browser asks', native === 1, native);
+      await openRow(d, 'Bram'); await d.reload(); await d.waitForSelector('#dmnpcs .npcrow'); ok('…with nothing typed: it doesn\'t', native === 1, native);
+      await openRow(d, 'Bram'); await d.fill('#npcnotes', T); await d.click('.top a[href="/"]'); await Promise.all([d.waitForURL(u => u.pathname === '/'), d.click('#npcleaveyes')]);
+      ok('…Leave them on a link: goes there, no second question', native === 1, native); d.off('dialog', dlg);
+      await d.goto(B + '/dm.html#npcs'); await d.waitForSelector('#dmnpcs .npcrow'); await openRow(d, 'Bram'); ok('…and the saved notes are as they were', await d.inputValue('#npcnotes') !== T); await d.click('#npcclose'); }
 
     // ── 3. a linked My-enemies type deleted ──
     await dmTab(d, 'combat'); await d.fill('#foebq', 'commoner');
@@ -396,6 +430,14 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     ok('co-DM: no NPCs tab, and #npcs opens none', !co.tabs.includes('npcs') && !co.panel && co.tabs.length === 5, co);   // (Overview, Combat, Items #766, Rolls, Table)
     ok('(e) co-DM: no Show the table anywhere on the DM screen', !co.show, co);
 
+    // #1109: typed text in an NPC of their own table, then the table they co-run (no NPCs tab): a link still works, the browser asks
+    { const own = (await call(c, '/api/tables', { name: 'Own table', dm: true })).j, dl = []; c.on('dialog', x => { dl.push(x.type()); return x.accept(); });
+      await c.goto(B + '/dm.html'); await c.reload(); await c.waitForSelector('.dmtabs'); await dmTab(c, 'settings');
+      const mine = await c.evaluate(t => [...document.querySelectorAll('#dmpick option')].map(x => x.value).find(v => v !== t), tid);
+      await c.selectOption('#dmpick', mine); await c.waitForSelector('[data-dmtab="npcs"]'); await dmTab(c, 'npcs'); await c.waitForSelector('#npcnew:not([disabled])'); await c.click('#npcnew'); await c.fill('#npcname', 'Half typed');
+      await dmTab(c, 'settings'); await c.selectOption('#dmpick', tid); await c.waitForSelector('[data-dmtab="npcs"]', { state: 'detached' });
+      await c.click('.top a[href="/"]'); const left = await c.waitForURL(u => u.pathname === '/', { timeout: 10000 }).then(() => true, () => false);
+      ok('a link on a table they co-run, with an NPC of their own table not inscribed: the browser asks, then it goes there', left && dl.join() === 'beforeunload', [own, left, dl]); }
     ok('no page errors', ![d, e, c].some(p => p.errs.length), [d, e, c].map(p => p.errs.slice(0, 3)));
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

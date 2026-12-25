@@ -140,6 +140,9 @@ const B = watch.B, MAIL = watch.MAIL;
   await pd.goto(B + '/dm.html#settings'); await pd.waitForSelector('#dmjoinqr'); await pd.click('#dmjoinqr'); await pd.waitForSelector('.dmjoin .dmqr svg');
   ok('the DM screen\'s Join QR opens /map?code=<the new code>', await qrIs(pd, '.dmjoin .dmqr', B + '/map?code=' + encodeURIComponent(code), false) && await pd.textContent('.dmjoin code') === code);
   await pd.screenshot({ path: watch.shot('join-dm.png'), fullPage: true });
+  await pd.setViewportSize({ width: 1280, height: 900 });
+  ok('…on a laptop its button stands left of Show a table screen, in one row (#1112)', await pd.evaluate(() => { const j = document.querySelector('#dmjoinqr').getBoundingClientRect(), m = document.querySelector('#dmblink').getBoundingClientRect(); return Math.abs(j.top - m.top) < 2 && j.right < m.left; }));
+  await pd.screenshot({ path: watch.shot('join-dm-1280.png'), fullPage: true });
 
   // ── A campaign table: only that campaign's characters ──
   const cor = await account('jcor', [900000001]);

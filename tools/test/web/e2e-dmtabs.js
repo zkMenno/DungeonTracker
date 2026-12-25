@@ -83,6 +83,8 @@ const B = watch.B;
   // laptop: the header's Your dice opens the tray over another tab; Esc closes it, focus back on the button
   await dmTab(d, 'combat'); await d.click('#dmdicebtn');
   ok('laptop: Your dice (header) opens the tray over Combat, focus on its first die', await d.evaluate(() => { const sh = document.querySelector('#dmsheet'); return !!sh && sh.getAttribute('role') === 'dialog' && !!sh.querySelector('#dmtray') && document.querySelectorAll('#dmtray').length === 1 && document.activeElement.dataset.die === '4'; }));
+  ok('…its head (#1112): a brass "Your dice", a round ✕ of 44 px at the right that says Close, no second title', await d.evaluate(() => { const h = document.querySelector('.dmsheetbar h2'), x = document.querySelector('#dmdiceclose'), r = x.getBoundingClientRect(), s = document.querySelector('#dmsheet').getBoundingClientRect();
+    return h.textContent === 'Your dice' && x.getAttribute('aria-label') === 'Close' && r.width >= 44 && Math.abs(r.width - r.height) < 1 && s.right - r.right < 24 && !document.querySelector('#dmsheet .sech'); }));
   await d.keyboard.press('Escape');
   ok('…Esc closes it, focus back on Your dice, Combat still showing', await d.evaluate(() => !document.querySelector('#dmsheet') && document.activeElement.id === 'dmdicebtn' && !document.querySelector('#dmp-combat').hidden));
 
@@ -101,7 +103,7 @@ const B = watch.B;
   // #1077: on a phone the table's name is the title, so the first card starts in the upper half (it started past it), also with a long name
   const top = await d.evaluate(() => { const h = document.querySelector('h1'), m = document.querySelector('.dmhead a[href^="/board/"]').getBoundingClientRect(), n = document.querySelector('.dmhead').getBoundingClientRect(); scrollTo(0, 0);
     return { h1: h.textContent.trim(), h1Tall: h.getBoundingClientRect().height, card: Math.round(document.querySelector('#dmoparty').getBoundingClientRect().top + scrollY), map: m.right <= n.right && m.bottom <= n.bottom }; });
-  ok('390 px: the page title is for screen readers only, Open map sits inside the header, the first card starts above 380 px of 844', /Dungeon Master Tools/.test(top.h1) && top.h1Tall <= 1 && top.map && top.card < 380, top);
+  ok('390 px: the page title is for screen readers only, Open map sits inside the header, the first card starts above 380 px of 844', /^DM Tools$/.test(top.h1) && top.h1Tall <= 1 && top.map && top.card < 380, top);
   await d.click('#dmfab');
   await d.waitForFunction(() => { const s = document.querySelector('#dmsheet'); return s && getComputedStyle(s).opacity === '1'; });   // (its fade done)
   await d.screenshot({ path: watch.shot('dmtabs-dice-390-dark.png') });

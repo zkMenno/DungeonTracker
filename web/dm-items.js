@@ -31,7 +31,7 @@
     const S = { list: null, waiting: [], seats: [], err: false, F: null, msg: '', bad: false, busy: false, ask: false, more: false, pick: new Set(), qty: 1, gmsg: '', gbad: false, book: null, pic: null, pask: false, pmsg: '', pbad: false };
     const imp = () => { const r = o.pb.authStore.record; return !r || r.units !== 'metric'; };   // empty = imperial (#969)
     // the account's unit; stored in lb (D&D Beyond's), shown in kg at 0.45 kg a pound (engine §1 KG_PER_LB)
-    const wShow = lb => !lb ? '' : String(imp() ? Math.round(lb * 100) / 100 : Math.round(lb * 0.45 * 10) / 10);
+    const wShow = lb => !lb ? '' : String(Math.round(lb * (imp() ? 1 : 0.45) * 100) / 100);   // (two decimals: 0.1 lb read as 0 kg, #1112)
     const wRead = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? (imp() ? n : n / 0.45) : 0; };
     const isDm = () => { const t = o.table(); return !!t && !!t.dm; };
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
@@ -73,9 +73,12 @@
       if (el('hbqty')) S.qty = el('hbqty').value;
       document.querySelectorAll('[data-hbto]').forEach(c => { if (c.checked) S.pick.add(c.dataset.hbto); else S.pick.delete(c.dataset.hbto); });
     }
-    // what the form holds, to tell unsaved changes (#1071): Hand out gives the saved item, and another row replaces the form
+    // what the form holds, to tell unsaved changes (#1071, #1109): Hand out gives the saved item, and Close, New, another row
+    // or leaving DM Tools (dm.js) asks first
     const snap = () => JSON.stringify(['name', 'filter', 'base', 'rarity', 'text', 'attune', 'charges', 'weight', 'cost', 'on'].map(k => String(S.F[k]).replace(/\r\n?/g, '\n')));
     const dirty = () => { readForm(); return !!S.F && snap() !== S.was; };
+    // the question before unsaved changes go (dm.js leaveQ), then go(); low: it takes the place of the buttons under the form, where Close is
+    const askLeave = (go, low) => { S.leave = { go, low }; S.ask = false; paint(); const n = document.getElementById('hbleaveno'); if (n) n.focus(); };
     const open = it => { S.leave = null; S.F = it ? Object.assign({}, F0, it, { weight: wShow(it.weight), charges: it.charges || '', cost: it.cost || '' }) : Object.assign({}, F0, { charges: '', weight: '', cost: '' });
       S.F.lb = it ? it.weight : 0; S.F.wAs = S.F.weight;   // the stored pounds, and how the field showed them: a field left alone sends them back whole (#1068: 1 lb came back as 1.11)
       S.was = snap();
@@ -101,6 +104,8 @@
       S.bad = true;
       if (!F.name.trim()) { S.msg = '{{plain:home.dm.items.errName}}'; return paint(); }
       if (F.text.length > 2000) { S.msg = '{{plain:home.dm.items.errText}}'; return paint(); }
+      if (F.weight !== F.wAs && F.weight && !(+F.weight >= 0 && +F.weight <= (imp() ? 2000 : 900))) {   // in the DM's own unit (the server speaks in lb), and never a quiet 0
+        document.getElementById('hbmore').open = true; S.msg = imp() ? '{{plain:home.dm.items.errWeightLb}}' : '{{plain:home.dm.items.errWeightKg}}'; return paint(); }
       S.busy = true; S.msg = ''; S.gmsg = ''; S.leave = null; paint(); const sent = snap(), wSent = F.weight;
       const body = { table: t.id, name: F.name, filter: F.filter, base: F.base, rarity: F.rarity, text: F.text, sheet: sheetOf(F), attune: F.attune,
         charges: Math.floor(+F.charges) || 0, weight: F.weight === F.wAs ? F.lb : wRead(F.weight), cost: +F.cost || 0 };
@@ -179,9 +184,7 @@
       const names = (S.book || []).filter(x => F.filter === 'Armor' ? x.k === 'armor' : F.filter === 'Weapon' ? x.k === 'weapon' : true).map(x => x.n);
       const giveOk = F.id && F.on;
       return '<section class="card npcprof hbform" id="hbform" aria-label="{{attr:home.dm.items.form}}">'
-        + (S.leave ? '<div class="row saverow npcask" role="group" aria-labelledby="hbleaveq"><span class="small" id="hbleaveq">{{home.dm.items.leaveSure}}</span>'
-            + '<button type="button" class="btn danger" id="hbleaveyes">{{home.dm.items.leave}}</button><button type="button" class="btn primary" id="hbleaveno">{{home.dm.items.stay}}</button></div>' : '')
-        + '<h3 class="hbsec">{{home.dm.items.secItem}}</h3>'
+        + o.secH('🎁', F.id ? '{{home.dm.items.form}}' : '{{home.dm.items.new}}') + (S.leave && !S.leave.low ? o.leaveQ('hb') : '')
         + field('hbname', '{{home.dm.items.fName}}', F.name, ' maxlength="60"')
         + '<div class="foerow2">' + sel('hbkind', '{{home.dm.items.fKind}}', FILTERS, F.filter)
           + sel('hbrar', '{{home.dm.items.fRarity}}', [['', '{{plain:home.dm.items.rarityNone}}']].concat(RAR), F.rarity) + '</div>'
@@ -198,9 +201,9 @@
           + field('hbcost', '{{home.dm.items.fCost}}', F.cost, ' type="number" inputmode="decimal" min="0" step="any"') + '</div></details>'
         + (F.id && isDm() ? '<label class="hbcheck"><input type="checkbox" id="hbon"' + (F.on ? ' checked' : '') + '> {{home.dm.items.fOn}}</label>' : '')
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
-        + (S.ask ? '<div class="row saverow npcask" role="group" aria-label="{{attr:home.dm.items.delete}}"><span class="small">' + E('{{plain:home.dm.items.deleteSure name=' + F.name + '}}') + '</span>'
-            + '<button type="button" class="btn" id="hbdelno">{{home.dm.items.cancel}}</button><button type="button" class="btn danger" id="hbdelyes"' + b + '>{{home.dm.items.delete}}</button></div>'
-          : '<div class="row saverow">' + (F.id && isDm() ? '<button type="button" class="btn quiet" id="hbdel"' + b + '>{{home.dm.items.delete}}</button>' : '')
+        + (S.leave && S.leave.low ? o.leaveQ('hb') : S.ask ? '<div class="row saverow npcask" role="group" aria-label="{{attr:home.dm.items.delete}}"><span class="small">' + E('{{plain:home.dm.items.deleteSure name=' + F.name + '}}') + '</span>'
+            + '<button type="button" class="btn" id="hbdelno">{{home.dm.items.cancel}}</button><button type="button" class="btn danger solid" id="hbdelyes"' + b + '>{{home.dm.items.delete}}</button></div>'
+          : '<div class="row saverow">' + (F.id && isDm() ? '<button type="button" class="btn danger" id="hbdel"' + b + '>{{home.dm.items.delete}}</button>' : '')
             + '<button type="button" class="btn" id="hbclose">{{home.dm.items.close}}</button><button type="button" class="btn primary" id="hbsave"' + b + '>{{home.dm.items.save}}</button></div>')
         + '<h3 class="hbsec">{{home.dm.items.giveTitle}}</h3>'
         + (!giveOk ? '<p class="small muted">{{home.dm.items.giveSaveFirst}}</p>'
@@ -219,15 +222,14 @@
       const t = e.target.closest('#dmitems button'); if (!t || t.disabled) return;
       readForm();
       const go = id => { open(id ? S.list.find(x => x.id === id) : null); o.repaint(); const n = document.getElementById('hbname'); if (n) n.focus(); };
-      // another item, or a new one, while this one has unsaved changes: asks first, in the form
+      // another item, a new one or Close, while this one has unsaved changes: asks first, in the form
       if (t.dataset.hb || t.id === 'hbnew') { const id = t.dataset.hb || '';
-        if (S.F && dirty()) { if (id && id === S.F.id) return; S.leave = { id }; paint(); const n = document.getElementById('hbleaveno'); if (n) n.focus(); return; }
-        return go(id); }
+        if (!dirty()) return go(id); if (id && id === S.F.id) return; return askLeave(() => go(id)); }
       if (t.dataset.hbback) return takeBack(t.dataset.hbback);
       switch (t.id) {
-        case 'hbleaveyes': return go(S.leave.id);
-        case 'hbleaveno': S.leave = null; paint(); { const n = document.getElementById('hbname'); if (n) n.focus(); } return;
-        case 'hbclose': S.F = null; o.repaint(); return;
+        case 'hbleaveyes': { const L = S.leave; S.leave = S.F = null; o.repaint(); return L.go(); }
+        case 'hbleaveno': { const n = S.leave.low ? 'hbclose' : 'hbname'; S.leave = null; paint(); const f = document.getElementById(n); if (f) f.focus(); return; }
+        case 'hbclose': { const shut = () => { S.F = null; o.repaint(); }; return dirty() ? askLeave(shut, true) : shut(); }
         case 'hbsave': return save();
         case 'hbdel': S.ask = true; paint(); { const n = document.getElementById('hbdelno'); if (n) n.focus(); } return;
         case 'hbdelno': S.ask = false; paint(); return;
@@ -240,11 +242,11 @@
       }
     });
     o.root.addEventListener('input', e => {
-      const t = e.target;
+      const t = e.target; if (t.closest('#hbform')) readForm();   // kept as typed: a redraw of the whole page (🎲 Your dice) took it (#1109)
       if (t.id === 'hbtext') { const n = t.value.length, c = document.getElementById('hbtextn'); if (c) { c.textContent = '{{plain:home.dm.items.textCount n=' + n + '}}'; c.classList.toggle('bad', n > 2000); } }
     });
     o.root.addEventListener('change', e => { if (e.target.id === 'hbkind') paint();   // the base list follows the kind
       if (e.target.id === 'hbpicf' && e.target.files && e.target.files[0]) setPic(e.target.files[0]); });   // (a picture chosen: it goes up at once)
-    return { card, load };
+    return { card, load, dirty, askLeave };
   } };
 })();
