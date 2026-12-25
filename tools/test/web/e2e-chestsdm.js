@@ -71,6 +71,7 @@ const OUT = process.env.OUT || '/tmp/verify';
     await shots(d, 'form-1280');
     await d.click('#chsave');
     ok('Inscribe saves a draft', await wait(d, 'Inscribed') && /A draft/.test(await row(d)), await d.textContent('#dmchests'));
+    ok('…one filled button on the card: New chest (#1112)', JSON.stringify(await d.evaluate(() => [...document.querySelectorAll('#dmchests .btn.primary')].map(x => x.id))) === '["chnew"]');
     let list = (await call(d, '/api/chests?table=' + tid)).j.chests, ch = list[0];
     ok('…stored: 40-character name, Party loot, the book item ×2 and the homebrew link, 10 gp 3 sp',
       list.length === 1 && ch.name === NAME + 'e' && ch.name.length === 40 && ch.mode === 'party' && ch.items[0].k === 'srd' && ch.items[0].qty === 2 && ch.items[1].k === 'h' && ch.coins.gp === 10 && ch.coins.sp === 3, ch);
