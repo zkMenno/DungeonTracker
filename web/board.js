@@ -485,8 +485,8 @@
   const tokBox = t => { const d = GR.drawn(t.sz, G()), p = sqToWorld(t.x + (t.sz - d) / 2, t.y + (t.sz - d) / 2); return { x: p.x, y: p.y, w: d * G().sq }; };
   // a distance as this board reads it (#980): kept in metres, shown in the account's units, feet unless it says metric
   // (as the sheets, engine §3b unitsAccount; 1.5 m = 5 ft). A tablet has no account of its own: its link's host's (readBoard, #1050).
-  const dist = m => { const r = pb.authStore.record;
-    return (TABLET ? st.units : r && r.units) === 'metric' ? '{{plain:board.units.m n=' + Math.round(m * 10) / 10 + '}}' : '{{plain:board.units.ft n=' + Math.round(m / 1.5 * 5) + '}}'; };
+  const metric = () => { const r = pb.authStore.record; return (TABLET ? st.units : r && r.units) === 'metric'; };
+  const dist = m => metric() ? '{{plain:board.units.m n=' + Math.round(m * 10) / 10 + '}}' : '{{plain:board.units.ft n=' + Math.round(m / 1.5 * 5) + '}}';
   // a count of squares or hexes for the texts, one decimal
   const nText = n => String(Math.round(n * 10) / 10);
   const clampZ = z => st.zLock || Math.min(4, Math.max(0.05, z));
@@ -1320,8 +1320,10 @@
     if (!on) return;
     const T = st.turns, row = Array.isArray(T.list) ? T.list[T.cur] : null, known = tb.at === +T.at;
     if (!known) tbRead();
-    turnLine(el.querySelector('.btbround'), T.round, known ? tb.n : (row && row.n) || '');
-    const key = turnKeyNow(), [bk, nx] = el.querySelectorAll('button');
+    const who = known ? tb.n : (row && row.n) || '', rl = el.querySelector('.btbround'), key = turnKeyNow(), [bk, nx] = el.querySelectorAll('button');
+    // nobody has rolled yet: what the sheet's strip says then, and no turn to step to (#1111)
+    if (who) turnLine(rl, T.round, who); else { const s = '{{plain:board.top.rollInit n=' + T.round + '}}'; if (rl.title !== s) rl.title = rl.textContent = s; }
+    bk.hidden = nx.hidden = !who;
     bk.disabled = tb.busy || !st.live || tb.edge === key + '|-1'; nx.disabled = tb.busy || !st.live || tb.edge === key + '|1';
     const m = el.querySelector('.btbmsg'); if (m.textContent !== tb.msg) m.textContent = tb.msg; m.hidden = !tb.msg;
     el.querySelector('.btbfoe').hidden = !(known && tb.kind === 'foe');
@@ -3293,6 +3295,7 @@
     send: body => fxSend(body && typeof body === 'object' ? body : {}),
     toast: (text, kind) => toast(String(text || ''), kind === 'bad' ? 'bad' : ''),
     dist,   // metres → "30 ft" or "9 m", in the account's units (#980)
+    metric,
     errText,   // a failed call's message for a toast: the server's reason (under 500), else "didn't go through" (#525)
     // the marks (#343, web/board-draw.js): a mark's colour ("dm", "tablet" or a character id, as its token's ring),
     // the pointer seam (one handler: {active(), down(e, tokenId), move(e), up(e), cancel(), hold(sx, sy)}) and the

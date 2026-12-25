@@ -42,6 +42,10 @@
     }, 150);
   });
 
+  // an icon stays on the line of the word it stands for (#1114): the space after an emoji doesn't break
+  { const w = document.createTreeWalker(lay, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) { const t = n.data.replace(/(\p{Extended_Pictographic}\uFE0F?) /gu, '$1\u00a0'); if (t !== n.data) n.data = t; } }
+
   // ── 2. Folding ────────────────────────────────────────────────────────────────────────────────────────────────
   const used = new Set();
   const secs = [...document.querySelectorAll('.helpsec')].map(s => {
@@ -123,7 +127,8 @@
     if (bar.getBoundingClientRect().top > 1) { c = null; sub = null; }   // the bar isn't stuck yet: you're still at the top
     bar.classList.toggle('reading', !!c);
     secs.forEach(x => { if (x === c) x.link.setAttribute('aria-current', 'location'); else x.link.removeAttribute('aria-current'); });
-    nowSec.textContent = c ? c.title : ''; nowSub.textContent = sub ? sub.textContent : '';
+    nowSec.textContent = c ? c.title.split(':')[0] : '';   // ("Map Mode: a simple VTT…": its name, so the line isn't cut on a phone, #1114)
+     nowSub.textContent = sub ? sub.textContent : '';
     // headings scroll in just under the bar as it is once stuck: with its "You're reading" line (6 px above it, 1.3
     // lines tall, home.css), which a jump from the top doesn't show yet (#305: what follows no longer moves when it comes)
     const nowLine = bar.classList.contains('reading') ? 0 : 6 + 1.3 * parseFloat(getComputedStyle(now).fontSize);

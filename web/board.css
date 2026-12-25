@@ -286,6 +286,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 /* tokens stand on the bare grid already: the note moves up, out of their way, and under the turn strip, its messages and the "locked" pill (#1076) */
 @media (min-width:641px){ .bempty.aside{top:calc(var(--topin) + 136px);transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:10px 16px} .bempty.aside p{margin:0} .bempty.aside p:first-child:not(:only-child){display:none} .bempty.aside[hidden]{display:none} }
 @media (max-width:640px){ .bempty{top:calc(var(--topin) + 64px + 2.5rem);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
+@media (max-width:640px){ .bempty.aside:has(button){display:none} }   /* the DM on a phone: no room beside the tokens (it covered enemies in a fight); the same button is in Build › Maps (#1123) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray[hidden]{display:none}
@@ -303,6 +304,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
   background:var(--surface);color:var(--ink);cursor:pointer;pointer-events:auto}
 @media (min-width:641px){ .btray{max-width:min(960px,calc(100vw - 200px))} .btrayin{flex-wrap:wrap;max-height:96px;overflow-y:auto;overflow-x:hidden} }
 .btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
+@media (max-width:19.5em){ .btray{flex-wrap:wrap;justify-content:flex-end} .btraylab{display:none} .btrayin{flex:1 0 100%} }   /* large text on a phone: "n more" under the chips, so Place everyone reads whole (#1130) */
 .btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:pan-x}
 .btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btitem .btn-n:has(.nmh){display:flex}   /* a cut name keeps its number: "Bartholo… 7" (#1027) */
@@ -355,6 +357,7 @@ body.rooming .bstage{cursor:crosshair}
 /* a panel's head (window.BoardHelp.head, #1076): as the sheet's drawers, the title in the display face and brass, the ringed
    "?" beside it, the round ✕ at the right; it stays in view while the panel scrolls */
 .bphead h2.bptitle{flex:0 1 auto;font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;line-height:1.15;color:var(--brass)}
+@media (max-width:14em){ .bphead h2.bptitle{font-size:min(1.35rem,10.5vw)} }   /* 200 % text at 320 px: "library" stays whole (#1130) */
 .bphead .bpx{border:0;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .bphead .bptitle ~ .bpx{margin-left:auto;border:0;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .bphead:has(.bptitle){position:sticky;top:-12px;z-index:2;margin:-12px -16px 4px;padding:12px 16px 8px;background:var(--surface)}
@@ -388,7 +391,11 @@ body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bprow .small:not(.btn){margin-right:auto}
 .bpconds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .bphpq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
-.bphpq .btn{padding:6px 0;font-size:1.05rem}
+/* red takes, green gives, as the steps in the sheet's HP drawer (src/app.css .btn[data-act="hpadj"]; #1112) */
+.bphpq [data-d="-1"]{--step:var(--hp)} .bphpq [data-d="1"]{--step:var(--good)}
+.bphpq .btn{padding:6px 0;font-size:1.05rem;color:color-mix(in srgb,var(--step) 80%,var(--ink));border-color:color-mix(in srgb,var(--step) 55%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--step) 16%,var(--raised)),color-mix(in srgb,var(--step) 8%,var(--raised)))}
+.bphpq .btn:active{background:color-mix(in srgb,var(--step) 32%,var(--raised))}
 .bmlcount .small[role=status]{margin-right:auto}
 /* Damage and Heal: the same weight, a red and a green heart, as in the sheet's HP drawer (#1076) */
 .bphpb .btn{flex:1 1 0;min-width:0}
@@ -421,7 +428,7 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bmrow > .bmpick{flex:1 1 90px}
 .bmrow > span.bprow{flex:0 1 auto;margin:0}
 .bground .bskb img{width:100%;height:48px;object-fit:cover;border-radius:8px}   /* the Ground tiles (#538 job 5): a swatch, not an icon */
-.bmlib{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}   /* the battle map library (#662): a picture big enough to judge a map by */
+.bskset.bmlib{grid-template-columns:repeat(auto-fill,minmax(min(100%,8.25rem),1fr))}   /* the battle map library (#662): a picture big enough to judge a map by, and wider with large text, so no name breaks into letters (#1130; .bskset too: board-scenes.css loads later and won) */
 .bmlib .bskb{align-content:start}
 .bmlib .bskb img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:var(--line)}
 .bphead .btn.small{flex:none}

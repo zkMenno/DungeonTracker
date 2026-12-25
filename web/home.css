@@ -778,7 +778,7 @@ body > #msg.bad::before{top:9px}
 /* even buttons */
 .auth .btn{font-size:1rem}
 @media (max-width:32.5em){
-.authrow{flex-direction:column} .authrow .btn{width:100%} .auth h2{font-size:1.875rem}
+.authrow{flex-direction:column} .authrow .btn{width:100%;white-space:normal} .auth h2{font-size:1.875rem}
 }
 /* ── Account tab: Sign-in & security card, "Save a password" prompt ────────────────────────────────────── */
 /* rows: text left, buttons right; on phones they stack, with Change and Remove side by side */
@@ -912,7 +912,7 @@ body > #msg.bad::before{top:9px}
    and the side menu stick just under it (--toph, the header's height), and links to a section stop under it too */
 :root:has(main.helpmain,main.legalpage){--toph:76px;scroll-padding-top:calc(var(--toph) + var(--stagebar,0px))}
 body:has(main.helpmain,main.legalpage) > header.top{position:sticky;top:var(--stagebar,0px);z-index:22;background:var(--bg);
-  box-shadow:0 0 0 100vmax var(--bg),0 8px 16px -12px rgba(0,0,0,.35);clip-path:inset(0 -100vmax -24px)}
+  border-image:linear-gradient(var(--bg),var(--bg)) fill 0/0/0 100vmax}   /* its colour from edge to edge, never below it: it covered the search bar's top (#1114) */
 .helpside a{display:flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:10px;color:var(--muted);text-decoration:none;line-height:1.25;
     transition:background-color .15s,color .15s}
 .helpside a[hidden]{display:none}
@@ -950,6 +950,7 @@ body:has(main.helpmain,main.legalpage) > header.top{position:sticky;top:var(--st
 .helpsech:focus-visible{outline:2px solid var(--brass);outline-offset:4px}
 .helpsec.shut{padding-top:14px;padding-bottom:14px}
 .helpbody{padding-top:4px}
+.helpsec:focus-visible{outline:var(--focus-ring);outline-offset:2px}   /* opened by its address: brass, not the browser's white (#1114) */
 .helpsec h3:focus{outline:none;box-shadow:0 2px 0 var(--brass)}   /* focused only by a jump: a brass underline */
 .helpsec,.helpsec h3{scroll-margin-top:var(--helpbar,150px)}
 ::highlight(helpfound){background-color:color-mix(in srgb,var(--brass) 38%,transparent);color:inherit}
@@ -1054,6 +1055,10 @@ body:not(.front) main h2{font-size:1.25rem}
 @media (max-width:19em){   /* large text on a phone: the row scrolls sideways (the shadow stands in for .stuck::before, which the scroll box clips) */
 .homelayout > .hometabs{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none} .homelayout > .hometabs.stuck{box-shadow:0 -9px 0 var(--bg),var(--shadow)}
 .homelayout > .hometabs::-webkit-scrollbar{display:none}
+/* …with a fade and an arrow where more tabs follow, as DM Tools' (web/dm.css; index.js tabsEdge, #1130) */
+.homelayout > .hometabs::before,.homelayout > .hometabs::after{content:none;position:sticky;z-index:1;flex:none;width:36px;height:auto;box-sizing:border-box;pointer-events:none;color:var(--ink);font-weight:700;font-size:1.5rem;line-height:1;align-content:center}
+.homelayout > .hometabs.morel::before{content:"‹";display:grid;left:-4px;right:auto;bottom:auto;margin-right:-38px;justify-content:start;padding-left:6px;background:linear-gradient(to left,transparent,var(--surface) 55%)}
+.homelayout > .hometabs.morer::after{content:"›";display:grid;right:-4px;margin-left:-38px;justify-content:end;padding-right:6px;background:linear-gradient(to right,transparent,var(--surface) 55%)}
 }
 /* The side menu (Menno, 2 Dec, #566): from 1100 px the home page's four tabs are a list down the left, sticky, the open
    one lit, looking like Help's .helpside; the cards take the rest of the sheet-wide page. The DM screen's .dmtabs

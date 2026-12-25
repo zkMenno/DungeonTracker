@@ -133,6 +133,7 @@ const B = watch.B;
     // ── The tablet measures by the diagonal, and leaving restores its exact view ──
     const tv0 = await tab.evaluate(() => BOARD.view.get());
     await watch.tool(tab, '#bminibtn', { tap: true }); await tab.waitForSelector('#bminical');
+    ok('#1112. a table in feet: the diagonal asks inches first', await tab.evaluate(() => { const s = document.querySelector('#bminiunit'); return s.value === 'in' && s.options[0].value === 'in' && s.options.length === 2; }));
     await tab.fill('#bminidiag', '2'); await tab.selectOption('#bminiunit', 'in'); await tab.tap('[data-mact="caldiag"]');
     ok('a 2-inch diagonal is refused with the message', await tab.isVisible('#bminicalbad'));
     const cw0 = await tab.$eval('#bminicard', e => e.getBoundingClientRect().width);
