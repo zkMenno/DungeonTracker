@@ -387,6 +387,7 @@ code{font-size:1rem;overflow-wrap:anywhere}   /* a long username in a link sampl
 /* the warning sign of the messages in a form: our own drawing (icons.svg #i-warning), not the device's emoji, which web/icons.js
    can't swap in a ::before (#1112, #1159) */
 .formerr::before,.msg.bad::before,.pwerr::before{content:"";width:1.2em;height:1.2em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5L21.5 20h-19z' fill='black' fill-opacity='.3' stroke='none'/%3E%3Cpath d='M12 3.5L21.5 20h-19zM12 9.5v5M12 17.2v.01'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5L21.5 20h-19z' fill='black' fill-opacity='.3' stroke='none'/%3E%3Cpath d='M12 3.5L21.5 20h-19zM12 9.5v5M12 17.2v.01'/%3E%3C/svg%3E") center/contain no-repeat}
+@media (forced-colors:active){.formerr::before,.msg.bad::before,.pwerr::before{forced-color-adjust:none;background:CanvasText}}   /* Windows high contrast paints backgrounds over */
 .formerr::before{position:absolute;left:12px;top:calc(12px + .15em)}
 .addrow{display:flex;gap:8px;margin:12px 0 4px} .addrow input{flex:1;min-width:0;border:1px solid var(--line)}
 @media (hover:hover) and (pointer:fine){
