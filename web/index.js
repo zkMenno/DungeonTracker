@@ -360,12 +360,12 @@ async function signedIn(fresh) {
 
 // ── Signed-in top bar: the ☰ menu ──────────────────────────────────────────────────────────────────────────
 // The signed-in top bar: leaves the front page and points the logo at /#front. These pages keep the front page's
-// pirate look (Skin.front: every look's symbol among the background dice); only light/dark follows the device's
-// choice. Looks belong to characters now: each sheet's ☰ → Theme.
+// pirate look (Skin.front: every look's symbol among the background dice); only light/dark follows this device: its
+// choice in Settings, else the device's own setting (#1129). Looks belong to characters now: each sheet's ☰ → Theme.
 function header() {
   const me = pb.authStore.record;
   window.pageTitle(me.username ? '{{plain:home.top.accountPage name='+window.possessive(me.username) + '}}' : '{{plain:home.top.yourAccountPage}}');
-  $('#landing').hidden = true; document.documentElement.classList.remove('home-app'); document.body.classList.remove('front'); document.body.classList.add('signedin'); window.Skin && window.Skin.front(true);   // .signedin: sheet-wide (home.css)
+  $('#landing').hidden = true; document.documentElement.classList.remove('home-app'); document.body.classList.remove('front'); document.body.classList.add('signedin'); window.Skin && window.Skin.front(true, true);   // .signedin: sheet-wide (home.css)
   const brand = document.querySelector('.top .brand'); if (brand) brand.setAttribute('href', '/#front');   // the logo shows the front page
   topMenu(me);
 }

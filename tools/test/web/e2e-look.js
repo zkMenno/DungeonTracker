@@ -4,7 +4,7 @@
 //   • ☰ → Theme and ☰ → Dice Sets on your own signed-in sheet are saved on the account (#699 slice B, Menno 8 Dec: one
 //     look for all your characters; dt-look-<id> is still written as this device's copy): B wears A's look, a change
 //     on B is A's too. Try-out sheets keep a look of their own (try-<key>, device only)
-//   • the account pages wear the front page's look (no data-skin, html.pub), dark unless this device chose light; the
+//   • the account pages wear the front page's look (no data-skin, html.pub), light or dark as the device until it is chosen (#1129); the
 //     Characters tab's sections in order; no theme picker on the Account tab; the top bar's ☰ menu (who is signed
 //     in, light/dark, feedback, Escape, Sign out)
 // Browser tests normally skip the "Pick a theme" window (navigator.webdriver); this one turns it on with
@@ -16,7 +16,7 @@ const B = watch.B;
 // reflows the header mid-test. They get a real picture here (the app icon), served at once, so the header is the
 // same on every run (#210).
 const AVATARS = /^https:\/\/www\.dndbeyond\.com\/avatars\//, AVATAR_PIC = require('path').join(__dirname, '..', '..', '..', 'web', 'icon-192.png');
-let fail = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fail = 1; };
+let fail = 0; const ok = (n, c, d) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); if (!c) fail = 1; };
 // A sheet saves its tracker to the server a moment after it opens. Leaving before that leaves an unsent change on
 // this device, and ☰ → Sign out then rightly asks about it instead of signing out: on a busy machine that question,
 // not a bug, failed the sign-out step (#210). So the test leaves a sheet only once nothing is waiting to be sent.
@@ -68,9 +68,18 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   // ── the account pages: front-page look, Characters tab sections, no Account theme card ──
   await p.goto(B + '/'); await p.waitForSelector('#mine .ch');
   ok('the account pages wear the front page look (no data-skin, html.pub)', await p.evaluate(() => !document.documentElement.dataset.skin && document.documentElement.classList.contains('pub')));
-  // dark first (Menno, 9 Nov): with no light/dark chosen on this device, the account pages are dark; that comes from
-  // the brand default, not from A (A's choice lives in dt-look-900000002 only, the device's dt-mode stays unset)
-  ok('…dark by default (no device choice), not A\'s', await p.evaluate(() => document.documentElement.dataset.theme === 'dark' && !localStorage.getItem('dt-mode')));
+  // #1129 (Menno, 25 Dec; was dark first, 9 Nov): with no light/dark chosen on this device, the signed-in pages follow the
+  // device, as the sheets do, from the first paint, and Settings says Auto; the front page stays dark
+  const looks = () => p.evaluate(() => { const s = getComputedStyle(document.documentElement), c = s.getPropertyValue('--bg').trim(), t = document.createElement('i'); t.style.color = c; document.body.append(t);
+    const [r, g, b] = getComputedStyle(t).color.match(/[\d.]+/g).map(Number); t.remove(); return { theme: document.documentElement.dataset.theme || 'auto', light: r + g + b > 382 }; });
+  for (const scheme of ['light', 'dark']) { await p.emulateMedia({ colorScheme: scheme }); const seen = {};
+    for (const [n, u, s] of [['home', '/', '#mine .ch'], ['DM Tools', '/dm.html', '.dmmain'], ['Help', '/help.html', '.helpbar'], ['Privacy', '/legal.html', 'main']]) { await p.goto(B + u); await p.waitForSelector(s); seen[n] = await looks(); }
+    ok('#1129: a device set to ' + scheme + ', nothing chosen: home, DM Tools, Help and Privacy are ' + scheme, Object.values(seen).every(x => x.theme === 'auto' && x.light === (scheme === 'light')), seen); }
+  await p.emulateMedia({ colorScheme: 'light' }); await p.goto(B + '/#front'); await p.reload(); await p.waitForSelector('#landing:not([hidden])');
+  ok('#1129: …the front page stays dark, signed in too', await p.evaluate(() => document.documentElement.dataset.theme === 'dark'));
+  await p.click('#tohome'); await p.waitForSelector('#mine .ch');
+  ok('#1129: …back to your characters: the device\'s light again, and nothing saved on the device', (await looks()).light && await p.evaluate(() => !localStorage.getItem('dt-mode')));
+  ok('#1129: …Settings shows Auto picked, not Dark', await p.evaluate(() => [...document.querySelectorAll('#modecard [aria-pressed=true]')].map(b => b.dataset.tmode).join() === 'auto'));
   await p.click('[data-hometab=chars]');
   const heads = await p.$$eval('.htab[data-tab=chars] > section > h2', hs => hs.map(h => h.textContent.trim()));
   // characters first (Menno, 8 Nov: returning players reach their sheet first), then Add a character; the old "Who can

@@ -269,7 +269,7 @@ const B = watch.B;
   const shots = [], settled = p => p.waitForFunction(() => { const i = document.querySelector('#bmaps img'); return (!i || i.complete) && document.getAnimations().every(x => x.playState !== 'running'); });
   for (const [p, name, size] of [[d, 'dm-1280', { width: 1280, height: 800 }], [d, 'dm-1920', { width: 1920, height: 1080 }], [a, 'phone-390', { width: 390, height: 844 }]]) {
     for (const scheme of ['light', 'dark']) {
-      // pages without a character follow this device's light/dark choice (dt-mode, web/sw-register.js), dark by default
+      // pages without a character follow this device's light/dark choice (dt-mode, web/sw-register.js)
       await p.setViewportSize(size); await p.evaluate(m => localStorage.setItem('dt-mode', m), scheme); await p.reload(); await p.waitForFunction(() => document.body.classList.contains('ready')); await settled(p);
       const f = watch.shot('board-' + name + '-' + scheme + '.png'); await p.screenshot({ path: f }); shots.push(f);
     }
