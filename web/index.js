@@ -31,12 +31,15 @@ const VIS_OTHER = { private: '{{home.list.visPrivate}}', party: '{{home.list.sha
 // means (data-tip: web/hovertip.js shows it on a computer; .vistip is the line under its name on a phone, inside the
 // button, so the whole box can be tapped: #969 item 9); the chosen one has a ✓ (CSS, from aria-pressed). Campaign
 // only waits for Verify (aria-disabled, so its reason still shows on hover). A house menu, not a <select>: a native
-// dropdown's options can't carry a description (#548).
-const visMenu = c => { const cur = VIS[c.visibility] ? c.visibility : 'private';
-  return `<details class="vismenu" data-vis="${esc(c.id)}"><summary class="btn small" aria-label="{{attr:home.list.whoCanSeeThe}}: ${VIS[cur]}"><span class="vissym" aria-hidden="true">${VIS_ICO[cur]}</span><span class="vislbl">${VIS[cur]}</span><span class="viscaret" aria-hidden="true">▾</span></summary>
+// dropdown's options can't carry a description (#548). visSaving: the choice on its way to the server (character id →
+// choice); until it is back the menu shows it with a "…" and takes no other tap (#1102: a second tap was ignored without
+// a sign). One after the other in a queue would send a choice late, which sharing never does (#781, updateChar).
+const visSaving = new Map();
+const visMenu = c => { const cur = VIS[c.visibility] ? c.visibility : 'private', going = visSaving.get(c.id);
+  return `<details class="vismenu${going ? ' saving' : ''}" data-vis="${esc(c.id)}"><summary class="btn small" aria-label="{{attr:home.list.whoCanSeeThe}}: ${VIS[cur]}"><span class="vissym" aria-hidden="true">${VIS_ICO[cur]}</span><span class="vislbl">${VIS[cur]}</span><span class="viscaret" aria-hidden="true">▾</span></summary>
     <div class="visfold">${Object.keys(VIS).map(k => { const locked = k === 'party' && !c.verified && cur !== 'party', tip = locked ? '{{plain:home.list.visPartyLocked}}' : VIS_TIP[k];
       const id = 'vis-' + k + '-' + esc(c.id);
-      return `<div class="visrow"><button type="button" data-v="${k}" aria-pressed="${cur === k}"${locked ? ' aria-disabled="true"' : ''} aria-labelledby="${id}" aria-describedby="${id}-tip" data-tip="${esc(tip)}" data-tip-side><span class="visico" aria-hidden="true">${VIS_ICO[k]}</span><span class="visname" id="${id}">${VIS[k]}</span><span class="vischk" aria-hidden="true">✓</span><span class="vistip small muted" id="${id}-tip">${esc(tip)}</span></button></div>`; }).join('')}</div></details>`; };
+      return `<div class="visrow"><button type="button" data-v="${k}" aria-pressed="${cur === k}"${going === k ? ' aria-busy="true"' : ''}${locked ? ' aria-disabled="true"' : ''} aria-labelledby="${id}" aria-describedby="${id}-tip" data-tip="${esc(tip)}" data-tip-side><span class="visico" aria-hidden="true">${VIS_ICO[k]}</span><span class="visname" id="${id}">${VIS[k]}</span><span class="vischk" aria-hidden="true">✓</span><span class="vistip small muted" id="${id}-tip">${esc(tip)}</span></button></div>`; }).join('')}</div></details>`; };
 const PENDING = 'pending-ddb';   // a character link pasted on the front page, added right after sign-in (this tab only)
 const isAuto = u => /^player-[a-z0-9]{5}$/.test(u || '');   // the name every new account starts with
 
@@ -890,15 +893,18 @@ function drawLists(list, me, failed) {
   document.querySelectorAll('.chpic img').forEach(img => { if (img.complete && !img.naturalWidth && img.src) img.remove(); else img.addEventListener('error', () => img.remove(), { once: true }); });
   document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim, b.dataset.box)));
   document.querySelectorAll('details.vismenu').forEach(m => m.addEventListener('click', async e => {
-    let b = e.target.closest('[data-v]'); if (!b) return;
+    let b = e.target.closest('[data-v]'); if (!b || visSaving.has(m.dataset.vis)) return;
     if (b.getAttribute('aria-disabled') === 'true' || b.getAttribute('aria-pressed') === 'true') { m.open = false; return; }
     const v = b.dataset.v;
     // the list may be drawn again while this saves: from here on it's the menu on screen
     const here = () => { if (!m.isConnected) m = [...document.querySelectorAll('details.vismenu')].find(x => x.dataset.vis === m.dataset.vis) || m; };
+    const busy = on => { visSaving[on ? 'set' : 'delete'](m.dataset.vis, v);
+      m.classList.toggle('saving', on); const x = m.querySelector('[data-v="' + v + '"]'); if (on) x.setAttribute('aria-busy', 'true'); else x.removeAttribute('aria-busy'); };
+    busy(true); msg('{{plain:home.list.savingWho who=' + VIS[v] + '}}');
     // a refusal says the server's reason (#806: a sheet your DM hid can't be shared again by you)
     try { await updateChar(m.dataset.vis, { visibility: v }); }
-    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); here(); m.open = false; return; }
-    here(); b = m.querySelector('[data-v="' + v + '"]') || b;
+    catch (e) { if (!(e && e.shown)) msg((e && e.status === 400 && e.response && e.response.message) || '{{plain:home.list.couldnTChangeWho}}', true); here(); busy(false); m.open = false; return; }
+    here(); busy(false); b = m.querySelector('[data-v="' + v + '"]') || b;
     keepVis(m.dataset.vis, v);
     const was = m.querySelector('[aria-pressed="true"]');
     if (was) was.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-pressed', 'true');
