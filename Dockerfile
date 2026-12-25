@@ -30,7 +30,7 @@ RUN node tools/modules.js gocopy /gomods
 # 1. PocketBase v0.40.x from source (same as the official binary, plus our flags). The Go version must match server/go.mod.
 #    The tag names the patch release (#228): Go 1.27.3 or newer carries the fix for the eMudhra certificate authority
 #    compromise, which our outgoing TLS (D&D Beyond, mail) relies on; the root certificates below come from this image.
-FROM ${REG}golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS pb
+FROM ${REG}golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS pb
 ARG GOARM64
 WORKDIR /src
 COPY server/go.mod server/go.sum ./

@@ -1123,6 +1123,9 @@ body:not(.front) main h2{font-size:1.25rem}
 .visrow button[aria-disabled="true"]{cursor:default} .visrow button[aria-disabled="true"] > :is(.visico,.visname){opacity:.7}   /* its reason stays readable */
 .vischk{visibility:hidden;color:var(--brass);text-align:right} .visrow button[aria-pressed="true"] .vischk{visibility:visible}
 .visrow button:active{transform:scale(.97)}
+/* while a choice saves (#1102): "…" where its ✓ will be, and the others can't be tapped */
+.vismenu.saving .visrow button{pointer-events:none} .vismenu.saving .visrow button:not([aria-busy]){opacity:.5}
+.visrow button[aria-busy] .vischk{visibility:visible;font-size:0} .visrow button[aria-busy] .vischk::after{content:"…";font-size:1rem}
 .visrow button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .vistip{grid-column:2/-1;font-weight:400;line-height:1.35;text-wrap:pretty}
 @media (hover:hover) and (pointer:fine){

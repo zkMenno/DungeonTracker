@@ -583,7 +583,13 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     if (!turns) { ended = { of: had ? had.since : send.ends, at, id: num(b.id) }; u.turnsStore(tx, T, Object.assign({ since: 0 }, ended), null); return; }
     ended = null; turns.at = at; if (dmOrder) dmOrder.at = at;
     // the whole order (#863, D2): the players' copy is built here from it, on the seats, fight and fog of this moment
-    if (dm && dm.full) { const f = u.fightOf(tx, T); turns = u.playersCopy(tx, T, dm, f.fight, f.fog); }
+    if (dm && dm.full) { const f = u.fightOf(tx, T), was = f.order && f.order.full && had && f.order.since === had.since && had.since === turns.since ? f.order : null;
+      u.typedSeated(tx, T, dm, was); turns = u.playersCopy(tx, T, dm, f.fight, f.fog);
+      // the same order and the same players' copy again (another DM screen that just took this one on, #1058): nothing is
+      // stored and no time moves, so it never makes the first screen's next press old. Only for an hour: a paused fight
+      // opened again later gets a new time, as before, or the 6-hour clean-up would take it
+      const same = require(`${__hooks}/board_utils.js`).sameJson, less = o => Object.assign({}, o, { at: 0 });
+      if (was && was.at === had.at && now - was.at < 3600000 && same(less(was), less(dm)) && same(less(had), less(turns))) { turns = had; return; } }
     u.turnsStore(tx, T, turns, dmOrder);
   });
   if (gone) throw nope();
@@ -629,8 +635,9 @@ routerAdd("POST", "/api/tables/turns/step", (e) => {
   return e.json(200, out);
 }, $apis.requireAuth("users"));
 
-// GET /api/tables/turns/dm?table= → {since, round, at, key, n, kind} or {} (#863): whose turn it is in the DM's whole
-// order, by the DM's own name for the row, for DM Tools and the board after a change they didn't make. Only while the
+// GET /api/tables/turns/dm?table= → {since, round, at, key, n, kind, list} or {} (#863): whose turn it is in the DM's
+// whole order, by the DM's own name for the row, for DM Tools and the board after a change they didn't make. list: the
+// order's rows, for the numbers the DM typed on another screen (#1058). Only while the
 // table's fight is the one the order belongs to. The DM and the seated co-DM; anyone else 404.
 routerAdd("GET", "/api/tables/turns/dm", (e) => {
   const u = require(`${__hooks}/table_utils.js`), nope = () => new NotFoundError("{{plain:server.table.notThere}}");
@@ -639,7 +646,7 @@ routerAdd("GET", "/api/tables/turns/dm", (e) => {
   const had = u.turnsOf(T), o = had ? u.fightOf($app, T).order : null;
   if (!o || !o.full || o.since !== had.since || !o.list[o.cur]) return e.json(200, {});
   const row = o.list[o.cur];
-  return e.json(200, { since: o.since, round: o.round, at: o.at, key: row.k, n: row.n, kind: u.rowKind(row) });
+  return e.json(200, { since: o.since, round: o.round, at: o.at, key: row.k, n: row.n, kind: u.rowKind(row), list: o.list });
 }, $apis.requireAuth("users"));
 
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
