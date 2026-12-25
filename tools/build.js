@@ -135,6 +135,10 @@ for (const f of fs.readdirSync(path.join(__dirname,'..','web'))) if (/\.js$|\.we
   fs.mkdirSync(out+'/lint', { recursive: true }); fs.writeFileSync(out+'/lint/dm-foes.js', joined);
   const left = fs.readdirSync(path.join(__dirname,'..','web')).filter(f => /^dm-foes-.*\.js$/.test(f) && !PARTS.includes(f));
   if (left.length) throw new Error('web/' + left.join(', ') + ': a dm-foes part tools/build.js doesn\'t join (add it to PARTS)'); }
+// DM Tools' Chests card (web/dm-chests.js) goes in front of the Items tab's script, the only one that uses it, so it
+// comes down when that tab first opens and not with every visit (#1105: the DM screen was over its weight budget, #787)
+{ const f = out+'/web/dm-items.js', c = out+'/web/dm-chests.js';
+  fs.writeFileSync(f, fs.readFileSync(c, 'utf8') + '\n' + fs.readFileSync(f, 'utf8')); fs.rmSync(c); }
 // The home page's Account and Your data tabs (web/index-account.js, #145) are written in their own file and joined
 // back into dist/web/index.js at /*__PARTS__*/ so the page still loads one script and shares index.js's helpers.
 // The joined file, before minifying, is also dist/lint/index.js for eslint.
