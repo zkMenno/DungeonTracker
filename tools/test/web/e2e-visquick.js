@@ -28,8 +28,11 @@ const B = watch.B, { ok } = watch;
     const server = () => p.evaluate(async () => { const a = JSON.parse(localStorage.getItem('pocketbase_auth')); return (await (await fetch('/api/collections/characters/records?filter=' + encodeURIComponent(`owner='${a.record.id}'`), { headers: { Authorization: a.token } })).json()).items[0].visibility; });
     const see = () => p.evaluate(() => { const m = document.querySelector('#mine .vismenu'), l = [...m.querySelectorAll('[data-v]')], dots = x => getComputedStyle(x.querySelector('.vischk'), '::after').content === '"…"' && getComputedStyle(x.querySelector('.vischk')).visibility === 'visible';
       return { open: m.open, on: l.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.v).join(), dots: l.filter(dots).map(x => x.dataset.v).join(), label: m.querySelector('.vislbl').textContent, note: document.querySelector('#msg').textContent }; });
-    // a tap or click where that box is, whatever the page lets it do
-    const poke = async v => { await p.locator(box(v)).scrollIntoViewIfNeeded(); const r = await p.locator(box(v)).boundingBox(); await (opts.hasTouch ? p.touchscreen.tap(r.x + 30, r.y + 20) : p.mouse.click(r.x + 30, r.y + 20)); await p.waitForTimeout(200); };
+    // a tap or click where that box is, whatever the page lets it do. The box goes to the middle of the screen first: only "in view"
+    // can be under the tab bar pinned at the top, and a tap there is one outside the menu, which closes it (#1152)
+    const poke = async v => { const at = await p.evaluate(s => { const x = document.querySelector(s); x.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = x.getBoundingClientRect(), X = r.x + 30, Y = r.y + 20;
+      return { X, Y, on: !!document.elementFromPoint(X, Y)?.closest('#mine .vismenu') }; }, box(v));
+      ok(T + 'the tap on ' + v + ' lands in the menu', at.on, at); await (opts.hasTouch ? p.touchscreen.tap(at.X, at.Y) : p.mouse.click(at.X, at.Y)); await p.waitForTimeout(200); };
     await p.goto(B + '/'); await p.waitForSelector('#shared[data-ready]', { state: 'attached' });
     if (await server() !== 'private') { await menu(); await p.click(box('private')); await held(); await let1(); sent.length = 0; }
 

@@ -136,7 +136,8 @@ const B = watch.B;
     // (Ponytail audit, 1 Dec 2026: before, every sheet open read the database and listed it, sounds off or not)
     const off = await seed.evaluate(() => ({ dec: __dec, db: !!SND.dbp, up: !!SND.up.crit, synth: typeof sndPlayType === 'function' }));
     ok('sounds off: a sheet open reads no sounds database, decodes nothing and fetches no synth', off.dec === 0 && !off.db && !off.up && !off.synth, off);
-    await seed.evaluate(() => toggleMenu()); await seed.click('#menubox [data-act="menuview"][data-v="sounds"]');
+    // (pressed while the menu still folds open, a stall lets the row move from under the pointer: no click, and the section never opens; #1120, as #1093)
+    await seed.evaluate(() => toggleMenu()); await watch.still(seed); await seed.click('#menubox [data-act="menuview"][data-v="sounds"]');
     // (its row shows the name once the database is read: under load that took over 800 ms, #1035; never there = the check below fails)
     await seed.waitForFunction(() => (document.querySelector('#menubox .sndpick') || {}).textContent?.includes('ding.wav'), null, { timeout: 15000 }).catch(() => {});
     const shown = await seed.evaluate(() => ({ up: SND.up.crit ? { name: SND.up.crit.name, dur: SND.up.crit.dur } : null, row: !!document.querySelector('#menubox .sndslot') && document.querySelector('#menubox .sndpick').textContent.includes('ding.wav') }));
