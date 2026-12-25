@@ -210,7 +210,8 @@
     "cardFull": "This map has 40 cards already. Remove one first.",
     "cardLong": "A card note fits 2,000 characters. Shorten it a little.",
     "cardEmpty": "Write something on the note first.",
-    "cardBad": "That card can’t go there. Reload the map and try again."
+    "cardBad": "That card can’t go there. Reload the map and try again.",
+    "chestOnMap": "That chest is already on the map."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a map. Check the 8 letters on the screen that showed it.",

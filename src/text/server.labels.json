@@ -248,7 +248,8 @@
     "cardFull": "Cards on the map: the DM adds a 41st card to one map",
     "cardLong": "Cards on the map: a note card over 2,000 characters",
     "cardEmpty": "Cards on the map: an empty note card",
-    "cardBad": "Cards on the map: a position, width or action the server doesn't take (a page out of date)"
+    "cardBad": "Cards on the map: a position, width or action the server doesn't take (a page out of date)",
+    "chestOnMap": "Cards on the map: the DM adds a chest that already has a card there"
   },
   "boardLink": {
     "_": "Map link: a shared tablet opens the table's map with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",
