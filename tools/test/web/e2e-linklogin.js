@@ -147,12 +147,12 @@ const B = watch.B, { ok } = watch, SINK = process.env.MAILSINK || '/tmp/mailsink
       ok(other ? 'another account signed in meanwhile in another tab: it stays signed in' : 'signed out meanwhile in another tab: nobody is signed back in', now === (other ? other.id : ''), now); await x.context().close(); }
 
     // ── leaving the account in this tab, or a list that can't load, ends the open try: finishing at the service links nothing ──
-    const L = await account('el'); await api('/api/collections/_externalAuths/records', { collectionRef: 'users', recordRef: L.id, provider: 'discord', providerId: 'dl' + t }, su);
     for (const [i, [what, leave]] of [
       ['signed out in this tab', x => x.evaluate(() => signOut(true))],
       ['Add another account in this tab', x => x.evaluate(() => addAnotherAccount())],
       ['the list of logins can no longer load', async x => { await x.route(/_externalAuths/, r => r.request().method() === 'GET' ? r.abort() : r.continue()); await x.click('[data-unlink]'); await x.click('.askpop [data-a="1"]'); }],
-    ].entries()) { const x = await signedIn(L); await toOpen(x, L, 'google'); who = 'l' + i + t + '|l' + i + t + '@example.test'; w = await openWin(x);
+    ].entries()) { const L = await account('el' + i); await api('/api/collections/_externalAuths/records', { collectionRef: '_pb_users_auth_', recordRef: L.id, provider: 'discord', providerId: 'dl' + i + t }, su);
+      const x = await signedIn(L); await toOpen(x, L, 'google'); who = 'l' + i + t + '|l' + i + t + '@example.test'; w = await openWin(x);
       await leave(x); await x.waitForTimeout(500); await w.click('#yes').catch(() => {}); await x.waitForTimeout(2000);
       ok(what + ': finishing at the service links nothing', !(await rows(L)).some(r => /^google/.test(r)), await rows(L)); await x.context().close(); }
 
