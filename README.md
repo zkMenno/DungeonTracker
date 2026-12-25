@@ -291,7 +291,7 @@ This repo is public, so its runs on GitHub's standard runners are free; the 2,00
 
 The steps are in [`PIPELINE.md`](PIPELINE.md); lanes, batch size, test levels and going live in the `ship` skill ([`.claude/skills/ship/SKILL.md`](.claude/skills/ship/SKILL.md)). This section holds the rest: what counts as sensitive, and the commands and template for each kind of chat.
 
-> **What counts as *sensitive*:** anything touching accounts, sign-in, permissions, stored data and the data model (how a sheet or a fight saves and syncs included), server hooks, migrations, email, legal or privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged. When unsure, treat it as sensitive.
+> **What counts as *sensitive*:** anything touching accounts, sign-in, permissions, stored data and the data model (how a sheet saves and syncs included), server hooks, migrations, email, legal or privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged. When unsure, treat it as sensitive.
 
 #### A builder chat
 
