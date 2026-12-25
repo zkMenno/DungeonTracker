@@ -47,6 +47,7 @@
     "allYourCharactersAre": "All your characters are archived.",
     "noneYetPasteA": "None yet. Paste a D&D Beyond link below.",
     "archived2": "🗄️ Archived ({n})",
+    "savingWho": "Saving: {who}…",
     "saved": "Saved: {who}.",
     "couldnTChangeWho": "Couldn’t change who can see it. Check your connection and try again.",
     "couldnTSaveThat": "Couldn’t save that. Try again.",
