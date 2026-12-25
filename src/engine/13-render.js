@@ -52,19 +52,19 @@ const COPY_OF = window.SHEET.copy ? window.SHEET.copyOf : null;
 // copy" signs in first (web/sheet-boot.js sends ?copy=1 to sign-in), then makes the same copy.
 const viewBar = () => '<div class="viewbar"><span class="vic" aria-hidden="true">👀</span><span><b>'+esc(DATA.name)+'</b> '+(window.SHEET.visitor ? '{{sheet.page.publicVisitor}}' : '{{sheet.page.sharedWithYouYou}}')+'</span>'
   + '<a class="btn small" href="?copy=1">'+(window.SHEET.visitor ? '{{sheet.page.makeACopy}}' : window.SHEET.hasCopy ? '{{sheet.page.playMyCopy}}' : '{{sheet.page.playACopy}}')+'</a></div>';
-const copyBar = () => '<div class="copybar"><span class="vic" aria-hidden="true">🎭</span><span>{{sheet.page.copyBanner name='+esc(COPY_OF.name || DATA.name)+' handle='+esc(COPY_OF.handle)
+const copyBar = () => '<div class="copybar"><span class="vic" aria-hidden="true">🎭</span><span>{{sheet.page.copyBanner name='+escName(COPY_OF.name || DATA.name)+' handle='+escName(COPY_OF.handle)
   + ' when='+new Date(COPY_OF.copiedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+'}}</span>'
   + '<span class="copybtns"><a class="btn small" href="'+esc(COPY_OF.original)+'">{{sheet.page.openOriginal}}</a><button class="btn small" data-act="copyagain">{{sheet.page.recopy}}</button>'
   + '<button class="btn small danger" data-act="copydelete">{{sheet.page.deleteCopy}}</button></span></div>';
 // Recopy…: asks first, then sheet-boot.js takes the original's data as it is now and reloads (a new syncedAt starts
 // the tracker over, §3). It can fail (offline, no longer shared): said under the header.
 async function copyAgain(){
-  if (!await confirmBox('{{sheet.page.recopyTitle name='+esc(DATA.name)+'}}', '{{sheet.page.recopyBody}}', '{{sheet.page.recopyOk}}', false)) return;
+  if (!await confirmBox('{{sheet.page.recopyTitle name='+escName(DATA.name)+'}}', '{{sheet.page.recopyBody}}', '{{sheet.page.recopyOk}}', false)) return;
   try { await window.SHEET.recopy(); } catch(e) { setMsg('{{sheet.page.recopyFailed error='+esc((e && e.message) || e)+'}}'); }
 }
 // Delete copy: asks first, then sheet-boot.js removes the copy and every tracker and notes key of it, and opens the original.
 async function copyDelete(){
-  if (!await confirmBox('{{sheet.page.deleteTitle name='+esc(DATA.name)+'}}', '{{sheet.page.deleteBody}}', '{{sheet.page.deleteCopy}}')) return;
+  if (!await confirmBox('{{sheet.page.deleteTitle name='+escName(DATA.name)+'}}', '{{sheet.page.deleteBody}}', '{{sheet.page.deleteCopy}}')) return;
   window.SHEET.drop();
 }
 // One panel's HTML; if drawing it throws (odd data from D&D Beyond or an old saved tracker), that panel shows a short

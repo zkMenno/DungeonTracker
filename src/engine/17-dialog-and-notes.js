@@ -98,7 +98,7 @@ function paintNotes(){
   if (!notesReady) return;
   const shown = NOTES.filter(n => noteFilter==='all' || n.kind===noteFilter)
     .sort((a,b) => (noteScope==='party' ? (!!b.pinned - !!a.pinned) : 0) || (noteFilter==='todo' ? (a.done-b.done) : 0) || (b.at - a.at));   // the DM's pins first (#339)
-  if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+esc(FIRST_NAME)+'}}')+'</p>'; return; }
+  if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+escName(FIRST_NAME)+'}}')+'</p>'; return; }
   list.innerHTML = shown.map(n => {
     const date = noteHead(n);
     const d = editDraft && editDraft.id === n.id ? editDraft : n;
