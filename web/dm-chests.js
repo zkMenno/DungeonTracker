@@ -12,8 +12,9 @@
 // A book item is stored the way ➕ Add item builds it (engine §11c invFrom, without a base item; generic magic items
 // that need a base weapon or armour aren't offered). What is typed goes into S.F as it is typed, so a redraw (a live
 // update, dm-items.js's own) and a failed save keep it.
-// Loaded before dm.js (src/dm.html); web/dm-items.js calls window.DMChests.init(o) → {card(), load(), dirty(), askLeave(go)}, with its own
-// hooks plus lib() (the homebrew items it loaded). Every value from the server or the DM goes through esc().
+// Served in front of web/dm-items.js, in the same file, when the Items tab first opens (tools/build.js, #1105).
+// dm-items.js calls window.DMChests.init(o) → {card(), load(), dirty(), askLeave(go)}, with its own hooks plus lib() (the
+// homebrew items it loaded). Every value from the server or the DM goes through esc().
 // Texts: src/text/home.json "dm.chests".
 (() => {
   window.DMChests = { init(o) {
