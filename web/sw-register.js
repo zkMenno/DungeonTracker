@@ -91,8 +91,9 @@
   // with a symbol of every look among the background dice; only light/dark follows this device's choice.
   // index.js still calls Skin.front(true/false) when it shows or leaves a screen.
   // dark: a page that is dark until light or dark is picked: the front page, the sign-in card and every page while signed
-  // out. Signed in, the pages follow the device, as the sheets do (#1129, Menno, 25 Dec).
-  let front = !who, dark = front && !(hasAuth === 'users' && (location.pathname !== '/' || d.classList.contains('home-app')));
+  // out, and /tablet, which is about to become a shared screen. Signed in, the pages follow the device, as the sheets do
+  // (#1129, Menno, 25 Dec).
+  let front = !who, dark = front && !(hasAuth === 'users' && !/^\/tablet/.test(location.pathname) && (location.pathname !== '/' || d.classList.contains('home-app')));
   // A device's first visit picks one of the looks at random as its default and keeps it (Menno, 2 Dec: not every new
   // device in Pirate). Automated browsers (navigator.webdriver: the tests, help-shots) keep pirate, so pictures and
   // checks stay the same run to run.

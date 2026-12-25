@@ -75,7 +75,18 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   for (const scheme of ['light', 'dark']) { await p.emulateMedia({ colorScheme: scheme }); const seen = {};
     for (const [n, u, s] of [['home', '/', '#mine .ch'], ['DM Tools', '/dm.html', '.dmmain'], ['Help', '/help.html', '.helpbar'], ['Privacy', '/legal.html', 'main']]) { await p.goto(B + u); await p.waitForSelector(s); seen[n] = await looks(); }
     ok('#1129: a device set to ' + scheme + ', nothing chosen: home, DM Tools, Help and Privacy are ' + scheme, Object.values(seen).every(x => x.theme === 'auto' && x.light === (scheme === 'light')), seen); }
-  await p.emulateMedia({ colorScheme: 'light' }); await p.goto(B + '/#front'); await p.reload(); await p.waitForSelector('#landing:not([hidden])');
+  // the first paint is right already: the look at the very first frame is the one that stays
+  await p.addInitScript(() => { requestAnimationFrame(() => { window.firstLook = document.documentElement.dataset.theme || 'auto'; }); });
+  await p.emulateMedia({ colorScheme: 'light' });
+  for (const [u, s, want] of [['/', '#mine .ch', 'auto'], ['/#front', '#landing:not([hidden])', 'dark'], ['/tablet.html', 'main', 'dark']]) { await p.goto('about:blank'); await p.goto(B + u); await p.waitForSelector(s);
+    const f = await p.evaluate(() => [window.firstLook, document.documentElement.dataset.theme || 'auto']); ok('#1129: ' + u + ' signed in: ' + want + ' from the first frame', f.every(x => x === want), f); }
+  // a shared screen's session is not a player's: dark on the map too, whatever the device
+  { const c = await b.newContext({ colorScheme: 'light' }), q = await c.newPage(); await q.goto(B + '/legal.html');
+    const guest = col => q.evaluate(col => { const t = btoa('{}') + '.' + btoa(JSON.stringify({ exp: Date.now() / 1000 + 9999 })).replace(/=+$/, '') + '.x'; localStorage.setItem('pocketbase_auth', JSON.stringify({ token: t, record: { id: 'x', collectionName: col } })); }, col);
+    const at = async () => { await q.reload(); return q.evaluate(() => document.documentElement.dataset.theme || 'auto'); };
+    const out = await at(); await guest('board_guests'); const g = await at(); await guest('users'); const u = await at();
+    ok('#1129: signed out dark, a shared screen dark, a player follows the device', out === 'dark' && g === 'dark' && u === 'auto', { out, g, u }); await c.close(); }
+  await p.goto(B + '/#front'); await p.reload(); await p.waitForSelector('#landing:not([hidden])');
   ok('#1129: …the front page stays dark, signed in too', await p.evaluate(() => document.documentElement.dataset.theme === 'dark'));
   await p.click('#tohome'); await p.waitForSelector('#mine .ch');
   ok('#1129: …back to your characters: the device\'s light again, and nothing saved on the device', (await looks()).light && await p.evaluate(() => !localStorage.getItem('dt-mode')));
@@ -126,6 +137,9 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   // ── Sign out from the ☰ menu ──
   await sent(); await p.goto(B + '/'); await p.waitForSelector('#tmbtn'); await p.click('#tmbtn'); await still('#out'); await p.click('#out');
   await p.waitForSelector('#landing:not([hidden])');
+  await p.evaluate(() => localStorage.removeItem('dt-mode')); await p.goto(B + '/#signin'); await p.reload(); await p.waitForSelector('#login');
+  ok('#1129: signed out again, the sign-in card is dark on a light device', await p.evaluate(() => document.documentElement.dataset.theme === 'dark'));
+  await p.goto(B + '/'); await p.waitForSelector('#landing:not([hidden])');
   ok('☰ → Sign out signs out (front page, Log in button)', await p.evaluate(() => !localStorage.getItem('pocketbase_auth') && !!document.querySelector('#who [data-go=signin]')));
   // (after signing out: a try-out's tracker stays on this device and would count as unsent changes)
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
