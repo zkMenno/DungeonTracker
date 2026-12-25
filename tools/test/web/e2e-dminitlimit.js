@@ -40,6 +40,10 @@ const B = watch.B, { ok, call, until, poll } = watch;
   await d.click('[data-foe="limcl"]'); await d.click('[data-foeremove="limcl"]'); await d.click('[data-foeaskyes="limcl"]');
   ok('one of the three taken out: 2 still to roll', await until(d, () => /still to roll: 2\./.test(document.querySelector('.dmturnsays').textContent)), await says(d));
 
+  for (const id of ['limcj', 'limck']) { await d.click('[data-foe="' + id + '"]'); await d.click('[data-foeremove="' + id + '"]'); await d.click('[data-foeaskyes="' + id + '"]'); }
+  await d.waitForSelector('[data-foebadd]'); await d.locator('[data-foebadd]').first().click(); await d.waitForSelector('#foeinit');
+  ok('all three gone, then a new enemy: no old warning', !/Too many/.test(await says(d)), await says(d));
+
   // ── the rest at the next press ──
   const sent = []; let refuse = 9; await d.ctx.close(); d = await dm('b');
   d.on('request', r => { if (/\/api\/roll$/.test(r.url())) sent.push((r.postDataJSON() || {}).label); });

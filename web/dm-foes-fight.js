@@ -62,13 +62,14 @@
         catch (e) { mark(key, []); throw e; }
         // over the server's 15 shared rolls a minute (table_utils allowShare) the die is rolled but no turn order gets it:
         // not rolled, then; the rest waits for the next press (#1108)
-        mark(key, r.shared ? j.ids : []); if (!r.shared) { if (here()) S.stuck = 'limit'; break; }
+        if (!r.shared) { if (here()) S.stuck = 'limit'; break; }
+        mark(key, j.ids);
       }
     } catch (e) { if (here()) S.stuck = failMsg(e); }
     S.busy = false; H.repaint(); H.order();
   }
   // Why Roll initiative stopped with enemies left to roll, for the line under its button (dm.js turnsCard); '' when it didn't
-  const stuck = () => { ensure(); const n = S.away || !S.stuck ? 0 : unrolled(S.fight).length; return !n ? '' : S.stuck === 'limit' ? '{{plain:home.dm.foes.initLimit n=' + n + '}}' : S.stuck; };
+  const stuck = () => { ensure(); const n = unrolled(S.fight).length; if (!n) S.stuck = ''; return S.away || !S.stuck ? '' : S.stuck === 'limit' ? '{{plain:home.dm.foes.initLimit n=' + n + '}}' : S.stuck; };
   const failMsg = e => navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}';
   // What a copy's conditions do to a roll of kind 'attack' or 'save' (ab: 'dex'…), as the sheet's condFx (engine §12b)
   // without exhaustion: {adv: [names], dis: [names], fail: the condition that makes the save fail, or null}
