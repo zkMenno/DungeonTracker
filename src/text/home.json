@@ -440,6 +440,7 @@
     "makeName": "Table name",
     "makePh": "Friday one-shot",
     "make": "Make the table",
+    "makeLeaveSure": "You have an item or a chest you haven’t inscribed. The new table leaves it behind.",
     "codeChanged": "New code made. The old one doesn’t work any more.",
     "kicked": "Taken off. The table has a new code: share it with whoever stays.",
     "deleteTable": "Delete this table",

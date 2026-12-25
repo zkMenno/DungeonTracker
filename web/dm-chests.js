@@ -65,10 +65,12 @@
       else return false;
       return true;
     }
-    // what the form holds, to tell unsaved changes: another table or leaving DM Tools (dm.js) asks first (#1159)
+    // what the form holds, to tell unsaved changes: Cancel, Edit on another chest,
+    // Place on this one, another table or leaving DM Tools (dm.js) asks first (#1159)
     const snap = F => JSON.stringify([F.name, F.mode, F.mode === 'choose' ? String(F.n) : '', COINS.map(k => +F.coins[k] || 0), F.items.map(x => [x.k, x.id || x.name, String(x.qty)])]);
     const dirty = () => !!S.F && snap(S.F) !== S.was;
-    const askLeave = go => { S.leave = { go }; paint(); focus('chleaveno'); };
+    // the question (dm.js leaveQ), then go(); low: it takes the place of the buttons under the form, where Cancel is
+    const askLeave = (go, low) => { S.leave = { go, low }; S.ask = ''; paint(); focus('chleaveno'); };
     const open = c => { S.F = c ? { id: c.id, name: c.name, mode: c.mode, n: c.n, coins: Object.assign({}, c.coins),
         items: (c.items || []).map(x => ({ k: x.k, id: x.id, item: x.item, qty: x.qty, name: x.item ? x.item.name : '{{plain:home.dm.chests.gone}}' })) }
       : { id: '', name: '{{plain:home.dm.chests.defName}}', mode: 'each', n: 1, coins: {}, items: [] };
@@ -109,6 +111,7 @@
       try {
         const j = op === 'open' ? await api('/api/chests/' + encodeURIComponent(id) + '/open', 'POST', {}) : await api('/api/chests', 'POST', { table: t.id, op, id });
         if (S.tid !== t.id) { S.busy = false; return paint(); }
+        if (S.F && S.F.id === id) S.F = null;   // placed or deleted: its open form could only be refused
         if (j.chest) put(j.chest); else S.list = (S.list || []).filter(x => x.id !== id);
       } catch (e) { S.msg = fail(e); S.bad = true; if (e && e.status === 404) S.list = (S.list || []).filter(x => x.id !== id); }
       S.busy = false; paint();
@@ -156,7 +159,7 @@
     }
     function form(){
       const F = S.F, b = S.busy ? ' disabled' : '', hits = found();
-      return '<div class="chform" id="chform" role="group" aria-label="{{attr:home.dm.chests.form}}">' + o.secH('🧰', F.id ? '{{home.dm.chests.form}}' : '{{home.dm.chests.new}}') + (S.leave ? o.leaveQ('ch') : '')
+      return '<div class="chform" id="chform" role="group" aria-label="{{attr:home.dm.chests.form}}">' + o.secH('🧰', F.id ? '{{home.dm.chests.form}}' : '{{home.dm.chests.new}}') + (S.leave && !S.leave.low ? o.leaveQ('ch') : '')
         + '<label class="dmfield"><span class="small muted">{{home.dm.chests.fName}}</span><input id="chname" autocomplete="off" maxlength="40" value="' + E(F.name) + '"></label>'
         + '<div class="foerow2"><label class="dmfield"><span class="small muted">{{home.dm.chests.fMode}}</span><select id="chmode">'
           + ['each', 'party', 'choose'].map(m => '<option value="' + m + '"' + (F.mode === m ? ' selected' : '') + '>' + E(MODE[m]) + '</option>').join('') + '</select></label>'
@@ -172,7 +175,7 @@
           : S.q.trim().length > 1 ? '<p class="small muted" role="status">{{home.dm.chests.noHits}}</p>' : '')
         + '<h3 class="hbsec">{{home.dm.chests.secCoins}}</h3><div class="chcoins">'
           + COINS.map(k => '<label class="dmfield"><span class="small muted">' + k + '</span><input id="chc' + k + '" type="number" inputmode="numeric" min="0" max="100000" step="1" value="' + E(F.coins[k] || '') + '"></label>').join('') + '</div>'
-        + '<div class="row saverow"><button type="button" class="btn" id="chclose">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" id="chsave"' + b + '>{{home.dm.chests.save}}</button></div></div>';
+        + (S.leave && S.leave.low ? o.leaveQ('ch') : '<div class="row saverow"><button type="button" class="btn" id="chclose">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" id="chsave"' + b + '>{{home.dm.chests.save}}</button></div>') + '</div>';
     }
     function card(){
       const all = S.list || [];
@@ -191,19 +194,20 @@
       const d = t.dataset;
       if (d.chadd) { add(found()[+d.chadd]); o.repaint(); return focus('chfind'); }
       if (d.chout) { S.F.items.splice(+d.chout, 1); o.repaint(); return focus('chfind'); }
-      if (d.chedit) { open(S.list.find(x => x.id === d.chedit)); o.repaint(); return focus('chname'); }
+      if (d.chedit) { const go = () => { open(S.list.find(x => x.id === d.chedit)); o.repaint(); focus('chname'); };
+        if (!dirty()) return go(); return S.F.id === d.chedit ? focus('chname') : askLeave(go); }
       if (d.chask) { S.ask = d.chask; o.repaint(); const n = document.querySelector('[data-chno]'); if (n) n.focus(); return; }
       if (d.chno) { S.ask = ''; o.repaint(); return; }
       if (d.chdel) return act('remove', d.chdel);
-      if (d.chplace) return act('place', d.chplace);
+      if (d.chplace) { const go = () => act('place', d.chplace); return dirty() && S.F.id === d.chplace ? askLeave(go) : go(); }   // (it places the chest as last inscribed)
       if (d.chopen) return act('open', d.chopen);
       if (d.chgive) { const c = S.list.find(x => x.id === d.chgive);   // nobody has picked yet: asks first, since Hand out can't be undone (#1074)
         if (c && !c.picks.length && (c.items || []).length && S.ask !== 'give:' + c.id) { S.ask = 'give:' + c.id; o.repaint(); const n = document.querySelector('[data-chno]'); if (n) n.focus(); return; }
         return act('handout', d.chgive); }
       if (t.id === 'chnew') { open(null); o.repaint(); return focus('chname'); }
-      if (t.id === 'chclose') { S.F = null; S.msg = ''; o.repaint(); return focus('chnew'); }
+      if (t.id === 'chclose') { const shut = () => { S.F = null; S.msg = ''; o.repaint(); focus('chnew'); }; return dirty() ? askLeave(shut, true) : shut(); }
       if (t.id === 'chleaveyes') { const L = S.leave; S.leave = S.F = null; o.repaint(); return L.go(); }
-      if (t.id === 'chleaveno') { S.leave = null; o.repaint(); return focus('chname'); }
+      if (t.id === 'chleaveno') { const n = S.leave.low ? 'chclose' : 'chname'; S.leave = null; o.repaint(); return focus(n); }
       if (t.id === 'chsave') return save();
     });
     // the search answers as you type; the share mode shows or hides how many picks

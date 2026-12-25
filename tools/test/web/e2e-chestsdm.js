@@ -12,7 +12,8 @@
 //      lines "Pip’s sheet is private…" and "Kestra hasn’t opened their sheet…" (Corwin’s character) (from left.why). Pip's potion is a gift.
 //   4. The co-DM: their Items tab lists the chest; they fill one (One each), place it, it's opened (by Corwin's
 //      character, as on his sheet), and they hand it out. Delete asks first in place; Cancel keeps it, Delete deletes.
-//   Another table from the picker, or a link, with unsaved text in an item or a chest asks first (#1159).
+//   Another table (the picker, Make the table), a link, and the chest form's Cancel, Edit on another and Place ask first
+//   when there is unsaved text in an item or a chest (#1159).
 //   5. Phone widths: nothing wider than the page at 390 and 320 px; no page errors anywhere.
 //   Screenshots (chestsdm-*.png in $OUT): the list with "not given" lines at 1280, 390 and 320, light and dark; the form.
 // Run: node tools/test/web/e2e-chestsdm.js [server URL], or through bash tools/verify.sh e2e-chestsdm.
@@ -159,6 +160,40 @@ const OUT = process.env.OUT || '/tmp/verify';
       ok('…Leave them: the other table, back on Settings with the picker in focus, no form open', await at() === id2 && await seen('dmpick') && !(await d.$('#chform')) && !(await d.$('#hbform')));
       await dmTab(d, 'items'); await d.click('#chnew'); await d.fill('#chname', 'Saved first'); await d.click('#chsave'); await d.waitForSelector('#chform', { state: 'detached' }); await pick(tid); await wait(d, NAME);
       ok('…a chest just inscribed: no question', await at() === tid && !(await d.$('#chleaveno'))); }
+    // ── 7. the chest form's own ways out, and a new table, never drop typed text without asking (#1159) ──
+    { const on = i => d.evaluate(i => { const n = document.getElementById(i); return !!n && n.getClientRects().length > 0 && document.activeElement === n; }, i), name = () => d.inputValue('#chname'), T = 'Typed, not inscribed';
+      const inSight = i => d.evaluate(ids => ids.every(i => { const n = document.getElementById(i), r = n.getBoundingClientRect(); return r.height >= 44 && [r.top + 3, r.bottom - 3].every(y => n.contains(document.elementFromPoint(r.left + r.width / 2, y))); }) && document.documentElement.scrollWidth <= innerWidth, i);
+      const list = async () => (await call(d, '/api/chests?table=' + tid)).j.chests, two = async n => (await call(d, '/api/chests', { table: tid, op: 'save', name: n, mode: 'each', items: [] })).j.chest.id;
+      const one = await two('Oak chest'), other = await two('Iron chest'); await wait(d, 'Iron chest'); await dmTab(d, 'items');
+      const edit = id => d.click('[data-chedit="' + id + '"]');
+      await edit(one); await d.click('#chclose'); ok('an untouched chest closes without asking', !(await d.$('#chform')) && await on('chnew'));
+      await edit(one); await edit(other); ok('…and gives way to another chest', await name() === 'Iron chest'); await edit(one); await d.fill('#chname', T);
+      for (const w of [1280, 390, 320]) { await d.setViewportSize({ width: w, height: 844 }); await d.click('#chclose'); await watch.still(d);
+        ok('Cancel with typed text at ' + w + ' px: asks where the buttons were, both answers in sight', await on('chleaveno') && await inSight(['chleaveyes', 'chleaveno']) && await name() === T && !(await d.$('#chsave')));
+        await d.screenshot({ path: OUT + '/chestsdm-close-' + w + '.png' });
+        await d.keyboard.press('Escape'); ok('…Escape keeps writing, focus back on Cancel', await on('chclose') && await name() === T && !(await d.$('#chleaveno'))); }
+      await d.setViewportSize({ width: 1280, height: 900 });
+      await edit(one); ok('Edit on the chest that is open: nothing lost, no question', await name() === T && await on('chname') && !(await d.$('#chleaveno')));
+      await edit(other); ok('Edit on another chest: asks first', await on('chleaveno') && await name() === T);
+      await d.click('#chleaveyes'); ok('…Leave them: the other chest opens', await name() === 'Iron chest' && await on('chname'));
+      await d.fill('#chname', T); await d.click('[data-chplace="' + other + '"]'); ok('Place while its form has typed text: asks first, nothing placed', await on('chleaveno') && (await list()).find(c => c.id === other).state === 'draft');
+      await d.click('#chleaveyes'); await d.waitForSelector('[data-chopen="' + other + '"]'); ok('…Leave them: placed as last inscribed, the form gone', !(await d.$('#chform')) && (await list()).find(c => c.id === other).name === 'Iron chest');
+      await edit(one); await d.click('[data-chask="' + one + '"]'); await d.click('[data-chdel="' + one + '"]'); await d.waitForSelector('[data-chest="' + one + '"]', { state: 'detached' }); ok('a deleted chest takes its open form with it', !(await d.$('#chform')));
+      // Run another campaign and back keeps the text; Make the table asks before it makes anything
+      const tables = async () => (await call(d, '/api/tables')).j.tables.length, n0 = await tables(), make = async () => { await dmTab(d, 'settings'); await d.click('#dmanother'); if (!(await d.evaluate(() => document.querySelector('#dmmake').open))) await d.click('#dmmake summary'); await d.fill('#dmname', 'Third table'); await d.click('#dmmakego'); };
+      await d.click('#chnew'); await d.fill('#chname', T); await dmTab(d, 'settings'); await d.click('#dmanother'); await d.click('#dmbackto'); await dmTab(d, 'items');
+      ok('Run another campaign, then back: the text is still there', await name() === T);
+      await make(); ok('Make the table with typed text: asks in its card, nothing made yet', await on('mkleaveno') && await tables() === n0 && /leaves it behind/.test(await d.textContent('#mkleaveq')));
+      for (const w of [1280, 390, 320]) { await d.setViewportSize({ width: w, height: 844 }); await d.evaluate(() => document.querySelector('#mkleaveno').scrollIntoView({ block: 'center' })); await watch.still(d); await d.screenshot({ path: OUT + '/chestsdm-make-' + w + '.png' }); ok('…at ' + w + ' px both answers in sight', await inSight(['mkleaveyes', 'mkleaveno'])); }
+      await d.setViewportSize({ width: 1280, height: 900 });
+      await d.keyboard.press('Escape'); ok('…Escape takes the question away, the table\'s name still typed', await on('dmmakego') && await d.inputValue('#dmname') === 'Third table');
+      await d.click('#dmmakego'); await d.click('#mkleaveno'); ok('…Keep writing: back at the chest, its text there', await on('chname') && await name() === T && await tables() === n0);
+      await make(); await d.route('**/api/tables', r => r.request().method() === 'POST' ? r.abort() : r.continue()); await d.click('#mkleaveyes'); await d.waitForSelector('#dmmake .dmmsg.bad');
+      ok('…a table that couldn\'t be made: says so, the name still typed', await d.inputValue('#dmname') === 'Third table'); await d.unroute('**/api/tables');
+      await d.click('#dmbackto'); await dmTab(d, 'items'); ok('…and the chest\'s text is still there', await name() === T);
+      await make(); await d.click('#mkleaveyes'); await d.waitForFunction(() => /Third table/.test((document.querySelector('.dmname') || {}).textContent || ''));
+      ok('…Make the table: the new table opens, no form left', await tables() === n0 + 1 && !(await d.$('#chform')));
+    }
     ok('no page errors (the DM\'s and the co-DM\'s screens, Pip\'s sheet)', !d.errs.length && !c.errs.length && !p.errs.length, [d.errs.slice(0, 3), c.errs.slice(0, 3), p.errs.slice(0, 3)]);
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + e.message); process.exitCode = 1; });

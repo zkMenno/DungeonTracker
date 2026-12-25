@@ -500,6 +500,7 @@
     "makeName": "Make card: field label",
     "makePh": "Make card: placeholder",
     "make": "Make card: button",
+    "makeLeaveSure": "Run a table without a campaign: the question before Make the table when an item or a chest has unsaved text",
     "codeChanged": "After a new code",
     "kicked": "After taking a character off",
     "deleteTable": "Code table you made: button",

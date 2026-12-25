@@ -287,7 +287,7 @@
       card: () => { if (mod) return mod.card(); if (st.tab === o.tab && !bad) open(); return o.stand(bad); },
       open: () => { if (!mod) open(); },
       again: () => mod ? mod.load() : open(),   // Try again
-      tab: o.tab, dirty: () => !!mod && mod.dirty(), askLeave: go => mod.askLeave(go),   // the NPC, item and chest forms' unsaved changes (#1109, #1159)
+      tab: o.tab, dirty: () => !!mod && mod.dirty(), askLeave: go => mod.askLeave(go), field: () => mod.field(),   // the NPC, item and chest forms' unsaved changes (#1109, #1159)
     };
     return me;
   }
@@ -297,8 +297,9 @@
     await { party: journal, npcs, items }[k].again();
     if (document.activeElement === document.body) { const p = $('#dmp-' + k), n = p && (p.querySelector('[data-dmagain]') || p.querySelector({ party: '#dmjadd', npcs: '#npcnew', items: '#hbnew' }[k])); if (n) n.focus({ preventScroll: true }); } });   // (the button went with the redraw; never a text box: it opens a phone's keyboard)
   // the question before unsaved changes go, one for the NPC, the item and the chest form (px: their ids; #1071, #1109, #1159)
-  const leaveQ = px => '<div class="row saverow npcask" role="group" aria-labelledby="' + px + 'leaveq"><span class="small" id="' + px + 'leaveq">{{home.dm.items.leaveSure}}</span>'
-    + '<button type="button" class="btn danger" id="' + px + 'leaveyes">{{home.dm.items.leave}}</button><button type="button" class="btn primary" id="' + px + 'leaveno">{{home.dm.items.stay}}</button></div>';
+  // q, yes: other words, where the way on does something of its own (Make the table)
+  const leaveQ = (px, q, yes) => '<div class="row saverow npcask" role="group" aria-labelledby="' + px + 'leaveq"><span class="small" id="' + px + 'leaveq">' + (q || '{{home.dm.items.leaveSure}}') + '</span>'
+    + '<button type="button" class="btn danger" id="' + px + 'leaveyes">' + (yes || '{{home.dm.items.leave}}') + '</button><button type="button" class="btn primary" id="' + px + 'leaveno">{{home.dm.items.stay}}</button></div>';
   const standIn = (cls, id, emo, title, bad, fail, wait) => '<section class="card ' + cls + '" id="' + id + '">' + secH(emo, title) + (bad ? failed(fail) : '<p class="muted" role="status">' + wait + '</p>') + '</section>';
   // ── The DM journal and the party log (web/dm-journal.js; #339): the Party tab
   const journal = lazy({ file: 'dm-journal.js', name: 'DMJournal', tab: 'party', id: 'dmjournal', hooks: { api, failText, campaignOf: t => campaignOf(t) },
@@ -342,7 +343,7 @@
   // "Run another campaign" under the table you run, and the way back from there: no page load (the feeds keep listening)
   const anotherRow = () => '<div class="row dmanother"><button type="button" class="btn quiet" id="dmanother"><span aria-hidden="true">➕</span> {{home.dm.runAnother}}</button></div>';
   const backRow = () => '<div class="row dmback"><button type="button" class="btn" id="dmbackto"><span aria-hidden="true">←</span> {{home.dm.backToTable}}</button></div>';
-  function addDone(){ st.adding = false; if (/[?&]new\b/.test(location.search)) try { history.replaceState(null, '', '/dm'); } catch (_) {} }
+  function addDone(){ st.adding = false; st.makeAsk = false; st.makeName = ''; if (/[?&]new\b/.test(location.search)) try { history.replaceState(null, '', '/dm'); } catch (_) {} }
   function becomeBody(c){
     return ''
       + '<p class="small muted">{{home.dm.becomeText}}</p>'
@@ -385,14 +386,18 @@
   }
   // Run a table without a D&D Beyond campaign: a code table with you as its DM (POST /api/tables {name, dm: true})
   function makeCard(){
-    return '<details class="card dmbecome dmmake" id="dmmake"' + (st.makeMsg ? ' open' : '') + '><summary class="sech"><span class="emo" aria-hidden="true">🎟️</span>{{home.dm.makeTitle}}</summary>'
-      + '<p class="small muted">{{home.dm.makeText}}</p><label class="dmfield"><span class="small muted">{{home.dm.makeName}}</span><input id="dmname" maxlength="60" autocomplete="off" placeholder="{{attr:home.dm.makePh}}"></label>'
+    return '<details class="card dmbecome dmmake" id="dmmake"' + (st.makeMsg || st.makeAsk || st.makeName ? ' open' : '') + '><summary class="sech"><span class="emo" aria-hidden="true">🎟️</span>{{home.dm.makeTitle}}</summary>'
+      + '<p class="small muted">{{home.dm.makeText}}</p><label class="dmfield"><span class="small muted">{{home.dm.makeName}}</span><input id="dmname" maxlength="60" autocomplete="off" placeholder="{{attr:home.dm.makePh}}" value="' + esc(st.makeName || '') + '"></label>'
       + (st.makeMsg ? '<p class="small dmmsg bad" role="status">' + esc(st.makeMsg) + '</p>' : '')
-      + '<div class="row saverow"><button type="button" class="btn primary" id="dmmakego">{{home.dm.make}}</button></div></details>';
+      + (st.makeAsk ? leaveQ('mk', '{{home.dm.makeLeaveSure}}', '{{home.dm.make}}') : '<div class="row saverow"><button type="button" class="btn primary" id="dmmakego">{{home.dm.make}}</button></div>') + '</details>';
   }
-  async function makeTable(){
+  // The new table opens at once, which drops an item or a chest not inscribed at the table left: asks here first, before
+  // anything is made (#1159). (A campaign's link needs no question: the table you run stays.) sure: the question was answered
+  async function makeTable(sure){
     const n = (($('#dmname') || {}).value || '').trim(); if (!n || st.working) return;
-    st.working = true; const b = $('#dmmakego'); if (b) b.disabled = true;
+    st.makeName = n; st.makeAsk = !sure && items.dirty();
+    if (st.makeAsk) { st.makeMsg = ''; paint(); $('#mkleaveno').focus(); return; }
+    st.working = true; const b = $('#dmmakego') || $('#mkleaveyes'); if (b) b.disabled = true;
     try { const r = await api('/api/tables', { name: n, dm: true }); st.makeMsg = ''; store.set('dm-table', r.table.id); addDone(); await loadTables(); }
     catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; paint(); }
     st.working = false;
@@ -1035,6 +1040,8 @@
       case 'dmblinkyes': st.ask = null; return linkDo('/api/board/link');
       case 'dmretry': return loadTables();
       case 'dmmakego': return makeTable();
+      case 'mkleaveyes': return makeTable(true);
+      case 'mkleaveno': { addDone(); st.tab = 'items'; paint(); showTab('items'); const n = document.getElementById(items.field()); if (n) n.focus(); return; }
       case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
       case 'dmnewcode': { st.ask = { k: 'code' }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       case 'dmaskno': st.ask = null; paint(); return;
@@ -1077,6 +1084,9 @@
     const back = sel => { const n = sel && box.querySelector(sel); if (n) n.focus(); };
     if (st.dice && diceOver()) { e.preventDefault(); diceClose(); return; }
     if (st.initEdit) { const c = st.initEdit; st.initEdit = null; st.initBad = false; delete st.initDraft[c]; e.preventDefault(); paintTurns(); return back('[data-initedit="' + CSS.escape(c) + '"]'); }
+    if (st.makeAsk) { st.makeAsk = false; e.preventDefault(); paint(); return back('#dmmakego'); }
+    const no = [...box.querySelectorAll('#npcleaveno,#hbleaveno,#chleaveno')].find(n => n.getClientRects().length);   // unsaved text: Escape keeps it
+    if (no) { e.preventDefault(); return no.click(); }
     if (st.ask) { const k = st.ask; st.ask = null; e.preventDefault();
       paint(); return back(k.k === 'kick' ? '[data-kick="' + CSS.escape(k.character || '') + '"]' : k.k === 'blink' ? '#dmblinknew' : '#dmnewcode'); }
     if (st.leaving) { st.leaving = false; e.preventDefault(); paint(); return back('#dmleave'); }
