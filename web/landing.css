@@ -414,14 +414,14 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
    sunset backlight glow, and a grounded floor shadow), with knee-height evening haze (::after, z-index 4) behind the
    parchment plates (z-index 6). Outer heroes step slightly back and darker; every hero catches a warm top/edge light
    and steps forward into the glow on hover or focus. */
-.party{container-type:inline-size;position:relative;isolation:isolate;width:min(910px,100%);aspect-ratio:790/366;margin:0 auto 32px}
+.party{--harbour:url("/media/landing/party-harbour-city.webp?v=1");container-type:inline-size;position:relative;isolation:isolate;width:min(910px,100%);aspect-ratio:790/366;margin:0 auto 32px}
 .party::before{content:"";position:absolute;inset:5% 0 0;z-index:0;pointer-events:none;border-radius:18px;
   border:1px solid color-mix(in srgb,var(--brass) 24%,var(--line));
   background:
     radial-gradient(ellipse 64% 18% at 50% 86%,rgba(8,13,20,.72),transparent 72%),
     radial-gradient(ellipse 46% 54% at 50% 42%,rgba(226,176,74,.28),rgba(226,176,74,.08) 48%,transparent 74%),
     radial-gradient(ellipse 92% 88% at 50% 46%,transparent 56%,rgba(12,20,28,.55) 100%),
-    url("/media/landing/party-harbour-city.webp?v=1") center 36%/cover no-repeat,
+    var(--harbour) center 36%/cover no-repeat,
     #121b26}
 .party::after{content:"";position:absolute;left:0;right:0;bottom:0;height:36%;z-index:4;pointer-events:none;border-radius:0 0 18px 18px;
   background:linear-gradient(to bottom,transparent 0%,rgba(12,20,28,.5) 46%,rgba(12,20,28,.86) 82%,rgba(12,20,28,.96) 100%)}
@@ -597,7 +597,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
    padding leaves room for a hero lifting on tap */
 .partyscroll{overflow-x:auto;overscroll-behavior-x:contain;margin:0 -16px 24px;padding:24px 16px 0;scrollbar-width:none}
 .partyscroll::-webkit-scrollbar{display:none}
-.partyscroll .party{width:820px;max-width:none;margin:0}
+.partyscroll .party{--harbour:url("/media/landing/party-harbour-city-phone.webp");width:820px;max-width:none;margin:0}   /* a third of the bytes: 1400 px wide for a box that is always 820 (#1105) */
 /* the art is about 2.3× the drawn size (Menno, 19 Dec); the arrow says "there is more" and fades at the last hero */
 .partywrap{position:relative}
 .partymore{display:grid;place-items:center;position:absolute;right:-4px;top:38%;z-index:1;width:44px;height:44px;padding:0;
