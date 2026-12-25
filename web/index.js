@@ -357,9 +357,10 @@ async function signedIn(fresh) {
   // has characters? This device's saved list says so at once; only without one the server is asked
   let count = 0;
   try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
-  // while it is asked the sign-in card takes no second tap (#1132: another try then drew twice, or signed out again)
+  // while it is asked the sign-in card takes no second tap (#1132: another try then drew twice, or signed out again).
+  // No answer in 8 s counts as a failed one: home, never a card that stays shut
   const card = !count && fresh && $('#login'); if (card) { card.inert = true; msg('{{plain:home.login.signingIn}}'); }
-  if (!count) { count = 1; try { count = (await pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' })).totalItems; } catch (_) {} }
+  if (!count) { count = 1; try { count = (await Promise.race([pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' }), new Promise((_, no) => setTimeout(no, 8000))])).totalItems; } catch (_) {} }
   if (card) msg('');
   // back from Patreon (#647): the Account tab finishes the link, also for an account with no character yet (a DM)
   const page = count || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
