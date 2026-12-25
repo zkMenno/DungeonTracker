@@ -26,6 +26,9 @@ const B = watch.B, MAIL = watch.MAIL;
   await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1'); await p.click('#pwgo'); await watch.until(p, () => document.activeElement.name === 'email');
   const viaPw = { t: await emErr(), sent, focus: await p.evaluate(() => document.activeElement.name) };
   ok('a bad address with a password: same message under the email box, nothing sent, the box has the focus', /look like an email address/.test(viaPw.t) && !viaPw.sent && viaPw.focus === 'email', viaPw);
+  // #1159: the warning sign is our drawing, in every message of this kind, never the device's emoji
+  ok('the warning sign in the messages is drawn, not an emoji', await p.evaluate(() => ['formerr', 'msg bad', 'pwerr'].every(k => { const e = Object.assign(document.createElement('p'), { className: k, textContent: 'x' }); document.querySelector('#login').append(e);
+    const c = getComputedStyle(e, '::before'), good = c.content === '""' && /svg/.test(c.maskImage || c.webkitMaskImage) && parseFloat(c.width) > 12; e.remove(); return good; })));
   await p.fill('input[name=email]', email); await p.fill('input[name=password]', 'short'); await p.press('input[name=password]', 'Enter'); await p.waitForSelector('#pwerr', { state: 'visible' });
   ok('the next try takes the old message away', !(await emErr()) && await p.evaluate(() => !document.querySelector('#pwerr').hidden)); await p.fill('input[name=password]', '');
   // no signal: said in the card, and the email box has the focus again

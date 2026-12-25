@@ -139,7 +139,7 @@ Paths and ports are configurable via environment variables (`PB_BIN`, `APP_DIR`,
 | `bash tools/test.sh server` | Same as `web` without browser tests (~2 min; what CI runs on every push). |
 | `DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web` | Exact command CI's Sunday browser run uses. |
 | `node tools/test/engine-diff.js origin/staging` | Zero-behaviour-change check (~30 s): builds ref in `/tmp` worktree and compares model, derived numbers, and every tab's text across all fixture characters and 300 play states. Approved diffs live in `tools/test/engine-diff-approved.json` (`--new <ref>` compares two refs; `-v` lists approved diffs). |
-| `bash tools/test.sh perf` | Page speed on a slowed-down phone with budgets (`tools/perf.js`; opt-in, not in `all`, ~7 min). |
+| `bash tools/test.sh perf` | Page speed on a slowed-down phone with budgets (`tools/perf.js`; opt-in, not in `all`, ~8 min). Its KB budgets alone run as `e2e-weight` in every `smoke`, `affected` and `all`: a page over budget turns the run red. |
 | `node tools/perf-mobile.js <url>` | Sheet feel on a slowed phone: scrolls, drawers, tabs, rolls, roll card (`PERF_ONLY=roll` for rolls only; no budgets; run against `tools/devserver.sh reset fixtures`; `PERF_RUNS=3 PERF_JSON=…` for before/after; ~3 min/run). |
 | `NODE_OPTIONS="--require $PWD/tools/test/sleep-audit.js" node tools/test/<test>.js` | Reports how much of a test is spent in fixed sleeps. |
 

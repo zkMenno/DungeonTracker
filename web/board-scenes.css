@@ -49,6 +49,7 @@
 .bscundo p{margin:0;flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
 .bscedit{display:grid;gap:6px}
 .bsclab{display:grid;gap:4px;margin-bottom:4px}
+.bsclab input::placeholder{font-size:min(1em,8vw)}   /* the map and sticker search: the example reads whole at 200 % text on a 320 px phone (#1159) */
 .bscadd{margin-top:4px}
 .bscadd p{margin:0 0 8px}
 @media (hover:hover) and (pointer:fine){ .bskb:not(:disabled):hover{border-color:var(--brass)} }
