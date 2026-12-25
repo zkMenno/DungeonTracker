@@ -146,7 +146,7 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     // ── 2. the help says Campaigns too ──
     const h = await page(); await h.goto(B + '/help.html'); await h.waitForLoadState('networkidle');
     const ht = await h.textContent('body');
-    ok('2. the help names the Campaigns tab, not a Party tab', /Campaigns<\/b>|🏰 Campaigns/.test(await h.content()) && !/🍻 Party\b(?! log)/.test(ht));
+    ok('2. the help names the Campaigns tab, not a Party tab', /Campaigns(<\/span>)?<\/b>|🏰 Campaigns/.test(await h.content()) && !/🍻 Party\b(?! log)/.test(ht));
 
     for (const p of [a, u, r, w, h]) ok('no page errors or CSP blocks' + (p.errs.length ? ': ' + JSON.stringify(p.errs) : ''), !p.errs.length);
   } finally {
