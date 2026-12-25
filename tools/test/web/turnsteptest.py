@@ -47,7 +47,29 @@ check('…the stored order is the whole order, full, with the players\' time', (
 s, r = step(1, AT); check('4: …and the DM steps it: Corin\'s turn', s == 200 and r['turns']['cur'] == 1 and r['dm'] == {'n': 'Corin', 'kind': 'pc', 'round': 1} and r['turns']['at'] > AT, [s, r])
 AT = r.get('turns', {}).get('at')
 check('…players read the step on the table record', pub()['cur'] == 1 and pub()['at'] == AT, pub())
-s, g = dmget(); check('GET dm: the DM\'s current row', s == 200 and g == {'since': SINCE, 'round': 1, 'at': AT, 'key': 'c:' + cc['id'], 'n': 'Corin', 'kind': 'pc'}, g)
+s, g = dmget(); check('GET dm: the DM\'s current row, and the order\'s rows', s == 200 and g == {'since': SINCE, 'round': 1, 'at': AT, 'key': 'c:' + cc['id'], 'n': 'Corin', 'kind': 'pc', 'list': PC}, g)
+# #1058: y, when the DM typed a number: kept for the DM's screens through a send and a step, never on the players' side
+Y = int(time.time() * 1000); TY = [dict(PC[0], t=17, y=Y), PC[1]]
+s, r = send(TY, 0, base=AT, tok=tc); AT = r.get('turns', {}).get('at'); s1, g = dmget(); s2, g2 = dmget(tc)
+check('#1058: a typed number\'s time comes back to the DM and the co-DM', s == 200 and s1 == 200 and s2 == 200 and g.get('list') == TY and g2.get('list') == TY, [r, g, g2])
+s, r2 = step(1, AT, tc); AT = r2.get('turns', {}).get('at'); s1, g = dmget()
+check('…also after the board\'s step', s == 200 and g.get('list') == TY and g.get('n') == 'Corin', [r2, g])
+# the same order again (another DM screen that took it on): nothing moves; a change in it does, also one only players see
+def again(rows): return send(rows, 1, base=AT, tok=tc)   # (the co-DM sends: the DM's own 60 a minute are for the steps below)
+s, r3 = again(TY); check('#1058: an order equal to the stored one changes nothing: no new time', s == 200 and r3['turns']['at'] == AT and pub()['at'] == AT and stored()[0]['turns_dm']['at'] == AT, [r3, AT])
+# …but one stored a while ago gets a new time: a paused fight opened again must not run into the 6-hour clean-up
+OLD = AT - 6 * 3600000 + 10000; req('PATCH', '/api/collections/tables/records/' + T, {'turns': dict(pub(), at=OLD)}, _su()); req('PATCH', '/api/collections/foe_fights/records/' + stored()[0]['id'], {'turns_dm': dict(stored()[0]['turns_dm'], at=OLD)}, _su())
+s, r3 = send(TY, 1, base=OLD, tok=tc); check('…stored almost 6 hours ago: it gets a new time', s == 200 and r3['turns']['at'] > OLD + 5 * 3600000 and pub()['at'] == r3['turns']['at'] == stored()[0]['turns_dm']['at'], [OLD, r3]); AT = r3['turns']['at']
+s, r3 = again([dict(TY[0], t=16, y=Y + 1), TY[1]]); check('…one with another number does', s == 200 and r3['turns']['at'] > AT and pub()['list'][0]['t'] == 16, r3); AT = r3['turns']['at']
+req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'hidden'}, ta); s, r3 = again([dict(TY[0], t=16, y=Y + 1), TY[1]])
+check('…and the same rows once a seat was hidden meanwhile', s == 200 and r3['turns']['at'] >= AT and 'Pip' not in json.dumps(pub()['list']), [r3, pub()]); AT = r3['turns']['at']
+req('PATCH', '/api/collections/characters/records/' + ca['id'], {'visibility': 'private'}, ta); s, r3 = again([dict(TY[0], t=16, y=Y + 1), TY[1]])
+check('…or shown again', s == 200 and r3['turns']['at'] > AT and pub()['list'][0]['n'] == 'Pip', [r3, pub()]); AT = r3['turns']['at']
+# made-up characters (a co-DM's own request) get no typed time, so the DM's screens don't keep them
+FAKE = [{'k': 'c:made0up%07d' % i, 'n': 'Rude %d' % i, 't': 30, 'c': 'made0up%07d' % i, 'y': Y} for i in range(3)]
+s, r3 = send(FAKE + TY, 0, base=AT, tok=tc); g = dmget()[1]; check('#1058: a character that isn\'t seated gets no typed time', s == 200 and [x.get('y') for x in g['list']] == [None, None, None, Y, None], [s, g]); AT = r3['turns']['at']
+s, r = send(TY, 0, base=AT, tok=tc); AT = r['turns']['at']; s, r2 = step(1, AT, tc); AT = r2['turns']['at']
+check('…and never reaches the players: not in the answers, the table record or the list of tables', '"y"' not in json.dumps([r, r2, pub(), req('GET', '/api/tables', tok=ta)[1], req('GET', '/api/tables', tok=td)[1]]), [r, r2, pub()])
 
 # ── 2: who may ──────────────────────────────────────────────────────────────────────────────────────────────────
 s, r = step(1, AT, tc); check('2: the seated co-DM steps', s == 200 and r['turns']['cur'] == 0 and r['turns']['round'] == 2, [s, r]); AT = r.get('turns', {}).get('at')
