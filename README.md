@@ -55,6 +55,8 @@ Start with [`CLAUDE.md`](CLAUDE.md) (or [`AGENTS.md`](AGENTS.md) for non-Claude 
 | [`CLAUDE.md`](CLAUDE.md) | Standing rules, `handoff` issue inbox, shipping lanes, verification loop, and voice/design rules. |
 | [`AGENTS.md`](AGENTS.md) | Entry point and reading order for non-Claude coding agents. |
 | [`PIPELINE.md`](PIPELINE.md) | The seven steps from idea to live. |
+| [`PRODUCT.md`](PRODUCT.md) | Whom it is for, how we choose, what we don't build. |
+| [`SECURITY.md`](SECURITY.md) | What we protect and from whom; how to report a problem. |
 | [`REVIEW.md`](REVIEW.md) | How the fresh reviewer works, and the diff-triggered review checklist (always read from `origin/staging`). |
 | [`DESIGN.md`](DESIGN.md) | UI design rulebook (layout, motion, gestures, phones, accessibility). |
 | [`CLEANUP.md`](CLEANUP.md) | Dated temporary fallbacks kept on purpose. |

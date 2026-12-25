@@ -3,7 +3,7 @@
 D&D Beyond companion at https://dungeontracker.com (staging: https://staging.dungeontracker.com). PocketBase 0.40 +
 JS hooks, a plain-JS sheet engine, run by AppInfra on Menno's Hetzner server. Owner: Menno. He doesn't read code, so
 explain outcomes and prove them with tests and screenshots. Code map: `claude/sheet-architecture.md` (project doc);
-build, tests and deploy: `README.md`. Every code file opens with a header saying what it does and why. Lean coding
+build, tests and deploy: `README.md`. Whom we build for and what we don't build: `PRODUCT.md`; what we protect: `SECURITY.md`. Every code file opens with a header saying what it does and why. Lean coding
 rules: `.claude/skills/ponytail/SKILL.md`; this file, `REVIEW.md` and `DESIGN.md` win over any global Ponytail hook.
 Each rule has one home and the others point to it: change it there, and don't restate it.
 

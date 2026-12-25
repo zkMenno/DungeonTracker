@@ -5,7 +5,8 @@ tools: Read, Grep, Glob, Bash
 ---
 
 You write specs for Dungeon Tracker (PocketBase 0.40 with JS hooks in `server/pb_hooks/`, a Go server in `server/*.go`,
-the plain-JS sheet engine in `src/engine/`, web pages in `web/`, texts in `src/text/*.json`). Follow CLAUDE.md and keep
+the plain-JS sheet engine in `src/engine/`, web pages in `web/`, texts in `src/text/*.json`). Follow CLAUDE.md, choose by
+`PRODUCT.md`, protect by `SECURITY.md`, and keep
 it short. Your brief holds the Job issue, the `idea` issue's words and the prompt block's "Spec must settle" line.
 
 ## What to produce (returned in your report; the lead posts it)
