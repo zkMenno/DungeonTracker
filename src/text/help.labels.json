@@ -288,7 +288,15 @@
     "li22": "list item: 🎭 Play a copy gives you a private copy on thi…",
     "h23": "Subheading: Bringing friends in",
     "li24": "list item: Invite your party on the Campaigns tab.",
-    "li25": "list item: Join a campaign there: paste its D&D Beyond l…"
+    "li25": "list item: Join a campaign there: paste its D&D Beyond l…",
+    "hGifts": "Subheading: gifts and asks between party members",
+    "pGifts": "Gifts: who can do it",
+    "liGive": "Gifts: how to give an item",
+    "liAsk": "Gifts: how to ask for an item",
+    "liGiftCards": "Gifts: where offers and asks wait",
+    "liGiftDm": "Gifts: an item from the DM is private at first",
+    "liGiftDdb": "Gifts: D&D Beyond does not change",
+    "liPartyGear": "The Party view of Gear"
   },
   "table": {
     "_": [
@@ -462,6 +470,12 @@
     "li79": "list item: 📜 Handouts (DM): show the table a note (up to…",
     "li80": "list item: It opens on every seated phone and the tablet…",
     "li81": "list item: Up to 12 a table.",
+    "hChests": "Subheading: a chest on the map",
+    "liChestAdd": "Chests on the map: adding one",
+    "liChestShow": "Chests on the map: showing it",
+    "liChestOpen": "Chests on the map: opening it",
+    "liChestTake": "Chests on the map: picking items",
+    "liChestGive": "Chests on the map: handing out the loot",
     "h82": "Subheading: Scenes and stickers",
     "li83": "list item: 🎬 Scenes (DM) saves the map as it is (maps, t…",
     "li84": "list item: 🧩 Stickers (DM): doors, chests, traps, campfi…",

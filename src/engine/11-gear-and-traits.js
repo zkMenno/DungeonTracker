@@ -963,11 +963,14 @@ function giftsSettle(just){
 let giftsBusy = null;
 function giftsLoad(){
   const api = giftApi(); if (!api) return Promise.resolve();
-  return giftsBusy || (giftsBusy = api.load().then(l => giftsTake(l), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
+  const as = () => (api.as || []).length > 0, was = as();
+  return giftsBusy || (giftsBusy = api.load().then(l => giftsTake(l, as() !== was), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
 }
-function giftsTake(l){
+// may: whether you can ask here just changed (a party member's sheet opened for the first time on this device: Ask for it…
+// and Party stayed away until a reload, #1160)
+function giftsTake(l, may){
   const next = l ? giftsClean(l) : GIFTS, moved = JSON.stringify(next) !== JSON.stringify(GIFTS); GIFTS = next;
-  const n = giftsSettle(); if (n) save(); if (moved || n) addedChanged();
+  const n = giftsSettle(); if (n) save(); if (moved || n || may) addedChanged();
 }
 // a request's failure in words: offline (no answer at all) or the server's own message
 const giftErr = e => !e || !e.status ? '{{plain:gear.gift.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';

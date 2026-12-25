@@ -43,6 +43,11 @@ const DAGGER = '1081762489', BOW = '1081762491', SWORD = '1081762490';
   const d0 = await has(c, 'Dagger');
   ok('(set-up: both verified in Saltreach Crossing; Give… on Corwin\'s Dagger)', await c.evaluate(id => !!document.querySelector('.gmenu [data-g="give"][data-id="' + id + '"]'), DAGGER));
 
+  // the first visit to a party member's sheet, with no gifts yet: Ask for it… came only after a reload (#1160)
+  await gear(pp, cPath);
+  ok('Pip opens Corwin\'s sheet for the first time: Ask for it… and Party are there without a reload', await until(pp, () => !!document.querySelector('.gmenu [data-g="ask"]') && !!document.querySelector('.gearside')));
+  await gear(pp, pPath);
+
   // ── Give and accept ──
   await menu(c, '.gmenu [data-g="give"][data-id="' + DAGGER + '"]'); await box(c, pId);
   ok('Corwin gives Pip a Dagger: "Offered…"', /Offered Dagger to Pip Mossbottom/.test(await toast(c)));
