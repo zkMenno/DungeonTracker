@@ -12,13 +12,13 @@
 // A book item is stored the way ➕ Add item builds it (engine §11c invFrom, without a base item; generic magic items
 // that need a base weapon or armour aren't offered). What is typed goes into S.F as it is typed, so a redraw (a live
 // update, dm-items.js's own) and a failed save keep it.
-// Loaded before dm.js (src/dm.html); web/dm-items.js calls window.DMChests.init(o) → {card(), load()}, with its own
+// Loaded before dm.js (src/dm.html); web/dm-items.js calls window.DMChests.init(o) → {card(), load(), dirty(), askLeave(go)}, with its own
 // hooks plus lib() (the homebrew items it loaded). Every value from the server or the DM goes through esc().
 // Texts: src/text/home.json "dm.chests".
 (() => {
   window.DMChests = { init(o) {
     const E = o.esc, COINS = ['pp', 'gp', 'ep', 'sp', 'cp'];
-    const S = { list: null, err: false, tid: '', F: null, msg: '', bad: false, busy: false, ask: '', q: '', book: null, sub: null, t: 0 };
+    const S = { list: null, err: false, tid: '', F: null, msg: '', bad: false, busy: false, ask: '', leave: null, was: '', q: '', book: null, sub: null, t: 0 };
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
     const fail = e => e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.chests.failed}}') : '{{plain:home.dm.chests.offline}}';
     const isDm = () => { const t = o.table(); return !!t && !!t.dm; };
@@ -65,10 +65,16 @@
       else return false;
       return true;
     }
+    // what the form holds, to tell unsaved changes: Cancel, Edit on another chest,
+    // Place on this one, another table or leaving DM Tools (dm.js) asks first (#1159)
+    const snap = F => JSON.stringify([F.name, F.mode, F.mode === 'choose' ? String(F.n) : '', COINS.map(k => +F.coins[k] || 0), F.items.map(x => [x.k, x.id || x.name, String(x.qty)])]);
+    const dirty = () => !!S.F && snap(S.F) !== S.was;
+    // the question (dm.js leaveQ), then go(); low: it takes the place of the buttons under the form, where Cancel is
+    const askLeave = (go, low) => { S.leave = { go, low }; S.ask = ''; paint(); focus('chleaveno'); };
     const open = c => { S.F = c ? { id: c.id, name: c.name, mode: c.mode, n: c.n, coins: Object.assign({}, c.coins),
         items: (c.items || []).map(x => ({ k: x.k, id: x.id, item: x.item, qty: x.qty, name: x.item ? x.item.name : '{{plain:home.dm.chests.gone}}' })) }
       : { id: '', name: '{{plain:home.dm.chests.defName}}', mode: 'each', n: 1, coins: {}, items: [] };
-      S.msg = ''; S.bad = false; S.q = ''; S.ask = ''; book(); };
+      S.was = snap(S.F); S.leave = null; S.msg = ''; S.bad = false; S.q = ''; S.ask = ''; book(); };
     // what the search finds: the homebrew items used here first, then the book's; 8 at most
     function found(){
       const q = S.q.trim().toLowerCase(); if (q.length < 2) return [];
@@ -90,7 +96,7 @@
       if (!F.name.trim()) { S.msg = '{{plain:home.dm.chests.errName}}'; return o.repaint(); }
       const coins = {}; COINS.forEach(k => { const v = Math.floor(+F.coins[k]) || 0; if (v > 0) coins[k] = Math.min(100000, v); });
       const items = F.items.map(x => Object.assign(x.k === 'h' ? { k: 'h', id: x.id } : { k: 'srd', item: x.item }, { qty: Math.min(20, Math.max(1, Math.floor(+x.qty) || 1)) }));
-      S.busy = true; S.msg = ''; o.repaint();
+      S.busy = true; S.msg = ''; S.leave = null; o.repaint();
       try { const c = (await api('/api/chests', 'POST', Object.assign({ table: t.id, op: 'save', name: F.name, mode: F.mode, n: Math.min(5, Math.max(1, Math.floor(+F.n) || 1)), items, coins }, F.id ? { id: F.id } : {}))).chest;
         if (S.tid !== t.id) { S.busy = false; return paint(); }
         put(c); S.F = null; S.msg = '{{plain:home.dm.chests.saved}}'; S.bad = false; }
@@ -105,6 +111,7 @@
       try {
         const j = op === 'open' ? await api('/api/chests/' + encodeURIComponent(id) + '/open', 'POST', {}) : await api('/api/chests', 'POST', { table: t.id, op, id });
         if (S.tid !== t.id) { S.busy = false; return paint(); }
+        if (S.F && S.F.id === id) S.F = null;   // placed or deleted: its open form could only be refused
         if (j.chest) put(j.chest); else S.list = (S.list || []).filter(x => x.id !== id);
       } catch (e) { S.msg = fail(e); S.bad = true; if (e && e.status === 404) S.list = (S.list || []).filter(x => x.id !== id); }
       S.busy = false; paint();
@@ -141,7 +148,7 @@
         ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">{{home.dm.chests.giveSure}}</span>'
           + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" data-chgive="' + id + '"' + b + '>{{home.dm.chests.handOut}}</button></div>'
         : S.ask === c.id
-        ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">' + E('{{plain:home.dm.chests.deleteSure name=' + c.name + '}}') + '</span>'
+        ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">' + E(c.state === 'draft' ? '{{plain:home.dm.chests.deleteDraft name=' + c.name + '}}' : '{{plain:home.dm.chests.deleteSure name=' + c.name + '}}') + '</span>'
           + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn danger solid" data-chdel="' + id + '"' + b + '>{{home.dm.chests.delete}}</button></div>'
         : '<div class="row saverow">' + (c.state !== 'open' ? '<button type="button" class="btn danger" data-chask="' + id + '"' + b + '>{{home.dm.chests.delete}}</button>' : '')
           + (c.state === 'draft' ? '<button type="button" class="btn" data-chedit="' + id + '"' + b + '>{{home.dm.chests.edit}}</button><button type="button" class="btn" data-chplace="' + id + '"' + b + '>{{home.dm.chests.place}}</button>'
@@ -152,7 +159,7 @@
     }
     function form(){
       const F = S.F, b = S.busy ? ' disabled' : '', hits = found();
-      return '<div class="chform" id="chform" role="group" aria-label="{{attr:home.dm.chests.form}}">' + o.secH('🧰', F.id ? '{{home.dm.chests.form}}' : '{{home.dm.chests.new}}')
+      return '<div class="chform" id="chform" role="group" aria-label="{{attr:home.dm.chests.form}}">' + o.secH('🧰', F.id ? '{{home.dm.chests.form}}' : '{{home.dm.chests.new}}') + (S.leave && !S.leave.low ? o.leaveQ('ch') : '')
         + '<label class="dmfield"><span class="small muted">{{home.dm.chests.fName}}</span><input id="chname" autocomplete="off" maxlength="40" value="' + E(F.name) + '"></label>'
         + '<div class="foerow2"><label class="dmfield"><span class="small muted">{{home.dm.chests.fMode}}</span><select id="chmode">'
           + ['each', 'party', 'choose'].map(m => '<option value="' + m + '"' + (F.mode === m ? ' selected' : '') + '>' + E(MODE[m]) + '</option>').join('') + '</select></label>'
@@ -168,7 +175,7 @@
           : S.q.trim().length > 1 ? '<p class="small muted" role="status">{{home.dm.chests.noHits}}</p>' : '')
         + '<h3 class="hbsec">{{home.dm.chests.secCoins}}</h3><div class="chcoins">'
           + COINS.map(k => '<label class="dmfield"><span class="small muted">' + k + '</span><input id="chc' + k + '" type="number" inputmode="numeric" min="0" max="100000" step="1" value="' + E(F.coins[k] || '') + '"></label>').join('') + '</div>'
-        + '<div class="row saverow"><button type="button" class="btn" id="chclose">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" id="chsave"' + b + '>{{home.dm.chests.save}}</button></div></div>';
+        + (S.leave && S.leave.low ? o.leaveQ('ch') : '<div class="row saverow"><button type="button" class="btn" id="chclose">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" id="chsave"' + b + '>{{home.dm.chests.save}}</button></div>') + '</div>';
     }
     function card(){
       const all = S.list || [];
@@ -187,23 +194,26 @@
       const d = t.dataset;
       if (d.chadd) { add(found()[+d.chadd]); o.repaint(); return focus('chfind'); }
       if (d.chout) { S.F.items.splice(+d.chout, 1); o.repaint(); return focus('chfind'); }
-      if (d.chedit) { open(S.list.find(x => x.id === d.chedit)); o.repaint(); return focus('chname'); }
+      if (d.chedit) { const go = () => { open(S.list.find(x => x.id === d.chedit)); o.repaint(); focus('chname'); };
+        if (!dirty()) return go(); return S.F.id === d.chedit ? focus('chname') : askLeave(go); }
       if (d.chask) { S.ask = d.chask; o.repaint(); const n = document.querySelector('[data-chno]'); if (n) n.focus(); return; }
       if (d.chno) { S.ask = ''; o.repaint(); return; }
       if (d.chdel) return act('remove', d.chdel);
-      if (d.chplace) return act('place', d.chplace);
+      if (d.chplace) { const go = () => act('place', d.chplace); return dirty() && S.F.id === d.chplace ? askLeave(go) : go(); }   // (it places the chest as last inscribed)
       if (d.chopen) return act('open', d.chopen);
       if (d.chgive) { const c = S.list.find(x => x.id === d.chgive);   // nobody has picked yet: asks first, since Hand out can't be undone (#1074)
         if (c && !c.picks.length && (c.items || []).length && S.ask !== 'give:' + c.id) { S.ask = 'give:' + c.id; o.repaint(); const n = document.querySelector('[data-chno]'); if (n) n.focus(); return; }
         return act('handout', d.chgive); }
       if (t.id === 'chnew') { open(null); o.repaint(); return focus('chname'); }
-      if (t.id === 'chclose') { S.F = null; S.msg = ''; o.repaint(); return focus('chnew'); }
+      if (t.id === 'chclose') { const shut = () => { S.F = null; S.msg = ''; o.repaint(); focus('chnew'); }; return dirty() ? askLeave(shut, true) : shut(); }
+      if (t.id === 'chleaveyes') { const L = S.leave; S.leave = S.F = null; o.repaint(); return L.go(); }
+      if (t.id === 'chleaveno') { const n = S.leave.low ? 'chclose' : 'chname'; S.leave = null; o.repaint(); return focus(n); }
       if (t.id === 'chsave') return save();
     });
     // the search answers as you type; the share mode shows or hides how many picks
     o.root.addEventListener('input', e => { if (typed(e.target) && e.target.id === 'chfind') paint(); });
     o.root.addEventListener('change', e => { if (typed(e.target) && e.target.id === 'chmode') paint(); });
     o.root.addEventListener('keydown', e => { if (e.target.id === 'chfind' && e.key === 'Enter') { e.preventDefault(); const h = found(); if (h.length) { add(h[0]); paint(); } } });
-    return { card, load };
+    return { card, load, dirty, askLeave };
   } };
 })();

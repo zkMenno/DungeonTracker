@@ -168,6 +168,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await q.goto(B + '/help.html#sharing'); await calm(q);
     const w = await q.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth, open: !document.getElementById('sharing-body').hidden }));
     ok('1280 px: #sharing opens its section, no sideways scroll', w.open && !w.wide, w);
+    // #1159: on a computer the bar sticks under the header, and it never said where you are (nor lit the side menu)
+    await q.evaluate(() => scrollBy(0, 500)); await calm(q);
+    const r1 = await q.evaluate(() => ({ now: document.querySelector('.helpnow b').textContent, seen: document.querySelector('.helpnow').getClientRects().length > 0, sub: document.querySelector('.helpnow b + span').textContent, side: [...document.querySelectorAll('.helpside [aria-current]')].map(a => a.getAttribute('href')).join() }));
+    await q.screenshot({ path: watch.shot('helppage-reading-1280.png') });
+    ok('…reading on, the bar names the section and subheading, and the side menu lights it', r1.seen && /^Sharing/.test(r1.now) && !!r1.sub && r1.side === '#sharing', r1);
+    await q.evaluate(() => scrollTo(0, 0)); await calm(q); const r2 = await st(q);
+    ok('…back at the top: no "you\'re reading" line', !r2.reading, r2);
     await r.close(); }
 
   // ── #1114: the header stops at its own edge, so nothing covers the search bar; brass ring; the bar's title whole ──

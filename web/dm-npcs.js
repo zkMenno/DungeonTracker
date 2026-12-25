@@ -29,6 +29,9 @@
       ['3', '{{plain:home.dm.npcs.szHuge}}'], ['4', '{{plain:home.dm.npcs.szGargantuan}}']];
     const szOf = n => n.sz === 1 && n.ti ? 't' : n.sz ? String(n.sz) : '';
     const bytes = s => new TextEncoder().encode(s).length;
+    // the notes' counter speaks in characters, as the item form's does (#1159). The limit is in bytes, so a letter with an
+    // accent, a curly quote or an emoji counts for two to four: said only when there is one
+    const notesN = (n, s) => n === s.length ? '{{plain:home.dm.npcs.notesCount n=' + n + '}}' : '{{plain:home.dm.npcs.notesCountMore n=' + n + '}}';
     const nice = id => { const s = String(id || '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
     const roleName = r => { const x = S.roles.find(e => e.i === r); return x ? x.n : nice(r); };
     // the upload zone is one element kept across redraws (its busy state and listeners live on it): each drawing has an
@@ -246,7 +249,7 @@
             + (F.foe ? '<li><button type="button" class="btn small quiet" data-npcfoe="">{{home.dm.npcs.foeClear}}</button></li>' : '') + '</ul>' : '') + '</div>'
         + '<label class="dmfield"><span class="small muted">{{home.dm.npcs.fShown}}</span><input id="npcshown" maxlength="200" autocomplete="off" value="' + E(F.shown) + '"></label>'
         + '<label class="dmfield"><span class="small muted">{{home.dm.npcs.fNotes}}</span><textarea id="npcnotes" class="dmjtext" rows="4" aria-describedby="npcnotesn">' + E(F.notes) + '</textarea>'
-          + '<span class="small muted' + (n > 4096 ? ' bad' : '') + '" id="npcnotesn">' + E('{{plain:home.dm.npcs.notesCount n=' + (Math.ceil(n / 102.4) / 10) + '}}') + '</span></label>'
+          + '<span class="small muted' + (n > 4096 ? ' bad' : '') + '" id="npcnotesn">' + E(notesN(n, F.notes)) + '</span></label>'
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
         + (F.foe && o.table() || mineT() ? '<div class="row saverow">'
           + (mineT() ? '<button type="button" class="btn" id="npcshow" aria-describedby="npcshowhint"' + (F.id && !unsaved() ? b : ' disabled') + '><span aria-hidden="true">📜</span> {{home.dm.npcs.show}}</button>' : '')
@@ -289,7 +292,7 @@
       if (t.id === 'npcq') { S.q = t.value; return paint(); }
       if (/^npc(name|shown|notes)$/.test(t.id)) { readForm(); showState(); }
       if (t.id === 'npcfq') { S.pq = t.value; return paint(); }
-      if (t.id === 'npcnotes') { const n = bytes(t.value), c = document.getElementById('npcnotesn'); if (c) { c.textContent = '{{plain:home.dm.npcs.notesCount n=' + (Math.ceil(n / 102.4) / 10) + '}}'; c.classList.toggle('bad', n > 4096); } }
+      if (t.id === 'npcnotes') { const n = bytes(t.value), c = document.getElementById('npcnotesn'); if (c) { c.textContent = notesN(n, t.value); c.classList.toggle('bad', n > 4096); } }
     });
     o.root.addEventListener('change', e => {
       const t = e.target; if (!S.F) return;
