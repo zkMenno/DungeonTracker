@@ -930,22 +930,24 @@ function giftCards(){
 }
 // Accepted gifts not on this sheet yet become added items; → how many were added (the caller saves and rebuilds).
 //   • just: the row this device's Accept just got a yes for, added whatever its age (#1135: an offer accepted after 25
-//     days never arrived). The server takes one Accept a gift, so nobody can have added and removed it before.
+//     days never arrived). The server takes one Accept a gift, so this is the first time it lands on a sheet.
 //   • else every accepted row (accepted on another device, or a take request its owner gave), but only of the last 25
-//     days: a removed one's tombstone (×) lasts 30 (ADD_KEEP), so it can't come back. Its change time is the offer's,
-//     not now: a × or a change made on another device, heard of only later, is always newer and wins (#1135: a second
-//     phone with an old copy put back what the first one had removed).
+//     days: a removed one's tombstone (×) lasts 30 (ADD_KEEP), so it can't come back. Its change time is the
+//     day before the offer (GIFT_BEFORE), not now: a × or a change made on another device, heard of only later, is always
+//     newer and wins, also from a phone whose clock is slow (#1135: a second phone with an old copy put back what the
+//     first one had removed). Together with GIFT_NEW it must stay under ADD_KEEP: the tombstone a sync leaves (§2 addClean)
+//     takes this time and has to outlast the 25 days.
 // shortcut: a take request given, or an Accept whose answer got lost, over 25 days after it was made still doesn't
 // arrive (the server keeps no acceptance time); store that time when a player reports one.
-const GIFT_NEW = 25 * 864e5;
+const GIFT_NEW = 25 * 864e5, GIFT_BEFORE = 864e5;
 function giftsSettle(just){
   if (VIEW || STORE_SFX) return 0;
   const ch = {}, times = {}, m = S.addm || {};
   (just ? [just] : GIFTS.in).forEach(r => { const id = 'add-g' + r.id, it = r.item, made = Date.parse(String(r.created || '').replace(' ', 'T'));
     if (r.state !== 'accepted' || !ADD_ID.test(id) || m[id] || !it || typeof it.name !== 'string' || !it.name.trim()) return;
     if (!just && !(made > Date.now() - GIFT_NEW)) return;
-    times[id] = made;
-    ch[id] = { inv: Object.assign({}, it, { id, qty: Math.max(1, Math.floor(+r.qty) || 1), from: String(r.fromName || '').slice(0, 80), equipped: false, attuned: false, added: true }), had: ddbQty(it.name), at: Date.now() }; });
+    times[id] = made - GIFT_BEFORE;
+    ch[id] = { inv: Object.assign({}, it, { id, qty: Math.max(1, Math.floor(+r.qty) || 1), from: String(r.fromName || '').slice(0, 80), equipped: false, attuned: false, added: true }), had: ddbQty(it.name), at: just ? Date.now() : made }; });
   const n = Object.keys(ch).length; if (!n) return 0;
   if (just) { addSet(ch); return n; }
   stampChanges();   // this device's unsaved changes get their times first; then PREV takes the gifts in, so save() doesn't stamp them now (as §3 addTake)

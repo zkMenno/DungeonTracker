@@ -254,6 +254,15 @@ withBrowser(async browser => {
     const S1 = p => p.evaluate(() => JSON.parse(JSON.stringify(S))), sa = await S1(a), sc = await S1(c);
     const m = await a.evaluate(([x, y]) => [mergeState(x, y), mergeState(y, x)].map(s => !!(s.addm['add-ggtoday000000001'] || {}).gone), [sa, sc]);
     check('the removal wins on both, though the other phone added the gift later', m.every(Boolean), m);
+    // …also when phone a's clock is ten minutes slow (its × reads as from before the offer), and after Hand out, whose
+    // sheet entry is stamped just before the gift row is made
+    const slow = await a.evaluate(([x, y]) => { const id = 'add-ggtoday000000001', t = Date.parse(GIFTS.in.find(r => 'add-g' + r.id === id).created.replace(' ', 'T')) - 6e5;
+      x.addm[id].gone = x.at['addm.' + id] = t; return [mergeState(x, y), mergeState(y, x)].map(s => !!(s.addm[id] || {}).gone); }, [sa, sc]);
+    check('…also from a phone with a slow clock', slow.every(Boolean), slow);
+    // D&D Beyond lists the gift after a sync: the entry goes, and the next load doesn't add it again
+    const S3 = SYNCED([{ id: 900100031, name: 'Lantern', filter: 'Other Gear', qty: 1 }], 2); await go(c, S3); await go(c, S3);
+    const once = await c.evaluate(() => [invQty('Lantern'), !!(S.addm['add-ggtoday000000001'] || {}).gone]);
+    check('entered on D&D Beyond and synced: one Lantern, not two', once[0] === 1 && once[1], once);
     // the same for a change: b equips it, then c's copy, added later, doesn't undo that
     await b.evaluate(() => { const x = ADDED.find(a => a.inv.id === 'add-ggtoday000000001'); addSet({ [x.inv.id]: Object.assign({}, x, { inv: Object.assign({}, x.inv, { equipped: true }) }) }); save(); addedChanged(); });
     const e = await b.evaluate(([x, y]) => [mergeState(x, y), mergeState(y, x)].map(s => s.addm['add-ggtoday000000001'].inv.equipped), [await S1(b), sc]);
