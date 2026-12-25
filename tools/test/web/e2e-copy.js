@@ -57,7 +57,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await a.evaluate(() => document.querySelector('#menubtn').click()); await watch.until(a, () => !!document.querySelector('.homelink'));
   ok('2. …the menu has no Sync row', await a.evaluate(() => !document.querySelector('[data-act="syncwin"]') && !!document.querySelector('.homelink')));
   await a.evaluate(() => document.querySelector('#menubtn').click());
-  await a.screenshot({path: watch.shot('copy-banner.png')});
+  for (const c of ['light', 'dark']) { await a.emulateMedia({ colorScheme: c }); await a.waitForSelector('#menubox', { state: 'hidden' }); await watch.still(a); await a.screenshot({path: watch.shot('copy-banner-' + c + '.png')}); }
 
   // 3. spending HP is kept under a -copy- key (and a note stays on the device)
   await a.evaluate(() => { S.hp = 5; save(); });   // (a copy has no db: save() stores on the device at once)
