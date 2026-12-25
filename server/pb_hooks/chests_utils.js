@@ -151,12 +151,12 @@ function gifts(app, T, items) {
 const livePicks = (rec, seats) => (J(rec, "picks") || []).filter(p => p && typeof p.c === "string" && Number.isInteger(p.i) && p.c in seats);
 
 // A chest as the caller sees it (GET /api/chests and every write's answer). dm: the caller is dmLike at T; owner:
-// they are T's DM (a Hidden character's name shows only to its owner and the DM, #806 D12 A). Players get no draft
+// they are T's DM (me "": a board link, #944, never the owner, also at a table with no DM; a Hidden character's name shows only to its owner and the DM, #806 D12 A). Players get no draft
 // (the route leaves them out), contents and coins only once open. No character id leaves: a pick is {i, who, mine}.
 // ch: the character whose sheet asks; mine is then that character's picks only (#1069: one player's two characters each
 // get their own One each). Without it (the DM screen, a sheet from before) mine is any character of the caller's.
 function view(app, T, rec, me, dm, seats, ch) {
-  const owner = T.getString("dm") === me, state = rec.getString("state"), items = J(rec, "items") || [];
+  const owner = !!me && T.getString("dm") === me, state = rec.getString("state"), items = J(rec, "items") || [];
   const who = c => { const s = seats[c]; return !s ? null : s.hid && s.user !== me && !owner ? null : s.name; };
   const picks = livePicks(rec, seats), done = state === "done";
   const shown = done ? J(rec, "picks") || [] : picks;
