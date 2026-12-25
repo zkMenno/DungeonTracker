@@ -11,7 +11,10 @@
 // ("<id>:<fact>"), its uses keys (the charges counter "i_<slug of the name>" and S.spent[name], each only when no item
 // that stays shows has the same one), and its change times and makers in S.at and S.by. PocketBase runs it for every
 // way a record goes out: a view, a list, an expand and each live subscriber.
-// Fast path: a tracker without the text "dm" as a key is never parsed (almost all of them; play_dm_strip_test.go).
+// The player's own settings (S.pref: orders, pins, favourites; engine §3) go out to nobody but the owner and a
+// superuser: a shared sheet never reads them. blankPref empties them for every other reader, gift or no gift.
+// Fast path: a tracker without the text "dm" as a key is never parsed (almost all of them; play_dm_strip_test.go);
+// blankPref only scans the bytes.
 // Nothing is written back: only the owner updates play (its updateRule, pb_migrations/1761000000_schema.js) and gets it
 // whole, and the board routes read stored records, not enriched ones.
 //
@@ -33,6 +36,7 @@ import (
 	"strings"
 
 	"github.com/ganigeorgiev/fexpr"
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/types"
 )
@@ -46,7 +50,11 @@ func enrichPlay(e *core.RecordEnrichEvent) error {
 		return e.Next()
 	}
 	raw, ok := e.Record.GetRaw("state").(types.JSONRaw)
-	if !ok || !bytes.Contains(raw, dmKey) {
+	if !ok {
+		return e.Next()
+	}
+	bare := blankPref(raw)
+	if len(bare) == len(raw) && !bytes.Contains(raw, dmKey) {
 		return e.Next()
 	}
 	me := ""
@@ -54,9 +62,15 @@ func enrichPlay(e *core.RecordEnrichEvent) error {
 		me = info.Auth.Id
 	}
 	if me != "" {
-		if ch, err := e.App.FindRecordById("characters", e.Record.GetString("character")); err == nil && ch.GetString("owner") == me {
+		// (only the owner column: this runs for most reads, and a character's data is large)
+		owner := ""
+		if err := e.App.DB().Select("owner").From("characters").Where(dbx.HashExp{"id": e.Record.GetString("character")}).Row(&owner); err == nil && owner == me {
 			return e.Next()
 		}
+	}
+	if len(bare) != len(raw) {
+		e.Record.Set("state", types.JSONRaw(bare))
+		raw = bare
 	}
 	seen := map[string]bool{}
 	may := func(tbl string) bool {
@@ -75,6 +89,53 @@ func enrichPlay(e *core.RecordEnrichEvent) error {
 		e.Record.Set("state", types.JSONRaw(out))
 	}
 	return e.Next()
+}
+
+// blankPref(state) → the state with its top-level "pref" emptied to {}, everything else byte for byte; the same slice
+// when there is none, it is empty already, or the state isn't a JSON object (stored JSON is valid: types.JSONRaw).
+func blankPref(raw []byte) []byte {
+	depth, inStr, start := 0, false, 0 // start: where the string being read began
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if inStr {
+			if c == '\\' {
+				i++
+			} else if c == '"' {
+				inStr = false
+				if depth != 1 || string(raw[start:i+1]) != `"pref"` {
+					continue
+				}
+				j := i + 1
+				for j < len(raw) && (raw[j] == ' ' || raw[j] == '\n' || raw[j] == '\t' || raw[j] == '\r') {
+					j++
+				}
+				if j >= len(raw) || raw[j] != ':' {
+					continue // a value, not the key
+				}
+				var v json.RawMessage
+				if json.NewDecoder(bytes.NewReader(raw[j+1:])).Decode(&v) != nil {
+					return raw
+				}
+				from := j + 1 + bytes.Index(raw[j+1:], v)
+				if len(v) <= 2 {
+					return raw
+				}
+				out := make([]byte, 0, len(raw)-len(v)+2)
+				out = append(append(out, raw[:from]...), '{', '}')
+				return append(out, raw[from+len(v):]...)
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inStr, start = true, i
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+		}
+	}
+	return raw
 }
 
 var slugCut = regexp.MustCompile(`[^a-z0-9]+`)
@@ -129,7 +190,7 @@ func stripDmGifts(raw []byte, may func(tbl string) bool) ([]byte, bool) {
 		delete(at, field)
 		delete(by, field)
 	}
-	gear, spent, ifx := asMap(s["gear"]), asMap(s["spent"]), asMap(s["ifx"])
+	gear, spent, ifx, base := asMap(s["gear"]), asMap(s["spent"]), asMap(s["ifx"]), asMap(s["base"])
 	for id, inv := range hide {
 		drop(addm, id, "addm."+id)
 		if def, ok := inv["defId"].(json.Number); ok {
@@ -146,6 +207,18 @@ func stripDmGifts(raw []byte, may func(tbl string) bool) ([]byte, bool) {
 		}
 		if n != "" && !keepName[n] {
 			drop(spent, n, "spent."+n)
+		}
+		// the change list's snapshot ("Clear list", engine §10 snapshotBase) holds the same, its gear keys too
+		for k := range asMap(base["gear"]) {
+			if strings.HasPrefix(k, id+":") {
+				delete(asMap(base["gear"]), k)
+			}
+		}
+		if n != "" && !keepSlug[playSlug(n)] {
+			delete(base, "i_"+playSlug(n))
+		}
+		if n != "" && !keepName[n] {
+			delete(asMap(base["spent"]), n)
 		}
 	}
 	if list, ok := s["added"].([]any); ok {
