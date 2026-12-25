@@ -170,6 +170,26 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('1280 px: #sharing opens its section, no sideways scroll', w.open && !w.wide, w);
     await r.close(); }
 
+  // ── #1114: the header stops at its own edge, so nothing covers the search bar; brass ring; the bar's title whole ──
+  { const h2 = await newCtx(), q = await h2.newPage(); watch(q, errs);
+    for (const [w, scheme] of [[320, 'light'], [390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']]) {
+      await q.setViewportSize({ width: w, height: 800 }); await q.goto(B + '/help.html'); await q.evaluate(s => localStorage.setItem('dt-mode', s), scheme);
+      await q.goto('about:blank'); await q.goto(B + '/help.html#map'); await q.waitForSelector('.helpbar'); await calm(q);
+      const m = await q.evaluate(() => { const t = document.querySelector('body > header.top').getBoundingClientRect(), i = document.querySelector('#helpq').getBoundingClientRect(), a = document.querySelector('.helpall').getBoundingClientRect(), n = document.querySelector('.helpnow'), s = getComputedStyle(document.querySelector('#map'));
+        return { top: t.bottom, bar: document.querySelector('.helpbar').getBoundingClientRect().top, box: i.top, all: a.top, cut: n.scrollWidth > n.clientWidth, ring: s.outlineStyle === 'solid' && s.outlineColor === getComputedStyle(document.querySelector('.helpsec h3')).color, wide: document.documentElement.scrollWidth > innerWidth }; });
+      ok('#1114. ' + w + ' ' + scheme + ': the header ends above the search box, the ring is brass, the title reads whole', m.box >= m.top && m.all >= m.top && !m.cut && m.ring && !m.wide, m);
+      // what the eye sees: the row of pixels just under the header, over the search box, is the box's, not the header's
+      const x = await q.evaluate(() => { const i = document.querySelector('#helpq'); i.style.background = 'rgb(255,0,255)'; const r = i.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.ceil(r.top) + 4, width: 2, height: 2 }; });
+      const px = await q.screenshot({ clip: x }), rgb = await q.evaluate(async b => { const im = new Image(); im.src = 'data:image/png;base64,' + b; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); }, px.toString('base64'));
+      ok('#1114. ' + w + ' ' + scheme + ': the search box\'s top is painted', rgb[0] > 200 && rgb[1] < 60 && rgb[2] > 200, rgb);
+      await q.evaluate(() => { document.querySelector('#helpq').style.background = ''; }); await q.screenshot({ path: watch.shot('helppage-map-' + w + '-' + scheme + '.png') }); }
+    // an icon and the word after it share a line, at every width
+    await q.setViewportSize({ width: 390, height: 800 }); await q.click('.helpall'); await calm(q); const apart = new Set();
+    for (const w of [320, 345, 390, 430]) { await q.setViewportSize({ width: w, height: 800 }); (await q.evaluate(() => [...document.querySelectorAll('.helpbody svg.ic')].filter(i => i.nextSibling && /^\s\S/.test(i.nextSibling.data || '')).filter(i => {
+      const r = document.createRange(); r.setStart(i.nextSibling, 1); r.setEnd(i.nextSibling, 2); return r.getBoundingClientRect().top > i.getBoundingClientRect().bottom; }).map(i => i.parentElement.textContent.slice(0, 40)))).forEach(x => apart.add(x)); }
+    ok('#1114. no icon ends a line while its word starts the next', !apart.size && await q.$$eval('.helpbody .helpic svg.ic', l => l.length) > 20, [...apart].slice(0, 5));
+    await h2.close(); }
+
   // ── the pictures (#854): each in the front page's phone frame, with a caption, never wider than its column at 320 px;
   //    the screens the page only described in words now have one too (Sync, Sharing, Gear, a code table, offline) ──
   { const r = await newCtx({ viewport: { width: 320, height: 640 } }), q = await r.newPage(); watch(q, errs);

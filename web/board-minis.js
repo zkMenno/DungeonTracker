@@ -168,13 +168,14 @@
     cal = { first, w };
     const d = document.createElement('div'); d.id = 'bminical'; d.className = 'bminical';
     d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'bminicalh');
+    const cm = '<option value="cm">{{board.minis.calCm}}</option>', inch = '<option value="in">{{board.minis.calIn}}</option>';   // the account's own unit first (#1112)
     d.innerHTML = '<div class="bminicard" id="bminicard"><span class="bminigrip" id="bminigrip" aria-hidden="true"></span></div>'
       + '<section class="bminicalbox"><h2 id="bminicalh">{{board.minis.calTitle}}</h2><p class="small">{{board.minis.calCard}}</p>'
       + '<div class="bminirow"><button type="button" class="btn" data-mact="calsmall">−<span class="vh"> {{board.minis.calSmaller}}</span></button>'
       + '<button type="button" class="btn" data-mact="calbig">+<span class="vh"> {{board.minis.calBigger}}</span></button></div>'
       + '<p class="small">{{board.minis.calOr}}</p><div class="bminirow"><label class="bminidiag"><span class="vh">{{board.minis.calDiag}}</span>'
       + '<input id="bminidiag" type="number" inputmode="decimal" min="4" max="400" step="0.1" enterkeyhint="done" aria-label="{{attr:board.minis.calDiag}}"></label>'
-      + '<select id="bminiunit" aria-label="{{attr:board.minis.calDiag}}"><option value="cm">{{board.minis.calCm}}</option><option value="in">{{board.minis.calIn}}</option></select>'
+      + '<select id="bminiunit" aria-label="{{attr:board.minis.calDiag}}">' + (B.metric() ? cm + inch : inch + cm) + '</select>'
       + '<button type="button" class="btn" data-mact="caldiag">{{board.minis.calUse}}</button></div>'
       + '<p class="small bad" id="bminicalbad" hidden>{{board.minis.calBad}}</p>'
       + '<div class="bminirow end"><button type="button" class="btn" data-mact="calno">{{board.minis.calCancel}}</button>'
@@ -193,7 +194,7 @@
   }
   function setCalW(w) {
     if (!cal) return;
-    cal.w = Math.max(120, Math.min(Math.min(innerWidth, innerHeight * CARD_W_CM / CARD_H_CM) - 16, w));
+    cal.w = Math.max(120, Math.min(Math.min(innerWidth, innerHeight * CARD_W_CM / CARD_H_CM) - 48, w));   // (48: the corner's handle stays on the screen, #1112)
     const c = $('#bminicard'); if (!c) return;
     c.style.width = cal.w + 'px'; c.style.height = (cal.w * CARD_H_CM / CARD_W_CM) + 'px';
   }

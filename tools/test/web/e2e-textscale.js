@@ -5,7 +5,8 @@
 // sticks out of the screen. The try-out sheet also at 320 px (#1045), and the front page, where no text may be cut by its card and no word broken in
 // two, and nothing in its header may lie over the BETA pill (#1013). The OS setting can't be set in a test, so the browser's default font size is raised
 // instead (CDP Page.setFontSizes): the same thing the meta does, the root's starting size times the scale.
-// DM Tools: its header, tabs and dice (#1073, #1077). The board is left out (its CSS is still px-based: claude/ notes on #967).
+// DM Tools: its header, tabs and dice (#1073, #1077). Of the board only its place bar and map library (#1130; its CSS is still
+// px-based: claude/ notes on #967).
 // Run: node tools/test/web/e2e-textscale.js [server URL], or as part of bash tools/test.sh web. Screenshots in $OUT.
 const { chromium } = require('playwright'), path = require('path'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp';
@@ -83,6 +84,11 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
       const tops = new Set([...r.getClientRects()].map(x => Math.round(x.top))); if (tops.size > 1) out.push(m[0]); }
     return out; });
   ok('front page at 200 %: no headline word split over two lines', !split.length, split); await scale(1);
+  for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/#signin'); await p.waitForSelector('button[value=code]');   // #1130
+    const c = await p.evaluate(() => { const e = document.querySelector('button[value=code]'), r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return { l: q.left - b.left, r: b.right - q.right, t: q.top - b.top, b: b.bottom - q.bottom }; });
+    await p.screenshot({ path: path.join(OUT, 'textscale-signin-' + w + '.png'), fullPage: true });
+    ok('sign-in at ' + w + ' px and 200 %: "Email me a code" stays inside its button', Object.values(c).every(x => x >= 0), c); }
+  await p.setViewportSize({ width: 390, height: 844 }); await scale(1);
   await check('sign-in card', async () => { await p.goto(B + '/#signin'); await p.waitForSelector('input[name=email]'); });
   await check('page not found', async () => { await p.goto(B + '/no-such-page'); await p.waitForSelector('.lostcard'); });   // its card ran 91 px off the screen at 200 % (#1075)
   await check('try-out sheet', async () => { await p.goto(B + '/try?c=mage'); await p.waitForSelector('#vitals'); });
@@ -147,6 +153,25 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   // Account: the username box and the Units and Light/dark switches pushed the page 36 px sideways at 200 % (break-ui, 19 Dec)
   await check('account', async () => { await p.goto(B + '/'); await p.waitForSelector('[role=tab]');
     await p.evaluate(() => document.querySelector('[data-hometab=account]').click()); await p.waitForSelector('#uname input'); });
+  // #1130: at 200 % the sign-in button's words stay in it, the home tabs say when more follow, and on the map Place everyone and the library's names read whole
+  for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/'); await p.waitForSelector('.homelayout > .hometabs button');
+    const T = await p.evaluate(async () => { const n = document.querySelector('.homelayout > .hometabs'), f = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), one = () => ({ l: n.classList.contains('morel'), r: n.classList.contains('morer'), more: n.scrollWidth - n.clientWidth });
+      document.querySelector('[data-hometab=chars]').click(); await f(); const a = one(); document.querySelector('[data-hometab=data]').click(); await f(); const z = one(); document.querySelector('[data-hometab=chars]').click(); return { a, z }; });
+    await p.waitForFunction(() => !document.querySelector('.hometabs').getAnimations({ subtree: true }).some(x => x.playState === 'running'));
+    await p.screenshot({ path: path.join(OUT, 'textscale-hometabs-' + w + '.png') });
+    ok('home tabs at ' + w + ' px and 200 %: an arrow where more tabs follow, on the side they are', T.a.more > 4 ? T.a.r && !T.a.l && T.z.l && !T.z.r : !T.a.r && !T.z.l, T); }
+  { const tid = (await watch.call(p, '/api/tables')).j.tables[0].id, ty = { gobt: { id: 'gobt', name: 'Goblin', ac: 13, hp: 7, kind: 'Small humanoid', atk: [] } };
+    await watch.call(p, '/api/foes/fight', { table: tid, fight: { types: ty, copies: [1, 2, 3, 4].map(i => ({ id: 'gobc' + i, t: 'gobt', name: 'Goblin ' + i, max: 7, hp: 7, cond: [] })), init: {}, num: { gobt: 4 }, lair: false } });
+    for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/board/' + tid); await p.waitForFunction(() => document.body.classList.contains('ready')); await p.waitForSelector('.btitem.ball');
+      const R = await p.evaluate(() => { const e = document.querySelector('.btitem.ball'), r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(), i = document.querySelector('.btrayin').getBoundingClientRect(), t = document.querySelector('.btray').getBoundingClientRect(); return { l: q.left - i.left, r: i.right - q.right, tl: t.left, tr: innerWidth - t.right, h: t.height }; });
+      await p.screenshot({ path: path.join(OUT, 'textscale-tray-' + w + '.png') });
+      ok('the place bar at ' + w + ' px and 200 %: "Place everyone" reads whole, the bar on the screen', R.l >= 0 && R.r >= 0 && R.tl >= 0 && R.tr >= 0, R);
+      await watch.tool(p, '#bmapsbtn'); await p.click('[data-act="maplib"]'); await p.waitForSelector('#bmlib [data-act="libpick"]');
+      const L = await p.evaluate(() => { const out = []; for (const e of document.querySelectorAll('#bmlib .bskb .small, #bpanel .bptitle, #bpanel h2')) { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n;
+        while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/[^\s\u00a0-]+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) out.push(m[0]); } }
+        const p = document.querySelector('#bpanel'); return { split: [...new Set(out)].slice(0, 8), wide: p.scrollWidth > p.clientWidth + 1 }; });
+      await p.screenshot({ path: path.join(OUT, 'textscale-maplib-' + w + '.png') });
+      ok('the map library at ' + w + ' px and 200 %: no word broken in two, nothing off the side', !L.split.length && !L.wide, L); } }
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });
