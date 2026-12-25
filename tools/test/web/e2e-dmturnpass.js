@@ -5,6 +5,7 @@
 //   • Down, Remove, a change made elsewhere (a player's hit, the board): one roll in all, whichever device is quicker;
 //   • Down by a wrong tap, healed, Next turn: no second roll, on either device; Next turn at once: nothing for the one skipped;
 //   • an enemy that isn't on goes Down: no roll; DM Tools closed meanwhile: one roll at opening, none at a reload;
+//   • offline, Next turn and then Down: it starts once the connection is back; two tabs on one device: one roll;
 //   • the order's answer lost: never two rolls, and Roll to recharge is there.
 // Run: node tools/test/web/e2e-dmturnpass.js [server URL], or through bash tools/verify.sh e2e-dmturnpass.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -102,6 +103,16 @@ const B = watch.B, { ok, call, until, poll } = watch;
   await begin(d, m); await d.goto(B + '/help'); await d.evaluate(([tid, ape]) => { const k = 'dm-foes-fight-' + tid, f = JSON.parse(localStorage.getItem(k)); f.copies.find(c => c.id === ape).hp = 0; localStorage.setItem(k, JSON.stringify(f)); const y = JSON.parse(localStorage.getItem('dm-foes-sync')); y.f[tid].v--; localStorage.setItem('dm-foes-sync', JSON.stringify(y)); }, [tid, ape]);
   let read; const slow = new Promise(r => { read = r; }); await d.route('**/api/foes/fight?*', async r => { await slow; await r.continue(); });
   await open(d); await until(d, () => document.querySelectorAll('#dmturns .dmturnl li').length > 1); await watch.still(d); await watch.still(d); read(); ok('a device with an old copy, where the Ape was Down: it starts nothing, and the Ape is on again', await isOn(d, 'Ape') && await isOn(m, 'Ape') && (await settle(d, m), rolls.length === 0) && await wyrm() === '2/0', [rolls, await on(d), await on(m), await wyrm()]);
+
+  // ── offline: Next turn to the Ape, and the Ape Down ──
+  await part('e'); await begin(d, m); await d.click('#dmnext'); await d.click('#dmnext'); await isOn(m, 'Cat'); await settle(d, m);
+  await change(c => { c('wyrmc1').lu = 2; c('wyrmc1').sp = [0]; }); await until(d, () => /1 of 3 left/.test(document.querySelector('[data-foe="wyrmc1"]').textContent)); await settle(d, m); rolls.length = 0;
+  await d.context().setOffline(true); await d.click('#dmnext'); await isOn(d, 'Ape'); await hp(d, ape, 20, 'hurt'); await isOn(d, 'Old Wyrm'); await watch.still(d); ok('offline, Next turn and Down: nothing starts yet', rolls.length === 0 && await until(d, () => /1 of 3 left/.test(document.querySelector('[data-foe="wyrmc1"]').textContent)), rolls);
+  await d.context().setOffline(false); ok('…back online: the wyrm\'s start, one roll', await isOn(m, 'Old Wyrm') && await started(d) && await saved('0/0') && (await settle(d, m), rolls.join() === 'laptop'), [rolls, await wyrm()]);
+
+  // ── two tabs on the laptop, the second one waiting ──
+  await begin(d, m); const w = await d.context().newPage(); w.setDefaultTimeout(30000); w.errs = []; watch(w, w.errs); await open(w); await w.waitForSelector('#foeuse'); await isOn(w, 'Ape'); await watch.still(w);
+  await change(c => { c(ape).hp = 0; }); ok('two tabs and the tablet: still one roll in all', await isOn(d, 'Old Wyrm') && await isOn(m, 'Old Wyrm') && await isOn(w, 'Old Wyrm') && await started(d) && (await settle(d, m), await watch.still(w), rolls.length === 1), [rolls, await wyrm()]); errs.push(...w.errs);
 
   ok('no errors on the pages', !errs.concat(d.errs, m.errs).length, errs.concat(d.errs, m.errs));
   await b.close();

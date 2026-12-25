@@ -71,7 +71,7 @@
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
     srvAt: {}, readFor: '', rows: '', later: null,   // #863: the newest server time heard per table, the table whose order was read at load, the rows last sent, a change heard while sending
-    turnOn: null, passed: null,            // #1161: whose turn it is in the server's whole order ({since, round, k: rowKey}), and the last turn that passed by itself ({since, round, from, to})
+    turnOn: null, passed: null,            // #1161: whose turn it is in the server's whole order, or by this screen's own Next turn since ({since, round, k: rowKey}), and the last turn that passed by itself ({since, round, from, to})
     miss: null, missWait: 0,               // #1016: a read of the turn that failed and is tried again ({t: its timer, at: the newest server time not read, force: this screen's order was refused for it}), and its last wait
     party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
     seats: { tid: '', list: null, msg: '', busy: '' },   // a campaign table's seats with their Hidden mark (#806), a Hide's answer, the seat being changed
@@ -699,6 +699,7 @@
   // Not when this screen's Next turn chose the row (T.key), nor when a press moved on while the send was on its way.
   // A row that left for another reason (its roll fell out of the feed) starts nobody.
   async function passedOn(dm, body, T, moved){
+    if (turnsGet().at !== T.at) return;   // pressed since: that press's own send tells
     const row = dm && dm.list && dm.list[dm.cur], on = row && body ? { since: body.since, round: T.round, k: row.k } : null;
     const gone = k => k === 'lair' ? !foes.lair().length : k.startsWith('m:') && (foes.gone(k.slice(2)) || !foes.alive(k.slice(2)));
     if (!turnMoved(on, k => T.key !== on.k && gone(k)) || !moved || !on.k.startsWith('m:')) return;
@@ -706,7 +707,7 @@
     const N = turnsGet(), list = turnOrder(), now = list[curIdx(list, N)];
     if (N.on && N.since === T.since && N.round === T.round && now && rowKey(now) === on.k) foes.turnStart(on.k.slice(2));
   }
-  // Whose turn it is in the server's order, as this screen last knew (st.turnOn). True when the turn passed by itself to
+  // Whose turn it is in the server's order, as this screen last knew, or its own Next turn since (st.turnOn). True when the turn passed by itself to
   // a row that hasn't had its start yet. left(k): did row k leave the order? st.passed keeps that step (from, to) until
   // another one: an enemy healed back up after a wrong tap has its turn again, and the row after it had its start.
   function turnMoved(on, left){
@@ -1047,7 +1048,7 @@
     const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = curIdx(list, T); const from = { since: T.since, round: T.round, k: rowKey(list[T.cur]) };
     // past the rows that are down (#290): at most once round the list, so a list of only those still moves on
     for (let k = 0; k < n; k++) { T.cur++; if (T.cur >= n) { T.cur = 0; T.round++; } if (!list[T.cur].down) break; } T.key = rowKey(list[T.cur]); turnsSet(T); paintTurns();
-    const now = list[T.cur], started = had(from, T.key); st.passed = null;   // (it had its start already: turnMoved, #1161)
+    const now = list[T.cur], started = had(from, T.key); st.passed = null; st.turnOn = { since: T.since, round: T.round, k: T.key };   // (it had its start already: turnMoved, #1161)
     if (now && !now.pc && !now.lair && !started) foes.turnStart(now.name.toLowerCase()); return turnsSend();
   }
   // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
