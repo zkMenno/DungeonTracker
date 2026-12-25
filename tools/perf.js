@@ -139,7 +139,8 @@ async function coldWarm(browser, name, url, ready, init) {
   const ctx = await context(browser, init, true), { p, cdp } = await phone(ctx);
   WIRE.bytes = 0; WIRE.requests = 0;
   await p.goto(url, { waitUntil: 'load', timeout: 90000 }); if (ready) await p.waitForFunction(ready, null, { timeout: 90000, polling: 100 });
-  await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready.then(() => new Promise(r => setTimeout(r, 3000)))).catch(() => {});
+  const worker = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => new Promise(r => setTimeout(r, 3000, true))), new Promise(r => setTimeout(r, 30000, false))]));
+  if (!worker) throw new Error(name + ': no service worker after 30 s');   // else the run hangs on a broken worker (#1150)
   for (let last = -1, t = 0; WIRE.bytes !== last && t < 20; t++) { last = WIRE.bytes; await p.waitForTimeout(1000); }   // until the worker's downloads stop
   out[name + ' first'] = { kb: Math.round(WIRE.bytes / 1024), requests: WIRE.requests };
   out[name + ' warm'] = await visit(p, cdp, url, ready);
@@ -170,7 +171,7 @@ async function boardTable(account) {
 async function run(browser, B, login, board) {
   const R = {};
   const tiles = () => !!document.querySelector('#vitals .tile, #vitals > *');
-  for (const [name, url, ready] of [['home', '/'], ['try', '/try?c=brute', tiles]]) {
+  for (const [name, url, ready] of [['home', '/', () => !!document.querySelector('.hero-pc-l')], ['try', '/try?c=brute', tiles]]) {
     const v = await coldWarm(browser, name, B + url, ready); Object.assign(R, v.out); await v.ctx.close(); }
   const dm = await coldWarm(browser, 'dm', B + '/dm', () => !!document.querySelector('#dm .card') && !/…|\.\.\./.test(document.querySelector('#dm').textContent.slice(0, 80)), login);
   Object.assign(R, dm.out); await dm.ctx.close();
