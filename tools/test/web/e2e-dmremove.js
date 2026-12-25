@@ -65,7 +65,7 @@ const B = watch.B, { ok, call, until, poll } = watch;
 
   // ── the name comes back: typed by the DM, and a new enemy ──
   await typed(d, 'Goblin 1'); left = ['Boss', 'Goblin 1', pip];
-  ok('the DM types "Goblin 1" afterwards: that row counts, on both devices', await has(d, left) && await has(m, left), [await rows(d), await rows(m)]);
+  ok('the DM types "Goblin 1" afterwards: that row counts, on both devices and the phone', await has(d, left) && await has(m, left) && await phone(left), [await rows(d), await rows(m), await phoneSays()]);
   const add = async n => { await d.waitForSelector('[data-foebadd]'); await d.fill('#foebq', 'goblin warrior'); const s = '[data-foebadd*="goblin-warrior"]'; await d.waitForSelector(s); for (let i = 0; i < n; i++) await d.click(s); };
   const roll = async () => { await d.click('#foeinit'); await until(d, () => !document.querySelector('#foeinit')); };
   await add(1); await roll(); ok('a new enemy rolls and has its row', await has(d, left.concat('Goblin Warrior')), await rows(d));
