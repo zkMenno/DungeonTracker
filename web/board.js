@@ -527,8 +527,8 @@
     // the DM works the fog: what's revealed has to show, #1028).
     const rail = $('#bbar'), rr = rail && (innerWidth >= 600 || st.panel === 'fog') ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;
     const pr = st.panel && $('#bpanel') ? $('#bpanel').getBoundingClientRect() : null, low = pr && pr.left < innerWidth / 4 && pr.top > innerHeight / 3 ? innerHeight - pr.top : 0;   // a panel along the bottom (Fog, any panel on a phone): the map fits above it
-    // …and below the "Choose a map" note, which covered the first row of tokens (#1123; a phone has none by then)
-    const note = $('#bempty.aside'), nb = note && innerWidth >= 600 ? note.getBoundingClientRect().bottom : 0;
+    // …and below the "Choose a map" note, which covered the first row of tokens (#1123; a phone has none by then, and held sideways it has no height to give)
+    const note = $('#bempty.aside'), nb = note && innerWidth >= 600 && innerHeight >= 500 ? note.getBoundingClientRect().bottom : 0;
     let top = Math.max(64 + stageBar(), nb), H = Math.max(120, innerHeight - top - 24 - low);
     const W = Math.max(120, innerWidth - left), z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
     // a phone: under the rail when it fits there at the same size, so no token hides behind the tools (#1123)
