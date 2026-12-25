@@ -63,7 +63,13 @@ a.dmoprow:active{transform:scale(.97)}
 .dmsheet{position:fixed;z-index:40;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:88dvh;overflow:auto;overscroll-behavior:contain;
   box-sizing:border-box;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;background:var(--bg);border:1px solid var(--line);border-bottom:0;
   box-shadow:0 -12px 40px rgba(0,0,0,.35);display:grid;gap:8px;transition:transform var(--t-sheet) var(--ease-drawer),opacity var(--t-sheet) var(--ease-out)}
-.dmsheetbar{justify-content:flex-end}
+/* its head, as the sheet's drawers (DESIGN.md §12 "Panels over play", #1112): a brass title, a round ✕ at the right */
+.dmsheetbar{justify-content:space-between;align-items:center;padding:0 4px 0 12px}
+.dmsheetbar h2{margin:0;min-width:0;font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;line-height:1.15;color:var(--brass)}
+#dmdiceclose{flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
+#dmdiceclose:active{transform:scale(.97)}
+#dmdiceclose:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ #dmdiceclose:hover{background:color-mix(in srgb,var(--ink) 18%,transparent)} }
 @media (max-width:719px){
 main.dmmain:has(.dmdock){z-index:2} body.dmtabbed > .foot{margin-bottom:calc(64px + env(safe-area-inset-bottom))}
 }   /* the dock and its Next turn stay over the footer at the end of the page (#1023) */
@@ -101,7 +107,7 @@ body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:foc
 body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:focus) .dmnextp{visibility:hidden;transition-delay:0s}
 body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 /* a phone at a table (#1077): the table's name is the page's title and Open map sits beside it, so the tabs start on the
-   first half of the screen; "Dungeon Master Tools" stays for screen readers. The button goes under the name when a word of it
+   first half of the screen; "DM Tools" stays for screen readers. The button goes under the name when a word of it
    wouldn't fit beside it (min-content: its longest word) */
 body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dmmain .dmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}
@@ -168,9 +174,9 @@ details.dmbecome:not([open]){gap:0}
 .dmmain .tochoice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 @media (max-width:22.5em){ .dmmain .tochoice{grid-auto-flow:row} }   /* "Disadvantage" broke in two: one choice a line */
 .dmmain .tobtn{min-height:44px;padding:6px 4px;font-size:.9rem}
-/* picked (DESIGN.md §12): one of a few (the roll's mode, the rules edition, what players see) fills with ink, as the sheet's .seg;
+/* picked (DESIGN.md §12): one of a few (the roll's mode, the rules edition, the creature type, what players see) fills with ink, as the sheet's .seg;
    a chip fills with sea, as the sheet's .chip.toggle */
-.dmmain :is(.tobtn,.foeeds .btn,.foevis .foecond).on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.dmmain :is(.tobtn,.foeeds .btn,.foetys .foecond,.foevis .foecond).on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
 .dmhid{display:flex;align-items:center;gap:12px;text-align:left;font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background .15s}
 @media (hover:hover) and (pointer:fine){
 .dmhid:hover{border-color:var(--brass)}
@@ -450,6 +456,7 @@ details.dmbecome:not([open]){gap:0}
 .npcface .foeic{width:34px;height:34px;margin:0;vertical-align:0}
 .npcinit{font-family:var(--f-display);font-weight:700;color:var(--muted)}
 .npcprof{display:grid;gap:12px}
+.npcprof .dmfield[role=group]>.small{font-weight:600}   /* Picture, Stat block, To whom: as the fields' own labels (#1112) */
 .npcpicrow{gap:12px;align-items:center;flex-wrap:nowrap}
 .npcpicrow>.npcface{width:72px;height:72px;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/12px 12px}
 .npcpicrow>.npcface .foeic{width:60px;height:60px}
@@ -461,6 +468,7 @@ details.dmbecome:not([open]){gap:0}
 #npcnotesn.bad{color:var(--hp,#c0392b)}
 .npcprof .dmmsg:empty{display:none}
 .npcask{align-items:center}
+.npcask .btn{scroll-margin:calc(88px + var(--stagebar,0px)) 0 calc(80px + env(safe-area-inset-bottom))}   /* focused, it comes clear of the tab bar and a phone's dice dock */
 .npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
 .npcshowhint{margin:-4px 0 0;text-wrap:pretty}
 @media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child,.dmcols-items.open>.dmcol:last-child>.card:not(:first-child),.npchint{display:none} }
@@ -497,9 +505,9 @@ details.hbmore>summary:focus-visible{outline:2px solid var(--brass);outline-offs
 .chests{display:grid;gap:12px}
 .chests .dmmsg:empty{display:none}
 .chlist,.chitems,.chwhy,.chlines,.chfound{list-style:none;margin:0;padding:0;display:grid;gap:4px;min-width:0}
-.chlist{gap:12px}
-.chrow{display:grid;gap:8px;min-width:0;padding:12px 0 0;border-top:1px solid var(--line)}
-.chrow:first-child{border-top:0;padding-top:0}
+.chlist{gap:8px}
+.chrow{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--r-box);background:var(--raised)}   /* a raised row, as an item's (#1112) */
+@media (max-width:22em){ .chrow .btn{padding-inline:12px} }   /* Delete, Edit and Place in one row at 320 px */
 .chhead{display:grid;min-width:0}
 .chname,.chitems li,.chwhy li,.chln{overflow-wrap:anywhere;min-width:0;text-wrap:pretty}
 .chsub{margin:0;font-weight:600}

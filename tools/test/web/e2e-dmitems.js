@@ -10,6 +10,7 @@
 //   3. Hand out to Pip: Waiting lists it; Take back empties it.
 //   4. Delete asks in place (the item stays until Delete is pressed again); Cancel keeps it, Delete deletes.
 //   5. The tab row: at 390 px every tab inside the bar; at 320 px it scrolls, with an arrow and the chosen tab in sight (#1077); no label cut; no page errors anywhere.
+//   2c. Close and a link home ask before unsaved text goes (#1109); list boxes keep their arrow (#1128); a weight out of range is refused in the DM's unit.
 //   Screenshots (dmitems-*.png in $OUT): the list and the open form at 390 and 1280, light and dark, and the Delete ask.
 // Run: node tools/test/web/e2e-dmitems.js [server URL], or through bash tools/verify.sh e2e-dmitems.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), fs = require('fs');
@@ -65,7 +66,7 @@ const OUT = process.env.OUT || '/tmp/verify';
       const save = async () => { await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test((document.querySelector('#hbform .dmmsg:not(.bad)') || {}).textContent || '')); return (await watch.call(d, '/api/homebrew?table=' + tid)).j.items.find(x => x.id === w.id).weight; };
       await d.fill('#hbtext', 'Only the text'); const one = await save();
       await d.fill('#hbtext', 'And again'); const two = await save();
-      await d.click('#hbmore summary'); const shown = await d.inputValue('#hbw'); await d.fill('#hbw', '9'); const typed = await save(); await d.fill('#hbw', shown); const back = await save();
+      await d.click('#hbmore summary'); const shown = await d.inputValue('#hbw'); ok('…' + lb + ' lb shows in kg, never as 0 (#1112)', +shown === (lb === 1 ? 0.45 : 0.05), shown); await d.fill('#hbw', '9'); const typed = await save(); await d.fill('#hbw', shown); const back = await save();
       ok(lb + ' lb, metric: a text-only save keeps it, twice; a typed 9 kg is stored as 20 lb, and the first number typed again counts as typed', one === lb && two === lb && typed === 20 && back === Math.round(shown / 0.45 * 100) / 100, [one, two, typed, shown, back]);
       await d.evaluate(async id => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/homebrew/' + id, { method: 'DELETE', headers: { Authorization: tk } }); }, w.id);
     }
@@ -80,6 +81,23 @@ const OUT = process.env.OUT || '/tmp/verify';
     await d.click('#hbleaveno'); ok('…Keep writing keeps it', !(await d.$('#hbleaveno')) && await d.inputValue('#hbtext') === 'Typed, not inscribed');
     await d.click('#hbnew'); await d.click('#hbleaveyes'); ok('…Leave them: an empty form', await d.inputValue('#hbname') === '' && !(await d.$('#hbleaveno')));
     await d.click('#dmitems .hbrow'); ok('…an untouched form opens another item without asking; the saved text is as it was', /flames burst/.test(await d.inputValue('#hbtext')));
+
+    // ── 2c. Close asks too, Your dice keeps what was typed (#1109); the list boxes keep their arrow (#1128); the weight (#1112) ──
+    await d.fill('#hbtext', 'Typed, not inscribed'); await d.click('#hbclose');
+    ok('Close with unsaved changes: asks first, where the buttons were', !!(await d.$('#hbleaveno')) && !(await d.$('#hbclose')) && await d.inputValue('#hbtext') === 'Typed, not inscribed');
+    await shots('leave-close-1280');
+    await d.click('#hbleaveno'); await d.click('#dmdicebtn'); await d.click('#dmdiceclose');
+    ok('…Keep writing, then Your dice opened and closed: the text is still there', await d.inputValue('#hbtext') === 'Typed, not inscribed', await d.inputValue('#hbtext'));
+    await d.click('.top a[href="/"]'); ok('…a link home asks too', !!(await d.$('#hbleaveno')) && /\/dm/.test(d.url()));
+    await d.click('#hbleaveno'); await d.click('#hbclose'); await d.click('#hbleaveyes'); ok('…Leave them: closed', !(await d.$('#hbform')));
+    await d.click('#dmitems .hbrow');
+    const sel = await d.evaluate(() => [...document.querySelectorAll('.dmfield select')].map(s => { const c = getComputedStyle(s); return [s.id, c.backgroundImage !== 'none' && c.backgroundRepeat.startsWith('no-repeat'), parseFloat(c.paddingRight)]; }));
+    ok('every list box in DM Tools has its arrow, with room for it (#1128)', sel.length >= 4 && sel.every(x => x[1] && x[2] >= 32), sel);
+    await d.click('#hbmore summary'); let sent = 0; const cnt = r => { if (r.method() === 'PATCH') sent++; }; d.on('request', cnt);
+    for (const v of ['-3', '901']) { await d.fill('#hbw', v); await d.click('#hbsave'); const m = await d.textContent('#hbform > .dmmsg');
+      ok('a weight of ' + v + ' kg: refused in kg, still in the box, nothing sent', /0 to 900 kg/.test(m) && await d.inputValue('#hbw') === v && !sent, [m, sent]); }
+    await d.fill('#hbw', '900'); await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test(document.querySelector('#hbform > .dmmsg').textContent)); ok('…900 kg is taken', sent === 1, sent); d.off('request', cnt);
+    await d.fill('#hbw', '2'); await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test(document.querySelector('#hbform > .dmmsg').textContent) && !document.querySelector('#hbsave[disabled]'));
 
     // ── 3. hand out and take back ──
     await d.check('[data-hbto]'); await d.click('#hbgive');

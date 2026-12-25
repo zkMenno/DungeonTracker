@@ -857,7 +857,7 @@ function drawLists(list, me, failed) {
   const lastId = lastSheetId();
   // one character row: ⭐, the link (portrait or initials, name, race · classes · campaign), Verify, visibility, the ⋯ menu, Continue
   const card = c => {
-    const cont = c.id === lastId && !c.archived ? `<a class="btn primary small contbtn" href="${esc(sheetLink(c))}" title="{{attr:home.list.openAgain name=${esc(c.name || '{{plain:home.list.thisCharacter}}')}}}"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{home.list.continue}} <span aria-hidden="true">→</span></a>` : '';
+    const cont = c.id === lastId && !c.archived ? `<a class="btn primary small contbtn" href="${esc(sheetLink(c))}" title="{{attr:home.list.openAgain name=${esc(c.name || '{{plain:home.list.thisCharacter}}')}}}">{{home.list.continue}} <span aria-hidden="true">→</span></a>` : '';
     const d = c.data || {};
     const camp = d.campaign && d.campaign.name ? d.campaign.name : '';
     const own = c.owner === me;

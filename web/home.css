@@ -1352,7 +1352,9 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){
 @starting-style{ .dmsheet{transform:none;opacity:0} }
 }
-.dmfield input,.dmfield select{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:100%}
+.dmfield input,.dmfield select{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background-color:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:100%}
+.dmfield select{padding-right:32px}   /* room for the arrow of `select` above (#1128: `background:` here wiped it) */
+@media (hover:hover) and (pointer:fine){ .dmfield select:hover{border-color:var(--brass)} }
 .dmmsg.bad{color:var(--hp,#c0392b)}
 .dmmain .saverow{display:flex;gap:8px;flex-wrap:wrap}
 .dmmain .btn.quiet{background:transparent;border-color:transparent;color:var(--muted)}
