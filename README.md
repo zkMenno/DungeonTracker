@@ -54,7 +54,8 @@ Start with [`CLAUDE.md`](CLAUDE.md) (or [`AGENTS.md`](AGENTS.md) for non-Claude 
 | --- | --- |
 | [`CLAUDE.md`](CLAUDE.md) | Standing rules, `handoff` issue inbox, shipping lanes, verification loop, and voice/design rules. |
 | [`AGENTS.md`](AGENTS.md) | Entry point and reading order for non-Claude coding agents. |
-| [`REVIEW.md`](REVIEW.md) | Diff-triggered review checklist (always read from `origin/staging`). |
+| [`PIPELINE.md`](PIPELINE.md) | The seven steps from idea to live. |
+| [`REVIEW.md`](REVIEW.md) | How the fresh reviewer works, and the diff-triggered review checklist (always read from `origin/staging`). |
 | [`DESIGN.md`](DESIGN.md) | UI design rulebook (layout, motion, gestures, phones, accessibility). |
 | [`CLEANUP.md`](CLEANUP.md) | Dated temporary fallbacks kept on purpose. |
 
@@ -278,30 +279,27 @@ The live app runs at **dungeontracker.com** (`www.dungeontracker.com` and `dnd.m
 
 ### GitHub Actions minutes
 
-Since this repo went public (29 Nov), its runs on GitHub's standard runners (the Arm ones included) are free; the free plan's 2,000 minutes/month are shared by the private `zkMenno` repos (GardenLayer, AppInfra). The rules below stay because they keep a push's wait short.
+This repo is public, so its runs on GitHub's standard runners are free; the 2,000 minutes a month are shared by the private `zkMenno` repos (GardenLayer, AppInfra). Batch pushes anyway: each one means a wait.
 
-- Run the tests `PIPELINE.md` step 6 names before a push to `staging` (full suite weekly and before any sensitive live batch); never run CI "just to check".
-- Land work on `staging` in batches (~7 billed minutes per staging push: ~4.5 min server tests, rounded up per job).
-- **"Ship it"** fast-forwards `main` to the tested `staging` commit: CI reuses that commit's image and only deploys (~1 min). If the `staging` head is docs-only, CI deploys the nearest earlier commit's image when only docs changed since; otherwise it refuses. Only `staging` builds images — pushing directly to `main` never builds a new image. Every deploy waits until `/version` serves the deployed commit (#91).
-- Sunday browser run costs ~15 min (~1 min when `main` hasn't changed; measured in #34).
-- Docs-only pushes (`*.md`, `docs/`) skip CI completely.
-- **Baseline (17 Nov):** 378 billed minutes used 1–17 Nov (38 staging runs ~7 min, 27 live runs ~1 min, Sunday runs 15–26 min). Already covered from GardenLayer #813: local tests first, no `pull_request` trigger, docs skip CI, live reuses staging image, Sunday skips unchanged `main`, build+deploy share one job, all jobs have `timeout-minutes`. Kept on purpose: no auto-cancel of superseded runs (would interrupt mid-deploy) and keeping CI's own test run as an independent check.
+- A staging push takes about 7 minutes. Docs-only pushes (`*.md`, `docs/`) skip CI. Never run CI "just to check": run the tests locally.
+- **"Ship it"** fast-forwards `main` to the tested `staging` commit: CI reuses that commit's image and only deploys (~1 min). If the `staging` head is docs-only, CI deploys the nearest earlier commit's image when only docs changed since; otherwise it refuses. Pushing something else to `main` never builds an image. Every deploy waits until `/version` serves the deployed commit (#91).
+- The Sunday browser run costs ~15 min (~1 min when `main` hasn't changed). Superseded runs are not cancelled on purpose: that could interrupt a deploy.
 
 ### Shipping
 
-Because `deploy.yml` triggers only on pushes to `staging` or `main` (plus Sunday schedule and manual dispatch) and has **no `pull_request` trigger**, branch pushes cost nothing and PRs never deploy. **Never add a `pull_request` trigger to `deploy.yml`**: it holds the deploy keys. Pull requests into `staging` or `main` run `.github/workflows/pr-tests.yml` instead (Menno, 19 Dec 2026): the same tests as deploy.yml's `test` job, read-only token, no secrets, no image, no deploy; free since the repo is public.
+`deploy.yml` runs only on pushes to `staging` or `main` (plus the Sunday schedule and manual dispatch). **Never add a `pull_request` trigger to it**: it holds the deploy keys. Pull requests into `staging` or `main` run `.github/workflows/pr-tests.yml` instead: the same tests, a read-only token, no deploy.
 
-Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md). The rules for the two lanes (fast lane for tier 1, merge lane for tier 2), tiers, batch size, test levels, going live and how many chats run at once are in the `ship` skill ([`.claude/skills/ship/SKILL.md`](.claude/skills/ship/SKILL.md)). This section holds only what those two don't: what counts as sensitive, and the steps, commands and template for each kind of chat.
+The steps are in [`PIPELINE.md`](PIPELINE.md); lanes, batch size, test levels and going live in the `ship` skill ([`.claude/skills/ship/SKILL.md`](.claude/skills/ship/SKILL.md)). This section holds the rest: what counts as sensitive, and the commands and template for each kind of chat.
 
-> **What counts as *sensitive*:** anything touching accounts, sign-in, permissions, data-writing hooks, migrations, the data model, email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged. When unsure, treat it as sensitive.
+> **What counts as *sensitive*:** anything touching accounts, sign-in, permissions, stored data and the data model (how a sheet saves and syncs included), server hooks, migrations, email, legal or privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged. When unsure, treat it as sensitive.
 
 #### A builder chat
 
-1. **Spec and attack first** (tier 2; `PIPELINE.md` steps 2 and 3), then ask Menno the decisions the attack raised.
-2. **Branch and build** (`ship` skill "Lanes"; `PIPELINE.md` step 4 for slices, worktrees and ports): `<topic>-<date>` from the latest `origin/staging`, e.g. `consumable-sync-2026-11-10`. Write code with the `ponytail` skill, its lean pass included, and pass it to builder subagents too.
-3. **Verify** (`ship` skill "Before handing over"; `CLAUDE.md` *"Verification"*): `npm run check`, then `bash tools/verify.sh <tests>` with the matching `REVIEW.md` items, screenshots looked at. If two failures made you restart on a fresh branch, note why on the Ready issue.
-4. **Fresh review** (`PIPELINE.md` step 5), every Important fixed, then `bash tools/gates.sh secrets`.
-5. **Docs:** those that belong to the change (`README.md`, `DESIGN.md`, specs) stay on the branch; shared project docs: `ship` skill "Shared docs".
+1. **Tier 2: spec and attack first** (`PIPELINE.md` steps 2 and 3), then ask Menno the decisions the attack raised.
+2. **Branch and build:** `<topic>-<date>` from the latest `origin/staging`, e.g. `consumable-sync-2026-11-10`, with the `ponytail` skill, its lean pass included.
+3. **Verify and break** (`verify` skill), with the matching `REVIEW.md` items.
+4. **Merge the latest staging in, then the fresh review and the gates** (`ship` skill "Before handing over").
+5. **Docs** that belong to the change (`README.md`, `DESIGN.md`, specs) stay on the branch; shared project docs: `ship` skill "Shared docs".
 6. **Tier 2:** file one `Ready: <topic>` issue (label `ready-to-merge`), or reuse the `Job:` issue from the chat name:
    ```bash
    # New issue:
@@ -312,16 +310,17 @@ Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md). The
    ```
    Body template (`ready.md`):
    ```text
-   Branch: <topic>-<date>
+   Branch: <topic>-<date>, head <the sha that was reviewed>
    Started from: <staging commit sha>
-   Tier: <0|1|2>   Sensitive: <yes|no>
+   Tier: 2   Sensitive: <yes|no>
    What changed: <1 to 3 sentences>
    Tested: <what, and how>
    Not verified: <what, or "nothing">
+   Undo: <a revert is enough | what else, e.g. the migration's down()>
    Docs touched: <README / DESIGN.md / spec, or "none">
    Phone checks (5 min): <only what needs a person>
-   Spec: <link to the ## Spec comment or claude/<name>-spec.md; "tier 1: none">
-   Attack: <n found, n fixed, verdict; "tier 1: skipped">
+   Spec: <link to the ## Spec comment or claude/<name>-spec.md>
+   Attack: <n found, n fixed, verdict>
    Review: <mode, n important fixed, n nits left with reasons; Re-ran: commands → result>
    Verified: <tools/verify.sh's line: tests run, screenshots looked at; or "none (why)">
    REVIEW.md items run: <R2, R8…, or "none matched">
@@ -335,7 +334,7 @@ Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md). The
 #### Fast lane (tier 1)
 
 1. Collect the chat's fast-lane branches and land them together in **one** `staging` push (one CI run), at the end or at a natural break.
-2. Create `fastlane-<date>-<topic>` from the latest `origin/staging`, merge each job branch, and run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` plus `staging`'s old version of any edited test (any failing old test must be an intentional behaviour change named in the PR). **Docs only:** `npm run check`, no suite (costs zero Actions minutes).
+2. Create `fastlane-<date>-<topic>` from the latest `origin/staging`, merge each job branch, run `bash tools/gates.sh tier` once more on the whole (`ship` skill "Lanes"), and run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` plus `staging`'s old version of any edited test (any failing old test must be an intentional behaviour change named in the PR). **Docs only:** `npm run check`, no suite (costs zero Actions minutes).
 3. Open **one** PR into `staging` (via `gh api` REST) containing what's in it, tests run, timings line, each job's `Review:` line (light review, step 4 of the builder), `Extras noted:`, and `Verified:`, then squash-merge pinned to the tested head (`-f sha=<tested head>`). Never force-push; if `staging` moved, merge it in and re-run `affected`.
 4. After staging CI goes green: run and inspect `tools/check-pages.js` on staging; close each job's issue with the staging commit; add one line per job to `claude/todo.md` *"Waiting for ship it"* (read fresh); record merged branches in `claude/branches-to-delete.md`.
 5. Live: `ship` skill "Live".
@@ -345,14 +344,13 @@ Every piece of work follows the seven steps in [`PIPELINE.md`](PIPELINE.md). The
 Name, batch limits and what may land without Menno: `ship` skill "Lanes".
 
 1. List open issues: `gh api "repos/zkMenno/DungeonTracker/issues?labels=ready-to-merge&state=open"`. Tell Menno how many are waiting and what each touches.
-2. Group into a batch: sensitive work alone, non-overlapping files together. Skip any issue whose `Review:` line is missing or still has an open Important. Note any remaining conflicts in the PR body.
+2. Group into a batch: sensitive work alone, non-overlapping files together. Skip any issue whose `Review:` line is missing or still has an open Important, and any whose branch moved past the head it names (a clean merge of staging doesn't count): those lines need a review first, and sensitive ones a new `merge-ok`. Note any remaining conflicts in the PR body.
 3. Fetch and create `batch-<date>` from the latest `staging`, merge each parked branch, and resolve conflicts there. Never force-push (rename the branch if needed). If `staging` moves (e.g. text-editor commit), merge `staging` in again and re-run step 4.
 4. Run the tests (`ship` skill "Test levels": `affected` once, or `all`) and open **one** PR into `staging` (runs `pr-tests.yml`, no deploy).
    - For any Ready issue with `Changes checks`, run `staging`'s old version of each edited test (`git show origin/staging:<file> > /tmp/old-<name>`); drop the issue if an old test fails without an explicit intentional behaviour change.
    - Re-run a failing test at most once to separate flakes from real bugs; any test that passes on retry still gets a `Job: Flaky <test>` issue. Real failures: fix in batch or drop the issue (max 3 rounds, then report).
    - Include the 15-slowest list and a **time split** (tests, conflicts, reviewer, flake reruns, waiting on Menno) in the PR body.
-   - No second review here, except lines a conflict resolution changed (`PIPELINE.md` step 5). Copy each issue's `Review:` line into the PR body.
-   - Gates: `bash tools/gates.sh secrets` on the batch branch; after an `all` run, `node tools/coverage.js check` is part of it (`PIPELINE.md` step 6).
+   - Copy each issue's `Review:` line into the PR body. Run `bash tools/gates.sh secrets` on the batch branch.
 5. Squash-merge pinned to the tested head once the gates are green (a batch with sensitive work: only with Menno's `merge-ok` on each such issue):
    ```bash
    gh api -X PUT repos/zkMenno/DungeonTracker/pulls/<n>/merge -f merge_method=squash -f sha=<head>
@@ -375,7 +373,6 @@ A quick leanness, efficiency, and hardening pass after bigger work lands (Menno,
   - *Lean:* dead/duplicated code, files >800 lines, new dependencies, bundle size vs last review (`tools/perf.js`).
   - *Efficient:* repeated work in loops/repaints, extra network calls, unbounded storage, queries per request.
   - *Hardened:* input validation on new endpoints/hooks, API rules and read scopes, rate limits, secrets/tokens in logs, offline/error paths (independent reviewer subagent if hooks, migrations, or API rules changed).
-- **Lean rules (Ponytail, 30 Nov):** every finding cites a concrete input/situation; grep the entire tree (including tests and texts) before calling code unused; prefer fixes that delete code; flag `shortcut:` comments in the diff that lack an upgrade trigger.
 - **Output:** one comment on the Job issue ranked *fix now*, *later*, or *fine* (file + line each), recording the staging commit covered. Small safe fixes go on `review-<date>` (tier 1); larger ones become new `Job:` issues.
 
 #### Hub chats & start prompts
