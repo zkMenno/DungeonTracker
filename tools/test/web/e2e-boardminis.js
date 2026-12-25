@@ -133,6 +133,13 @@ const B = watch.B;
     // ── The tablet measures by the diagonal, and leaving restores its exact view ──
     const tv0 = await tab.evaluate(() => BOARD.view.get());
     await watch.tool(tab, '#bminibtn', { tap: true }); await tab.waitForSelector('#bminical');
+    ok('#1112. a table in feet: the diagonal asks inches first', await tab.evaluate(() => { const s = document.querySelector('#bminiunit'); return s.value === 'in' && s.options[0].value === 'in' && s.options.length === 2; }));
+    { const q = await d.context().newPage(); await q.setViewportSize({ width: 320, height: 700 }); await q.goto(B + '/board/' + tid); await ready(q);
+      const cal = async units => { await q.evaluate(u => { const a = JSON.parse(localStorage.getItem('pocketbase_auth')); a.record.units = u; localStorage.setItem('pocketbase_auth', JSON.stringify(a)); }, units);
+        await q.evaluate(() => { localStorage.removeItem('dt-minis'); }); await q.reload(); await ready(q); await watch.tool(q, '#bminibtn'); await q.waitForSelector('#bminical');
+        return q.evaluate(() => ({ u: document.querySelector('#bminiunit').value, out: ['.bminicalbox', '#bminigrip'].map(x => document.querySelector(x).getBoundingClientRect()).filter(r => r.left < 0 || r.right > innerWidth).map(r => [r.left, r.right]) })); };
+      const m = await cal('metric'); ok('#1112. a metric account: cm first', m.u === 'cm', m);
+      ok('#1112. 320 px: the measuring window and its handle are whole on the screen', !m.out.length, m); await cal(''); await q.close(); }
     await tab.fill('#bminidiag', '2'); await tab.selectOption('#bminiunit', 'in'); await tab.tap('[data-mact="caldiag"]');
     ok('a 2-inch diagonal is refused with the message', await tab.isVisible('#bminicalbad'));
     const cw0 = await tab.$eval('#bminicard', e => e.getBoundingClientRect().width);

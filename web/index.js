@@ -674,6 +674,10 @@ function bindCoffee() {
 // the tab bar stuck at the top (home.css .hometabs, top 8px): .stuck lays a page-coloured strip over the gap above it
 // (QA 27 Nov: scrolled cards showed through)
 addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
+// large text: the row scrolls sideways, and an arrow says more tabs follow (.morel / .morer, home.css; as dm.js tabsEdge)
+const tabsEdge = () => { const n = document.querySelector('.homelayout > .hometabs'); if (!n) return; const x = n.scrollLeft;
+  n.classList.toggle('morel', x > 4); n.classList.toggle('morer', x < n.scrollWidth - n.clientWidth - 4); };
+addEventListener('resize', tabsEdge);
 // Draws the signed-in home: the four tabs, the Characters tab opening on My characters, with Add a character and
 // (while it's still player-xxxxx) the username card under the list. Binds every card, then loads the lists.
 // (Menno, 8 Nov: returning players reach their sheet first. A player with no characters yet sees a one-line empty
@@ -704,8 +708,9 @@ async function renderHome() {
     document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'htab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'hbtn-' + t.dataset.tab); });
     document.querySelectorAll('[data-hometab]').forEach(b => { const on = b.dataset.hometab === k; b.id = 'hbtn-' + b.dataset.hometab; b.setAttribute('aria-controls', 'htab-' + b.dataset.hometab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
       if (on) { const n = b.parentElement; if (n.scrollWidth > n.clientWidth) n.scrollLeft = b.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; } });   // (large text: the row scrolls sideways)
-    try { localStorage.setItem('home-tab', k); } catch (_) {} };
+    tabsEdge(); try { localStorage.setItem('home-tab', k); } catch (_) {} };
   document.querySelectorAll('[data-hometab]').forEach(b => b.onclick = () => showTab(b.dataset.hometab));
+  document.querySelector('.hometabs').addEventListener('scroll', tabsEdge, { passive: true });
   document.querySelector('.hometabs').addEventListener('keydown', e => {
     const l = [...document.querySelectorAll('[data-hometab]')], i = l.indexOf(document.activeElement); if (i < 0) return;
     const j = /^Arrow(Right|Down)$/.test(e.key) ? (i + 1) % l.length : /^Arrow(Left|Up)$/.test(e.key) ? (i - 1 + l.length) % l.length : e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : -1;
