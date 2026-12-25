@@ -22,7 +22,8 @@ const KEYS = ["name", "type", "filter", "sub", "equipped", "inPack", "isContaine
 const bad = m => { throw new Error(m); };
 
 // a clean copy of a stored value, as the engine's addPlain (§2): plain JSON only, three levels at most, keys plain,
-// strings without markup ("<" → "‹") and short (text 260 characters, anything else 120)
+// strings without markup ("<" → "‹") and short (text 260 characters, anything else 120). Also homebrew_utils.js's and
+// chests_utils.js's (#1151)
 function plain(v, d, k) {
   if (v === null || typeof v === "boolean") return v;
   if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
@@ -256,4 +257,4 @@ function dropAllUsedUp(app, recs, left) {
   return gone;
 }
 
-module.exports = { MAX, checkGive, checkTake, itemOn, unseen, secret, giftItem, size, giftsLeft, handOver, shrinkTo, settle, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropRow, dropUsedUp, dropAllUsedUp };
+module.exports = { MAX, plain, checkGive, checkTake, itemOn, unseen, secret, giftItem, size, giftsLeft, handOver, shrinkTo, settle, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropRow, dropUsedUp, dropAllUsedUp };
