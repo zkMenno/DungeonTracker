@@ -192,9 +192,11 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     // ── 7. notes over 4 KB ──
     const n0 = posts.length;
     await d.fill('#npcnotes', 'é'.repeat(2100));   // 2,100 letters, 4,200 bytes
+    ok('…the counter counts characters, as the item form does, and says that an emoji counts extra (#1159)', await d.evaluate(() => { const n = document.querySelector('#npcnotes'), c = document.querySelector('#npcnotesn'), was = n.value, put = v => { n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); return c.textContent; };
+      const a = put('Owes the smith'), b = put('Owes 🐉'); put(was); return a === '14 of 4,096 characters' && /^9 of 4,096 characters \(.*emoji/.test(b); }));
     ok('…the counter says it is over', await d.evaluate(() => document.querySelector('#npcnotesn').classList.contains('bad')));
-    await inscribe(d, '4 KB');
-    ok('notes over 4 KB refused before sending', /over 4 KB/.test(await msg(d)) && posts.length === n0, [await msg(d), posts.length - n0]);
+    await inscribe(d, '4,096');
+    ok('notes over 4 KB refused before sending', /over 4,096 characters/.test(await msg(d)) && posts.length === n0, [await msg(d), posts.length - n0]);
     await d.click('#npcclose'); await d.click('#npcleaveyes');
 
     // ── 13. unsaved changes ask first (#1109): Close, New, another NPC, and a link that leaves DM Tools ──
