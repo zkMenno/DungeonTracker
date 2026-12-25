@@ -53,7 +53,7 @@
   let H = null;
   const S = { lib: [], fight: null, tid: '', form: null, open: '', amt: '', deploy: {}, mode: {}, last: {},
     fogged: new Set(),   // the copies standing under the board's fog of war (#338; the server's foe_fights.fogged): hidden from players like Hidden ones
-    hid: true, rollHp: false, each: false, busy: false, msg: '', info: '', ask: '', stat: '', cond: '',
+    hid: true, rollHp: false, each: false, busy: false, msg: '', stuck: '', info: '', ask: '', stat: '', cond: '',
     gs: { open: false, pick: {}, ab: 'dex', dc: '', res: {}, err: '' },   // the group save: who, which ability, the DC, results by copy id
     book: { ed: '2024', q: '', cr: '', ty: '', sz: '', n: 1, shown: 40, data: {}, load: '', err: '', msg: '' } };   // ty: a creature type (LOOKS), sz: a size
   // The players' conditions (engine §3 CONDS) and the six abilities
@@ -155,7 +155,7 @@
   function ensure(){
     const tid = H.table() || '';
     if (S.fight && S.tid === tid) return;
-    S.tid = tid; S.away = false; S.asked = false; S.busy = false; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = '';
+    S.tid = tid; S.away = false; S.asked = false; S.busy = false; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = S.stuck = '';
     S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; S.cond = ''; S.info = '';
     if (!S.libRead) {
       S.libRead = true; const l = getJ('dm-foes-lib'); S.lib = (Array.isArray(l) ? l : []).slice(0, MAX_LIB * 2).map(cleanType).filter(Boolean);   // up to 120: types that didn't fit on a full account list stay here
@@ -598,13 +598,13 @@
   const lairRows = () => { ensure(); return S.fight.lair ? [{ name: '{{plain:home.dm.foes.lairRow}}', t: 20, pc: false, c: '', hid: false, lair: true }] : []; };
 
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
-  const newFight = () => { ensure(); if (S.away) return; S.fight.init = Object.create(null); saveFight(); H.repaint(); };
+  const newFight = () => { ensure(); if (S.away) return; S.fight.init = Object.create(null); S.stuck = ''; saveFight(); H.repaint(); };
   // the fight is over (dm.js End fight): the enemies stay, every open row and box closes (#1024)
-  const endFight = () => { ensure(); S.open = ''; S.amt = ''; S.ask = ''; S.cond = ''; S.stat = ''; S.gs.open = false; H.repaint(); };
+  const endFight = () => { ensure(); S.stuck = ''; S.open = ''; S.amt = ''; S.ask = ''; S.cond = ''; S.stat = ''; S.gs.open = false; H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
   // for the NPC profile (web/dm-npcs.js, #694): the fight add, the picture's upload steps, a role's drawing, and the
   // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
   const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
   const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
-  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, toRoll, allDown, label, endFight, away: () => !!S.away, unsaved: () => SY.unsaved(), ready: readyCount, alive: aliveRow, gone: goneRow, typed: typedRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, toRoll, stuck, allDown, label, endFight, away: () => !!S.away, unsaved: () => SY.unsaved(), ready: readyCount, alive: aliveRow, gone: goneRow, typed: typedRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();

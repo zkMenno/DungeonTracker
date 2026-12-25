@@ -773,7 +773,7 @@
   // right the next step: New fight, then the enemies' Roll initiative (dm-foes.js), then Next turn (on a phone Next turn
   // sits in the dock: dm.css .dmnextp). Under it one line that says where the fight stands (#1024).
   function turnsCard(){
-    const T = turnsGet(), rows = turnOrder(true), away = foes.away(), roll = foes.toRoll(), over = overNow();
+    const T = turnsGet(), rows = turnOrder(true), away = foes.away(), roll = foes.toRoll(), stuck = foes.stuck(), over = overNow();
     const allDown = T.on && rows.some(x => x.down) && foes.allDown(), first = T.on && roll === 'first';
     // a tab that doesn't hold this table's fight (#504: open in another tab) starts none: the holding tab does
     const btns = (T.on ? '<button type="button" class="btn dmendb' + (allDown ? ' primary' : '') + '" id="dmend">{{home.dm.endFight}}</button>' : '')
@@ -781,12 +781,12 @@
       + (rows.length ? nextBtn('dmnext', (T.on || away) && !allDown && !first) : '')
       + (T.on || away ? '' : '<button type="button" class="btn primary" id="dmfight">{{home.dm.newFight}}</button>');   // (the main one on the right)
     const sent = st.refused ? '{{home.dm.turnsFailed}}' : T.on || over ? (st.unsent ? '{{home.dm.turnsNotSent}}' : '') : '';
-    const says = over ? '{{home.dm.fightOver}}' + (sent ? ' ' + sent : '') : sent || (away ? (rows.length ? '' : '{{home.dm.turnsEmpty}}')
+    const says = over ? '{{home.dm.fightOver}}' + (sent ? ' ' + sent : '') : stuck ? esc(stuck) : sent || (away ? (rows.length ? '' : '{{home.dm.turnsEmpty}}')
       : !T.on ? (roll || rows.length ? '{{home.dm.helpNewFoes}}' : '{{home.dm.helpNew}}')
       : allDown ? '{{home.dm.helpDown}}' : roll ? '{{home.dm.helpRoll}}' : rows.length ? '{{home.dm.turnsShared}}' : '{{home.dm.helpAdd}}');
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
       + (btns ? '<div class="row saverow dmturntop">' + btns + '</div>' : '')
-      + (says ? '<div class="dmturnsays"><p class="muted" role="status">' + says + '</p>' + (over ? '<button type="button" class="btn" id="dmundo">{{home.dm.undo}}</button>' : '') + '</div>' : '')
+      + (says ? '<div class="dmturnsays"><p class="' + (stuck && !over ? 'dmmsg bad' : 'muted') + '" role="status">' + says + '</p>' + (over ? '<button type="button" class="btn" id="dmundo">{{home.dm.undo}}</button>' : '') + '</div>' : '')
       + (rows.length ? orderHtml(rows, true) : '')
       + (T.on || rows.length ? initCallOut(rows) : '') + '</section>';
   }

@@ -486,6 +486,7 @@
       "optNone": "All off",
       "modeTitle": "How this enemy rolls",
       "rollInit": "Roll initiative",
+      "initLimit": "Too many rolls in one minute. Enemies still to roll: {n}. Wait a minute, then press Roll initiative again.",
       "addMore": "Add enemies",
       "hidTitle": "Behind the screen",
       "hidHelp": "Attacks, damage, saves and recharge rolls are for you alone. Your players see only that the DM rolled. Remembered on your account.",

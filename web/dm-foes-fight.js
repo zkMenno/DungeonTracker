@@ -51,20 +51,24 @@
     // The answers go onto the fight as it is then: Clear, Remove, a merged save or the DM's other screen may have replaced
     // it while a die rolled (#1127). A row whose enemies went meanwhile, or whose answer got lost (the server may have
     // rolled it), gets an empty entry: never a row that looks typed by the DM.
-    const tid = S.tid, since = H.fightSince(), here = () => S.tid === tid && H.fightSince() === since; S.busy = true; S.msg = ''; H.repaint();
+    const tid = S.tid, since = H.fightSince(), here = () => S.tid === tid && H.fightSince() === since; S.busy = true; S.msg = S.stuck = ''; H.repaint();
     const mark = (key, ids) => { if (!here()) return; const I = S.fight.init; I[key] = Array.from(new Set((I[key] || []).concat(ids.filter(copyOf)))); saveFight(); };
     try {
       for (const j of jobs) {
         if (!here()) break;   // another table, or a new fight
         const left = unrolled(S.fight).map(c => c.id); if (!j.ids.some(id => left.includes(id))) continue;   // gone, or rolled on the DM's other screen
         const key = txt('Initiative ' + j.name, 80).replace(/^initiative\b[\s:·-]*/i, '').toLowerCase();
-        try { await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', allHidden(j.ids.map(copyOf).filter(Boolean))); }
+        let r; try { r = await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', allHidden(j.ids.map(copyOf).filter(Boolean))); }
         catch (e) { mark(key, []); throw e; }
-        mark(key, j.ids);
+        // over the server's 15 shared rolls a minute (table_utils allowShare) the die is rolled but no turn order gets it:
+        // not rolled, then; the rest waits for the next press (#1108)
+        mark(key, r.shared ? j.ids : []); if (!r.shared) { if (here()) S.stuck = 'limit'; break; }
       }
-    } catch (e) { S.msg = navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
+    } catch (e) { if (here()) S.stuck = failMsg(e); }
     S.busy = false; H.repaint(); H.order();
   }
+  // Why Roll initiative stopped with enemies left to roll, for the line under its button (dm.js turnsCard); '' when it didn't
+  const stuck = () => { ensure(); const n = S.away || !S.stuck ? 0 : unrolled(S.fight).length; return !n ? '' : S.stuck === 'limit' ? '{{plain:home.dm.foes.initLimit n=' + n + '}}' : S.stuck; };
   const failMsg = e => navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}';
   // What a copy's conditions do to a roll of kind 'attack' or 'save' (ab: 'dex'…), as the sheet's condFx (engine §12b)
   // without exhaustion: {adv: [names], dis: [names], fail: the condition that makes the save fail, or null}
