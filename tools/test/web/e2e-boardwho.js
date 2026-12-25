@@ -89,6 +89,7 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
       ok('#1158. ' + w + ' × ' + h + ': the open card and the tools don\'t overlap', !rail.seen || rail.bottom <= pop.top || rail.right <= pop.left, { pop, rail });
       if (h > 500) ok('#1158. ' + w + ' × ' + h + ': its token shows above the card, clear of the tools', tk.bottom <= pop.top && tk.top >= 0 && (!rail.seen || tk.left >= rail.right || tk.top >= rail.bottom), { tk, pop, rail });
       ok('#1158. ' + w + ' × ' + h + ': the tap that opened the card pressed nothing on it', await d.evaluate(i => { const k = BOARD.state().tokens.find(x => x.id === i); return k.sz === 1 && !k.ti; }, id));
+      ok('#1158. ' + w + ' × ' + h + ': the open token wears a frame in the text colour', await d.evaluate(i => { const c = getComputedStyle(document.querySelector('#bpop')).color; return getComputedStyle(document.querySelector('.btok[data-id="' + i + '"] .bface')).boxShadow.includes(c); }, id));
       await d.screenshot({ path: watch.shot('boardwho-card-' + w + 'x' + h + '.png') });
       await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
       const now = await box(tok(heroes[0])); ok('#1158. ' + w + ' × ' + h + ': closed, the map is back where it was and the tools show', Math.abs(now.y - was.y) < 1 && Math.abs(now.x - was.x) < 1 && (await box('#bbar')).seen, { was, now });

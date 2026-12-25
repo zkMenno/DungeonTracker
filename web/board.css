@@ -634,25 +634,30 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
   border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring's top left, inside its own square: further out it covered the neighbour (#1027) */
 #btokens.acs .bac,.btok.tiny .bac{display:none}   /* no room for "AC 12"; a bare "12" read as the enemy's number (#1027). The card has it */
 .btok.open{z-index:3}
-/* tiny squares (#1029): in a crowd the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
-#btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}
-#btokens.acx .btok.numd :is(.bbadge span,.bface img,.blook){display:none}
 #btokens.dots .btok:not(.sgn,:has(.bbadge:not([hidden]))) .bini{display:none}
 #btokens.dots .btok:not(.sgn,:has(.bbadge:not([hidden]))) .bface{background:var(--ring)}   /* a summon: a dot in its caster's colour; dark on dark vanished */
 /* …but a character and an enemy keep their sign (#1158; web/board.js paintToken): white on their colour, darkened to 4.5:1. A disc on
-   its own; a tile of one square where others touch it, and that one already under 22 px (.sm), unless it has a picture to show */
-:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain){z-index:2} #btokens.sm .sgn.active{z-index:3}
+   its own; a tile of one square where others touch it, and that one already under 28 px (.sm; #1029: there a badge ran under the next
+   token) unless it has a picture to show. --g: how far tokens are drawn grown */
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain){z-index:2} #btokens.sm .sgn:is(.active,.sel){z-index:3} #btokens.sm .sgn.open{z-index:4}
 :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) :is(.bface>*,.bbadge){display:none}
 :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface{background:color-mix(in srgb,var(--ring) 72%,#000)}
 :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface::before{content:attr(data-sign);position:relative;z-index:1;font:700 calc(var(--sq) * .64)/1 var(--f-display,inherit);color:#fff;font-variant-numeric:lining-nums}
-:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) * .5);letter-spacing:-.02em}
-:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface.three::before{font-size:calc(var(--sq) * .36);letter-spacing:-.03em}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) * .54);letter-spacing:-.03em}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface.three::before{font-size:calc(var(--sq) * .38);letter-spacing:-.03em}
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain){pointer-events:none}   /* its own tile only: its grown box lies over the neighbour's letter */
-:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface{pointer-events:auto;inset:17%;border-radius:22%;box-shadow:0 0 0 calc(.75px * var(--iz,1)) var(--surface)}
-/* …and what hangs outside the tile covers the next one's letter: the bar, conditions and height are in its card; whose turn it is, a brass frame instead of the ▶ */
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface{pointer-events:auto;inset:calc(50% - 49% / var(--g,1));border-radius:22%;box-shadow:0 0 0 calc(.75px * var(--iz,1)) var(--surface)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface::before{font-size:calc(var(--sq) / var(--g,1) * .96)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) / var(--g,1) * .82)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.three::before{font-size:calc(var(--sq) / var(--g,1) * .57)}
+/* …and what hangs outside the tile covers the next one's letter: the bar, conditions and height are in its card; whose turn it is, a
+   brass frame instead of the ▶; the one whose card is open or that is picked, a frame in the text colour */
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) :is(.bhp,.bconds,.bht),#btokens.sm .sgn.tight.active::before{display:none}
+@media (pointer:coarse){ #btokens.sm .bsz{display:none} }   /* a speck beside the neighbour; the card has the sizes */
+#btokens.sm .bsz{pointer-events:auto}
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).active .bface{box-shadow:0 0 0 calc(1.75px * var(--iz,1)) var(--brass),0 0 0 calc(2.25px * var(--iz,1)) var(--surface)}
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).next .bface{outline-offset:calc(-1px * var(--iz,1))}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain):is(.open,.sel) .bface,#btokens.sm .sgn:is(.open,.sel) .bface{box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--surface),0 0 0 calc(3px * var(--iz,1)) var(--ink)}
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}

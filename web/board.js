@@ -494,11 +494,10 @@
   // 250 ms (--ease-in-out, Follow me) instead of jumping, so a screen-space layer can ease the same way
   const viewSubs = new Set();
   let viewSave = 0;
-  // labels by a square's size on screen: on tiny ones (under 28 px) copies standing against each other
-  // carry their number alone in the middle, where the row below can't cover it, and under 14 px none do (#1029); and
+  // labels by a square's size on screen: under 28 px (.sm) and under 14 px (.dots) a token's sign takes over (#1158, board.css); and
   // the DM's AC badges by a square's size on screen (#1027: touching tokens' labels ran into each other): shown from
   // 56 px, where they fit; the token's card has it at any size
-  function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('acx', s < 28); b.classList.toggle('sm', s < 22); b.classList.toggle('dots', s < 14); } }
+  function acFit() { const b = $('#btokens'), s = G().sq * st.view.z; if (b) { b.classList.toggle('acs', s < 56); b.classList.toggle('sm', s < 28); b.classList.toggle('dots', s < 14); } }
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px)' + (st.view.r ? ' rotate(' + (st.view.r * 90) + 'deg)' : '') + ' scale(' + st.view.z + ')';
@@ -1043,7 +1042,7 @@
 
   function drawTokens() {
     const box = $('#btokens'); if (!box || !st.board) return;
-    grown = growNow();
+    grown = growNow(); box.style.setProperty('--g', grown);
     const list = st.board.tokens || [];
     selPrune(list); signs = signsNow(list);
     for (const el of [...box.children]) if (!list.some(t => t.id === el.dataset.id)) el.remove();
@@ -1116,8 +1115,8 @@
   // nothing and the next row covers the label (#1029); any other token keeps its picture and badge at any size
   const kindOf = t => info(t).name.replace(/\s\d{1,2}$/, '');
   const crowded = t => (st.board.tokens || []).some(o => o.id !== t.id && o.k === t.k && Math.abs(o.x + o.sz / 2 - t.x - t.sz / 2) < (o.sz + t.sz) / 2 + 0.05 && Math.abs(o.y + o.sz / 2 - t.y - t.sz / 2) < (o.sz + t.sz) / 2 + 0.05 && kindOf(o) === kindOf(t));
-  // another token so near that the two, drawn 1.5 times their square, would overlap
-  const touched = t => (st.board.tokens || []).some(o => o.id !== t.id && Math.max(Math.abs(o.x + o.sz / 2 - t.x - t.sz / 2), Math.abs(o.y + o.sz / 2 - t.y - t.sz / 2)) < (o.sz + t.sz) * 0.63);
+  // another token so near that the two, as grown as they are drawn, would overlap
+  const touched = t => (st.board.tokens || []).some(o => o.id !== t.id && Math.max(Math.abs(o.x + o.sz / 2 - t.x - t.sz / 2), Math.abs(o.y + o.sz / 2 - t.y - t.sz / 2)) < (o.sz + t.sz) * 0.42 * grown);
   // whose turn it is, in words: the ring and ▶ say it only to the eye (a token's and the party ribbon's name)
   const turnSay = (now, next) => now ? ', {{plain:board.token.turnNow}}' : next ? ', {{plain:board.token.turnNext}}' : '';
   function paintToken(el, t) {
@@ -1153,19 +1152,18 @@
     ini.classList.toggle('long', ini.textContent.length > 2);
     // on tiny squares (#1158; acFit's .sm and .dots) a character, and an enemy of one square (G2), show their sign on their colour; a
     // tile of one square when others stand against them, so no neighbour covers it
-    const sign = signs[t.id] || (t.k === 'f' && t.sz === 1 ? initialOf(i.name) + copyNo(i.name) : ''); el.classList.toggle('sgn', !!sign); el.classList.toggle('plain', i.foe || !hasPic);
-    if (sign) { const f = el.querySelector('.bface'); if (f.dataset.sign !== sign) f.dataset.sign = sign; f.classList.toggle('two', sign.length === 2); f.classList.toggle('three', sign.length > 2); el.classList.toggle('tight', grown >= 1.4 && touched(t)); }   // (.sm squares are always drawn grown this far)
+    const sign = signs[t.id] || (t.k === 'f' && t.sz === 1 ? initialOf(i.name) + copyNo(i.name) : ''); el.classList.toggle('sgn', !!sign); el.classList.toggle('plain', i.foe ? !(hasPic || useLook) || grown >= 1.4 || (!!copyNo(i.name) && crowded(t)) : !hasPic);   // (from 22 px up an enemy with no twin beside it keeps its picture)
+    if (sign) { const f = el.querySelector('.bface'); if (f.dataset.sign !== sign) f.dataset.sign = sign; f.classList.toggle('two', sign.length === 2); f.classList.toggle('three', sign.length > 2); el.classList.toggle('tight', grown > 1 && touched(t)); }   // (.sm squares are always drawn grown)
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
     // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
     const useBadge = useLook || (i.foe && hasPic);
-    el.classList.toggle('numd', useBadge && !!copyNo(i.name) && crowded(t));
     look.toggleAttribute('hidden', !useLook); badge.hidden = !useBadge; if (!useLook) el.classList.remove('mon');   // (an <svg> has no .hidden property: the attribute)
     if (useLook) { const href = mic ? mic.href : TOKEN_ICONS + '#t-' + i.look, mk = look.lastChild, mkHref = mic ? mic.mark : '';
       if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
       const mk2 = mk.previousSibling, mk2Href = mic && mic.mark2 ? mic.mark2 : '';   // an NPC's age mark (#332), beside its species mark
       for (const [u, h] of [[mk, mkHref], [mk2, mk2Href]]) if ((u.getAttribute('href') || '') !== h) { if (h) u.setAttribute('href', h); else u.removeAttribute('href'); }
       look.classList.toggle('mon', !!mic); el.classList.toggle('mon', !!mic); if (mic) look.style.setProperty('--ia', mic.acc); else look.style.removeProperty('--ia'); }
-    if (useBadge) { badge.textContent = copyNo(i.name); const w = document.createElement('span'); w.textContent = initialOf(i.name); badge.prepend(w);   // the letter apart: tiny squares show the number alone (acFit)
+    if (useBadge) { badge.textContent = initialOf(i.name) + copyNo(i.name);
     }
     // minis mode (#478): its quiet face, a ring with the initial and copy number ("G2"), so a mini can stand on it
     const mini = i.emo || signs[t.id] || (initialOf(i.name) + copyNo(i.name));
