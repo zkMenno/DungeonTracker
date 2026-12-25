@@ -360,18 +360,7 @@ onRecordAuthWithOTPRequest((e) => {
   if (e.record) { const r = $app.findRecordById("users", e.record.id); r.set("otp_at", new DateTime()); $app.saveNoValidate(r); }
 }, "users");
 
-// The same for sign-in with Google, Apple, Discord or Twitch (OAuth2): the provider
-// proves the address, so a password set on an unverified account before that (by whoever typed this email) stops
-// working.
-onRecordAuthWithOAuth2Request((e) => {
-  // (and any Google/Apple/Discord/Twitch sign-in linked to it before the proof goes too: someone who signed up with your
-  // address could otherwise keep a way in through their own linked account; security review 29 Oct 2026)
-  if (e.record && !e.record.verified()) {
-    e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
-    try { for (const x of $app.findAllExternalAuthsByRecord(e.record)) $app.delete(x); } catch (err) { $app.logger().warn("oauth links not cleared", "error", String(err)); }
-  }
-  e.next();
-}, "users");
+// (Sign-in with Google, Apple, Discord or Twitch does the same: account.pb.js, in its one OAuth2 hook.)
 
 // ── Usernames ──────────────────────────────────────────────────────────────────────────────────────────────
 // Every account has one (sheet links are /<username>/<D&D Beyond id>): a player-xxxxx name at sign-up, by any route
