@@ -14,7 +14,7 @@
 #   8 down(): on a copy, the chest cards and the rate rule go, the note cards and the chests stay; up again works
 # Fails on a server without #944. Accounts made by the test superuser (REVIEW.md R11). Needs PB_WORK (for 8).
 # Run: python3 tools/test/web/boardchesttest.py [server URL], or bash tools/verify.sh boardchesttest.
-import functools, json, os, random, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+import functools, json, os, random, re, shutil, sqlite3, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join
 from _http import B, _su, user, check, all_ok
 import _http
@@ -107,10 +107,10 @@ op('codm', 'place', id=A2)
 check('3 Place in DM Tools shows the chest\'s card', (row(tok('pip'), CA2) or {}).get('text') == 'placed', row(SU, CA2))
 
 # ── 4 closed ──
-LOOT = ('Torch', 'Rope', '77')
+LOOT = re.compile(r'Torch|Rope|\b77\b')   # (the coins as a number of their own: a random id or a time can hold "77" too, #1139)
 for w, k in READERS:
     r = read(k, CA, char=C['pip']); a = json.dumps([r[1], [x for x in rows(k) if x['kind'] == 'chest']])
-    check('4 %s reads the closed chest: its name, nothing in it' % w, r[0] == 200 and r[1]['chest']['name'] == 'Iron chest' and not r[1]['chest'].get('items') and not r[1]['chest'].get('coins') and not any(x in a for x in LOOT), a)
+    check('4 %s reads the closed chest: its name, nothing in it' % w, r[0] == 200 and r[1]['chest']['name'] == 'Iron chest' and not r[1]['chest'].get('items') and not r[1]['chest'].get('coins') and not LOOT.search(a), a)
 for w, k in LINKS:
     s = [req('GET', '/api/chests?table=' + T, tok=k)[0], req('POST', '/api/chests/%s/open' % A, {'char': C['pip']}, k)[0], req('POST', '/api/chests/%s/pick' % A, {'char': C['pip'], 'i': 0, 'on': True}, k)[0], req('GET', '/api/collections/table_chests/records', tok=k)[0]]
     check('4 %s can\'t list, open or pick, nor read table_chests: 403' % w, s == [403] * 4 and state(A) == 'placed', s)
