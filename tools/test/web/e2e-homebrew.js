@@ -82,6 +82,9 @@ const NAME = 'Flame Tongue Shortsword (homebrew)', TEXT = ('While you hold this 
     // ── 4. Bree, before and after Show to party ──
     await gear(br, pPath); await br.evaluate(() => loadItemPics()); await watch.still(br);
     ok('Bree on Pip\'s sheet: no item, no picture', !(await has(br)) && !(await br.evaluate(() => [...(IPIC ? IPIC.by.keys() : [])].length && DATA.inventory.some(i => itemPicOf(i.name)))));
+    // (private: Give… says how to show it first; the gifts need one D&D Beyond campaign, set by the test superuser)
+    ok('Pip: Edit → Give… while it is private: says to show it first, no box', await pp.evaluate(async n => { const g = window.SHEET.gifts, c = g.canGive; g.canGive = true; const i = DATA.inventory.find(x => x.name === n);
+      const shown = /data-g="give"/.test(gearMenu(i, {})); await giftAsk('give', i.id); g.canGive = c; return shown && /still private/.test((document.querySelector('.toast.geartoast') || {}).textContent || '') && !document.querySelector('.giftbox'); }, NAME));
     await menu(pp, '.gmenu [data-g="party"]');
     ok('Pip: Edit → Show to party', /now shows to your party/.test(await pp.waitForSelector('.toast.geartoast').then(x => x.textContent())));
     await watch.saved(pp);

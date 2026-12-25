@@ -403,7 +403,7 @@ function turnsSeen(turns, fight, hiddenName) {
     if (x.c) { if (isCur) cur = list.length; list.push(x); return; }
     const key = initKey(x), ids = key !== null && Object.prototype.hasOwnProperty.call(init, key) ? init[key] : null;
     const cs = Array.isArray(ids) ? ids.map(id => byId.get(id)).filter(Boolean) : [];
-    if (cs.length && cs.every(c => visOf(c) === "h")) {
+    if (Array.isArray(ids) && cs.every(c => visOf(c) === "h")) {   // (no copies: taken out of the fight, #1127)
       if (isCur) { cur = list.length; list.push({ n: hiddenName, t: null }); }
       return;
     }

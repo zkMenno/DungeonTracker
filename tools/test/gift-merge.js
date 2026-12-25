@@ -10,6 +10,9 @@
 //     accepts 2 then 1 Potion of Climbing, adds 2 on D&D Beyond (a sync) → 3; a drunk gift stays drunk after a sync;
 //     two phones that each accepted a gift merge to both; plain gifted arrows count and shoot; "From Corwin" offline;
 //     a take request (Give and Refuse on the owner's card; Take back on the asker's);
+//   • an offer of 26 days ago arrives when accepted; a gift removed or changed on one phone stays so when another phone
+//     with an old copy adds it by itself later (#1135);
+//   • Give on an ask for a DM's item waits until what Show to party says now is on the server; can't it, nothing is sent;
 //   • offline (D12): Give and Accept say they need a connection; nothing changes.
 // Invented characters only (the rogue-fighter fixture, Pip Marrowby, and a variant with a Cloak); no real players' data.
 // Run: node tools/test/gift-merge.js (after node tools/build.js), or bash tools/verify.sh gift-merge.
@@ -232,6 +235,68 @@ withBrowser(async browser => {
     const m = await a.evaluate(([x, y]) => Object.keys(mergeState(x, y).addm).filter(k => /^add-g/.test(k)).sort(), [sa, sb]);
     check('two phones merge: both accepted gifts kept', JSON.stringify(m) === JSON.stringify(['add-ggphonea00000001', 'add-ggphoneb00000001']), m);
     await a.close(); await b.close();
+  }
+
+  // ── An old offer, and a gift removed on one phone (#1135) ──
+  {
+    const old = new Date(Date.now() - 26 * 864e5).toISOString().replace('T', ' '), from = { from: CORWIN, to: ME, fromName: 'Corwin Ashby', qty: 1 };
+    const g = { char: ME, people: {}, list: { in: [row('goldoffer000001', { ...from, src: '801', created: old, item: item('Spyglass') }), row('goldtaken000001', { ...from, src: '802', created: old, state: 'accepted', item: item('Lamp') }),
+      row('gtoday000000001', { ...from, src: '803', state: 'accepted', item: item('Lantern') })], out: [], asks: [] } };
+    const a = await phone(g, F), b = await phone(g, F), names = p => p.evaluate(() => ['Spyglass', 'Lamp', 'Lantern'].filter(n => DATA.inventory.some(i => i.name === n)).join());
+    check('an accepted row of 26 days ago that this phone didn\'t accept isn\'t added; one of today is', await names(a) === 'Lantern', await names(a));
+    // the list is fetched again while the Accept is on its way: the row on the card is no longer the one in GIFTS
+    await a.evaluate(() => { const f = window.SHEET.gifts.accept; window.SHEET.gifts.accept = async function(id){ const x = await f.call(this, id); GIFTS = giftsClean(JSON.parse(JSON.stringify(GIFTS))); GIFTS.in.forEach(r => { if (r.id === id) r.state = 'pending'; }); return x; }; });
+    await a.click('[data-g="accept"][data-id="goldoffer000001"]'); await a.waitForSelector('.toast.geartoast');
+    check('an offer of 26 days ago, accepted, is added, also when the list came in again meanwhile', await names(a) === 'Spyglass,Lantern', await names(a));
+    await go(a, F); check('…and is there after a reload', await names(a) === 'Spyglass,Lantern', await names(a));
+    // phone a removes today's gift (offline: nobody hears of it) and only then a third phone, with an old copy, adds it by itself
+    await a.evaluate(() => { addSet({ 'add-ggtoday000000001': null }); save(); addedChanged(); });
+    // (phone b, which has the gift too, equips it, also before the third phone adds its own)
+    await b.evaluate(() => { const x = ADDED.find(a => a.inv.id === 'add-ggtoday000000001'); addSet({ [x.inv.id]: Object.assign({}, x, { inv: Object.assign({}, x.inv, { equipped: true }) }) }); save(); addedChanged(); });
+    const c = await phone(g, F); check('(a phone with an old copy adds today\'s gift by itself)', await names(c) === 'Lantern', await names(c));
+    const S1 = p => p.evaluate(() => JSON.parse(JSON.stringify(S))), sa = await S1(a), sc = await S1(c);
+    const m = await a.evaluate(([x, y]) => [mergeState(x, y), mergeState(y, x)].map(s => !!(s.addm['add-ggtoday000000001'] || {}).gone), [sa, sc]);
+    check('the removal wins on both, though the other phone added the gift later', m.every(Boolean), m);
+    // …also when phone a's clock is ten minutes slow (its × reads as from before the offer), and after Hand out, whose
+    // sheet entry is stamped just before the gift row is made
+    const slow = await a.evaluate(([x, y]) => { const id = 'add-ggtoday000000001', t = Date.parse(GIFTS.in.find(r => 'add-g' + r.id === id).created.replace(' ', 'T')) - 6e5;
+      x.addm[id].gone = x.at['addm.' + id] = t; return [mergeState(x, y), mergeState(y, x)].map(s => !!(s.addm[id] || {}).gone); }, [sa, sc]);
+    check('…also from a phone with a slow clock', slow.every(Boolean), slow);
+    // D&D Beyond lists the gift after a sync: the entry goes, and the next load doesn't add it again
+    const S3 = SYNCED([{ id: 900100031, name: 'Lantern', filter: 'Other Gear', qty: 1 }], 2); await go(c, S3); await go(c, S3);
+    const once = await c.evaluate(() => [invQty('Lantern'), !!(S.addm['add-ggtoday000000001'] || {}).gone]);
+    check('entered on D&D Beyond and synced: one Lantern, not two', once[0] === 1 && once[1], once);
+    // the same for a change: b's Equip isn't undone by c's copy, added later
+    const e = await b.evaluate(([x, y]) => [mergeState(x, y), mergeState(y, x)].map(s => s.addm['add-ggtoday000000001'].inv.equipped), [await S1(b), sc]);
+    check('a change made on one phone stays too', e.every(Boolean), e);
+    check('no page errors (an old offer)', ![a, b, c].some(p => p.errs.length), [a, b, c].map(p => p.errs));
+    await a.covDone(); await a.close(); await b.close(); await c.close();
+  }
+
+  // ── Give on an ask for a DM's item: the server hears first what Show to party says now ──
+  {
+    const K = 'add-gwand0000000001', ASK = 'gaskwand0000001';
+    const g = { char: ME, people: { [BREE]: 'Bree' }, list: { in: [], out: [], asks: [row(ASK, { ask: true, from: ME, to: BREE, fromName: 'Pip Marrowby', src: K, qty: 1, item: item('Wand') })] } };
+    // on a fresh phone with the item shown and saved: do(), then Give; the stand-in db keeps what it was sent
+    const give = async (mode, act) => {
+      const p = await phone(g, F);
+      const r = await p.evaluate(async ([K, ASK, mode, act]) => {
+        const sent = [], srv = { mode: 'ok' };
+        DB = { doc: () => ({ get: async () => ({ exists: false }), set: async s => { srv.began = true; if (srv.mode === 'fail') throw { status: 500 }; if (srv.mode === 'slow') await new Promise(r => setTimeout(r, 300)); const x = s.addm[K]; sent.push(!x || !x.inv ? 'gone' : x.inv.party ? 'shown' : 'hidden'); } }) };
+        addSet({ [K]: { inv: { id: K, name: 'Wand', filter: 'Wondrous item', qty: 1, props: [], added: true, dm: true, tbl: 't', pic: 'x', party: true }, had: 0, at: Date.now() } }); save(); addedChanged(); await pushPlay(); if (pushing) await pushing;
+        const start = !dirtyAt() && sent[sent.length - 1] === 'shown';
+        srv.mode = mode;
+        if (act === 'busy') { srv.began = false; S.hp = 3; save(); pushPlay(); while (!srv.began) await new Promise(r => setTimeout(r, 0)); }   // (a save on its way when the item is hidden)
+        giftParty(K); if (act === 'remove') { addSet({ [K]: null }); save(); addedChanged(); }
+        await giftAct('accept', ASK);
+        return { start, last: sent[sent.length - 1], given: window.SHEET.gifts.calls.some(c => c[0] === 'accept'), busy: giftBusy, toast: (document.querySelector('.toast.geartoast') || {}).textContent };
+      }, [K, ASK, mode, act]);
+      check('no page errors (' + mode + ', ' + act + ')', !p.errs.length, p.errs); await p.covDone(); await p.close(); return r;
+    };
+    let r = await give('fail', 'hide'); check('hidden, and the save fails: Give sends nothing', r.start && !r.given && !r.busy, r);
+    r = await give('fail', 'remove'); check('hidden and removed, and the save fails: Give sends nothing', r.start && !r.given && !r.busy, r);
+    r = await give('ok', 'hide'); check('hidden, and the save works: the server knows before Give asks it', r.start && r.last === 'hidden' && r.given, r);
+    r = await give('slow', 'busy'); check('hidden while another save is on its way: that one and the next land first', r.start && r.last === 'hidden' && r.given, r);
   }
 
   // ── 320 px, light: the cards fit ──

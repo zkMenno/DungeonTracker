@@ -33,8 +33,8 @@ block's "Attack focus". Nothing else: no chat, no builder notes. Grep and read l
 - Report only. Read-only Bash (`git grep`, `git log`, `gh api` GET). Never edit the spec, code or an issue.
 - Every finding is concrete: the spec line, what breaks, the case that shows it, the fix in one sentence. Tag each
   Important (the build would go wrong, lose a save or leak), Nit, or Note. No findings is a valid result; don't pad.
-- Scale: Menno plus players at a few tables, one PocketBase server, phones offline at the table. Saves and other
-  players' sheets are what must not break or leak.
+- What must not break or leak, from whom, and our scale: `SECURITY.md`. Whom it is for and what we don't build:
+  `PRODUCT.md`.
 
 ## Report (300 words or fewer)
 Verdict first: "Spec holds", "Fix spec first" or "Needs Menno's decision". Then findings, worst first, each with its

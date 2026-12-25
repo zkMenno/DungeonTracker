@@ -511,6 +511,7 @@
     "readMore": "Button under a DM gift’s short description: shows the whole text",
     "readMoreName": "Screen-reader label of Read more",
     "moreGone": "Toast: Read more found no text (the gift is gone, or the reader may no longer see it)",
+    "secret": "Toast: Give… on a DM’s gift that isn’t shown to the party yet",
     "partyOn": "Edit menu of a DM gift: let everyone who may see this sheet see the item (off at first)",
     "partyOff": "Edit menu of a DM gift that is shown to the party: private again",
     "partyShown": "Toast after Show to party",

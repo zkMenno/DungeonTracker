@@ -377,6 +377,8 @@
     "noLonger": "Text: accepting a gift the giver used up or removed on D&D Beyond meanwhile; {name} is the giver",
     "addedFull": "Text: accepting a gift with 50 added items already",
     "tooBig": "Text: giving, asking for or accepting an item with too many details for the receiver’s sheet (#942)",
+    "hidden": "Text: accepting a DM’s gift that the giver doesn’t show to the party (hidden again since the offer); {name} is the giver",
+    "secret": "Text: giving a DM’s gift that isn’t shown to the party yet (its Edit menu has Show to party)",
     "slowDown": "Text: more than 120 gift writes a minute from one account"
   },
   "report": {
