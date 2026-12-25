@@ -188,7 +188,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     const here = () => d.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
     // the retry has read the table again (it waits 5 s and more), and what came of it is done
     const settle = async () => { await d.waitForResponse(r => /collections\/tables\/records\//.test(r.url()), { timeout: 30000 }).catch(() => {}); await quiet(); return true; };
-    const newFight = async () => { await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes'); await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3);
+    const newFight = async () => { await room(); await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes'); await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3);
       for (let i = 0; i < 100 && ((await srv() || {}).list || []).length !== 3; i++) await d.waitForTimeout(100);
       await d.waitForFunction(t => !JSON.parse(localStorage.getItem('dm-foes-sync')).f[t].dirty, tid); await quiet(); };   // (the order can go once more after the fight's save, #356)
     no = await stub(d, 503); await step(1); await asked(no, 1); await d.click('#dmend'); await no.off();
@@ -258,7 +258,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     ok('…nor does its late read of the DM\'s whole order', r3 && r4 && !back2 && await until(async () => !(await here()).on) && !await srv(), [r3, r4, back2, await srv(), await here()]);
     // the other table deleted while it shows: this one shows again, and what is pressed here goes out without a reload
     // (End and New fight, no dice: the server shares 15 rolls a minute, and the checks above used them)
-    await dmTab(d, 'combat'); await d.click('#dmfight'); const mine2 = (await here()).since, began = await until(async () => (await srv() || {}).since === mine2);
+    // (room: about 60 sends in the last minute here, so End could be refused (429) and go out only at DM Tools' second retry, 15 s later: #1155)
+    await room(); await dmTab(d, 'combat'); await d.click('#dmfight'); const mine2 = (await here()).since, began = await until(async () => (await srv() || {}).since === mine2);
     await show(''); await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForFunction(t => localStorage.getItem('dm-table') === t, tid); await quiet();
     await dmTab(d, 'combat'); await d.click('#dmend'); ok('…the other table deleted: End fight here reaches the server', began && await until(async () => !await srv()), [began, await srv()]);
     await room();

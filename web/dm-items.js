@@ -247,6 +247,9 @@
     });
     o.root.addEventListener('change', e => { if (e.target.id === 'hbkind') paint();   // the base list follows the kind
       if (e.target.id === 'hbpicf' && e.target.files && e.target.files[0]) setPic(e.target.files[0]); });   // (a picture chosen: it goes up at once)
-    return { card, load, dirty, askLeave };
+    // for dm.js: the item form's unsaved changes, else the chest's (#1159); with both, the one asks and then the other
+    const chestDirty = () => !!chests && chests.dirty();
+    return { card, load, dirty: () => dirty() || chestDirty(), askLeave: go => dirty() || !chestDirty() ? askLeave(go) : chests.askLeave(go),
+      field: () => dirty() ? 'hbname' : 'chname' };   // where the unsaved text is, to go back to it
   } };
 })();
