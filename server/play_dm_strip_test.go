@@ -12,6 +12,10 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tests"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 func noSheet() []string { return nil }
@@ -105,6 +109,24 @@ func TestStripRemovedGift(t *testing.T) {
 		if string(out) != st {
 			t.Errorf("a shown item of that name keeps its uses: %s", out)
 		}
+	}
+}
+
+// the gifts can't be read: the tracker isn't sent, rather than sent with a name in it
+func TestGiftsUnreadable(t *testing.T) {
+	app, err := tests.NewTestApp() // (it has no dm_gifts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	play := core.NewBaseCollection("play")
+	play.Fields.Add(&core.TextField{Name: "character"}, &core.JSONField{Name: "state"})
+	rec := core.NewRecord(play)
+	rec.SetRaw("state", types.JSONRaw(removedState))
+	e := &core.RecordEnrichEvent{App: app, RequestInfo: &core.RequestInfo{}}
+	e.Record = rec
+	if enrichPlay(app, e) == nil {
+		t.Error("a tracker went out although the character's gifts couldn't be read")
 	}
 }
 
