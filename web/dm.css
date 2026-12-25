@@ -283,10 +283,10 @@ details.dmbecome:not([open]){gap:0}
 .foehpedit{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center}
 .foehpedit label{grid-column:1/-1}
 .foehpedit input{min-width:0;box-sizing:border-box;height:48px;padding:0 12px;font-variant-numeric:tabular-nums}
-.foehpedit .btn{min-height:48px}
-@media (max-width:22.5em){
-.foehpedit{grid-template-columns:repeat(2,minmax(0,1fr))} .foehpedit input{grid-column:1/-1}
-}   /* the amount on a line of its own: beside the two buttons it had 46 px (#1025) */
+.foehpedit .btn{min-height:48px} .foehpedit .dmgb span{color:var(--hp)} .foehpedit .healb span{color:var(--good)}   /* as the sheet's .hpbtn */
+@media (max-width:27em){
+.foehpedit{grid-template-columns:repeat(2,minmax(0,auto));row-gap:8px} .foehpedit input{grid-column:1/-1}
+}   /* the amount on a line of its own: beside the two buttons it had 46 px (#1025); each button as wide as its heart and word need (#1112) */
 .dmmain .foemore{align-items:center;gap:6px}
 .dmmain .foemore .btn[aria-expanded="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}   /* open: its words don't change, so nothing moves */
 .foemore>:first-child{margin-right:auto}
