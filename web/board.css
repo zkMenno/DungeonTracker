@@ -648,16 +648,17 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain){pointer-events:none}   /* its own tile only: its grown box lies over the neighbour's letter */
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface{pointer-events:auto;inset:calc(50% - 49% / var(--g,1));border-radius:22%;box-shadow:0 0 0 calc(.75px * var(--iz,1)) var(--surface)}
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface::before{font-size:calc(var(--sq) / var(--g,1) * .96)}
-:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) / var(--g,1) * .82)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) / var(--g,1) * .78)}
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.three::before{font-size:calc(var(--sq) / var(--g,1) * .57)}
-/* …and what hangs outside the tile covers the next one's letter: the bar, conditions and height are in its card; whose turn it is, a
-   brass frame instead of the ▶; the one whose card is open or that is picked, a frame in the text colour */
+/* …and what hangs outside the tile covers the next one's letter: the bar, conditions and height are in its card, and every mark stays
+   inside its own tile: gold for whose turn it is (no ▶), a dashed line for the next, white for the one that is open or picked */
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) :is(.bhp,.bconds,.bht),#btokens.sm .sgn.tight.active::before{display:none}
 @media (pointer:coarse){ #btokens.sm .bsz{display:none} }   /* a speck beside the neighbour; the card has the sizes */
 #btokens.sm .bsz{pointer-events:auto}
-:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).active .bface{box-shadow:0 0 0 calc(1.75px * var(--iz,1)) var(--brass),0 0 0 calc(2.25px * var(--iz,1)) var(--surface)}
-:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).next .bface{outline-offset:calc(-1px * var(--iz,1))}
-:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain):is(.open,.sel) .bface,#btokens.sm .sgn:is(.open,.sel) .bface{box-shadow:0 0 0 calc(1px * var(--iz,1)) var(--surface),0 0 0 calc(3px * var(--iz,1)) var(--ink)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).next .bface{outline:calc(1px * var(--iz,1) + .6px) dashed #fff;outline-offset:calc(-1.5px * var(--iz,1))}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain).active .bface{background:#F2BE4B} :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain).active .bface::before{color:#1b1409}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain):is(.active,.open,.sel) .bface{box-shadow:0 0 0 calc(1px * var(--iz,1)) #1b1409}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain):is(.open,.sel) .bface{background:#fff} :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain):is(.open,.sel) .bface::before{color:#000}
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}

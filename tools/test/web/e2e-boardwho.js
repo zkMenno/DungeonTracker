@@ -62,7 +62,7 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
     // in a fight: nothing that hangs off a token lies over the next one's letter, and the turn still shows
     { const list = heroes.map((c, i) => ({ n: NAMES[i], t: 20 - i, c })), since = Date.now() - 9000;
       const r = await call(d, '/api/tables/turns', { table: tid, turns: { since, round: 1, cur: 2, list }, dm: { since, round: 1, cur: 2, list: list.map(x => Object.assign({ k: 'c:' + x.c }, x)) } });
-      ok('#1158. in a fight the active token wears a brass frame', r.s === 200 && await watch.until(d, i => { const e = document.querySelector('.btok[data-id="' + i + '"].active .bface'); return !!e && getComputedStyle(e).boxShadow.split('px,').length > 1; }, heroes[2]), r);
+      ok('#1158. in a fight the active token is gold', r.s === 200 && await watch.until(d, i => { const e = document.querySelector('.btok[data-id="' + i + '"].active .bface'); return !!e && getComputedStyle(e).backgroundColor === 'rgb(242, 190, 75)'; }, heroes[2]), r);
       const seen = await d.evaluate(() => [...document.querySelectorAll('.sgn.tight')].map(e => ({ n: e.getAttribute('aria-label'), off: [...e.querySelectorAll('.bhp,.bconds,.bht')].filter(x => x.getClientRects().length).map(x => x.className) })).filter(x => x.off.length));
       ok('#1158. …and no bar, icon or arrow lies over a letter', !seen.length && await d.evaluate(i => getComputedStyle(document.querySelector('.btok[data-id="' + i + '"]'), '::before').display === 'none', heroes[2]), seen);
       await d.screenshot({ path: watch.shot('boardwho-fight-390-dark.png') });
@@ -89,7 +89,7 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
       ok('#1158. ' + w + ' × ' + h + ': the open card and the tools don\'t overlap', !rail.seen || rail.bottom <= pop.top || rail.right <= pop.left, { pop, rail });
       if (h > 500) ok('#1158. ' + w + ' × ' + h + ': its token shows above the card, clear of the tools', tk.bottom <= pop.top && tk.top >= 0 && (!rail.seen || tk.left >= rail.right || tk.top >= rail.bottom), { tk, pop, rail });
       ok('#1158. ' + w + ' × ' + h + ': the tap that opened the card pressed nothing on it', await d.evaluate(i => { const k = BOARD.state().tokens.find(x => x.id === i); return k.sz === 1 && !k.ti; }, id));
-      ok('#1158. ' + w + ' × ' + h + ': the open token wears a frame in the text colour', await d.evaluate(i => { const c = getComputedStyle(document.querySelector('#bpop')).color; return getComputedStyle(document.querySelector('.btok[data-id="' + i + '"] .bface')).boxShadow.includes(c); }, id));
+      if (h > 500) ok('#1158. ' + w + ' × ' + h + ': the open token is white, inside its own tile', await d.evaluate(i => { const s = getComputedStyle(document.querySelector('.btok[data-id="' + i + '"] .bface')); return s.backgroundColor === 'rgb(255, 255, 255)' && document.querySelectorAll('.btok.open').length === 1; }, id));
       await d.screenshot({ path: watch.shot('boardwho-card-' + w + 'x' + h + '.png') });
       await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
       const now = await box(tok(heroes[0])); ok('#1158. ' + w + ' × ' + h + ': closed, the map is back where it was and the tools show', Math.abs(now.y - was.y) < 1 && Math.abs(now.x - was.x) < 1 && (await box('#bbar')).seen, { was, now });
