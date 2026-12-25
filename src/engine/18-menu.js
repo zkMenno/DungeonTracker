@@ -143,7 +143,7 @@ function skinRow(open, chev){
         + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-act="skinmode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
         + '<div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-act="skinpick" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
           + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
-        + '<p class="small muted" style="margin:6px 2px 0">'+(ACCT ? '{{menu.theme.savedOnAccount}}' : '{{menu.theme.savedForOnThis name='+esc(DATA.name || '{{menu.theme.thisCharacter}}')+'}}')+'</p></div>' : '');
+        + '<p class="small muted" style="margin:6px 2px 0">'+(ACCT ? '{{menu.theme.savedOnAccount}}' : '{{menu.theme.savedForOnThis name='+escName(DATA.name || '{{menu.theme.thisCharacter}}')+'}}')+'</p></div>' : '');
 }
 // ☰ → Help → Tips: folds open to the three parts of the first-time tips (§99, #82); a part closes the menu and plays
 // from its first step, seen or not. Only where tips show at all (not on a shared or copied sheet).

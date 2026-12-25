@@ -13,10 +13,10 @@
 // nothing. Bare numbers whose unit sits in another element (the Speed tile's "9" + "m", the carrying "34") carry
 // data-u="m" / data-u="kg" on the number and data-uu on the unit, so they turn too. Switching back to metric
 // redraws the page (render()), since the metric text is what the page is built from.
-// Typed-in places (inputs, textareas, the notes editor) are never touched.
+// Typed-in places (inputs, textareas, the notes editor) and the names and notes people wrote (UNIT_NAMES) are never touched.
 // Conversions, as the rules books do it: 1.5 m = 5 ft, 0.45 kg = 1 lb (M_PER_5FT, KG_PER_LB, §1), 1.5 km = 1 mile,
 // 2.5 cm = 1 inch (the cm come only from D&D Beyond's inches, ftText §8b; #129).
-// Defines: unitsAccount, unitsOwn, unitsOf, IMP, unitText, unitPass, unitWatch (started by §99), setUnits, unitsRow (the ☰ menu row, §18).
+// Defines: unitsAccount, unitsOwn, unitsOf, IMP, unitText, escName, unitPass, unitWatch (started by §99), setUnits, unitsRow (the ☰ menu row, §18).
 const UNIT_OK = u => u === 'metric' || u === 'imperial';
 // the account's choice (the signed-in player's own record): metric only when it says so; empty, signed out or a
 // try-out sheet is imperial (#969)
@@ -50,8 +50,12 @@ const UNIT_RX = [
 ];
 // one piece of text, metric → imperial (unchanged when there's nothing metric in it)
 function unitText(s){ let t = String(s); for (const [rx, f] of UNIT_RX) t = t.replace(rx, f); return t; }
+// Parts of the page that hold only what a player or DM wrote (names, notes, handouts), never the app's own amounts: a
+// name that ends in "7m" isn't 7 metres (#1131). A name inside one of the app's sentences goes through escName().
+const UNIT_NAMES = '.namebtn .nm,.viewbar b,.verifynudge b,.ntext,.nmeta,.turnstrip,.srwho,.srtname,.srkick,.srmark,.srtags,#srpanel .cardhead,.honame,.hotitle,.hotext,.holine,.chtitle,.chwho,.chdone,.petname,.combo.my h3';
 // tags whose text is typed by the player or isn't shown
-const UNIT_SKIP = 'script,style,textarea,input,select,option,[contenteditable],[contenteditable] *,.nounits,.nounits *,code';
+const UNIT_SKIP = 'script,style,textarea,input,select,option,[contenteditable],[contenteditable] *,.nounits,.nounits *,code,' + UNIT_NAMES.split(',').map(s => s + ',' + s + ' *').join(',');
+const escName = s => '<span class="nounits">' + esc(s) + '</span>';
 // Converts everything metric under root (default: the whole page). Only in imperial; no-op in metric.
 function unitPass(root){
   if (!IMP()) return;

@@ -337,7 +337,7 @@ function growHtml(){
           + (base.length > 1 ? '<p class="small muted">{{sheet.grow.ifAllIn cls='+esc(k.name)+'}}</p>' : '')
           + '<ol class="plan">'+p.steps.map(st => growStepHtml(st, false)).join('')+'</ol></section>'; }).join('');
   const ordered = plan ? [plan].concat(paths.filter(p => p !== plan)) : paths;
-  const pathCard = '<section class="card growcard"><h2><span class="emo" aria-hidden="true">🛤️</span>{{sheet.grow.paths}}</h2><p class="small muted">'+(VIEW ? '{{sheet.grow.pathsIntroView n='+n+'}}' : '{{sheet.grow.pathsIntro n='+n+'}}')+'</p>'
+  const pathCard = '<section class="card growcard"><h2><span class="emo" aria-hidden="true">👣</span>{{sheet.grow.paths}}</h2><p class="small muted">'+(VIEW ? '{{sheet.grow.pathsIntroView n='+n+'}}' : '{{sheet.grow.pathsIntro n='+n+'}}')+'</p>'
     + ordered.map(p => growPathHtml(p, p === plan)).join('') + '</section>';
   return top + hint + dueNote + detail + pathCard + growDipHtml() + foot;
 }

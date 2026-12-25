@@ -59,6 +59,15 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     ok('1. the card: "Verify to join Saltreach Crossing"', /Verify to join Saltreach Crossing/.test(await v.textContent('#verifynudge')), await v.textContent('#verifynudge'));
     const code = (await v.textContent('#verifynudge code')).trim();
     ok('1. …with the code and Copy', /^SHEET-[A-Z2-9]{6}$/.test(code) && !!(await v.$('#verifynudge [data-vn=copy]')), code);
+    // #1110: the card waits while a drawer is open (it lay over the HP buttons), and is back when the drawer closes
+    { const was = v.viewportSize(), seen = () => v.evaluate(() => { const n = document.querySelector('#verifynudge'); return !!n && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility === 'visible'; });
+      for (const [w, h] of [[320, 640], [390, 844], [1280, 860]]) { await v.setViewportSize({ width: w, height: h });
+        for (const [n, sel, box] of [['Hit points', '.vitals .hptile', '#hpedit'], ['Core stats', '.vitals .vt.tile', '#hpedit'], ['Conditions', '#condbtn', '#hpedit'], ['Rest', '#restbtn', '#restbox'], ['Quick roll', '[data-act="rollflow"]', '#rollbox'], ['☰', '#menubtn', '#menubox']]) {
+          const before = await seen(); await v.evaluate(s => document.querySelector(s).click(), sel); await v.waitForSelector(box + ':not([hidden])'); await watch.still(v); const open = await seen();
+          if (n === 'Hit points' || n === 'Core stats') await shot(v, 'drawer-' + n.split(' ')[0].toLowerCase() + '-' + w);
+          await v.keyboard.press('Escape'); await v.waitForFunction(b => !document.querySelector(b + ':not([hidden])'), box); await watch.still(v);
+          ok('1. ' + w + ' px: the card waits under ' + n + ' and comes back after it', before && !open && await seen(), { before, open }); } }
+      await v.setViewportSize(was); }
     await v.click('#verifynudge [data-vn=copy]');
     ok('1. Copy puts the code on the clipboard', await v.evaluate(() => navigator.clipboard.readText()).catch(() => '') === code);
     await shot(v, 'card-390');

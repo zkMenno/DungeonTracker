@@ -52,6 +52,17 @@ withBrowser(async browser => {
   const cv = await p.evaluate(() => [unitText('Range 6/18 m'), unitText('9 m'), unitText('a 1.5-m reach'), unitText('20 metres'), unitText('103.5 kg'), unitText('0.2 kg'), unitText('1.5 km'), unitText('2 m² and 5 mm')]);
   check('conversions: 6/18 m → 20/60 ft, 9 m → 30 ft, 20 metres → 67 feet, 103.5 kg → 230 lb, 0.2 kg → 0.5 lb, 1.5 km → 1 mile; m² and mm untouched',
     cv[0] === 'Range 20/60 ft' && cv[1] === '30 ft' && cv[2] === 'a 5-ft reach' && cv[3] === '67 feet' && cv[4] === '230 lb' && cv[5] === '0.5 lb' && cv[6] === '1 mile' && cv[7] === '2 m² and 5 mm', cv);
+  // #1131: what people wrote is never converted (a name that ends in "7m"), the app's own amounts still are
+  const own = await openSheet(browser, 'trial-brute', 390, 'dark', null);
+  const names = await own.evaluate(async () => {
+    DATA.name = 'Rolf 7m'; render(); showTab('notes'); NOTES.push({ id: 'n1', text: 'The pit is 9 m deep', kind: 'story', at: Date.now(), session: 1, stitle: 'Shaft 12m' }); notesReady = true; paintNotes();
+    window.SHEET.character = window.SHEET.character || { id: 'me' }; srToast({ by: 'Ann 7m', c: 'x', l: 'Longsword', t: 12, g: [{ n: 1, s: 20, v: [12] }] });
+    const app = document.createElement('p'); app.textContent = 'Reach 9 m'; document.body.appendChild(app);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const t = s => (document.querySelector(s) || {}).textContent || '';
+    return { head: t('.who h1'), note: t('.ntext'), title: t('.nmeta'), roll: t('.srtoast .srwho'), app: app.textContent }; });
+  check('#1131 names and notes keep "7m", "9 m" and "12m" as written (header, note, its title, a roll), the app\'s own 9 m is 30 ft',
+    names.head.includes('Rolf 7m') && names.note === 'The pit is 9 m deep' && names.title.includes('Shaft 12m') && names.roll.includes('Ann 7m') && names.app === 'Reach 30 ft', names);
+  check('#1131 no page errors', !own.errs.length, own.errs); await own.close2();
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
   // #285: ☰ shut and opened again before its close had finished (a phone's 170 ms fold, a laptop's fade) opened
