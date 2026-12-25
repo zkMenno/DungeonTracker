@@ -42,7 +42,7 @@
       paintBtn(); if (st.open) paintPanel();
       // the newest one shown since the last read opens on its own, on every screen but the DM's (who just showed it:
       // a toast says so, and the panel stays where it was)
-      if (fresh.length && !o.isDm()) whenFree(fresh.sort((a, b) => b.shown - a.shown)[0].id);
+      if (fresh.length && !o.isDm()) { const id = fresh.sort((a, b) => b.shown - a.shown)[0].id; whenFree(() => openView(id)); }
     } catch (_) { /* offline or a refused read: the list stays as it was; the next ping or reconnect reads again */ }
     loading = false;
     if (again) { again = false; load(); }
@@ -51,13 +51,14 @@
   // a handout that opens by itself waits while a finger (or the mouse) is still moving something on the board
   // (o.busy: a token, the map, a pinch, a line being drawn), then opens as it's let go (#394: it opened over the drag
   // and the token stayed lifted under it). Only the newest waits.
-  let waiting = '';
-  function whenFree(id) {
-    if (!o.busy || !o.busy()) { waiting = ''; openView(id); return; }
-    const first = !waiting; waiting = id; if (!first) return;
+  // run: opens it (a chest on the map waits here too, #944, web/board-cards.js)
+  let waiting = null;
+  function whenFree(run) {
+    if (!o.busy || !o.busy()) { waiting = null; run(); return; }
+    const first = !waiting; waiting = run; if (!first) return;
     const go = () => setTimeout(() => { if (!waiting || (o.busy && o.busy())) return;
       removeEventListener('pointerup', go, true); removeEventListener('pointercancel', go, true);
-      const w = waiting; waiting = ''; openView(w); }, 0);
+      const w = waiting; waiting = null; w(); }, 0);
     addEventListener('pointerup', go, true); addEventListener('pointercancel', go, true);
   }
 
@@ -245,5 +246,5 @@
     const sub = window.liveSub(o.pb, () => o.pb.realtime.subscribe('dt/handouts/' + o.tid, soon));
     window.onReconnect(o.pb, soon, sub.ready);
   }
-  window.BoardHandouts = Object.freeze({ mount, open: id => { if (o) openView(id); } });   // open: a handout card on the map (#697, web/board-cards.js)
+  window.BoardHandouts = Object.freeze({ mount, whenFree, open: id => { if (o) openView(id); } });   // open: a handout card on the map (#697, web/board-cards.js)
 })();

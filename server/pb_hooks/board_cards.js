@@ -3,11 +3,15 @@
 // their own JS VMs.
 //   cards(e): POST /api/board/cards {table, op, …}, the DM-like's writes, one transaction each
 //   cardPic(e): GET /api/board/card/{table}/{card}?token=, an NPC card's picture, read from the NPC itself
-//   drop(app, kind, ref): the cards of an NPC or a handout that is being deleted (the clean-up hooks)
+//   chest(e): POST /api/board/chest, a chest card's chest as the caller may see it (#944)
+//   chestSaved(app, r): a saved chest's name and state copied to its card
+//   drop(app, kind, ref): the cards of an NPC, a handout or a chest that is being deleted (the clean-up hooks)
 //   restore(tx, T, bd, c, dm): one card of a saved scene back on a board (#698, scenes_utils.js lay)
 // Why a copy (decision D1, Menno 8 Dec): players read cards through the records API, and npcs is the DM's own
 // (notes and all), so an NPC card stores only its name, shown line and art key, copied at add and at every Show. The
 // notes, role, stat block and picture file are never read here.
+// A chest card (#944; pb_migrations/1765730000_chest_cards.js) holds only the chest's name (title) and state (text): what
+// is in it leaves through chest(e) alone, and never before the chest is open.
 const H = typeof __hooks === "undefined" ? "." : __hooks;
 const MAX = 40, TEXT = 2000, TITLE = 60, XY = 100000;   // cards a board, characters a note (Menno 8 Dec); |x|, |y| as maps (board_utils.js)
 const ID = /^[a-z0-9]{15}$/, ART = /^(tok|lib):[a-z0-9][a-z0-9/-]*$/;
@@ -24,6 +28,9 @@ function copyNpc(r, n) {
   noTags(title); noTags(text);
   r.set("title", title); r.set("text", text); r.set("art", art.length <= 100 && ART.test(art) ? art : "");
 }
+// a chest of table t, or null; and what its card shows of it: the name and the state
+const chestOf = (app, id, t) => { try { return ID.test(id) ? app.findFirstRecordByFilter("table_chests", "id = {:id} && table = {:t}", { id, t }) : null; } catch (_) { return null; } };
+const copyChest = (r, c) => { r.set("ref", c.id); r.set("title", c.getString("name")); r.set("text", c.getString("state")); };
 const num = (v, lo, hi, whole) => {
   if (typeof v !== "number" || !isFinite(v) || v < lo || v > hi || (whole && !Number.isInteger(v))) throw new BadRequestError("{{plain:server.board.cardBad}}");
   return v;
@@ -32,9 +39,11 @@ const num = (v, lo, hi, whole) => {
 // POST /api/board/cards {table, op, …} → {card} (null after remove). The DM or the seated co-DM (decision D3); a player,
 // a screen, a spectator, anyone else: the board's 404 (board_hooks.js access; screens meet tabletGate's 403 first).
 //   add {kind, ref?, text?, x, y, w}: note (text, 1–2,000), npc (ref: one of the table DM's own NPCs, the DM only: the
-//     co-DM's own NPCs aren't the table's, and the DM's are theirs to place), handout (ref: a handout of this table);
+//     co-DM's own NPCs aren't the table's, and the DM's are theirs to place), handout (ref: a handout of this table),
+//     chest (ref: a chest of this table with no card on this board, #944);
 //     hidden; the 41st card on a board is a 400
 //   move {id, x, y}, size {id, w}, show {id}, hide {id}, remove {id}
+//   show places a chest that is still a draft, in the same transaction (its card then shows what everyone's sheet does)
 //   show re-copies an NPC card from its NPC while the NPC is the table DM's (else, after /api/dm/leave, the copy stays)
 function cards(e) {
   const B = require(H + "/board_hooks.js"), at = B.access(e, true);
@@ -66,6 +75,11 @@ function cards(e) {
         const title = cut(require(H + "/handouts_utils.js").plain(h.getString("title")), TITLE);
         require(H + "/ddb_utils.js").assertPlainNote(title);
         r.set("ref", h.id); r.set("title", title);
+      } else if (kind === "chest") {
+        const c = chestOf(tx, ref, T.id);
+        if (!c) throw new NotFoundError("{{plain:server.chest.gone}}");
+        if (tx.countRecords("board_cards", $dbx.hashExp({ board: bd.id, kind: "chest", ref: c.id }))) throw new BadRequestError("{{plain:server.board.chestOnMap}}");
+        copyChest(r, c);
       } else throw new BadRequestError("{{plain:server.board.cardBad}}");
       // counted in the transaction, so two adds at once can't make 41
       if (tx.countRecords("board_cards", $dbx.hashExp({ board: bd.id })) >= MAX) throw new BadRequestError("{{plain:server.board.cardFull}}");
@@ -78,6 +92,11 @@ function cards(e) {
     else if (op === "size") r.set("w", num(b.w, 60, 2000, true));
     else if (op === "show") {
       if (r.getString("kind") === "npc") { const n = dm ? npcOf(r.getString("ref"), dm) : null; if (n) copyNpc(r, n); }
+      if (r.getString("kind") === "chest") {
+        const c = chestOf(tx, r.getString("ref"), T.id); if (!c) throw gone();
+        if (c.getString("state") === "draft") { c.set("state", "placed"); tx.save(c); }
+        copyChest(r, c);   // (chestSaved wrote its own copy of this card in that save: the state again here, or this save puts the old one back)
+      }
       r.set("shown", true);
     } else if (op === "hide") r.set("shown", false);
     else if (op === "remove") { tx.delete(r); return; }
@@ -100,7 +119,37 @@ function cardPic(e) {
   return B.servePic(e, n.baseFilesPath(), n.getString("pic"));
 }
 
-// the cards of an NPC or a handout being deleted (app: the delete's transaction)
+// POST /api/board/chest {table, card, char?} → {chest} (#944): what a chest card's viewer shows, read only. Whoever reads
+// the board: the DM and the seated co-DM any chest card, a player and a board link (table screen, stream) a shown one;
+// anything else the same 404. An account gets the chest as on its sheet (chests_utils.js view; char: the character this
+// board has as theirs); a link gets names, counts and coins, nothing before the chest is open, no ids, and a Hidden
+// character's pick with no name. Opening and picking stay on the chest routes, which a link can't reach.
+function chest(e) {
+  const B = require(H + "/board_hooks.js"), C = require(H + "/chests_utils.js"), at = B.access(e), b = e.requestInfo().body || {}, id = String(b.card || "");
+  let r = null, bd = null; if (ID.test(id)) try { r = $app.findRecordById("board_cards", id); bd = $app.findRecordById("boards", r.getString("board")); } catch (_) {}
+  if (!r || !bd || bd.getString("table") !== at.t.id || r.getString("kind") !== "chest" || !(r.getBool("shown") || at.isDm)) throw gone();
+  const c = chestOf($app, r.getString("ref"), at.t.id);
+  if (!c || (c.getString("state") === "draft" && !at.isDm)) throw gone();
+  const v = C.view($app, at.t, c, at.guest ? "" : at.me, at.isDm, C.seatsOf($app, at.t), String(b.char || ""));
+  if (!at.guest) return e.json(200, { chest: v });
+  const o = { name: v.name, mode: v.mode, n: v.n, state: v.state, picks: [] };
+  if (v.items) {
+    o.items = v.items.map(x => ({ i: x.i, qty: x.qty, left: x.left, gone: x.gone, item: x.gone || !x.item ? null : { name: x.item.name } }));
+    o.coins = v.coins; o.picks = v.picks.map(p => ({ i: p.i, who: p.who }));
+  }
+  return e.json(200, { chest: o });
+}
+
+// A chest was saved (any route; app: that save's transaction): its card gets the name and state, and is saved each time,
+// so a pick pings dt/cards/<board> too, the one ping a table screen hears. A draft just placed shows its card.
+function chestSaved(app, c, was) {
+  for (const r of app.findRecordsByFilter("board_cards", "kind = 'chest' && ref = {:r}", "", 0, 0, { r: c.id })) {
+    copyChest(r, c); if (was === "draft" && c.getString("state") === "placed") r.set("shown", true);
+    app.save(r);
+  }
+}
+
+// the cards of an NPC, a handout or a chest being deleted (app: the delete's transaction)
 function drop(app, kind, ref) {
   for (const c of app.findRecordsByFilter("board_cards", "kind = {:k} && ref = {:r}", "", 0, 0, { k: kind, r: ref })) app.delete(c);
 }
@@ -128,9 +177,13 @@ function restore(tx, T, bd, c, dm) {
     if (!h) return null;
     const title = cut(plain(h.getString("title")), TITLE);
     noTags(title); r.set("ref", h.id); r.set("title", title);
+  } else if (kind === "chest") {   // the chest as it is now, not as it was saved; a draft stays the DM's (#944)
+    const x = chestOf(tx, ref, T.id);
+    if (!x || tx.countRecords("board_cards", $dbx.hashExp({ board: bd.id, kind: "chest", ref: x.id }))) return null;
+    copyChest(r, x); if (x.getString("state") === "draft") r.set("shown", false);
   } else return null;
   tx.save(r);
   return r;
 }
 
-module.exports = { cards, cardPic, drop, restore, MAX };
+module.exports = { cards, cardPic, chest, chestSaved, drop, restore, MAX };
