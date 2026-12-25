@@ -533,13 +533,13 @@ func enrichBoard(e *core.RecordEnrichEvent) error {
 // signed-in session). Reads still go through each collection's rules (pb_migrations/1764200040_board_links.js): this
 // is the second lock, and keeps routes added later closed to tablets. Handouts (#339): the list (board_handouts) and
 // an art-library handout's picture (GET /api/art/…, approved pictures only); the handout routes stay closed to it. Live drawing and pings (#389: POST /api/board/live and its GET; board_live.go's liveAccess checks the tablet's
-// table, link and Allow itself, as for phones). Doors (#481: POST /api/board/door; the route checks the screen's table). It runs right after PocketBase reads the
+// table, link and Allow itself, as for phones). Doors (#481: POST /api/board/door; the route checks the screen's table). A chest on the map (#944: POST /api/board/chest, a read; /api/chests stays closed to it). It runs right after PocketBase reads the
 // session and before the rate limiter, so a refused call costs nothing.
-var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live|door)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15}|card/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|board_cards|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo|cover|name|fx|layout|foehp|live|door|chest)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15}|card/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|board_cards|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 // spectatorOK (#292): a spectator board (a board link of kind "spectator", for a stream) reads and never writes: the
-// board's own open, its pictures, the read API, live updates and files. No move, draw, ping, cover or anything else.
-var spectatorOK = regexp.MustCompile(`^(POST /api/board/open|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15}|card/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|board_cards|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+// board's own open, a shown chest (#944), its pictures, the read API, live updates and files. No move, draw, ping, cover or anything else.
+var spectatorOK = regexp.MustCompile(`^(POST /api/board/(open|chest)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12}|live/[a-z0-9]{15}|mapimg/[a-z0-9]{15}/[a-z0-9]{15}|card/[a-z0-9]{15}/[a-z0-9]{15})|GET /api/art/[a-z0-9][a-z0-9-]{0,29}/[a-z0-9][a-z0-9-]{0,59}|GET /api/collections/(boards|board_maps|board_handouts|board_cards|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 func tabletGate(e *core.RequestEvent) error {
 	if e.Auth == nil || e.Auth.Collection().Name != "board_guests" {
