@@ -99,6 +99,11 @@ const B = watch.B, { ok, call } = watch;
     await watch.tool(d, '#bmapsbtn'); ok('#1123. …the same button is in Build › Maps', await until(d, () => { const e = document.querySelector('#bpanel [data-act=pickmap]'); return !!e && e.getBoundingClientRect().height >= 36; }));
     await d.screenshot({ path: watch.shot('boardturnbar-maps-390.png') }); await d.keyboard.press('Escape'); await d.setViewportSize({ width: 1280, height: 800 }); await frames();
     ok('#1123. …on a laptop the note stays', await shown(d, '#bempty'));
+    // …and the whole-board view keeps every token clear of the note, and on a phone of the tools
+    for (const w of [320, 390, 1024, 1440]) { await d.setViewportSize({ width: w, height: w > 640 ? 800 : 700 }); await frames(); await watch.tool(d, '[data-act="fit"]'); await d.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'));
+      const hid = await d.evaluate(() => { const box = ['#bempty', '#bbar'].map(q => document.querySelector(q).getBoundingClientRect()).filter(r => r.height);
+        return [...document.querySelectorAll('.btok')].filter(e => { const t = e.getBoundingClientRect(); return t.left < 0 || t.right > innerWidth || box.some(b => t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top); }).map(e => e.getAttribute('aria-label')); });
+      ok('#1123. ' + w + ': at Fit no token is behind the note or the tools', !hid.length, hid); }
     await shots('unrolled');
 
     // ── turns on ───────────────────────────────────────────────────────────────────────────────────────────────────

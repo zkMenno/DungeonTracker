@@ -950,6 +950,7 @@ body:has(main.helpmain,main.legalpage) > header.top{position:sticky;top:var(--st
 .helpsech:focus-visible{outline:2px solid var(--brass);outline-offset:4px}
 .helpsec.shut{padding-top:14px;padding-bottom:14px}
 .helpbody{padding-top:4px}
+.helpic{white-space:nowrap}
 .helpsec:focus-visible{outline:var(--focus-ring);outline-offset:2px}   /* opened by its address: brass, not the browser's white (#1114) */
 .helpsec h3:focus{outline:none;box-shadow:0 2px 0 var(--brass)}   /* focused only by a jump: a brass underline */
 .helpsec,.helpsec h3{scroll-margin-top:var(--helpbar,150px)}

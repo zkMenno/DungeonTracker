@@ -183,6 +183,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       const px = await q.screenshot({ clip: x }), rgb = await q.evaluate(async b => { const im = new Image(); im.src = 'data:image/png;base64,' + b; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); }, px.toString('base64'));
       ok('#1114. ' + w + ' ' + scheme + ': the search box\'s top is painted', rgb[0] > 200 && rgb[1] < 60 && rgb[2] > 200, rgb);
       await q.evaluate(() => { document.querySelector('#helpq').style.background = ''; }); await q.screenshot({ path: watch.shot('helppage-map-' + w + '-' + scheme + '.png') }); }
+    // an icon and the word after it share a line, at every width
+    await q.setViewportSize({ width: 390, height: 800 }); await q.click('.helpall'); await calm(q); const apart = new Set();
+    for (const w of [320, 345, 390, 430]) { await q.setViewportSize({ width: w, height: 800 }); (await q.evaluate(() => [...document.querySelectorAll('.helpbody svg.ic')].filter(i => i.nextSibling && /^\s\S/.test(i.nextSibling.data || '')).filter(i => {
+      const r = document.createRange(); r.setStart(i.nextSibling, 1); r.setEnd(i.nextSibling, 2); return r.getBoundingClientRect().top > i.getBoundingClientRect().bottom; }).map(i => i.parentElement.textContent.slice(0, 40)))).forEach(x => apart.add(x)); }
+    ok('#1114. no icon ends a line while its word starts the next', !apart.size && await q.$$eval('.helpbody .helpic svg.ic', l => l.length) > 20, [...apart].slice(0, 5));
     await h2.close(); }
 
   // ── the pictures (#854): each in the front page's phone frame, with a caption, never wider than its column at 320 px;

@@ -194,7 +194,7 @@
   }
   function setCalW(w) {
     if (!cal) return;
-    cal.w = Math.max(120, Math.min(Math.min(innerWidth, innerHeight * CARD_W_CM / CARD_H_CM) - 16, w));
+    cal.w = Math.max(120, Math.min(Math.min(innerWidth, innerHeight * CARD_W_CM / CARD_H_CM) - 48, w));   // (48: the corner's handle stays on the screen, #1112)
     const c = $('#bminicard'); if (!c) return;
     c.style.width = cal.w + 'px'; c.style.height = (cal.w * CARD_H_CM / CARD_W_CM) + 'px';
   }

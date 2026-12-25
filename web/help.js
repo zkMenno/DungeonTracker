@@ -42,9 +42,10 @@
     }, 150);
   });
 
-  // an icon stays on the line of the word it stands for (#1114): the space after an emoji doesn't break
-  { const w = document.createTreeWalker(lay, NodeFilter.SHOW_TEXT);
-    for (let n; (n = w.nextNode());) { const t = n.data.replace(/(\p{Extended_Pictographic}\uFE0F?) /gu, '$1\u00a0'); if (t !== n.data) n.data = t; } }
+  // an icon stays on the line of the word it stands for (#1114): both in one box that doesn't break (web/icons.js has
+  // drawn the icons by now; a no-break space doesn't hold a picture)
+  lay.querySelectorAll('svg.ic').forEach(i => { const t = i.nextSibling, m = t && t.nodeType === 3 && /^\s\S+/.exec(t.data); if (!m) return;
+    const box = el('span', 'helpic'); i.replaceWith(box); box.append(i, m[0]); t.data = t.data.slice(m[0].length); });
 
   // ── 2. Folding ────────────────────────────────────────────────────────────────────────────────────────────────
   const used = new Set();

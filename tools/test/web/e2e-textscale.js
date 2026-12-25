@@ -157,6 +157,7 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
   for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 844 }); await scale(2); await p.goto(B + '/'); await p.waitForSelector('.homelayout > .hometabs button');
     const T = await p.evaluate(async () => { const n = document.querySelector('.homelayout > .hometabs'), f = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), one = () => ({ l: n.classList.contains('morel'), r: n.classList.contains('morer'), more: n.scrollWidth - n.clientWidth });
       document.querySelector('[data-hometab=chars]').click(); await f(); const a = one(); document.querySelector('[data-hometab=data]').click(); await f(); const z = one(); document.querySelector('[data-hometab=chars]').click(); return { a, z }; });
+    await p.waitForFunction(() => !document.querySelector('.hometabs').getAnimations({ subtree: true }).some(x => x.playState === 'running'));
     await p.screenshot({ path: path.join(OUT, 'textscale-hometabs-' + w + '.png') });
     ok('home tabs at ' + w + ' px and 200 %: an arrow where more tabs follow, on the side they are', T.a.more > 4 ? T.a.r && !T.a.l && T.z.l && !T.z.r : !T.a.r && !T.z.l, T); }
   { const tid = (await watch.call(p, '/api/tables')).j.tables[0].id, ty = { gobt: { id: 'gobt', name: 'Goblin', ac: 13, hp: 7, kind: 'Small humanoid', atk: [] } };
