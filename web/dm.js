@@ -397,7 +397,7 @@
     const n = (($('#dmname') || {}).value || '').trim(); if (!n || st.working) return;
     st.makeName = n; st.makeAsk = !sure && items.dirty();
     if (st.makeAsk) { st.makeMsg = ''; paint(); $('#mkleaveno').focus(); return; }
-    st.working = true; const b = $('#dmmakego') || $('#mkleaveyes'); if (b) b.disabled = true;
+    st.working = true; box.querySelectorAll('#dmmake button, #dmbackto').forEach(b => { b.disabled = true; });   // (no way back to a form the new table is about to close)
     try { const r = await api('/api/tables', { name: n, dm: true }); st.makeMsg = ''; store.set('dm-table', r.table.id); addDone(); await loadTables(); }
     catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; paint(); }
     st.working = false;
@@ -1041,7 +1041,8 @@
       case 'dmretry': return loadTables();
       case 'dmmakego': return makeTable();
       case 'mkleaveyes': return makeTable(true);
-      case 'mkleaveno': { addDone(); st.tab = 'items'; paint(); showTab('items'); const n = document.getElementById(items.field()); if (n) n.focus(); return; }
+      case 'mkleaveno': { const n0 = st.makeName; addDone(); st.makeName = n0;   // (the table's name waits for the next time)
+        st.tab = 'items'; paint(); showTab('items'); const n = document.getElementById(items.field()); if (n) n.focus(); return; }
       case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
       case 'dmnewcode': { st.ask = { k: 'code' }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       case 'dmaskno': st.ask = null; paint(); return;
