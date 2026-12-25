@@ -2,9 +2,10 @@
 //   the coverage ratchet's verdicts (tools/coverage.js judge): a part below its baseline minus the slack fails, a small
 //   wobble passes, a part not measured this run never fails, and a check of one part ignores the other;
 //   the live-release rules (tools/release-eligible.js sensitive): each kind of sensitive file stops an automatic release,
-//   ordinary engine, UI, text and test changes don't, and Paris time is read in Paris (the night block).
+//   ordinary engine, UI, text and test changes don't, and Paris time is read in Paris (the night block);
+//   the lane a branch may take (laneOf): sensitive files leave the fast lane, mixed files ask the reviewer.
 const { judge, SLACK } = require('../coverage.js');
-const { sensitive, parisHour } = require('../release-eligible.js');
+const { sensitive, laneOf, parisHour } = require('../release-eligible.js');
 let fails = 0;
 const check = (name, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + name); if (!ok) fails++; };
 
@@ -34,4 +35,7 @@ for (const f of ['src/engine/08b-spells.js', 'web/board.js', 'src/app.css', 'src
 check('release: one sensitive file among many is enough', sensitive(['src/app.css', 'README.md', 'server/pb_hooks/ddb.pb.js']).length === 1);
 check('release: 21:30 UTC in December is 22 in Paris (night)', parisHour(new Date('2026-12-08T21:30:00Z')) === 22);
 check('release: 06:59 UTC in July is 8 in Paris (day)', parisHour(new Date('2026-07-08T06:59:00Z')) === 8);
+for (const [lane, f] of [['fast', ['src/app.css', 'web/board.js', 'README.md']], ['look', ['web/index.js', 'src/app.css']], ['look', ['web/index-account.js']], ['look', ['PIPELINE.md']],
+  ['merge', ['web/index.js', 'server/pb_hooks/ddb.pb.js']], ['merge', ['web/sheet-boot.js']], ['merge', ['src/legal.html']], ['merge', ['src/engine/03-play-state.js']], ['merge', ['tools/gates.sh']]])
+  check(`lane: ${f.join(' + ')} → ${lane}`, laneOf(f).lane === lane);
 process.exit(fails ? 1 : 0);

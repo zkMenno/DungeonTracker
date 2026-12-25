@@ -13,6 +13,10 @@
 // may go without Menno.
 //
 //   node tools/release-eligible.js [--from <live sha>] [--to <staging sha>]   (defaults origin/main and origin/staging)
+//   node tools/release-eligible.js --tier   the same list on this branch (origin/staging...HEAD), before the fast lane
+//     (Menno, 25 Dec 2026: the diff sets the tier, not the builder's own label). It can only raise a tier: exit 0 no
+//     sensitive file, 1 tier 2, 3 only files that hold sensitive code beside plain screens or rules (LOOK): tier 1 when
+//     the fresh reviewer writes why. Needs only git.
 // Exit 0 eligible, 1 not (reasons listed: Menno ships), 2 can't tell. Needs `gh` (REST) and both commits in git
 // (`git fetch --depth=200 origin main:refs/remotes/origin/main staging:refs/remotes/origin/staging`).
 const { execFileSync } = require('child_process');
@@ -46,6 +50,14 @@ function sensitive(files) {
   for (const f of files) for (const [re, why] of SENSITIVE) if (re.test(f)) { out.push(`${f}: ${why}`); break; }
   return out;
 }
+// Sensitive files that also hold plain layout, or rule texts: of 111 fast-lane landings since 28 Nov, 31 touched a file on
+// the list above, most of them only web/index.js for looks. The file alone can't tell; a reviewer who read the diff can.
+const LOOK = /^(web\/(index(-[a-z0-9-]+)?|admin)\.js|src\/(signed-in|admin|head)\.html|(REVIEW|CLAUDE|PIPELINE)\.md|\.claude\/agents\/[^/]+)$/;
+/** The lane a list of changed files may take: { lane: 'fast' | 'look' | 'merge', reasons }. */
+function laneOf(files) {
+  const reasons = sensitive(files), hard = reasons.filter(r => !LOOK.test(r.slice(0, r.indexOf(': '))));
+  return hard.length ? { lane: 'merge', reasons: hard } : { lane: reasons.length ? 'look' : 'fast', reasons };
+}
 /** Paris hour (0-23) for a Date: the night block is 22:00-08:00. */
 const parisHour = (d = new Date()) => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(d);
 
@@ -54,6 +66,15 @@ if (require.main === module) {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const gh = p => JSON.parse(execFileSync('gh', ['api', p], { encoding: 'utf8' }));
   const cant = m => { console.log(`Can't tell: ${m}`); process.exit(2); };
+  if (process.argv.includes('--tier')) {
+    let changed;
+    try { changed = git('diff', '--name-only', '--no-renames', 'origin/staging...HEAD').split('\n').filter(Boolean); } catch { cant('git lacks origin/staging or its history: git fetch --depth=200 origin staging'); }
+    if (!changed.length) cant('no committed change against origin/staging');
+    const { lane, reasons } = laneOf(changed);
+    console.log({ fast: 'No sensitive file: the fast lane is open if the job is tier 1.', merge: 'TIER 2: not in the fast lane.', look: 'LOOK: tier 1 only when the fresh reviewer writes "Tier 1 stands: <why>" for these files.' }[lane]);
+    for (const x of reasons) console.log('  ' + x);
+    process.exit({ fast: 0, merge: 1, look: 3 }[lane]);
+  }
   let from, to, files;
   try { from = git('rev-parse', arg('--from') || 'origin/main'); to = git('rev-parse', arg('--to') || 'origin/staging'); }
   catch { cant('git lacks origin/main or origin/staging: git fetch --depth=200 origin main:refs/remotes/origin/main staging:refs/remotes/origin/staging'); }
@@ -76,4 +97,4 @@ if (require.main === module) {
   if (reasons.length) { console.log('NOT eligible for an automatic release (Menno ships):'); for (const x of reasons) console.log('  ' + x); process.exit(1); }
   console.log(`Eligible: nothing sensitive. After tools/check-pages.js on staging is clean and looked at: git push origin ${to}:refs/heads/main`);
 }
-module.exports = { sensitive, parisHour, SENSITIVE };
+module.exports = { sensitive, laneOf, parisHour, SENSITIVE };
