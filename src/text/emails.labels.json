@@ -24,6 +24,10 @@
     "deleteAccount": [
       "Code email: what the code is for (deleting the account)",
       "Completes “Here’s your code to …:”."
+    ],
+    "linkLogin": [
+      "Code email: what the code is for (linking a Google, Apple, Discord or Twitch login)",
+      "Completes “Here’s your code to …:”."
     ]
   },
   "moved": {
@@ -36,6 +40,16 @@
     "lead": "Email to the old address: text",
     "note": "Email to the old address: small print",
     "noteSupport": "Text: Our support team made this change after a…"
+  },
+  "linked": {
+    "_": [
+      "Email: a social login was linked",
+      "Sent to the account’s address after a Google, Apple, Discord or Twitch login is linked."
+    ],
+    "subject": "Email after linking a login: subject",
+    "title": "Email after linking a login: heading",
+    "lead": "Email after linking a login: text",
+    "note": "Email after linking a login: small print"
   },
   "codes": {
     "_": [

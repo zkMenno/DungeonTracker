@@ -6,6 +6,8 @@
 // by the poll, and by the storage event from another tab); a pop-up that went through another site (the provider)
 // closes itself, whether the sign-in worked or not.
 // Screenshots at 390 px, light and dark: signedin-<light|dark>.png and signin-failed-<light|dark>.png in $OUT.
+// After linking a login under Settings (#1083, a mark in localStorage) the same page has link words, waits for the mark to say
+// done (a token is there all along) and its failed button goes home; an old mark counts for nothing.
 // Run: node tools/test/web/e2e-signedin.js [server URL], or as part of bash tools/test.sh web. Needs no account.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = watch.B;
@@ -62,6 +64,19 @@ const B = watch.B;
     await p.evaluate(() => localStorage.removeItem('pocketbase_auth'));
     await ctx.close();
   }
+  // 4b. linking a login (#1083)
+  for (const scheme of ['light', 'dark']) { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme, reducedMotion: 'reduce' }), p = await ctx.newPage(); watch(p, errs);
+    const mark = (ago, done) => p.evaluate(([ago, done]) => { localStorage.setItem('pocketbase_auth', JSON.stringify({ token: 'x.y.z', record: null })); localStorage.setItem('dt-link', JSON.stringify({ at: Date.now() - ago, done })); }, [ago, done]);
+    await p.goto(B + '/legal.html'); await mark(0, false); await p.goto(B + '/signed-in.html'); await p.waitForTimeout(1200); const a = await look(p);
+    ok(scheme + ': linking a login: link words that don\'t say it worked, and it waits though a token is there', a.id === 'linkok' && !/sign.?in|linked!/i.test(a.title) && a.buttons[0].href === '/' && !a.lone.length && !a.sideways && new URL(p.url()).pathname === '/signed-in', a);
+    await p.screenshot({ path: watch.shot('signedin-link-' + scheme + '.png'), fullPage: true });
+    await p.evaluate(() => localStorage.setItem('dt-link', JSON.stringify({ at: Date.now(), done: true }))); await p.waitForURL(u => new URL(u).pathname === '/', { timeout: 5000 }).catch(() => {});
+    ok(scheme + ': …once the app tab is done, it goes home', new URL(p.url()).pathname === '/', p.url());
+    await p.goto(B + '/legal.html'); await mark(0, true); await p.goto(B + '/signed-in.html?failed=1'); await p.waitForTimeout(500); const f = await look(p);
+    ok(scheme + ': …cancelled at the service: "Nothing was linked", its button home, not to the sign-in', f.id === 'linkfail' && /Nothing was linked/.test(f.title) && f.buttons[0].href === '/' && !f.lone.length, f);
+    await p.screenshot({ path: watch.shot('signedin-link-failed-' + scheme + '.png'), fullPage: true });
+    await mark(11 * 60000, false); await p.goto(B + '/signed-in.html?failed=1'); await p.waitForTimeout(500); ok(scheme + ': …a mark older than 10 minutes: the sign-in words', (await look(p)).id === 'signedfail');
+    await ctx.close(); }
   // 5. the sign-in finishes in ANOTHER tab while this one waits (the real case): the storage event, not the poll.
   // The poll gives up after 15 s, so waiting past that leaves only the storage event to bring this tab home.
   { const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage(), q = await ctx.newPage(); watch(p, errs); watch(q, errs);

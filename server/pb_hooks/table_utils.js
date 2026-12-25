@@ -1079,7 +1079,7 @@ module.exports.STORE_SWEEP = [
   ["char-new:", swList(10 * SW_M)], ["ddb-rl:", swList(10 * SW_M)], ["note-rl:", swList(SW_M)], ["note-site", swList(SW_H)],
   ["mail-to:", swList(SW_H)], ["mail-new", swList(SW_H)],                    // mail_utils.js allowMail
   ["otp-try:", swPart(1, 15 * SW_M)], ["pw-try:", swPart(1, 15 * SW_M)],     // a code lives 10 minutes; password tries 15
-  ["acct-ask:", swPart(0, SW_M)], ["del-ok:", swPart(0, 10 * SW_M)], ["acct:", swAt(10 * SW_M)],   // account.pb.js (#453)
+  ["acct-ask:", swPart(0, SW_M)], ["del-ok:", swPart(0, 10 * SW_M)], ["link-ok:", swPart(0, 10 * SW_M)], ["acct:", swAt(10 * SW_M)],   // account.pb.js (#453)
   ["ddbf:", swPart(0, 5 * SW_M)], ["ddbap:", swPart(0, 0)],                  // D&D Beyond facts; always-prepared spells: their own end
   ["seat-facts:", swAt(6 * SW_H)],                                           // board_hooks.js sheetFacts: worked out again on a read
   ...["stafflock", "stafft", "totpnew"].map(p => [p + ":", swStaff(15 * SW_M)]), ["stafffail:", swStaff(SW_H)], ["stepfail:", swStaff(SW_H)],

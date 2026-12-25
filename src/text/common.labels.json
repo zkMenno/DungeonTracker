@@ -336,7 +336,13 @@
     "failedEyebrow": "Sign-in didn’t work: small line above the heading",
     "failedTitle": "Sign-in didn’t work: heading",
     "failedText": "Sign-in didn’t work: the text",
-    "retry": "Sign-in didn’t work: the button back to the sign-in"
+    "retry": "Sign-in didn’t work: the button back to the sign-in",
+    "linkEyebrow": "Back from linking a login (Settings): small line above the heading",
+    "linkTitle": "Back from linking a login: heading",
+    "linkText": "Back from linking a login: the text (shown before the app knows if it worked)",
+    "linkFailedEyebrow": "Linking didn’t work: small line above the heading",
+    "linkFailedTitle": "Linking didn’t work: heading",
+    "linkFailedText": "Linking didn’t work: the text"
   },
   "beta": {
     "_": [

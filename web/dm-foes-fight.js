@@ -263,8 +263,9 @@
     if (open) {
       h += '<div class="foebody"><div class="foehpedit"><label class="small muted" for="foeamt">{{home.dm.foes.amount}}</label>'
         + '<input id="foeamt" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4" value="' + esc(S.amt) + '" placeholder="0">'
-        + '<button type="button" class="btn" data-foeheal="' + c.id + '">{{home.dm.foes.heal}}</button>'
-        + '<button type="button" class="btn danger" data-foehurt="' + c.id + '">{{home.dm.foes.hurt}}</button></div>';
+        // Damage left, Heal right, with the sheet's hearts: the same place on the sheet, the map and here (#1112)
+        + '<button type="button" class="btn dmgb" data-foehurt="' + c.id + '"><span aria-hidden="true">💔</span> {{home.dm.foes.hurt}}</button>'
+        + '<button type="button" class="btn healb" data-foeheal="' + c.id + '"><span aria-hidden="true">💚</span> {{home.dm.foes.heal}}</button></div>';
       const acts = ty.atk.map((a, i) => [a, i]).filter(([a]) => a.hit !== null || a.dmg || a.rc);
       if (acts.length) h += '<div class="foeatks">' + acts.map(([a, i]) => { const spent = c.sp.includes(i);
           return '<button type="button" class="btn' + (spent ? ' spent' : '') + '" data-foeatk="' + c.id + ':' + i + '"' + (S.busy || spent ? ' disabled' : '') + '>' + atkLabel(a) + (spent ? ' <span class="foerc">{{home.dm.foes.spent}}</span>' : '') + '</button>'; }).join('')
