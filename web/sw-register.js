@@ -25,18 +25,16 @@
 (function () {
   // get: localStorage read that returns null when storage is blocked
   const d = document.documentElement, get = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-  // who is signed in on this device, by a saved session that hasn't run out: 'users' (a player), 'board_guests' (a shared
-  // screen or a stream's link) or '' (the pages check it with the server themselves)
-  const hasAuth = (() => { try {
-    const a = JSON.parse(get('pocketbase_auth') || 'null'), tok = a && a.token;
-    if (!tok) return '';
-    const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return !p.exp || p.exp * 1000 > Date.now() ? (a.record && a.record.collectionName) || 'users' : '';
-  } catch (_) { return ''; } })();
   // On the home page (/), hide #landing before first paint when signed in (or heading straight to sign-in), so
   // signed-out visitors paint the front page immediately with zero CLS while signed-in players never see it flash.
   if (location.pathname === '/') {
     const h = location.hash, next = new URLSearchParams(location.search).get('next');
+    const hasAuth = (() => { try {
+      const a = JSON.parse(get('pocketbase_auth') || 'null'), tok = a && a.token;
+      if (!tok) return false;
+      const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return !p.exp || p.exp * 1000 > Date.now();
+    } catch (_) { return false; } })();
     if (h === '#signin' || next || (hasAuth && h !== '#front')) d.classList.add('home-app');
   }
   // [key, name, emoji, swatch: dark background, accent, light background] per look, pirate first: filled in by
@@ -90,9 +88,7 @@
   // Every page without a character (front page, sign-in, the account pages, Privacy & terms) wears the pirate look
   // with a symbol of every look among the background dice; only light/dark follows this device's choice.
   // index.js still calls Skin.front(true/false) when it shows or leaves a screen.
-  // dark: a page that is dark until light or dark is picked: the front page, the sign-in card and every page while signed
-  // out. Signed in, the pages follow the device, as the sheets do (#1129, Menno, 25 Dec).
-  let front = !who, dark = front && !(hasAuth === 'users' && (location.pathname !== '/' || d.classList.contains('home-app')));
+  let front = !who;
   // A device's first visit picks one of the looks at random as its default and keeps it (Menno, 2 Dec: not every new
   // device in Pirate). Automated browsers (navigator.webdriver: the tests, help-shots) keep pirate, so pictures and
   // checks stay the same run to run.
@@ -119,18 +115,18 @@
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', bar); } catch (_) {}
   addEventListener('load', bar);
   // light/dark for this page: the character's own, else this device's choice (☰ → Light / Dark / Auto); with no choice
-  // yet, public pages are dark, the brand's default look (Menno, 9 Nov); signed-in pages and sheets follow the device
-  const modeNow = () => own().mode || get('dt-mode') || (dark ? 'dark' : '');
+  // yet, public pages are dark, the brand's default look (Menno, 9 Nov), and character pages follow the device
+  const modeNow = () => own().mode || get('dt-mode') || (front ? 'dark' : '');
   apply(cur, modeNow());
   // list: the skins for the picker; who: this page's character ('' if none); skin()/mode(): the current choice;
-  // front(on, signedIn): entering/leaving a public screen, or one of the signed-in pages; set(s, m): save a new choice for this page's character and apply it
+  // front(on): entering/leaving a public screen; set(s, m): save a new choice for this page's character and apply it
   // (on a page without one, only m is kept, as this device's light/dark); own(): this character's saved choices; dice(look) / setDice(look, k):
   // this character's dice set for a look; asked(): mark that "Pick a theme" was shown for this character
   window.Skin = {
     list: SKINS,
     who,
     skin: () => cur || 'pirate',
-    front(on, signedIn) { const k = !!on && !signedIn; if (front === !!on && dark === k) return; front = !!on; dark = k; apply(cur, modeNow()); },
+    front(on) { if (front === !!on) return; front = !!on; apply(cur, modeNow()); },
     mode: () => d.getAttribute('data-theme') || 'auto',
     set(s, m) {
       if (KEY) { keep({ skin: s, mode: m }); return apply(s, m); }
