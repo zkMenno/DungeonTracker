@@ -157,10 +157,12 @@ function showTab(k){
   // the first change of tab brings the "Arrange it" tips (§99, #82), once the new tab has settled
   if (was && was !== k && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(2), 500);
 }
-// Scroll the tab strip so the open tab shows with a little room beside it. (During render() it waits for render's
+// Scroll the tab strip so the open tab shows whole, clear of the fade and the ‹ › arrow over the strip's ends (44 px,
+// app.css .tabwrap::after; #1098: it sat half under them). A tab too wide for that is centred. (During render() it waits for render's
 // frame, §4 batchLayout: it measures the tabs.)
 function tabIntoView(){
   if (measureLater(tabIntoView)) return;
   const nav = $('#tabs'), act = nav && nav.querySelector('[aria-selected="true"]');
-  if (nav && act) { const l = act.offsetLeft - nav.offsetLeft, r = l + act.offsetWidth; if (l < nav.scrollLeft + 24) nav.scrollLeft = Math.max(0, l - 32); else if (r > nav.scrollLeft + nav.clientWidth - 24) nav.scrollLeft = r - nav.clientWidth + 32; }
+  if (nav && act) { const w = nav.clientWidth, room = Math.max(0, Math.min(44, (w - act.offsetWidth) / 2)), l = act.offsetLeft - nav.offsetLeft - room, r = l + act.offsetWidth + 2 * room;
+    if (l < nav.scrollLeft) nav.scrollLeft = Math.max(0, l); else if (r > nav.scrollLeft + w) nav.scrollLeft = r - w; }
 }

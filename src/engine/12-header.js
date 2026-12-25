@@ -199,12 +199,13 @@ function statsTile(){
   return '<button type="button" class="vt tile ctile" data-act="statsmenu" aria-expanded="'+(drawerKind==='stats')+'" aria-label="{{attr:sheet.header.coreStatsOpen}}"><div class="k kc"><span class="kl">{{sheet.header.coreStats}}</span><span class="ks" aria-hidden="true">{{sheet.header.coreStatsShort}}</span></div><div class="v" aria-hidden="true">⬡</div></button>';
 }
 // a Core tile in the ability tiles' design: emoji and name, the number big, what the number is under it
-const coreTile = (term, emo, name, val, what) => '<button class="ab tile" data-term="'+esc(term)+'" aria-label="'+esc(name+' '+val)+'"><div class="k"><span class="ae" aria-hidden="true">'+emo+'</span>'+esc(name)+'</div><div class="m">'+esc(val)+'<small>'+what+'</small></div></button>';
+// (unit: 'm' for a distance in metres; §3b turns the number and the label into feet, #1098: the tile said "9 metres" beside 30 ft)
+const coreTile = (term, emo, name, val, what, unit) => '<button class="ab tile" data-term="'+esc(term)+'" aria-label="'+esc(name+' '+val+(unit ? ' '+unit : ''))+'"><div class="k"><span class="ae" aria-hidden="true">'+emo+'</span>'+esc(name)+'</div><div class="m">'+(unit ? '<span data-u="'+unit+'">'+esc(val)+'</span>' : esc(val))+'<small>'+what+'</small></div></button>';
 function statsDrawer(){
   return '<div class="tdr sdr">'+dhead('⬡', '{{plain:sheet.header.coreStats}}', '')
     + '<hr class="ddiv"><h3 class="sdh">{{sheet.header.core}}</h3><div class="abil sdcore">'
     + coreTile('Armour Class', '🛡️', '{{plain:sheet.header.armour}}', String(D.ac), '{{sheet.header.armourClass}}')
-    + coreTile('Speed', '👢', '{{plain:sheet.header.speed}}', String(effSpeed()), '{{sheet.header.metres}}')
+    + coreTile('Speed', '👢', '{{plain:sheet.header.speed}}', String(effSpeed()), IMP() ? '{{sheet.header.feet}}' : '{{sheet.header.metres}}', 'm')
     + coreTile('Initiative', '⚡', '{{plain:sheet.header.initiative}}', sgn(D.initiative), '{{sheet.stats.rollBonus}}')
     + '</div><h3 class="sdh">{{sheet.stats.abilities}}</h3>'+abilitiesHtml()
     + '<h3 class="sdh">{{sheet.stats.senses}}</h3><div class="sdsenses">'+sensesHtml()+'</div>'   // passives and senses, the Stats tab's compact list (#198 item 18)
