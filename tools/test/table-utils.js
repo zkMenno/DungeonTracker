@@ -132,12 +132,12 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   const old = { 'board-rl:a': String(NOW - 2 * H), 'board-pic:a': String(NOW - 2 * H), 'board-link-make:a': String(NOW - 2 * H),   // #313
     'seat-facts:c': JSON.stringify({ at: NOW - 7 * H }), 'blink-wait:a': String(NOW - 16 * M), 'board-ask:a': String(NOW - 16 * M),   // #389
     'codm-rl:a': String(NOW - 16 * M), 'journal-rl:a': String(NOW - 16 * M), 'make-rl:a': String(NOW - 25 * H),
-    'otp-try:o': '2|' + (NOW - 16 * M), 'acct:u': JSON.stringify({ at: NOW - 11 * M }), 'acct-ask:u': String(NOW - 2 * M), 'ddbap:x': (NOW - 1) + '|[]',
+    'otp-try:o': '2|' + (NOW - 16 * M), 'acct:u': JSON.stringify({ at: NOW - 11 * M }), 'acct-ask:u': String(NOW - 2 * M), 'link-ok:u': (NOW - 11 * M) + '|google|k', 'ddbap:x': (NOW - 1) + '|[]',
     'ddbf:x': (NOW - 6 * M) + '|{}', 'stafft:s': JSON.stringify({ exp: NOW - 1 }), 'stepfail:s': JSON.stringify({ at: NOW - 2 * H }),
     'atk:r': JSON.stringify({ at: NOW - 16 * M }), 'dof:r2': 'r', 'hurt:t': JSON.stringify([{ at: NOW - 16 * M }]),
     'fchg:t': JSON.stringify({ l: [{ at: NOW - 13 * H }] }), 'fbmail:2026-11-30': '3', 'fbmail:report:2026-11-30': '3', 'note-site': String(NOW - 2 * H), 'atk:bad': '{' };
   const fresh = { 'board-rl:b': String(NOW - 30 * M), 'seat-facts:d': JSON.stringify({ at: NOW - H }), 'blink:b': String(NOW - 5 * M),
-    'make-rl:b': String(NOW - 23 * H), 'otp-try:p': '1|' + (NOW - M), 'acct:v': JSON.stringify({ at: NOW - M }), 'ddbap:y': (NOW + H) + '|[]',
+    'make-rl:b': String(NOW - 23 * H), 'otp-try:p': '1|' + (NOW - M), 'acct:v': JSON.stringify({ at: NOW - M }), 'link-ok:v': (NOW - M) + '|google|k', 'ddbap:y': (NOW + H) + '|[]',
     'stafft:t': JSON.stringify({ exp: NOW + M, at: NOW - M }), 'atk:s': JSON.stringify({ at: NOW - M }), 'dof:s2': 's',
     'hurt:u': JSON.stringify([{ at: NOW - 20 * M }, { at: NOW - M }]), 'fbmail:2026-12-01': '3', 'fbmail:report:2026-12-01': '3', 'mail-day': String(NOW - 2 * H), 'other:x': 'kept' };
   for (const [k, v] of Object.entries(Object.assign({}, old, fresh))) mem.set(k, v);
@@ -154,6 +154,17 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   check('…the guard sees keys built into a name first and keys with no colon (blink, note-site: #778)', used.has('blink') && used.has('note-site'), [...used]);
   const missed = [...used].filter(p => !u.STORE_SWEEP.some(r => r[0] === p + ':' || r[0] === p));   // a key with no colon (note-site) has its row as is
   check('every limiter prefix in the hooks (' + used.size + ') has a clean-up row', used.size > 20 && !missed.length, missed); }
+
+// ── the permission to link a social login (link_utils.js, #1083): once, its own service, 10 minutes ──
+{ const L = require('../../server/pb_hooks/link_utils.js'), T = Date.UTC(2026, 11, 25), M = 60000, mem = new Map(), st = { set: (k, v) => mem.set(k, v), setFunc: (k, f) => mem.set(k, f(mem.get(k))) };
+  L.give(st, 'u', 'google', 'KEY', T);
+  check('a link key: refused for another player, another service, a wrong or empty key', !L.take(st, 'v', 'google', 'KEY', T) && !L.take(st, 'u', 'apple', 'KEY', T) && !L.take(st, 'u', 'google', 'NO', T) && !L.take(st, 'u', 'google', '', T));
+  const got = L.take(st, 'u', 'google', 'KEY', T + 9 * M);
+  check('…then taken once', !!got && !L.take(st, 'u', 'google', 'KEY', T + 9 * M));
+  L.putBack(st, 'u', got);
+  check('…given back it works again, but its 10 minutes don\'t start over', !L.take(st, 'u', 'google', 'KEY', T + 11 * M) && !!L.take(st, 'u', 'google', 'KEY', T + 10 * M));
+  L.give(st, 'u', 'google', 'NEWER', T + 9 * M); L.putBack(st, 'u', got);
+  check('…and never replaces a newer one', !L.take(st, 'u', 'google', 'KEY', T + 9 * M) && !!L.take(st, 'u', 'google', 'NEWER', T + 9 * M)); }
 
 // ── the DM's enemies on the account (foes_utils.js; DM tools phase 3) ──
 { const f = require('../../server/pb_hooks/foes_utils.js'), NOW = Date.UTC(2026, 10, 11);

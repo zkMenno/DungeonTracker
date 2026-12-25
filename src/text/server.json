@@ -8,7 +8,7 @@
     "thatCodeHasExpired": "That code has expired. Ask for a new one.",
     "passwordsAre8To": "Passwords are 8 to 72 characters.",
     "tooManyChanges": "Too many account changes at once. Wait a minute and try again.",
-    "passwordOnAccountTab": "Change your password on the Account tab.",
+    "passwordOnAccountTab": "Change your password on the Settings tab.",
     "tooManyWrongCodes": "Too many wrong codes. Ask for a new one.",
     "oneOfTheCodes": "One of the codes isn’t right. Check both emails and type them again.",
     "thatCodeIsnT": "That code isn’t right. Check the code in the email and type it again.",
@@ -17,7 +17,13 @@
     "codeGone": "That code was already used or has run out. Ask for a new one.",
     "tooManyPasswords": "Too many wrong passwords for this account. Wait 15 minutes, or sign in with an emailed code.",
     "signOutFirst": "Sign out first, then sign in with that account.",
-    "signUpWithCode": "New accounts start with an emailed code, or with Google, Apple, Discord or Twitch. You can add a password afterwards under Account."
+    "linkNoService": "That service can’t be linked right now.",
+    "linkUnverified": "Confirm your email first: leave the table and sign in once with an emailed code.",
+    "linkSignedOut": "You were signed out meanwhile, so nothing was linked. Sign in and try again.",
+    "linkAgain": "Your code has run out. Ask for a new one.",
+    "linkTaken": "That login already belongs to another Dungeon Tracker account, so it can’t be linked here. Pick another one.",
+    "linkOther": "A different login of this service is linked already. Disconnect that one first.",
+    "signUpWithCode": "New accounts start with an emailed code, or with Google, Apple, Discord or Twitch. You can add a password afterwards under Settings."
   },
   "admin": {
     "thatCodeIsnT": "That code isn’t right. Check it and type it again.",

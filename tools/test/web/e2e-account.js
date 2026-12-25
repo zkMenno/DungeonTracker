@@ -46,9 +46,9 @@ const B = watch.B, MAIL = watch.MAIL;
   // Google sign-in) shows with Disconnect, and Disconnect takes it off for good
   await p.waitForFunction(() => /None linked/.test((document.querySelector('#seclinktxt') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
   ok('Account: no Google/Apple/Discord/Twitch login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
-  ok('…titled in plain words on one line, "Sign in with a social account" (no "Social Login (OAuth)", no provider list; #875, #969), with how linking works', await p.evaluate(() => { const t = document.querySelector('.secsocial').textContent;
+  ok('…titled in plain words on one line, "Sign in with a social account" (no "Social Login (OAuth)", no provider list; #875, #969)', await p.evaluate(() => { const t = document.querySelector('.secsocial').textContent;
     const b = document.querySelector('.secsocial b'), lh = parseFloat(getComputedStyle(b).lineHeight) || 1.45 * parseFloat(getComputedStyle(b).fontSize), lines = b.getBoundingClientRect().height < 1.5 * lh;   // one line at 390 px (it sits in a grid cell, so its height tells)
-    return lines && getComputedStyle(document.querySelector('.secsocial'), '::before').height === '1px' && !/OAuth|Social Login/.test(t) && /Sign in with a social account/.test(t) && /email address/.test((document.querySelector('.seclinkhow') || {}).textContent || ''); }));
+    return lines && getComputedStyle(document.querySelector('.secsocial'), '::before').height === '1px' && !/OAuth|Social Login/.test(t) && /Sign in with a social account/.test(t) && document.querySelector('#seclinkhow').hidden && !document.querySelector('[data-link]'); }));   // (this server offers no service: no Link row; linking itself: e2e-linklogin)
   { const su = { token: await watch.su(B) };
     const uid = await p.evaluate(() => pb.authStore.record.id), users = await (await fetch(B + '/api/collections/users', { headers: { Authorization: su.token } })).json();
     await fetch(B + '/api/collections/_externalAuths/records', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: su.token },
