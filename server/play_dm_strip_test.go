@@ -17,7 +17,7 @@ const giftState = `{"stamp":1,"hp":12,"addm":{` +
 	`"add-xyz":{"inv":{"id":"add-xyz","name":"Rope & Hook"},"had":0,"at":1734000000003}},` +
 	`"added":[{"inv":{"id":"add-gaaaaaaaaaaaaaaa","name":"Flame Tongue Shortsword"}},{"inv":{"id":"add-gccccccccccccccc","name":"Shown Ring"}},{"inv":{"id":"add-xyz","name":"Rope & Hook"}}],` +
 	`"ifx":{"77":{"on":1},"12":{"on":1}},"gear":{"add-gaaaaaaaaaaaaaaa:eq":true,"5:q":2},"spent":{"Flame Tongue Shortsword":1,"Arrows":3},` +
-	`"i_flame-tongue-shortsword":1,` +
+	`"i_flame-tongue-shortsword":1,"base":{"gear":{"add-gaaaaaaaaaaaaaaa:eq":true},"i_flame-tongue-shortsword":1,"spent":{"Flame Tongue Shortsword":1}},` +
 	`"at":{"addm.add-gaaaaaaaaaaaaaaa":1734000000001,"ifx.77":5,"i_flame-tongue-shortsword":6,"spent.Flame Tongue Shortsword":7,"gear.add-gaaaaaaaaaaaaaaa:eq":8,"hp":9},` +
 	`"by":{"ifx.77":"d1","i_flame-tongue-shortsword":"d1","spent.Flame Tongue Shortsword":"d1","hp":"d1"}}`
 
@@ -100,5 +100,22 @@ func TestSearchGuard(t *testing.T) {
 	}
 	if !subPrivate(`play/abcdefghijklmno?options=`+`{"query":{"filter":"state~'x'"}}`) || subPrivate(`play/abcdefghijklmno?options={"query":{"fields":"state"}}`) || subPrivate("play/abcdefghijklmno") {
 		t.Error("a live subscription: a filter naming state refused, plain fields and a bare topic pass")
+	}
+}
+
+// The player's settings go to nobody else: emptied in place, the rest byte for byte, also when the word stands
+// elsewhere (a value, a nested key, an escaped quote).
+func TestBlankPref(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"hp":3,"pref":{"favs":["Dagger","Flame \"x\" }"],"gearFav":["aadd-g1"]},"at":{"pref.favs":5}}`: `{"hp":3,"pref":{},"at":{"pref.favs":5}}`,
+		`{"pref": {"a":1} ,"hp":3}`:                                       `{"pref": {} ,"hp":3}`,
+		`{"notes":"pref","x":{"pref":{"a":1}},"y":"\\","pref":{"b":[1]}}`: `{"notes":"pref","x":{"pref":{"a":1}},"y":"\\","pref":{}}`,
+		`{"hp":3,"pref":{}}`:                                              `{"hp":3,"pref":{}}`,
+		`{"hp":3}`:                                                        `{"hp":3}`,
+		`null`:                                                            `null`,
+	} {
+		if got := string(blankPref([]byte(in))); got != want {
+			t.Errorf("blankPref(%s) = %s, want %s", in, got, want)
+		}
 	}
 }

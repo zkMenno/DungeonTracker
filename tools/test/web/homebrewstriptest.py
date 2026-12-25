@@ -48,6 +48,7 @@ def state(party=False):
     return {'hp': 9, USE: 1, 'addm': {K: {'inv': i, 'had': 0, 'at': now, 't': now + 1}, rope['id']: {'inv': rope, 'had': 0, 'at': now - 5, 't': now - 4}},
             'added': [{'inv': {k: i[k] for k in ('id', 'name', 'qty', 'equipped', 'filter', 'added')}, 'had': 0, 'at': now},
                       {'inv': rope, 'had': 0, 'at': now - 5}],
+            'pref': {'favs': ['Dagger', NAME], 'gearFav': ['a' + K]},   # the player's own settings: the owner's alone
             'at': {'addm.' + K: now + 1, USE: now + 2, 'hp': now}, 'by': {USE: 'dev1', 'hp': 'dev1'}}
 s, P = req('POST', '/api/collections/play/records', {'character': C['pip']['id'], 'state': state()}, tok('pip')); PID = (P or {}).get('id', 'x' * 15)
 check('(set-up: Pip\'s tracker holds the gift)', s == 200, [s, P])
@@ -56,6 +57,7 @@ def leaks(st):
     st = st or {}
     out = [k for k in (st.get('addm') or {}) if k == K] + [r['inv']['id'] for r in st.get('added') or [] if r.get('inv', {}).get('id') == K]
     out += [k for k in st if k == USE] + [k for k in (st.get('at') or {}) if K in k or k == USE] + [k for k in (st.get('by') or {}) if K in k or k == USE]
+    if st.get('pref'): out.append('pref')
     return out + (['the name'] if 'Flame' in json.dumps(st) else [])
 view = lambda t: req('GET', '/api/collections/play/records/' + PID, tok=t)
 rest = lambda st: (st or {}).get('hp') == 9 and 'add-ropeaaaa0001' in ((st or {}).get('addm') or {}) and len((st or {}).get('added') or []) == 1
@@ -96,6 +98,10 @@ while time.time() < end and got is None:
     except queue.Empty: continue
     if name and name.startswith('play') and d: got = (d.get('record') or {}).get('state')
 check('1 Bree\'s live update of Pip\'s tracker carries no word of it', s == 204 and got is not None and got.get('hp') == 8 and not leaks(got), [s, got and leaks(got)])
+
+pref = lambda t: (view(t)[1].get('state') or {}).get('pref')
+check('1 the player\'s own settings: whole for Pip and a superuser, empty for the DM, the co-DM and Bree', [bool(pref(tok('pip'))), bool(pref(SU))] == [True, True] and [pref(tok(n)) for n in ('dm', 'codm', 'bree')] == [{}, {}, {}],
+      [pref(tok(n)) for n in ('pip', 'dm', 'codm', 'bree')])
 
 # ── 2 the search guard ──
 bad = [('play', 'filter=' + q('state~"Flame"')), ('play', 'sort=state'), ('characters', 'filter=' + q('@collection.play.state~"Flame"')),
