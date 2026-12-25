@@ -768,7 +768,7 @@ body > #msg.bad::before{top:calc(12px + .125em)}
 .authlbl{display:block;font-weight:700;margin:0 0 4px}
 .authrow{display:flex;gap:8px;align-items:stretch}
 .authrow input{flex:1;min-width:0;font-size:1rem;padding:12px 16px}
-.authrow input::placeholder{font-size:min(1em,8vw)}   /* the example reads whole at 200 % text on a 320 px phone (#1159) */
+.authrow input::placeholder{font-size:min(1em,7vw)}   /* the example reads whole at 200 % text on a 320 px phone (#1159) */
 .authrow .btn{white-space:nowrap;padding:12px 24px;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .authhint{margin:8px 0 0}
 .authsub{margin-top:12px;flex-wrap:wrap}

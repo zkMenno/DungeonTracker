@@ -47,8 +47,8 @@ const SCALES = (process.env.SCALES || '1.3,2').split(',').map(Number);   // SCAL
     return { cut, split, over: top.some((r, i) => i && r.left < top[i - 1].right) }; });
   // how many lines a button's words take
   // the example text in an empty field: how much wider than the field's own room it is (0 or less: it reads whole; #1159)
-  const phCut = sel => p.evaluate(s => { const e = document.querySelector(s), c = getComputedStyle(e), f = getComputedStyle(e, '::placeholder'), g = document.createElement('canvas').getContext('2d');
-    g.font = f.fontStyle + ' ' + f.fontWeight + ' ' + f.fontSize + ' ' + f.fontFamily; return Math.ceil(g.measureText(e.placeholder).width - (e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))); }, sel);
+  const phCut = sel => p.evaluate(async s => { const e = document.querySelector(s), c = getComputedStyle(e), f = getComputedStyle(e, '::placeholder'), g = document.createElement('canvas').getContext('2d');
+    g.font = f.fontStyle + ' ' + f.fontWeight + ' ' + f.fontSize + ' ' + f.fontFamily; await document.fonts.load(g.font); return Math.ceil(g.measureText(e.placeholder).width - (e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight))); }, sel);
   await p.addInitScript(() => { window.lines = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), tops = new Set(); let n;
     while ((n = w.nextNode())) if (n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) tops.add(Math.round(q.top / 8)); } return tops.size; }; });
   const check = async (what, open) => {
