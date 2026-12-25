@@ -77,7 +77,7 @@ const B = watch.B, { ok, call } = watch;
     const VIEWS = [['320', 320, 640], ['390', 390, 844], ['844x390', 844, 390], ['1024', 1024, 768], ['768x1024', 768, 1024], ['1440', 1440, 900]];
     const frames = () => d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the layout after a resize
     const shots = async tag => { for (const [n, w, h] of VIEWS) { await d.setViewportSize({ width: w, height: h }); await frames(); await d.screenshot({ path: watch.shot('boardturnbar-' + tag + '-' + n + '.png') }); }
-      await d.emulateMedia({ colorScheme: 'dark' });
+      await d.emulateMedia({ colorScheme: 'dark' }); await d.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'));   // the colours have faded over
       for (const [n, w, h] of [VIEWS[1], VIEWS[5]]) { await d.setViewportSize({ width: w, height: h }); await frames(); await d.screenshot({ path: watch.shot('boardturnbar-' + tag + '-' + n + '-dark.png') }); }
       await d.emulateMedia({ colorScheme: 'light' }); await d.setViewportSize({ width: 1280, height: 800 }); };
 
