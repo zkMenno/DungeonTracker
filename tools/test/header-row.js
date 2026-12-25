@@ -3,7 +3,8 @@
 // with and without a count on Conditions: nothing wraps or runs off, the labels shorten first (Rest loses its tent, then
 // Conditions its word), Fullscreen stays beside ☰ on scroll (Menno, 18 Nov), ☰ keeps its Fullscreen
 // entry, and browsers without full screen show neither. Run: node tools/test/header-row.js (after the build).
-const { check, withBrowser, openSheet } = require('./lib');
+const path = require('path');
+const { check, withBrowser, openSheet, offlineExternal, still, shot, DIST, url } = require('./lib');
 
 const header = p => p.evaluate(() => {
   const r = s => { const e = document.querySelector(s); if (!e || !e.offsetParent || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
@@ -45,6 +46,24 @@ withBrowser(async browser => {
   { const p = await openSheet(browser, 'quillfeather.html', 1280, 'light');
     const r = await p.evaluate(() => { toggleMenu(); const entry = !!document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return { entry, btn: !!document.querySelector('#fsbtn').offsetParent, op: getComputedStyle(document.querySelector('#fsbtn')).opacity }; });
     check('laptop: the button in the header, no ☰ entry, and it stays visible', r.btn && !r.entry && r.op === '1', r); await p.close2(); }
+  // #1126: a tablet in landscape (touch, from 1040 px): ☰, Rest and Conditions open under the header at full width, and the
+  // name keeps its place and size (the drawer took a column beside it)
+  for (const [w, h] of [[1080, 810], [1180, 820], [1366, 1024]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true }); await offlineExternal(ctx);
+    const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
+    await p.goto(url(path.join(DIST, 'trial-brute.html'))); await p.waitForSelector('#menubtn'); await still(p);
+    const at = () => p.evaluate(() => { const q = s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); };
+      const d = document.querySelector('#menubox:not([hidden]),#restbox:not([hidden]),#hpedit:not([hidden])'), f = d && d.closest('.fold').getBoundingClientRect(), i = document.querySelector('.idrow').getBoundingClientRect(), v = document.querySelector('#vitals').getBoundingClientRect();
+      return { coarse: matchMedia('(pointer:coarse)').matches, name: q('.who h1'), who: q('.whodesk'), fold: f && { under: f.top >= i.bottom - 1, full: Math.abs(f.left - v.left) <= 1 && Math.abs(f.width - v.width) <= 1, right: f.right <= innerWidth } }; });
+    const shut = await at();
+    for (const [n, sel] of [['☰', '#menubtn'], ['Rest', '#restbtn'], ['Conditions', '#condbtn']]) {
+      await p.tap(sel); await still(p); const open = await at(); await shot(p, 'header-tablet-' + w + '-' + sel.slice(1, -3));
+      check('#1126 tablet ' + w + ' × ' + h + ': ' + n + ' opens under the header at full width, the name keeps its size', shut.coarse && open.fold && open.fold.under && open.fold.full && open.fold.right
+        && String(open.name) === String(shut.name) && String(open.who) === String(shut.who), { shut, open });
+      await p.tap(sel); await p.waitForFunction(() => !document.querySelector('#menubox:not([hidden]),#restbox:not([hidden]),#hpedit:not([hidden])'));
+    }
+    check('#1126 tablet ' + w + ': no page errors', !p.errs.length, p.errs); await ctx.close();
+  }
   // H11-2 (Menno, 2 Dec): a panel opened from a header tile has the open tile's 2 px gold edge. The two stay separate
   // boxes, on phones too (Menno, 3 Dec, H12-1: "don't connect them like this"; the folder-tab join is gone).
   const tab = (p, i) => p.evaluate(i => { const t = document.querySelectorAll('.vitals .vt.tile')[i]; t.click(); return new Promise(r => setTimeout(r, 600)); }, i).then(() => p.evaluate(() => {

@@ -198,6 +198,9 @@ withBrowser(async browser => {
     check('multiclass: the mix gives each new level to the lowest class (Warlock first)', mix[0].name === 'Warlock' && mix.every(s => ['Sorcerer', 'Warlock', 'Bard'].includes(s.name)), mix.map(s => s.name + ' ' + s.to));
     const lines = await p.evaluate(() => [...document.querySelectorAll('.growpath')].map(x => x.querySelectorAll('.growlines li').length));
     check('multiclass: four pathways shown, three lines each', JSON.stringify(lines) === '[3,3,3,3]', lines);
+    // #1112: every heading on the tab has one of the app's own drawings (web/icons.js swaps the emoji that src/icons.json knows)
+    const heads = await p.evaluate(() => [...document.querySelectorAll('[data-panel="grow"] .growcard h2 .emo')].map(x => x.querySelector('svg.ic') ? 'drawn' : x.textContent));
+    check('every Grow heading has a drawn icon, no emoji', heads.length >= 3 && heads.every(h => h === 'drawn'), heads);
     check('multiclass: each class has its own card when there’s no plan', await p.evaluate(() => document.querySelectorAll('[data-panel="grow"] .growcard .plan').length === 3));
     check('multiclass: no page errors', !p.errs.length, p.errs); await p.close2();
   }

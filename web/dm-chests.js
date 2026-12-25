@@ -124,6 +124,7 @@
       if (c.state === 'open') return '{{plain:home.dm.chests.sOpen n=' + c.picks.length + '}}';
       return '{{plain:home.dm.chests.sDone}}';
     }
+    // (a row's buttons are plain: the card's one filled button is New chest, or the answer to an open question; DESIGN.md §12)
     function row(c){
       const b = S.busy ? ' disabled' : '', id = E(c.id), items = c.items || [];
       let body = '';
@@ -141,17 +142,17 @@
           + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" data-chgive="' + id + '"' + b + '>{{home.dm.chests.handOut}}</button></div>'
         : S.ask === c.id
         ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">' + E('{{plain:home.dm.chests.deleteSure name=' + c.name + '}}') + '</span>'
-          + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn danger" data-chdel="' + id + '"' + b + '>{{home.dm.chests.delete}}</button></div>'
-        : '<div class="row saverow">' + (c.state !== 'open' ? '<button type="button" class="btn quiet" data-chask="' + id + '"' + b + '>{{home.dm.chests.delete}}</button>' : '')
-          + (c.state === 'draft' ? '<button type="button" class="btn" data-chedit="' + id + '"' + b + '>{{home.dm.chests.edit}}</button><button type="button" class="btn primary" data-chplace="' + id + '"' + b + '>{{home.dm.chests.place}}</button>'
-            : c.state === 'placed' ? (isDm() ? '<button type="button" class="btn primary" data-chopen="' + id + '"' + b + '>{{home.dm.chests.open}}</button>' : '')
-            : c.state === 'open' ? '<button type="button" class="btn primary" data-chgive="' + id + '"' + b + '><span aria-hidden="true">🎁</span> {{home.dm.chests.handOut}}</button>' : '') + '</div>';
+          + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn danger solid" data-chdel="' + id + '"' + b + '>{{home.dm.chests.delete}}</button></div>'
+        : '<div class="row saverow">' + (c.state !== 'open' ? '<button type="button" class="btn danger" data-chask="' + id + '"' + b + '>{{home.dm.chests.delete}}</button>' : '')
+          + (c.state === 'draft' ? '<button type="button" class="btn" data-chedit="' + id + '"' + b + '>{{home.dm.chests.edit}}</button><button type="button" class="btn" data-chplace="' + id + '"' + b + '>{{home.dm.chests.place}}</button>'
+            : c.state === 'placed' ? (isDm() ? '<button type="button" class="btn" data-chopen="' + id + '"' + b + '>{{home.dm.chests.open}}</button>' : '')
+            : c.state === 'open' ? '<button type="button" class="btn" data-chgive="' + id + '"' + b + '><span aria-hidden="true">🎁</span> {{home.dm.chests.handOut}}</button>' : '') + '</div>';
       return '<li class="chrow" data-chest="' + id + '"><div class="chhead"><b class="chname">' + E(c.name) + '</b><span class="small muted">' + E(stateLine(c) + ' ' + (c.mode === 'choose' ? '{{plain:home.dm.chests.howN n=' + c.n + '}}' : c.mode === 'party' ? '{{plain:home.dm.chests.hParty}}' : '{{plain:home.dm.chests.hEach}}')) + '</span></div>'
         + body + (c.state === 'placed' && !isDm() ? '<p class="small muted">{{home.dm.chests.openOnSheet}}</p>' : '') + btns + '</li>';
     }
     function form(){
       const F = S.F, b = S.busy ? ' disabled' : '', hits = found();
-      return '<div class="chform" id="chform" role="group" aria-label="{{attr:home.dm.chests.form}}">'
+      return '<div class="chform" id="chform" role="group" aria-label="{{attr:home.dm.chests.form}}">' + o.secH('🧰', F.id ? '{{home.dm.chests.form}}' : '{{home.dm.chests.new}}')
         + '<label class="dmfield"><span class="small muted">{{home.dm.chests.fName}}</span><input id="chname" autocomplete="off" maxlength="40" value="' + E(F.name) + '"></label>'
         + '<div class="foerow2"><label class="dmfield"><span class="small muted">{{home.dm.chests.fMode}}</span><select id="chmode">'
           + ['each', 'party', 'choose'].map(m => '<option value="' + m + '"' + (F.mode === m ? ' selected' : '') + '>' + E(MODE[m]) + '</option>').join('') + '</select></label>'
@@ -175,7 +176,7 @@
         + (S.list === null ? (S.err ? o.failed('{{home.dm.chests.loadFailed}}') : '<p class="muted" role="status">{{home.dm.chests.loading}}</p>')
           : all.length ? '<ul class="chlist">' + all.map(row).join('') + '</ul>' : !S.F ? '<p class="muted">{{home.dm.chests.empty}}</p>' : '')
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
-        + (S.F ? form() : S.err ? '' : '<div class="row saverow"><button type="button" class="btn primary" id="chnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.chests.new}}</button></div>')
+        + (S.F ? form() : S.err ? '' : '<div class="row saverow"><button type="button" class="btn' + (S.ask ? '' : ' primary') + '" id="chnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.chests.new}}</button></div>')
         + '</section>';
     }
     const focus = id => { const n = document.getElementById(id); if (n) n.focus(); };

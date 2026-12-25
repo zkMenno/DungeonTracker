@@ -94,20 +94,26 @@
       if (el('npcsp')) { F.sp = el('npcsp').value; F.age = el('npcage').value; }
       if (el('npcfq')) S.pq = el('npcfq').value;
     }
-    const open = n => { S.F = Object.assign({}, F0, n, { sz: n ? szOf(n) : '' }); S.ask = false; S.pick = false; S.libOpen = false; S.msg = ''; S.bad = false; if (n) usage(); };   // the storage line read fresh (another tab may have uploaded)
+    // what the form holds, as it would be stored, to tell unsaved changes: Close, New, another NPC or leaving DM Tools (dm.js)
+    // asks first (#1109). Against the form as opened or inscribed, not the list, which another tab's save can change
+    const snap = F => JSON.stringify(KEYS.map(k => val(F, k).replace(/\r\n?/g, '\n')));
+    const dirty = () => { readForm(); return !!S.F && snap(S.F) !== S.was; };
+    // the question (dm.js leaveQ), then go(); low: it takes the place of the buttons under the form, where Close is
+    const askLeave = (go, low) => { S.leave = { go, low }; S.ask = false; paint(); const n = document.getElementById('npcleaveno'); if (n) n.focus(); };
+    const open = n => { S.F = Object.assign({}, F0, n, { sz: n ? szOf(n) : '' }); S.was = snap(S.F); S.leave = null; S.ask = false; S.pick = false; S.libOpen = false; S.msg = ''; S.bad = false; if (n) usage(); };   // the storage line read fresh (another tab may have uploaded)
     async function save(){
       const F = S.F; if (!F || S.busy) return;
       S.bad = true;
       if (!F.name.trim()) { S.msg = '{{plain:home.dm.npcs.errName}}'; return paint(); }
       if (bytes(F.notes) > 4096) { S.msg = '{{plain:home.dm.npcs.errNotes}}'; return paint(); }   // refused here, before sending
-      S.busy = true; S.msg = ''; paint();
+      S.busy = true; S.msg = ''; S.leave = null; paint(); const sent = Object.assign({}, F);
       const body = { name: F.name, art: F.art, role: F.role, sp: F.role ? F.sp : '', age: F.role ? F.age : '', notes: F.notes, shown: F.shown, foe: F.foe,
         sz: F.sz === 't' ? 1 : +F.sz || 0, ti: F.sz === 't' };
       if (F.id) Object.assign(body, { id: F.id, updated: F.updated });
       try {
         const n = (await api('/api/npcs', 'POST', body)).npc;
         S.list = S.list.filter(x => x.id !== n.id).concat(n).sort((a, b) => a.name.localeCompare(b.name));
-        F.id = n.id; F.updated = n.updated; F.foe = n.foe; S.msg = '{{plain:home.dm.npcs.saved}}'; S.bad = false;
+        F.id = n.id; F.updated = n.updated; F.foe = sent.foe = n.foe; if (S.F === F) { S.was = snap(sent); if (!dirty()) S.leave = null; } S.msg = '{{plain:home.dm.npcs.saved}}'; S.bad = false;
       } catch (e) { S.msg = fail(e); }   // the typed form stays as it is
       S.busy = false; paint();
     }
@@ -228,7 +234,7 @@
         + (S.libOpen ? (S.lib === null ? '<p class="small muted" role="status">{{home.dm.npcs.libLoading}}</p>' : S.lib.length
           ? sel('npcart', '{{home.dm.npcs.libPick}}', [['', '']].concat(S.lib.map(a => ['lib:' + a.pack + '/' + a.monster, nice(a.monster)])), F.art) : '<p class="small muted">{{home.dm.npcs.libEmpty}}</p>') : '')
         + '</div>';
-      return '<section class="card npcprof" id="npcprof" aria-label="{{attr:home.dm.npcs.profile}}">' + pic
+      return '<section class="card npcprof" id="npcprof" aria-label="{{attr:home.dm.npcs.profile}}">' + o.secH('🎭', F.id ? '{{home.dm.npcs.profile}}' : '{{home.dm.npcs.new}}') + (S.leave && !S.leave.low ? o.leaveQ('npc') : '') + pic
         + '<label class="dmfield"><span class="small muted">{{home.dm.npcs.fName}}</span><input id="npcname" maxlength="56" autocomplete="off" value="' + E(F.name) + '"></label>'
         + sel('npcrole', '{{home.dm.npcs.fRole}}', [['', '{{plain:home.dm.npcs.roleNone}}']].concat(S.roles.map(r => [r.i, r.n]), F.role && !S.roles.some(r => r.i === F.role) ? [[F.role, nice(F.role)]] : []), F.role)
         + (F.role ? '<div class="foerow2">' + sel('npcsp', '{{home.dm.foes.fSpecies}}', Object.entries(SP).map(([k, v]) => [k === 'human' ? '' : k, v]), F.sp) + sel('npcage', '{{home.dm.foes.fAge}}', Object.entries(AGE).map(([k, v]) => [k === 'adult' ? '' : k, v]), F.age) + '</div>' : '')
@@ -246,9 +252,9 @@
           + (mineT() ? '<button type="button" class="btn" id="npcshow" aria-describedby="npcshowhint"' + (F.id && !unsaved() ? b : ' disabled') + '><span aria-hidden="true">📜</span> {{home.dm.npcs.show}}</button>' : '')
           + (F.foe && o.table() ? '<button type="button" class="btn" id="npcfight"' + b + '><span aria-hidden="true">⚔️</span> {{home.dm.npcs.toFight}}</button>' : '') + '</div>'
           + (mineT() ? '<p class="small muted npcshowhint" id="npcshowhint">' + (F.id && !unsaved() ? '{{home.dm.npcs.showHint}}' : '{{home.dm.npcs.showSaveFirst}}') + '</p>' : '') : '')
-        + (S.ask ? '<div class="row saverow npcask" role="group" aria-label="{{attr:home.dm.npcs.deleteAsk}}"><span class="small">' + E('{{plain:home.dm.npcs.deleteSure name=' + F.name + '}}') + '</span>'
-            + '<button type="button" class="btn" id="npcdelno">{{home.dm.npcs.cancel}}</button><button type="button" class="btn danger" id="npcdelyes"' + b + '>{{home.dm.npcs.delete}}</button></div>'
-          : '<div class="row saverow">' + (F.id ? '<button type="button" class="btn quiet" id="npcdel"' + b + '>{{home.dm.npcs.delete}}</button>' : '')
+        + (S.leave && S.leave.low ? o.leaveQ('npc') : S.ask ? '<div class="row saverow npcask" role="group" aria-label="{{attr:home.dm.npcs.deleteAsk}}"><span class="small">' + E('{{plain:home.dm.npcs.deleteSure name=' + F.name + '}}') + '</span>'
+            + '<button type="button" class="btn" id="npcdelno">{{home.dm.npcs.cancel}}</button><button type="button" class="btn danger solid" id="npcdelyes"' + b + '>{{home.dm.npcs.delete}}</button></div>'
+          : '<div class="row saverow">' + (F.id ? '<button type="button" class="btn danger" id="npcdel"' + b + '>{{home.dm.npcs.delete}}</button>' : '')
             + '<button type="button" class="btn" id="npcclose">{{home.dm.npcs.close}}</button><button type="button" class="btn primary" id="npcsave"' + b + '>{{home.dm.npcs.save}}</button></div>')
         + '</section>';
     }
@@ -258,11 +264,14 @@
     o.root.addEventListener('click', e => {
       const t = e.target.closest('#dmnpcs button'); if (!t || t.disabled) return;
       const id = t.id, F = S.F; readForm();
-      if (t.dataset.npc) { open(S.list.find(n => n.id === t.dataset.npc)); draw(); if (Date.now() - S.tokAt >= 90000) token().then(paint); const n = document.getElementById('npcname'); if (n) n.focus(); return; }
+      const go = to => { open(to ? S.list.find(n => n.id === to) : null); draw(); if (to && Date.now() - S.tokAt >= 90000) token().then(paint); const n = document.getElementById('npcname'); if (n) n.focus(); };
+      if (t.dataset.npc || id === 'npcnew') { const to = t.dataset.npc || '';
+        if (!dirty()) return go(to); if (to && to === F.id) return; return askLeave(() => go(to)); }
       if (t.dataset.npcfoe !== undefined) { F.foe = t.dataset.npcfoe; S.pick = false; paint(); const b = document.getElementById('npcfoe'); if (b) b.focus(); return; }
       switch (id) {
-        case 'npcnew': open(null); draw(); { const n = document.getElementById('npcname'); if (n) n.focus(); } return;
-        case 'npcclose': S.F = null; draw(); return;
+        case 'npcleaveyes': { const L = S.leave; S.leave = S.F = null; draw(); return L.go(); }
+        case 'npcleaveno': { const n = S.leave.low ? 'npcclose' : 'npcname'; S.leave = null; paint(); const f = document.getElementById(n); if (f) f.focus(); return; }
+        case 'npcclose': { const shut = () => { S.F = null; draw(); }; return dirty() ? askLeave(shut, true) : shut(); }
         case 'npcsave': return save();
         case 'npcdel': S.ask = true; paint(); { const n = document.getElementById('npcdelno'); if (n) n.focus(); } return;
         case 'npcdelno': S.ask = false; paint(); return;
@@ -288,6 +297,6 @@
       if (t.id === 'npcart') { S.F.art = t.value; return paint(); }
       if (t.id === 'npcrole') return paint();   // species and age show with a role
     });
-    return { card, load };
+    return { card, load, dirty, askLeave };
   } };
 })();

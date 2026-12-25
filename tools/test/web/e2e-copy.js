@@ -50,10 +50,14 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('2. ?copy=1 opens with !VIEW, DB === null and the copy banner', await a.evaluate(() => !VIEW && DB === null && !window.claude && !!document.querySelector('.copybar') && !document.querySelector('.viewbar') && !document.body.classList.contains('viewonly')));
   ok('2. …the address keeps ?copy=1', new URL(a.url()).search === '?copy=1', a.url());
   ok('2. …the banner names the owner', (await a.textContent('.copybar')).includes('@' + handle), await a.textContent('.copybar'));
+  // #1131: a name that ends in "7m" isn't 7 metres (the sheet is in feet here, the default)
+  const seven = await a.evaluate(async () => { const was = { ...COPY_OF }, feet = unitText('7m'); Object.assign(COPY_OF, { handle: 'player-7m', name: 'Rolf 7m' }); render();
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const t = document.querySelector('.copybar').textContent; Object.assign(COPY_OF, was); render(); return { t, feet }; });
+  ok('2. …and leaves names that end in "7m" as they are', seven.feet === '23 ft' && seven.t.includes('@player-7m,') && seven.t.includes('Rolf 7m'), seven);
   await a.evaluate(() => document.querySelector('#menubtn').click()); await watch.until(a, () => !!document.querySelector('.homelink'));
   ok('2. …the menu has no Sync row', await a.evaluate(() => !document.querySelector('[data-act="syncwin"]') && !!document.querySelector('.homelink')));
   await a.evaluate(() => document.querySelector('#menubtn').click());
-  await a.screenshot({path: watch.shot('copy-banner.png')});
+  for (const c of ['light', 'dark']) { await a.emulateMedia({ colorScheme: c }); await a.waitForSelector('#menubox', { state: 'hidden' }); await watch.still(a); await a.screenshot({path: watch.shot('copy-banner-' + c + '.png')}); }
 
   // 3. spending HP is kept under a -copy- key (and a note stays on the device)
   await a.evaluate(() => { S.hp = 5; save(); });   // (a copy has no db: save() stores on the device at once)
