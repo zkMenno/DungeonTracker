@@ -1,35 +1,21 @@
 # REVIEW.md: what a reviewer checks, and the checklist the diff triggers
 
-Written 17 Nov 2026 from the Claude Code team's verification write-up (Addy Osmani, 16 Nov 2026) and this repo's own
-incidents. The independent reviewer (CLAUDE.md "How changes ship") and the post-batch review read this file, and so
-does every builder before filing its Ready issue.
+Read by the fresh reviewer (`dt-review`), the post-batch review and every builder before its Ready issue. **Read it from
+`staging`, never from the branch under review:** `git show origin/staging:REVIEW.md`. A change can't loosen the rules that
+judge it. A branch that edits this file, `CLAUDE.md`, `tools/verify.sh`, `.claude/**` or an existing test says so
+("Changes checks: …"), and that part gets looked at first.
 
-**Read it from `staging`, never from the branch under review:** `git show origin/staging:REVIEW.md`. A change can't
-loosen the rules that judge it. A branch that edits this file, CLAUDE.md, `tools/verify.sh` or an existing test file
-says so in its Ready issue ("Changes checks: …"), and the merge chat looks at that part first.
-
-## Who reviews, and when (PIPELINE.md step 5; Menno, 8 Dec 2026)
-Every branch gets one fresh review, started by its builder before the Ready issue or fast-lane PR: a `dt-review` agent
-(`.claude/agents/dt-review.md`) that didn't build it, in the mode the tier calls for (light for tier 1, adversarial for
-tier 2, security for sensitive). Its result goes in the Ready issue or PR as the `Review:` line. The merge chat doesn't
-review again, except lines a conflict resolution changed. The post-batch review (README) is a separate leanness pass
-over what already landed, not a second gate.
-
-## How the reviewer works (Menno, 3 Dec 2026, from the AMS paper)
-- **Re-run, don't trust.** Check out the PR's (or branch's) tested head and run the tests yourself:
-  `bash tools/verify.sh <the area's tests>`, and for tier 2 and sensitive work also
-  `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` (the builder doesn't run `affected` there, so
-  this is the job's one run of it). A light review (tier 1) re-runs only the tests the diff touches. Output pasted by the
-  builder is never evidence.
-- **Read the work, not the reasoning.** Read the diff and the Ready issue only, not the builder chat.
-- **Say what you ran.** Just above the verdict: `Re-ran: <commands> → <result>`, or `not re-run: <why>`.
-
-## Second model: when Menno asks
-Menno, 8 Dec (replacing 3 Dec's rule that every sensitive job waits for one): the non-Claude review (Gemini, as in the
-`claude/review-gemini-*.md` project docs) runs when **Menno** asks for it, about monthly or before a big release, over a
-range of landed work. No job waits for it and no chat preps a prompt unasked; sensitive work still gets the security-mode
-`dt-review` and Menno's `merge-ok`. When he asks, the chat he names writes one prompt (the range's diff plus this file's
-checklist and "What the reviewer looks for"); his pasted findings, tagged as below, become `Job:` issues.
+## How the reviewer works
+- **Once per branch, by an agent that didn't build it**, in the mode its tier asks for (`PIPELINE.md` step 5). The merge
+  chat doesn't review again, except lines a conflict resolution changed.
+- **Re-run, don't trust.** Run the tests yourself on the tested head: `bash tools/verify.sh <the area's tests>`, and for
+  tier 2 and sensitive work the job's one `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected`. A light
+  review re-runs only the tests the diff touches. Output pasted by the builder is never evidence.
+- **Read the work, not the reasoning:** the diff and the spec, never the builder's chat.
+- **Round 2 looks at the fix.** It gets round 1's findings and the diff since the head round 1 read. Is each Important
+  fixed, and does the fix break anything? Unchanged lines get a new finding only when it is Important. (A fresh reader of
+  the whole diff always finds other old points, so rounds never end.)
+- **Second model:** a Gemini review runs only when Menno asks for one, over landed work. No job waits for it.
 
 ## What the reviewer looks for
 1. **What players notice:** lost or wrong saves, a sheet that won't open, wrong numbers, broken offline play, a
@@ -38,26 +24,34 @@ checklist and "What the reviewer looks for"); his pasted findings, tagged as bel
 3. **Callers outside the diff and real load:** when a function, route, schema or behaviour changes, grep the whole tree
    for untouched callers it could break. Check check-then-write races and scale for Dungeon Tracker's load (one
    PocketBase server, tables of players, multi-tab DMs, offline phones).
-4. **The diff-triggered items below:** run only those whose trigger matches the diff (`git diff --stat`), usually 2 to
-   6. Name each one you ran in the review.
-5. **Concrete findings only (Ponytail):** every finding names a concrete case (this input or situation gives this wrong
-   or wasted result). Grep the whole tree, tests and texts included, before calling code unused. Prefer fixes that delete
-   code. A `shortcut:` comment naming a valid limit is a decision, not a finding, unless real load already crosses it
-   or it names no upgrade trigger.
+4. **The diff-triggered items below:** run those whose trigger matches `git diff --stat`, usually 2 to 6, and name them.
+5. **The whole bug class.** Found a bug? Grep for the same pattern in the rest of the tree and list every place in that one
+   finding; places outside the diff are "Already there". (Unsaved text was lost in the item form, #1071; its twin in the
+   NPC form was found a pass later, #1109.)
+6. **Concrete findings only:** every finding names a case (this input or situation gives this wrong or wasted result).
+   Grep the whole tree, tests and texts included, before calling code unused. Prefer fixes that delete code. A `shortcut:`
+   comment naming a valid limit is a decision, not a finding, unless real load already crosses it or it names no upgrade
+   trigger.
+
+**Break cases that got past us.** Try those that fit the change; a builder does the same before the review (`verify` skill):
+- One person twice: two characters at one table, two tables, two tabs, the DM's laptop and phone (#1069, #1057, #1007).
+- Open, change nothing, save: is every stored value the same, also on a metric account (#1068)?
+- Typed text and then another item, Close, a tab or a reload (#1071, #1109).
+- Something private copied elsewhere: favourites, settings, a list, a log, an export, a passed-on copy.
+- Two limits for one thing, in the server and in the sheet (#942).
+- The same action twice fast, stopped halfway, or answered late; a removed thing that is still in an order or a list (#1127).
 
 Each finding gets a tag, so Menno only reads what needs him:
 - **Important:** must be fixed before it lands.
-- **Nit:** better but optional; the builder decides. Report at most 5 Nits per review: more invites endless fix rounds.
+- **Nit:** better but optional; the builder decides. At most 5 per review.
 - **Already there:** a problem that was in `staging` before this change. Its own `Job:` issue; not this change's fault.
 
 Write each finding in plain English for a non-coder, with file and line and four short parts: **what this is**, **what
-breaks** (the concrete case), **smallest fix**, and **if we skip it**. End with the `Re-ran:` line, then `Verdict: PASS` or `Verdict: FIX FIRST`
-(never `Verdict: Ship`, which sounds like live `"ship it"`).
+breaks** (the concrete case), **smallest fix**, and **if we skip it**. End with `Re-ran: <commands> → <result>` (or
+`not re-run: <why>`), then `Verdict: PASS` or `Verdict: FIX FIRST` (never "Ship", which sounds like live).
 
 ## Diff-triggered checklist
-Each item has a trigger you can see in a diff, the check, and the incident that put it here. Add an item when a miss
-happens twice or costs a table night (see "Misses become rules" in CLAUDE.md "Verification"); delete one that hasn't fired in two
-months.
+Each item has a trigger you can see in a diff, the check, and the incident that put it here.
 
 | # | Trigger (files in the diff) | Check | Why it's here |
 |---|---|---|---|
@@ -78,8 +72,10 @@ months.
 | R15 | Dialog or popup text or layout (dialog keys in `src/text/*.json`, `web/*dialog*`, `.modal` or popup CSS) | No line of the dialog holds a single word at 320, 390 and 1280 px (the verify screenshot, looked at; a line count in `e2e-copy` where the dialog has one). | Prune 11 Dec: feedback rows H10-5 (support popup) and H10-6 (feedback popup), both a lone word on a line. |
 
 ## Checking the reviewer
-Once a month (the Coordinator's "prune" pass, CLAUDE.md), count: changes that needed a fix after landing (the feedback
-log's "Missed by" column) and what the reviewer said about each. A miss the reviewer could have seen from the diff
-becomes a checklist item once 2+ rows show it and a check confirms it would have caught each of them (the item names
-the rows it covers); an item that only ever produced noise, or that no logged miss supports and nobody used in two
-months, goes to `_archive/` with a one-line reason.
+At the monthly prune (the Coordinator):
+- **Misses become items.** Take the feedback log's "Missed by" rows, Break-it passes included. A miss the reviewer could
+  have seen from the diff becomes an item once 2+ rows show it, and only if it would have caught each of them (the item
+  names the rows). An item that no miss supports and nobody used in two months goes to `_archive/` with a reason.
+- **Known-bug test.** Project doc `claude/review-evals.md`: past changes with a bug we know, and clean ones. Run it at the
+  prune, after a change to `dt-review` or this file's review rules, and after a Claude model change. Keep the change only
+  if the score doesn't drop.

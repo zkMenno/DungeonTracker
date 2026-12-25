@@ -18,11 +18,14 @@ Passing tests aren't the proof; a running app is. Menno can't read code, so the 
    change, so the next chat sees it too.
    A UI job with an Eval block: take a shot of each state it names (a scratch script for states check-pages
    doesn't cover) and hand them to a fresh `dt-judge` (PIPELINE.md step 5, rubric in DESIGN.md §11).
-4. **Failures:** fix the cause. Never re-run until green, add sleeps or skip a test. After **three rounds** of fixes
+4. **Break it** (behaviour changes, not docs or tests alone): on the local server, try the "Break cases that got past us" in
+   `REVIEW.md` that fit your change, plus empty and very long input. Say what you tried and what happened; what broke
+   becomes a test.
+5. **Failures:** fix the cause. Never re-run until green, add sleeps or skip a test. After **three rounds** of fixes
    on the same failure, stop and report to Menno in one message: what fails, what you tried, your best guess.
    A test that fails without a cause in your change (it fails on a clean `staging` checkout too) is a flake: open a
    `Job: Flaky <test>` issue with what you saw, and carry on.
-5. **Record:** paste the script's `Verified:` line into the Ready issue and end the commit message with it (as a
+6. **Record:** paste the script's `Verified:` line into the Ready issue and end the commit message with it (as a
    trailer: `Verified: e2e-sync, units; screenshots looked at`). Nothing ran? Write `Verified: none (why)`.
 
 ## When the script itself breaks
