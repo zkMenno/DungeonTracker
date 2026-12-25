@@ -314,7 +314,6 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* combos: numbered steps with action tags */
 .combo{display:grid;gap:10px}
 .combo .why{color:var(--muted);font-size:1rem}
-.combo .dmg .big{color:var(--hp)}
 .steps{display:grid;gap:6px;margin:0;padding:0;list-style:none;counter-reset:n}
 .steps li{display:flex;gap:10px;align-items:flex-start;font-size:1rem;counter-increment:n}
 /* each step's number in a ring (combo steps really are sequential) */
@@ -336,19 +335,12 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   .steps{gap:12px}
 }
 .dmg{display:flex;flex-wrap:wrap;padding-top:8px;border-top:1px dashed var(--line);align-items:center;gap:6px 12px}
-.dmg .big{font-family:var(--f-num);font-size:1.4rem;color:var(--sea)}
 .combos{display:grid;gap:14px}
-.mnv .mnvh{margin-top:4px}
-.mnv .buse{margin-top:0}
-.steps.opts li::before{content:none}
-.steps.opts li{padding:8px 0;border-top:1px dashed var(--line)}
-.steps.opts li:first-child{border-top:0;padding-top:2px}
 /* gear list, callout notes, feature list; treasure-map dashes between the rows */
 .items{display:grid}
 .item{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line);font-size:1rem;
   border-bottom-color:color-mix(in srgb,var(--rope) 55%,transparent);padding:9px 0;border-bottom-style:dashed}
 .item:last-child{border-bottom:0}
-.item .q{font-family:var(--f-num);color:var(--muted);min-width:2.6em;text-align:right}
 .item .n{flex:1;min-width:0}
 .item .use{display:block;color:var(--muted);font-size:1rem;margin-top:2px;line-height:1.4}
 .resrow .use{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
@@ -490,7 +482,6 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .zpicmsg{margin:10px 0 0} .zpicmsg.bad{color:var(--hp,#c0392b)}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
 .note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:1rem}
-.feat{padding:8px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}
 /* traits: one line each, tap to unfold */
 .trlist{display:grid}
 .tr{border-bottom:1px solid var(--line)}
@@ -516,9 +507,6 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .trfind .cardhead{margin-bottom:8px}
 .trfind .cardhead .btn{min-height:var(--tap)}
 @media (hover:hover) and (pointer:fine){ .tr > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
-.feat:last-child{border-bottom:0}
-.feat b{display:block}
-.feat p{margin:2px 0 0;color:var(--muted);font-size:1rem}
 /* the "no tracking yet" note on the Traits tab */
 .supnote{border-color:color-mix(in srgb,var(--brass) 60%,var(--line));padding-top:10px;padding-bottom:10px}
 /* "Your character" (top of Traits, #682) and its class rows (also under Grow's "The road ahead"): one row per class,
@@ -799,7 +787,6 @@ details.tip{padding:0}
 
 /* ── Change list: differences from D&D Beyond ──────────────────────────────────────────────────────────── */
 .changes{border:1px solid var(--brass);background:var(--brass-soft);border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
-.changes ul{margin:0;padding-left:18px;font-size:1rem}
 .changes.ok{display:flex;gap:8px;align-items:center;border-color:var(--line);background:transparent;font-size:1rem;color:var(--muted)}
 /* change list rows */
 .chbtns{display:flex;gap:6px;flex-shrink:0}
@@ -969,8 +956,6 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .coin.c-gp{border-color:color-mix(in srgb,var(--rope) 70%,var(--line));background:var(--raised)}
 .coinform{flex-wrap:wrap;align-items:center;display:grid;gap:6px}
 .coinform input{width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-family:var(--f-num);font-size:1rem}
-.coinform .seg button{display:inline-flex;align-items:center;gap:4px}
-.coinform .seg .coinico{filter:none}
 .coinwarn{margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:1rem}
 /* the last five coin moves on one line, newest first, wrapping only when they don't fit (Menno, 2 Dec, H11-12) */
 .coinlog{display:flex;flex-wrap:wrap;gap:2px 16px;list-style:none;margin:8px 0 0;padding:0;font-size:1rem;color:var(--muted);font-variant-numeric:tabular-nums}
