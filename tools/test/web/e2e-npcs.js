@@ -140,6 +140,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
       await fetch(B + '/api/collections/users/records/' + uid, { method: 'PATCH', headers: J, body: JSON.stringify({ storage_mb: 1 }) });
       const fp = await (await fetch(B + '/api/collections/foe_pics/records', { method: 'POST', headers: J, body: JSON.stringify({ owner: uid, eid: 'np' + String(t).slice(-6), bytes: 3 << 20 }) })).json();
       const p0 = await srv0();
+      ok('Picture and Stat block read as the fields\' labels, the storage line doesn\'t (#1112)', JSON.stringify(await d.evaluate(() => ['#npcpiclab', '#npcfoelab', '.npcuse'].map(s => getComputedStyle(document.querySelector('#npcprof ' + s)).fontWeight))) === '["600","600","400"]');
       await d.click('#npcclose'); await openRow(d, 'Bram');
       ok('…over its quota: the line says so', await watch.until(d, () => /Storage: 3 MB of 1 MB used/.test((document.querySelector('#npcprof .npcuse') || {}).textContent || '')), await use());
       const [ch0] = await Promise.all([d.waitForEvent('filechooser'), d.click(PICK)]); await ch0.setFiles(wide);
