@@ -1077,6 +1077,7 @@
       "handOut": "Chests: an open chest's primary button: the picks go onto the sheets",
       "delete": "Chests: a chest's button, and the Delete ask's confirm",
       "deleteSure": "Chests: the Delete ask, in place",
+      "deleteDraft": "Chests: the question before a draft is deleted (players never saw it)",
       "sDraft": "Chests: a chest's state line: a draft",
       "sPlaced": "Chests: a chest's state line: placed",
       "sOpen": "Chests: a chest's state line: open, with the number of picks",

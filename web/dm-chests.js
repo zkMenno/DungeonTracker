@@ -148,7 +148,7 @@
         ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">{{home.dm.chests.giveSure}}</span>'
           + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" data-chgive="' + id + '"' + b + '>{{home.dm.chests.handOut}}</button></div>'
         : S.ask === c.id
-        ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">' + E('{{plain:home.dm.chests.deleteSure name=' + c.name + '}}') + '</span>'
+        ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">' + E(c.state === 'draft' ? '{{plain:home.dm.chests.deleteDraft name=' + c.name + '}}' : '{{plain:home.dm.chests.deleteSure name=' + c.name + '}}') + '</span>'
           + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn danger solid" data-chdel="' + id + '"' + b + '>{{home.dm.chests.delete}}</button></div>'
         : '<div class="row saverow">' + (c.state !== 'open' ? '<button type="button" class="btn danger" data-chask="' + id + '"' + b + '>{{home.dm.chests.delete}}</button>' : '')
           + (c.state === 'draft' ? '<button type="button" class="btn" data-chedit="' + id + '"' + b + '>{{home.dm.chests.edit}}</button><button type="button" class="btn" data-chplace="' + id + '"' + b + '>{{home.dm.chests.place}}</button>'

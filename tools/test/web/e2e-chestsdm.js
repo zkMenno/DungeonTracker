@@ -178,12 +178,17 @@ const OUT = process.env.OUT || '/tmp/verify';
       await d.click('#chleaveyes'); ok('…Leave them: the other chest opens', await name() === 'Iron chest' && await on('chname'));
       await d.fill('#chname', T); await d.click('[data-chplace="' + other + '"]'); ok('Place while its form has typed text: asks first, nothing placed', await on('chleaveno') && (await list()).find(c => c.id === other).state === 'draft');
       await d.click('#chleaveyes'); await d.waitForSelector('[data-chopen="' + other + '"]'); ok('…Leave them: placed as last inscribed, the form gone', !(await d.$('#chform')) && (await list()).find(c => c.id === other).name === 'Iron chest');
+      for (const w of [390, 320]) { await d.setViewportSize({ width: w, height: 844 });   // the row's Delete just under the tab bar: the question it opens is whole on the screen
+        await d.evaluate(id => { document.activeElement.blur(); scrollBy(0, document.querySelector('[data-chask="' + id + '"]').getBoundingClientRect().top - document.querySelector('.dmtabs').getBoundingClientRect().bottom - 4); }, one); await d.click('[data-chask="' + one + '"]'); await watch.still(d);
+        const q = await d.evaluate(id => { const n = document.getElementById('chask' + id), r = n.getBoundingClientRect(); return { t: n.textContent, top: r.top, bar: document.querySelector('.dmtabs').getBoundingClientRect().bottom, bottom: r.bottom, H: innerHeight }; }, one);
+        ok('Delete on a draft at ' + w + ' px: the whole question is under the tab bar, and says nothing about players', q.top >= q.bar && q.bottom < q.H && /for good/.test(q.t) && !/layers/.test(q.t), q); await d.click('[data-chno="' + one + '"]'); }
+      await d.setViewportSize({ width: 1280, height: 900 });
       await edit(one); await d.click('[data-chask="' + one + '"]'); await d.click('[data-chdel="' + one + '"]'); await d.waitForSelector('[data-chest="' + one + '"]', { state: 'detached' }); ok('a deleted chest takes its open form with it', !(await d.$('#chform')));
       // Run another campaign and back keeps the text; Make the table asks before it makes anything
       const tables = async () => (await call(d, '/api/tables')).j.tables.length, n0 = await tables(), make = async () => { await dmTab(d, 'settings'); await d.click('#dmanother'); if (!(await d.evaluate(() => document.querySelector('#dmmake').open))) await d.click('#dmmake summary'); await d.fill('#dmname', 'Third table'); await d.click('#dmmakego'); };
       await d.click('#chnew'); await d.fill('#chname', T); await dmTab(d, 'settings'); await d.click('#dmanother'); await d.click('#dmbackto'); await dmTab(d, 'items');
       ok('Run another campaign, then back: the text is still there', await name() === T);
-      await make(); ok('Make the table with typed text: asks in its card, nothing made yet', await on('mkleaveno') && await tables() === n0 && /leaves it behind/.test(await d.textContent('#mkleaveq')));
+      await make(); ok('Make the table with typed text: asks in its card, nothing made yet', await on('mkleaveno') && await tables() === n0 && /Leave it behind/.test(await d.textContent('#mkleaveq')));
       for (const w of [1280, 390, 320]) { await d.setViewportSize({ width: w, height: 844 }); await d.evaluate(() => document.querySelector('#mkleaveno').scrollIntoView({ block: 'center' })); await watch.still(d); await d.screenshot({ path: OUT + '/chestsdm-make-' + w + '.png' }); ok('…at ' + w + ' px both answers in sight', await inSight(['mkleaveyes', 'mkleaveno'])); }
       await d.setViewportSize({ width: 1280, height: 900 });
       await d.keyboard.press('Escape'); ok('…Escape takes the question away, the table\'s name still typed', await on('dmmakego') && await d.inputValue('#dmname') === 'Third table');

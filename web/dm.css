@@ -468,10 +468,10 @@ details.dmbecome:not([open]){gap:0}
 #npcnotesn.bad{color:var(--hp,#c0392b)}
 .npcprof .dmmsg:empty{display:none}
 .npcask{align-items:center}
-.npcask .btn{scroll-margin:calc(88px + var(--stagebar,0px)) 0 calc(80px + env(safe-area-inset-bottom))}   /* focused, it comes clear of the tab bar and a phone's dice dock */
+.npcask .btn{scroll-margin:calc(88px + min(10rem,30vh) + var(--stagebar,0px)) 0 calc(80px + env(safe-area-inset-bottom))}   /* focused, it comes clear of the tab bar and a phone's dice dock, with the question above it in sight (#1159) */
 .npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
 /* a phone: the question reads from the left, over answers that share the row, or stack at one width (#1159) */
-.dmmake .dmfield{margin-top:12px}   /* the label belongs to its box, not to the text above it */
+.dmmake :is(.dmfield,.npcask){margin-top:12px}   /* the label belongs to its box, not to the text above it */
 @media (max-width:32.5em){ .npcask>span{text-align:left} .npcask .btn{flex:1 1 auto} }
 .npcshowhint{margin:-4px 0 0;text-wrap:pretty}
 @media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child,.dmcols-items.open>.dmcol:last-child>.card:not(:first-child),.npchint{display:none} }
