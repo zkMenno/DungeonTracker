@@ -1045,7 +1045,7 @@
     const box = $('#btokens'); if (!box || !st.board) return;
     grown = growNow();
     const list = st.board.tokens || [];
-    selPrune(list);
+    selPrune(list); signs = signsNow(list);
     for (const el of [...box.children]) if (!list.some(t => t.id === el.dataset.id)) el.remove();
     for (const t of list) {
       let el = box.querySelector('[data-id="' + t.id + '"]');
@@ -1085,6 +1085,20 @@
   const nameCut = (n, cls) => { const m = /^(.*\S)(\s×?\d{1,3})$/.exec(String(n || '?').trim()); return '<span class="' + cls + '">' + esc(m ? m[1] : n || '?') + '</span>' + (m ? '<span class="nmn">' + esc(m[2]) + '</span>' : ''); };
   const copyNo = n => (/\s(\d{1,2})$/.exec(String(n || '').trim()) || [])[1] || '';
   const initialOf = n => Array.from(String(n || '').trim() || '?')[0].toUpperCase();
+  // each character's sign on the board (#1158): its initial, so a small token isn't known by its colour alone. Two that share
+  // an initial get the first later letter that tells them apart (Pip and Pippa: Pi, Pp), the same name twice a number (P1, P2);
+  // in the order of their names, then ids, so every screen shows the same
+  let signs = {}, signKey = '';
+  function signsNow(list) {
+    const by = {}, out = {}, who = list.filter(x => x.k === 'c').map(x => [x.id, info(x).name]).sort((a, b) => (a[1] === b[1] ? a[0] < b[0] : a[1] < b[1]) ? -1 : 1), key = JSON.stringify(who);
+    if (key === signKey) return signs; signKey = key;   // (a pinch draws the tokens a few times: the names are the same)
+    for (const [id, n] of who) { (by[initialOf(n)] = by[initialOf(n)] || []).push([id, n]); }
+    for (const [ini, g] of Object.entries(by)) { const used = new Set();
+      g.forEach(([id, n], k) => { let s = ini;
+        if (g.length > 1) { const same = g.some(x => x[0] !== id && x[1] === n), c = same ? '' : Array.from(n.trim()).slice(1).find(x => /[\p{L}\p{N}]/u.test(x) && !used.has(x.toLowerCase())); if (c) used.add(c.toLowerCase()); s += c ? c.toLowerCase() : k + 1; }
+        out[id] = s; }); }
+    return out;
+  }
   // the enemy looks (#278): web/token-icons.svg's symbols t-<look>, game-icons.net (CC BY 3.0, credited on /legal).
   // Same list as server/pb_hooks/board_utils.js LOOKS; the server sends a copy's key (ic), never its creature type.
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
@@ -1102,6 +1116,8 @@
   // nothing and the next row covers the label (#1029); any other token keeps its picture and badge at any size
   const kindOf = t => info(t).name.replace(/\s\d{1,2}$/, '');
   const crowded = t => (st.board.tokens || []).some(o => o.id !== t.id && o.k === t.k && Math.abs(o.x + o.sz / 2 - t.x - t.sz / 2) < (o.sz + t.sz) / 2 + 0.05 && Math.abs(o.y + o.sz / 2 - t.y - t.sz / 2) < (o.sz + t.sz) / 2 + 0.05 && kindOf(o) === kindOf(t));
+  // another token so near that the two, drawn 1.5 times their square, would overlap
+  const touched = t => (st.board.tokens || []).some(o => o.id !== t.id && Math.max(Math.abs(o.x + o.sz / 2 - t.x - t.sz / 2), Math.abs(o.y + o.sz / 2 - t.y - t.sz / 2)) < (o.sz + t.sz) * 0.63);
   // whose turn it is, in words: the ring and ▶ say it only to the eye (a token's and the party ribbon's name)
   const turnSay = (now, next) => now ? ', {{plain:board.token.turnNow}}' : next ? ', {{plain:board.token.turnNext}}' : '';
   function paintToken(el, t) {
@@ -1133,8 +1149,12 @@
     const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== key && !wait);
     const mic = hasPic ? null : (i.npc ? npcIcon(i.npc) : null) || monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → role icon (an NPC) → own icon → type icon
     if (hasPic) { if (img.dataset.k !== key) { img.src = i.pic; img.dataset.k = key; } img.hidden = false; ini.textContent = ''; }
-    else { img.hidden = true; img.removeAttribute('src'); img.dataset.k = ''; ini.textContent = useLook ? '' : i.emo || initialOf(i.name) + (i.foe ? copyNo(i.name) : ''); }   // (an enemy with no picture or type icon: F1, F2… as the badge says, #1027)
+    else { img.hidden = true; img.removeAttribute('src'); img.dataset.k = ''; ini.textContent = useLook ? '' : i.emo || signs[t.id] || initialOf(i.name) + (i.foe ? copyNo(i.name) : ''); }   // (an enemy with no picture or type icon: F1, F2… as the badge says, #1027)
     ini.classList.toggle('long', ini.textContent.length > 2);
+    // a character on tiny squares (#1158; acFit's .dots): its sign on its colour, the picture away; a tile of one square when
+    // others stand against it, so no neighbour covers the letter
+    const sign = signs[t.id] || ''; el.classList.toggle('hero', !!sign);
+    if (sign) { const f = el.querySelector('.bface'); if (f.dataset.sign !== sign) f.dataset.sign = sign; f.classList.toggle('two', sign.length > 1); el.classList.toggle('tight', grown >= 1.5 && touched(t)); }   // (.dots squares are always drawn grown this far)
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
     // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
     const useBadge = useLook || (i.foe && hasPic);
@@ -1148,7 +1168,7 @@
     if (useBadge) { badge.textContent = copyNo(i.name); const w = document.createElement('span'); w.textContent = initialOf(i.name); badge.prepend(w);   // the letter apart: tiny squares show the number alone (acFit)
     }
     // minis mode (#478): its quiet face, a ring with the initial and copy number ("G2"), so a mini can stand on it
-    const mini = i.emo || (initialOf(i.name) + copyNo(i.name));
+    const mini = i.emo || signs[t.id] || (initialOf(i.name) + copyNo(i.name));
     if (el.dataset.mini !== mini) el.dataset.mini = mini;
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
@@ -1381,7 +1401,7 @@
     const html = toks.map(t => { const i = info(t), on = activeChar() === t.id, next = !on && nextChar() === t.id, pic = face(t.id), hp = i.readable && i.max > 0 ? Math.max(0, Math.min(1, i.hp / i.max)) : null;
       const say = i.name + (hp !== null ? ', ' + '{{plain:board.ribbon.hp hp=' + i.hp + ' max=' + i.max + '}}' : '') + (i.down ? ', {{plain:board.ribbon.down}}' : '') + turnSay(on, next);
       return '<button type="button" class="bribi' + (i.down ? ' down' : '') + (on ? ' active' : next ? ' next' : '') + '" data-act="ribbon-go" data-id="' + esc(t.id) + '" aria-label="' + esc(say) + '" title="' + esc(say) + '" style="--ring:' + esc(i.ring) + '">'
-        + (pic ? '<img alt="" draggable="false" src="' + esc(pic) + '">' : '<span aria-hidden="true">' + esc((i.name || '?').slice(0, 1).toUpperCase()) + '</span>')
+        + (pic ? '<img alt="" draggable="false" src="' + esc(pic) + '">' : '<span aria-hidden="true">' + esc(signs[t.id] || initialOf(i.name)) + '</span>')
         + (hp !== null ? '<i aria-hidden="true"><b style="transform:scaleX(' + hp.toFixed(3) + ')"></b></i>' : '') + '</button>'; }).join('');
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   }
@@ -2334,8 +2354,25 @@
   const visRow = (t, i, off) => t.k === 'f' && st.isDm && i.vis ? '<div class="bpvis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span><div class="bprow">'
     + ['h', 'n', 'd', 'b', 'p'].filter(v => v !== 'b' || !st.fight.hb).map(v => '<button type="button" class="chip' + (i.lvl === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.lvl === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
   // ── The token pop (popover on a computer, bottom sheet on a phone) ───────────────────────────────────────
-  function openPop(id) { st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); drawTokens(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
-  function closePop() { if (!st.pop) return; st.pop = null; drawTokens(); const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
+  // a phone's card lies over the lower half: the map slides until its token shows above it, clear of the tools, and back when the card
+  // closes, unless the map was moved meanwhile (#1158)
+  function popClear(id, was) {
+    const p = $('#bpop'), el = document.querySelector('.btok[data-id="' + id + '"]'), v = st.view;
+    st.pop.was = was && was.x1 === v.x && was.y1 === v.y && was.z === v.z ? was : null;
+    if (!p || !el || !p.classList.contains('sheet') || st.zLock) return;
+    const r = el.getBoundingClientRect(), low = innerHeight - p.offsetHeight - 12, tb = $('#bturnbar'), top = Math.max(64 + stageBar(), tb && !tb.hidden ? tb.getBoundingClientRect().bottom + 8 : 0);   // under the turn strip
+    if (r.bottom <= low || low - top < r.height) return;
+    const x0 = st.pop.was ? st.pop.was.x0 : v.x, y0 = st.pop.was ? st.pop.was.y0 : v.y, rl = $('#bbar'), rr = rl && !p.classList.contains('over') ? rl.getBoundingClientRect().right + 12 : 0, g = glideOn(true);
+    v.y -= Math.round((r.top + r.bottom) / 2 - (top + low) / 2); if (r.left < rr) v.x += Math.round(rr - r.left);
+    st.pop.was = { x0, y0, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid();
+  }
+  // the card can open right under the finger that tapped: that tap's own click is no press on it (as the menu, #1164)
+  let popOwn = true;
+  addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#bpop')) popOwn = true; }, true);
+  function openPop(id) { popOwn = false; const was = st.pop && st.pop.was; st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); popClear(id, was); drawTokens(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
+  function closePop() { if (!st.pop) return; const w = st.pop.was, v = st.view; st.pop = null;
+    if (w && w.x1 === v.x && w.y1 === v.y && w.z === v.z) { const g = glideOn(true); v.x = w.x0; v.y = w.y0; applyView(g); drawGrid(); }
+    drawTokens(); const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
   // who may rename a token (the server checks too: POST /api/board/name, and the fight route for enemies)
   function mayRename(t, i) {
     if (!st.live) return false;
@@ -2460,7 +2497,11 @@
       const w = 320, h = p.offsetHeight || 260, right = r.right + 12 + w < innerWidth - 8;
       const left = right ? r.right + 12 : Math.max(8, r.left - 12 - w), top = Math.max(64 + stageBar(), Math.min(innerHeight - h - 96, (r.top + r.bottom) / 2 - h / 2));
       p.style.left = left + 'px'; p.style.top = top + 'px'; p.style.transformOrigin = (right ? 'left' : 'right') + ' center';
-    } else { p.style.left = p.style.top = ''; p.style.transformOrigin = ''; }
+      p.style.maxHeight = '';
+    } else { p.style.left = p.style.top = ''; p.style.transformOrigin = '';
+      // it ends below the tools; where that leaves too little to read (a short phone, held sideways), the tools go away for as long (.over, #1158)
+      const rl = $('#bbar'), low = rl ? rl.getBoundingClientRect().bottom + 8 : 0, fits = innerHeight - low >= 270;
+      p.classList.toggle('over', !fits); p.style.maxHeight = fits ? 'min(70dvh,' + Math.round(innerHeight - low) + 'px)' : ''; }
   }
   // a player's own character: the tracker changes as the sheet makes them (field times in state.at, this board as the
   // device in state.by, the record's rev), so the sheet merges them like another phone's
@@ -2701,10 +2742,10 @@
   function paintLinkPanel(p) {
     const url = location.origin + '/tablet', dis = L.busy || !st.live ? ' disabled' : '';
     const msg = L.msg ? '<p class="small" role="status">' + esc(L.msg) + '</p>' : '';
-    const head = panelHead('{{server.boardLink.playerTitle}}');
+    const head = panelHead('{{server.boardLink.playerTitle}}', { help: true });
     const R = window.BoardRoles, extra = R ? R.linksHtml(L.r) + (st.isDm && !st.coDm ? R.codmHtml(st.members, L.codmBusy || !st.live) : '') : '';
     const kind = R ? R.kindHtml(st.isDm, L.kind) : '';
-    if (!L.on) { p.innerHTML = head + '<p class="small muted">{{server.boardLink.playerText}}</p>' + kind + msg
+    if (!L.on) { p.innerHTML = head + '<p class="small muted bhow">{{server.boardLink.playerText}}</p>' + kind + msg
       + '<div class="bprow"><button type="button" class="btn primary" data-act="linkmake"' + dis + '>' + (L.kind === 'spectator' ? '{{board.roles.showSpectator}}' : '{{server.boardLink.showTablet}}') + '</button></div>' + extra; return; }
     const code = L.code ? '<div class="blinkcode"><b>{{server.boardLink.scan}}</b>' + (window.qrcode ? '<div class="blinkqr" aria-hidden="true">' + qrSvg(url + '#' + L.code) + '</div>' : '')
       + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code.length === 8 ? L.code.slice(0, 4) + '\u00a0' + L.code.slice(4) : L.code) + '</code></div>' : '';
@@ -3021,7 +3062,7 @@
   function onClick(e) {
     const b = e.target.closest('button,[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act;
-    if (b.closest('#bpop')) { popAct(act, b); return; }
+    if (b.closest('#bpop')) { if (popOwn || !e.detail) popAct(act, b); return; }
     switch (act) {
       case 'fit': setFollow(false); fit(); drawGrid(); break;
       case 'all': setFollow(false); showAll(); drawGrid(); break;

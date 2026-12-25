@@ -66,7 +66,7 @@
   const kindHtml = (dmLike, kind) => !dmLike ? '' : '<div class="brkind" role="radiogroup" aria-label="{{attr:board.roles.kindLabel}}">'
     + '<button type="button" class="btn' + (kind !== SPECTATOR ? ' on' : '') + '" role="radio" aria-checked="' + (kind !== SPECTATOR) + '" data-act="linkkind" data-kind="">📺 {{board.roles.kindScreen}}</button>'
     + '<button type="button" class="btn' + (kind === SPECTATOR ? ' on' : '') + '" role="radio" aria-checked="' + (kind === SPECTATOR) + '" data-act="linkkind" data-kind="spectator">🎥 {{board.roles.kindSpectator}}</button></div>'
-    + '<p class="small muted">' + (kind === SPECTATOR ? '{{board.roles.kindSpectatorText}}' : '{{board.roles.kindScreenText}}') + '</p>';
+    + '<p class="small muted bhow">' + (kind === SPECTATOR ? '{{board.roles.kindSpectatorText}}' : '{{board.roles.kindScreenText}}') + '</p>';
   // the asker's links that have their screen in (the newest one, whose code is up, is the panel's own)
   function linksHtml(r) {
     const in_ = (r && Array.isArray(r.links) ? r.links : []).filter(l => l.tablets > 0);
@@ -80,7 +80,7 @@
     const list = (members || []).filter(m => m && m.character);
     if (!list.length) return '';
     const cur = list.find(m => m.co);
-    return '<h3 class="brh">{{board.roles.codmTitle}}</h3><p class="small muted">{{board.roles.codmText}}</p>'
+    return '<h3 class="brh">{{board.roles.codmTitle}}</h3><p class="small muted bhow">{{board.roles.codmText}}</p>'
       + '<label class="brpick"><span class="small">{{board.roles.codmLabel}}</span><select id="brcodm"' + (busy ? ' disabled' : '') + '><option value="">{{board.roles.codmNone}}</option>'
       + list.map(m => '<option value="' + esc(m.character) + '"' + (m.co ? ' selected' : '') + '>' + esc(m.name || '?') + '</option>').join('') + '</select></label>'
       + (cur ? '<p class="small">' + esc('{{plain:board.roles.codmNow who=' + (cur.name || '?') + '}}') + '</p>' : '');

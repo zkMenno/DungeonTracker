@@ -93,8 +93,8 @@
       + (st.libOpen ? libHtml() : '')
       + (I ? '<p class="small muted bhoquota">{{plain:board.handouts.storage used=' + MB(I.used) + ' quota=' + MB(I.quota) + ' n=' + I.n + ' max=' + I.max + '}}</p>' : '')
       + '</div>';
-    p.innerHTML = window.BoardHelp.head('{{board.handouts.title}}', 'data-ho="close"')
-      + list + add + '<p class="small dmmsg' + (st.msg && !st.busy ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>';
+    p.innerHTML = window.BoardHelp.head('{{board.handouts.title}}', 'data-ho="close"', { help: dm })
+      + (dm ? '<p class="small muted bhow">{{board.handouts.how}}</p>' : '') + list + add + '<p class="small dmmsg' + (st.msg && !st.busy ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>';
     const n = fid && document.getElementById(fid); if (n && n !== f) { n.focus({ preventScroll: true }); if (sel && sel[0] !== null) try { n.setSelectionRange(sel[0], sel[1]); } catch (_) {} }
   }
   function libHtml() {

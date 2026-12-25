@@ -56,9 +56,10 @@ const B = watch.B, { ok, call } = watch;
       const arch = document.querySelector('.btok[data-id=arch1] .bconds');
       return { z, minFont: Math.round(Math.min(...fonts) * 10) / 10, nFonts: fonts.length, minTok: Math.round(Math.min(...toks)), arch: arch && { icons: arch.querySelectorAll('svg').length, text: arch.textContent.trim() } }; });
     const shown = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; }, sel);
-    const zoomOut = async (p, target) => { for (let i = 0; i < 30; i++) {   // until a 1-square token's square is about target px on screen
+    // small steps: the grown token is 1.5 × its square at most, so 18 px squares (two big steps from another Fit) can't reach 28 px
+    const zoomOut = async (p, target) => { for (let i = 0; i < 120; i++) {   // until a 1-square token's square is about target px on screen
       const s = await p.evaluate(() => { const g = document.querySelector('#bgrid'); return parseFloat(g.style.backgroundSize) * new DOMMatrix(getComputedStyle(document.querySelector('#bworld')).transform).a; });
-      if (s <= target) return s; await p.mouse.move(600, 400); await p.mouse.wheel(0, 120); await p.waitForTimeout(80); } return -1; };
+      if (s <= target) return s; await p.mouse.move(600, 400); await p.mouse.wheel(0, 30); await p.waitForTimeout(40); } return -1; };
 
     const sq = await zoomOut(tab, 20);
     await tab.waitForTimeout(300);

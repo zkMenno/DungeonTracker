@@ -142,7 +142,9 @@
       if (it.h) { const s = document.createElement('span'); s.className = 'bctxsub'; s.textContent = it.h; b.appendChild(s); }   // an item's help line (#697: Show's "Players see it even in fog.")
       m.appendChild(b); });
     if (o.sheet) { const c = document.createElement('button'); c.type = 'button'; c.className = 'btn small bctxc'; c.dataset.i = 'x'; c.textContent = '{{board.menu.close}}'; m.appendChild(c); }
-    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = o.items[+b.dataset.i]; menuClose(); if (it && typeof it.run === 'function') it.run(); });
+    // the sheet opens under the finger that held: its lift is no tap on an item (#1164); a press of its own comes first (a key's click has detail 0)
+    let own = !o.sheet; m.addEventListener('pointerdown', () => { own = true; });
+    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || (!own && e.detail)) return; const it = o.items[+b.dataset.i]; menuClose(); if (it && typeof it.run === 'function') it.run(); });
     m.addEventListener('contextmenu', e => e.preventDefault());
     (document.getElementById('board') || document.body).appendChild(m);
     if (!o.sheet) {   // at the pointer, kept on screen
