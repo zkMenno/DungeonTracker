@@ -286,7 +286,6 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 /* tokens stand on the bare grid already: the note moves up, out of their way, and under the turn strip, its messages and the "locked" pill (#1076) */
 @media (min-width:641px){ .bempty.aside{top:calc(var(--topin) + 136px);transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:10px 16px} .bempty.aside p{margin:0} .bempty.aside p:first-child:not(:only-child){display:none} .bempty.aside[hidden]{display:none} }
 @media (max-width:640px){ .bempty{top:calc(var(--topin) + 64px + 2.5rem);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
-body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token card lay half over it (#1112, the design judge) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray[hidden]{display:none}
@@ -391,11 +390,7 @@ body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bprow .small:not(.btn){margin-right:auto}
 .bpconds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .bphpq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
-/* red takes, green gives, as the steps in the sheet's HP drawer (src/app.css .btn[data-act="hpadj"]; #1112) */
-.bphpq [data-d="-1"]{--step:var(--hp)} .bphpq [data-d="1"]{--step:var(--good)}
-.bphpq .btn{padding:6px 0;font-size:1.05rem;color:color-mix(in srgb,var(--step) 80%,var(--ink));border-color:color-mix(in srgb,var(--step) 55%,var(--line));
-  background:linear-gradient(180deg,color-mix(in srgb,var(--step) 16%,var(--raised)),color-mix(in srgb,var(--step) 8%,var(--raised)))}
-.bphpq .btn:active{background:color-mix(in srgb,var(--step) 32%,var(--raised))}
+.bphpq .btn{padding:6px 0;font-size:1.05rem}
 .bmlcount .small[role=status]{margin-right:auto}
 /* Damage and Heal: the same weight, a red and a green heart, as in the sheet's HP drawer (#1076) */
 .bphpb .btn{flex:1 1 0;min-width:0}
