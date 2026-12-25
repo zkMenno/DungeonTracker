@@ -21,6 +21,12 @@
     "codeGone": "Sign-in code: used already, ran out, or a code id that isn't one (#454)",
     "tooManyPasswords": "Text: Too many wrong passwords for this account.…",
     "signOutFirst": "Sign-in with Google/Apple/Discord/Twitch refused because the request came from a signed-in session",
+    "linkNoService": "Linking a social login: the service isn’t switched on",
+    "linkUnverified": "Linking a social login: the account’s email isn’t confirmed yet",
+    "linkSignedOut": "Linking a social login: the session ended while the service’s page was open",
+    "linkAgain": "Linking a social login: the code’s 10 minutes are over, or it was used",
+    "linkTaken": "Linking a social login: it opens another account, or its address is another account’s",
+    "linkOther": "Linking a social login: another login of the same service is linked already",
     "signUpWithCode": "A password sign-up sent straight to the server (the app no longer offers one); the same answer for every address"
   },
   "admin": {

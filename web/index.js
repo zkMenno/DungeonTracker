@@ -122,6 +122,9 @@ const netErr = e => e && e.status === 0 && !e.isAbort ? (navigator.onLine ? '{{p
 // The server's own error (5xx, e.g. a restart during a deploy): it isn't the player's mistake, so say so plainly (#68)
 const srvErr = e => e && e.status >= 500 ? '{{plain:common.feedback.serverHiccup}}' : '';
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
+// The outside sign-ins this server offers, in our order (throws when they can't be read)
+const fetchProviders = async () => { const m = await pb.collection('users').listAuthMethods({ requestKey: null });
+  return ((m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []).slice().sort((a, b) => oauthRank(a.name) - oauthRank(b.name)); };
 // Draws the sign-in card. mode: 'signin' or 'signup' (only the headings differ: both make an account from an
 // emailed code or Google/Apple/Discord/Twitch, #45). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
 // The code box's two countdowns, once a second while it's on screen: how long the code still works ("9:41", then
@@ -148,7 +151,7 @@ async function renderLogin(mode) {
   // the providers come once; a failed fetch (offline, a restart) isn't kept as "none": this card draws without them and
   // asks again in 3 s, once, and again on every later draw (#396: one network error used to hide Google and Apple until a reload)
   let noProv = false;
-  if (providers === null) { try { const m = await pb.collection('users').listAuthMethods({ requestKey: null }); providers = ((m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []).slice().sort((a, b) => oauthRank(a.name) - oauthRank(b.name)); } catch (_) { noProv = true; } }
+  if (providers === null) { try { providers = await fetchProviders(); } catch (_) { noProv = true; } }
   const provs = providers || [];
   const pend = ss.get(PENDING);
   // one card: sign-in providers on top when the server has any (Google, Apple, Discord, Twitch, in OAUTH_ORDER),
@@ -220,7 +223,9 @@ async function renderLogin(mode) {
   const bindOauth = () => document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async () => {
     const prov = (providers || []).find(p => p.name === b.dataset.oauth);   // its display name, not the button's text (that has the icon)
     msg('{{plain:home.login.opening name=' + ((prov && prov.displayName) || b.dataset.oauth) + '}}');
-    // a stale session would make the server refuse (account.pb.js: no linking to a signed-in account)
+    // a stale session would make the server refuse (account.pb.js: no linking to a signed-in account); a mark left by
+    // linking a login (index-account.js) would give /signed-in the wrong words
+    try { localStorage.removeItem('dt-link'); } catch (_) {}
     try { pb.authStore.clear(); await pb.collection('users').authWithOAuth2({ provider: b.dataset.oauth }); msg(''); signedIn(true); }
     catch (err) { msg('{{plain:home.login.thatSignInDidn}}', true); }
   });
@@ -229,7 +234,7 @@ async function renderLogin(mode) {
   // typed is redrawn)
   if (noProv) setTimeout(async () => {
     const card = $('#login'); if (!card || providers !== null || card.querySelector('.oauth')) return;
-    try { const m = await pb.collection('users').listAuthMethods({ requestKey: null }); providers = ((m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []).slice().sort((a, b) => oauthRank(a.name) - oauthRank(b.name)); } catch (_) { return; }
+    try { providers = await fetchProviders(); } catch (_) { return; }
     if (!document.contains(card) || card.querySelector('.oauth') || !providers.length) return;
     card.querySelector('.authlede').insertAdjacentHTML('afterend', oauthHtml(providers)); bindOauth();
   }, 3000);

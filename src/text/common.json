@@ -159,7 +159,13 @@
     "failedEyebrow": "Sign-in",
     "failedTitle": "That sign-in didn’t work",
     "failedText": "The sign-in was cancelled or didn’t go through. Nothing was changed. Go back and try again.",
-    "retry": "Back to sign in"
+    "retry": "Back to sign in",
+    "linkEyebrow": "Back from the service",
+    "linkTitle": "Almost there",
+    "linkText": "Head back to Dungeon Tracker: it says there if the login is linked. You can close this tab.",
+    "linkFailedEyebrow": "Link a login",
+    "linkFailedTitle": "Nothing was linked",
+    "linkFailedText": "It was cancelled or didn’t go through. Your account is as it was. Go back and try again."
   },
   "beta": {
     "tag": "Beta",

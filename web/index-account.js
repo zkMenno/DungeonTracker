@@ -2,7 +2,7 @@
 // Split out of web/index.js (joined back into dist/web/index.js at /*__PARTS__*/ by tools/build.js, so the page
 // still loads one script and shares index.js's top-level helpers: pb, $, esc, msg, done, secH, isAuto, ss, etc.).
 // Covers: Settings (username, units, light/dark), Passwords (eye toggle, first-password prompt, busy/apiErr/askYes),
-// Sign-in & security (email, password, linked OAuth logins, recent sign-ins, sign out elsewhere), Help, Patreon
+// Sign-in & security (email, password, linked OAuth logins and linking one (#1083), recent sign-ins, sign out elsewhere), Help, Patreon
 // supporter card, and Your data (GDPR JSON export and two-step account deletion).
 
 // ── Account tab → Settings (#874, UX audit A2): username, units and light or dark in one card, first on the tab.
@@ -148,7 +148,7 @@ function pwPrompt(me) {
 const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', ...SIGNIN_NAMES, other: '{{plain:home.account.signinOther}}' };
 const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 // Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord / Twitch
-// logins linked to this account, each with Disconnect (security audit 1 Nov 2026: a login someone attached from a
+// logins linked to this account, each with Disconnect, and a Link button for the others (security audit 1 Nov 2026: a login someone attached from a
 // borrowed phone could not be seen or removed before) · sign out on other devices
 const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.account.signInSecurity}}')}
     <div class="secrow"><div><b>{{home.account.email}}</b><span class="muted" id="secemail">${esc(me.email || '')}</span></div><button class="btn xbtn" type="button" id="secem" aria-expanded="false">{{home.account.changeEmail}} <span class="xchev" aria-hidden="true"></span></button></div>
@@ -156,7 +156,7 @@ const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.accou
     <div class="secrow"><div><b>{{home.account.password2}}</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
     <div class="secbox" id="secpwbox" hidden></div>
     <div class="secsocial"><div class="secrow"><div><b>{{home.account.linkedTitle}}</b><span class="muted" id="seclinktxt">{{home.account.linkedLoading}}</span></div></div>
-    <div id="seclinks"></div><p class="small muted seclinkhow">{{home.account.linkedHow}}</p></div>
+    <div id="seclinks"></div><p class="small muted seclinkhow" id="seclinkhow" hidden>{{home.account.linkedHow}}</p></div>
     <div class="secrow"><div><b>{{home.account.signinsTitle}}</b><span class="muted" id="secsintxt">{{home.account.signinsWhat}}</span></div></div>
     <ul class="secsins" id="secsins" aria-labelledby="secsintxt"></ul>
     <div class="secrow"><div><b>{{home.account.otherDevices}}</b><span class="muted">{{home.account.lostAPhoneOr}}</span></div><button class="btn" type="button" id="secout">{{home.account.signOutEverywhereElse}}</button></div></section>`;
@@ -164,7 +164,7 @@ const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.accou
 // confirm. Remove password and Sign out elsewhere ask yes/no first. Every change keeps this device signed in.
 function bindSec() {
   // folds a box open (filled with html) or shut, closing the other; returns whether it's now open
-  const toggle = (box, html, other) => { $(other).hidden = true; const b = $(box); b.hidden = !b.hidden; if (!b.hidden) b.innerHTML = html;
+  const toggle = (box, html, other) => { closeLink(); $(other).hidden = true; const b = $(box); b.hidden = !b.hidden; if (!b.hidden) b.innerHTML = html;
     $('#secem').setAttribute('aria-expanded', String(!$('#secembox').hidden)); $('#secpw').setAttribute('aria-expanded', String(!$('#secpwbox').hidden)); return !b.hidden; };
   // folds a box shut
   const close = (box, btn) => { $(box).hidden = true; $(btn).setAttribute('aria-expanded', 'false'); };
@@ -236,13 +236,95 @@ function bindSec() {
   // _externalAuths rules let a player list and delete only their own. Emailed codes always still work, so removing
   // the last one never locks anyone out.
   const NAMES = SIGNIN_NAMES;
+  // ── Linking a login (#1083, Menno 25 Dec) ──
+  // Link → a code to the account's email → "Open Google" → the service's page in its own window → the row says linked.
+  // Opening the service is a tap of its own: the SDK opens the window at once, and iOS allows that only inside a tap, so
+  // nothing may be awaited before it. The call goes through a second PocketBase client that holds this session's token
+  // in memory: the SDK saves the answer's token, and on the page's own client that would sign this account in again
+  // after a sign-out or a switch in another tab. A window the player closes never reports back, so nothing waits on
+  // it: Try again and Cancel stay there. What the page says is what the server has: it reads the logins again.
+  let link = null;   // the open box: { btn, box, prov, name, key (from the code), n (the try), pb2, waiting }
+  const linkMark = done => { try { localStorage.setItem('dt-link', JSON.stringify({ at: Date.now(), done })); } catch (_) {} };   // for /signed-in's words (web/signed-in.js)
+  const stopTry = l => { l.n++; if (l.pb2) { l.pb2.cancelRequest('link'); l.pb2 = null; linkMark(true); } l.waiting = false; };
+  const closeLink = () => { if (!link) return; const l = link; link = null; stopTry(l); l.box.remove(); l.btn.setAttribute('aria-expanded', 'false'); };
+  const linkRows = () => pb.collection('_externalAuths').getFullList({ filter: pb.filter('recordRef = {:id}', { id: pb.authStore.record.id }), requestKey: null });
+  // the login is there: say so, draw the rows and the sign-in list again
+  const linkDone = async l => { link = null; await paintLinks(); paintSignins(); done('{{plain:home.account.linkDone service=' + l.name + '}}', '{{plain:home.account.linkDoneText}}');
+    const b = [...document.querySelectorAll('#seclinks [data-unlink]')].find(x => x.dataset.name === l.name); if (b) b.focus(); };
+  const openLink = b => {
+    closeLink(); close('#secembox', '#secem'); close('#secpwbox', '#secpw');
+    const l = link = { btn: b, prov: b.dataset.link, name: NAMES[b.dataset.link] || b.dataset.link, n: 0, box: document.createElement('div') }, box = l.box;
+    box.className = 'secbox linkbox'; box.id = 'linkbox'; b.closest('.seclink').after(box); b.setAttribute('aria-expanded', 'true');
+    box.addEventListener('keydown', enterPresses({ linkcode: '#linkok' }));
+    askLinkCode(l, '');
+  };
+  // step 1: a code by email, then typed here. why: what went wrong before (the ten minutes were over)
+  const askLinkCode = async (l, why) => {
+    l.key = '';
+    l.box.innerHTML = `<p class="muted" id="linkinfo" role="status">{{home.account.linkSending}}</p><div id="linkstep"></div>
+      <div class="row authsub saverow"><button class="btn" type="button" id="linkno">{{home.account.cancel}}</button><button class="btn primary" type="button" id="linksend">{{home.account.emailMeACode}}</button><button class="btn primary" type="button" id="linkok" hidden>{{home.account.linkCheck}}</button></div>`;
+    if (why) fieldErr(l.box, why);
+    const cancel = $('#linkno'), send = $('#linksend'), ok = $('#linkok');
+    cancel.onclick = () => { const b = l.btn; closeLink(); b.focus(); };
+    send.onclick = () => busy(send, async () => {
+      if (!why) fieldErr(l.box, ''); why = '';
+      try { const r = await account('code', { purpose: 'link', provider: l.prov }); if (link !== l) return;
+        $('#linkinfo').innerHTML = `{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.`; send.textContent = '{{plain:home.login.sendANewCode3}}'; ok.hidden = false;
+        $('#linkstep').innerHTML = `<label class="authlbl" for="linkcode">{{home.account.code2}}</label><input id="linkcode" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">`;
+        send.className = 'linkbtn'; $('#linkstep').append(send);   // the row is Cancel and Check code now
+        $('#linkcode').focus();
+      } catch (e) { if (link !== l) return; if (!$('#linkcode')) $('#linkinfo').textContent = '{{plain:home.account.firstWeEmailYou}}'; fieldErr(l.box, apiErr(e)); } });
+    ok.onclick = () => busy(ok, async () => { fieldErr(l.box, '');
+      try { const r = await account('confirm', { code: $('#linkcode').value.trim() }); if (link !== l) return; l.key = r.key; askLinkOpen(l, ''); }
+      catch (e) { if (link === l) fieldErr(l.box, apiErr(e)); } });
+    if (why) $('#linkinfo').textContent = '{{plain:home.account.firstWeEmailYou}}'; else await send.onclick();
+    if (why) send.focus();
+  };
+  // step 2: the service's own page. err: why the last try linked nothing
+  const askLinkOpen = (l, err) => {
+    l.waiting = false;
+    l.box.innerHTML = `<p class="muted" id="linkinfo" role="status">${esc('{{plain:home.account.linkReady service=' + l.name + '}}')}</p>
+      <div class="row authsub saverow"><button class="btn" type="button" id="linkno">{{home.account.cancel}}</button><button class="btn primary" type="button" id="linkgo">${esc('{{plain:home.account.linkOpen service=' + l.name + '}}')} <span aria-hidden="true">→</span></button></div>`;
+    if (err) fieldErr(l.box, err);
+    $('#linkno').onclick = () => cancelLink(l); $('#linkgo').onclick = () => startLink(l); $('#linkgo').focus();
+  };
+  const startLink = l => {
+    if (!navigator.onLine) return fieldErr(l.box, '{{plain:home.account.linkOffline}}');
+    stopTry(l); const n = l.n, me = pb.authStore.record.id;
+    const pb2 = l.pb2 = new PocketBase(pb.baseURL, { token: pb.authStore.token, record: pb.authStore.record, isValid: true, save() {}, clear() {}, onChange() { return () => {}; } });
+    linkMark(false);
+    const over = e => { if (l.n !== n || link !== l) return; l.pb2 = null; linkMark(true); if (pb.authStore.record && pb.authStore.record.id === me) linkOver(l, e); };
+    pb2.collection('users').authWithOAuth2({ provider: l.prov, createData: { link: l.key }, requestKey: 'link' }).then(() => over(null), over);
+    l.waiting = true; fieldErr(l.box, '');
+    $('#linkinfo').textContent = '{{plain:home.account.linkWaiting service=' + l.name + '}}'; $('#linkgo').textContent = '{{plain:home.account.linkRetry}}';
+  };
+  // a try ended. The server's own refusals are shown as they are; after anything else the logins are read again, since
+  // an answer can get lost after the server linked it
+  const LINK_NO = ['{{plain:server.account.linkTaken}}', '{{plain:server.account.linkOther}}', '{{plain:server.account.linkUnverified}}', '{{plain:server.account.linkSignedOut}}'];
+  const linkOver = async (l, e) => {
+    const t = e && e.status === 400 && e.response ? String(e.response.message || '') : '';
+    if (t === '{{plain:server.account.linkAgain}}') return askLinkCode(l, t);
+    if (LINK_NO.includes(t)) return askLinkOpen(l, t);
+    let list = null; try { list = await linkRows(); } catch (_) {}
+    if (link !== l) return;
+    if (list && list.some(x => x.provider === l.prov)) return linkDone(l);
+    askLinkOpen(l, list ? '{{plain:home.account.linkNothing}}' : '{{plain:home.account.linkUnknown}}');
+  };
+  const cancelLink = async l => { const was = l.waiting, b = l.btn; closeLink(); b.focus(); if (!was) return;
+    try { const list = await linkRows(); if (!link && list.some(x => x.provider === l.prov)) linkDone(l); } catch (_) { msg('{{plain:home.account.linkUnknown}}', true); } };
   const paintLinks = async () => {
     const box = $('#seclinks'), txt = $('#seclinktxt'); if (!box || !txt) return;
     let list = [];
-    try { list = await pb.collection('_externalAuths').getFullList({ filter: pb.filter('recordRef = {:id}', { id: pb.authStore.record.id }), requestKey: null }); }
+    try { list = await linkRows(); }
     catch (_) { txt.textContent = '{{plain:home.account.linkedCouldnt}}'; box.innerHTML = ''; return; }
-    txt.textContent = list.length ? '{{plain:home.account.linkedSome}}' : '{{plain:home.account.linkedNone}}';
-    box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b class="seclinkname"><span class="oico" aria-hidden="true">${ICON[l.provider] || '🔑'}</span>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.disconnect}}</button></div>`).join('');
+    // the services this server offers that aren't linked yet, each with a Link button (none when they can't be read)
+    let more = []; try { more = (await fetchProviders()).map(p => p.name).filter(n => !list.some(l => l.provider === n)); } catch (_) {}
+    if (!box.isConnected) return;
+    link = null;
+    txt.textContent = list.length ? '{{plain:home.account.linkedSome}}' : '{{plain:home.account.linkedNone}}'; $('#seclinkhow').hidden = !more.length;
+    box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b class="seclinkname"><span class="oico" aria-hidden="true">${ICON[l.provider] || '🔑'}</span>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.disconnect}}</button></div>`).join('')
+      + more.map(n => `<div class="secrow seclink"><div><b class="seclinkname"><span class="oico" aria-hidden="true">${ICON[n] || '🔑'}</span>${esc(NAMES[n] || n)}</b></div><button class="btn small" type="button" data-link="${esc(n)}" aria-expanded="false" aria-label="{{attr:home.account.linkOne}} ${esc(NAMES[n] || n)}">{{home.account.linkOne}}</button></div>`).join('');
+    box.querySelectorAll('[data-link]').forEach(b => b.onclick = () => link && link.btn === b ? closeLink() : openLink(b));
     box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => {
       // an account on Apple's hidden address (Hide my email) gets its codes only through Apple's relay: say so (review 1 Nov)
       const relay = /@privaterelay\.appleid\.com$/i.test((pb.authStore.record && pb.authStore.record.email) || '') && b.dataset.name === SIGNIN_NAMES.apple;
