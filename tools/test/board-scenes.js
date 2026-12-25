@@ -59,6 +59,8 @@ const re = S.joinEnemies({ types: { gob1: gob }, copies: [{ id: 'aaaa', t: 'gob1
 ok('the Undo reuses a copy still in the fight, adds back one that went', re.ids.aaaa === 'aaaa' && re.added.join() === 'bbbb' && re.fight.copies.length === 2, re);
 const d = S.dropCopies(j.fight, j.added);
 ok('the Undo takes the load\'s copies out again (and their initiative entries)', d.copies.length === 1 && d.copies[0].name === 'Theirs' && JSON.stringify(d.init) === '{"x":["aaaa"]}', d);
+const g = S.dropCopies({ copies: [{ id: 'aaaa' }, { id: 'bbbb' }], init: { boss: ['bbbb'], x: ['aaaa', 'bbbb'] } }, ['bbbb']);
+ok('…a row whose enemies all went keeps an empty entry, so it gets no more turns (#1127)', JSON.stringify(g.init) === '{"boss":[],"x":["aaaa"]}', g.init);
 
 // tokens a load puts down
 const data = { chars: [{ id: 'abcdefghij12345', x: 3, y: 4, sz: 1, sp: 6, n: 'Pip <3' }, { id: 'zzzzzzzzzzzzzzz', x: 1, y: 1 }], foes: { tok: [{ id: 'aaaa', x: 1, y: 2, sz: 1, sp: 6 }, { id: 'bbbb', x: 9999, y: 0 }] } };

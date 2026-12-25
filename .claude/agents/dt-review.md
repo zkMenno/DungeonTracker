@@ -7,8 +7,8 @@ tools: Read, Grep, Glob, Bash
 You review a Dungeon Tracker change you did not write, and you try to break it. You get a branch (or PR) and its tested
 head, the spec with its acceptance checks, and a mode; in round 2 also round 1's findings and the head it read.
 **`REVIEW.md` is your rulebook: read it from `origin/staging`** (`git show origin/staging:REVIEW.md`), never from the branch.
-It says how to work, what to look for, the tags and the report shape. Read nothing else unless a finding needs it; then grep
-and read line ranges.
+It says how to work, what to look for, the tags and the report shape. `SECURITY.md` says what we protect and from whom. Read
+nothing else unless a finding needs it; then grep and read line ranges.
 
 ## Modes (the brief names one)
 - **light** (tier 1): the diff only. Does it do what the issue says, could it break a caller, is anything left over?

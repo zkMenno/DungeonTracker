@@ -10,6 +10,9 @@
 #     item_pics homebrew.name and a live subscription with such a filter; the app's own filters pass
 #   3 /text: Pip reads all 2,000 characters, Bree 404; "Show to party" on: Bree, U's DM and a visitor see the entry,
 #     Bree reads the text, a signed-out visitor 401; the co-DM on a Hidden character's gift 404, the DM 200
+#   5 passing it on: while it is private, giving it is refused with why and asking for it is the 404 of an item that isn't
+#     there (also for its own DM); nothing of it in anyone's gift list; shown to the party both work; hidden again, an
+#     open ask waits. An ordinary added item is given and asked for as before
 #   4 only the sheet's owner may change play (the strip writes nothing back; play's updateRule)
 # Accounts made by the test superuser (REVIEW.md R11); characters from the saved D&D Beyond answers (DDB_FIXTURES).
 # Run: python3 tools/test/web/homebrewstriptest.py [server URL], or bash tools/verify.sh homebrewstriptest.
@@ -43,8 +46,8 @@ check('(set-up: the DM gives Pip "%s"; Pip accepts)' % NAME, s == 200 and a['gif
 now = int(time.time() * 1000); K = 'add-g' + G; USE = 'i_flame-tongue-shortsword-homebrew'
 inv = dict(a['gift']['item'], id=K, qty=1, **{'from': 'Strip night'}, equipped=False, attuned=False, added=True)
 rope = {'id': 'add-ropeaaaa0001', 'name': 'Rope', 'qty': 1, 'filter': 'Other Gear', 'added': True}
-def state(party=False):
-    i = dict(inv, party=True) if party else inv
+def state(party=False, **more):
+    i = dict(inv, party=True, **more) if party else dict(inv, **more)
     return {'hp': 9, USE: 1, 'addm': {K: {'inv': i, 'had': 0, 'at': now, 't': now + 1}, rope['id']: {'inv': rope, 'had': 0, 'at': now - 5, 't': now - 4}},
             'added': [{'inv': {k: i[k] for k in ('id', 'name', 'qty', 'equipped', 'filter', 'added')}, 'had': 0, 'at': now},
                       {'inv': rope, 'had': 0, 'at': now - 5}],
@@ -133,6 +136,36 @@ for n, t in (('Bree', tok('bree')), ('U\'s DM', tok('udm')), ('a signed-out visi
 s, r = text(tok('bree')); check('3 …Bree reads all 2,000 characters', s == 200 and len(r.get('text', '')) == 2000, [s, r if s != 200 else ''])
 check('3 …a signed-out visitor: 401', text(None)[0] == 401)
 check('3 /text of a Hidden character\'s gift: the co-DM 404, the DM 200', [text(tok('codm'), GH)[0], text(tok('dm'), GH)[0]] == [404, 200])
+
+# ── 5 passing it on, and asking for it (one D&D Beyond campaign: gifts.pb.js) ──
+# (the campaign is the server's own, from the saved D&D Beyond answers: Pip and a Corwin of Bree's, of the DM's and of a third member's, all in Saltreach Crossing)
+W = {'pip': C['pip'], 'bree': mk('bree', 900000001, 'party'), 'dm': mk('dm', 900000001, 'party'), 'udm': mk('udm', 900000001, 'party')}
+camps = [req('PATCH', '/api/collections/characters/records/' + c['id'], {'verified': True}, SU)[1].get('campaign') for c in W.values()]
+check('(set-up: the four verified in one campaign)', len(set(camps)) == 1 and bool(camps[0]), camps)
+save = lambda party: req('PATCH', '/api/collections/play/records/' + PID, {'state': state(party=party)}, tok('pip'))[0]
+handOn = lambda src: req('POST', '/api/gifts', {'from': W['pip']['id'], 'to': W['bree']['id'], 'src': src, 'qty': 1}, tok('pip'))
+askFor = lambda n, src: req('POST', '/api/gifts/take', {'by': W[n]['id'], 'from': W['pip']['id'], 'src': src, 'qty': 1}, tok(n))
+lists = lambda: json.dumps([req('GET', '/api/gifts/char/' + W[x]['id'], tok=tok(n))[1] for n in ('bree', 'dm') for x in W])
+s = save(False); r = handOn(K); check('5 private: Pip can\'t pass it on, and hears why (400)', s == 200 and r[0] == 400 and 'Show to party' in json.dumps(r[1]), [s, r])
+none = askFor('bree', 'add-nosuchitem01')
+for n in ('bree', 'dm'): r = askFor(n, K); check('5 private: %s asks for it by its id: the same 404 as an item that isn\'t there' % n, r == none and r[0] == 404, [r, none])
+check('5 private: no word of it in any gift list', 'Flame' not in lists() and K not in lists(), lists())
+r = handOn(rope['id']); r2 = askFor('bree', rope['id']); check('5 an ordinary added item: given and asked for as before', r[0] == r2[0] == 200, [r, r2])
+s = save(True); r = askFor('bree', K); ASK = ((r[1] or {}).get('gift') or {}).get('id', 'x' * 15); check('5 shown to the party: Bree may ask for it', s == 200 and r[0] == 200, r)
+save(False); r = req('POST', '/api/gifts/%s/accept' % ASK, {}, tok('pip')); check('5 …hidden again: Give on her ask says why, and the ask waits', r[0] == 400 and 'Show to party' in json.dumps(r[1]) and ASK in lists(), r)
+third = lambda: json.dumps([req('GET', '/api/gifts/char/' + W[x]['id'], tok=tok('udm')) for x in ('pip', 'bree')])
+check('5 …and a third member sees no word of the waiting ask', 'Flame' not in third() and ASK not in third() and '[200' in third(), third())
+check('5 …while the DM of its table still sees the row, as the item on the sheet', ASK in json.dumps(req('GET', '/api/gifts/char/' + W['pip']['id'], tok=tok('dm'))))
+gone = state(); del gone['addm'][K]; gone['added'] = gone['added'][1:]
+req('PATCH', '/api/collections/play/records/' + PID, {'state': gone}, tok('pip')); check('5 …nor when Pip removed the item with the ask still open', 'Flame' not in third() and ASK not in third() and '[200' in third(), third())
+save(True); check('5 …who sees it while it is shown', ASK in third(), third())
+r = handOn(K); check('5 …(all of it asked for is still Pip\'s to give)', r[0] == 200, r); GV = ((r[1] or {}).get('gift') or {}).get('id', 'x' * 15)
+save(False); r = req('POST', '/api/gifts/%s/accept' % GV, {}, tok('bree')); check('5 …an offer hidden again: Bree\'s Accept says so, nothing changes hands', r[0] == 400 and 'keeping this item private' in json.dumps(r[1]) and GV not in third(), r)
+req('DELETE', '/api/gifts/' + GV, tok=tok('pip'))
+save(True); r = req('POST', '/api/gifts/%s/accept' % ASK, {}, tok('pip')); check('5 …shown: Give works', r[0] == 200, r)
+
+save(False); req('PATCH', '/api/collections/play/records/' + PID, {'state': state(pic='', qty=3)}, tok('pip'))   # a treasure chest's book item (chests_utils srdGift)
+r = askFor('bree', K); r2 = handOn(K); check('5 a book item from a chest, not shown: Bree can\'t ask for it (404), Pip can give it', r[0] == 404 and r2[0] == 200, [r, r2])
 
 # ── 4 only the owner writes play ──
 s, col = req('GET', '/api/collections/play', tok=SU)

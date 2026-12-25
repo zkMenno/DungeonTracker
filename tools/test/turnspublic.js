@@ -81,6 +81,9 @@ const st = (cur, round, dir, f) => u.turnStep(Object.assign(order(cur), { round 
 const dead = Object.assign({}, fight, { copies: fight.copies.map(c => c.id === 'g1' ? Object.assign({}, c, { hp: 0 }) : c) });
 check('Next: one row on; hidden rows are stepped onto', JSON.stringify(st(1, 1, 1)) === '{"cur":2,"round":1}' && JSON.stringify(st(2, 1, 1)) === '{"cur":3,"round":1}');
 check('Next passes an enemy whose copies are all at 0 HP; Back too', JSON.stringify(st(0, 1, 1, dead)) === '{"cur":2,"round":1}' && JSON.stringify(st(2, 1, -1, dead)) === '{"cur":0,"round":1}');
+const taken = Object.assign({}, fight, { copies: fight.copies.filter(c => c.id !== 'g1'), init: Object.assign({}, fight.init, { goblin: [] }) });
+check('an enemy taken out of the fight (an empty entry) leaves the players\' copy too; on its own turn it reads as a hidden figure (#1127)', !JSON.stringify(u.playersCopy(app, T, order(0), taken, [])).includes('Goblin') && u.playersCopy(app, T, order(1), taken, []).list[1].n === HIDDEN);
+check('…and one whose copies were taken out of the fight (an empty entry, #1127)', JSON.stringify(st(0, 1, 1, taken)) === '{"cur":2,"round":1}', st(0, 1, 1, taken));
 check('the last row wraps to round + 1, the first back to round − 1', JSON.stringify(st(10, 3, 1)) === '{"cur":0,"round":4}' && JSON.stringify(st(0, 3, -1)) === '{"cur":10,"round":2}');
 check('refused: back before round 1, on past round 999', st(0, 1, -1) === 'turnsFirst' && st(10, 999, 1) === 'turnsLast');
 const downs = { since: SINCE, round: 1, cur: 1, list: [{ k: 'm:a', n: 'A', t: 1, d: true }, { k: 'c:' + CA, n: 'Pip', t: 1, c: CA }] };

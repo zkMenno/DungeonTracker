@@ -132,11 +132,11 @@ function hbAfter(fight, foes, reuse) {
   if (on) out.hb = true; else delete out.hb;
   return out;
 }
-// the copies the Undo takes back out of the fight (those a load added), and their initiative entries
+// the copies the Undo takes back out of the fight (those a load added), and their places in the initiative entries
 function dropCopies(fight, ids) {
   if (!fight || !Array.isArray(ids) || !ids.length) return fight;
   const set = new Set(ids), init = {};
-  for (const k of Object.keys(fight.init || {})) { const l = (fight.init[k] || []).filter(i => !set.has(i)); if (l.length) init[k] = l; }
+  for (const k of Object.keys(fight.init || {})) init[k] = (fight.init[k] || []).filter(i => !set.has(i));   // (empty: that row's enemies are gone, #1127)
   return Object.assign({}, fight, { copies: (fight.copies || []).filter(c => !(c && set.has(c.id))), init });
 }
 
@@ -354,6 +354,9 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   rec.set("v", rec.getInt("v") + 1);
   // the players' summary of the enemies, and those under the scene's fog off their boards, in this same save
   fr = B.fogStep(tx, T, rec, null, fr).fr;
+  // the enemies the Undo took out leave the players' turn order now, also with DM Tools closed (#1127)
+  const turns = require(`${__hooks}/table_utils.js`).turnsOf(T), kept = turns && fr && bu.turnsSeen(turns, B.J(fr, "data"), "{{plain:home.dm.hiddenRow}}");
+  if (kept && !bu.sameJson(kept, turns)) { T.set("turns", kept); tx.save(T); }
   tx.save(rec);
   return { fr, added, dropped, hid };
 }

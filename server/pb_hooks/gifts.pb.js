@@ -17,6 +17,8 @@
 // Same campaign: both characters verified with the same non-empty characters.campaign (set only by the server from
 // D&D Beyond's answer), read inside the write's transaction at give, ask, accept and Give. A campaign id anywhere in a
 // request, a play record or a stored sheet is never used. Anyone not allowed, and anything missing: the same 404.
+// A DM's gift its player hasn't shown to the party (gifts_utils secret): giving or accepting it 400, asking for it the 404,
+// and only its two sides and its table's DM side see its rows.
 // Board links never get here (server/board_maps.go tabletGate: 403). Rate: allowSave("gifts"), 120 writes a minute
 // an account (D19a), with the caps of D15 (gifts_utils.js MAX) as the spam guard. Each handler require()s its helpers.
 
@@ -45,13 +47,22 @@ routerAdd("GET", "/api/gifts/char/{char}", (e) => {
       if (x.getString("state") === "pending" && !G.sameCampaign(G.side(tx, x.getString("from")), G.side(tx, x.getString("to")), x.getString("campaign"))) G.dropRow(tx, x); }); } catch (_) {}
     return false;
   });
+  const fromMyTable = t => { try { return require(`${__hooks}/board_hooks.js`).dmLike($app.findRecordById("tables", t), me); } catch (_) { return false; } };
+  const sheets = {}, sheet = c => sheets[c] || (sheets[c] = G.sheetOf($app, c));
   if (!own) rows = rows.filter(r => {
     if (r.getString("campaign") !== camp) return false;
     const a = sideOf(r.getString("from")), b = sideOf(r.getString("to"));
+    // a DM's gift hidden from the party (again): only its two sides see its row, and the DM side of the table it came
+    // from, as on the sheet (gifts_utils secret). One no longer on the giver's sheet can't say: hidden too
+    if (![a, b].some(s => s && s.getString("owner") === me)) {
+      const sh = sheet(r.getString("from")), src = r.getString("src"), it = G.itemOn(sh.data, sh.state, src);
+      if (!it && src.slice(0, 5) === "add-g") return false;
+      if (G.secret(it) && !fromMyTable(String(it.inv.tbl || ""))) return false;
+    }
     const priv = ![a, b].every(G.shared);
     return !priv || isDm || [a, b].some(s => s && s.getString("owner") === me);
   });
-  const left = G.leftOf($app, rows.filter(r => !r.getBool("ask") || r.getString("state") === "accepted"));
+  const left = G.leftOf($app, rows.filter(r => !r.getBool("ask") || r.getString("state") === "accepted"), sheets);
   // pending gifts at 0 go (no sheet shows them, yet they count toward the caps: #846 review)
   const used = G.dropAllUsedUp($app, rows, left); rows = rows.filter(r => !used[r.id]);
   const out = { in: [], out: [], asks: [] };
@@ -80,6 +91,7 @@ routerAdd("POST", "/api/gifts", (e) => {
     if (!G.sameCampaign(from, to, camp) || (G.hidden(to) && to.getString("owner") !== me)) { no = "404"; return; }
     const sh = G.sheetOf(tx, b.from), it = G.itemOn(sh.data, sh.state, b.src);
     if (!it) { no = "404"; return; }
+    if (G.secret(it)) { no = "secret"; return; }
     if (it.full) { no = "full"; return; }
     const rows = tx.findRecordsByFilter("item_gifts", "from = {:f} && src = {:s}", "", 0, 0, { f: b.from, s: b.src }).map(G.plainRow);
     if (b.qty > G.giftsLeft(rows, it.qty).left - it.lost) { no = "more"; return; }
@@ -93,6 +105,7 @@ routerAdd("POST", "/api/gifts", (e) => {
   });
   if (no === "404") throw new NotFoundError("{{plain:server.gift.notThere}}");
   if (no === "camp") throw new BadRequestError("{{plain:server.gift.noCampaign}}");
+  if (no === "secret") throw new BadRequestError("{{plain:server.gift.secret}}");
   if (no === "full") throw new BadRequestError("{{plain:server.gift.fullContainer}}");
   if (no === "more") throw new BadRequestError("{{plain:server.gift.notThatMany}}");
   if (no === "capGive") throw new BadRequestError("{{plain:server.gift.capGive}}");
@@ -115,7 +128,7 @@ routerAdd("POST", "/api/gifts/take", (e) => {
     // is closed, else a take request tells, item by item, what a Hidden sheet carries)
     if (!G.sameCampaign(by, from, camp) || !G.shared(from)) { no = "404"; return; }
     const sh = G.sheetOf(tx, b.from), it = G.itemOn(sh.data, sh.state, b.src);
-    if (!it) { no = "404"; return; }
+    if (!it || G.unseen(it)) { no = "404"; return; }   // (not there for the asker, as on the sheet they see)
     if (it.full) { no = "full"; return; }
     if (G.overCap(tx, "by = {:me} && ask = true && state = 'pending'", { me }, G.MAX.ask)) { no = "capAsk"; return; }
     const item = G.giftItem(it.inv, b.qty); if (!item) { no = "big"; return; }
@@ -153,6 +166,8 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
     if (G.size(item) > G.MAX.item) { no = "big"; return; }
     const sh = G.sheetOf(tx, r.getString("from")), it = G.itemOn(sh.data, sh.state, r.getString("src"));
     const rows = tx.findRecordsByFilter("item_gifts", "from = {:f} && src = {:s}", "", 0, 0, { f: r.getString("from"), s: r.getString("src") }).map(G.plainRow);
+    // hidden again since it was asked for or offered: it waits (the receiver's copy would be open to the party)
+    if (G.secret(it)) { name = r.getString("fromName"); no = ask ? "secret" : "hidden"; return; }
     const left = ask && it ? G.giftsLeft(rows, it.qty).left - it.lost : 0;
     // Give: the owner's consent; what is left is checked now (a pending ask took nothing off). None left: the request goes
     if (ask && left <= 0) { tx.delete(r); no = "youNoLonger"; return; }
@@ -181,6 +196,8 @@ routerAdd("POST", "/api/gifts/{id}/accept", (e) => {
     r.set("state", "accepted"); tx.save(r); out = r;
   });
   if (no === "404") throw new NotFoundError("{{plain:server.gift.gone}}");
+  if (no === "secret") throw new BadRequestError("{{plain:server.gift.secret}}");
+  if (no === "hidden") throw new BadRequestError("{{plain:server.gift.hidden name=" + name + "}}");
   if (no === "youNoLonger") throw new BadRequestError("{{plain:server.gift.youNoLonger}}");
   if (no === "noLonger") throw new BadRequestError("{{plain:server.gift.noLonger name=" + name + "}}");
   if (no === "added") throw new BadRequestError("{{plain:server.gift.addedFull}}");

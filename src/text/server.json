@@ -317,6 +317,8 @@
     "noLonger": "{name} no longer has it.",
     "addedFull": "You have 50 added items, the most a sheet keeps. Enter some in D&D Beyond and sync, then accept.",
     "tooBig": "This item has too many details to fit on another sheet, so it can’t be given.",
+    "hidden": "{name} is keeping this item private. Ask them to show it to the party, then accept.",
+    "secret": "This item is still private. Choose Edit, then Show to party, and you can give it.",
     "slowDown": "Too many changes at once. Wait a minute, then try again."
   },
   "report": {

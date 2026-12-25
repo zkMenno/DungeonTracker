@@ -76,6 +76,13 @@ function itemOn(data, state, src) {
   return { inv: i, qty, lost, full: !!i.isContainer && inv.some(x => x && x !== i && String(x.cont) === src) };
 }
 
+// A DM's gift its player hasn't shown to the party yet (engine §11 "Show to party"), by the marks
+// server/play_dm_strip.go goes by: nobody else sees it on the sheet, so nobody can ask for it (unseen). A copy made by
+// giving it would be open to the whole campaign, so it can't be passed on either (secret, 25 Dec), except a book item
+// from a treasure chest (pic "", chests_utils srdGift): the table saw it in the open chest.
+const unseen = it => !!it && it.inv.dm === true && it.inv.party !== true;
+const secret = it => unseen(it) && it.inv.pic !== "";
+
 // What a gift carries (D6): the item's sheet fields, cleaned, with the count given; unequipped, unattuned (D10), no
 // description (D7: "Read it on D&D Beyond"). null when it is too big for the receiver's sheet or the item column.
 function giftItem(inv, qty) {
@@ -249,4 +256,4 @@ function dropAllUsedUp(app, recs, left) {
   return gone;
 }
 
-module.exports = { MAX, checkGive, checkTake, itemOn, giftItem, size, giftsLeft, handOver, shrinkTo, settle, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropRow, dropUsedUp, dropAllUsedUp };
+module.exports = { MAX, checkGive, checkTake, itemOn, unseen, secret, giftItem, size, giftsLeft, handOver, shrinkTo, settle, side, sameCampaign, sheetOf, plainRow, leftOf, overCap, shared, hidden, dropPending, dropRow, dropUsedUp, dropAllUsedUp };

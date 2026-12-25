@@ -379,6 +379,7 @@
     "readMore": "Read more",
     "readMoreName": "Read all of {name}",
     "moreGone": "That text isn’t there any more.",
+    "secret": "This item is still private. Choose Edit, then Show to party, and you can give it.",
     "partyOn": "Show to party",
     "partyOff": "Hide from party",
     "partyShown": "{name} now shows to your party.",

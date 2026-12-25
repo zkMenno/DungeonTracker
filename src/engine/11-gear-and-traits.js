@@ -910,7 +910,10 @@ const giftMax = i => { if (!i || !GIFT_SRC.test(String(i.id)) || !((i.qty || 0) 
   const n = useKey(i.name); return Math.max(0, Math.min(i.qty, 99, n in CONSUMABLE || healPotion(i.name) ? itemLeft(n) : 99)); };
 // Give… on your own sheet in a campaign; Ask for it… on a party member's, when you have a character there
 const giftCanGive = i => !VIEW && !!giftApi() && !!giftApi().canGive && giftMax(i) > 0;
-const giftCanAsk = i => VIEW && !!giftApi() && (giftApi().as || []).length > 0 && giftMax(i) > 0;
+// (a DM's gift not shown to the party: Give… says how to show it first, but a chest's book item, pic '', goes as it is;
+// its table's DM, who sees it too, can't ask for it: gifts_utils.js secret and unseen)
+const giftSecret = i => !!i.dm && !i.party && i.pic !== '';
+const giftCanAsk = i => VIEW && !(i.dm && !i.party) && !!giftApi() && (giftApi().as || []).length > 0 && giftMax(i) > 0;
 // the Edit menu of a party member's item: only Ask for it… (opened by the same Edit button, gearEdit)
 const giftAskMenu = i => '<div class="gmenu" id="gm'+gmSeq+'" role="menu" hidden><button type="button" role="menuitem" class="gmi" data-act="gift" data-g="ask" data-id="'+esc(String(i.id))+'">{{gear.gift.ask}}</button></div>';
 // The cards at the top of Gear: gifts offered to this character (Refuse, Accept), take requests to its owner (Refuse,
@@ -928,18 +931,32 @@ function giftCards(){
   const all = offers.concat(asks, mine);
   return all.length ? '<section class="card giftcard"><h2><span class="emo" aria-hidden="true">🎁</span>{{gear.gift.title}}</h2><div class="items">'+all.join('')+'</div></section>' : '';
 }
-// Accepted gifts not on this sheet yet (accepted on another device, or a take request its owner gave) become added
-// items. Only rows of the last 25 days: a removed one's tombstone (×) lasts 30 (ADD_KEEP), so it can't come back.
-// → how many were added (the caller saves and rebuilds).
-const GIFT_NEW = 25 * 864e5;
-function giftsSettle(){
+// Accepted gifts not on this sheet yet become added items; → how many were added (the caller saves and rebuilds).
+//   • just: the row this device's Accept just got a yes for, added whatever its age (#1135: an offer accepted after 25
+//     days never arrived). The server takes one Accept a gift, so this is the first time it lands on a sheet.
+//   • else every accepted row (accepted on another device, or a take request its owner gave), but only of the last 25
+//     days: a removed one's tombstone (×) lasts 30 (ADD_KEEP), so it can't come back. Its change time is the
+//     day before the offer (GIFT_BEFORE), not now: a × or a change made on another device, heard of only later, is always
+//     newer and wins, also from a phone whose clock is slow (#1135: a second phone with an old copy put back what the
+//     first one had removed). Together with GIFT_NEW it must stay under ADD_KEEP: the tombstone a sync leaves (§2 addClean)
+//     takes this time and has to outlast the 25 days.
+// shortcut: a take request given, or an Accept whose answer got lost, over 25 days after it was made still doesn't
+// arrive (the server keeps no acceptance time); store that time when a player reports one.
+const GIFT_NEW = 25 * 864e5, GIFT_BEFORE = 864e5;
+function giftsSettle(just){
   if (VIEW || STORE_SFX) return 0;
-  const ch = {}, m = S.addm || {};
-  GIFTS.in.forEach(r => { const id = 'add-g' + r.id, it = r.item;
+  const ch = {}, times = {}, m = S.addm || {};
+  (just ? [just] : GIFTS.in).forEach(r => { const id = 'add-g' + r.id, it = r.item, made = Date.parse(String(r.created || '').replace(' ', 'T'));
     if (r.state !== 'accepted' || !ADD_ID.test(id) || m[id] || !it || typeof it.name !== 'string' || !it.name.trim()) return;
-    if (!(Date.parse(String(r.created || '').replace(' ', 'T')) > Date.now() - GIFT_NEW)) return;
-    ch[id] = { inv: Object.assign({}, it, { id, qty: Math.max(1, Math.floor(+r.qty) || 1), from: String(r.fromName || '').slice(0, 80), equipped: false, attuned: false, added: true }), had: ddbQty(it.name), at: Date.now() }; });
-  const n = Object.keys(ch).length; if (n) addSet(ch); return n;
+    if (!just && !(made > Date.now() - GIFT_NEW)) return;
+    times[id] = made - GIFT_BEFORE;
+    ch[id] = { inv: Object.assign({}, it, { id, qty: Math.max(1, Math.floor(+r.qty) || 1), from: String(r.fromName || '').slice(0, 80), equipped: false, attuned: false, added: true }), had: ddbQty(it.name), at: just ? Date.now() : made }; });
+  const n = Object.keys(ch).length; if (!n) return 0;
+  if (just) { addSet(ch); return n; }
+  stampChanges();   // this device's unsaved changes get their times first; then PREV takes the gifts in, so save() doesn't stamp them now (as §3 addTake)
+  addSet(ch); Object.keys(ch).forEach(id => { if (S.addm[id]) S.at['addm.' + id] = S.addm[id].t = times[id]; });
+  seeTimes(S);   // (a × on this phone is newer too, also when its clock is over a day slow)
+  PREV = cloneState(S); return n;
 }
 // Fetch the rows again (on load, when Gear opens, after each change) and redraw when they changed. Offline or refused:
 // the device copy stays. One at a time; resolves when done.
@@ -958,9 +975,15 @@ const giftErr = e => !e || !e.status ? '{{plain:gear.gift.offline}}' : String(e.
 const giftNet = () => navigator.onLine || (gearToast('{{plain:gear.gift.offline}}'), false);
 // Give… and Ask for it…: who (a party member to give to; the asker's own character when there are two) and how many,
 // in the confirm box; then the request. kind: 'give' or 'ask'; id: the inventory entry's id.
+// a DM's gift changes hands only once the server knows what Show to party says now: unsent changes go first, and
+// when they can't, nothing is given (giftErr's words for a failed request). Also for a gift no longer on the sheet
+// (add-g…, as in gifts.pb.js): the server may not know yet that it was hidden and removed. (pushing: a save that ran already is followed by a second one)
+const giftShown = async (i, src) => { if (!(i ? i.dm : /^add-g/.test(src)) || !dirtyAt()) return; await pushPlay(); if (pushing) await pushing; if (dirtyAt()) throw { status: 400 }; };
 async function giftAsk(kind, id){
   const api = giftApi(), i = DATA.inventory.find(x => String(x.id) === String(id)), max = giftMax(i);
-  if (!api || !max || !giftNet()) return;
+  if (!api || !max) return;
+  if (giftSecret(i)) return gearToast('{{plain:gear.gift.secret}}');
+  if (!giftNet()) return;
   const people = kind === 'give' ? Object.keys(api.people || {}).filter(p => p !== CHAR_ID).map(p => [p, api.people[p]]) : (api.as || []).map(c => [c.id, c.name]);
   if (!people.length) return gearToast('{{plain:gear.gift.noOne}}');
   let to = people.length === 1 ? people[0][0] : null, qty = 1;
@@ -980,6 +1003,7 @@ async function giftAsk(kind, id){
   if (!await ask || !to) return;
   const who = (people.find(p => p[0] === to) || [])[1] || '', it = i.name + (qty > 1 ? ' ×' + qty : '');
   try {
+    if (kind === 'give') await giftShown(i);
     if (kind === 'give') { await api.give(to, String(i.id), qty); gearToast('{{plain:gear.gift.offered item='+it+' name='+who+'}}'); }
     else { await api.take(to, String(i.id), qty); gearToast('{{plain:gear.gift.askedToast item='+it+' name='+DATA.name+'}}'); }
   } catch (e) { gearToast(giftErr(e)); }
@@ -994,10 +1018,10 @@ async function giftAct(g, id){
   if (g === 'give' || g === 'ask') { gearMenuClose(); return giftAsk(g, id); }
   const api = giftApi(), r = GIFTS.in.concat(GIFTS.out, GIFTS.asks).find(x => x.id === id);
   if (!api || !r || VIEW || giftBusy || !giftNet()) return;
-  giftBusy = true;
+  giftBusy = true; if (g === 'accept' && r.ask) try { await giftShown(DATA.inventory.find(x => String(x.id) === r.src), r.src); } catch (e) { giftBusy = false; return gearToast(giftErr(e)); }
   try {
     if (g === 'accept') { const a = await api.accept(id), q = Math.max(1, +((a || {}).gift || {}).qty || +r.qty);
-      if (!r.ask) { r.state = 'accepted'; r.qty = q; if (giftsSettle()) { save(); addedChanged(); }
+      if (!r.ask) { r.state = 'accepted'; r.qty = q; if (giftsSettle(r)) { save(); addedChanged(); }
         gearToast(r.dm ? '{{plain:gear.gift.acceptedDm item='+giftItemTxt(r, q)+' table='+r.fromName+'}}' : '{{plain:gear.gift.accepted item='+giftItemTxt(r, q)+' name='+r.fromName+'}}'); }
       else gearToast('{{plain:gear.gift.gave item='+giftItemTxt(r, q)+' name='+giftWho(r.to)+'}}'); }
     else if (g === 'decline') { await api.decline(id); gearToast('{{plain:gear.gift.refused}}'); }
