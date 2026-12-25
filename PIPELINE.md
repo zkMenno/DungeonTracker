@@ -8,7 +8,7 @@ handoffs are in the `ship` skill; commands and the Ready template in README "Dep
 
 **Tiers:** **tier 1** is tests only, copy and docs, and device-only UI. **Tier 2** is everything else. **Sensitive** is tier 2
 that touches what README "What counts as sensitive" lists (when unsure, sensitive). A job takes the highest tier of its
-parts. The diff has the last word: `bash tools/gates.sh tier`.
+parts. `bash tools/gates.sh tier` checks the diff: it can only raise a tier. "Open" means "no sensitive file", not "tier 1".
 
 | # | Step | Owner | Output | Done when | Tier 1 | Tier 2 | Sensitive |
 |---|---|---|---|---|---|---|---|
@@ -52,10 +52,13 @@ files the spec names and the Attack focus.
 
 ## 5. Review
 A reader who didn't build it tries to break it, once per job, before the Ready issue or the fast-lane PR.
-- The builder starts a fresh `dt-review` with the diff against `origin/staging`, the spec, and the mode: **light** (tier 1,
+- The builder runs `bash tools/gates.sh tier` first: TIER 2 leaves the fast lane; LOOK goes in the reviewer's brief; "can't
+  tell" means fetch staging and run it again.
+- Then it starts a fresh `dt-review` with the diff against `origin/staging`, the spec, and the mode: **light** (tier 1,
   Sonnet), **adversarial** (tier 2) or **security** (sensitive).
 - It fixes every Important; Nits get fixed or a one-line reason. A second round only after an Important, and only on the
-  fix (`REVIEW.md` "How the reviewer works"). Two failed rounds: a fresh branch with a different approach.
+  fix (`REVIEW.md` "How the reviewer works"). Nits fixed after a PASS: the same reviewer looks at those lines and names the
+  new head. Two failed rounds: a fresh branch with a different approach.
 - The line for the Ready issue or PR: `Review: <mode>, <n> important fixed, <n> nits left with reasons; Re-ran: <commands →
   result>`.
 - **UI jobs also get the judge.** A fresh `dt-judge` sees only the screenshots of the states the Eval names, the rubric lines
@@ -69,7 +72,6 @@ Machine checks nobody can argue with. All green or it doesn't land.
 - **Tests, each once:** `tools/verify.sh` by the builder after merging staging in; `affected` by the fresh reviewer (tier 2)
   or on the fast-lane branch (tier 1); `affected` on a merge batch (`all` on Monday's batch and before a sensitive batch
   goes live); staging's old version of every edited test.
-- **Tier:** `bash tools/gates.sh tier` before the fast lane. It can raise a tier, never lower one.
 - **Secrets:** `bash tools/gates.sh secrets` (gitleaks; also before every push and in CI). A hit that is a real key: rotate
   it first, the history is public. Then remove it.
 - **Coverage:** on `all` runs, `tools/coverage.js check` holds the sheet engine and the Go server above

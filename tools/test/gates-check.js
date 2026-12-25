@@ -35,7 +35,8 @@ for (const f of ['src/engine/08b-spells.js', 'web/board.js', 'src/app.css', 'src
 check('release: one sensitive file among many is enough', sensitive(['src/app.css', 'README.md', 'server/pb_hooks/ddb.pb.js']).length === 1);
 check('release: 21:30 UTC in December is 22 in Paris (night)', parisHour(new Date('2026-12-08T21:30:00Z')) === 22);
 check('release: 06:59 UTC in July is 8 in Paris (day)', parisHour(new Date('2026-07-08T06:59:00Z')) === 8);
-for (const [lane, f] of [['fast', ['src/app.css', 'web/board.js', 'README.md']], ['look', ['web/index.js', 'src/app.css']], ['look', ['web/index-account.js']], ['look', ['PIPELINE.md']],
-  ['merge', ['web/index.js', 'server/pb_hooks/ddb.pb.js']], ['merge', ['web/sheet-boot.js']], ['merge', ['src/legal.html']], ['merge', ['src/engine/03-play-state.js']], ['merge', ['tools/gates.sh']]])
+for (const [lane, f] of [['fast', ['src/app.css', 'web/board.js', 'README.md']], ['look', ['web/index.js', 'src/app.css']], ['look', ['web/index-account.js']], ['look', ['PIPELINE.md']], ['look', ['.claude/skills/ship/SKILL.md']], ['look', ['.claude/agents/dt-review.md']],
+  ['merge', ['web/index.js', 'server/pb_hooks/ddb.pb.js']], ['merge', ['web/sheet-boot.js']], ['merge', ['src/legal.html']], ['merge', ['src/engine/03-play-state.js']], ['merge', ['tools/gates.sh']],
+  ['merge', ['.claude/settings.json']], ['merge', ['.claude/check.sh']], ['merge', ['.claude/hooks/on-stop.sh']], ['fast', ['web/dm.js']]])
   check(`lane: ${f.join(' + ')} → ${lane}`, laneOf(f).lane === lane);
 process.exit(fails ? 1 : 0);

@@ -8,7 +8,7 @@
 //      when unsure a path is listed, as the README says: treat it as sensitive),
 //   2. the staging run for that commit finished green (the deploy guard in deploy.yml checks this again, fail closed),
 //   3. no open issue carries the label `hold-live` (Menno's brake: label any issue to stop automatic releases),
-//   4. it is 08:00 to 22:00 in Paris (CLAUDE.md: never ship at night).
+//   4. it is 08:00 to 22:00 in Paris (ship skill "Live": never at night).
 // tools/check-pages.js on staging (clean and looked at) stays the caller's step; this script only says whether the range
 // may go without Menno.
 //
@@ -41,7 +41,7 @@ const SENSITIVE = [
   // the gates and the rules that judge a change. Left out on purpose: tools/test.sh, tools/test/map.json, flaky.txt and
   // lib.js, which nearly every test job edits (they never reach players, and an edited test or a flaky.txt line already
   // goes through "Changes checks" and the review, CLAUDE.md "Verification"; review of 8 Dec, nit 4)
-  [/^(\.githooks\/|tools\/(release-eligible|coverage|gates)\.|tools\/coverage-baseline\.json$|tools\/verify\.sh$|tools\/test\/(gates-check\.js|web\/secretscan\.sh)$|REVIEW\.md$|CLAUDE\.md$|PIPELINE\.md$|\.claude\/agents\/)/, 'the gates and rules themselves'],
+  [/^(\.githooks\/|tools\/(release-eligible|coverage|gates)\.|tools\/coverage-baseline\.json$|tools\/verify\.sh$|tools\/test\/(gates-check\.js|web\/secretscan\.sh)$|REVIEW\.md$|CLAUDE\.md$|PIPELINE\.md$|\.claude\/)/, 'the gates and rules themselves'],
 ];
 
 /** The reasons a list of changed files can't go live alone; empty means tier 1-2 only. */
@@ -52,7 +52,7 @@ function sensitive(files) {
 }
 // Sensitive files that also hold plain layout, or rule texts: of 111 fast-lane landings since 28 Nov, 31 touched a file on
 // the list above, most of them only web/index.js for looks. The file alone can't tell; a reviewer who read the diff can.
-const LOOK = /^(web\/(index(-[a-z0-9-]+)?|admin)\.js|src\/(signed-in|admin|head)\.html|(REVIEW|CLAUDE|PIPELINE)\.md|\.claude\/agents\/[^/]+)$/;
+const LOOK = /^(web\/(index(-[a-z0-9-]+)?|admin)\.js|src\/(signed-in|admin|head)\.html|(REVIEW|CLAUDE|PIPELINE)\.md|\.claude\/(agents|skills)\/.+)$/;
 /** The lane a list of changed files may take: { lane: 'fast' | 'look' | 'merge', reasons }. */
 function laneOf(files) {
   const reasons = sensitive(files), hard = reasons.filter(r => !LOOK.test(r.slice(0, r.indexOf(': '))));

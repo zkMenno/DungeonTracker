@@ -24,7 +24,7 @@ leave them open. To ask another chat for something, open a `handoff` issue in it
 Every job follows `PIPELINE.md`: idea, spec, spec attack, build, fresh review, gates, release. Before you push, open a
 PR or Ready issue, run a merge batch, ship to live or write a new-chat prompt, use the `ship` skill
 (`.claude/skills/ship/SKILL.md`). In short: tests, copy, docs and device-only UI (tier 1) go through the fast lane; everything
-else (tier 2) is parked with a `Ready:` issue for a merge batch. `bash tools/gates.sh tier` reads the tier from the diff.
+else (tier 2) is parked with a `Ready:` issue for a merge batch. `bash tools/gates.sh tier` finds sensitive files in the diff.
 
 ## Verification
 Menno can't read every change, so evidence decides what reaches him.
