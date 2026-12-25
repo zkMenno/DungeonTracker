@@ -952,6 +952,7 @@ function giftsSettle(just){
   if (just) { addSet(ch); return n; }
   stampChanges();   // this device's unsaved changes get their times first; then PREV takes the gifts in, so save() doesn't stamp them now (as §3 addTake)
   addSet(ch); Object.keys(ch).forEach(id => { if (S.addm[id]) S.at['addm.' + id] = S.addm[id].t = times[id]; });
+  seeTimes(S);   // (a × on this phone is newer too, also when its clock is over a day slow)
   PREV = cloneState(S); return n;
 }
 // Fetch the rows again (on load, when Gear opens, after each change) and redraw when they changed. Offline or refused:

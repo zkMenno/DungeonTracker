@@ -250,6 +250,8 @@ withBrowser(async browser => {
     await go(a, F); check('…and is there after a reload', await names(a) === 'Spyglass,Lantern', await names(a));
     // phone a removes today's gift (offline: nobody hears of it) and only then a third phone, with an old copy, adds it by itself
     await a.evaluate(() => { addSet({ 'add-ggtoday000000001': null }); save(); addedChanged(); });
+    // (phone b, which has the gift too, equips it, also before the third phone adds its own)
+    await b.evaluate(() => { const x = ADDED.find(a => a.inv.id === 'add-ggtoday000000001'); addSet({ [x.inv.id]: Object.assign({}, x, { inv: Object.assign({}, x.inv, { equipped: true }) }) }); save(); addedChanged(); });
     const c = await phone(g, F); check('(a phone with an old copy adds today\'s gift by itself)', await names(c) === 'Lantern', await names(c));
     const S1 = p => p.evaluate(() => JSON.parse(JSON.stringify(S))), sa = await S1(a), sc = await S1(c);
     const m = await a.evaluate(([x, y]) => [mergeState(x, y), mergeState(y, x)].map(s => !!(s.addm['add-ggtoday000000001'] || {}).gone), [sa, sc]);
@@ -263,8 +265,7 @@ withBrowser(async browser => {
     const S3 = SYNCED([{ id: 900100031, name: 'Lantern', filter: 'Other Gear', qty: 1 }], 2); await go(c, S3); await go(c, S3);
     const once = await c.evaluate(() => [invQty('Lantern'), !!(S.addm['add-ggtoday000000001'] || {}).gone]);
     check('entered on D&D Beyond and synced: one Lantern, not two', once[0] === 1 && once[1], once);
-    // the same for a change: b equips it, then c's copy, added later, doesn't undo that
-    await b.evaluate(() => { const x = ADDED.find(a => a.inv.id === 'add-ggtoday000000001'); addSet({ [x.inv.id]: Object.assign({}, x, { inv: Object.assign({}, x.inv, { equipped: true }) }) }); save(); addedChanged(); });
+    // the same for a change: b's Equip isn't undone by c's copy, added later
     const e = await b.evaluate(([x, y]) => [mergeState(x, y), mergeState(y, x)].map(s => s.addm['add-ggtoday000000001'].inv.equipped), [await S1(b), sc]);
     check('a change made on one phone stays too', e.every(Boolean), e);
     check('no page errors (an old offer)', ![a, b, c].some(p => p.errs.length), [a, b, c].map(p => p.errs));
