@@ -286,7 +286,6 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 /* tokens stand on the bare grid already: the note moves up, out of their way, and under the turn strip, its messages and the "locked" pill (#1076) */
 @media (min-width:641px){ .bempty.aside{top:calc(var(--topin) + 136px);transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:10px 16px} .bempty.aside p{margin:0} .bempty.aside p:first-child:not(:only-child){display:none} .bempty.aside[hidden]{display:none} }
 @media (max-width:640px){ .bempty{top:calc(var(--topin) + 64px + 2.5rem);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
-@media (max-width:640px){ .bempty.aside:has(button){display:none} }   /* the DM on a phone: no room beside the tokens (it covered enemies in a fight); the same button is in Build › Maps (#1123) */
 body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token card lay half over it (#1112, the design judge) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */

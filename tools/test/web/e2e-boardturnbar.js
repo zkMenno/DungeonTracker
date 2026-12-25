@@ -77,7 +77,7 @@ const B = watch.B, { ok, call } = watch;
     const VIEWS = [['320', 320, 640], ['390', 390, 844], ['844x390', 844, 390], ['1024', 1024, 768], ['768x1024', 768, 1024], ['1440', 1440, 900]];
     const frames = () => d.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the layout after a resize
     const shots = async tag => { for (const [n, w, h] of VIEWS) { await d.setViewportSize({ width: w, height: h }); await frames(); await d.screenshot({ path: watch.shot('boardturnbar-' + tag + '-' + n + '.png') }); }
-      await d.emulateMedia({ colorScheme: 'dark' }); await d.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'));   // the colours have faded over
+      await d.emulateMedia({ colorScheme: 'dark' });
       for (const [n, w, h] of [VIEWS[1], VIEWS[5]]) { await d.setViewportSize({ width: w, height: h }); await frames(); await d.screenshot({ path: watch.shot('boardturnbar-' + tag + '-' + n + '-dark.png') }); }
       await d.emulateMedia({ colorScheme: 'light' }); await d.setViewportSize({ width: 1280, height: 800 }); };
 
@@ -88,23 +88,6 @@ const B = watch.B, { ok, call } = watch;
     ok('17. #bmode at 1024: plain text, no border, no background', plain.bg === 'rgba(0, 0, 0, 0)' && plain.sh === 'none' && plain.bd === 'none' && /Free/.test(plain.txt), plain);
     await d.setViewportSize({ width: 1280, height: 800 });
     await shots('free');
-
-    // ── New fight, nobody has rolled (#1111): what the sheet says, and no turn to step to ───────────────────────────
-    ok('(set-up) a new fight with an empty order', (await call(d, '/api/tables/turns', { table: tid, turns: { since: Date.now() - 9000, round: 1, cur: 0, list: [] }, dm: { since: Date.now() - 9000, round: 1, cur: 0, list: [] } })).s === 200);
-    ok('#1111. before anyone rolls the strip says "Round 1: Roll Initiative!"', await stripSays(d, /^Round 1: Roll Initiative!$/), await text(d, '#bturnbar'));
-    ok('#1111. …without Back or Next turn, and Pip sees no strip', !(await shown(d, '[data-act=turnback]')) && !(await shown(d, '[data-act=turnnext]')) && !(await shown(a, '#bturnbar')) && !(await shown(a, '#bround')));
-    // #1123: tokens stand on the board and there is no map: on a phone the note is gone, and its button is in Build › Maps
-    for (const w of [320, 390]) { await d.setViewportSize({ width: w, height: 844 }); await frames();
-      ok('#1123. ' + w + ': no "Choose a map" note over the tokens', !(await shown(d, '#bempty')) && await d.evaluate(() => !document.querySelector('#bempty').hidden)); }
-    await watch.tool(d, '#bmapsbtn'); ok('#1123. …the same button is in Build › Maps', await until(d, () => { const e = document.querySelector('#bpanel [data-act=pickmap]'); return !!e && e.getBoundingClientRect().height >= 36; }));
-    await d.screenshot({ path: watch.shot('boardturnbar-maps-390.png') }); await d.keyboard.press('Escape'); await d.setViewportSize({ width: 1280, height: 800 }); await frames();
-    ok('#1123. …on a laptop the note stays', await shown(d, '#bempty'));
-    // …and the whole-board view keeps every token clear of the note, and on a phone of the tools
-    for (const w of [320, 390, 1024, 1440]) { await d.setViewportSize({ width: w, height: w > 640 ? 800 : 700 }); await frames(); await watch.tool(d, '[data-act="fit"]'); await d.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'));
-      const hid = await d.evaluate(() => { const box = ['#bempty', '#bbar'].map(q => document.querySelector(q).getBoundingClientRect()).filter(r => r.height);
-        return [...document.querySelectorAll('.btok')].filter(e => { const t = e.getBoundingClientRect(); return t.left < 0 || t.right > innerWidth || box.some(b => t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top); }).map(e => e.getAttribute('aria-label')); });
-      ok('#1123. ' + w + ': at Fit no token is behind the note or the tools', !hid.length, hid); }
-    await shots('unrolled');
 
     // ── turns on ───────────────────────────────────────────────────────────────────────────────────────────────────
     let since = Date.now() - 5000;

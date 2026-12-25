@@ -527,12 +527,8 @@
     // the DM works the fog: what's revealed has to show, #1028).
     const rail = $('#bbar'), rr = rail && (innerWidth >= 600 || st.panel === 'fog') ? rail.getBoundingClientRect() : null, left = rr && rr.width ? rr.right + 8 : 0;
     const pr = st.panel && $('#bpanel') ? $('#bpanel').getBoundingClientRect() : null, low = pr && pr.left < innerWidth / 4 && pr.top > innerHeight / 3 ? innerHeight - pr.top : 0;   // a panel along the bottom (Fog, any panel on a phone): the map fits above it
-    // …and below the "Choose a map" note, which covered the first row of tokens (#1123; a phone has none by then, and held sideways it has no height to give)
-    const note = $('#bempty.aside'), nb = note && innerWidth >= 600 && innerHeight >= 500 ? note.getBoundingClientRect().bottom : 0;
-    let top = Math.max(64 + stageBar(), nb), H = Math.max(120, innerHeight - top - 24 - low);
-    const W = Math.max(120, innerWidth - left), z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
-    // a phone: under the rail when it fits there at the same size, so no token hides behind the tools (#1123)
-    if (rail && !rr && !low) { const tr = $('#btray'), t = rail.getBoundingClientRect().bottom + 8, h = innerHeight - t - (tr ? tr.offsetHeight : 0) - 24; if (t > top && r.h * z <= h) { top = t; H = h; } }
+    const top = 64 + stageBar(), bottom = 24 + low, W = Math.max(120, innerWidth - left), H = Math.max(120, innerHeight - top - bottom);
+    const z = clampZ(Math.min(W / Math.max(r.w, 1), H / Math.max(r.h, 1)) * 0.92);
     glide = glideOn(glide);
     placeAt(left + W / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, z); applyView(glide);
   }
@@ -1324,10 +1320,8 @@
     if (!on) return;
     const T = st.turns, row = Array.isArray(T.list) ? T.list[T.cur] : null, known = tb.at === +T.at;
     if (!known) tbRead();
-    const who = known ? tb.n : (row && row.n) || '', rl = el.querySelector('.btbround'), key = turnKeyNow(), [bk, nx] = el.querySelectorAll('button');
-    // nobody has rolled yet: what the sheet's strip says then, and no turn to step to (#1111)
-    if (who) turnLine(rl, T.round, who); else { const s = '{{plain:board.top.rollInit n=' + T.round + '}}'; if (rl.title !== s) rl.title = rl.textContent = s; }
-    bk.hidden = nx.hidden = !who;
+    turnLine(el.querySelector('.btbround'), T.round, known ? tb.n : (row && row.n) || '');
+    const key = turnKeyNow(), [bk, nx] = el.querySelectorAll('button');
     bk.disabled = tb.busy || !st.live || tb.edge === key + '|-1'; nx.disabled = tb.busy || !st.live || tb.edge === key + '|1';
     const m = el.querySelector('.btbmsg'); if (m.textContent !== tb.msg) m.textContent = tb.msg; m.hidden = !tb.msg;
     el.querySelector('.btbfoe').hidden = !(known && tb.kind === 'foe');
