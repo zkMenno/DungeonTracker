@@ -130,7 +130,8 @@ const B = watch.B, { ok } = watch, SINK = process.env.MAILSINK || '/tmp/mailsink
     ok('offline before the service opens: says so, no window', /offline, so nothing was linked/.test(await err(q)) && q.context().pages().length === 1, await err(q)); await shots(q, 'offline', '#linkbox'); await q.context().setOffline(false);
     await q.route(/auth-with-oauth2|_externalAuths/, r => r.abort()); who = 'd3' + t + '|d3' + t + '@example.test'; w = await openWin(q); await w.click('#yes');
     await watch.until(q, () => /couldn.t check/.test((document.querySelector('#linkbox .pwerr') || {}).textContent || ''), null, 8000);
-    ok('the connection drops on the way back: "couldn\'t check", never "nothing was linked"', /couldn.t check/.test(await err(q)), await err(q)); await q.unroute(/auth-with-oauth2|_externalAuths/); await q.click('#linkno');
+    ok('the connection drops on the way back: "couldn\'t check", never "nothing was linked"', /couldn.t check/.test(await err(q)), await err(q)); if (!w.isClosed()) await w.waitForEvent('close');   // (it closes itself; going offline meanwhile crashed the run)
+    await q.unroute(/auth-with-oauth2|_externalAuths/); await q.click('#linkno');
     await q.context().setOffline(true); await q.click('[data-link=discord]'); await watch.until(q, () => /offline/i.test((document.querySelector('#linkbox .pwerr') || {}).textContent || ''), null, 8000);
     ok('offline before the code: says so, with Email me a code and Cancel', /offline/i.test(await err(q)) && await q.isVisible('#linksend') && await q.isVisible('#linkno') && !(await q.$('#linkcode')), await err(q)); await q.context().setOffline(false);
     await q.context().close();
@@ -147,12 +148,14 @@ const B = watch.B, { ok } = watch, SINK = process.env.MAILSINK || '/tmp/mailsink
       ok(other ? 'another account signed in meanwhile in another tab: it stays signed in' : 'signed out meanwhile in another tab: nobody is signed back in', now === (other ? other.id : ''), now); await x.context().close(); }
 
     // ── leaving the account in this tab, or a list that can't load, ends the open try: finishing at the service links nothing ──
-    for (const [i, [what, leave]] of [
+    for (const [i, [what, leave, opts]] of [
       ['signed out in this tab', x => x.evaluate(() => signOut(true))],
       ['Add another account in this tab', x => x.evaluate(() => addAnotherAccount())],
       ['the list of logins can no longer load', async x => { await x.route(/_externalAuths/, r => r.request().method() === 'GET' ? r.abort() : r.continue()); await x.click('[data-unlink]'); await x.click('.askpop [data-a="1"]'); }],
+      ['signed out in another tab, and this one never hears of it', async x => { const y = await x.context().newPage(); await y.goto(B + '/legal.html'); await y.evaluate(() => localStorage.removeItem('pocketbase_auth')); }, { storage: false }],
+      ['signed out everywhere else, which gives this tab a new token', async x => { await x.evaluate(async () => keepSignedIn(await pb.collection('users').authRefresh())); ok('…and the box is closed', !(await x.$('#linkbox'))); }],
     ].entries()) { const L = await account('el' + i); await api('/api/collections/_externalAuths/records', { collectionRef: '_pb_users_auth_', recordRef: L.id, provider: 'discord', providerId: 'dl' + i + t }, su);
-      const x = await signedIn(L); await toOpen(x, L, 'google'); who = 'l' + i + t + '|l' + i + t + '@example.test'; w = await openWin(x);
+      const x = await signedIn(L, opts); await toOpen(x, L, 'google'); who = 'l' + i + t + '|l' + i + t + '@example.test'; w = await openWin(x);
       await leave(x); await x.waitForTimeout(500); await w.click('#yes').catch(() => {}); await x.waitForTimeout(2000);
       ok(what + ': finishing at the service links nothing', !(await rows(L)).some(r => /^google/.test(r)), await rows(L)); await x.context().close(); }
 
