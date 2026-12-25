@@ -455,10 +455,15 @@
     }
     // the DM switched to a table with no fight on the account yet: the old table's subscription goes now
     function unlisten(){ if (sub.tid && sub.tid !== S.tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
+    // isRead(tid): settles once this tab has read the account's fight for the table (a device's own copy may be a day old):
+    // before that no turn starts by itself (dm.js passedOn, #1161). A waiting tab follows the tab that reads
+    const reads = {}, reading = tid => { const r = reads[tid]; if (r && !r.done) return r; const n = reads[tid] = { done: false }; n.p = new Promise(ok => { n.ok = () => { n.done = true; ok(); }; }); return n; };
+    const isRead = tid => S.away ? Promise.resolve() : (reads[tid] || reading(tid)).p;
     async function fightOpen(tid){
-      if (!started) return;
+      const rd = reading(tid); if (!started) return;
       claim(tid); if (!holds(tid)) return;   // another tab holds this table: it reads and sends; this one follows it
       let r; try { r = await H.api('/api/foes/fight?table=' + encodeURIComponent(tid)); } catch (e) { if (!gone(e)) later('fight', tid, () => fightOpen(tid)); return; }
+      Promise.resolve().then(rd.ok);   // (once what follows, up to its own send, is done)
       const hadV = st.f[tid] ? st.f[tid].v : -1;   // before another tab's entry is adopted: this screen's fight goes with hadV
       const x = syncF(tid), mine = getJ('dm-foes-fight-' + tid);
       if (r.id) listen(tid, r.id); else unlisten();
@@ -551,7 +556,7 @@
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, turnOwed, unsaved: () => diskDirty(S.tid), st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, turnOwed, isRead, unsaved: () => diskDirty(S.tid), st };
   };
 
   const alive = c => c.hp > 0;
@@ -606,5 +611,5 @@
   // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
   const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
   const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
-  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, toRoll, stuck, allDown, label, endFight, away: () => !!S.away, unsaved: () => SY.unsaved(), ready: readyCount, alive: aliveRow, gone: goneRow, typed: typedRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, toRoll, stuck, allDown, label, endFight, away: () => !!S.away, unsaved: () => SY.unsaved(), ready: readyCount, alive: aliveRow, gone: goneRow, typed: typedRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, isRead: () => { ensure(); return SY.isRead(S.tid); }, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();

@@ -489,6 +489,7 @@
     "offline": "Message: offline",
     "actionFailed": "Table card: Delete, Stop being the DM, ✕ or New code failed",
     "rollFailed": "Message: a roll or a check failed",
+    "initNotShared": "Your dice: an initiative rolled over the server’s 15 rolls a minute",
     "open": "Button / link to the DM Tools",
     "onboard": "First step for a new account: a line for DMs, before the link",
     "cardText": "Home page, Campaigns tab: the DM Tools card’s text, above its button",
