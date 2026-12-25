@@ -34,9 +34,9 @@ const B = watch.B, { ok, call, until, poll } = watch;
   ok('…and the DM reads why, how many are left and what to do', /Too many rolls in one minute\. Enemies still to roll: 3\. Wait a minute, then press Roll initiative again\./.test(await says(d)), await says(d));
   ok('…Roll initiative is still there', await d.isEnabled('#foeinit')); await saved(d, T1);
   ok('…the stored fight has just those three without a row', (await unlinked(T1)).join() === 'Jackal,Kobold,Lion', await unlinked(T1));
-  for (const [w, h, theme] of [[1280, 900, 'light'], [390, 844, 'dark'], [320, 700, 'light']]) { await d.setViewportSize({ width: w, height: h }); await d.emulateMedia({ colorScheme: theme }); await d.evaluate(() => document.querySelector('#dmturns').scrollIntoView()); await d.evaluate(() => scrollBy(0, -80)); await watch.still(d);
+  for (const [w, h, theme] of [[1280, 900, 'light'], [390, 844, 'dark'], [320, 700, 'light']]) { await d.setViewportSize({ width: w, height: h }); await d.evaluate(m => window.Skin.set('', m), theme); await d.evaluate(() => document.querySelector('#dmturns').scrollIntoView()); await d.evaluate(() => scrollBy(0, -80)); await watch.still(d);
     ok(w + ' px: nothing wider than the screen', await d.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)); await d.screenshot({ path: watch.shot('dminitlimit-' + w + '-' + theme + '.png') }); }
-  await d.setViewportSize({ width: 1280, height: 900 }); await d.emulateMedia({ colorScheme: 'light' });
+  await d.setViewportSize({ width: 1280, height: 900 });
   await d.click('[data-foe="limcl"]'); await d.click('[data-foeremove="limcl"]'); await d.click('[data-foeaskyes="limcl"]');
   ok('one of the three taken out: 2 still to roll', await until(d, () => /still to roll: 2\./.test(document.querySelector('.dmturnsays').textContent)), await says(d));
 
