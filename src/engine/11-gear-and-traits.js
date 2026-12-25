@@ -928,18 +928,29 @@ function giftCards(){
   const all = offers.concat(asks, mine);
   return all.length ? '<section class="card giftcard"><h2><span class="emo" aria-hidden="true">🎁</span>{{gear.gift.title}}</h2><div class="items">'+all.join('')+'</div></section>' : '';
 }
-// Accepted gifts not on this sheet yet (accepted on another device, or a take request its owner gave) become added
-// items. Only rows of the last 25 days: a removed one's tombstone (×) lasts 30 (ADD_KEEP), so it can't come back.
-// → how many were added (the caller saves and rebuilds).
+// Accepted gifts not on this sheet yet become added items; → how many were added (the caller saves and rebuilds).
+//   • just: the row this device's Accept just got a yes for, added whatever its age (#1135: an offer accepted after 25
+//     days never arrived). The server takes one Accept a gift, so nobody can have added and removed it before.
+//   • else every accepted row (accepted on another device, or a take request its owner gave), but only of the last 25
+//     days: a removed one's tombstone (×) lasts 30 (ADD_KEEP), so it can't come back. Its change time is the offer's,
+//     not now: a × or a change made on another device, heard of only later, is always newer and wins (#1135: a second
+//     phone with an old copy put back what the first one had removed).
+// shortcut: a take request given, or an Accept whose answer got lost, over 25 days after it was made still doesn't
+// arrive (the server keeps no acceptance time); store that time when a player reports one.
 const GIFT_NEW = 25 * 864e5;
-function giftsSettle(){
+function giftsSettle(just){
   if (VIEW || STORE_SFX) return 0;
-  const ch = {}, m = S.addm || {};
-  GIFTS.in.forEach(r => { const id = 'add-g' + r.id, it = r.item;
+  const ch = {}, times = {}, m = S.addm || {};
+  (just ? [just] : GIFTS.in).forEach(r => { const id = 'add-g' + r.id, it = r.item, made = Date.parse(String(r.created || '').replace(' ', 'T'));
     if (r.state !== 'accepted' || !ADD_ID.test(id) || m[id] || !it || typeof it.name !== 'string' || !it.name.trim()) return;
-    if (!(Date.parse(String(r.created || '').replace(' ', 'T')) > Date.now() - GIFT_NEW)) return;
+    if (!just && !(made > Date.now() - GIFT_NEW)) return;
+    times[id] = made;
     ch[id] = { inv: Object.assign({}, it, { id, qty: Math.max(1, Math.floor(+r.qty) || 1), from: String(r.fromName || '').slice(0, 80), equipped: false, attuned: false, added: true }), had: ddbQty(it.name), at: Date.now() }; });
-  const n = Object.keys(ch).length; if (n) addSet(ch); return n;
+  const n = Object.keys(ch).length; if (!n) return 0;
+  if (just) { addSet(ch); return n; }
+  stampChanges();   // this device's unsaved changes get their times first; then PREV takes the gifts in, so save() doesn't stamp them now (as §3 addTake)
+  addSet(ch); Object.keys(ch).forEach(id => { if (S.addm[id]) S.at['addm.' + id] = S.addm[id].t = times[id]; });
+  PREV = cloneState(S); return n;
 }
 // Fetch the rows again (on load, when Gear opens, after each change) and redraw when they changed. Offline or refused:
 // the device copy stays. One at a time; resolves when done.
@@ -997,7 +1008,7 @@ async function giftAct(g, id){
   giftBusy = true;
   try {
     if (g === 'accept') { const a = await api.accept(id), q = Math.max(1, +((a || {}).gift || {}).qty || +r.qty);
-      if (!r.ask) { r.state = 'accepted'; r.qty = q; if (giftsSettle()) { save(); addedChanged(); }
+      if (!r.ask) { r.state = 'accepted'; r.qty = q; if (giftsSettle(r)) { save(); addedChanged(); }
         gearToast(r.dm ? '{{plain:gear.gift.acceptedDm item='+giftItemTxt(r, q)+' table='+r.fromName+'}}' : '{{plain:gear.gift.accepted item='+giftItemTxt(r, q)+' name='+r.fromName+'}}'); }
       else gearToast('{{plain:gear.gift.gave item='+giftItemTxt(r, q)+' name='+giftWho(r.to)+'}}'); }
     else if (g === 'decline') { await api.decline(id); gearToast('{{plain:gear.gift.refused}}'); }

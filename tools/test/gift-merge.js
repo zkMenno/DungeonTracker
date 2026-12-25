@@ -10,6 +10,8 @@
 //     accepts 2 then 1 Potion of Climbing, adds 2 on D&D Beyond (a sync) → 3; a drunk gift stays drunk after a sync;
 //     two phones that each accepted a gift merge to both; plain gifted arrows count and shoot; "From Corwin" offline;
 //     a take request (Give and Refuse on the owner's card; Take back on the asker's);
+//   • an offer of 26 days ago arrives when accepted; a gift removed or changed on one phone stays so when another phone
+//     with an old copy adds it by itself later (#1135);
 //   • offline (D12): Give and Accept say they need a connection; nothing changes.
 // Invented characters only (the rogue-fighter fixture, Pip Marrowby, and a variant with a Cloak); no real players' data.
 // Run: node tools/test/gift-merge.js (after node tools/build.js), or bash tools/verify.sh gift-merge.
@@ -232,6 +234,32 @@ withBrowser(async browser => {
     const m = await a.evaluate(([x, y]) => Object.keys(mergeState(x, y).addm).filter(k => /^add-g/.test(k)).sort(), [sa, sb]);
     check('two phones merge: both accepted gifts kept', JSON.stringify(m) === JSON.stringify(['add-ggphonea00000001', 'add-ggphoneb00000001']), m);
     await a.close(); await b.close();
+  }
+
+  // ── An old offer, and a gift removed on one phone (#1135) ──
+  {
+    const old = new Date(Date.now() - 26 * 864e5).toISOString().replace('T', ' '), from = { from: CORWIN, to: ME, fromName: 'Corwin Ashby', qty: 1 };
+    const g = { char: ME, people: {}, list: { in: [row('goldoffer000001', { ...from, src: '801', created: old, item: item('Spyglass') }), row('goldtaken000001', { ...from, src: '802', created: old, state: 'accepted', item: item('Lamp') }),
+      row('gtoday000000001', { ...from, src: '803', state: 'accepted', item: item('Lantern') })], out: [], asks: [] } };
+    const a = await phone(g, F), b = await phone(g, F), names = p => p.evaluate(() => ['Spyglass', 'Lamp', 'Lantern'].filter(n => DATA.inventory.some(i => i.name === n)).join());
+    check('an accepted row of 26 days ago that this phone didn\'t accept isn\'t added; one of today is', await names(a) === 'Lantern', await names(a));
+    // the list is fetched again while the Accept is on its way: the row on the card is no longer the one in GIFTS
+    await a.evaluate(() => { const f = window.SHEET.gifts.accept; window.SHEET.gifts.accept = async function(id){ const x = await f.call(this, id); GIFTS = giftsClean(JSON.parse(JSON.stringify(GIFTS))); GIFTS.in.forEach(r => { if (r.id === id) r.state = 'pending'; }); return x; }; });
+    await a.click('[data-g="accept"][data-id="goldoffer000001"]'); await a.waitForSelector('.toast.geartoast');
+    check('an offer of 26 days ago, accepted, is added, also when the list came in again meanwhile', await names(a) === 'Spyglass,Lantern', await names(a));
+    await go(a, F); check('…and is there after a reload', await names(a) === 'Spyglass,Lantern', await names(a));
+    // phone a removes today's gift (offline: nobody hears of it) and only then a third phone, with an old copy, adds it by itself
+    await a.evaluate(() => { addSet({ 'add-ggtoday000000001': null }); save(); addedChanged(); });
+    const c = await phone(g, F); check('(a phone with an old copy adds today\'s gift by itself)', await names(c) === 'Lantern', await names(c));
+    const S1 = p => p.evaluate(() => JSON.parse(JSON.stringify(S))), sa = await S1(a), sc = await S1(c);
+    const m = await a.evaluate(([x, y]) => [mergeState(x, y), mergeState(y, x)].map(s => !!(s.addm['add-ggtoday000000001'] || {}).gone), [sa, sc]);
+    check('the removal wins on both, though the other phone added the gift later', m.every(Boolean), m);
+    // the same for a change: b equips it, then c's copy, added later, doesn't undo that
+    await b.evaluate(() => { const x = ADDED.find(a => a.inv.id === 'add-ggtoday000000001'); addSet({ [x.inv.id]: Object.assign({}, x, { inv: Object.assign({}, x.inv, { equipped: true }) }) }); save(); addedChanged(); });
+    const e = await b.evaluate(([x, y]) => [mergeState(x, y), mergeState(y, x)].map(s => s.addm['add-ggtoday000000001'].inv.equipped), [await S1(b), sc]);
+    check('a change made on one phone stays too', e.every(Boolean), e);
+    check('no page errors (an old offer)', ![a, b, c].some(p => p.errs.length), [a, b, c].map(p => p.errs));
+    await a.covDone(); await a.close(); await b.close(); await c.close();
   }
 
   // ── 320 px, light: the cards fit ──

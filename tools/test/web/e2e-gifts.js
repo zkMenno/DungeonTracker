@@ -8,6 +8,8 @@
 //     Give; Pip's sheet adds it. A second ask, refused: gone on both.
 //   • The DM's view: the campaign table's DM opens Corwin's sheet: "Given to Pip" without buttons.
 //   • Offline: Give and Ask say they need a connection. D&D Beyond down: the gifts stay. Add item, then give.
+//   • #1135: an offer from 26 days ago arrives when accepted; a removed gift stays away, also from a second phone with
+//     an old copy that hears of the gift before it has read the stored tracker.
 // Uses its own accounts (gift-*-<run>), so other tests on the same server don't meet it.
 // Run: node tools/test/web/e2e-gifts.js [server URL], or bash tools/verify.sh e2e-gifts. Needs DDB_FIXTURES (devserver).
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -113,6 +115,37 @@ const DAGGER = '1081762489', BOW = '1081762491', SWORD = '1081762490';
   await gear(pp, pPath); await pp.click('.giftcard [data-g="accept"]');
   ok('…and Pip accepts it', await until(pp, () => DATA.inventory.some(i => i.name === 'Lantern, Hooded' && i.from === 'Corwin Tidewell')));
 
-  const bad = [c.errs, pp.errs, dm.errs].flat(); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length);
+  // ── An offer from 26 days ago, a removed gift, and a second phone with an old copy (#1135) ──
+  // (the rows' age can't be set from here: the phone reads the server's answer with an older created)
+  const SHORT = 'Shortsword', old = async p => p.route('**/api/gifts/char/**', async r => { const a = await r.fetch(), j = await a.json();
+    ['in', 'out', 'asks'].forEach(k => (j[k] || []).forEach(x => { if (x.src === SWORD) x.created = new Date(Date.now() - 26 * 864e5).toISOString().replace('T', ' '); })); return r.fulfill({ response: a, json: j }); });
+  const phone2 = async state => { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', storageState: state }); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs); return p; };
+  const drop = async (p, name) => { await p.evaluate(n => { addSet({ [DATA.inventory.find(i => i.added && i.name === n && i.from).id]: null }); save(); addedChanged(); }, name); await p.evaluate(() => pushPlay()); };
+  const givenOf = name => pp.evaluate(n => (DATA.inventory.find(i => i.added && i.name === n && i.from) || {}).id, name);
+  await gear(c); await menu(c, '.gmenu [data-g="give"][data-id="' + SWORD + '"]'); await box(c, pId); await toast(c);
+  await old(pp); await gear(pp, pPath);
+  const before = await pp.context().storageState();
+  await pp.click('.giftcard [data-g="accept"]'); await toast(pp);
+  ok('an offer from 26 days ago, accepted: the Shortsword is on Pip\'s sheet', await until(pp, n => DATA.inventory.some(i => i.name === n && i.from === 'Corwin Tidewell'), SHORT));
+  const sid = await givenOf(SHORT); await gear(pp);
+  ok('…also after a reload', !!sid && await has(pp, SHORT) === 1);
+  if (sid) await drop(pp, SHORT); await gear(pp);
+  ok('…removed with ×, it stays away after a reload', !(await has(pp, SHORT)));
+  const p2 = await phone2(before); await old(p2); await gear(p2, pPath);
+  ok('…and on a second phone that last saw it as an offer', !(await has(p2, SHORT)) && !(await p2.$('.giftcard')));
+  // a gift of today, removed on this phone; the second phone hears of the gift before it has read the stored tracker
+  const lan = await givenOf('Lantern, Hooded'); await drop(pp, 'Lantern, Hooded');
+  await p2.close();
+  const p3 = await phone2(before); await p3.addInitScript(id => { Object.keys(localStorage).forEach(k => { const v = localStorage.getItem(k); if (/-play-/.test(k) && v.includes(id)) { const s = JSON.parse(v); if (s.addm) delete s.addm[id]; if (s.added) s.added = s.added.filter(a => a.inv.id !== id); if (s.at) delete s.at['addm.' + id]; localStorage.setItem(k, JSON.stringify(s)); } }); }, lan);
+  let free; const held = new Promise(r => { free = r; });
+  await p3.route('**/api/collections/play/records**', async r => { if (r.request().method() === 'GET') await held; return r.continue(); });
+  await p3.goto(B + pPath); await p3.waitForSelector('#vitals'); await p3.evaluate(() => showTab('gear'));
+  const heard = await until(p3, id => typeof GIFTS !== 'undefined' && GIFTS.in.some(r => 'add-g' + r.id === id), lan);
+  free(); await p3.evaluate(() => giftsBusy); await p3.evaluate(() => { save(); return pushPlay(); });
+  const e3 = await p3.evaluate(id => S.addm[id], lan);
+  ok('a gift removed on one phone doesn\'t come back from a second one with an old copy', heard && !!e3 && !!e3.gone && !(await has(p3, 'Lantern, Hooded')), [heard, e3]);
+  await gear(pp); ok('…nor on the first phone', !(await has(pp, 'Lantern, Hooded')));
+
+  const bad = [c.errs, pp.errs, dm.errs, p3.errs].flat(); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length);
   await b.close();
 })().catch(e => { console.log('FAIL crashed: ' + (e && e.stack || e)); process.exitCode = 1; process.exit(1); });
