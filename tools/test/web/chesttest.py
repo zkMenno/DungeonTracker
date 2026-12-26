@@ -315,6 +315,21 @@ try:
     pb = lambda *a: subprocess.run([PB_BIN, 'migrate', *a, '--dir=' + tmp + '/pb_data', '--migrationsDir=' + tmp + '/pb_migrations'], capture_output=True, text=True, input='y\n', timeout=120)
     c = sqlite3.connect(tmp + '/pb_data/data.db')
     c.execute("UPDATE _migrations SET applied = (SELECT MAX(applied) FROM _migrations) + 1 WHERE file = '1765700000_chests.js'"); c.commit(); c.close()
+    # 1765740000_chest_why_ids.js: a chest handed out with names, taken through it again
+    WHY = '1765740000_chest_why_ids.js'; c = sqlite3.connect(tmp + '/pb_data/data.db')
+    c.execute("UPDATE table_chests SET `left` = ? WHERE id = ?", (json.dumps({'items': [{'i': 0, 'qty': 1}], 'coins': {'gp': 3}, 'why': [{'c': 'x' * 15, 'name': 'Oldname <&"', 'hid': True, 'k': 'full'}, {'c': 'y' * 15, 'name': 'B', 'k': 'private'}]}), HO))
+    c.execute("UPDATE table_chests SET `left` = ? WHERE id = ?", ('null', PR))
+    # odd ones, only by hand: left alone, and the server still starts
+    ODDL = ['{"why":["abc",{"c":"x","name":"N"}]}', '{"why":[""]}', '{"why":[null,1,[{"name":"N"}]]}', '{"why":[]}', '{"why":"x"}', '[]', '', 'not json']
+    odd = [i for i, in c.execute("SELECT id FROM table_chests WHERE id NOT IN (?, ?) ORDER BY id LIMIT ?", (HO, PR, len(ODDL)))]
+    [c.execute("UPDATE table_chests SET `left` = ? WHERE id = ?", (l, i)) for l, i in zip(ODDL, odd)]
+    c.execute("DELETE FROM _migrations WHERE file = ?", (WHY,)); c.commit(); c.close()
+    others = lambda: sql("SELECT id, `left`, updated FROM table_chests WHERE id != ? ORDER BY id", HO); o0, u0 = others(), sql("SELECT updated FROM table_chests WHERE id = ?", HO); r = pb('up')
+    check('6 the names go from a chest handed out before, ids and reasons, items and coins stay; every other chest as it was', r.returncode == 0 and json.loads(sql("SELECT `left` FROM table_chests WHERE id = ?", HO)[0][0]) ==
+          {'items': [{'i': 0, 'qty': 1}], 'coins': {'gp': 3}, 'why': [{'c': 'x' * 15, 'k': 'full'}, {'c': 'y' * 15, 'k': 'private'}]} and [x for x in others() if x[0] in odd] == [x for x in o0 if x[0] in odd] and len(odd) == len(ODDL)
+          and [(i, json.loads(l or 'null'), u) for i, l, u in others() if i not in odd] == [(i, json.loads(l or 'null'), u) for i, l, u in o0 if i not in odd]
+          and sql("SELECT updated FROM table_chests WHERE id = ?", HO) == u0 and len(o0) > 5, [r.stdout + r.stderr, sql("SELECT `left` FROM table_chests WHERE id = ?", HO)])
+    c = sqlite3.connect(tmp + '/pb_data/data.db'); c.execute("UPDATE _migrations SET applied = (SELECT MAX(applied) FROM _migrations) + 1 WHERE file = '1765700000_chests.js'"); c.commit(); c.close()
     p0 = plays(); r = pb('down', '1')
     check('6 migrate down 1 drops table_chests; the play records (handed-out items and coins) stay as they were', r.returncode == 0 and not has() and plays() == p0 and len(p0) > 5, r.stdout + r.stderr)
     r = pb('up'); check('6 …and up again brings it back', r.returncode == 0 and has(), r.stdout + r.stderr)
