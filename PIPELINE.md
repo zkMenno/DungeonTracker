@@ -63,8 +63,10 @@ A reader who didn't build it tries to break it, once per job, before the Ready i
   result>`.
 - **UI jobs also get the judge.** A fresh `dt-judge` sees only the screenshots of the states the Eval names, the rubric lines
   (DESIGN.md §11), the reference and the anti-reference; for copy-only jobs the R8 line and the texts. Every named line
-  scores 4 or more. The line: `Judge: <line scores>; PASS`. No Eval in the job: write a short one first (Job, States, 2–3
-  rubric lines, "Approval: judge only"). A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until
+  scores 4 or more. The line: `Judge: <line scores>; PASS on <head>`. A pass counts for that head: after a later change to
+  the look (merging staging in doesn't count), a judge scores only the lines it touches, on new screenshots, and names
+  the new head; that look is not a new round. Landing under 4 is Menno's choice: `Judge: <line scores>; accepted by Menno,
+  <date>`. No Eval in the job: write a short one first (Job, States, 2–3 rubric lines, "Approval: judge only"). A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until
   the January prune: the Feedback hub's small fixes.
 
 ## 6. Gates

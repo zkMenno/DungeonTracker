@@ -73,9 +73,11 @@ Each item has a trigger you can see in a diff, the check, and the incident that 
 
 ## Checking the reviewer
 At the monthly prune (the Coordinator):
-- **Misses become items.** Take the feedback log's "Missed by" rows, Break-it passes included. A miss the reviewer could
-  have seen from the diff becomes an item once 2+ rows show it, and only if it would have caught each of them (the item
-  names the rows). An item that no miss supports and nobody used in two months goes to `_archive/` with a reason.
+- **Misses become items.** Take the `Missed by:` lines from the bug issues and the private docs (`claude/hubs.md` has the
+  search), plus the feedback log's older rows. A miss the reviewer could have seen from the diff becomes an item once 2+
+  bugs show it, and only if it would have caught each of them (the item names them).
+  An item that no miss supports and nobody used in two months goes to `_archive/` with a reason.
 - **Known-bug test.** Project doc `claude/review-evals.md`: past changes with a bug we know, and clean ones. Run it at the
   prune, after a change to `dt-review` or this file's review rules, and after a Claude model change. Keep the change only
-  if the score doesn't drop.
+  if the score doesn't drop. The judge has its own test, `claude/judge-evals.md`: at the prune, after a change to `dt-judge` or
+  DESIGN.md §11, and after a model change. Never show either doc to the agent under test.

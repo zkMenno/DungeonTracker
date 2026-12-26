@@ -40,9 +40,9 @@ Menno can't read every change, so evidence decides what reaches him.
   from the latest `staging` with a different approach. Three rounds on one failure: stop and tell Menno what fails,
   what you tried and your best guess. Don't widen the change to make it pass.
 - Every commit ends with a `Verified:` trailer (tests run, screenshots looked at, or `none (why)`).
-- Misses become rules: a bug found after landing, by Menno, a player or a Break-it pass, gets a "Missed by" row in
-  `claude/feedback-log.md` (the check that should have caught it, and the PR that brought it in) and a test that fails
-  without the fix.
+- Misses become rules: a bug in landed work, whoever finds it (a builder or a merge chat too), gets two lines in its issue:
+  `Missed by: <the check that should have caught it | older than the review rules | person only>` and `Landed in: <PR |
+  unknown>`. Its fix ships with a test that fails without it. Private findings carry both lines in their project doc only.
 - Prune monthly (the Coordinator, `claude/hubs.md`): cut rules that no logged miss supports and nobody used in two months, and
   turn past-due `shortcut:` comments and `CLEANUP.md` rows into `Job:` issues.
 
