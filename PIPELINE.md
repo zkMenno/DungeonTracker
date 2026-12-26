@@ -16,7 +16,7 @@ parts. `bash tools/gates.sh tier` checks the diff: it can only raise a tier. "Op
 | 2 | Spec | builder, `dt-spec` | `## Spec` on the Job issue | every check is a test or a screenshot | skip | in the issue | issue + `claude/<name>-spec.md` |
 | 3 | Spec attack | fresh `dt-attack` | `Attack:` line, spec fixed | "Spec holds" | skip | 1 round, Sonnet | up to 2 rounds, Opus |
 | 4 | Build | builder, `dt-build` per slice | one job branch | slices' checks pass in `tools/verify.sh` | inline | sub-agents | sub-agents |
-| 5 | Review | fresh `dt-review`, and `dt-judge` on UI jobs | `Review:` (and `Judge:`) line | no open Important; every rubric line ≥ 4 | light | adversarial | security |
+| 5 | Review | fresh `dt-review`, and `dt-judge` on UI jobs | `Review:` (and `Judge:`) line | no open Important; every rubric line ≥ 4, or Menno accepts it | light | adversarial | security |
 | 6 | Gates | the landing chat | tests, secrets, coverage, review | all green | yes | yes | yes, plus `all` |
 | 7 | Release | fast lane or merge chat | staging, then live | staging green; live = that commit | auto | auto | Menno's "ship it" |
 
@@ -63,9 +63,12 @@ A reader who didn't build it tries to break it, once per job, before the Ready i
   result>`.
 - **UI jobs also get the judge.** A fresh `dt-judge` sees only the screenshots of the states the Eval names, the rubric lines
   (DESIGN.md §11), the reference and the anti-reference; for copy-only jobs the R8 line and the texts. Every named line
-  scores 4 or more. The line: `Judge: <line scores>; PASS`. No Eval in the job: write a short one first (Job, States, 2–3
-  rubric lines, "Approval: judge only"). A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until
-  the January prune: the Feedback hub's small fixes.
+  scores 4 or more. The line: `Judge: <line scores>; PASS on <head>`. A pass counts for that head: after a later change to
+  the look (a clean merge of staging doesn't count), a judge scores only the lines it touches, on new screenshots, and names
+  the new head; that look is not a new round. Landing under 4 needs Menno's yes in chat, never the 30-minute default:
+  `Judge: <line scores>; accepted by Menno, <date>`. No Eval in the job: write a short one first (Job, States, 2–3 rubric
+  lines, "Approval: judge only"). A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until the
+  January prune: the Feedback hub's small fixes.
 
 ## 6. Gates
 Machine checks nobody can argue with. All green or it doesn't land.
