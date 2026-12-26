@@ -272,12 +272,15 @@ const B = watch.B;
   const railOverSheet = async () => { await a.waitForFunction(() => getComputedStyle(document.querySelector('#bpop')).opacity === '1' && !document.getAnimations().some(x => x.playState === 'running'), null, { timeout: 3000 }).catch(() => {});
     return a.evaluate(() => { const r = document.querySelector('#bpop').getBoundingClientRect(), e = document.elementFromPoint(r.left + 30, r.top + 40); return e && e.closest('#bbar') ? 'the rail' : e && e.closest('#bpop') ? '' : String(e && e.className); }); };
   for (const [w, h2] of [[320, 568], [844, 390]]) {
-    await a.setViewportSize({ width: w, height: h2 }); await a.keyboard.press('0');
+    await a.setViewportSize({ width: w, height: h2 });
+    // the turned phone's own view first (#1171), then the whole map; the tap below needs the map to stand still
+    await a.waitForFunction(x => innerWidth === x, w); await a.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await a.keyboard.press('0');
     // #955: the DM's move to x 12 reaches Pip's own board late under load (live, or in the re-read after he comes back
     // online) and slides his token there: the centre read mid-slide sent the click to the empty board. Read it once
     // his board has the move and the slide is over.
     await a.waitForFunction(id => { const t = BOARD.state().tokens.find(x => x.id === id), e = document.querySelector('.btok[data-id="' + id + '"]');
-      return t && t.x === 12 && e && !e.getAnimations().some(x => x instanceof CSSTransition); }, a.cid);
+      if (!t || t.x !== 12 || !e || e.getAnimations().some(x => x instanceof CSSTransition)) return false;
+      const r = e.getBoundingClientRect(), k = [r.left, r.top, r.width].join(), n = window.__still && window.__still.k === k ? window.__still.n + 1 : 0; window.__still = { k, n }; return n >= 10; }, a.cid);   // (the same place ten frames long)
     const pt = await a.$eval('.btok[data-id="' + a.cid + '"]', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await a.mouse.click(pt.x, pt.y); await a.waitForSelector(w > h2 ? '#bpop.side:not([hidden])' : '#bpop.sheet:not([hidden])');   // (held sideways the card stands on the right, #1171)
     const top = await railOverSheet();
