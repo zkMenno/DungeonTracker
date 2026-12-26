@@ -2520,7 +2520,7 @@
     } else { p.style.left = p.style.top = ''; p.style.transformOrigin = '';
       // it ends below the tools; where that leaves too little to read (a short phone, held sideways), the tools go away for as long (.over, #1158)
       const rl = $('#bbar'), low = rl ? rl.getBoundingClientRect().bottom + 8 : 0, fits = innerHeight - low >= 270;
-      p.classList.toggle('over', !fits); p.style.maxHeight = fits ? 'min(70dvh,' + Math.round(innerHeight - low) + 'px)' : ''; }
+      p.classList.toggle('over', !fits); p.style.maxHeight = fits ? 'min(max(48dvh,300px),' + Math.round(innerHeight - low) + 'px)' : ''; }   // (48: the tokens beside it, whose turn it is and who is next, stay in view, #1171)
   }
   // a player's own character: the tracker changes as the sheet makes them (field times in state.at, this board as the
   // device in state.by, the record's rev), so the sheet merges them like another phone's

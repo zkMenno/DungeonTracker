@@ -88,6 +88,11 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
       await d.touchscreen.tap(...Object.values(await box(tok(heroes[1]) + ' .bface')).slice(4, 6)); await d.waitForSelector('#bpop:not([hidden])'); await settled();
       { const strip = await box('#bturnbar'), k = await box(tok(heroes[1]) + ' .bface'), pop = await box('#bpop'); ok('#1158. …the open card\'s token stands between the turn strip and the card', k.top >= strip.bottom && k.bottom <= pop.top, { strip, k, pop }); }
       await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
+      // at the size a phone opens on, whose turn it is and who is next stay in view beside the card (#1171)
+      await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelectorAll('.btok').length === 18 && !document.querySelector('#bturnbar').hidden); await settled();
+      { const p = await box(tok(heroes[1]) + ' .bface'); await d.touchscreen.tap(p.x, p.y); } await d.waitForSelector('#bpop:not([hidden])'); await settled();
+      { const pop = await box('#bpop'), strip = await box('#bturnbar'), two = [await box(tok(heroes[2]) + ' .bface'), await box(tok(heroes[3]) + ' .bface')]; ok('#1171. …and the active and the next token stand clear of the open card', two.every(r => r.top >= strip.bottom && r.bottom <= pop.top), { pop, strip, two }); }
+      await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
       ok('(set-up) the fight ends', (await call(d, '/api/tables/turns', { table: tid, turns: {}, dm: {} })).s === 200 && await watch.until(d, () => document.querySelector('#bturnbar').hidden || !document.querySelector('.btok.active'))); }
     await d.emulateMedia({ colorScheme: 'light' });
 
