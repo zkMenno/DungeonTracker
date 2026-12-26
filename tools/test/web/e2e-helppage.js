@@ -138,6 +138,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…its link opens the feedback form', await p.evaluate(() => !!document.getElementById('fbpop')));
   await p.keyboard.press('Escape'); await p.evaluate(() => { const f = document.getElementById('fbpop'); if (f) f.remove(); }); await p.fill('#helpq', '');
   // anchors
+  for (const [h, sec] of [['gifts', 'sharing'], ['map-chests', 'map']]) { await p.goto(B + '/help.html#' + h); await p.reload(); await calm(p); s = await st(p);
+    ok('#' + h + ' opens its section (#1160)', s.open.includes(sec) && await p.evaluate(h => { const r = document.getElementById(h).getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.top < innerHeight; }, h), s.open); }
   await p.goto(B + '/help.html#rests'); await calm(p); s = await st(p);
   ok('/help.html#rests (a subheading) opens Tracking and shows Rests under the bar', s.open.join() === 'tracking' && await p.evaluate(() => { const r = document.getElementById('rests').getBoundingClientRect(), b = document.querySelector('.helpbar').getBoundingClientRect(); return r.top >= b.bottom - 2 && r.top < innerHeight / 2; }), s);
   // keyboard

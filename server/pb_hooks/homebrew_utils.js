@@ -19,18 +19,9 @@ const bytes = s => { let n = 0; for (const ch of String(s)) { const c = ch.codeP
 // stored strings carry no markup ("<" → "‹", as the engine's addPlain): the item is shown on sheets and the DM screen
 const clean = s => String(s).replace(/</g, "‹").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
 const line = s => clean(s).replace(/[\r\n\t\u2028\u2029]+/g, " ").trim();
-// a clean copy of a stored value, as the engine's addPlain (§2) and gifts_utils plain: plain JSON, three levels at
-// most, plain keys, strings without markup and short (text 260 characters, anything else 120)
-function plain(v, d, k) {
-  if (v === null || typeof v === "boolean") return v;
-  if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
-  if (typeof v === "string") return v.replace(/</g, "‹").slice(0, k === "text" ? MAX.cut : 120);
-  if (d >= 3 || typeof v !== "object") return undefined;
-  if (Array.isArray(v)) return v.slice(0, 20).map(x => plain(x, d + 1)).filter(x => x !== undefined);
-  const o = {};
-  Object.keys(v).slice(0, 40).forEach(j => { if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(j)) return; const x = plain(v[j], d + 1, j); if (x !== undefined) o[j] = x; });
-  return o;
-}
+const HOOKS = typeof __hooks === "undefined" ? "." : __hooks;
+// a clean copy of a stored value (gifts_utils.js plain, the one copy on the server; #1151)
+const { plain } = require(HOOKS + "/gifts_utils.js");
 const num = (v, lo, hi, what, int) => {
   if (v === undefined || v === null || v === "") return 0;
   const n = +v;
@@ -96,7 +87,6 @@ function entry(it, o) {
 const size = e => bytes(JSON.stringify({ inv: Object.assign({}, e, { id: "add-g" + "x".repeat(15), qty: 99, from: "x".repeat(MAX.from), equipped: false, attuned: false, added: true }), had: 9999, at: 9999999999999 }));
 
 // ── Server-side parts (given the app or the transaction; no PocketBase globals, so the file still loads in node) ──
-const HOOKS = typeof __hooks === "undefined" ? "." : __hooks;
 // the table's DM or its seated co-DM (board_hooks.js dmLike)
 const dmLike = (app, T, me) => require(HOOKS + "/board_hooks.js").dmLike(T, me, app);
 const table = (app, id) => { try { return app.findRecordById("tables", id); } catch (_) { return null; } };
@@ -109,6 +99,7 @@ const view = (r, me) => ({ id: r.id, name: r.getString("name"), filter: r.getStr
   tables: r.getStringSlice("tables"), mine: r.getString("owner") === me, updated: r.getString("updated") });
 // the character's seat at T, or null
 const seatOf = (app, T, c) => { try { return app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T, c }); } catch (_) { return null; } };
-const hiddenChar = (app, c) => { try { return app.findRecordById("characters", c).getString("visibility") === "hidden"; } catch (_) { return true; } };
+// Hidden, or not there (the small columns, not the sheet; #1151)
+const hiddenChar = (app, c) => { const ch = require(HOOKS + "/table_utils.js").charRow(app, c); return !ch || ch.getString("visibility") === "hidden"; };
 
 module.exports = { MAX, FILTERS, RARITIES, SHEET_KEYS, bytes, plain, checkItem, checkGive, entry, size, dmLike, table, mayUse, view, seatOf, hiddenChar };

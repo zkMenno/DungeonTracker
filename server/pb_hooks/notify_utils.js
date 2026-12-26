@@ -66,14 +66,8 @@ module.exports.save = function save(s, ev) {
   return f;
 };
 
-// ── Counters (as mail_utils.js allowMail's take, which isn't exported) ───────────────────────────────────────
-// Counts one under k if fewer than max are there within ms: returns the new count, else 0 and nothing counted.
-function take(k, ms, max) {
-  const now = Date.now(); let n = 0;
-  $app.store().setFunc(k, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < ms);
-    if (t.length < max) { t.push(now); n = t.length; } return t.join(","); });
-  return n;
-}
+// ── Counters (mail_utils.js take, the one copy; #1151) ───────────────────────────────────────────────────────
+const take = (k, ms, max) => require(`${__hooks}/mail_utils.js`).take(k, ms, max);
 const count = (k, ms) => String($app.store().get(k) || "").split(",").map(Number).filter(t => t && Date.now() - t < ms).length;
 module.exports.take = take;
 module.exports.NOTIFY_HOUR = NOTIFY_HOUR;

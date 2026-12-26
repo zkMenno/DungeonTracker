@@ -71,6 +71,7 @@
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
     srvAt: {}, readFor: '', rows: '', later: null,   // #863: the newest server time heard per table, the table whose order was read at load, the rows last sent, a change heard while sending
+    turnOn: null, passed: null,            // #1161: whose turn it is in the server's whole order, or by this screen's own Next turn since ({since, round, k: rowKey}), and the last turn that passed by itself ({since, round, from, to})
     miss: null, missWait: 0,               // #1016: a read of the turn that failed and is tried again ({t: its timer, at: the newest server time not read, force: this screen's order was refused for it}), and its last wait
     party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
     seats: { tid: '', list: null, msg: '', busy: '' },   // a campaign table's seats with their Hidden mark (#806), a Hide's answer, the seat being changed
@@ -113,7 +114,7 @@
     if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     const first = !st.cur;   // the page just opened
-    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = '';
+    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first); }
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load(); items.load();
@@ -263,8 +264,10 @@
       const label = initLabel(t.init, (t.label || '').replace(/</g, '‹').slice(0, 80)) || formula();
       const r = await api('/api/roll', { table: st.cur.id, dice, mode, mod: t.m, label, kind: t.init ? 'init' : 'other', to: t.hid ? 'dm' : 'table' });
       st.last = { dice, vals: r.vals, d20: r.d20, total: r.total, mod: t.m, label, hid: t.hid };
+      const init = /^initiative\b/i.test(label);
+      if (init && !r.shared) st.trayMsg = '{{plain:home.dm.initNotShared}}';   // over the server's 15 shared rolls a minute: rolled, but no turn order gets it (#1161, as Roll initiative #1108)
       // a name an enemy had that was taken out of the fight: a row of the DM's own now (#1127)
-      if (r.shared && /^initiative\b/i.test(label) && foes.typed(initName(label).toLowerCase()) && merged().some(e => e.id === r.id)) { paintTurns(); turnsSend(); }
+      if (r.shared && init && foes.typed(initName(label).toLowerCase()) && merged().some(e => e.id === r.id)) { paintTurns(); turnsSend(); }
     } catch (e) { st.trayMsg = navigator.onLine ? (errText(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
     st.rolling = false; paintTray();
   }
@@ -667,6 +670,7 @@
     try { const r = await api('/api/tables/turns', Object.assign({ table: tid, turns: body }, T.p === undefined ? {} : { from: p.from || null }, dm ? { dm } : {}, base ? { base } : {}, p.ends ? { ends: p.ends, id: p.id } : {}, p.undo ? { undo: p.undo } : {}));
       const e = (r && (r.turns || r.ended)) || {}; heard(tid, e.at, e.since || e.of);
       if (now()) { const N = turnsGet(); if (N.p !== null && JSON.stringify(N.p) === JSON.stringify(T.p)) taken(N); }
+      if (now()) passedOn(dm, body, T, +e.at > (base || 0));
       if (st.cur && st.cur.id === tid) { if (unsaved && body) st.early = body.since; st.sent = sig; st.rows = rowsOf(dm); st.unsent = false; st.refused = ''; st.wait = 0; } }
     catch (e) {
       const s = st.cur && st.cur.id === tid ? e && e.status : 400;   // (another table shows now: what failed here goes when this one shows again)
@@ -688,6 +692,34 @@
     if (st.unsent !== was || st.refused !== wasRefused) paintTurns();
     if (!st.unsent && st.cur && (st.again || (st.early && !foes.unsaved()) || sigNow() !== st.sent)) turnsSend();   // changed, or the fight saved, while sending
   }
+  // The turn passed by itself (#1161): the enemy whose turn it was went Down or left the fight, so the next row is on, and
+  // an enemy there gets the start of turn that Next turn gives (foes.turnStart). Each of the DM's screens sees it, so the
+  // one whose order the server took first does it: a second one is refused (base, 409), and an order the server had
+  // already moves no time. moved: this send moved the server's time; T: the turn as it was when it was sent.
+  // Not when this screen's Next turn chose the row (T.key), nor when a press moved on while the send was on its way.
+  // A row that left for another reason (its roll fell out of the feed) starts nobody.
+  async function passedOn(dm, body, T, moved){
+    if (turnsGet().at !== T.at) return;   // pressed since: that press's own send tells
+    const row = dm && dm.list && dm.list[dm.cur], on = row && body ? { since: body.since, round: T.round, k: row.k } : null;
+    const gone = k => k === 'lair' ? !foes.lair().length : k.startsWith('m:') && (foes.gone(k.slice(2)) || !foes.alive(k.slice(2)));
+    if (!turnMoved(on, k => T.key !== on.k && gone(k)) || !moved || !on.k.startsWith('m:')) return;
+    const t = st.cur; await foes.isRead(); if (st.cur !== t) return;   // (this device's old copy may have the enemy Down that was healed since)
+    const N = turnsGet(), list = turnOrder(), now = list[curIdx(list, N)];
+    if (N.on && N.since === T.since && N.round === T.round && now && rowKey(now) === on.k) foes.turnStart(on.k.slice(2));
+  }
+  // Whose turn it is in the server's order, as this screen last knew, or its own Next turn since (st.turnOn). True when the turn passed by itself to
+  // a row that hasn't had its start yet. left(k): did row k leave the order? st.passed keeps that step (from, to) until
+  // another one: an enemy healed back up after a wrong tap has its turn again, and the row after it had its start.
+  function turnMoved(on, left){
+    const was = st.turnOn, by = st.passed; st.turnOn = on;
+    if (!was || !on || was.since !== on.since) { st.passed = null; return false; }
+    if (was.k === on.k && was.round === on.round) return false;
+    if (by && by.round === on.round && by.from === on.k && by.to === was.k) return false;   // healed back up
+    if (was.round !== on.round || !left(was.k)) { st.passed = null; return false; }
+    const again = had(was, on.k); st.passed = { since: on.since, round: on.round, from: was.k, to: on.k };
+    return !again;
+  }
+  const had = (from, to) => { const by = st.passed; return !!by && by.since === from.since && by.round === from.round && by.from === from.k && by.to === to; };
   // A failed read of the turn that may pass (offline, too many requests, the server busy) is tried again after 5, 10,
   // 20… s, at most a minute apart, and as soon as the connection is back (#1016: the old turn used to stay until the next
   // change). The table is read afresh then and taken as a live change is (listenTurns got). A press here that isn't out
@@ -727,7 +759,7 @@
   // The table's order moved without this screen (the board's Next or Back, the other DM screen), or this screen's send
   // was refused for it (v: the players' order heard or answered): read whose turn it is in the DM's whole order and take
   // its round and row (by key; the row's place stays when the key's row has gone), only when its time is above the newest
-  // this screen has heard. No turnStart here (D4): recharge and legendary actions run on this screen's own Next.
+  // this screen has heard. No turnStart here (D4): recharge and legendary actions run on this screen's own Next (and passedOn).
   // A table without a whole order ({}), or another fight: as before (turnsAdopt). Then the order counts as sent, unless
   // its rows changed here since the last send. On load this read comes before the first send.
   async function adoptRead(tid, v, force){   // force: this screen's order was refused for v
@@ -735,21 +767,24 @@
     if (!st.cur || st.cur.id !== tid || st.take !== take) return;   // (another table meanwhile, or this one shown again: that visit reads for itself)
     // not read: tried again, and an order of this screen's that was refused for it isn't out yet (the turn card says so)
     if (!d) { if (!mayPass(err)) missOver(force); else { missLater(v && v.at, force); if (force) { st.unsent = true; paintTurns(); } } }
-    const T = turnsGet(), before = JSON.stringify(T);
+    const T = turnsGet(), before = JSON.stringify(T), theirs = d && Array.isArray(d.list) ? d.list : null;
+    if (d && !(+d.at < (st.srvAt[tid] || 0))) turnMoved(+d.since ? { since: +d.since, round: Math.max(1, +d.round || 1), k: String(d.key || '') } : null, k => !!theirs && !theirs.some(r => r.k === k));   // (passed on another screen: it did the start, #1161)
     if (d) initsTake(d.since, d.list);
     if (d && +d.since && +d.since === T.since) {
       const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
       if (+d.at > (st.srvAt[tid] || 0) && !same) { const i = list.findIndex(x => rowKey(x) === d.key);
-        store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? T.cur : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
+        store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? place(theirs, d.key, list) : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
     } else if (d) { turnsAdopt(v, force); initsTake(d.since, d.list); }
     if (d) { if (+d.since === turnsGet().since) heard(tid, d.at, d.since); heard(tid, v && v.at, v && v.since); if (st.miss && st.miss.at <= (st.srvAt[tid] || 0)) missDone(); }   // (a slow read of an older step leaves the newer one's retry)
     // a number typed here that the server's order lacks always goes out (#1058); an order equal to the server's changes nothing there
-    const pub = turnsPublic(), dm = turnsDm(), theirs = d && Array.isArray(d.list) ? d.list : null;
+    const pub = turnsPublic(), dm = turnsDm();
     const owed = !!theirs && !!dm && (dm.list || []).some(x => x.y && !theirs.some(r => r.k === x.k && (r.t === x.t || +r.y >= x.y)));
     if (JSON.stringify(turnsGet()) !== before && !owed && (!pub || !pub.list.length || (turnsGet().since === T.since && rowsOf(dm) === st.rows))) st.sent = sigNow();
     if (d) paintTurns();
     st.readFor = tid; if (d) turnsSend();   // no answer: missRead tries again
   }
+  // the turn's row k left the order here while the server still has it on: the place it had, so the row after it is on (#1161)
+  const place = (rows, k, list) => { const i = rows ? rows.findIndex(r => r.k === k) : -1; return i < 0 ? 0 : rows.slice(0, i).filter(r => list.some(x => rowKey(x) === r.k)).length; };
   // The server's copy is newer than this device's (the DM moved on from another device): take its fight, round and turn
   // Another fight than the one here is taken whatever the times say (T.at is this device's clock), unless something pressed
   // here isn't out yet (p, #1041): then never the fight that press ends or comes after, any other by the times or force
@@ -1010,10 +1045,11 @@
   // Next turn (Combat, and the Overview's copy): the row whose turn starts; an enemy's gets its legendary actions back
   // and rolls to recharge (dm-foes.js)
   function nextTurn(){
-    const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = curIdx(list, T);
+    const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = curIdx(list, T); const from = { since: T.since, round: T.round, k: rowKey(list[T.cur]) };
     // past the rows that are down (#290): at most once round the list, so a list of only those still moves on
     for (let k = 0; k < n; k++) { T.cur++; if (T.cur >= n) { T.cur = 0; T.round++; } if (!list[T.cur].down) break; } T.key = rowKey(list[T.cur]); turnsSet(T); paintTurns();
-    const now = list[T.cur]; if (now && !now.pc && !now.lair) foes.turnStart(now.name.toLowerCase()); return turnsSend();
+    const now = list[T.cur], started = had(from, T.key); st.passed = null; st.turnOn = { since: T.since, round: T.round, k: T.key };   // (it had its start already: turnMoved, #1161)
+    if (now && !now.pc && !now.lair && !started) foes.turnStart(now.name.toLowerCase()); return turnsSend();
   }
   // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
   box.addEventListener('click', async e => {
@@ -1056,7 +1092,7 @@
       case 'dmhid': t.hid = !t.hid; return paintTray();
       // Initiative on with no dice picked yet: a d20 to start with (an Initiative is a d20 + the modifier)
       case 'dminit': { t.init = !t.init; if (t.init && !count()) t.d = { 20: 1 }; paintTray(); const n = $('#dminit'); if (n) n.focus(); return; }
-      case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
+      case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; st.trayMsg = ''; return paintTray();
       case 'dmroll': return roll();
       case 'dmpartyre': { await loadParty(); const r = $('#dmpartyre'); if (r) r.focus(); return; }
       // the row whose turn starts: an enemy\'s gets its legendary actions back and rolls to recharge (dm-foes.js)
