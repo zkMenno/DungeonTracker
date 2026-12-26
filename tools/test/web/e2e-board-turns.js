@@ -279,7 +279,7 @@ const B = watch.B;
     await a.waitForFunction(id => { const t = BOARD.state().tokens.find(x => x.id === id), e = document.querySelector('.btok[data-id="' + id + '"]');
       return t && t.x === 12 && e && !e.getAnimations().some(x => x instanceof CSSTransition); }, a.cid);
     const pt = await a.$eval('.btok[data-id="' + a.cid + '"]', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    await a.mouse.click(pt.x, pt.y); await a.waitForSelector('#bpop.sheet:not([hidden])');
+    await a.mouse.click(pt.x, pt.y); await a.waitForSelector(w > h2 ? '#bpop.side:not([hidden])' : '#bpop.sheet:not([hidden])');   // (held sideways the card stands on the right, #1171)
     const top = await railOverSheet();
     ok('#861: ' + w + ' × ' + h2 + ': Pip\'s sheet open, its name and HP are on top (the rail steps back)', top === '', top);
     await a.click('#bpop [data-act="closepop"]'); await a.waitForSelector('#bpop', { state: 'hidden' }).catch(() => {});
