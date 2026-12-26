@@ -154,15 +154,19 @@ module.exports.normAddr = function normAddr(email) {
   if (dom === "gmail.com" || dom === "googlemail.com") local = local.replace(/\./g, "");
   return local + "@" + (dom === "googlemail.com" ? "gmail.com" : dom);
 };
+// Counts one under k if fewer than max are there within ms: returns the new count, else 0 and nothing counted. Read and
+// written in one atomic step (setFunc, like every other counter here; #88). now: the time it is counted at (allowMail
+// takes it back by that). Also the staff mails' counter (notify_utils.js; #1151).
+module.exports.take = function take(k, ms, max, now) {
+  now = now || Date.now(); let n = 0;
+  $app.store().setFunc(k, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < ms);
+    if (t.length < max) { t.push(now); n = t.length; } return t.join(","); });
+  return n;
+};
 module.exports.allowMail = function allowMail(email, known) {
   const st = $app.store(), now = Date.now(), taken = [];
-  // Each cap is read and written in one atomic step (setFunc, like every other counter here; #88): take() counts this
-  // mail under k if fewer than max are there within ms and returns the new count, else 0 and nothing counted. A cap
-  // that says no gives back the places already taken (undo), so a refused mail counts nowhere, as before.
-  const take = (k, ms, max) => { let n = 0;
-    st.setFunc(k, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < ms);
-      if (t.length < max) { t.push(now); n = t.length; } return t.join(","); });
-    if (n) taken.push(k); return n; };
+  // A cap that says no gives back the places already taken (undo), so a refused mail counts nowhere, as before.
+  const take = (k, ms, max) => { const n = module.exports.take(k, ms, max, now); if (n) taken.push(k); return n; };
   const undo = () => { for (const k of taken) st.setFunc(k, old => { const t = String(old || "").split(","), i = t.lastIndexOf(String(now));
     if (i >= 0) t.splice(i, 1); return t.join(","); }); };
   if (!take("mail-to:" + module.exports.normAddr(email), 3600000, 5)) return "address";

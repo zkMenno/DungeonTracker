@@ -7,6 +7,7 @@
 //     own addBody, read from src/engine/02-boot.js
 //   • the description is cut to 260 characters (more: true), "<b>" is stored as "‹b>"
 //   • a chest-style entry (no library item) still carries dm and tbl, and no picture key
+//   • who is Hidden, for a gift and for a chest's seats, comes from a character's small columns, never its whole sheet (#1151)
 //   • checkItem: a 61-character name, a 2,001-character text, a bad kind, sheet fields over 1 KB: refused
 // Run: node tools/test/homebrew-utils.js (bash tools/test.sh lint). Prints PASS/FAIL per check, exits 1 on a failure.
 const fs = require('fs'), path = require('path');
@@ -69,4 +70,15 @@ check('weight is kept to 0.01 lb (2 kg typed as 4.444… lb)', H.checkItem({ nam
 // ── checkGive ──
 check('give: "all" or 1 to 12 character ids, qty 1 to 99', !throws(() => H.checkGive({ table: T, to: 'all', qty: 1 })) && throws(() => H.checkGive({ table: T, to: [], qty: 1 }))
   && throws(() => H.checkGive({ table: T, to: ['bad'], qty: 1 })) && throws(() => H.checkGive({ table: T, to: 'all', qty: 100 })));
+// ── who is Hidden, without the sheet (#1151: a pick at a table of six loaded about 50 whole sheets) ──
+// a stand-in for PocketBase: three characters' small columns; asking for a whole character is noted
+const VIS = { aaaaaaaaaaaaaaa: 'hidden', bbbbbbbbbbbbbbb: 'party', ccccccccccccccc: '' }, whole = [];
+global.DynamicModel = function (o) { Object.assign(this, o); };
+const app = { findRecordById: (c, id) => { whole.push(c + '/' + id); if (!(id in VIS)) throw new Error('none'); return { getString: () => VIS[id] }; },
+  db: () => ({ newQuery: () => ({ bind: p => ({ one: r => { if (!(p.id in VIS)) throw new Error('none'); r.id = p.id; r.visibility = VIS[p.id]; } }) }) }),
+  findRecordsByFilter: () => Object.keys(VIS).concat('ddddddddddddddd').map(c => ({ getString: f => (f === 'character' ? c : f + ' ' + c[0]) })) };
+check('Hidden, shared, no sharing saved, and a character that is gone (counts as Hidden)', JSON.stringify(Object.keys(VIS).concat('ddddddddddddddd').map(c => H.hiddenChar(app, c))) === '[true,false,false,true]');
+const seats = require('../../server/pb_hooks/chests_utils.js').seatsOf(app, { id: T });
+check('a chest\'s seats: each with its sharing, the character that is gone left out', JSON.stringify(Object.values(seats).map(x => [x.name, x.user, x.vis, x.hid])) === '[["name a","user a","hidden",true],["name b","user b","party",false],["name c","user c","",false]]', seats);
+check('…and no whole character was read for either', !whole.length, whole);
 process.exit(failed ? 1 : 0);

@@ -4,7 +4,8 @@
 //   • 6 rolls first, the server's own limit: 9 rows, and the line under the button names the 3 left (phone and laptop);
 //   • the next press rolls only those 3 (at a second table, the refusal played by the test: no minute to wait out);
 //   • a removed enemy leaves the count; offline says so in the same place; a double tap rolls once; a lost answer gives
-//     one row at the next press; two DM screens that roll together show one row per enemy.
+//     one row at the next press; two DM screens that roll together show one row per enemy;
+//   • an initiative typed in Your dice over the limit says so too, on both DM screens (#1161); another roll doesn't.
 // Run: node tools/test/web/e2e-dminitlimit.js [server URL], or through bash tools/verify.sh e2e-dminitlimit.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = watch.B, { ok, call, until, poll } = watch;
@@ -81,6 +82,20 @@ const B = watch.B, { ok, call, until, poll } = watch;
   ok('two DM screens roll together: one row per enemy on both', await has(d, NAMES.slice(0, 4)) && await has(n, NAMES.slice(0, 4)), [await rows(d), await rows(n)]);
   await saved(d, T4); await saved(n, T4); ok('…and all are linked in the stored fight', await poll(d, async tid => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token, f = (await (await fetch('/api/foes/fight?table=' + tid, { headers: { Authorization: tk } })).json()).fight; return f.copies.every(c => Object.values(f.init).some(l => l.includes(c.id))); }, T4), await unlinked(T4));
 
-  ok('no errors on the pages', !errs.length && !n.errs.length, [errs, n.errs]);
+  // ── Your dice over the limit, on both screens (#1161) ──
+  await d.ctx.close(); d = await dm('e'); const T5 = await table('Called out', 1);
+  const n2 = await (await b.newContext({ viewport: { width: 320, height: 700 }, locale: 'en-GB', storageState: { cookies: [], origins: [{ origin: B, localStorage: [{ name: 'pocketbase_auth', value: await d.evaluate(() => localStorage.getItem('pocketbase_auth')) }] }] } })).newPage();
+  n2.setDefaultTimeout(30000); n2.errs = []; watch(n2, n2.errs); await show(n2, T5, 1);
+  const tray = async (x, label) => { await x.click('#dmclear').catch(() => {}); await x.click('[data-die="20"]'); await x.fill('#dmlabel', label); const got = x.waitForResponse(r => /\/api\/roll$/.test(r.url())); await x.click('#dmroll'); await got; await x.waitForSelector('#dmroll:not([disabled])'); return (await x.$$eval('#dmtray .dmmsg.bad', l => l.map(n => n.textContent).join(' '))); };
+  for (const x of [d, n2]) await dmTab(x, 'rolls');
+  ok('an initiative with room left: no line', await tray(d, 'Initiative Boss') === '');
+  for (let i = 0; i < 14; i++) await call(d, '/api/roll', { table: T5, dice: [{ n: 1, s: 6 }], mod: 0, kind: 'other', to: 'table', label: 'Damage' });
+  for (const [x, w] of [[d, 'laptop'], [n2, 'phone']]) ok('over the limit, Your dice on the ' + w + ': an initiative says it isn\'t in the turn order', /Too many rolls in one minute\. This one isn’t in the turn order\. Wait a minute, then roll again\./.test(await tray(x, 'Initiative Ogre')));
+  await n2.evaluate(() => document.querySelector('.dmrollbar').scrollIntoView({ block: 'center' })); await watch.still(n2); ok('320 px: nothing wider than the screen', await n2.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)); await n2.screenshot({ path: watch.shot('dminitlimit-dice-320.png') });
+  await n2.evaluate(() => window.Skin.set('', 'dark')); await watch.still(n2); await n2.screenshot({ path: watch.shot('dminitlimit-dice-320-dark.png') }); await d.evaluate(() => document.querySelector('.dmrollbar').scrollIntoView({ block: 'center' })); await watch.still(d); await d.screenshot({ path: watch.shot('dminitlimit-dice-1280.png') });
+  ok('…another roll doesn\'t, and the old line is gone', await tray(d, 'Goblin damage') === '');
+  await dmTab(d, 'combat'); ok('…and the turn order has only the one that counted', await has(d, ['Boss']), await rows(d));
+
+  ok('no errors on the pages', !errs.length && !n.errs.length && !n2.errs.length, [errs, n.errs, n2.errs]);
   await b.close();
 })().catch(e => { console.log('FAIL ' + (e.stack || e)); process.exit(1); });

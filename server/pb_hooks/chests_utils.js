@@ -19,18 +19,9 @@ const bytes = s => { let n = 0; for (const ch of String(s)) { const c = ch.codeP
 // a name as tools/srd-names.js stores it (its norm): lower case, curly apostrophes straight, spaces squeezed, a
 // trailing "(…)" left out
 const norm = s => String(s || "").toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim().replace(/(\s*\([^()]*\))+$/, "").trim();
-// a clean copy of a stored value, as the engine's addPlain (§2): plain JSON, three levels at most, plain keys, no
-// markup, short strings (text 260 characters, anything else 120)
-function plain(v, d, k) {
-  if (v === null || typeof v === "boolean") return v;
-  if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
-  if (typeof v === "string") return v.replace(/</g, "‹").slice(0, k === "text" ? 260 : 120);
-  if (d >= 3 || typeof v !== "object") return undefined;
-  if (Array.isArray(v)) return v.slice(0, 20).map(x => plain(x, d + 1)).filter(x => x !== undefined);
-  const o = {};
-  Object.keys(v).slice(0, 40).forEach(j => { if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(j)) return; const x = plain(v[j], d + 1, j); if (x !== undefined) o[j] = x; });
-  return o;
-}
+const HOOKS = typeof __hooks === "undefined" ? "." : __hooks;
+// a clean copy of a stored value (gifts_utils.js plain, the one copy on the server; #1151)
+const { plain } = require(HOOKS + "/gifts_utils.js");
 const line = s => String(s).replace(/</g, "‹").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
 // the size giftsSettle's sheet entry of a gift item reaches at most (homebrew_utils.js size)
 const entrySize = e => bytes(JSON.stringify({ inv: Object.assign({}, e, { id: "add-g" + "x".repeat(15), qty: 99, from: "x".repeat(MAX.from), equipped: false, attuned: false, added: true }), had: 9999, at: 9999999999999 }));
@@ -116,7 +107,6 @@ const ddbQty = (data, n) => { const k = itemKey(n), inv = data && Array.isArray(
   return inv.filter(i => i && itemKey(i.name) === k).reduce((a, i) => a + (i.qty || 1), 0); };
 
 // ── Server-side parts (given the app or the transaction; no PocketBase globals at load, so the file loads in node) ──
-const HOOKS = typeof __hooks === "undefined" ? "." : __hooks;
 const J = (r, f) => { try { return JSON.parse(r.getString(f) || "null"); } catch (_) { return null; } };
 const table = (app, id) => { try { return ID.test(id) ? app.findRecordById("tables", id) : null; } catch (_) { return null; } };
 const dmLike = (app, T, me) => require(HOOKS + "/board_hooks.js").dmLike(T, me, app);
@@ -128,7 +118,8 @@ function seatsOf(app, T) {
   const out = {};
   app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "", 100, 0, { t: T.id }).forEach(s => {
     const c = s.getString("character");
-    let vis = ""; try { vis = app.findRecordById("characters", c).getString("visibility"); } catch (_) { return; }
+    const ch = require(HOOKS + "/table_utils.js").charRow(app, c); if (!ch) return;   // the small columns, not the sheet (#1151)
+    const vis = ch.getString("visibility");
     out[c] = { name: s.getString("name"), user: s.getString("user"), vis, hid: vis === "hidden" };
   });
   return out;
