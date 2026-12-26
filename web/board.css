@@ -130,7 +130,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .btok.active .bface{box-shadow:0 0 0 max(calc(3px * var(--iz,1)),calc(var(--sq) * .03 + 3px)) var(--brass),0 2px 6px rgba(0,0,0,.3)}
 /* turn markers (#939 G4): the ▶ over the token whose turn it is, pointing down at it (at its side it read as "Pip → Kestra" between two close tokens; colour never alone), a dashed ring on the next. The ▶ stands on its own token's ring: higher it lay over the letter of the one above (#1171) */
 .btok.active::before{content:"▶";position:absolute;left:50%;bottom:100%;transform:translateX(-50%) rotate(90deg);margin-bottom:calc(-6px * var(--iz,1));z-index:2;font-size:max(calc(12px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none}
-.btok.next .bface{--nr:calc(var(--sq) * .03 + 1px);box-shadow:0 0 0 var(--nr) var(--ring),0 0 0 calc(var(--nr) + 4px * var(--iz,1)) #1b1409;
+.btok.next:where(:not(.lift)) .bface{--nr:calc(var(--sq) * .03 + 1px);box-shadow:0 0 0 var(--nr) var(--ring),0 0 0 calc(var(--nr) + 4px * var(--iz,1)) #1b1409;
   outline:calc(2px * var(--iz,1) + .6px) dashed #fff;outline-offset:calc(var(--nr) + 1px * var(--iz,1))}   /* white dashes on their own dark band, so they read on any map in both themes (#1171); about 2 px on screen at any zoom (browsers cut an outline to whole px before the zoom: the .6) */
 .bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:min(calc(var(--sq) * .16),max(calc(5px * var(--iz,1)),calc(var(--sq) * .08)));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center;transition:transform 300ms var(--ease-out)}

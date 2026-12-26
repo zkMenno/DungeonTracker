@@ -92,6 +92,18 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
       await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelectorAll('.btok').length === 18 && !document.querySelector('#bturnbar').hidden); await settled();
       { const p = await box(tok(heroes[1]) + ' .bface'); await d.touchscreen.tap(p.x, p.y); } await d.waitForSelector('#bpop:not([hidden])'); await settled();
       { const pop = await box('#bpop'), strip = await box('#bturnbar'), two = [await box(tok(heroes[2]) + ' .bface'), await box(tok(heroes[3]) + ' .bface')]; ok('#1171. …and the active and the next token stand clear of the open card', two.every(r => r.top >= strip.bottom && r.bottom <= pop.top), { pop, strip, two }); }
+      // turned with the card open, and back: its token stands beside it, not under it
+      for (const [w, h] of [[844, 390], [390, 844]]) { await d.setViewportSize({ width: w, height: h }); await frames(); await settled();
+        const pop = await box('#bpop'), k = await box(tok(heroes[1]) + ' .bface'); ok('#1171. turned to ' + w + ' × ' + h + ' with the card open: its token shows', k.top >= 0 && k.left >= 0 && (k.bottom <= pop.top || k.right <= pop.left), { pop, k }); }
+      await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
+      // a row lower: they clear the card too, as long as the three fit above it; and a tablet's card starts under the turn strip
+      { const list2 = heroes.map((c, i) => ({ n: NAMES[i], t: 20 - i, c })), turns = { since, round: 1, cur: 4, list: list2 }; await call(d, '/api/tables/turns', { table: tid, turns, dm: { since, round: 1, cur: 4, list: list2.map(x => Object.assign({ k: 'c:' + x.c }, x)) } }); await watch.until(d, i => !!document.querySelector('.btok[data-id="' + i + '"].active'), heroes[4]); await settled();
+        { const p = await box(tok(heroes[2]) + ' .bface'); await d.touchscreen.tap(p.x, p.y); } await d.waitForSelector('#bpop:not([hidden])'); await settled();
+        const pop = await box('#bpop'), strip = await box('#bturnbar'), three = []; for (const i of [2, 4, 5]) three.push(await box(tok(heroes[i]) + ' .bface'));
+        ok('#1171. …the active and the next one a row lower stand clear of the card too', three.every(r => r.top >= strip.bottom - 8 && r.bottom <= pop.top), { pop, strip, three });
+        await d.setViewportSize({ width: 820, height: 1180 }); await frames(); await settled(); const pt = await box('#bpop'), sb = await box('#bturnbar');
+        ok('#1171. on a tablet the card starts below the turn strip and ends on the screen', pt.top >= sb.bottom && pt.bottom <= 1180, { pt, sb });
+        await d.setViewportSize({ width: 390, height: 844 }); await frames(); await settled(); }
       await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
       ok('(set-up) the fight ends', (await call(d, '/api/tables/turns', { table: tid, turns: {}, dm: {} })).s === 200 && await watch.until(d, () => document.querySelector('#bturnbar').hidden || !document.querySelector('.btok.active'))); }
     await d.emulateMedia({ colorScheme: 'light' });

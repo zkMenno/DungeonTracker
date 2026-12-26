@@ -2365,19 +2365,25 @@
   // a phone's card lies over the lower half: the map slides until its token shows above it, clear of the tools, and back when the card
   // closes, unless the map was moved meanwhile (#1158)
   const underStrip = () => { const tb = $('#bturnbar'); return Math.max(64 + stageBar(), tb && !tb.hidden ? tb.getBoundingClientRect().bottom + 8 : 0); };   // below the top bar and the turn strip
+  // what to keep clear of the card: the token with whose turn it is and who is next, when they fit in the room together (#1171), else it alone
+  function clearBox(el, w, h) {
+    const own = el.getBoundingClientRect(), q = [own].concat([...document.querySelectorAll('.btok:is(.active,.next)')].map(e => e.getBoundingClientRect()));
+    const b = { left: Math.min(...q.map(r => r.left)), right: Math.max(...q.map(r => r.right)), top: Math.min(...q.map(r => r.top)), bottom: Math.max(...q.map(r => r.bottom)) };
+    return b.right - b.left <= w && b.bottom - b.top <= h ? b : own;
+  }
   function popClear(id, was) {
     const p = $('#bpop'), el = document.querySelector('.btok[data-id="' + id + '"]'), v = st.view;
     st.pop.was = was && was.x1 === v.x && was.y1 === v.y && was.z === v.z ? was : null;
     if (!p || !el || st.zLock) return;
     if (p.classList.contains('side')) {   // held sideways: to the middle of the room between the tools and the card
-      const r = el.getBoundingClientRect(), rl = $('#bbar'), x0 = rl ? rl.getBoundingClientRect().right + 12 : 12, x1 = innerWidth - p.offsetWidth - 20, w0 = st.pop.was;
+      const rl = $('#bbar'), x0 = rl ? rl.getBoundingClientRect().right + 12 : 12, x1 = innerWidth - p.offsetWidth - 20, w0 = st.pop.was, r = clearBox(el, x1 - x0, innerHeight);
       if (r.left >= x0 && r.right <= x1) return;
       const from = w0 ? w0.x0 : v.x, g = glideOn(true); v.x += Math.round((x0 + x1) / 2 - (r.left + r.right) / 2);
       st.pop.was = { x0: from, y0: w0 ? w0.y0 : v.y, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid(); return;
     }
     if (!p.classList.contains('sheet')) return;
-    const r = el.getBoundingClientRect(), low = innerHeight - p.offsetHeight - 12, top = underStrip();
-    if (r.bottom <= low || low - top < r.height) return;
+    const low = innerHeight - p.offsetHeight - 12, top = underStrip(), r = clearBox(el, innerWidth, low - top);
+    if (r.bottom <= low || low - top < r.bottom - r.top) return;
     const x0 = st.pop.was ? st.pop.was.x0 : v.x, y0 = st.pop.was ? st.pop.was.y0 : v.y, rl = $('#bbar'), rr = rl && !p.classList.contains('over') ? rl.getBoundingClientRect().right + 12 + 1.5 * G().sq * v.z : 0, g = glideOn(true);
     v.y -= Math.round((r.top + r.bottom) / 2 - (top + low) / 2); if (r.left < rr) v.x += Math.round(rr - r.left);
     st.pop.was = { x0, y0, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid();
@@ -2513,10 +2519,11 @@
     if (side) { p.classList.remove('over'); p.style.left = p.style.transformOrigin = ''; const top = Math.min(underStrip(), innerHeight - 248); p.style.top = top + 'px'; p.style.maxHeight = innerHeight - top - 8 + 'px'; }
     else if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
       const el = document.querySelector('.btok[data-id="' + t.id + '"]'), r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 2, bottom: innerHeight / 2 };
+      const top0 = underStrip();
+      p.style.maxHeight = 'min(100dvh - 120px - var(--stagebar,0px),' + Math.round(innerHeight - top0 - 16) + 'px)';   // (below the turn strip, #1171; before the card is measured)
       const w = 320, h = p.offsetHeight || 260, right = r.right + 12 + w < innerWidth - 8;
-      const left = right ? r.right + 12 : Math.max(8, r.left - 12 - w), top = Math.max(64 + stageBar(), Math.min(innerHeight - h - 96, (r.top + r.bottom) / 2 - h / 2));
+      const left = right ? r.right + 12 : Math.max(8, r.left - 12 - w), top = Math.max(top0, Math.min(innerHeight - h - 96, (r.top + r.bottom) / 2 - h / 2));
       p.style.left = left + 'px'; p.style.top = top + 'px'; p.style.transformOrigin = (right ? 'left' : 'right') + ' center';
-      p.style.maxHeight = '';
     } else { p.style.left = p.style.top = ''; p.style.transformOrigin = '';
       // it ends below the tools; where that leaves too little to read (a short phone, held sideways), the tools go away for as long (.over, #1158)
       const rl = $('#bbar'), low = rl ? rl.getBoundingClientRect().bottom + 8 : 0, fits = innerHeight - low >= 270;
@@ -3312,7 +3319,7 @@
       const big = ((innerWidth > innerHeight) !== (lastW > lastH) && innerWidth !== lastW) || Math.abs(innerWidth - lastW) >= lastW / 5;
       lastW = innerWidth; lastH = innerHeight;
       if (st.follow && myToken()) followMe(false); else if ((big && !st.zLock) || mapGone()) { cancelAnimationFrame(fling); openView(); drawGrid(); }   // (a DM follows nothing, #1171; and the grid's lines for the new zoom, #865)
-      if (st.pop) paintPop(); trayMore(); });
+      if (st.pop) { paintPop(); if (big) popClear(st.pop.id, null); } trayMore(); });   // (turned: the card's token shows beside it again, #1171)
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
 
