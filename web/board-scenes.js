@@ -308,10 +308,10 @@
     const add = '<div class="bscadd"><h3 class="bskh">{{board.scenes.newTitle}}</h3>'
       + '<label class="bsclab"><span class="small muted">{{board.scenes.nameLabel}}</span><input id="bscname" maxlength="60" autocomplete="off" enterkeyhint="done" value="' + esc(st.sc.name) + '"></label>'
       + '<label class="bsclab"><span class="small muted">{{board.scenes.notesLabel}}</span><textarea id="bscnotes" maxlength="4000" rows="3">' + esc(st.sc.notes) + '</textarea></label>'
-      + '<p class="small muted">{{board.scenes.notesPrivate}}</p>'
+      + '<p class="small muted bhow">{{board.scenes.notesPrivate}}</p>'
       + '<div class="bskrow end"><button type="button" class="btn small primary" data-sc="save"' + (st.sc.busy ? ' disabled' : '') + '>{{board.scenes.save}}</button></div></div>';
-    p.innerHTML = window.BoardHelp.head('{{board.scenes.title}}', 'data-sc="close"')
-      + undo + body + add
+    p.innerHTML = window.BoardHelp.head('{{board.scenes.title}}', 'data-sc="close"', { help: true })
+      + '<p class="small muted bhow">{{board.scenes.how}}</p>' + undo + body + add
       + (I ? '<p class="small muted bskquota">{{plain:board.scenes.storage used=' + MB(I.used) + ' quota=' + MB(I.quota) + ' n=' + I.n + ' max=' + I.max + '}}</p>' : '')
       + '<p class="small bskmsg' + (st.sc.msg && !st.sc.busy ? ' bad' : '') + '" role="status">' + esc(st.sc.msg) + '</p>';
     const n = fid && document.getElementById(fid); if (n && n !== f) { n.focus({ preventScroll: true }); if (sel && sel[0] !== null) try { n.setSelectionRange(sel[0], sel[1]); } catch (_) {} }

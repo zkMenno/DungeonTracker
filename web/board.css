@@ -286,6 +286,8 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 /* tokens stand on the bare grid already: the note moves up, out of their way, and under the turn strip, its messages and the "locked" pill (#1076) */
 @media (min-width:641px){ .bempty.aside{top:calc(var(--topin) + 136px);transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:10px 16px} .bempty.aside p{margin:0} .bempty.aside p:first-child:not(:only-child){display:none} .bempty.aside[hidden]{display:none} }
 @media (max-width:640px){ .bempty{top:calc(var(--topin) + 64px + 2.5rem);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
+@media (max-width:640px){ .bempty.aside:has(button){display:none} }   /* the DM on a phone: no room beside the tokens (it covered enemies in a fight); the same button is in Build › Maps (#1123) */
+body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token card lay half over it (#1112, the design judge) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray[hidden]{display:none}
@@ -390,7 +392,11 @@ body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bprow .small:not(.btn){margin-right:auto}
 .bpconds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .bphpq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
-.bphpq .btn{padding:6px 0;font-size:1.05rem}
+/* red takes, green gives, as the steps in the sheet's HP drawer (src/app.css .btn[data-act="hpadj"]; #1112) */
+.bphpq [data-d="-1"]{--step:var(--hp)} .bphpq [data-d="1"]{--step:var(--good)}
+.bphpq .btn{padding:6px 0;font-size:1.05rem;color:color-mix(in srgb,var(--step) 80%,var(--ink));border-color:color-mix(in srgb,var(--step) 55%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--step) 16%,var(--raised)),color-mix(in srgb,var(--step) 8%,var(--raised)))}
+.bphpq .btn:active{background:color-mix(in srgb,var(--step) 32%,var(--raised))}
 .bmlcount .small[role=status]{margin-right:auto}
 /* Damage and Heal: the same weight, a red and a green heart, as in the sheet's HP drawer (#1076) */
 .bphpb .btn{flex:1 1 0;min-width:0}
@@ -599,6 +605,7 @@ body.drawing .bstage{cursor:crosshair}
 /* #861 (M6): the rail steps back behind a token's bottom sheet instead of covering its
    name and HP; the part above the sheet still works (the menu's sheet already sits above it) */
 body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]))){z-index:24}   /* (its flyout open: in front again) */
+body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]))){visibility:hidden}   /* no room for both (web/board.js paintPop) */
 .bptms{margin-top:8px}
 .bptm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 .bptm .bstep{display:flex;align-items:center;gap:6px}
@@ -627,11 +634,31 @@ body:has(#bpop.sheet:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hidden]
   border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.3);font-variant-numeric:tabular-nums;pointer-events:none}   /* on the ring's top left, inside its own square: further out it covered the neighbour (#1027) */
 #btokens.acs .bac,.btok.tiny .bac{display:none}   /* no room for "AC 12"; a bare "12" read as the enemy's number (#1027). The card has it */
 .btok.open{z-index:3}
-/* tiny squares (#1029): in a crowd the copy's number alone, in the middle of a plain face; under 14 px nothing fits */
-#btokens.acx .btok.numd .bbadge{bottom:auto;top:50%;transform:translate(-50%,-50%);padding:0;background:none;box-shadow:none}
-#btokens.acx .btok.numd :is(.bbadge span,.bface img,.blook){display:none}
-#btokens.dots .btok:is(.numd,:not(:has(.bbadge:not([hidden])))) :is(.bbadge,.bini){display:none}
-#btokens.dots .btok:is(.numd,:not(:has(.bbadge:not([hidden])))) .bface{background:var(--ring)}   /* a dot in its ring's colour: dark on dark vanished */
+#btokens.dots .btok:not(.sgn,:has(.bbadge:not([hidden]))) .bini{display:none}
+#btokens.dots .btok:not(.sgn,:has(.bbadge:not([hidden]))) .bface{background:var(--ring)}   /* a summon: a dot in its caster's colour; dark on dark vanished */
+/* …but a character and an enemy keep their sign (#1158; web/board.js paintToken): white on their colour, darkened to 4.5:1. A disc on
+   its own; a tile of one square where others touch it, and that one already under 28 px (.sm; #1029: there a badge ran under the next
+   token) unless it has a picture to show. --g: how far tokens are drawn grown */
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain){z-index:2} #btokens.sm .sgn:is(.active,.sel){z-index:3} #btokens.sm .sgn.open{z-index:4}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) :is(.bface>*,.bbadge){display:none}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface{background:color-mix(in srgb,var(--ring) 72%,#000)}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface::before{content:attr(data-sign);position:relative;z-index:1;font:700 calc(var(--sq) * .64)/1 var(--f-display,inherit);color:#fff;font-variant-numeric:lining-nums}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) * .54);letter-spacing:-.03em}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain) .bface.three::before{font-size:calc(var(--sq) * .38);letter-spacing:-.03em}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain){pointer-events:none}   /* its own tile only: its grown box lies over the neighbour's letter */
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface{pointer-events:auto;inset:calc(50% - 49% / var(--g,1));border-radius:22%;box-shadow:0 0 0 calc(.75px * var(--iz,1)) var(--surface)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface::before{font-size:calc(var(--sq) / var(--g,1) * .96)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) / var(--g,1) * .78)}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.three::before{font-size:calc(var(--sq) / var(--g,1) * .57)}
+/* …and what hangs outside the tile covers the next one's letter: the bar, conditions and height are in its card, and every mark stays
+   inside its own tile: gold for whose turn it is (no ▶), a dashed line for the next, white for the one that is open or picked */
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) :is(.bhp,.bconds,.bht),#btokens.sm .sgn.tight.active::before{display:none}
+@media (pointer:coarse){ #btokens.sm .bsz{display:none} }   /* a speck beside the neighbour; the card has the sizes */
+#btokens.sm .bsz{pointer-events:auto}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).next .bface{outline:calc(1px * var(--iz,1) + .6px) dashed #fff;outline-offset:calc(-1.5px * var(--iz,1))}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain).active .bface{background:#F2BE4B} :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain).active .bface::before{color:#1b1409}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain):is(.active,.open,.sel) .bface{box-shadow:0 0 0 calc(1px * var(--iz,1)) #1b1409}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain):is(.open,.sel) .bface{background:#fff} :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain):is(.open,.sel) .bface::before{color:#000}
 .bac[hidden],.bsz[hidden]{display:none}
 .btok.tiny .bconds{font-size:11px}
 .bsz{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.35);cursor:nwse-resize;touch-action:none}
@@ -753,7 +780,7 @@ button.bchit:disabled{cursor:default;background:none;border-style:dashed} button
 @media (min-width:641px) and (max-width:900px){ .bribbon{left:92px;transform:none;max-width:calc(100vw - 92px - 364px);box-sizing:border-box} }
 .bribbon[hidden]{display:none}
 .bribi{position:relative;flex:0 0 auto;width:36px;height:40px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:start center}
-.bribi img,.bribi span{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px var(--ring);object-fit:cover;display:grid;place-items:center;font-weight:700;background:var(--card,#243047);color:var(--ink,#fff)}
+.bribi img,.bribi span{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px var(--ring);object-fit:cover;display:grid;place-items:center;font-weight:700;background:var(--surface);color:var(--ink)}
 @media (hover:hover) and (pointer:fine){.bribi:hover img,.bribi:hover span{box-shadow:0 0 0 3px var(--ring)}}
 .bribi:active img,.bribi:active span{transform:scale(.94)}
 .bribi.active img,.bribi.active span{box-shadow:0 0 0 3px var(--brass)}

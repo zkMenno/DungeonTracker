@@ -82,7 +82,9 @@ const { chromium } = require('playwright'), watch = require('./watch'), B = watc
   await d.mouse.click(pipBox.x, pipBox.y); await d.waitForSelector('#bpop:not([hidden]) #bpamt');
   ok('the DM\'s pop on Pip offers Damage and Heal', await d.isVisible('#bpop [data-act="hp"][data-d="-1"]') && await d.isVisible('#bpop [data-act="hp"][data-d="1"]'));
   await d.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'));   // the pop's entrance has settled (REVIEW.md R13: a state, not a sleep)
-  await d.screenshot({ path: watch.shot('boardhp-dm-pop-1280-light.png') });
+  for (const s of ['light', 'dark']) { await d.emulateMedia({ colorScheme: s }); await d.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running')); const q = await d.evaluate(() => [...document.querySelectorAll('#bpop .bphpq .btn')].map(e => { const [r, g] = getComputedStyle(e).color.match(/[\d.]+/g).map(Number); return e.textContent + (r > g ? ' red' : ' green'); }));
+    ok('#1112. ' + s + ': −5 and −1 are red, +1 and +5 green, as on the sheet', q.join() === '−5 red,−1 red,+1 green,+5 green', q); await d.screenshot({ path: watch.shot('boardhp-dm-pop-1280-' + s + '.png') }); }
+  await d.emulateMedia({ colorScheme: 'light' });
   await d.fill('#bpamt', '7');
   const t2 = Date.now();
   await d.click('#bpop [data-act="hp"][data-d="-1"]');
