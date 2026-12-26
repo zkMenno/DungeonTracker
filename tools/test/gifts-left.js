@@ -10,6 +10,7 @@
 //   • #942: a gift whose sheet entry (as giftsSettle makes it, at its largest) is exactly 1400 passes, one more is
 //     refused, and that entry passes the engine's own addBody (1500), read from src/engine/02-boot.js; an item past the
 //     item column's 4096 bytes (as PocketBase stores it) is refused, one at it passes; an é-heavy one counts characters
+//   • an item's properties: texts only, on every way in and on the sheet (26 Dec 2026)
 // Run: node tools/test/gifts-left.js (bash tools/test.sh lint). Prints PASS/FAIL per check, exits 1 on a failure.
 const fs = require('fs'), path = require('path');
 const G = require('../../server/pb_hooks/gifts_utils.js');
@@ -195,5 +196,19 @@ check('#942 an &-padded item at the item column\'s 4096 bytes passes; one & more
   n > 0 && !!at(n - 1, '&') && stored(at(n - 1, '&')) > 4090 && at(n, '&') === null && units(sword(n, '&')) < 1400, [n, at(n - 1, '&') && stored(at(n - 1, '&'))]);
 const e1 = at(900, 'é');
 check('#942 an é-heavy item under 1400 characters passes (counted as the sheet counts, not in bytes)', !!e1 && units(e1) < 1400 && Buffer.byteLength(JSON.stringify(e1)) > 1400, e1 && units(e1));
+
+// ── an item's properties are texts only (26 Dec 2026): anything else stopped the receiver's sheet at its start ──
+const ODD = [['numbers, null and a list among texts', [1, 'Finesse', null, { a: 1 }, ['x'], 'Light <b>'], ['Finesse', 'Light ‹b>']], ['numbers only', [1], []], ['a text', 'Finesse', []], ['an object', { a: 'b' }, []]];
+ODD.forEach(([what, props, want]) => {
+  const inv = { id: 'add-odd1', name: 'Odd Blade', filter: 'Weapon', damage: '1d6', props }, eq = v => JSON.stringify(v) === JSON.stringify(want);
+  const H = require('../../server/pb_hooks/homebrew_utils.js'), hb = H.entry({ name: 'Odd', filter: 'Weapon', sheet: { props } }, {}), got = [G.giftItem(inv, 1).props, G.plain({ props }, 1).props, hb.props,
+    H.checkItem({ name: 'Odd', sheet: { props } }).sheet.props, addBody({ inv, had: 0, at: 1 }, 'add-odd1').inv.props];
+  check('props as ' + what + ': a gift, a chest item, a homebrew gift, a saved homebrew item and the sheet keep the texts only', got.every(eq), got);
+});
+const BOOBY = { toString: 1, valueOf: 1 }, textOk = o => { try { return Object.values(o).every(v => Array.isArray(v) || typeof String(v) === 'string'); } catch (_) { return false; } };
+{ const f = { damage: BOOBY, dmgType: BOOBY, uses: { max: BOOBY } }, inv = Object.assign({ id: 'add-odd1', name: 'Odd Blade', filter: 'Weapon', type: BOOBY, props: [] }, f), H = require('../../server/pb_hooks/homebrew_utils.js');
+  check('fields that can\'t be turned into text (stored keys toString, valueOf): cleaned on every way in and on the sheet', [G.giftItem(inv, 1), H.entry({ name: 'Odd', filter: 'Weapon', sheet: f }, {}), H.checkItem({ name: 'Odd', sheet: f }).sheet,
+    addBody({ inv, had: 0, at: 1 }, 'add-odd1').inv].every(textOk) && !textOk(inv)); }
+check('extra damage dice on an added item (none ever has them): the sheet drops them', !('xdmg' in addBody({ inv: { name: 'Odd', props: [], xdmg: 5 }, had: 0, at: 1 }, 'add-odd1').inv));
 
 process.exit(failed ? 1 : 0);

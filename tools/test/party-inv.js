@@ -10,6 +10,7 @@
 //   • no switch for an outsider, a spectator or a board tablet (no character of theirs in the campaign: canGive false,
 //     as empty) or a signed-out visitor (no gifts at all);
 //   • the campaign's list carries no one else's sheet (as the server, #44): each is opened by itself;
+//   • a member whose stored items can't be read is left out, everyone else shows (26 Dec 2026);
 //   • offline: Party says it needs a connection; Character still works.
 // Invented characters only (the rogue-fighter fixture, Pip Marrowby, plus Corwin and Bree made up here).
 // Run: node tools/test/party-inv.js (after node tools/build.js), or bash tools/verify.sh party-inv.
@@ -29,7 +30,9 @@ const PARTY = {
     { id: CORWIN, name: 'Corwin Ashby-Featherstonehaugh of the Long Road', data: { inventory: [
       { id: 501, name: 'Dagger', filter: 'Weapon', qty: 3 }, { id: 502, name: 'Rope, Hempen (50 feet)', filter: 'Other Gear', qty: 1 },
       { id: 503, name: 'Potion of Healing', filter: 'Potion', type: 'Potion', qty: 0 }] } },
-    { id: BREE, name: 'Bree', data: { inventory: [{ id: 601, name: 'Lute', filter: 'Other Gear', qty: 1 }] } }],
+    { id: BREE, name: 'Bree', data: { inventory: [{ id: 601, name: 'Lute', filter: 'Other Gear', qty: 1 }] } },
+    // stored items that can't be read: left out, the others still show (26 Dec 2026)
+    { id: 'oddcharacter001', name: 'Odd', data: { inventory: [{ id: 701, name: 'Odd Lute', type: { toString: 1, valueOf: 1 }, qty: 1 }] } }],
   plays: [
     { character: CORWIN, state: { gear: { '501:q': 3, '501:e': false, '501:lost': 1 }, addm: {
       'add-silk1': { inv: { id: 'add-silk1', name: 'Silk Rope', filter: 'Other Gear', qty: 3 }, spent: 2, had: 0, at: 3 },
@@ -91,7 +94,7 @@ withBrowser(async browser => {
       cs[2].rows.some(r => /Silk Rope$/.test(r)) && !cs[2].rows.some(r => /Silk Rope ×/.test(r)) && !cs[2].rows.some(r => /Chalk/.test(r)), cs[2]);
     check('read-only: no buttons on the cards', await p.evaluate(() => !document.querySelector('.partycard button')));
     check('the reads ask for campaign 777 and verified characters only, then each member\'s sheet by itself and their gift rows', calls.filter(c => c[0] === 'characters' || c[0] === 'play').every(c => /campaign = "777"/.test(c[1]) && /verified = true/.test(c[1]))
-      && calls.filter(c => c[0] === 'getOne').length === 2 && calls.filter(c => c[0] === 'send').length === 2, calls);
+      && calls.filter(c => c[0] === 'getOne').length === 3 && calls.filter(c => c[0] === 'send').length === 3, calls);
     check('focus stays on Party', await p.evaluate(() => document.activeElement && document.activeElement.dataset.id === 'party'));
     await shots(p, 'member-390');
     await p.click('.gearside [data-id="char"]'); await still(p);

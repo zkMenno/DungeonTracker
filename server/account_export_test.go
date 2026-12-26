@@ -92,7 +92,7 @@ func exportTestApp(t testing.TB) (*tests.TestApp, map[string]*core.Record, strin
 		{"npcs", []core.Field{&core.TextField{Name: "owner"}}, true},
 		{"homebrew_items", []core.Field{&core.TextField{Name: "owner"}, &core.TextField{Name: "by"}, &core.TextField{Name: "name"}}, true},
 		{"dm_gifts", []core.Field{&core.TextField{Name: "to"}, &core.TextField{Name: "by"}, &core.TextField{Name: "hb"}, &core.TextField{Name: "state"}}, true},
-		{"table_chests", []core.Field{&core.TextField{Name: "table"}, &core.TextField{Name: "by"}, &core.TextField{Name: "name"}, &core.JSONField{Name: "items", Hidden: true}}, true},
+		{"table_chests", []core.Field{&core.TextField{Name: "table"}, &core.TextField{Name: "by"}, &core.TextField{Name: "name"}, &core.JSONField{Name: "items", Hidden: true}, &core.JSONField{Name: "left", Hidden: true}}, true},
 	} {
 		c := core.NewBaseCollection(spec.name)
 		c.Fields.Add(spec.fields...)
@@ -321,7 +321,7 @@ func TestAccountExportHomebrew(t *testing.T) {
 }
 
 // Treasure chests (#297): the chests of the tables the account is the DM of, hidden contents included, without by
-// (the account that made it: a co-DM's); the co-DM and another account get none of them.
+// (the account that made it: a co-DM's) and without character names in left; the co-DM and another account get none of them.
 func TestAccountExportChests(t *testing.T) {
 	app, who, tbl, _, _ := exportTestApp(t)
 	defer app.Cleanup()
@@ -335,6 +335,7 @@ func TestAccountExportChests(t *testing.T) {
 		r.Set("by", by)
 		r.Set("name", name)
 		r.Set("items", []map[string]any{{"k": "srd", "item": map[string]any{"name": "Rope"}, "qty": 2}})
+		r.Set("left", map[string]any{"coins": map[string]any{"gp": 3}, "why": []map[string]any{{"c": "c1", "name": "Oldname", "hid": true, "k": "full"}}})
 		if err := app.Save(r); err != nil {
 			t.Fatal(err)
 		}
@@ -363,6 +364,10 @@ func TestAccountExportChests(t *testing.T) {
 	}
 	if b, _ := json.Marshal(d[byDm]["items"]); string(b) == "null" || !json.Valid(b) || len(b) < 10 {
 		t.Fatalf("DM's chest without its items: %s", b)
+	}
+	// what stayed is there, without the character names a chest from before 26 Dec 2026 holds
+	if b, _ := json.Marshal(d[byDm]["left"]); string(b) != `{"coins":{"gp":3},"why":[{"c":"c1","k":"full"}]}` {
+		t.Fatalf("DM's chest, what stayed: %s", b)
 	}
 	if c, o := got(who["codm"]), got(who["other"]); len(c) != 0 || len(o) != 0 {
 		t.Fatalf("co-DM's chests = %v, other's = %v, want none", c, o)

@@ -99,6 +99,9 @@ check('2 the co-DM can\'t take back the Hidden character\'s gift (404); the DM c
 for g in ALL: back('dm', g)
 
 # ── 3 gifts ──
+ODD = new('dm', {'name': 'Odd Blade', 'filter': 'Weapon', 'sheet': {'damage': '1d6', 'dmgType': {'toString': 1, 'valueOf': 1}, 'props': [1, 'Light', None]}}); r = give('dm', (ODD[1] or {}).get('item', {}).get('id', 'x' * 15), [C['pip']['id']])
+check('3 an item with a number among its properties: saved and given with the texts only', r[0] == 200 and ODD[1]['item']['sheet'].get('props') == ['Light'] and ODD[1]['item']['sheet'].get('dmgType') == {} and row((ids(r) + ['x' * 15])[0])[1].get('item', {}).get('props') == ['Light'], [ODD, r])
+[req('DELETE', '/api/collections/dm_gifts/records/' + g, tok=SU) for g in ids(r)]; drop('dm', (ODD[1] or {}).get('item', {}).get('id', 'x' * 15))
 r = give('dm', FID, [C['pip']['id'], C['bree']['id']], 2); GP, GB = (ids(r) + ['x' * 15] * 2)[:2]
 x = row(GP)[1]; it = x.get('item') or {}
 check('3 the DM gives Pip and Bree 2 each: pending, the snapshot marked dm with the table, picture key and more', r[0] == 200 and x.get('state') == 'pending' and x.get('qty') == 2 and it.get('dm') is True

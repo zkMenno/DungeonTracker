@@ -92,16 +92,15 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   let gone = false, out = null;
   const base = b.v === undefined || b.v === null ? null : Number(b.v);
   const src = typeof b.src === "string" ? b.src : "";
-  // players' hits and the DM's own changes from another copy (the board, another screen: #460) saved after base
-  let rid = ""; if (base !== null) { try { rid = $app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }).id; } catch (_) {} }
-  const hurt = base !== null && u.keepHurts(tid, fight, base), kept = base !== null && u.keepChanges(tid, rid, fight, base, src);
-  const merged = hurt || kept;
-  let note = null;
+  let merged = false;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", tid), dm = T.getString("dm");
     if (!B.dmLike(T, me, tx)) { gone = true; return; }
     let r = null; try { r = tx.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }); } catch (_) {}
     if (r && r.getString("dm") !== dm) { tx.delete(r); r = null; }   // left over from an earlier DM: never theirs to see
+    // players' hits and the DM's own changes from another copy (the board, another screen: #460) saved after base. Read
+    // here, and noted below, inside the transaction: of two saves in the same instant the second sees the first (26 Dec 2026)
+    if (base !== null) { const hurt = u.keepHurts(tid, fight, base), kept = u.keepChanges(tid, r ? r.id : "", fight, base, src); merged = hurt || kept; }
     if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", dm); r.set("v", 0); }
     else { let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // stored JSON comes back as raw bytes
       if (require(`${__hooks}/board_utils.js`).sameJson(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
@@ -109,7 +108,8 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     const hadV = r.getInt("v");
     r.set("data", fight); r.set("v", hadV + 1); tx.save(r);
     out = { id: r.id, v: r.getInt("v"), fight };
-    note = { rid: r.id, had, hadV, v: r.getInt("v") };
+    // what this save changed, for a save based on an older version (#460); never a reason for the save to fail
+    if (had) { try { u.noteChanges(tid, r.id, had, hadV, fight, out.v, src); } catch (err) { console.log("fight changes: " + err); } }
     // what players may know of it, on the map-mode board (decision 1); never a reason for the DM's save to fail (review, 18 Nov)
     let under = [];   // the copies under the board's fog (#338): hidden from players like a Hidden one
     try { under = require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight, r) || []; } catch (err) { console.log("board foes: " + err); }
@@ -122,10 +122,6 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     } catch (err) { console.log("turns seen: " + err); }
   });
   if (gone) throw nope();
-  // what this save changed, for a save based on an older version (#460); never a reason for the save to fail. Read
-  // and noted outside the transaction: two saves in the same instant can still miss each other (the last one wins,
-  // as before), and notes are laid in order, so the result still matches what is stored
-  if (note && note.had) { try { u.noteChanges(tid, note.rid, note.had, note.hadV, fight, note.v, src); } catch (err) { console.log("fight changes: " + err); } }
   if (merged) out.merged = true;
   return e.json(200, out);
 }, $apis.requireAuth("users"));

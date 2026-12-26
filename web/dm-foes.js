@@ -419,11 +419,12 @@
         if (+s.hp > +c.hp) lost[c.id] = +s.hp - +c.hp;
         for (const k of new Set(Object.keys(s).concat(Object.keys(c)))) if (k !== 'id' && k !== 'hp' && J(s[k]) !== J(c[k])) (put[c.id] = put[c.id] || {})[k] = [s[k], c[k]];
       }
-      if (!Object.keys(lost).length && !Object.keys(put).length) return;
+      const links = FU.initDiff(sent.init, back && back.init);   // (and the other screen's links between rows and enemies)
+      if (!Object.keys(lost).length && !Object.keys(put).length && !Object.keys(links).length) return;
       const hit = f => { for (const c of (f && f.copies) || []) {
         if (lost[c.id]) c.hp = Math.max(0, (+c.hp || 0) - lost[c.id]);
         for (const k of Object.keys(put[c.id] || {})) { const [was, now] = put[c.id][k]; if (J(c[k]) !== J(was)) continue; if (now === undefined) delete c[k]; else c[k] = now; }
-      } return f; };
+      } FU.layInit(f, links); return f; };
       H.store.set('dm-foes-fight-' + tid, JSON.stringify(hit(cleanFight(getJ('dm-foes-fight-' + tid)))));
       if (S.tid === tid && S.fight) { hit(S.fight); H.repaint(); }
     }

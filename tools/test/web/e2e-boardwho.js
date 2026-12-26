@@ -8,6 +8,9 @@
 //     view back, unless the map was moved meanwhile;
 //   - a long press on a token in the lower half: the menu stays after the lift and the token is still there; a tap on an item works;
 //   - Handouts, Scenes and Table screen fold their help behind "?".
+//   - a phone opens on signs you can read, 28 px squares or more, upright and sideways, and again after a turn (#1171);
+//   - in a fight the next one's dashes stand on a dark band and the active tile differs by its shape too (#1171);
+//   - held sideways, the token card stands beside the tools and the whole party (#1171).
 // Screenshots: boardwho-*.png in $OUT.
 // Run: node tools/test/web/e2e-boardwho.js [server URL], or through bash tools/verify.sh e2e-boardwho.
 const { chromium } = require('playwright'), watch = require('./watch'), fs = require('fs'), path = require('path');
@@ -43,6 +46,18 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
     const box = s => d.evaluate(q => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, x: r.left + r.width / 2, y: r.top + r.height / 2, seen: getComputedStyle(e).visibility !== 'hidden' && r.height > 0 }; }, s);
     const tok = id => '.btok[data-id="' + id + '"]';
 
+    // ── What a phone opens on (#1171) ──
+    const seenParty = () => d.evaluate(ids => { const q = ids.map(id => document.querySelector('.btok[data-id="' + id + '"] .bface').getBoundingClientRect()), z = new DOMMatrix(getComputedStyle(document.querySelector('#bworld')).transform).a;
+      return { sq: Math.round(100 * z), all: q.every(r => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.btok')) }; }, heroes);
+    await d.addInitScript(k => { try { localStorage.removeItem(k); } catch (_) {} }, 'dt-board-view-' + tid);   // every visit here is a first one
+    for (const [w, h] of [[320, 640], [390, 844], [844, 390]]) {
+      await d.goto('about:blank'); await d.setViewportSize({ width: w, height: h });
+      await d.goto(B + '/board/' + tid); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelectorAll('.btok').length === 18); await frames();
+      const q = await seenParty(); ok('#1171. ' + w + ' × ' + h + ': a first visit opens on the whole party, on squares of 28 px or more', q.sq >= 28 && q.all, q);
+    }
+    await d.setViewportSize({ width: 390, height: 844 }); await frames();
+    { const q = await seenParty(); ok('#1171. the phone turned upright: the party reads again', q.sq >= 28 && q.all, q); }
+
     // ── The signs ──
     for (const [w, h, dark] of [[320, 640, 0], [390, 844, 0], [320, 640, 1], [390, 844, 1]]) {
       const at = w + (dark ? ' dark' : ' light');
@@ -65,10 +80,30 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
       ok('#1158. in a fight the active token is gold', r.s === 200 && await watch.until(d, i => { const e = document.querySelector('.btok[data-id="' + i + '"].active .bface'); return !!e && getComputedStyle(e).backgroundColor === 'rgb(242, 190, 75)'; }, heroes[2]), r);
       const seen = await d.evaluate(() => [...document.querySelectorAll('.sgn.tight')].map(e => ({ n: e.getAttribute('aria-label'), off: [...e.querySelectorAll('.bhp,.bconds,.bht')].filter(x => x.getClientRects().length).map(x => x.className) })).filter(x => x.off.length));
       ok('#1158. …and no bar, icon or arrow lies over a letter', !seen.length && await d.evaluate(i => getComputedStyle(document.querySelector('.btok[data-id="' + i + '"]'), '::before').display === 'none', heroes[2]), seen);
+      { const look = i => d.evaluate(id => { const s = getComputedStyle(document.querySelector('.btok[data-id="' + id + '"] .bface')); return { r: s.borderTopLeftRadius, bg: s.backgroundImage, o: s.outlineStyle + ' ' + s.outlineColor, band: s.boxShadow }; }, i), now = await look(heroes[2]), next = await look(heroes[3]);
+        ok('#1171. the active tile has another shape than its neighbours, not only another colour', now.r === '0px' && next.r !== '0px' && /gradient/.test(now.bg), { now, next });
+        ok('#1171. the next one: white dashes on a dark band', next.o === 'dashed rgb(255, 255, 255)' && next.band.includes('rgb(27, 20, 9)'), next); }
       await d.screenshot({ path: watch.shot('boardwho-fight-390-dark.png') });
       // the open card in a fight: its token isn't under the turn strip either
       await d.touchscreen.tap(...Object.values(await box(tok(heroes[1]) + ' .bface')).slice(4, 6)); await d.waitForSelector('#bpop:not([hidden])'); await settled();
       { const strip = await box('#bturnbar'), k = await box(tok(heroes[1]) + ' .bface'), pop = await box('#bpop'); ok('#1158. …the open card\'s token stands between the turn strip and the card', k.top >= strip.bottom && k.bottom <= pop.top, { strip, k, pop }); }
+      await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
+      // at the size a phone opens on, whose turn it is and who is next stay in view beside the card (#1171)
+      await d.reload(); await d.waitForFunction(() => document.body.classList.contains('ready') && document.querySelectorAll('.btok').length === 18 && !document.querySelector('#bturnbar').hidden); await settled();
+      { const p = await box(tok(heroes[1]) + ' .bface'); await d.touchscreen.tap(p.x, p.y); } await d.waitForSelector('#bpop:not([hidden])'); await settled();
+      { const pop = await box('#bpop'), strip = await box('#bturnbar'), two = [await box(tok(heroes[2]) + ' .bface'), await box(tok(heroes[3]) + ' .bface')]; ok('#1171. …and the active and the next token stand clear of the open card', two.every(r => r.top >= strip.bottom && r.bottom <= pop.top), { pop, strip, two }); }
+      // turned with the card open, and back: its token stands beside it, not under it
+      for (const [w, h] of [[844, 390], [390, 844]]) { await d.setViewportSize({ width: w, height: h }); await frames(); await settled();
+        const pop = await box('#bpop'), k = await box(tok(heroes[1]) + ' .bface'); ok('#1171. turned to ' + w + ' × ' + h + ' with the card open: its token shows', k.top >= 0 && k.left >= 0 && (k.bottom <= pop.top || k.right <= pop.left), { pop, k }); }
+      await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
+      // a row lower: in view beside the card too (it takes half a phone, not 70 %); and a tablet's card starts under the turn strip
+      { const list2 = heroes.map((c, i) => ({ n: NAMES[i], t: 20 - i, c })), turns = { since, round: 1, cur: 4, list: list2 }; await call(d, '/api/tables/turns', { table: tid, turns, dm: { since, round: 1, cur: 4, list: list2.map(x => Object.assign({ k: 'c:' + x.c }, x)) } }); await watch.until(d, i => !!document.querySelector('.btok[data-id="' + i + '"].active'), heroes[4]); await settled();
+        { const p = await box(tok(heroes[2]) + ' .bface'); await d.touchscreen.tap(p.x, p.y); } await d.waitForSelector('#bpop:not([hidden])'); await settled();
+        const pop = await box('#bpop'), strip = await box('#bturnbar'), three = []; for (const i of [2, 4, 5]) three.push(await box(tok(heroes[i]) + ' .bface'));
+        ok('#1171. …the active and the next one a row lower stand clear of the card too', three.every(r => r.top >= strip.bottom - 8 && r.bottom <= pop.top), { pop, strip, three });
+        await d.setViewportSize({ width: 820, height: 1180 }); await frames(); await settled(); const pt = await box('#bpop'), sb = await box('#bturnbar');
+        ok('#1171. on a tablet the card starts below the turn strip and ends on the screen', pt.top >= sb.bottom && pt.bottom <= 1180, { pt, sb });
+        await d.setViewportSize({ width: 390, height: 844 }); await frames(); await settled(); }
       await d.click('#bpop [data-act="closepop"]'); await d.waitForSelector('#bpop', { state: 'hidden' });
       ok('(set-up) the fight ends', (await call(d, '/api/tables/turns', { table: tid, turns: {}, dm: {} })).s === 200 && await watch.until(d, () => document.querySelector('#bturnbar').hidden || !document.querySelector('.btok.active'))); }
     await d.emulateMedia({ colorScheme: 'light' });
@@ -88,6 +123,7 @@ const NAMES = ['Kestra', 'Kael', 'Pip', 'Pippa', 'Ægir', 'Benachrichtigungseins
       const id = await d.evaluate(() => document.querySelector('.btok.open').dataset.id), pop = await box('#bpop'), rail = await box('#bbar'), tk = await box(tok(id));
       ok('#1158. ' + w + ' × ' + h + ': the open card and the tools don\'t overlap', !rail.seen || rail.bottom <= pop.top || rail.right <= pop.left, { pop, rail });
       if (h > 500) ok('#1158. ' + w + ' × ' + h + ': its token shows above the card, clear of the tools', tk.bottom <= pop.top && tk.top >= 0 && (!rail.seen || tk.left >= rail.right || tk.top >= rail.bottom), { tk, pop, rail });
+      if (h < 500) { const party = await seenParty(); ok('#1171. ' + w + ' × ' + h + ': sideways, the tools and the whole party stay in view beside the card', rail.seen && party.all && tk.right <= pop.left && pop.bottom <= h, { party, rail, tk, pop }); }
       ok('#1158. ' + w + ' × ' + h + ': the tap that opened the card pressed nothing on it', await d.evaluate(i => { const k = BOARD.state().tokens.find(x => x.id === i); return k.sz === 1 && !k.ti; }, id));
       if (h > 500) ok('#1158. ' + w + ' × ' + h + ': the open token is white, inside its own tile', await d.evaluate(i => { const s = getComputedStyle(document.querySelector('.btok[data-id="' + i + '"] .bface')); return s.backgroundColor === 'rgb(255, 255, 255)' && document.querySelectorAll('.btok.open').length === 1; }, id));
       await d.screenshot({ path: watch.shot('boardwho-card-' + w + 'x' + h + '.png') });

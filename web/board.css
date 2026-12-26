@@ -128,9 +128,10 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 /* down: grey and tilted 8°, and stays so; the tilt and fade take 300 ms (#239; the grey itself snaps: no filter motion) */
 .btok.down .bface{filter:grayscale(1);opacity:.7;transform:rotate(8deg)}
 .btok.active .bface{box-shadow:0 0 0 max(calc(3px * var(--iz,1)),calc(var(--sq) * .03 + 3px)) var(--brass),0 2px 6px rgba(0,0,0,.3)}
-/* turn markers (#939 G4): the ▶ over the token whose turn it is, pointing down at it (at its side it read as "Pip → Kestra" between two close tokens; colour never alone), a faint dashed ring on the next */
-.btok.active::before{content:"▶";position:absolute;left:50%;bottom:100%;transform:translateX(-50%) rotate(90deg);margin-bottom:calc(2px * var(--iz,1));z-index:2;font-size:max(calc(12px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none}
-.btok.next .bface{outline:calc(2px * var(--iz,1) + .6px) dashed color-mix(in srgb,var(--brass) 80%,transparent);outline-offset:calc(2px * var(--iz,1))}   /* about 2 px on screen at any zoom (browsers cut an outline to whole px before the zoom: the .6) */
+/* turn markers (#939 G4): the ▶ over the token whose turn it is, pointing down at it (at its side it read as "Pip → Kestra" between two close tokens; colour never alone), a dashed ring on the next. The ▶ stands on its own token's ring: higher it lay over the letter of the one above (#1171) */
+.btok.active::before{content:"▶";position:absolute;left:50%;bottom:100%;transform:translateX(-50%) rotate(90deg);margin-bottom:calc(-6px * var(--iz,1));z-index:2;font-size:max(calc(12px * var(--iz,1)),calc(var(--sq) * .22));line-height:1;color:var(--brass);text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none}
+.btok.next:where(:not(.lift)) .bface{--nr:calc(var(--sq) * .03 + 1px);box-shadow:0 0 0 var(--nr) var(--ring),0 0 0 calc(var(--nr) + 4px * var(--iz,1)) #1b1409;
+  outline:calc(2px * var(--iz,1) + .6px) dashed #fff;outline-offset:calc(var(--nr) + 1px * var(--iz,1))}   /* white dashes on their own dark band, so they read on any map in both themes (#1171); about 2 px on screen at any zoom (browsers cut an outline to whole px before the zoom: the .6) */
 .bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:min(calc(var(--sq) * .16),max(calc(5px * var(--iz,1)),calc(var(--sq) * .08)));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center;transition:transform 300ms var(--ease-out)}
 .bhp.low i{background:#C0392B}
@@ -286,7 +287,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 /* tokens stand on the bare grid already: the note moves up, out of their way, and under the turn strip, its messages and the "locked" pill (#1076) */
 @media (min-width:641px){ .bempty.aside{top:calc(var(--topin) + 136px);transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:10px 16px} .bempty.aside p{margin:0} .bempty.aside p:first-child:not(:only-child){display:none} .bempty.aside[hidden]{display:none} }
 @media (max-width:640px){ .bempty{top:calc(var(--topin) + 64px + 2.5rem);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;padding:10px 16px} }   /* under the title row (#861) */
-@media (max-width:640px){ .bempty.aside:has(button){display:none} }   /* the DM on a phone: no room beside the tokens (it covered enemies in a fight); the same button is in Build › Maps (#1123) */
+@media (max-width:640px),(max-height:499px){ .bempty.aside:has(button){display:none} }   /* the DM on a phone, upright or sideways (#1171): no room beside the tokens (it covered enemies in a fight); the same button is in Build › Maps (#1123) */
 body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token card lay half over it (#1112, the design judge) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
@@ -346,6 +347,7 @@ body.rooming .bstage{cursor:crosshair}
   transition:transform var(--t-sheet) var(--ease-drawer),opacity var(--t-sheet) var(--ease-drawer)}
 @starting-style{.bpop.sheet{transform:translateY(100%);opacity:1}}
 .bpop.sheet.shut{transform:translateY(100%);opacity:1}
+.bpop.side{left:auto;right:calc(env(safe-area-inset-right) + 8px);width:min(320px,50vw);transform-origin:right center;z-index:29}   /* a phone held sideways (#1171; web/board.js paintPop sets its top and height) */
 /* one place for every tool's options (#866, M8): a panel on the right under the top bar on a tablet or computer (the
    map's left stays clear beside the rail, where a fitted map starts), a bottom sheet on a phone; Marks and Walls
    (.bdtools) too. Closed by its ✕ or Escape (web/board-bar.js) */
@@ -651,12 +653,13 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.two::before{font-size:calc(var(--sq) / var(--g,1) * .78)}
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) .bface.three::before{font-size:calc(var(--sq) / var(--g,1) * .57)}
 /* …and what hangs outside the tile covers the next one's letter: the bar, conditions and height are in its card, and every mark stays
-   inside its own tile: gold for whose turn it is (no ▶), a dashed line for the next, white for the one that is open or picked */
+   inside its own tile: gold for whose turn it is (no ▶), a dashed line for the next, white for the one that is open or picked. Not by colour alone (#1171): the gold tile has square corners, one of them dark */
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) :is(.bhp,.bconds,.bht),#btokens.sm .sgn.tight.active::before{display:none}
 @media (pointer:coarse){ #btokens.sm .bsz{display:none} }   /* a speck beside the neighbour; the card has the sizes */
 #btokens.sm .bsz{pointer-events:auto}
-:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).next .bface{outline:calc(1px * var(--iz,1) + .6px) dashed #fff;outline-offset:calc(-1.5px * var(--iz,1))}
-:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain).active .bface{background:#F2BE4B} :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain).active .bface::before{color:#1b1409}
+:is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).next .bface{box-shadow:0 0 0 calc(1px * var(--iz,1)) #1b1409;outline:calc(1px * var(--iz,1) + .6px) dashed #fff;outline-offset:calc(-1.5px * var(--iz,1))}
+#btokens.sm:not(.dots) .sgn.tight.plain.next .bface{outline-width:calc(2px * var(--iz,1) + .6px);outline-offset:calc(-2px * var(--iz,1))}
+:is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain).active .bface{background:linear-gradient(135deg,#1b1409 21%,#F2BE4B 22%) #F2BE4B;border-radius:0} :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain).active .bface::before{color:#1b1409}
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain):is(.active,.open,.sel) .bface{box-shadow:0 0 0 calc(1px * var(--iz,1)) #1b1409}
 :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain):is(.open,.sel) .bface{background:#fff} :is(#btokens.dots .sgn,#btokens.sm .sgn.tight.plain):is(.open,.sel) .bface::before{color:#000}
 .bac[hidden],.bsz[hidden]{display:none}

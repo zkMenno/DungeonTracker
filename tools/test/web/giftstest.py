@@ -295,6 +295,11 @@ try:
     r = give(tc, corwin, pip, 511, 1); x = row(gid(r))[1].get('item') or {}
     check('S an &-padded item just under 4096 bytes and 1400 characters: gives (200) and stores whole', r[0] == 200 and x.get('props') == AMP['props'] and 4090 < abytes(x) <= 4096, [r[0], abytes(x), k])
     cancel(tc, gid(r))
+    # an item with properties that aren't texts (sent past the form): the gift keeps the texts only (26 Dec 2026)
+    setdata(tc, corwin, sheet(900000801, ARROWS, dict(POTION, qty=5), *PACK, BIG, AMP, {'id': 512, 'name': 'Odd Blade', 'qty': 1, 'filter': 'Weapon', 'damage': '1d6', 'dmgType': {'toString': 1, 'valueOf': 1}, 'props': [1, 'Finesse', None, {'a': 1}]}))
+    r = give(tc, corwin, pip, 512, 1); x = row(gid(r))[1].get('item') or {}
+    check('S an item with a number among its properties: the gift keeps the texts only', r[0] == 200 and x.get('props') == ['Finesse'] and x.get('dmgType') == {}, [r, x])
+    cancel(tc, gid(r))
     # a row stored before the fix: 3 potions to Pip carrying the big sword (given at 4), beside a gift of 2 to Bree; 2 drunk:
     # without the check its Accept would hand over 2 and move Bree's fromBase (#872's rebase)
     KS = gid(give(tc, corwin, bree, 502, 2))

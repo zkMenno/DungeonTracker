@@ -22,16 +22,18 @@ const KEYS = ["name", "type", "filter", "sub", "equipped", "inPack", "isContaine
 const bad = m => { throw new Error(m); };
 
 // a clean copy of a stored value, as the engine's addPlain (§2): plain JSON only, three levels at most, keys plain,
-// strings without markup ("<" → "‹") and short (text 260 characters, anything else 120). Also homebrew_utils.js's and
-// chests_utils.js's (#1151)
+// strings without markup ("<" → "‹") and short (text 260 characters, anything else 120), an item's props texts only. Also
+// homebrew_utils.js's and chests_utils.js's (#1151)
+// (toString and valueOf as stored keys: such a value can't be turned into text, which stopped the sheet too)
 function plain(v, d, k) {
+  if (k === "props") return (Array.isArray(v) ? v : []).filter(x => typeof x === "string").slice(0, 20).map(x => plain(x));
   if (v === null || typeof v === "boolean") return v;
   if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
   if (typeof v === "string") return v.replace(/</g, "‹").slice(0, k === "text" ? 260 : 120);
   if (d >= 3 || typeof v !== "object") return undefined;
   if (Array.isArray(v)) return v.slice(0, 20).map(x => plain(x, d + 1)).filter(x => x !== undefined);
   const o = {};
-  Object.keys(v).slice(0, 40).forEach(j => { if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(j)) return; const x = plain(v[j], d + 1, j); if (x !== undefined) o[j] = x; });
+  Object.keys(v).slice(0, 40).forEach(j => { if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(j) || j === "toString" || j === "valueOf") return; const x = plain(v[j], d + 1, j); if (x !== undefined) o[j] = x; });
   return o;
 }
 
