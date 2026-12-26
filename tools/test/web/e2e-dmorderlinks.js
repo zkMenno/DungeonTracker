@@ -5,6 +5,7 @@
 //     the fight's save slowed by 2 seconds: the same;
 //   • the fight can't be saved: the open enemies roll, the others wait, the DM reads it, and the next press rolls them;
 //   • an enemy shown to the players while the save is on its way rolls at the next press, in the open.
+//   • both screens press together, one a row for each enemy, the other a row per group: no row is left without its enemies.
 // Run: node tools/test/web/e2e-dmorderlinks.js [server URL], or through bash tools/verify.sh e2e-dmorderlinks.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
 const B = watch.B, { ok, call, until } = watch;
@@ -61,6 +62,22 @@ const B = watch.B, { ok, call, until } = watch;
   const first = d.waitForRequest(r => /foes\/fight$/.test(r.url()) && /"assassin":\["assc1"\]/.test(r.postData() || '')); await d.click('#foeinit'); await first; await w.click('#foeuse');
   ok('Use here while they roll: the second tab gets the fight with all four rolled', await until(w, () => !!document.querySelector('.foerow'), null, 30000) && await until(w, () => document.querySelectorAll('#dmturns .dmturnl li').length === 4 && !document.querySelector('#foeinit'), null, 20000), await names(w)); await settle();
   ok('…every order for the players: the Goblin only', orders.length > 0 && orders.every(o => o.list.every(x => x.n === 'Goblin')), orders.map(o => o.list.map(x => x.n))); errs.push(...w.errs);
+
+  // ── two DM screens, one a row for each enemy and one a row per group, pressed together (26 Dec 2026) ──
+  for (const slow of [0, 700]) {
+    await begin('g' + slow, true, [30, 10, -10]); if (await m.getAttribute('#foeeach', 'aria-checked') === 'true') await dmTab.sw(m, '#foeeach'); orders = [];
+    // each screen's save that links its Spies waits until the other one's is on its way too, so both start from the same fight
+    const go = {}, both = Promise.all(['d', 'm'].map(k => new Promise(r => { go[k] = r; })));
+    for (const [k, x] of [['d', d], ['m', m]]) await x.route('**/api/foes/fight', async r => { if (r.request().method() === 'POST' && /"spy[^"]*":\["spyc1"/.test(r.request().postData() || '')) { go[k](); await both; if (k === 'm') await new Promise(f => setTimeout(f, slow)); } await r.continue(); });
+    const how = 'pressed together, "Roll each" on one screen only, their saves ' + (slow ? slow + ' ms apart' : 'at the same moment');
+    await Promise.all([d.click('#foeinit'), m.click('#foeinit')]);
+    for (const x of [d, m]) await until(x, () => { const n = document.querySelector('#foeinit'); return !n || !n.disabled; }, null, 30000); await settle();
+    const F = (await call(d, '/api/foes/fight?table=' + tid)).j.fight, last = orders[orders.length - 1] || { list: [] }, rows = await d.evaluate(() => document.querySelectorAll('#dmturns .dmturnl li').length);
+    ok(how + ': both rolled the Hidden Spies their own way', Object.keys(F.init).some(k => /×2/.test(k)) && Object.keys(F.init).some(k => /^spy 1/.test(k)), [F.init, rows]);
+    ok('…the players\' order ends with the Goblin only', last.list.length > 0 && last.list.every(x => /^Goblin/.test(x.n)), [last, F.init]);
+    const mine = await Promise.all([d, m].map(x => x.evaluate(t => JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).init, tid))), flat = i => JSON.stringify(Object.keys(i).sort().map(k => [k, i[k].slice().sort()]));
+    ok('…both screens hold the server\'s links', mine.every(i => flat(i) === flat(F.init)), [F.init, mine]);
+  }
 
   ok('no errors on the pages', !errs.concat(d.errs, m.errs).length, errs.concat(d.errs, m.errs));
   await b.close();

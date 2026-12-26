@@ -167,6 +167,13 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   check('…and never replaces a newer one', !L.take(st, 'u', 'google', 'KEY', T + 9 * M) && !!L.take(st, 'u', 'google', 'NEWER', T + 9 * M)); }
 
 // ── the DM's enemies on the account (foes_utils.js; DM tools phase 3) ──
+{ // links between turn rows and enemies when two screens save at once (26 Dec 2026)
+  const f = require('../../server/pb_hooks/foes_utils.js'), lay = (init, was, now) => { const x = { copies: [{ id: 'aaaa' }, { id: 'bbbb' }], init }; const any = f.layInit(x, f.initDiff(was, now)); return JSON.stringify([any, x.init]); };
+  check('links: the other screen\'s row comes along, one with an enemy that is gone here without it', lay({ mine: ['aaaa'] }, {}, { spy: ['bbbb', 'gone'] }) === '[true,{"mine":["aaaa"],"spy":["bbbb"]}]');
+  check('links: a row both gave enemies keeps both', lay({ spy: ['aaaa'] }, {}, { spy: ['bbbb'] }) === '[true,{"spy":["aaaa","bbbb"]}]');
+  check('links: New fight on the other screen takes a row this one didn\'t touch, not one it changed', lay({ spy: ['aaaa'], own: ['bbbb'] }, { spy: ['aaaa'], own: ['aaaa'] }, {}) === '[true,{"own":["bbbb"]}]');
+  check('links: nothing changed, nothing laid; a row named "constructor" is a row', lay({ spy: ['aaaa'] }, { spy: ['aaaa'] }, { spy: ['aaaa'] }) === '[false,{"spy":["aaaa"]}]' && lay({}, {}, { constructor: ['aaaa'] }) === '[true,{"constructor":["aaaa"]}]');
+}
 { const f = require('../../server/pb_hooks/foes_utils.js'), NOW = Date.UTC(2026, 10, 11);
   const ref = b => { try { f.checkType(b); return false; } catch (_) { return true; } };
   const t = f.checkType({ id: 'gob1', name: 'Gob<lin\ud800', ac: 99, hp: -3, hpf: '2d6', ib: 2, atk: [{ n: 'Bite', hit: '+4', dmg: '1d6+2', rc: 5 }, { n: 'Bad', dmg: '1d7' }], la: 9, ab: [8, 50], u: 7, evil: 1 });

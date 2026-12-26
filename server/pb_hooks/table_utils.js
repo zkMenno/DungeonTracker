@@ -280,7 +280,9 @@ module.exports.keepHurts = function keepHurts(tableId, fight, base) {
 // at most FCHG_MAX saves; from is the oldest base the list still covers in full (a save based before it, after a
 // server restart or a long-open screen, falls back to the last save winning, as before #460); rid, the fight record
 // they belong to: a new fight at the table (dropFoes on a DM change, whose version starts again at 0) never gets them
-// (review). Only each enemy's own fields: the turn order and the lair are the last save's, as before.
+// (review). i: the links between turn rows and enemies it changed (foes_utils.js initDiff; 26 Dec 2026): with two screens
+// rolling initiative at once, the last save took the other's links away, and its rows had no enemies any more. The lair
+// is the last save's, as before.
 const FCHG_MAX = 60;
 module.exports.FCHG_MS = 12 * 3600000;
 const goodSrc = s => typeof s === "string" && /^[a-z0-9]{4,16}$/.test(s) ? s : "";
@@ -294,10 +296,11 @@ module.exports.noteChanges = function noteChanges(tableId, rid, had, hadV, fight
     for (const key of new Set(Object.keys(o).concat(Object.keys(c)))) if (key !== "id" && key !== "hp" && !same(o[key], c[key])) k[key] = [o[key] === undefined ? null : o[key], c[key] === undefined ? null : c[key]];
     if (d || Object.keys(k).length) ch.push(Object.assign({ c: c.id }, d ? { d } : {}, Object.keys(k).length ? { k } : {}));
   }
+  const links = require(`${__hooks}/foes_utils.js`).initDiff(had.init, fight.init);
   $app.store().setFunc("fchg:" + tableId, old => {
     let o = null; try { o = JSON.parse(String(old || "null")); } catch (_) {}
     if (!o || !Array.isArray(o.l) || o.rid !== rid) o = { rid, from: hadV, l: [] };
-    o.l.push({ v, s: goodSrc(src), at: Date.now(), ch });
+    o.l.push(Object.assign({ v, s: goodSrc(src), at: Date.now(), ch }, Object.keys(links).length ? { i: links } : {}));
     while (o.l.length > FCHG_MAX) o.from = o.l.shift().v;   // a base before the dropped save isn't covered any more
     return JSON.stringify(o);
   });
@@ -320,6 +323,7 @@ module.exports.keepChanges = function keepChanges(tableId, rid, fight, base, src
         any = true;
       }
     }
+    if (e.i && require(`${__hooks}/foes_utils.js`).layInit(fight, e.i)) any = true;
   }
   return any;
 };

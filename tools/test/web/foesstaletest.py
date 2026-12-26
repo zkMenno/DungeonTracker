@@ -80,6 +80,29 @@ nv = r['v']; mine = clone(r['fight']); cp(mine,'gobc3')['hp'] = 19
 s,r = req('POST','/api/foes/fight',{'table':T,'fight':mine,'v':nv,'src':'new1abc'},t)
 check('a new fight at the table, saved on its own version, gets nothing from the old fight\'s notes', s==200 and all(c['hp']==(19 if c['id']=='gobc3' else 20) and c['cond']==[] and c['name'].startswith('Goblin') for c in r['fight']['copies']) and 'merged' not in r, r)
 
+# two screens roll initiative at the same moment, one a row for each enemy, the other a row for the group: each save keeps
+# the other's links between rows and enemies (26 Dec 2026); a New fight on one takes the links away, also from an older save
+s,g = req('GET','/api/foes/fight?table='+T,tok=t); v0 = g['v']; a, b2 = clone(g['fight']), clone(g['fight'])
+a['init'] = {'goblin 1':['gobc1'],'both':['gobc1']}; b2['init'] = {'goblin ×2 (hidden)':['gobc1','gobc2'],'both':['gobc2']}
+req('POST','/api/foes/fight',{'table':T,'fight':a,'v':v0,'src':'lap1abc'},t); s,r = req('POST','/api/foes/fight',{'table':T,'fight':b2,'v':v0,'src':'tab1abc'},t)
+BOTH = {'goblin 1':['gobc1'],'goblin ×2 (hidden)':['gobc1','gobc2'],'both':['gobc1','gobc2']}
+norm = lambda i: {k: sorted(x) for k, x in (i or {}).items()}
+check('two screens link rows to enemies at once: both screens\' links stay, merged: true', s==200 and norm(r['fight'].get('init'))==BOTH and r.get('merged') is True, r)
+# …and eight times in the very same instant
+import threading
+lost = []
+for k in range(8):
+    s,g = req('GET','/api/foes/fight?table='+T,tok=t); f0 = clone(g['fight']); f0['init'] = {}; s,g = req('POST','/api/foes/fight',{'table':T,'fight':f0,'v':g['v'],'src':'set1abc'},t)
+    one, two = clone(g['fight']), clone(g['fight']); one['init'] = {'goblin 1':['gobc1'],'both':['gobc1']}; two['init'] = {'goblin ×2 (hidden)':['gobc1','gobc2'],'both':['gobc2']}
+    th = [threading.Thread(target=req, args=('POST','/api/foes/fight',{'table':T,'fight':x,'v':g['v'],'src':n},t)) for x, n in ((one,'lap%dabc'%k),(two,'tab%dabc'%k))]; [x.start() for x in th]; [x.join() for x in th]
+    s,r = req('GET','/api/foes/fight?table='+T,tok=t)
+    if norm(r['fight'].get('init')) != BOTH: lost.append(r['fight'].get('init'))
+check('…in the very same instant, eight times: no link lost', not lost, lost)
+v1 = r['v']; stale = clone(r['fight']); stale['copies'] = [c for c in stale['copies'] if c['id']!='gobc2']; stale['num'] = {'gob1':2}
+nf = clone(r['fight']); nf['init'] = {}; req('POST','/api/foes/fight',{'table':T,'fight':nf,'v':v1,'src':'lap1abc'},t)
+s,r = req('POST','/api/foes/fight',{'table':T,'fight':stale,'v':v1,'src':'tab1abc'},t)
+check('…a New fight on one screen: an older save from the other brings back only rows it changed itself', s==200 and 'goblin 1' not in r['fight']['init'] and cp(r['fight'],'gobc2') is None, r)
+
 # a stranger's src can't reach another table's notes: a second DM's stale save at its own table merges only its own
 t2, _ = user('fst2')
 s,m = req('POST','/api/tables',{'name':'Other table','dm':True},t2); T2 = m['table']['id']

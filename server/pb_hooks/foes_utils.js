@@ -129,6 +129,29 @@ function checkFight(o) {
   return out;
 }
 
+// Links between turn rows and enemies (fight.init) when two DM screens save at the same moment (26 Dec 2026): initDiff,
+// what a save changed ({key: [ids before or null, ids after or null]}); layInit lays that on another copy of the fight.
+// A key that copy didn't touch follows; one both gave enemies keeps both. Ids of enemies that copy no longer has are
+// left out. Used by the server (table_utils.js noteChanges, keepChanges) and the DM screen (web/dm-foes.js landMerged).
+const own = (o, k) => (o && Object.prototype.hasOwnProperty.call(o, k) && Array.isArray(o[k]) ? o[k] : null);
+function initDiff(a, b) {
+  const d = {};
+  for (const k of new Set(Object.keys(a || {}).concat(Object.keys(b || {})))) if (JSON.stringify(own(a, k)) !== JSON.stringify(own(b, k))) d[k] = [own(a, k), own(b, k)];
+  return d;
+}
+function layInit(f, d) {
+  let any = false;
+  const has = i => f.copies.some(c => c.id === i);
+  if (!f.init || typeof f.init !== "object") f.init = {};
+  for (const k of Object.keys(d || {})) {
+    const [was, now] = d[k], mine = own(f.init, k);
+    if (JSON.stringify(mine) === JSON.stringify(was)) { if (now) f.init[k] = now.filter(has); else delete f.init[k]; any = true; continue; }
+    const more = mine && now ? now.filter(i => !(was || []).includes(i) && !mine.includes(i) && has(i)) : [];
+    if (more.length) { f.init[k] = mine.concat(more); any = true; }
+  }
+  return any;
+}
+
 // Creature names (#291 job 2, Menno 19 Nov), for the board's summons (board_utils.js) and the DM screen's enemies
 // (web/dm-foes-fight.js deployType): a creature alone is just its name ("Owl"); once there are two, they're numbered
 // (Owl 1, Owl 2), the lowest free number first, and the one that was alone becomes "Owl 1". A name someone gave (a
@@ -145,4 +168,4 @@ function nextName(list, base, set) {
   return base + " " + free();
 }
 
-module.exports = { NPC_SP, cleanType, checkType, cleanFight, checkFight, autoName, nextName, goodId, MAX_LIB, MAX_COPIES, TYPE_BYTES, FIGHT_BYTES };
+module.exports = { initDiff, layInit, NPC_SP, cleanType, checkType, cleanFight, checkFight, autoName, nextName, goodId, MAX_LIB, MAX_COPIES, TYPE_BYTES, FIGHT_BYTES };
