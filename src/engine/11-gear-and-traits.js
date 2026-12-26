@@ -1108,7 +1108,9 @@ function partyLoad(){
     for (const ch of chars) ch.data = await pb.collection('characters').getOne(ch.id, { fields: 'id,data', requestKey: null }).then(r => r.data || {}, e => { if (e && e.status === 404) return null; throw e; });
     // each one's gift rows (the route's party part: D16a); refused or gone: none
     const outs = await Promise.all(chars.map(ch => pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).then(l => giftsClean(l).out, () => [])));
-    const others = chars.map((ch, k) => ch.data && ({ id: ch.id, name: String(ch.name || ''), items: partyGear((ch.data || {}).inventory, st[ch.id], outs[k]) }))
+    // (one whose stored items can't be read is left out: before, the whole view said offline for everyone; 26 Dec 2026)
+    const gear = (ch, k) => { try { return { id: ch.id, name: String(ch.name || ''), items: partyGear((ch.data || {}).inventory, st[ch.id], outs[k]) }; } catch (_) { return null; } };
+    const others = chars.map((ch, k) => ch.data && gear(ch, k))
       .filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
     PARTY_INV = [mine].concat(others);
   }).catch(() => { PARTY_INV = 'off'; })

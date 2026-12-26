@@ -6,7 +6,8 @@
 // table), and coins. Inscribe saves a draft (players see nothing). A draft can be edited, placed or deleted; a placed
 // chest waits for someone to open it (the DM may open it here; a player or the co-DM opens it on their sheet); an open
 // one shows what is left and gets Hand out. After Hand out the card lists what stayed in the chest, the coins nobody
-// got and why ("Pip hasn't opened their sheet"). Delete asks first, in place; an open chest can't be deleted.
+// got and why ("Pip hasn't opened their sheet"; "Someone who left" once the character has no seat). Delete asks first,
+// in place; an open chest can't be deleted.
 // Live: the page follows the ping dt/chests/<table> (server/live_pings.go) and reads the list again on each one.
 // Why: Menno: "the DM fills a chest … players open it together … makes loot a shared table moment."
 // A book item is stored the way ➕ Add item builds it (engine §11c invFrom, without a base item; generic magic items
@@ -123,6 +124,7 @@
     const coinText = c => COINS.filter(k => c && c[k] > 0).map(k => c[k] + ' ' + k).join(', ');
     const nameOf = x => x.item && !x.gone ? x.item.name : '{{plain:home.dm.chests.gone}}';
     function why(w){
+      if (w.gone) return '{{plain:home.dm.chests.whyLeft}}';
       const name = w.who || '{{plain:home.dm.chests.aSeat}}';
       return w.k === 'private' ? '{{plain:home.dm.chests.whyPrivate name=' + name + '}}' : w.k === 'full' ? '{{plain:home.dm.chests.whyFull name=' + name + '}}' : '{{plain:home.dm.chests.whyNotOpened name=' + name + '}}';
     }
@@ -142,7 +144,7 @@
         body = (rest.length || cn || c.left.why.length ? '<p class="small chsub">{{home.dm.chests.leftTitle}}</p><ul class="chitems">'
           + rest.map(x => '<li>' + E(nameOf(x)) + (x.left > 1 ? ' <span class="muted">×' + E(x.left) + '</span>' : '') + '</li>').join('')
           + (cn ? '<li>' + E('{{plain:home.dm.chests.coinsLeft coins=' + cn + '}}') + '</li>' : '') + '</ul>'
-          + (c.left.why.length ? '<ul class="chwhy small muted">' + c.left.why.map(w => '<li>' + E(why(w)) + '</li>').join('') + '</ul>' : '')
+          + (c.left.why.length ? '<ul class="chwhy small muted">' + [...new Set(c.left.why.map(why))].map(w => '<li>' + E(w) + '</li>').join('') + '</ul>' : '')
           : '<p class="small muted">{{home.dm.chests.allGiven}}</p>');
       }
       const btns = S.ask === 'give:' + c.id && c.state === 'open' && !c.picks.length

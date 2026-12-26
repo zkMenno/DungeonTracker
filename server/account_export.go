@@ -187,10 +187,23 @@ func accountDmData(e *core.RequestEvent) error {
 	if err != nil {
 		return e.InternalServerError("", err)
 	}
-	data["chests"] = rowsOf(chests)
-	for _, r := range data["chests"].([]map[string]any) {
+	chestRows := rowsOf(chests)
+	for i, r := range chestRows {
 		delete(r, "by")
+		// a chest handed out before 26 Dec 2026 holds character names in left.why, also of deleted characters: left out
+		var left map[string]any
+		if chests[i].UnmarshalJSONField("left", &left) == nil && left != nil {
+			why, _ := left["why"].([]any)
+			for _, w := range why {
+				if m, ok := w.(map[string]any); ok {
+					delete(m, "name")
+					delete(m, "hid")
+				}
+			}
+			r["left"] = left
+		}
 	}
+	data["chests"] = chestRows
 	e.Response.Header().Set("Cache-Control", "private, no-store")
 	return e.JSON(http.StatusOK, data)
 }

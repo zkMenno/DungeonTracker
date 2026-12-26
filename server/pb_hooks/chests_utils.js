@@ -163,7 +163,9 @@ function view(app, T, rec, me, dm, seats, ch) {
   }
   if (dm && done) {
     const left = J(rec, "left") || {};
-    o.left = { coins: left.coins || {}, why: (left.why || []).map(w => ({ k: w.k, who: w.hid && !owner ? null : w.name })) };
+    // names from the seats as they are now, never from the record (chests before 26 Dec 2026 hold them: a deleted or
+    // since Hidden character's name stayed); gone: no seat any more
+    o.left = { coins: left.coins || {}, why: (left.why || []).map(w => ({ k: w.k, who: who(w.c), gone: !seats[w.c] })) };
   }
   return o;
 }
@@ -216,14 +218,14 @@ function handout(tx, T, rec, now) {
       if (!ns && itemsGo) { itemsGo = false; ns = coinsGo ? write(false, true) : null; }
       if (!ns) coinsGo = false;
     }
-    if (mine.length && !itemsGo) why.push({ c, name: s.name, hid: s.hid, k: "full" });
+    if (mine.length && !itemsGo) why.push({ c, k: "full" });
     if (itemsGo) rows.forEach(([pk, r]) => {
       const g = gs[pk.i];
       r.set("table", T.id); r.set("to", c); if (g.hb) r.set("hb", g.hb); r.set("state", "accepted"); r.set("qty", 1);
       r.set("item", g.item); r.set("text", g.text.slice(0, 2000)); r.set("fromName", from);
       tx.save(r); given.push(pk);
     });
-    if (hasCoins && !coinsGo) { keep(); why.push({ c, name: s.name, hid: s.hid, k: priv ? "private" : !ready ? "notOpened" : "full" }); }
+    if (hasCoins && !coinsGo) { keep(); why.push({ c, k: priv ? "private" : !ready ? "notOpened" : "full" }); }
     if (ns && (itemsGo || coinsGo)) { p.set("state", ns); p.set("rev", p.getInt("rev") + 1); tx.save(p); }
   });
   const left = items.map((e, i) => ({ i, qty: e.qty - given.filter(p => p.i === i).length })).filter(x => x.qty > 0);

@@ -103,6 +103,11 @@ const OUT = process.env.OUT || '/tmp/verify';
       await shots(d, 'list-' + w);
     }
     await d.setViewportSize({ width: 1280, height: 900 });
+    // Pip's seat goes (as after a leave or a deleted character): the line keeps no name (26 Dec 2026)
+    const seat = ((await (await fetch(B + '/api/collections/memberships/records?filter=' + encodeURIComponent('character="' + pid + '"'), { headers: H })).json()).items || [])[0] || {};
+    const dropped = (await fetch(B + '/api/collections/memberships/records/' + seat.id, { method: 'DELETE', headers: H })).status;
+    await d.reload(); await dmTab(d, 'items'); ok('Pip leaves: "Someone who left: their share stayed here.", Kestra\'s line as before', dropped === 204 && await wait(d, 'Someone who left: their share stayed here.') && !/Pip/.test(await row(d)) && /Kestra[^.]* hasn’t opened/.test(await row(d)), [dropped, await row(d)]);
+    for (const w of [320, 390, 1280]) { await d.setViewportSize({ width: w, height: 900 }); await shots(d, 'left-' + w); }
 
     // ── 4. the co-DM does the same ──
     await dmTab(c, 'items'); await c.waitForSelector('#chnew:not([disabled])');

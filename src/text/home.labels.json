@@ -1097,6 +1097,7 @@
       "whyNotOpened": "Chests: after Hand out: why a character got no coins",
       "whyPrivate": "Chests: after Hand out: why a character got no coins",
       "whyFull": "Chests: after Hand out: why a character's picks stayed",
+      "whyLeft": "Chests: after Hand out: why something stayed, when that character left the table or was deleted",
       "offline": "Chests: a save or tap while offline",
       "failed": "Chests: a save or tap the server refused without a message"
     }

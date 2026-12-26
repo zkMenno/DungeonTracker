@@ -977,6 +977,7 @@
       "whyNotOpened": "{name} hasn’t opened their sheet, so their coins stayed here.",
       "whyPrivate": "{name}’s sheet is private, so their coins stayed here.",
       "whyFull": "{name}’s gear is full, so their share stayed here.",
+      "whyLeft": "Someone who left: their share stayed here.",
       "offline": "Couldn’t reach the server: you’re offline. Try again when you’re back.",
       "failed": "That didn’t work. Try again in a moment."
     }

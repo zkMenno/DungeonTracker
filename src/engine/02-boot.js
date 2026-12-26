@@ -81,13 +81,16 @@ const addCanon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' &&
 // A clean copy of a stored value: plain JSON only (strings, finite numbers, true / false / null, short lists, small
 // objects with plain keys, three levels at most), strings without markup ("<" → "‹": the tracker is shown to the
 // party) and short (an item's description ADD_MAX.text characters, anything else 120). undefined: dropped.
+// An item's properties (props) are texts only: derive() (§1) calls text functions on them (26 Dec 2026).
+// (toString and valueOf as stored keys: such a value can't be turned into text, which stopped the sheet too)
 function addPlain(v, d, k){
+  if (k === 'props') return (Array.isArray(v) ? v : []).filter(x => typeof x === 'string').slice(0, 20).map(x => addPlain(x));
   if (v === null || typeof v === 'boolean') return v;
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
   if (typeof v === 'string') return v.replace(/</g, '‹').slice(0, k === 'text' ? ADD_MAX.text : 120);
   if (d >= 3 || typeof v !== 'object') return undefined;
   if (Array.isArray(v)) return v.slice(0, 20).map(x => addPlain(x, d + 1)).filter(x => x !== undefined);
-  const o = {}; Object.keys(v).slice(0, 40).forEach(j => { if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(j)) return; const x = addPlain(v[j], d + 1, j); if (x !== undefined) o[j] = x; });
+  const o = {}; Object.keys(v).slice(0, 40).forEach(j => { if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(j) || j === 'toString' || j === 'valueOf') return; const x = addPlain(v[j], d + 1, j); if (x !== undefined) o[j] = x; });
   return o;
 }
 // an entry as stored (from storage, the db, another device or an older page) → a clean one with id, or null
@@ -95,6 +98,7 @@ function addBody(v, id){
   if (!v || typeof v !== 'object' || Array.isArray(v) || !v.inv || typeof v.inv !== 'object' || Array.isArray(v.inv)) return null;
   const inv = addPlain(v.inv, 1); if (typeof inv.name !== 'string' || !inv.name.trim()) return null;
   inv.id = id; inv.added = true; if (!Array.isArray(inv.props)) inv.props = [];
+  delete inv.xdmg;   // (an item added here never has extra damage dice; odd ones, from a Move code, stopped the sheet)
   const n = x => (Number.isFinite(+x) && +x > 0 ? Math.round(+x) : 0);
   const b = { inv, had: n(v.had), at: n(v.at) };
   ['find', 'pick'].forEach(k => { if (typeof v[k] === 'string') b[k] = addPlain(v[k], 1); });

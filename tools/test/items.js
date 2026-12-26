@@ -4,6 +4,7 @@
 // And the added items stored one by one (§2 S.addm, 10 Nov): the mirror S.added without descriptions, two Ropes added
 // separately and one entered in D&D Beyond (only one goes), and the cap of 50 (Add item and Found something? say to
 // enter some in D&D Beyond; counters and coins still work), with the tracker's size at the cap, also with a full S.pref and S.ifx (#667).
+// And a tracker saved with odd item properties: the sheet opens (26 Dec 2026).
 // Run: node tools/test/items.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // test sheets (the web app's sheet) through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 const fs = require('fs'), path = require('path');
@@ -285,6 +286,19 @@ withBrowser(async browser => {
     check('reloading the same sync does not fold again', again.candle === 2 && again.oil === 2, again);
     check('no page errors (more ways)', !q.errs.length, q.errs); await q.close2();
   }
+
+  // ── A tracker saved with odd items (26 Dec 2026) ─────────────────────────────────────────────────────────
+  // Item properties that aren't texts, and extra damage dice that aren't a list, stopped the sheet at its start, also
+  // after a reload. It opens, both weapons are there with their real properties, and the save it makes is clean.
+  { const q = await openSheet(browser, 'trial-mage', 390);
+    const key = await q.evaluate(() => { save(); return PACK.id + '-play-' + DATA.id + STORE_SFX; });
+    await q.addInitScript(key => { if (sessionStorage.getItem('odd')) return; const s = JSON.parse(localStorage.getItem(key)), W = (id, o) => { s.addm[id] = { inv: Object.assign({ id, name: 'Odd ' + id, filter: 'Weapon', qty: 1, damage: '1d6', dmgType: 'Piercing', attackType: 1, category: 1, range: 5 }, o), had: 0, at: Date.now(), t: Date.now() }; };
+      s.addm = s.addm || {}; W('add-odd1', { props: [1, 'Finesse', null] }); W('add-odd2', { props: [], xdmg: 5 }); W('add-odd3', { props: [], type: { toString: 1, valueOf: 1 }, damage: { toString: 1, valueOf: 1 } });
+      localStorage.setItem(key, JSON.stringify(s)); sessionStorage.setItem('odd', '1'); }, key);
+    await q.reload(); await q.waitForTimeout(900);
+    const o = await q.evaluate(key => { try { save(); return { w: D.weapons.filter(w => /^Odd /.test(w.name)).map(w => w.name + ':' + w.finesse).sort(), props: JSON.parse(localStorage.getItem(key)).addm['add-odd1'].inv.props, tab: !!document.querySelector('[data-tab="gear"]') }; } catch (e) { return String(e); } }, key);
+    check('a tracker with odd item properties and damage dice: the sheet opens, the weapons are there, the next save is clean', JSON.stringify(o) === '{"w":["Odd add-odd1:true","Odd add-odd2:false","Odd add-odd3:false"],"props":["Finesse"],"tab":true}', o);
+    check('no page errors (odd items)', !q.errs.length, q.errs); await q.close2(); }
 
   // ── Added items one by one (§2 S.addm) ───────────────────────────────────────────────────────────────────
   { const q = await openSheet(browser, 'trial-mage', 390);

@@ -14,6 +14,8 @@
 #     coin log at 20 lines; no play row and a stale stamp: the item row only, the share kept, "notOpened"; Private:
 #     items, coins kept; Hidden: coins given; unseated before Hand out: nothing; 50 added items with 2 picks at 49 and
 #     a play state near 256,000 bytes: the picks stay ("full"); a pick after Hand out 409
+#   3b the "not given" names: an id and a reason stored; a name only from a seat that is there now, none to the co-DM once
+#     Hidden, none after the character or account is deleted, also for a chest stored with names (26 Dec 2026)
 #   4 homebrew links: deleted, not used at the table, another DM's (a new DM): "No longer here", the picks dropped
 #   5 the DM's account deleted: drafts go, placed and done chests stay; the DM's data download lists its chests
 #   6 down(): on a copy of the database, migrate down 1 drops table_chests and leaves play records as they were
@@ -239,6 +241,29 @@ out = []; th = [threading.Thread(target=lambda n=n: out.append(op(n, T, 'handout
 [t.start() for t in th]; [t.join() for t in th]
 check('3 the DM and co-DM hand out at once: 200 and 409', sorted(o[0] for o in out) == [200, 409], [o[0] for o in out])
 check('3 …one row for the pick, coins once (9 gp over 9 seats: +1)', len(rows('pip')) == n0 + 1 and play('pip')['state']['coins']['gp'] == gp0 + 1, [len(rows('pip')) - n0, play('pip')['state']['coins']['gp'] - gp0])
+
+# an item with properties that aren't texts (sent past the form): the texts only, in the chest, the gift and the tracker
+r = op('dm', T, 'save', name='Odd chest', mode='party', items=[{'k': 'srd', 'item': {'name': 'Longsword', 'filter': 'Weapon', 'damage': '1d8', 'dmgType': {'toString': 1, 'valueOf': 1}, 'props': [1, 'Versatile (1d10)', None]}, 'qty': 1}]); OD = chest(r).get('id', 'x' * 15)
+op('dm', T, 'place', id=OD); opn('pip', OD); pick('pip', OD, 0); had = {x['id'] for x in rows('pip')}; op('dm', T, 'handout', id=OD)
+g = next((x for x in rows('pip') if x['id'] not in had), {}); e = play('pip')['state'].get('addm', {}).get('add-g' + g.get('id', ''), {})
+check('3 an item with a number among its properties: chest, gift and tracker keep the texts only', [(row(OD).get('items') or [{}])[0].get('item', {}).get('props'), g.get('item', {}).get('props'), e.get('inv', {}).get('props')] == [['Versatile (1d10)']] * 3 and g['item'].get('dmgType') == e['inv'].get('dmgType') == {}, [r, g, e])
+
+# ── 3b names in "not given": from the seats as they are now, never stored (26 Dec 2026) ──
+st = (row(HO).get('left') or {}).get('why', [])
+check('3b Hand out stores the character\'s id and the reason, no name', len(st) == 5 and all(set(w) == {'c', 'k'} for w in st), st)
+# a chest handed out before: the same, with the names and Hidden marks of that evening
+req('PATCH', '/api/collections/table_chests/records/' + HO, {'left': dict(row(HO)['left'], why=[dict(w, name='Oldname', hid=False) for w in st])}, SU)
+whys = lambda n: [(w['who'], w.get('gone')) for w in (one(n, T, HO) or {}).get('left', {}).get('why', [])]
+NOW = [('Priv', False), ('Stale', False), ('Noplay', False)] + [('Big', False)] * 2   # (Big: its picks and its coins)
+check('3b an old chest: the names come from the seats, for the DM and the co-DM', sorted(whys('dm')) == sorted(whys('codm')) == sorted(NOW), [whys('dm'), whys('codm')])
+seat_hidden(T, 'stale')
+check('3b Stale becomes Hidden: the co-DM reads no name any more, the DM still does', (None, False) in whys('codm') and 'Stale' not in str(whys('codm')) and ('Stale', False) in whys('dm'), [whys('codm'), whys('dm')])
+s = [req('DELETE', '/api/collections/characters/records/' + C['noplay']['id'], tok=tok('noplay'))[0], req('DELETE', '/api/collections/users/records/' + uid('priv'), tok=SU)[0]]
+got = [whys('dm'), whys('codm')]
+check('3b a deleted character and a deleted account: no name, "gone", for the DM and the co-DM', all(200 <= x < 300 for x in s) and all(sum(w == (None, True) for w in g) == 2 and 'Noplay' not in str(g) and 'Priv' not in str(g) for g in got), [s, got])
+ex = next((x for x in (req('GET', '/api/account/dm-data', tok=tok('dm'))[1] or {}).get('chests', []) if x['id'] == HO), {}).get('left') or {}
+check('3b …the DM\'s data download holds the ids and reasons, no name', len(ex.get('why', [])) == 5 and all(set(w) == {'c', 'k'} for w in ex['why']) and ex.get('coins'), ex)
+check('3b …no player reads the lines', 'left' not in (one('pip', T, HO) or {'left': 1}))
 
 # ── 4 homebrew links ──
 person('pip3')
