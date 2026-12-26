@@ -224,7 +224,7 @@ type, and in the monthly review:
 ## 11. The UI rubric: is it good, not only does it work (19 Dec 2026, #1014)
 
 A UI job's Eval block names 3–5 of these lines by ID, plus job-specific lines (J1, J2…) if it needs them. The `dt-judge`
-agent scores each named line from screenshots alone (PIPELINE.md step 5); the gate is every named line at 4 or more.
+agent scores each named line from screenshots alone (PIPELINE.md step 5); the gate is every named line at 4 or more, or Menno's yes.
 Each line points to the rule it checks; the rule wins where they differ. Spec and pilot: project doc
 `claude/ui-evals-spec.md`. The monthly prune cuts lines that caught nothing and adds lines for repeating misses.
 

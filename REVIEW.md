@@ -80,4 +80,4 @@ At the monthly prune (the Coordinator):
 - **Known-bug test.** Project doc `claude/review-evals.md`: past changes with a bug we know, and clean ones. Run it at the
   prune, after a change to `dt-review` or this file's review rules, and after a Claude model change. Keep the change only
   if the score doesn't drop. The judge has its own test, `claude/judge-evals.md`: at the prune, after a change to `dt-judge` or
-  DESIGN.md §11, and after a model change. Never show either doc to the agent under test.
+  DESIGN.md §11, and after a model change, with the same rule for keeping a change. Never show either doc to the agent under test.
