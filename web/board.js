@@ -2365,25 +2365,19 @@
   // a phone's card lies over the lower half: the map slides until its token shows above it, clear of the tools, and back when the card
   // closes, unless the map was moved meanwhile (#1158)
   const underStrip = () => { const tb = $('#bturnbar'); return Math.max(64 + stageBar(), tb && !tb.hidden ? tb.getBoundingClientRect().bottom + 8 : 0); };   // below the top bar and the turn strip
-  // what to keep clear of the card: the token with whose turn it is and who is next, when they fit in the room together (#1171), else it alone
-  function clearBox(el, w, h) {
-    const own = el.getBoundingClientRect(), q = [own].concat([...document.querySelectorAll('.btok:is(.active,.next)')].map(e => e.getBoundingClientRect()));
-    const b = { left: Math.min(...q.map(r => r.left)), right: Math.max(...q.map(r => r.right)), top: Math.min(...q.map(r => r.top)), bottom: Math.max(...q.map(r => r.bottom)) };
-    return b.right - b.left <= w && b.bottom - b.top <= h ? b : own;
-  }
   function popClear(id, was) {
     const p = $('#bpop'), el = document.querySelector('.btok[data-id="' + id + '"]'), v = st.view;
     st.pop.was = was && was.x1 === v.x && was.y1 === v.y && was.z === v.z ? was : null;
     if (!p || !el || st.zLock) return;
     if (p.classList.contains('side')) {   // held sideways: to the middle of the room between the tools and the card
-      const rl = $('#bbar'), x0 = rl ? rl.getBoundingClientRect().right + 12 : 12, x1 = innerWidth - p.offsetWidth - 20, w0 = st.pop.was, r = clearBox(el, x1 - x0, innerHeight);
+      const rl = $('#bbar'), x0 = rl ? rl.getBoundingClientRect().right + 12 : 12, x1 = innerWidth - p.offsetWidth - 20, w0 = st.pop.was, r = el.getBoundingClientRect();
       if (r.left >= x0 && r.right <= x1) return;
       const from = w0 ? w0.x0 : v.x, g = glideOn(true); v.x += Math.round((x0 + x1) / 2 - (r.left + r.right) / 2);
       st.pop.was = { x0: from, y0: w0 ? w0.y0 : v.y, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid(); return;
     }
     if (!p.classList.contains('sheet')) return;
-    const low = innerHeight - p.offsetHeight - 12, top = underStrip(), r = clearBox(el, innerWidth, low - top);
-    if (r.bottom <= low || low - top < r.bottom - r.top) return;
+    const low = innerHeight - p.offsetHeight - 12, top = underStrip(), r = el.getBoundingClientRect();
+    if (r.bottom <= low || low - top < r.height) return;
     const x0 = st.pop.was ? st.pop.was.x0 : v.x, y0 = st.pop.was ? st.pop.was.y0 : v.y, rl = $('#bbar'), rr = rl && !p.classList.contains('over') ? rl.getBoundingClientRect().right + 12 + 1.5 * G().sq * v.z : 0, g = glideOn(true);
     v.y -= Math.round((r.top + r.bottom) / 2 - (top + low) / 2); if (r.left < rr) v.x += Math.round(rr - r.left);
     st.pop.was = { x0, y0, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid();
