@@ -142,7 +142,9 @@
       if (it.h) { const s = document.createElement('span'); s.className = 'bctxsub'; s.textContent = it.h; b.appendChild(s); }   // an item's help line (#697: Show's "Players see it even in fog.")
       m.appendChild(b); });
     if (o.sheet) { const c = document.createElement('button'); c.type = 'button'; c.className = 'btn small bctxc'; c.dataset.i = 'x'; c.textContent = '{{board.menu.close}}'; m.appendChild(c); }
-    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const it = o.items[+b.dataset.i]; menuClose(); if (it && typeof it.run === 'function') it.run(); });
+    // the sheet opens under the finger that held: its lift is no tap on an item (#1164); a press of its own comes first (a key's click has detail 0)
+    let own = !o.sheet; m.addEventListener('pointerdown', () => { own = true; });
+    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || (!own && e.detail)) return; const it = o.items[+b.dataset.i]; menuClose(); if (it && typeof it.run === 'function') it.run(); });
     m.addEventListener('contextmenu', e => e.preventDefault());
     (document.getElementById('board') || document.body).appendChild(m);
     if (!o.sheet) {   // at the pointer, kept on screen
@@ -176,9 +178,15 @@
   // button in front of the title (the map library's way back); id: the title's id, for aria-labelledby.
   window.BoardHelp = Object.freeze({ head: (title, close, { help = false, before = '', id = '' } = {}) => '<div class="bphead">' + before + '<h2 class="bptitle"' + (id ? ' id="' + id + '"' : '') + '>' + title + '</h2>' + (help ? helpHtml() : '')
     + '<button type="button" class="iconbtn bpx" ' + close + ' aria-label="{{attr:sheet.header.close}}"><span aria-hidden="true">✕</span></button></div>' });
+  let held = null;
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('.bhelpbtn'); if (!b) return;
-    document.body.classList.toggle('bhelpon', !helpOn());
+    const b = e.target.closest && e.target.closest('.bhelpbtn');
+    if (!b) { if (held && e.target.closest && e.target.closest('button')) { held.style.maxHeight = ''; held = null; } return; }
+    // on a phone the panel stands on the bottom edge: the help scrolls inside its height, so the "?" and ✕ stay under the finger (#1112);
+    // any other button frees it: what it puts in the panel (the QR code) needs its own room
+    const p = b.closest('.bphead').parentElement, on = !helpOn(); if (held) held.style.maxHeight = ''; held = null;
+    if (on && innerWidth <= 640) { held = p; p.style.maxHeight = p.offsetHeight + 'px'; }
+    document.body.classList.toggle('bhelpon', on);
     for (const x of document.querySelectorAll('.bhelpbtn')) x.setAttribute('aria-expanded', String(helpOn()));
   });
 

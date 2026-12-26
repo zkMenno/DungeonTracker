@@ -2,14 +2,23 @@
 // gear, uses, times and makers) for anyone the table doesn't open, "Show to party" keeps it, and a tracker without a
 // gift is never parsed (the fast path every play read takes). The search guard: the spellings that name the tracker,
 // the gifts or the library are refused, and every filter and sort the app itself sends passes (the list below is
-// copied from web/ and src/engine/; a new one that names state would be refused, the spec's known risk).
+// copied from web/ and src/engine/; a new one that names state would be refused, the spec's known risk). A gift the player
+// removed: its name is in no key that is left, unless an item that stays shows, or D&D Beyond lists, the same name.
 package main
 
 import (
 	"encoding/json"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tests"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
+
+func noSheet() []string { return nil }
 
 const giftState = `{"stamp":1,"hp":12,"addm":{` +
 	`"add-gaaaaaaaaaaaaaaa":{"inv":{"id":"add-gaaaaaaaaaaaaaaa","name":"Flame Tongue Shortsword","dm":true,"tbl":"tttttttttttttt1","pic":"hbbbbbbbbbbbbbbb","defId":77,"uses":{"max":3,"used":1}},"had":0,"at":1734000000000,"t":1734000000001},` +
@@ -24,14 +33,14 @@ const giftState = `{"stamp":1,"hp":12,"addm":{` +
 func TestStripDmGiftsFastPath(t *testing.T) {
 	raw := []byte(`{"hp":3,"addm":{"add-x":{"inv":{"name":"Rope","from":"Corwin"}}}}`)
 	asked := false
-	out, changed := stripDmGifts(raw, func(string) bool { asked = true; return false })
+	out, changed := stripDmGifts(raw, nil, func(string) bool { asked = true; return false }, noSheet)
 	if changed || asked || &out[0] != &raw[0] {
 		t.Fatalf("a tracker without a DM gift must come back as it is, unparsed (changed %v, asked %v)", changed, asked)
 	}
 }
 
 func TestStripDmGifts(t *testing.T) {
-	out, changed := stripDmGifts([]byte(giftState), func(tbl string) bool { return false })
+	out, changed := stripDmGifts([]byte(giftState), nil, func(tbl string) bool { return false }, noSheet)
 	if !changed {
 		t.Fatal("a private gift was not stripped")
 	}
@@ -50,7 +59,7 @@ func TestStripDmGifts(t *testing.T) {
 	if json.Unmarshal(out, &v) != nil || len(v["added"].([]any)) != 2 {
 		t.Errorf("the mirror should keep the two other rows: %s", s)
 	}
-	if _, changed := stripDmGifts([]byte(giftState), func(tbl string) bool { return tbl == "tttttttttttttt1" }); changed {
+	if _, changed := stripDmGifts([]byte(giftState), nil, func(tbl string) bool { return tbl == "tttttttttttttt1" }, noSheet); changed {
 		t.Error("the table's DM side should get the tracker whole")
 	}
 }
@@ -58,9 +67,101 @@ func TestStripDmGifts(t *testing.T) {
 func TestStripKeepsSharedUses(t *testing.T) {
 	// a book item of the same name that stays: its count and charges are its own too, so they stay
 	st := `{"addm":{"add-gaaaaaaaaaaaaaaa":{"inv":{"name":"Potion of Healing","dm":true,"tbl":"x"}},"add-b":{"inv":{"name":"Potion of Healing"}}},"spent":{"Potion of Healing":1},"i_potion-of-healing":1}`
-	out, _ := stripDmGifts([]byte(st), func(string) bool { return false })
+	out, _ := stripDmGifts([]byte(st), nil, func(string) bool { return false }, noSheet)
 	if !strings.Contains(string(out), `"spent":{"Potion of Healing":1}`) || !strings.Contains(string(out), `"i_potion-of-healing":1`) || strings.Contains(string(out), "add-gaaaa") {
 		t.Errorf("shared keys should stay, the entry go: %s", out)
+	}
+}
+
+// a tracker after × on a used gift: the entry holds only its time, the uses keys are still there
+const removedState = `{"hp":12,"addm":{"add-gaaaaaaaaaaaaaaa":{"gone":1734000000009},"add-xyz":{"inv":{"id":"add-xyz","name":"Rope & Hook"}}},"added":[{"inv":{"id":"add-xyz","name":"Rope & Hook"}}],` +
+	`"spent":{"Flame Tongue":1,"Arrows":3},"i_flame-tongue":2,"base":{"hp":9,"i_flame-tongue":1,"spent":{"Flame Tongue":1,"Arrows":1}},` +
+	`"at":{"addm.add-gaaaaaaaaaaaaaaa":9,"i_flame-tongue":6,"spent.Flame Tongue":7,"spent.Arrows":5},"by":{"i_flame-tongue":"d1","spent.Flame Tongue":"d1","hp":"d1"}}`
+
+func TestStripRemovedGift(t *testing.T) {
+	no := func(string) bool { return false }
+	flame := []dmGift{{"aaaaaaaaaaaaaaa", "Flame Tongue", "tttttttttttttt1"}}
+	leak := regexp.MustCompile(`(?i)flame.tongue`)
+	for what, st := range map[string]string{"removed": removedState, "its marker over 30 days old and gone": strings.Replace(removedState, `"add-gaaaaaaaaaaaaaaa":{"gone":1734000000009},`, "", 1)} {
+		out, changed := stripDmGifts([]byte(st), flame, no, noSheet)
+		if !changed || leak.Match(out) {
+			t.Errorf("%s: its name is still there: %s", what, out)
+		}
+		for _, kept := range []string{`"Arrows":3`, `"Arrows":1`, `"spent.Arrows":5`, `"hp":"d1"`, "Rope & Hook"} {
+			if !strings.Contains(string(out), kept) {
+				t.Errorf("%s: %q went too: %s", what, kept, out)
+			}
+		}
+	}
+	same := func(what string, gifts []dmGift, may func(string) bool, onSheet func() []string) {
+		if out, changed := stripDmGifts([]byte(removedState), gifts, may, onSheet); changed || string(out) != removedState {
+			t.Errorf("%s: the tracker should come back as it is: %s", what, out)
+		}
+	}
+	same("its table's DM side", flame, func(tbl string) bool { return tbl == "tttttttttttttt1" }, noSheet)
+	same("D&D Beyond lists that name", flame, no, func() []string { return []string{"Flame Tongue"} })
+	same("a removed gift that left no key", []dmGift{{"ddddddddddddddd", "Quiet Ring", "x"}}, no, func() []string { t.Error("the sheet was read for nothing"); return nil })
+	same("no DM's gift", nil, func(string) bool { t.Error("asked"); return false }, noSheet)
+	// the same name on an item that stays shows
+	st := strings.Replace(removedState, "Rope & Hook", "Flame Tongue", 2)
+	if out, _ := stripDmGifts([]byte(st), flame, no, noSheet); !strings.Contains(string(out), `"i_flame-tongue":2`) || !strings.Contains(string(out), `"spent":{"Arrows":3,"Flame Tongue":1}`) {
+		// (nothing goes: the bytes are the tracker's own)
+		if string(out) != st {
+			t.Errorf("a shown item of that name keeps its uses: %s", out)
+		}
+	}
+}
+
+// the gifts can't be read: the tracker isn't sent, rather than sent with a name in it
+func TestGiftsUnreadable(t *testing.T) {
+	app, err := tests.NewTestApp() // (it has no dm_gifts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	play := core.NewBaseCollection("play")
+	play.Fields.Add(&core.TextField{Name: "character"}, &core.JSONField{Name: "state"})
+	rec := core.NewRecord(play)
+	rec.SetRaw("state", types.JSONRaw(removedState))
+	e := &core.RecordEnrichEvent{App: app, RequestInfo: &core.RequestInfo{}}
+	e.Record = rec
+	if enrichPlay(app, e) == nil {
+		t.Error("a tracker went out although the character's gifts couldn't be read")
+	}
+}
+
+func TestStripShortNames(t *testing.T) {
+	no := func(string) bool { return false }
+	st := `{"addm":{},"spent":{"Oil":2,"Ball Bearings":1},"at":{"spent.Oil":4,"spent.Ball Bearings":5}}`
+	out, _ := stripDmGifts([]byte(st), []dmGift{{"a", "Oil (flask)", "x"}, {"b", "Ball Bearings", "x"}}, no, func() []string { return []string{"Ball Bearings (bag of 1,000)"} })
+	if strings.Contains(string(out), "Oil") || !strings.Contains(string(out), `"spent":{"Ball Bearings":1}`) || !strings.Contains(string(out), `"spent.Ball Bearings":5`) {
+		t.Errorf("Oil (flask) counts as Oil and goes; the bag of ball bearings on D&D Beyond keeps its count: %s", out)
+	}
+	src, err := os.ReadFile("../src/engine/11-gear-and-traits.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := regexp.MustCompile(`(?s)const USE_ALIAS = \{(.*?)\};`).FindSubmatch(src)
+	if js == nil {
+		t.Fatal("USE_ALIAS isn't in the engine")
+	}
+	pairs := regexp.MustCompile(`(?:'([^']*)'|"([^"]*)"):(?:'([^']*)'|"([^"]*)")`).FindAllSubmatch(js[1], -1)
+	for _, p := range pairs {
+		if k, v := string(p[1])+string(p[2]), string(p[3])+string(p[4]); useAlias[k] != v {
+			t.Errorf("the engine counts %q as %q, the server as %q", k, v, useAlias[k])
+		}
+	}
+	if len(pairs) != len(useAlias) {
+		t.Errorf("the engine has %d short names, the server %d", len(pairs), len(useAlias))
+	}
+}
+
+func TestPlaySlug(t *testing.T) {
+	// as the engine's slug() answers (run in node, 25 Dec)
+	for n, want := range map[string]string{"İris’s Blade +1": "i-riss-blade-1", "Flame Tongue (Homebrew)": "flame-tongue-homebrew", "ÉCLAIR": "clair", "剣": ""} {
+		if got := playSlug(n); got != want {
+			t.Errorf("playSlug(%q) = %q, the engine says %q", n, got, want)
+		}
 	}
 }
 

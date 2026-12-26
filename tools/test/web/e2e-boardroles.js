@@ -107,6 +107,7 @@ const B = watch.B;
 
     // ── Spectator: the DM picks Spectator; a laptop waits; the DM taps Allow ─────────────────────────────────────
     await d.click('#bpanel [data-act="linkkind"][data-kind="spectator"]');
+    await d.click('#bpanel .bhelpbtn');   // its help folds behind the "?" (#1112)
     ok('the DM\'s panel explains the spectator board', /stream/.test(await d.innerText('#bpanel')));
     await d.click('#bpanel [data-act="linkmake"]'); await d.waitForSelector('#bpanel .blinkcode code');
     const spCode = (await d.textContent('#bpanel .blinkcode code')).replace(/\s/g, '');

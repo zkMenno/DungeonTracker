@@ -27,6 +27,7 @@
       "In a fight",
       "e.g. \"Round 3, Pip’s turn\""
     ],
+    "rollInit": "The DM's strip in a fight before anyone has rolled Initiative; {n} = the round",
     "group": "After the name in the round line, for a group that rolled together, e.g. \"Round 3, Goblin group’s turn\"",
     "reconnecting": "Pill while the connection is down",
     "fullScreen": "Hover text and screen-reader label of the top bar's full-screen button (right side; not on iPhones or installed apps)",
@@ -481,6 +482,7 @@
     "close": "Button: close the panel or the handout on screen",
     "empty": "Panel, a player or the tablet, none yet",
     "emptyDm": "Panel, the DM, none yet",
+    "how": "Panel, the DM: the help behind the ?",
     "picture": "A handout picture with no title (list and screen readers)",
     "showAgain": "DM button: open it on everyone's screen again",
     "remove": "DM button: first step of removing a handout",
@@ -554,6 +556,7 @@
     "button": "DM bar button: open the scenes panel",
     "title": "Panel heading",
     "empty": "Panel, no scenes yet",
+    "how": "Panel: the help behind the ?",
     "listLoading": "Panel, while the list loads",
     "holds": "Under a scene's name: what it holds",
     "load": "Button: first step of loading a scene",

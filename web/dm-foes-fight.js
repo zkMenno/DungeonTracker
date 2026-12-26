@@ -48,21 +48,31 @@
       if (S.each && todo.length <= MAX_DEPLOY) list.forEach(c => jobs.push({ name: c.name, ids: [c.id], ib: ty.ib }));
       else jobs.push({ name: groupName(ty, list), ids: list.map(c => c.id), ib: ty.ib });
     }
+    jobs.sort((a, b) => allHidden(a.ids.map(copyOf)) - allHidden(b.ids.map(copyOf)));   // the ones that wait for a save last
     // The answers go onto the fight as it is then: Clear, Remove, a merged save or the DM's other screen may have replaced
     // it while a die rolled (#1127). A row whose enemies went meanwhile, or whose answer got lost (the server may have
     // rolled it), gets an empty entry: never a row that looks typed by the DM.
-    const tid = S.tid, since = H.fightSince(), here = () => S.tid === tid && H.fightSince() === since; S.busy = true; S.msg = S.stuck = ''; H.repaint();
+    const tid = S.tid, since = H.fightSince(), here = () => S.tid === tid && !S.away && H.fightSince() === since;   // (away: another tab took the fight over)
+    S.busy = true; S.msg = S.stuck = ''; H.repaint();
     const mark = (key, ids) => { if (!here()) return; const I = S.fight.init; I[key] = Array.from(new Set((I[key] || []).concat(ids.filter(copyOf)))); saveFight(); };
+    // A row the players don't get is linked to its enemies on the server before its die is rolled, so whoever reads the
+    // order first knows whose row it is. False: not saved within 5 seconds (or offline), then nothing is rolled
+    const unlink = (key, ids) => { if (!here()) return; S.fight.init[key] = (S.fight.init[key] || []).filter(i => !ids.includes(i)); saveFight(); };
+    const linkFirst = async (key, ids) => { for (const till = Date.now() + 5000; here() && navigator.onLine && Date.now() < till; await new Promise(r => setTimeout(r, 50))) {
+      if (ids.filter(copyOf).some(i => !(S.fight.init[key] || []).includes(i))) { mark(key, ids); SY.saveNow(); } else if (!SY.unsaved()) return true; } return false; };
     try {
       for (const j of jobs) {
         if (!here()) break;   // another table, or a new fight
         const left = unrolled(S.fight).map(c => c.id); if (!j.ids.some(id => left.includes(id))) continue;   // gone, or rolled on the DM's other screen
         const key = txt('Initiative ' + j.name, 80).replace(/^initiative\b[\s:·-]*/i, '').toLowerCase();
-        let r; try { r = await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', allHidden(j.ids.map(copyOf).filter(Boolean))); }
-        catch (e) { mark(key, []); throw e; }
+        const hid = () => allHidden(j.ids.map(copyOf).filter(Boolean)), first = hid();
+        if (first && !await linkFirst(key, j.ids)) { unlink(key, j.ids); if (here()) S.stuck = failMsg(); break; }
+        if (first && !hid()) { unlink(key, j.ids); continue; }   // shown (or taken out) meanwhile: the next press rolls it under its own name
+        let r; try { r = await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', first); }
+        catch (e) { if (first) unlink(key, j.ids); else mark(key, []); throw e; }
         // over the server's 15 shared rolls a minute (table_utils allowShare) the die is rolled but no turn order gets it:
         // not rolled, then; the rest waits for the next press (#1108)
-        if (!r.shared) { if (here()) S.stuck = 'limit'; break; }
+        if (!r.shared) { if (first) unlink(key, j.ids); if (here()) S.stuck = 'limit'; break; }
         mark(key, j.ids);
       }
     } catch (e) { if (here()) S.stuck = failMsg(e); }

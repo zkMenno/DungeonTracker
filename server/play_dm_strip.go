@@ -11,9 +11,14 @@
 // ("<id>:<fact>"), its uses keys (the charges counter "i_<slug of the name>" and S.spent[name], each only when no item
 // that stays shows has the same one), and its change times and makers in S.at and S.by. PocketBase runs it for every
 // way a record goes out: a view, a list, an expand and each live subscriber.
+// A gift the player removed (×, or used up) leaves an entry without its name ({gone: time}), and none after 30 days,
+// while its uses keys stay in the tracker until the next sync. The app can't take them out: two phones merge key by key,
+// and a removed key needs its time, under that name. So the names come from the character's accepted gifts (dm_gifts),
+// and one that is no live entry is taken out like a private one (25 Dec 2026). A name D&D Beyond's inventory lists is on
+// the sheet already: its uses stay, so the party sees the right count.
 // The player's own settings (S.pref: orders, pins, favourites; engine §3) go out to nobody but the owner and a
 // superuser: a shared sheet never reads them. blankPref empties them for every other reader, gift or no gift.
-// Fast path: a tracker without the text "dm" as a key is never parsed (almost all of them; play_dm_strip_test.go);
+// Fast path: the tracker of a character without a DM's gift is never parsed (almost all of them; play_dm_strip_test.go);
 // blankPref only scans the bytes.
 // Nothing is written back: only the owner updates play (its updateRule, pb_migrations/1761000000_schema.js) and gets it
 // whole, and the board routes read stored records, not enriched ones.
@@ -43,8 +48,10 @@ import (
 
 var dmKey = []byte(`"dm"`)
 
-// enrichPlay: OnRecordEnrich("play"), bound in record_hooks.go
-func enrichPlay(e *core.RecordEnrichEvent) error {
+// enrichPlay: OnRecordEnrich("play"), bound in record_hooks.go. app: the app itself, not e.App, for the gifts: when a
+// character is deleted, its gifts go before its tracker in the same transaction, and the tracker's live "deleted"
+// message is made inside it.
+func enrichPlay(app core.App, e *core.RecordEnrichEvent) error {
 	info := e.RequestInfo
 	if info != nil && info.HasSuperuserAuth() {
 		return e.Next()
@@ -54,9 +61,6 @@ func enrichPlay(e *core.RecordEnrichEvent) error {
 		return e.Next()
 	}
 	bare := blankPref(raw)
-	if len(bare) == len(raw) && !bytes.Contains(raw, dmKey) {
-		return e.Next()
-	}
 	me := ""
 	if info != nil && info.Auth != nil && info.Auth.Collection().Name == "users" {
 		me = info.Auth.Id
@@ -85,10 +89,38 @@ func enrichPlay(e *core.RecordEnrichEvent) error {
 		seen[tbl] = v
 		return v
 	}
-	if out, changed := stripDmGifts(raw, may); changed {
+	char := e.Record.GetString("character")
+	gifts, err := giftNames(app, char)
+	if err != nil {
+		return err // (not sent rather than sent with a name in it)
+	}
+	if out, changed := stripDmGifts(raw, gifts, may, func() []string { return ddbNames(app, char) }); changed {
 		e.Record.Set("state", types.JSONRaw(out))
 	}
 	return e.Next()
+}
+
+// dmGift: what a character's accepted gift was called and the table it came from (dm_gifts.item, the copy the sheet adds)
+type dmGift struct {
+	ID   string `db:"id"`
+	Name string `db:"name"`
+	Tbl  string `db:"tbl"`
+}
+
+func giftNames(app core.App, char string) (out []dmGift, err error) {
+	err = app.DB().NewQuery("SELECT id, COALESCE(json_extract(item, '$.name'), '') name, COALESCE(json_extract(item, '$.tbl'), '') tbl" +
+		" FROM dm_gifts WHERE [[to]] = {:c} AND state = 'accepted'").Bind(dbx.Params{"c": char}).All(&out)
+	return out, err
+}
+
+// ddbNames: the item names in D&D Beyond's inventory on the stored sheet; none when it can't be read (then a doubtful
+// key goes)
+func ddbNames(app core.App, char string) (out []string) {
+	if app.DB().NewQuery("SELECT COALESCE(json_extract(i.value, '$.name'), '') FROM characters c, json_each(c.data, '$.inventory') i"+
+		" WHERE c.id = {:c}").Bind(dbx.Params{"c": char}).Column(&out) != nil {
+		return nil
+	}
+	return out
 }
 
 // blankPref(state) → the state with its top-level "pref" emptied to {}, everything else byte for byte; the same slice
@@ -141,15 +173,29 @@ func blankPref(raw []byte) []byte {
 var slugCut = regexp.MustCompile(`[^a-z0-9]+`)
 
 // the engine's slug (src/engine/01-model.js), for the charges counter's key i_<slug>
+// ("İ" in lower case is an i and a separate dot in JavaScript, one plain i in Go)
 func playSlug(s string) string {
-	s = strings.NewReplacer("’", "", "'", "").Replace(strings.ToLower(s))
+	s = strings.NewReplacer("’", "", "'", "").Replace(strings.ToLower(strings.ReplaceAll(s, "İ", "i̇")))
 	return strings.Trim(slugCut.ReplaceAllString(s, "-"), "-")
 }
 
-// stripDmGifts(state, may) → the state without the private DM gifts that may(tbl) doesn't open, and whether anything
-// went. may is asked only when there is such a gift. A state that isn't a JSON object is left as it is.
-func stripDmGifts(raw []byte, may func(tbl string) bool) ([]byte, bool) {
-	if !bytes.Contains(raw, dmKey) {
+// the short names S.spent counts older kit under (engine §11 USE_ALIAS; the test holds the two equal)
+var useAlias = map[string]string{"Oil (flask)": "Oil", "Ball Bearings (bag of 1,000)": "Ball Bearings", "Rations (1 day)": "Rations",
+	"Lantern, Hooded": "Hooded Lantern", "Rope, Hempen (50 feet)": "Rope", "Rope, Silk (50 feet)": "Rope", "Clothes, Traveler's": "Traveler's Clothes"}
+
+func useKey(n string) string {
+	if a, ok := useAlias[n]; ok {
+		return a
+	}
+	return n
+}
+
+// stripDmGifts(state, gifts, may, onSheet) → the state without the private DM gifts that may(tbl) doesn't open, and
+// whether anything went. gifts: the character's accepted ones; one without a live entry was removed, and what is left
+// of it goes too. onSheet: the names in D&D Beyond's inventory, asked only when a uses key may go. may is asked only
+// when there is such a gift. A state that isn't a JSON object is left as it is.
+func stripDmGifts(raw []byte, gifts []dmGift, may func(tbl string) bool, onSheet func() []string) ([]byte, bool) {
+	if len(gifts) == 0 && !bytes.Contains(raw, dmKey) {
 		return raw, false
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
@@ -169,30 +215,65 @@ func stripDmGifts(raw []byte, may func(tbl string) bool) ([]byte, bool) {
 			hide[id] = inv
 		}
 	}
+	for _, g := range gifts {
+		if id := "add-g" + g.ID; asMap(addm[id])["inv"] == nil && g.Name != "" && !may(g.Tbl) {
+			hide[id] = map[string]any{"name": g.Name}
+		}
+	}
 	if len(hide) == 0 {
 		return raw, false
 	}
-	// what the entries that stay use: a shared charges key or count stays with them
+	at, by := asMap(s["at"]), asMap(s["by"])
+	went := false
+	drop := func(m map[string]any, k, field string) {
+		for _, x := range []struct {
+			m map[string]any
+			k string
+		}{{m, k}, {at, field}, {by, field}} {
+			if _, ok := x.m[x.k]; ok {
+				delete(x.m, x.k)
+				went = true
+			}
+		}
+	}
+	gear, spent, ifx, base := asMap(s["gear"]), asMap(s["spent"]), asMap(s["ifx"]), asMap(s["base"])
+	baseSpent, baseGear := asMap(base["spent"]), asMap(base["gear"])
+	// what the items that stay use: a shared charges key or count stays with them (D&D Beyond's names are read at the
+	// first key that would go)
 	keepName, keepSlug := map[string]bool{}, map[string]bool{}
+	keep := func(n string) { keepName[n], keepName[useKey(n)], keepSlug[playSlug(n)] = true, true, true }
 	for id, v := range addm {
 		if hide[id] != nil {
 			continue
 		}
 		if n, ok := asMap(asMap(v)["inv"])["name"].(string); ok {
-			keepName[n], keepSlug[playSlug(n)] = true, true
+			keep(n)
 		}
 	}
-	at, by := asMap(s["at"]), asMap(s["by"])
-	drop := func(m map[string]any, k, field string) {
-		if m != nil {
-			delete(m, k)
+	asked := false
+	goes := func(kept map[string]bool, k string) bool {
+		if !kept[k] && !asked {
+			asked = true
+			for _, n := range onSheet() {
+				keep(n)
+			}
 		}
-		delete(at, field)
-		delete(by, field)
+		return !kept[k]
 	}
-	gear, spent, ifx, base := asMap(s["gear"]), asMap(s["spent"]), asMap(s["ifx"]), asMap(s["base"])
+	has := func(k, field string, ms ...map[string]any) bool {
+		for _, m := range ms {
+			if _, ok := m[k]; ok {
+				return true
+			}
+		}
+		_, a := at[field]
+		_, b := by[field]
+		return a || b
+	}
 	for id, inv := range hide {
-		drop(addm, id, "addm."+id)
+		if asMap(addm[id])["inv"] != nil { // (what a removed one leaves here has no name in it)
+			drop(addm, id, "addm."+id)
+		}
 		if def, ok := inv["defId"].(json.Number); ok {
 			drop(ifx, def.String(), "ifx."+def.String())
 		}
@@ -201,24 +282,25 @@ func stripDmGifts(raw []byte, may func(tbl string) bool) ([]byte, bool) {
 				drop(gear, k, "gear."+k)
 			}
 		}
-		n, _ := inv["name"].(string)
-		if n != "" && !keepSlug[playSlug(n)] {
-			drop(s, "i_"+playSlug(n), "i_"+playSlug(n))
-		}
-		if n != "" && !keepName[n] {
-			drop(spent, n, "spent."+n)
-		}
 		// the change list's snapshot ("Clear list", engine §10 snapshotBase) holds the same, its gear keys too
-		for k := range asMap(base["gear"]) {
+		for k := range baseGear {
 			if strings.HasPrefix(k, id+":") {
-				delete(asMap(base["gear"]), k)
+				drop(baseGear, k, "gear."+k)
 			}
 		}
-		if n != "" && !keepSlug[playSlug(n)] {
-			delete(base, "i_"+playSlug(n))
+		n, _ := inv["name"].(string)
+		if n == "" {
+			continue
 		}
-		if n != "" && !keepName[n] {
-			delete(asMap(base["spent"]), n)
+		if sl := playSlug(n); has("i_"+sl, "i_"+sl, s, base) && goes(keepSlug, sl) {
+			drop(s, "i_"+sl, "i_"+sl)
+			drop(base, "i_"+sl, "i_"+sl)
+		}
+		for _, k := range []string{n, useKey(n)} {
+			if has(k, "spent."+k, spent, baseSpent) && goes(keepName, k) {
+				drop(spent, k, "spent."+k)
+				drop(baseSpent, k, "spent."+k)
+			}
 		}
 	}
 	if list, ok := s["added"].([]any); ok {
@@ -228,7 +310,12 @@ func stripDmGifts(raw []byte, may func(tbl string) bool) ([]byte, bool) {
 				out = append(out, row)
 			}
 		}
-		s["added"] = out
+		if len(out) < len(list) {
+			s["added"], went = out, true
+		}
+	}
+	if !went {
+		return raw, false
 	}
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)

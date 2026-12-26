@@ -390,9 +390,9 @@
       if (!m.give) return;
       wanted = { tid: m.give, to: m.to, at: Date.now() };
       if (own !== m.give || !ask) return;
-      // a turn that is starting here (its recharge roll on the way) is finished and saved first (#1007)
+      // a turn that is starting here (its recharge roll on the way), or any roll, is finished and saved first (#1007)
       // (10 s at most: a roll that hangs doesn't keep the fight here; this tab can't save its late result any more)
-      const me = ask, till = Date.now() + 10000, go = () => { if (S.starting && Date.now() < till) return setTimeout(go, 50); if (me === ask) { lost(me); letGo(me); } }; go();
+      const me = ask, till = Date.now() + 10000, go = () => { if ((S.starting || S.busy) && Date.now() < till) return setTimeout(go, 50); if (me === ask) { lost(me); letGo(me); } }; go();
     };
     // adopt another tab's stored entry for tid when this tab isn't busy or holding its own unsent edit for tid (#504)
     const syncF = tid => {
@@ -556,7 +556,7 @@
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, turnOwed, isRead, unsaved: () => diskDirty(S.tid), st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, turnOwed, isRead, saveNow: () => { clearTimeout(T.fight[S.tid]); fightSend(S.tid); }, unsaved: () => diskDirty(S.tid), st };
   };
 
   const alive = c => c.hp > 0;
