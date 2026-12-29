@@ -354,7 +354,8 @@ const B = watch.B;
     await r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'turnsMoved', message: 'moved', turns }) }); };
   await m.route('**/api/tables/turns', moved);
   await held(async () => { await m.fill('#foeamt', '3'); await m.click('[data-foehurt]'); });   // 5 / 10 again
-  ok('#1041: the order sent again meets a moved turn (409): it still reaches the player', goneUp && await mark(true) && sends > 2, [sends, await strip()]);
+  const bled2 = await mark(true); for (let i = 0; i < 40 && sends < 3; i++) await m.waitForTimeout(150);   // (since #1188 the fight's save alone brings the mark, before the third send)
+  ok('#1041: the order sent again meets a moved turn (409): it still reaches the player', goneUp && bled2 && sends > 2, [sends, await strip()]);
   await m.unroute('**/api/tables/turns', moved);
 
   const m2 = await page(1280); await signIn(m2, mEmail, false);
