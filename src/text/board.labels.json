@@ -1018,5 +1018,13 @@
     "label": "Party row: name for screen readers",
     "hp": "Party row: a character's hit points",
     "down": "Party row: a character at 0 HP"
+  },
+  "foesOut": {
+    "_": [
+      "Enemies out of view",
+      "The button on a phone's map while enemies stand outside the screen (#1180)."
+    ],
+    "one": "Phone button at the bottom right of the map: one enemy is outside the screen; a tap goes there",
+    "many": "The same for more enemies; {n}: how many"
   }
 }
