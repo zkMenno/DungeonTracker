@@ -1,5 +1,5 @@
 # Throwaway (#1196): the six browser tests alone on GitHub's runner. Never merged; no secrets.
-name: Six tests (throwaway)
+name: Browser run (throwaway)
 on: { push: { branches: [runner-six-2026-12-29] } }
 permissions: {}
 env:
@@ -9,8 +9,8 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { side: [before, after] } }
+    timeout-minutes: 180
+    strategy: { fail-fast: false, matrix: { side: [full] } }
     permissions:
       contents: read
     steps:
@@ -55,13 +55,8 @@ jobs:
           OUT: ${{ runner.temp }}/shots
           MAILSINK: ${{ runner.temp }}/mailsink.txt
           HTTPS_PROXY: http://127.0.0.1:9
-          DT_TEST_NO_LIMITS: "1"
           SIDE: ${{ matrix.side }}
-        run: |
-          export https_proxy=http://127.0.0.1:9; mkdir -p "$OUT"
-          [ "$SIDE" = after ] || cp -r zz-before/. tools/test/web/
-          node tools/build.js >/dev/null && bash tools/devserver.sh reset >/dev/null && bash tools/devserver.sh mail
-          for t in zz-gate320 e2e-homebrew e2e-gatein e2e-helppage e2e-boardcanvas e2e-battery e2e-vispick; do echo "== $t"; node tools/test/web/$t.js http://127.0.0.1:8090 | grep -v '^PASS' || true; done
+        run: https_proxy=http://127.0.0.1:9 bash tools/test.sh web
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.side }}", path: "${{ runner.temp }}/shots", retention-days: 3 }
