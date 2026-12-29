@@ -504,7 +504,7 @@
     w.style.setProperty('--iz', String(1 / st.view.z));   // badges and condition icons keep 12 px on screen (#865, board.css)
     if (growNow() !== grown && st.board) drawTokens();
     if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
-    nearSoon(); acFit();
+    nearSoon(); acFit(); foesOutSoon();
     // the view is kept for the next visit, once the gesture rests (#265: not a JSON write to storage on every frame)
     // (not in minis mode: leaving it puts back the view from before, web/board-minis.js)
     clearTimeout(viewSave); if (!st.zLock) viewSave = setTimeout(() => ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight, fa: focusSeen }), 250);
@@ -1073,7 +1073,7 @@
       if (st.dragging && st.dragging.id === t.id && st.dragging.moved) continue;   // under the finger: the drag places it
       paintToken(el, t);
     }
-    acFit(); noticeChanges();
+    acFit(); noticeChanges(); foesOutSoon();
     fxEmit('draw', {});   // phase 2's effects layer redraws its areas from BOARD.state() (web/board-fx.js)
     loadFx();
     paintRibbon();
@@ -1418,6 +1418,37 @@
     const t = st.board && (st.board.tokens || []).find(x => x.id === id); if (!t) return;
     const b = tokBox(t); setFollow(false);
     placeAt(innerWidth / 2, innerHeight / 2, b.x + b.w / 2, b.y + b.w / 2, st.view.z); applyView(); drawGrid();
+  }
+  // Enemies out of view (#1180): a phone opens the map zoomed in on the party, and nothing said that enemies stand further
+  // off. One button in one place, as Excalidraw's "Scroll back to content", with an arrow that turns to the nearest one; a tap
+  // shows them. Only what this board already draws counts, so an enemy that is Hidden, under fog or on a hidden map (the server
+  // keeps those off a player's board) never adds to it; nor, for a player, does one on a cover shape: the DM may think it is unseen.
+  const foesOut = () => {
+    if (!st.board || !phone() || isTablet() || SPEC() || st.zLock) return [];
+    const top = underStrip(), cv = st.isDm ? [] : st.board.covers || [], at = t => { const b = tokBox(t); return toScreen(b.x + b.w / 2, b.y + b.w / 2); };
+    return (st.board.tokens || []).filter(t => t.k === 'f' && !info(t).down).map(t => { const p = at(t); return { t, p, d: Math.hypot(p.x - innerWidth / 2, p.y - innerHeight / 2) }; })
+      .filter(({ t, p }) => (p.x < 0 || p.x > innerWidth || p.y < top || p.y > innerHeight)
+        && !cv.some(c => meets([t.x, t.y, t.x + t.sz, t.y + t.sz], [c.x, c.y, c.x + c.w, c.y + (c.sh === 'rect' ? c.h : c.w)])))
+      .sort((a, b) => a.d - b.d);
+  };
+  function paintFoesOut() {
+    const el = $('#bfoesout'); if (!el) return;
+    const out = foesOut(), n = out.length; if (el.hidden !== !n) el.hidden = !n;
+    if (!n) return;
+    const s = n === 1 ? '{{plain:board.foesOut.one}}' : '{{plain:board.foesOut.many n=' + n + '}}', w = el.firstChild, p = out[0].p;
+    if (w.textContent !== s) w.textContent = s;
+    el.lastChild.style.transform = 'rotate(' + Math.round(Math.atan2(p.y - innerHeight / 2, p.x - innerWidth / 2) * 180 / Math.PI) + 'deg)';
+  }
+  // once the map rests: nothing is measured while a finger pans
+  let foesOutT = 0;
+  function foesOutSoon() { clearTimeout(foesOutT); foesOutT = setTimeout(paintFoesOut, 120); }
+  // all of them when they fit at a size that reads (READ), else the nearest; never closer than the map is now
+  function foesOutGo() {
+    const out = foesOut().map(o => o.t); if (!out.length) return;
+    setFollow(false);
+    const top = underStrip(), H = innerHeight - top - 72 - $('#btray').offsetHeight, zOf = r => Math.min(innerWidth / r.w, H / r.h) * 0.92;
+    let r = tokensRect(out); if (zOf(r) * G().sq < READ) r = tokensRect([out[0]]);
+    const g = glideOn(true); placeAt(innerWidth / 2, top + H / 2, r.x + r.w / 2, r.y + r.h / 2, clampZ(Math.max(READ / G().sq, Math.min(zOf(r), st.view.z)))); applyView(g); drawGrid();
   }
   function paintBar() {
     const b = st.board, set = (id, on, dis) => { const el = $(id); if (!el) return; if (on !== undefined) el.setAttribute('aria-pressed', String(!!on)); if (dis !== undefined) el.disabled = !!dis; };
@@ -2362,7 +2393,7 @@
   const visRow = (t, i, off) => t.k === 'f' && st.isDm && i.vis ? '<div class="bpvis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span><div class="bprow">'
     + ['h', 'n', 'd', 'b', 'p'].filter(v => v !== 'b' || !st.fight.hb).map(v => '<button type="button" class="chip' + (i.lvl === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.lvl === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
   // ── The token pop (popover on a computer, bottom sheet on a phone) ───────────────────────────────────────
-  // a phone's card lies over the lower half: the map slides until its token shows above it, clear of the tools, and back when the card
+  // a phone's card lies over the lower half: the map slides (and zooms out a little when it must, #1180) until its token shows above it, clear of the tools, and back when the card
   // closes, unless the map was moved meanwhile (#1158)
   const underStrip = () => { const tb = $('#bturnbar'); return Math.max(64 + stageBar(), tb && !tb.hidden ? tb.getBoundingClientRect().bottom + 8 : 0); };   // below the top bar and the turn strip
   function popClear(id, was) {
@@ -2373,21 +2404,25 @@
       const rl = $('#bbar'), x0 = rl ? rl.getBoundingClientRect().right + 12 : 12, x1 = innerWidth - p.offsetWidth - 20, w0 = st.pop.was, r = el.getBoundingClientRect();
       if (r.left >= x0 && r.right <= x1) return;
       const from = w0 ? w0.x0 : v.x, g = glideOn(true); v.x += Math.round((x0 + x1) / 2 - (r.left + r.right) / 2);
-      st.pop.was = { x0: from, y0: w0 ? w0.y0 : v.y, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid(); return;
+      st.pop.was = { x0: from, y0: w0 ? w0.y0 : v.y, z0: w0 ? w0.z0 : v.z, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid(); return;
     }
     if (!p.classList.contains('sheet')) return;
     const low = innerHeight - p.offsetHeight - 12, top = underStrip(), r = el.getBoundingClientRect();
     if (r.bottom <= low || low - top < r.height) return;
-    const x0 = st.pop.was ? st.pop.was.x0 : v.x, y0 = st.pop.was ? st.pop.was.y0 : v.y, rl = $('#bbar'), rr = rl && !p.classList.contains('over') ? rl.getBoundingClientRect().right + 12 + 1.5 * G().sq * v.z : 0, g = glideOn(true);
-    v.y -= Math.round((r.top + r.bottom) / 2 - (top + low) / 2); if (r.left < rr) v.x += Math.round(rr - r.left);
-    st.pop.was = { x0, y0, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid();
+    const { x0, y0, z0 } = st.pop.was || { x0: v.x, y0: v.y, z0: v.z }, rl = $('#bbar'), rr = rl && !p.classList.contains('over') ? rl.getBoundingClientRect().right + 12 + 1.5 * G().sq * v.z : 0, g = glideOn(true);
+    // to the middle of that room, but no further than the top row that was in sight can go: it went under the turn strip (#1180). No
+    // room for both: the map zooms out until they fit, while it still reads (READ); past that the open token wins
+    const row = Math.min(r.top, ...[...document.querySelectorAll('.btok')].map(x => x.getBoundingClientRect()).filter(q => q.top >= top - 1 && q.bottom <= innerHeight && q.right > 0 && q.left < innerWidth).map(q => q.top));
+    const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, end = low - 4, k = Math.min(1, Math.max(READ / G().sq / v.z, (end - top) / (r.bottom - row))), w = toWorld(cx, cy);
+    placeAt(cx + (r.left < rr ? Math.round(rr - r.left) : 0), cy - Math.round(Math.max(cy + r.height * k / 2 - end, Math.min(cy - (top + low) / 2, cy - (cy - row) * k - top))), w.x, w.y, v.z * k);
+    st.pop.was = { x0, y0, z0, x1: v.x, y1: v.y, z: v.z }; applyView(g); drawGrid();
   }
   // the card can open right under the finger that tapped: that tap's own click is no press on it (as the menu, #1164)
   let popOwn = true;
   addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#bpop')) popOwn = true; }, true);
   function openPop(id) { popOwn = false; const was = st.pop && st.pop.was; st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); popClear(id, was); drawTokens(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
   function closePop() { if (!st.pop) return; const w = st.pop.was, v = st.view; st.pop = null;
-    if (w && w.x1 === v.x && w.y1 === v.y && w.z === v.z) { const g = glideOn(true); v.x = w.x0; v.y = w.y0; applyView(g); drawGrid(); }
+    if (w && w.x1 === v.x && w.y1 === v.y && w.z === v.z) { const g = glideOn(true); v.x = w.x0; v.y = w.y0; v.z = w.z0; applyView(g); drawGrid(); }
     drawTokens(); const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
   // who may rename a token (the server checks too: POST /api/board/name, and the fight route for enemies)
   function mayRename(t, i) {
@@ -3090,6 +3125,7 @@
       case 'follow': setFollow(!st.follow); break;
       case 'ribbon': ls.set(RIB_KEY, !ribbonOn()); paintRibbon(); break;
       case 'ribbon-go': ribbonGo(b.dataset.id); break;
+      case 'foesout': foesOutGo(); break;
       case 'askyes': closeAsk(true); break;
       case 'askno': closeAsk(false); break;
       case 'selbox': st.selBox = !st.selBox; selBar(); break;   // #347
@@ -3273,6 +3309,7 @@
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
       + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
       + '<div id="bribbon" class="bribbon" role="group" aria-label="{{attr:board.ribbon.label}}" hidden></div>'
+      + '<button type="button" id="bfoesout" class="btn bfoesout" data-act="foesout" hidden><span></span><span class="bfoarr" aria-hidden="true">→</span></button>'
       + '<div id="bempty" class="bempty" hidden></div>'
       + '<div id="btray" class="btray" hidden></div>'
       + '<div id="btoasts" class="btoasts" aria-live="polite"></div>'
