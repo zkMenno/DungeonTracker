@@ -56,7 +56,7 @@ const BUDGET = {
   'board cold':  { kb: 307, ready: 5200, tbt: 800 },
   'board first': { kb: 295 },
   'board warm':  { kb: 30, ready: 3000, tbt: 600 },
-  engine:       { derive: 80, render: 1500, tap: 400 },
+  engine:       { derive: 80, render: 900, tap: 400 },   // render: 0.4 to 0.5 s on 29 Dec 2026; 1500 let 1.2 to 1.4 s through (#1200)
 };
 
 // ── The edge (Caddy's part) ────────────────────────────────────────────────────────────────────────────────

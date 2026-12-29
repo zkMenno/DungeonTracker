@@ -63,6 +63,12 @@ withBrowser(async browser => {
     return { head: t('.who h1'), note: t('.ntext'), title: t('.nmeta'), roll: t('.srtoast .srwho'), locked: t('#viewnote'), hand: t('.homodal'), handSaid: document.querySelector('.homodal').getAttribute('aria-label'), app: app.textContent }; });
   check('#1131 names and notes keep "7m", "9 m" and "12m" as written (header, note, its title, a roll, the read-only note, a handout and its spoken name), the app\'s own 9 m is 30 ft',
     names.head.includes('Rolf 7m') && names.note === 'The pit is 9 m deep' && names.title.includes('Shaft 12m') && names.roll.includes('Ann 7m') && names.locked.includes('Rolf 7m') && names.hand.includes('Shaft 12m') && names.hand.includes('It is 9 m deep') && /Shaft 12m/.test(names.handSaid) && names.app === 'Reach 30 ft', names);
+  // #1200: the skip list is a long selector, so only a text that would change is checked against it; checked for every
+  // text on the sheet it made a full redraw three times slower on a phone
+  const cost = await own.evaluate(() => { let n = 0, texts = 0; const was = Element.prototype.closest; Element.prototype.closest = function (q) { if (q === UNIT_SKIP) n++; return was.call(this, q); };
+    try { unitPass(); } finally { Element.prototype.closest = was; }
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) texts++; return { n, texts }; });
+  check('#1200 a pass over a sheet already in feet hardly touches the skip list', cost.texts > 500 && cost.n < 50, cost);
   check('#1131 no page errors', !own.errs.length, own.errs); await own.close2();
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
