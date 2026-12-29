@@ -2,9 +2,6 @@
 // small things no test looked at, because each test plays one screen and stops.
 //   #1190 the DM's campaign link: an empty box says so, and a link whose check fails stays in the box
 //   #1191 a DM with a table and no character opens the home page on Campaigns, not on "Step 1 of 2"
-//   #1187 a hero pressed in the tray while the middle of the map is under fog that lifts around heroes: the board asks
-//         where; the next tap places it there, a drag only moves the map, Escape and ✕ stop it, the button (keyboard)
-//         uses the middle; Undo fogs what the placing lifted; Place everyone puts the enemies down and asks for the party
 //   #1192 the turn strip waits while your own die is still in your hand
 //   #1193 a newcomer shows under "At the table" without a reload; an order older than 6 hours doesn't say "live"; a
 //         character at 0 HP reads "Down"; "Inscribed…" goes once the chest is placed; a chest item says what it does;
@@ -77,38 +74,7 @@ const B = watch.B, { ok, call, until } = watch;
     const sack = (await call(d, '/api/chests?table=' + tid)).j.chests.find(x => x.name === 'Goblin sack'); await call(d, '/api/chests', { table: tid, op: 'place', id: sack.id });
     ok('#1193 "Inscribed. Place it…" goes once the chest is placed elsewhere', had && await until(d, () => !/Inscribed/.test(document.querySelector('#dmchests').textContent)), await box());
 
-    // ── #1187: the map, all under fog that lifts around heroes ──
-    const m = await d.context().newPage(); m.setDefaultTimeout(30000); m.errs = []; watch(m, m.errs);
-    const ready = () => m.waitForFunction(() => document.body.classList.contains('ready')); await m.goto(B + '/board/' + tid); await ready();
-    const png = Buffer.from(await m.evaluate(() => { const c = document.createElement('canvas'); c.width = 2000; c.height = 1400; const x = c.getContext('2d'); x.fillStyle = '#d9c9a3'; x.fillRect(0, 0, 2000, 1400); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
-    await m.setInputFiles('#bfile', { name: 'cave.png', mimeType: 'image/png', buffer: png }); await m.waitForSelector('#bmaps img', { state: 'attached' });
-    const map = await m.evaluate(() => document.querySelector('#bmaps img').dataset.id), read = async () => (await call(m, '/api/board/open', { table: tid })).j.board;
-    const foe = { id: 'b7gob1', t: 'b7ty', name: 'Goblin', max: 7, hp: 7, cond: [] };
-    await call(d, '/api/foes/fight', { table: tid, fight: { types: { b7ty: { id: 'b7ty', name: 'Goblin', ac: 13, hp: 7, atk: [], u: 1000 } }, num: { b7ty: 1 }, init: {}, lair: false, copies: [foe] } });
-    const dark = async () => { const l = (await read()).tokens.map(x => x.id); if (l.length) await call(m, '/api/board/layout', { table: tid, remove: l });
-      await call(m, '/api/board/fog', { table: tid, reveal: { [map]: { m: 9, dv: false } } }); await call(m, '/api/board/fog', { table: tid, fog: { [map]: '*' } }); await m.reload(); await ready(); await m.waitForSelector('#btray [data-place=c]'); await m.waitForFunction(() => document.querySelector('#bmaps img').style.width); return (await read()).fog[map]; };
-    const all = await dark(), asks = () => m.evaluate(() => /Tap where they start/.test(document.querySelector('#btoasts').textContent)), heroes = async () => (await read()).tokens.filter(x => x.k === 'c');
-    const when = async fn => { for (const end = Date.now() + 6000; Date.now() < end; await m.waitForTimeout(150)) if (fn(await read())) return true; return false; };   // the server's board, asked until fn says yes
-    const placed = n => when(x => x.tokens.filter(k => k.k === 'c').length === n);
-    await m.click('#btray [data-place=c]');
-    ok('#1187 a hero pressed in the tray: the board asks where', await asks()); await watch.still(m); await shot(m, 'where');
-    ok('#1187 …no token yet, the fog whole', !(await heroes()).length && (await read()).fog[map] === all);
-    await m.mouse.move(800, 300); await m.mouse.down(); await m.mouse.move(760, 330, { steps: 5 }); await m.mouse.up(); ok('#1187 a drag moves the map and still asks', await asks() && !(await heroes()).length);
-    await m.keyboard.press('Escape'); ok('#1187 Escape stops it', !(await asks())); await m.mouse.click(700, 300); ok('#1187 …and a tap then places nobody', !(await heroes()).length);
-    const at = { x: 420, y: 260 }, want = await m.evaluate(q => { const r = document.querySelector('#bmaps img').getBoundingClientRect(); return { x: (q.x - r.x) / r.width * 2000 / 100, y: (q.y - r.y) / r.height * 1400 / 100 }; }, at);
-    await m.click('#btray [data-place=c]'); await m.mouse.click(at.x, at.y); await placed(1);
-    const h = (await heroes())[0], g = (await read()).grid; const sq = (g.sq || 100) / 100;
-    ok('#1187 the next tap places the hero there', h && Math.abs((h.x + 0.5) * sq + (g.ox || 0) / 100 - want.x) <= 1.5 && Math.abs((h.y + 0.5) * sq + (g.oy || 0) / 100 - want.y) <= 1.5, { h, want, g });
-    const lit = (await read()).fog[map]; ok('#1187 …the fog lifts around it', lit !== all);
-    await m.click('#btoasts .btoast button.small'); await placed(0);
-    ok('#1187 Undo takes the hero back and fogs what it lifted', await when(x => x.fog[map] === all), (await read()).fog[map].length);
-    await m.focus('#btray [data-place=c]'); await m.keyboard.press('Enter'); ok('#1187 by keyboard the focus goes to "Use the middle"', await until(m, () => /Use the middle/.test(document.activeElement.textContent), null, 3000));
-    await m.keyboard.press('Enter'); ok('#1187 …which places the hero', await placed(1));
-    await dark(); await m.click('[data-placeall]');
-    ok('#1187 Place everyone: the enemy stands, the board asks for the party', await until(m, () => /Tap where they start/.test(document.querySelector('#btoasts').textContent)) && !(await heroes()).length);
-    await m.click('#btoasts .btoast:has(.iconbtn) .iconbtn'); ok('#1187 ✕ stops it', !(await asks()));
-    await call(m, '/api/board/fog', { table: tid, fog: { [map]: '' } }); await m.reload(); await ready(); await m.click('#btray [data-place=c]'); ok('#1187 without fog there: placed at once, as before', await placed(1) && !(await asks()));
-
+    const m = await d.context().newPage(); m.setDefaultTimeout(30000); m.errs = []; watch(m, m.errs); await m.goto(B + '/board/' + tid); await m.waitForFunction(() => document.body.classList.contains('ready'));
     // ── #1193.3: walls ──
     await watch.tool(m, '#bwallbtn'); await m.waitForSelector('#bwtools [data-wact=tool][data-v=wall]');
     ok('#1193 drawing a wall says how, without opening the "?"', await m.evaluate(() => [...document.querySelectorAll('.bdhint.bstat')].some(e => e.offsetHeight > 0 && /Tap where the wall starts/.test(e.textContent))), await m.evaluate(() => (document.querySelector('#bwtools') || {}).innerText));

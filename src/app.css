@@ -2353,6 +2353,7 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .chitem.mine{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,transparent)}
 .chitem.mine .chwho{color:var(--ink)}
 .chlook{min-height:44px;padding:4px 12px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:.88rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transition:color .15s ease,transform var(--t-press) var(--ease-out)}
+.chlook[aria-expanded="true"],.chlook:active{color:var(--ink)}
 .chlook:active{transform:scale(.97)}
 @media (hover:hover) and (pointer:fine){ .chlook:hover{color:var(--ink)} }
 .chtext{margin:0 12px 8px;font-size:.92rem;line-height:1.5;overflow-wrap:anywhere;text-wrap:pretty}

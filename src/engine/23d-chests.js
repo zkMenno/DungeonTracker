@@ -54,7 +54,7 @@ function chWhat(c, e, nm){
   const t = e.gone ? '' : String((e.item || {}).text || '').trim(); if (!t) return '';
   const k = c.id + ':' + e.i, on = CH.look.has(k);
   return '<button type="button" class="chlook" data-ch="look" data-id="' + esc(c.id) + '" data-i="' + e.i + '" aria-expanded="' + on + '" aria-label="{{attr:gear.chest.whatOf item=' + esc(nm) + '}}">{{gear.chest.what}}</button>'
-    + (on ? '<p class="chtext">' + esc(t) + ((e.item || {}).more ? '…' : '') + '</p>' : '');
+    + (on ? '<p class="chtext">' + esc(t) + ((e.item || {}).more || t.length >= 259 && !/[.!?)]$/.test(t) ? '…' : '') + '</p>' : '');
 }
 // the share mode in plain words, with what's left of a Choose N
 function chMode(c){
