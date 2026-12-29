@@ -40,10 +40,16 @@ const B = watch.B, { ok, call, until } = watch;
     const fight = async f => { const r = (await call(d, '/api/foes/fight?table=' + tid)).j.fight; f(r); return call(d, '/api/foes/fight', { table: tid, fight: r }); };
     await d.goto('about:blank');   // DM Tools closed: from here on the server does it alone
     await d.goto(B + '/legal'); await fight(r => { r.copies[0].hp = 0; }); ok('the only one in sight falls while others lurk: no row tells of them', await gone('Goblin 1') && !(await list()).some(x => /Goblin/.test(x.n)), await list());
+    await fight(r => { r.copies[0].hp = 7; }); await has('Goblin 1');   // up again; now it falls by a hit from the table (a table screen's: the same road as a player's)
+    const J = (path, body, tk) => d.evaluate(async ([path, body, tk]) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify(body) }); return { s: r.status, j: await r.json() }; }, [path, body, tk || '']);
+    const w = (await J('/api/board/join', { code: (await call(d, '/api/board/link', { table: tid })).j.code })).j.wait, scr = (await call(d, '/api/board/link/status', { table: tid })).j.links[0].waiting[0].id; await call(d, '/api/board/link/allow', { table: tid, screen: scr, ok: true });
+    const hit = await J('/api/board/foehp', { table: tid, id: 'gobc1', delta: 7 }, (await J('/api/board/join/wait', { wait: w })).j.token); ok('…the same when a hit from the table fells it', hit.s === 200 && !(await list()).some(x => /Goblin/.test(x.n)), [hit, await list()]);
     await fight(r => { r.copies[0].hp = 7; }); await fog(''); ok('all in the light: "Goblin", without how many', await has('Goblin'), await list());
     await fight(r => { delete r.copies[4].vis; }); ok('the assassin shown, DM Tools closed: its name', await has('Assassin'), await list());
     await fight(r => { r.copies[4].vis = 'h'; }); ok('…hidden again: gone in that save', !(await list()).some(x => x.n === 'Assassin'), await list());
     await fog('*'); ok('the fog back over all: no goblin in the order', !(await list()).some(x => /Goblin/.test(x.n)), await list()); await fog(''); await has('Goblin');
+    // New fight empties the links before its order is in: nobody comes back
+    const before = JSON.stringify(await list()); await fight(r => { r.init = {}; }); ok('the links gone, the order still the old one: no row comes back', (await list()).length <= JSON.parse(before).length && !(await list()).some(x => x.n === 'Assassin'), [before, await list()]);
     // DM Tools on another device takes the fight on: the same turn
     const cur = (await call(d, '/api/tables/turns/dm?table=' + tid)).j.key; const e = await (await b.newContext(Object.assign({ viewport: { width: 1024, height: 768 }, locale: 'en-GB', storageState: { cookies: [], origins: [{ origin: B, localStorage: [{ name: 'pocketbase_auth', value: await d.evaluate(() => localStorage.getItem('pocketbase_auth')) }] }] } }, O))).newPage(); e.errs = []; watch(e, e.errs);
     await e.goto(B + '/dm?table=' + tid); await e.waitForSelector('.dmtable', { state: 'attached' }); await dmTab(e, 'combat');

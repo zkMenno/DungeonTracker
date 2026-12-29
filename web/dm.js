@@ -555,7 +555,7 @@
   function curIdx(list, T){
     const n = list.length; if (!n) return 0;
     if (!T.key && T.pc != null) {   // a turn taken from the server (turnsAdopt): the DM's row whose players' view matches
-      let j = -1; for (let k = 0; k < Math.min(n, 30) && j < 0; k++) { const p = seen(list.slice(0, 30), k); if (p.cur === T.pc && p.list[p.cur] && (p.list[p.cur].n === T.pn || (list[k].hid && !list[k].pc && !p.list.some(x => x.n === T.pn)))) j = k; }   // (a row rolled behind the screen: the players may read its enemy's name by now, #1188)
+      let j = -1; for (let k = 0; k < Math.min(n, 30) && j < 0; k++) { const p = seen(list.slice(0, 30), k); if (p.cur === T.pc && p.list[p.cur] && p.list[p.cur].n === T.pn) j = k; }
       if (j < 0) return T.cur % n;   // not yet (a feed still loading): asked again at the next paint
       const R = Object.assign({}, T, { cur: j, key: rowKey(list[j]) }); delete R.pc; delete R.pn;
       store.set(turnsKey(), JSON.stringify(R)); return j;

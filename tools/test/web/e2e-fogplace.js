@@ -24,7 +24,7 @@ const B = watch.B, { ok, call, until } = watch;
     const map = await m.evaluate(() => document.querySelector('#bmaps img').dataset.id), read = async () => (await call(m, '/api/board/open', { table: tid })).j.board;
     const foe = { id: 'b7gob1', t: 'b7ty', name: 'Goblin', max: 7, hp: 7, cond: [] };
     await call(d, '/api/foes/fight', { table: tid, fight: { types: { b7ty: { id: 'b7ty', name: 'Goblin', ac: 13, hp: 7, atk: [], u: 1000 } }, num: { b7ty: 1 }, init: {}, lair: false, copies: [foe] } });
-    const dark = async () => { const l = (await read()).tokens.map(x => x.id); if (l.length) await call(m, '/api/board/layout', { table: tid, remove: l });
+    const dark = async () => { const l = (await read()).tokens.map(x => x.id).concat(foe.id).filter((x, i, all) => all.indexOf(x) === i);   /* the goblin may stand under the fog */ await call(m, '/api/board/layout', { table: tid, remove: l });
       await call(m, '/api/board/fog', { table: tid, reveal: { [map]: { m: 9, dv: false } } }); await call(m, '/api/board/fog', { table: tid, fog: { [map]: '*' } }); await m.reload(); await ready(); await m.waitForSelector('#btray [data-place=c]'); await m.waitForFunction(() => document.querySelector('#bmaps img').style.width); return (await read()).fog[map]; };
     const all = await dark(), asks = () => m.evaluate(() => /Tap where they start/.test(document.querySelector('#btoasts').textContent)), heroes = async () => (await read()).tokens.filter(x => x.k === 'c');
     const when = async fn => { for (const end = Date.now() + 6000; Date.now() < end; await m.waitForTimeout(150)) if (fn(await read())) return true; return false; };   // the server's board, asked until fn says yes
@@ -53,6 +53,14 @@ const B = watch.B, { ok, call, until } = watch;
     ok('#1187 Walls opened meanwhile: a tap draws, no hero lands there', !(await asks()) && !(await heroes()).length && (await read()).fog[map] === all);
     await m.reload(); await ready(); await watch.tool(m, '#bwallbtn'); await m.waitForSelector('#bwtools [data-wact=tool][data-v=wall]'); await m.click('#btray [data-place=c]'); const wv = () => m.evaluate(() => document.querySelectorAll('#bwalls *').length), n0 = await wv(); await m.mouse.click(500, 400);
     ok('#1187 …and the other way round, Walls open first: the tap places the hero and draws nothing', await placed(1) && await wv() === n0 && await m.evaluate(() => document.querySelector('#bwtools').hidden));
+    // the hero placed another way while the board waits: the next tap moves nobody
+    const chipAt = () => m.evaluate(() => { const r = document.querySelector('#btray [data-place=c]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const spot = async () => JSON.stringify((await heroes()).map(h => [h.x, h.y]));
+    await dark(); await m.click('[data-placeall]'); await until(m, () => /Tap where they start/.test(document.querySelector('#btoasts').textContent)); { const c = await chipAt(); await m.mouse.move(c.x, c.y); await m.mouse.down(); await m.mouse.move(c.x, c.y - 40, { steps: 4 }); await m.mouse.move(500, 300, { steps: 8 }); await m.mouse.up(); }
+    await placed(1); { const s = await spot(), f = (await read()).fog[map], asked = await asks(); await m.mouse.click(900, 500); await m.waitForTimeout(800);   // (a stretch in which nothing may come)
+      ok('#1187 the hero dragged there meanwhile: the hint is gone, a tap moves nobody and opens nothing', !asked && await spot() === s && (await read()).fog[map] === f); }
+    await dark(); await m.click('#btray [data-place=c]'); { const id = await m.evaluate(() => document.querySelector('#btray [data-place=c]').dataset.id); await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id, x: 3, y: 3, sz: 1, sp: 6 }] }); await until(m, id => !!document.querySelector('.btok[data-id="' + id + '"]'), id);
+      const s = await spot(); await m.mouse.click(900, 500); await m.waitForTimeout(800); ok('#1187 …placed by another screen meanwhile: the same', await spot() === s, [s, await spot()]); }
     // only the left part under fog, where Place everyone puts the party
     await dark(); const cells = await m.evaluate(({ W, H, n }) => { const c = Math.max(1, Math.ceil(W / n)), w = Math.ceil(W / c), h = Math.ceil(H / c), k = Math.floor(w * 0.4), r = []; for (let y = 0; y < h; y++) r.push(y ? w - k : 0, k); r.push(w - k); return r.map(x => x.toString(36)).join('.'); },
       { W: 2000, H: 1400, n: +/FOG_CELLS = (\d+)/.exec(require('fs').readFileSync(require('path').join(__dirname, '../../../web/board.js'), 'utf8'))[1] });

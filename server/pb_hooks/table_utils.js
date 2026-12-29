@@ -496,21 +496,26 @@ module.exports.typedSeated = function typedSeated(app, T, dm, was) {
 // name too, unless the players see one of that row's enemies now (#1188, shownAs below); (4) only then, past 30 rows, a window of 30 from 10 rows before the current one, so its place never shows
 // a hidden row passing. Keys, the Lair flag and the DM's names of hidden rows never reach the players.
 // app: the transaction when inside one; T: the table record; full: a stored whole order; fight: foe_fights.data.
-// had: the players' copy as it stands, given when only the fight or the fog moved (turnsAgain): an enemy row whose link
-// is gone (New fight empties fight.init before its new order is in) can't be told from an open one, so it stays out if it was
+// had: the players' copy as it stands, given when only the fight or the fog moved (turnsAgain): an enemy row without a link
+// may have lost it (New fight empties fight.init before its new order is in), so such rows never come back: an open one
+// only when its name is there, hidden figures no more than there are. Past 30 rows had is a part: then rows only leave it
 module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds, had) {
   const H = typeof __hooks === "undefined" ? "." : __hooks, hiddenName = "{{plain:home.dm.hiddenRow}}";
   const seats = app.findRecordsByFilter("memberships", "table = {:t}", "", 50, 0, { t: T.id });
   const seated = new Set(seats.map(m => m.getString("character"))), hidden = new Set(seats.filter(m => m.getBool("hidden")).map(m => m.getString("character")));
   const U = require(`${H}/board_utils.js`), known = require(`${H}/board_fog.js`).fogHidden(fight, fogIds || []);
-  const was = had && Array.isArray(had.list) && had.list.length < TURNS_MAX ? new Set(had.list.filter(x => !x.c).map(x => x.n)) : null;
+  const foe = x => !x.c && !x.l && x.k !== "lair";
+  if (had && had.list.length >= TURNS_MAX && full.list.some(x => foe(x) && U.shownAs(x, known) === null)) return U.turnsSeen(had, known, hiddenName);
+  const was = had ? new Set(had.list.filter(x => !x.c).map(x => x.n)) : null; let figures = had ? had.list.filter(x => !x.c && x.n === hiddenName).length : 99;
   let list = [], cur = 0;
   full.list.forEach((x, i) => {
     const y = Object.assign({}, x);
     if (y.c && !seated.has(y.c)) delete y.c;
     if (i === full.cur) cur = list.length;
     let out = !!y.c && hidden.has(y.c);
-    if (!x.c && !x.l && x.k !== "lair") { const as = U.shownAs(x, known); if (x.s && as !== null) { if (as) y.as = as; else out = true; } if (!x.s && as === null && was && !was.has(x.n)) out = true; }
+    if (foe(x)) { const as = U.shownAs(x, known);
+      if (as === null) out = x.s ? figures-- <= 0 : !!was && !was.has(x.n);
+      else if (x.s && as) y.as = as; else if (x.s) out = true; }
     if (!out) list.push(y);
     else if (i === full.cur) list.push({ k: "", n: hiddenName, t: null });
   });

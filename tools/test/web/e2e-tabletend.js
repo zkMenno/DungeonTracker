@@ -52,6 +52,8 @@ const B = watch.B, { ok, call, until } = watch;
     await s.goto(B + '/tablet'); ok('/tablet without a code: a live screen goes to its map', await onMap());
     await scan(await link()); ok('a live screen that scans a new code asks with that one', await waits()); ok('…and gets in', await allow() === 200 && await onMap());
 
+    { const again = await link(); await scan(again); await allow(); await onMap(); await scan(again); ok('the same code scanned once more on a live screen: its map', await onMap()); }
+
     // the home page, and a session that ran out
     await s.goto(B + '/'); ok('the home page: on to its map, no script error', await onMap() && !s.errs.length, s.errs);
     await s.goto('about:blank'); await s.goto(B + '/#signin'); ok('…#signin there: the sign-in card', await until(s, () => !!document.querySelector('#login')));

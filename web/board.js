@@ -2031,6 +2031,7 @@
       const tool = st.fogTool; st.fogTool = Object.assign({}, tool, { rect: true, add: !!st.room.add }); fogBegin(e); st.fogTool = tool;
       pan.room = { add: st.room.add, tool, map: st.room.map }; clearTimeout(st.room.tm); capture(stage(), e.pointerId); return; }
     // a hero waiting for its place (#1187): a tap puts it there, on a token or a cover too; a drag moves the map
+    if (st.put && !st.put.el.isConnected) putStop();   // its hint was pushed out by newer toasts
     if (st.put && !/^(grid|maps)$/.test(st.mode)) { pan = { kind: 'view', put: true, sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; capture(stage(), e.pointerId); return; }
     if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; capture(stage(), e.pointerId); return; }
     if (tool && tool.active && tool.active() && !/^(grid|maps|fog)$/.test(st.mode) && tool.down(e, tokEl ? tokEl.dataset.id : '')) {
@@ -3072,6 +3073,7 @@
   // a group from the tray (#864): its members in one cluster where it was dropped, else the middle of the screen; one
   // layout call, so one step of the board's Undo
   async function placeGroup(key, sx, sy, sure) {
+    putStop();   // a chip dropped or pressed: what waited for a tap is over
     if (key === 'party' && sx == null && !sure && fogAt(toWorld(innerWidth / 2, innerHeight / 2))) { putAsk((x, y) => placeGroup(key, x, y, true)); return; }
     const on = new Set((st.board.tokens || []).map(t => t.id)), chars = st.members.filter(m => !on.has(m.character)), foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id)) : [];
     const g = trayGroups(chars, foes).find(x => x.key === key); if (!g) return;
@@ -3114,12 +3116,14 @@
     if (heroes.length && fogAt(a)) {   // the enemies now, the party where the DM taps (#1187); its Undo takes the enemies back too
       const all = '{{plain:board.tray.all}}', foe = cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy); if (foe.length) await groupPut(foe, all, foes.length);
       putAsk((x, y) => { const w = toWorld(x == null ? innerWidth / 2 : x, y == null ? innerHeight / 2 : y), first = putBack;
-        groupPut(cluster(heroes.map(m => trayToken('c', m.character)), w.x, w.y), all, heroes.length, first && foe.length && first.what === all ? () => layout({ remove: foe.map(t => t.id) }) : null); }); return; }
+        const left = heroes.filter(m => !st.board.tokens.some(t => t.id === m.character)); if (!left.length) return;   // (placed another way while this waited)
+        groupPut(cluster(left.map(m => trayToken('c', m.character)), w.x, w.y), all, left.length, first && foe.length && first.what === all ? () => layout({ remove: foe.map(t => t.id) }) : null); }); return; }
     groupPut(cluster(heroes.map(m => trayToken('c', m.character)), a.x, a.y, busy).concat(cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy)), '{{plain:board.tray.all}}', heroes.length + foes.length);
   }
   // place a party character or an enemy from the tray: where it was dropped, or the middle of the screen, on the nearest
   // free spot inside the map; ↶ or the toast's Undo takes it back (#1026)
   async function place(kind, id, sx, sy, sure) {
+    putStop(); const on = () => (st.board.tokens || []).some(t => t.id === id); if (sure && on()) return;   // (placed by another screen while this one waited)
     if (kind === 'c' && sx == null && !sure && fogAt(toWorld(innerWidth / 2, innerHeight / 2))) { putAsk((x, y) => place(kind, id, x, y, true)); return; }
     if (kind === 'c' && !st.chars[id] && !isTablet()) await readSheet(id);   // its speed, when the DM may read that sheet
     const w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy), what = info({ k: kind, id }).name;

@@ -27,7 +27,8 @@
   const NOBODY = { Authorization: '' };   // asked as nobody: the server lets a live screen's session open only its board (server/board_maps.go tabletGate)
   // a live tablet session: back to its board, unless a new code was scanned: that goes first (#1186: the session may have
   // been ended by the DM, which only the board finds out; it comes back here with ?ended then, its session forgotten)
-  if (pb.authStore.isValid && rec && rec.collectionName === 'board_guests' && rec.table && location.hash.length < 2) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
+  const guest = !!(pb.authStore.isValid && rec && rec.collectionName === 'board_guests' && rec.table);
+  if (guest && location.hash.length < 2) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
   st.player = !!(pb.authStore.isValid && rec && rec.collectionName === 'users');
   try { st.code = clean(decodeURIComponent(location.hash.slice(1))); } catch (_) { st.code = clean(location.hash.slice(1)); }   // a stray % in the address
   if (/[?&]ended\b/.test(location.search)) st.msg = '{{plain:server.boardLink.screenEnded}}';
@@ -57,6 +58,8 @@
       st.wait = String(r.wait || ''); st.waitAt = Date.now(); st.busy = false; paint(); poll();
       return;
     } catch (e) {
+      // the code of the map it is on, scanned once more: used up, and the session is still good (an ended one comes back here)
+      if (guest && e && e.status === 400) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
       st.msg = (navigator.onLine && e && e.response && e.response.message) || '{{plain:server.boardLink.offline}}';
     }
     st.busy = false; paint();
