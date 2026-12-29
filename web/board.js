@@ -1420,16 +1420,19 @@
     placeAt(innerWidth / 2, innerHeight / 2, b.x + b.w / 2, b.y + b.w / 2, st.view.z); applyView(); drawGrid();
   }
   // Enemies out of view (#1180): a phone opens the map zoomed in on the party, and nothing said that enemies stand further
-  // off. One button in one place, as Excalidraw's "Scroll back to content", with an arrow that turns to the nearest one; a tap
+  // off. One button in one place, as Excalidraw's "Scroll back to content", with an arrow that turns to where a tap goes; a tap
   // shows them. Only what this board already draws counts, so an enemy that is Hidden, under fog or on a hidden map (the server
   // keeps those off a player's board) never adds to it; nor, for a player, does one on a cover shape: the DM may think it is unseen.
+  // foesSeen: the enemies that were in view since the last round of taps, so groups too far apart for one view each get their turn.
+  let foesSeen = new Set();
   const foesOut = () => {
     if (!st.board || !phone() || isTablet() || SPEC() || st.zLock) return [];
-    const top = underStrip(), cv = st.isDm ? [] : st.board.covers || [], at = t => { const b = tokBox(t); return toScreen(b.x + b.w / 2, b.y + b.w / 2); };
-    return (st.board.tokens || []).filter(t => t.k === 'f' && !info(t).down).map(t => { const p = at(t); return { t, p, d: Math.hypot(p.x - innerWidth / 2, p.y - innerHeight / 2) }; })
-      .filter(({ t, p }) => (p.x < 0 || p.x > innerWidth || p.y < top || p.y > innerHeight)
-        && !cv.some(c => meets([t.x, t.y, t.x + t.sz, t.y + t.sz], [c.x, c.y, c.x + c.w, c.y + (c.sh === 'rect' ? c.h : c.w)])))
-      .sort((a, b) => a.d - b.d);
+    const top = underStrip(), rl = $('#bbar').getBoundingClientRect(), cv = st.isDm ? [] : st.board.covers || [], at = t => { const b = tokBox(t); return toScreen(b.x + b.w / 2, b.y + b.w / 2); };
+    const all = (st.board.tokens || []).filter(t => t.k === 'f' && !info(t).down).map(t => { const p = at(t); return { t, p, d: Math.hypot(p.x - innerWidth / 2, p.y - innerHeight / 2), off: p.x < 0 || p.x > innerWidth || p.y < top || p.y > innerHeight || (p.x < rl.right && p.y > rl.top && p.y < rl.bottom) }; });
+    const out = all.filter(({ t, off }) => off && !cv.some(c => meets([t.x, t.y, t.x + t.sz, t.y + t.sz], [c.x, c.y, c.x + c.w, c.y + (c.sh === 'rect' ? c.h : c.w)])));
+    if (out.every(o => foesSeen.has(o.t.id))) foesSeen = new Set();   // all had their turn: round again
+    for (const o of all) if (!o.off) foesSeen.add(o.t.id);
+    return out.sort((a, b) => foesSeen.has(a.t.id) - foesSeen.has(b.t.id) || a.d - b.d);
   };
   function paintFoesOut() {
     const el = $('#bfoesout'); if (!el) return;
@@ -1442,7 +1445,7 @@
   // once the map rests: nothing is measured while a finger pans
   let foesOutT = 0;
   function foesOutSoon() { clearTimeout(foesOutT); foesOutT = setTimeout(paintFoesOut, 120); }
-  // all of them when they fit at a size that reads (READ), else the nearest; never closer than the map is now
+  // all of them when they fit at a size that reads (READ), else the nearest not shown yet; never closer than the map is now
   function foesOutGo() {
     const out = foesOut().map(o => o.t); if (!out.length) return;
     setFollow(false);

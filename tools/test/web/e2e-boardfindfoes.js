@@ -6,7 +6,7 @@
 //     them, it stands clear of the tools and is 44 px high; one tap shows them on squares of 28 px or more, and it goes away;
 //   - within 300 ms of the tap the map has moved;
 //   - an enemy that is Hidden, under fog, on a cover shape or down is never counted for the player; no enemy left: no button;
-//   - enemies too far apart for one view: the tap goes to the nearest, the button stays for the rest;
+//   - enemies too far apart for one view: the tap goes to the nearest, the next taps to the others in turn;
 //   - never on a laptop or on the board-link tablet; away while a token's card is open;
 //   - at 390 × 844 in a fight, whichever hero's card opens, no token that was in sight ends under the turn strip.
 // Screenshots: boardfindfoes-*.png in $OUT.
@@ -78,6 +78,9 @@ const NAMES = ['Kestra', 'Brann', 'Ægir', 'Ilse of the Drowned Bells', 'Mo', 'T
     ok('(set-up) two groups, far apart', (await place(foesAt(i => i < 2 ? { x: 20 + i, y: 6 } : { x: 36 + i % 2, y: 15 + i }))).s === 200); await first(a, 390, 844); await says(a, 5);
     if (await look(a)) await a.tap('#bfoesout');
     { const s = await inSight(a, G.slice(0, 2)); ok('#1180. the tap goes to the nearest, and the button stays for the other three', s.n === 2 && s.sq >= 28 && await says(a, 3), { s, q: await look(a) }); }
+    ok('(set-up) three groups', (await place(foesAt(i => ({ x: [17, 18, 27, 28, 39][i], y: 6 })))).s === 200); await first(a, 390, 844);
+    { const met = new Set(); for (let i = 0; i < 3; i++) { await a.waitForFunction(() => document.querySelector('#bfoesout') && !document.querySelector('#bfoesout').hidden); await a.tap('#bfoesout'); await says(a, i < 2 ? 3 : 4); for (const id of G) if ((await inSight(a, [id])).n) met.add(id); }
+      ok('#1180. three groups: three taps show every enemy', met.size === 5, [...met]); }
     await place(foesAt(near));
 
     // ── Where it isn't ──
