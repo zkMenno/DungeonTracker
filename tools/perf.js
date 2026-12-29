@@ -38,9 +38,10 @@ const NET = { offline: false, downloadThroughput: 1.6e6 / 8, uploadThroughput: 7
 // a full render() with its layout ~0.8 s and a Coins tap ~160 ms at 4× slower CPU.
 const BUDGET = {
   // kb: measured 25 Dec 2026 (#1150, after #1147) plus 5 % (the lean pass's advice, #1105). Home cold 584, first 587; try 425,
-  // 436; sheet 478, 587; DM 244, 243; board 292, 281. The warm ones stay as they were (KB: home 0, try 1, sheet 32, DM 4),
+  // 436; sheet 478, 587; DM 244, 243; board 292, 281. Home is 520 again since 29 Dec (#1208: lighter hero pictures, a small
+  // font for the party plates; measured 506, first 508), so new art there has to earn its bytes. The warm ones stay as they were (KB: home 0, try 1, sheet 32, DM 4),
   // the board's (14) is new. DM cold was 230 (Menno, 10 Dec, #787); chests, gifts and homebrew came after it. The board has no time budgets: its frames and CPU are tools/test/web/board-perf.js's.
-  'home cold':  { kb: 613, lcp: 2500, tbt: 1500 },
+  'home cold':  { kb: 520, lcp: 2500, tbt: 1500 },
   'home warm':  { kb: 60, lcp: 1200, tbt: 800 },
   'try cold':   { kb: 446, ready: 6500, tbt: 2500 },
   'try warm':   { kb: 60, ready: 3200, tbt: 2200 },
@@ -48,7 +49,7 @@ const BUDGET = {
   'sheet warm': { kb: 60, ready: 3200, tbt: 2200 },
   'dm cold':    { kb: 256, ready: 3000, tbt: 600 },
   'dm warm':    { kb: 30, ready: 1800, tbt: 400 },
-  'home first':  { kb: 616 },
+  'home first':  { kb: 520 },
   'try first':   { kb: 458 },
   'dm first':    { kb: 255 },
   'sheet first': { kb: 616 },
