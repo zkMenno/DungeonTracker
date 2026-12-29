@@ -18,7 +18,9 @@ def live():
     if ' 200' not in status: s.close(); return None, status
     while b'clientId' not in buf: buf += s.recv(4096)
     return s, re.search(rb'"clientId":"([a-zA-Z0-9]+)"', buf).group(1).decode()
-sub = lambda cid, topics, tok=None: req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': topics}, tok)[0]
+# @oauth2 is bound to our own origin (realtime_guard.go sameOriginSubscribe), so the subscribe POST carries the
+# Sec-Fetch-Site our page sends; without it a bare request would be refused the sign-in topic.
+sub = lambda cid, topics, tok=None: req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': topics}, tok, headers={'Sec-Fetch-Site': 'same-origin'})[0]
 
 su = req('POST', '/api/collections/_superusers/auth-with-password', {'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 name = 'rtconn%d' % (int(time.time()) % 100000)

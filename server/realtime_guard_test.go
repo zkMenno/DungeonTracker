@@ -6,6 +6,8 @@ package main
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -46,6 +48,42 @@ func TestRealtimeHasTopic(t *testing.T) {
 	subs := map[string]subscriptions.SubscriptionOptions{`play/abcdefghij12345?options={"query":{"c":"x"}}`: {}, "PB_CONNECT": {}}
 	if !hasTopic(subs, "play/abcdefghij12345") || hasTopic(subs, "play/zzzzzzzzzzzzzzz") {
 		t.Fatal("hasTopic: a topic with ?options= is the same topic; another record isn't")
+	}
+}
+
+// sameOriginSubscribe decides whether a subscribe request may ask for the sign-in topic: only our own pages may.
+func TestRealtimeSameOriginSubscribe(t *testing.T) {
+	cases := []struct {
+		name         string
+		secFetchSite string
+		origin       string
+		host         string
+		want         bool
+	}{
+		{"our page's fetch (Sec-Fetch-Site: same-origin)", "same-origin", "", "", true},
+		{"a direct navigation or the service worker (none)", "none", "", "", true},
+		{"a page on another site (cross-site)", "cross-site", "https://evil.example", "dungeontracker.com", false},
+		{"another subdomain (same-site): staging vs live", "same-site", "https://staging.dungeontracker.com", "dungeontracker.com", false},
+		{"cross-site beats a forged same-origin Origin header", "cross-site", "https://dungeontracker.com", "dungeontracker.com", false},
+		{"old browser, no Sec-Fetch-Site, Origin matches Host", "", "https://dungeontracker.com", "dungeontracker.com", true},
+		{"old browser, Origin is another site", "", "https://evil.example", "dungeontracker.com", false},
+		{"old browser, no Sec-Fetch-Site and no Origin: can't confirm, refuse", "", "", "dungeontracker.com", false},
+	}
+	for _, c := range cases {
+		r := httptest.NewRequest(http.MethodPost, "/api/realtime", nil)
+		r.Host = c.host
+		if c.secFetchSite != "" {
+			r.Header.Set("Sec-Fetch-Site", c.secFetchSite)
+		}
+		if c.origin != "" {
+			r.Header.Set("Origin", c.origin)
+		}
+		if got := sameOriginSubscribe(r); got != c.want {
+			t.Errorf("%s: sameOriginSubscribe = %v, want %v", c.name, got, c.want)
+		}
+	}
+	if sameOriginSubscribe(nil) {
+		t.Error("a nil request must not count as same-origin")
 	}
 }
 
