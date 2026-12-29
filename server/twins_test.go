@@ -98,10 +98,20 @@ func TestTwinsHoldNothingElse(t *testing.T) {
 			t.Errorf("%s: ran %d times, want %d", what, n.Load(), want)
 		}
 	}
-	add := [4]string{"POST", "/api/board/sticker", `{"op":"put","st":1}`, "a"}
+	add := [4]string{"POST", "/api/board/sticker", `{"op":"put","st":{"s":"b:chest"}}`, "a"}
 	runs("put, delete, put again", 3, add, [4]string{"POST", "/api/board/sticker", `{"op":"del","id":1}`, "a"}, add)
 	runs("another sender", 2, [4]string{"POST", "/api/npcs", `{}`, "b"}, [4]string{"POST", "/api/npcs", `{}`, "c"})
 	runs("other words", 2, [4]string{"POST", "/api/npcs", `{"name":"A"}`, "d"}, [4]string{"POST", "/api/npcs", `{"name":"B"}`, "d"})
+	const table, other = "abcdefghij12345", "zyxwvutsrq54321"
+	card := func(from string) [4]string {
+		return [4]string{"POST", "/api/board/cards", `{"table":"` + table + `","op":"add"}`, from}
+	}
+	runs("add, someone else writes to that table, add", 3, card("h0"), [4]string{"POST", "/api/board/cards", `{"table":"` + table + `","op":"remove"}`, "i"}, card("h0"))
+	runs("add, someone else writes to a thing by its address, add", 3, card("h1"), [4]string{"DELETE", "/api/homebrew/" + table, `{}`, "i"}, card("h1"))
+	runs("add, someone writes at another table, add", 2, card("h2"), [4]string{"POST", "/api/board/move", `{"table":"` + other + `"}`, "i"}, card("h2"))
+	for _, r := range [][4]string{{"POST", "/api/chests", `{"op":"save","id":"` + table + `"}`, "j"}, {"POST", "/api/board/scene", `{"op":"save","id":"` + table + `"}`, "j"}, {"POST", "/api/npcs", `{"id":"` + table + `"}`, "j"}, {"POST", "/api/board/sticker", `{"op":"put","st":{"id":"k1"}}`, "j"}} {
+		runs("a change saved twice: "+r[1], 2, r, r)
+	}
 	list := [4]string{"POST", "/api/journal", `{"op":"list"}`, "e"}
 	runs("a list read twice", 2, list, list)
 	for _, p := range []string{"/api/roll", "/api/board/hp", "/api/board/foehp", "/api/board/undo", "/api/board/flip", "/api/board/door", "/api/board/move", "/api/board/open", "/api/admin/login", "/api/admin/staff", "/api/admin/totp/enable", "/api/admin/recovery/new"} {

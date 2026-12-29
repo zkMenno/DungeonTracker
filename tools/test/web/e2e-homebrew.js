@@ -48,7 +48,7 @@ const NAME = 'Flame Tongue Shortsword (homebrew)', TEXT = ('While you hold this 
     ok('the DM hangs a picture on the item (Items form)', await until(d, () => !!document.querySelector('.hbpic img') && /picture is up/.test(document.querySelector('#hbform').textContent), null, 20000));
     await d.screenshot({ path: OUT + '/homebrew-dmpic-1280.png', fullPage: true });
     const g1 = await watch.call(d, '/api/homebrew/' + it.id + '/give', { table: tid, to: [pp.cid] });
-    const g2 = await watch.call(d, '/api/homebrew/' + it.id + '/give', { table: tid, to: [pp.cid] });
+    const g2 = await watch.call(d, '/api/homebrew/' + it.id + '/give?n=2', /* its own request: the very same one within a second is a double tap, one gift (server/twins.go) */ { table: tid, to: [pp.cid] });
     ok('(two gifts of it to Pip)', g1.s === 200 && g2.s === 200, [g1, g2]);
 
     // ── 2. Pip accepts the first ──

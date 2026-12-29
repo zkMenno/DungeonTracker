@@ -193,6 +193,11 @@ def _():
 def _():
     t, i, m = person(); req('POST', '/api/account/code', {'purpose': 'delete'}, t)
     return R('POST', '/api/account/confirm', {'code': codes(m)[0]}, t), None
+def refused_first():   # a password the save refuses (40 letters of two bytes: bcrypt takes 72 bytes) leaves the code usable (review, 29 Dec 2026)
+    t, i, m = person(); req('POST', '/api/account/code', {'purpose': 'password'}, t); c = codes(m)[0]
+    a = req('POST', '/api/account/confirm', {'code': c, 'password': 'é' * 40}, t)[0]; b = req('POST', '/api/account/confirm', {'code': c, 'password': 'A-good-pass-1'}, t)
+    check('a refused password does not use up the emailed code', (a, b[0]) == (400, 200), [a, b[0], b[1] if b[0] != 200 else ''])
+if not ONLY: refused_first()
 @case('POST /api/account/keep')
 def _(): return R('POST', '/api/account/keep', {}, person()[0]), None
 @case('POST /api/account/first-password')

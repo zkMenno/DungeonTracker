@@ -172,7 +172,9 @@ routerAdd("POST", "/api/account/confirm", (e) => {
     rec.setEmail(st.to); rec.setVerified(true);
   }
   const old = e.auth.email();
-  $app.save(rec); $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id);   // done: a new request may follow straight away
+  // a password or address the save refuses gives the code back (its tries still counted): another can be typed with it
+  try { $app.save(rec); } catch (err) { $app.store().setFunc(key, now => now || JSON.stringify(Object.assign(st, { tries: n }))); throw err; }
+  $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id);   // done: a new request may follow straight away
   if (st.purpose === "email") {   // a heads-up to the address the account just left (best effort)
     const s = $app.settings().meta;
     try { $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: old }],

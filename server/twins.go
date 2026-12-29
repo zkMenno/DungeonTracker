@@ -6,8 +6,10 @@
 // that fails counts for nothing: the second then runs as usual. "Again" routes also give the stored answer for twinFor
 // after the first is done; the others (their answer signs someone in or is a new code, or they set something) only while the first
 // still runs, so a one-time code stays one-time, no token is kept, and a press after the answer is always done.
-// The same request means: the same account (signed out: the same address and browser), method, address and body, byte for byte. It
-// stops being a twin as soon as that account sends any other write, so "add, delete, add again" adds again.
+// The same request means: the same account (signed out: the same address and browser), method, address and body, byte for byte. The
+// stored answer goes as soon as that account sends any other write, or anyone's write names an id in it (the same table, or
+// the thing just made): "add, someone deletes it, add again" adds again. And it is only for making something new: a body
+// with an id changes a thing, so it is joined only while the first runs.
 // A list, not every write: a write that sets something (a door open, closed, open; a token moved there and back) must run
 // each time, a POST that reads must read anew, and each press of a roll, HP, Undo or a mirror tap counts.
 // In memory, for this one server (one container, as the rate limits); a restart forgets at most a second of it.
@@ -82,6 +84,8 @@ type twin struct {
 	status int
 	ctype  string
 	body   []byte
+	sent   []byte   // the request's body
+	ids    []string // every record id in what was sent and answered, for forgetTwins
 }
 
 var (
@@ -108,15 +112,42 @@ func twinKey(e *core.RequestEvent, who string, sum []byte) string {
 	return who + " " + e.Request.Method + " " + e.Request.URL.RequestURI() + " " + hex.EncodeToString(sum)
 }
 
-// forgetTwin: who sends another write, so their last one is no longer repeated
-func forgetTwin(who string) {
+var recordId = regexp.MustCompile(`\b[a-z0-9]{15}\b`)
+
+// forgetTwins: who sends a write, so their stored answer goes, and everyone's that names a table or thing this write names
+func forgetTwins(e *core.RequestEvent, who string) {
 	twinMu.Lock()
 	delete(twinLast, who)
+	none := len(twinLast) == 0
 	twinMu.Unlock()
+	if none {
+		return
+	}
+	at := append(bodyOf(e), " "+e.Request.URL.RequestURI()...)
+	twinMu.Lock()
+	defer twinMu.Unlock()
+	for w, t := range twinLast {
+		for _, id := range t.ids {
+			if bytes.Contains(at, []byte(id)) {
+				delete(twinLast, w)
+				break
+			}
+		}
+	}
+}
+
+// bodyOf: the request's body, already in memory, rewound for the handler
+func bodyOf(e *core.RequestEvent) (b []byte) {
+	if rr, ok := e.Request.Body.(router.Rereader); ok {
+		b, _ = io.ReadAll(e.Request.Body)
+		rr.Reread()
+	}
+	return
 }
 
 // keepTwin: t worked; the same request gets its answer for twinFor (twinMu held)
 func keepTwin(who string, t *twin) {
+	t.ids = recordId.FindAllString(t.key+" "+string(t.sent)+" "+string(t.body), -1)
 	twinLast[who] = t
 	time.AfterFunc(twinFor, func() {
 		twinMu.Lock()
@@ -171,31 +202,30 @@ func runTwin(e *core.RequestEvent, t *twin, next func() error) error {
 	return err
 }
 
-// twinOf: the listed route this request is for, or nil. Reads the body (in memory already) for its op.
-func twinOf(e *core.RequestEvent) (*twinRoute, []byte) {
+// twinOf: the listed route this request is for (nil: none), whether its answer is given again after it's done, and the body.
+func twinOf(e *core.RequestEvent) (r *twinRoute, again bool, body []byte) {
 	at := e.Request.Method + " " + e.Request.URL.Path
 	for i := range twinRoutes {
-		r := &twinRoutes[i]
+		r = &twinRoutes[i]
 		if !r.path.MatchString(at) {
 			continue
 		}
-		var body []byte
-		if rr, ok := e.Request.Body.(router.Rereader); ok {
-			body, _ = io.ReadAll(e.Request.Body)
-			rr.Reread()
+		body = bodyOf(e)
+		var b struct {
+			Op string `json:"op"`
+			Id any    `json:"id"`
+			St struct {
+				Id any `json:"id"`
+			} `json:"st"` // a sticker's
 		}
-		if r.ops != "" {
-			var b struct {
-				Op string `json:"op"`
-			}
-			if json.Unmarshal(body, &b) != nil || b.Op == "" || !strings.Contains(" "+r.ops+" ", " "+b.Op+" ") {
-				return nil, nil
-			}
+		bad := json.Unmarshal(body, &b) != nil
+		if r.ops != "" && (bad || b.Op == "" || !strings.Contains(" "+r.ops+" ", " "+b.Op+" ")) {
+			return nil, false, nil
 		}
-		sum := sha256.Sum256(body)
-		return r, sum[:]
+		made := !bad && (b.Id == nil || b.Id == "") && (b.St.Id == nil || b.St.Id == "") // no id: it makes something
+		return r, r.again && made, body
 	}
-	return nil, nil
+	return nil, false, nil
 }
 
 // twins runs a gated request through next, or gives a twin the first one's answer.
@@ -204,12 +234,13 @@ func twins(e *core.RequestEvent, next func() error) error {
 		return next()
 	}
 	who := twinWho(e)
-	r, sum := twinOf(e)
+	r, again, body := twinOf(e)
 	if r == nil {
-		forgetTwin(who)
+		forgetTwins(e, who)
 		return next()
 	}
-	key := twinKey(e, who, sum)
+	sum := sha256.Sum256(body)
+	key := twinKey(e, who, sum[:])
 	for {
 		twinMu.Lock()
 		if t := twinLast[who]; t != nil && t.key == key {
@@ -218,14 +249,14 @@ func twins(e *core.RequestEvent, next func() error) error {
 		}
 		first := twinRuns[key]
 		if first == nil {
-			t := &twin{key: key, done: make(chan struct{})}
+			t := &twin{key: key, done: make(chan struct{}), sent: body}
 			twinRuns[key] = t
-			delete(twinLast, who)
 			twinMu.Unlock()
+			forgetTwins(e, who)
 			defer func() { // also when the handler panics: nobody may wait for ever
 				twinMu.Lock()
 				delete(twinRuns, key)
-				if t.ok && r.again {
+				if t.ok && again {
 					keepTwin(who, t)
 				}
 				twinMu.Unlock()
