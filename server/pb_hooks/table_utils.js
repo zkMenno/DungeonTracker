@@ -498,7 +498,7 @@ module.exports.typedSeated = function typedSeated(app, T, dm, was) {
 // app: the transaction when inside one; T: the table record; full: a stored whole order; fight: foe_fights.data.
 // had: the players' copy as it stands, given when only the fight or the fog moved (turnsAgain): an enemy row without a link
 // may have lost it (New fight empties fight.init before its new order is in), so such rows never come back: an open one
-// only when its name is there, and hidden figures never more than there are (the row whose turn it is always counts as one)
+// only when its name is there, and hidden figures never more than there are (the row whose turn it is counts as one when it was one)
 module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds, had) {
   const H = typeof __hooks === "undefined" ? "." : __hooks, hiddenName = "{{plain:home.dm.hiddenRow}}";
   const seats = app.findRecordsByFilter("memberships", "table = {:t}", "", 50, 0, { t: T.id });
@@ -508,7 +508,7 @@ module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds, h
   const was = had ? new Set(had.list.filter(x => !x.c).map(x => x.n)) : null, lost = x => !x.s && !!was && !was.has(x.n);   // an open row that may have lost its link
   let figures = 99;
   if (had) { const x = full.list[full.cur], as = x && foe(x) ? U.shownAs(x, known) : null;
-    figures = had.list.filter(r => !r.c && r.n === hiddenName).length - (x && (x.c ? hidden.has(x.c) : foe(x) && (as === "" || (as === null && (x.s || lost(x))))) ? 1 : 0); }
+    figures = had.list.filter(r => !r.c && r.n === hiddenName).length - (x && (had.list[had.cur] || {}).n === hiddenName && (x.c ? hidden.has(x.c) : foe(x) && (as === "" || (as === null && (x.s || lost(x))))) ? 1 : 0); }
   let list = [], cur = 0;
   full.list.forEach((x, i) => {
     const y = Object.assign({}, x);
