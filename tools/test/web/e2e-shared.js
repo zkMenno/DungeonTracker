@@ -68,7 +68,9 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
       }
       if (k === 'cond') {   // its OK button closes it for a viewer too (batch p review: condclose was blocked)
         // #587, #707: click by selector once open (avoids stale handle if live sync repaints) and wait up to 15 s under load
-        const selOk = '#hpedit:not([hidden]) [data-act="condclose"]';
+        // #1163: and once it stands still (.settling is gone, src/engine/18c-drawers.js markScroll). While the drawer unfolds,
+        // OK slides down about 70 px, so the press hit OK and the release, 1 to 13 ms later, the text above it
+        const selOk = '#hpedit:not([hidden]):not(.settling) [data-act="condclose"]';
         const okb = await a.waitForSelector(selOk).catch(() => null);
         r.okTap = okb ? await a.click(selOk).then(() => true, e => e.message.split('\n')[0]) : 'no OK button';
         // #431: the drawer folds shut (170 ms, then a timer: src/engine/04-dice.js foldShut); wait for it to be shut
