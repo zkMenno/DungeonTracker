@@ -271,6 +271,7 @@
     "newCodeYes": "DM Tools: confirms the new code",
     "end": "DM Tools: ends the map link at once",
     "ended": "DM Tools: after End map link",
+    "screenEnded": "The code page of a table screen, after the DM ended its link or its 12 hours ran out",
     "tabletTitle": "Tablet page (/tablet): heading",
     "tabletText": "Tablet page: what this page is for and where to find the code (DM Tools, or a seated player’s map)",
     "codeLabel": "Tablet page: label of the code field",

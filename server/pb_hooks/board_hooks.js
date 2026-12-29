@@ -336,7 +336,7 @@ function turnsAfterFog(app, T, fight, r, fr) {
   let full = null;
   try { const o = fr ? J(fr, "turns_dm") : null; if (o && Array.isArray(o.list) && o.since === had.since) full = o; } catch (_) {}
   if (!full && !(r.fresh || []).length) return;   // only rows to give back, and nothing to rebuild them from
-  const seen = full && full.full ? u.playersCopy(app, T, full, fight, r.under || [])
+  const seen = full && full.full ? u.playersCopy(app, T, full, fight, r.under || [], had)
     : bu.turnsSeen(full || had, FG.fogHidden(fight, r.under || []), "{{plain:home.dm.hiddenRow}}");
   if (!bu.sameJson(seen, had)) { T.set("turns", seen); app.save(T); }
 }

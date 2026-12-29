@@ -1251,6 +1251,11 @@ window.addEventListener('hashchange', () => {
 // First paint: refresh a saved login and go home (or to ?next=); signed out, the sign-in card for #signin or ?next=,
 // else the front page.
 (async () => {
+  // a table screen's session (board_guests) is no player (#1186): a live one goes to its map; one that ran out, or somebody
+  // who came to sign in here (#signin, ?next=), forgets it
+  if (pb.authStore.record && pb.authStore.record.collectionName === 'board_guests') {
+    if (pb.authStore.isValid && location.hash !== '#signin' && !new URLSearchParams(location.search).get('next')) { location.replace('/tablet'); return; }
+    pb.authStore.clear(); }
   // a saved login this browser knows has expired, while online: the app's own sign-out, with its wipe (#47). Offline
   // it stays: the sheet page keeps going on it with this device's copy (web/sheet-boot.js).
   if (!pb.authStore.isValid && pb.authStore.token && navigator.onLine) window.forcedOut(pb);

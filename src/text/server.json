@@ -229,6 +229,7 @@
     "newCodeYes": "New code",
     "end": "End map link",
     "ended": "Map link ended: the tablet has left the map.",
+    "screenEnded": "This screen has left the map. Type a new code to come back.",
     "tabletTitle": "Table screen",
     "tabletText": "Show the table’s battle map on this tablet or computer. In the DM Tools, open ⚙️ Settings and tap Show a table screen; or on the map, tap 🎲 Table on the left, then 📺 Table screen and Show a table screen. Then scan the QR or type the 8 letters here.",
     "codeLabel": "Table screen code",

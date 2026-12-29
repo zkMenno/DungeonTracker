@@ -51,6 +51,42 @@ check('40 rows, current 15: the window starts 10 rows before the current one', p
 p = u.playersCopy(app, T, big2(34), fight, []);
 check('…current 34: the last 30 rows, current kept', p.list.length === 30 && p.list[p.cur].n === 'Mob 23' && p.cur === 24 && p.list[29].n === 'More 4', [p.cur, p.list[p.cur]]);
 
+// ── a row rolled behind the screen, once its enemy is in sight (#1188) ──
+{ const HP = (id, name, vis, hp) => Object.assign({ id, name, hp: hp === undefined ? 7 : hp, max: 7 }, vis ? { vis } : {});
+  const F = (copies, init) => ({ types: {}, init: init || { 'goblin ×4 (hidden)': ['a', 'b', 'c', 'd'], assassin: ['s'] }, copies });
+  const all = v => ['a', 'b', 'c', 'd'].map((id, i) => HP(id, 'Goblin ' + (i + 1), v)).concat(HP('s', 'Assassin', 'h'));
+  const O = (cur, rows) => ({ since: SINCE, round: 1, cur, at: NOW, full: true, list: [{ k: 'c:' + CA, n: 'Pip', t: 18, c: CA }].concat(rows || [{ k: 'm:goblin ×4 (hidden)', n: 'Goblin ×4 (Hidden)', t: null, s: true }, { k: 'm:assassin', n: 'Assassin', t: null, s: true }, { k: 'm:storm', n: 'Storm', t: null, s: true }]) });
+  const names = (o, f, fog, had) => u.playersCopy(app, T, o, f, fog || [], had).list.map(x => x.n + (x.t === null ? '' : ' ' + x.t)).join(',');
+  check('#1188 all four under fog, the assassin Hidden: neither is there; the DM\'s own dice stay a hidden figure', names(O(0), F(all()), ['a', 'b', 'c', 'd']) === 'Pip 18,' + HIDDEN, names(O(0), F(all()), ['a', 'b', 'c', 'd']));
+  check('#1188 one goblin in the light: "Goblin 1", no number rolled, no count', names(O(0), F(all()), ['b', 'c', 'd']) === 'Pip 18,Goblin 1,' + HIDDEN, names(O(0), F(all()), ['b', 'c', 'd']));
+  check('#1188 more of them: "Goblin", still no count', names(O(0), F(all()), ['d']) === 'Pip 18,Goblin,' + HIDDEN && names(O(0), F(all())) === 'Pip 18,Goblin,' + HIDDEN, names(O(0), F(all())));
+  check('#1188 the assassin shown: its name; hidden again: gone', names(O(0), F([HP('s', 'Assassin')])) === 'Pip 18,Assassin,' + HIDDEN && names(O(0), F([HP('s', 'Assassin', 'h')])) === 'Pip 18,' + HIDDEN);
+  check('#1188 the name is the map\'s, not the row\'s', names(O(0), F([HP('s', 'Beggar')])) === 'Pip 18,Beggar,' + HIDDEN);
+  const dead = [HP('a', 'Goblin 1', '', 0), HP('b', 'Goblin 2', 'h'), HP('c', 'Goblin 3', 'h')];
+  check('#1188 the only one they saw has fallen, others lurk: the row is gone, a hidden figure on its turn', names(O(0), F(dead)) === 'Pip 18,' + HIDDEN && u.playersCopy(app, T, O(1), F(dead), []).list.map(x => x.n).join() === ['Pip', HIDDEN, HIDDEN].join(), names(O(0), F(dead)));
+  { const h2 = { cur: 0, list: [{ n: 'Pip', t: 18, c: CA }, { n: HIDDEN, t: null }] }; check('#1188 …nor do hidden figures: no more than there were', names(O(0), F(all(), {}), [], h2) === 'Pip 18,' + HIDDEN && names(O(0), F(all(), {}), [], { cur: 0, list: h2.list.slice(0, 1) }) === 'Pip 18', names(O(0), F(all(), {}), [], h2)); }
+  // any fight, any turn, links lost or kept, saved over and over: the players' copy made again never holds more hidden figures
+  // than it did (one for the turn aside), never the name of an enemy that is Hidden or fogged, and settles at once
+  { let seed = 1188; const r = n => Math.floor((seed = seed * 48271 % 2147483647) / 2147483647 * n), wrong = [];
+    for (let k = 0; k < 20000 && wrong.length < 3; k++) {
+      const n = 1 + r(6), hid = i => ['', 'h'][r(2)], mk = () => Array.from({ length: n }, (_, i) => HP('e' + i, 'Foe' + i, hid(i), r(4) ? 7 : 0));
+      const rows = Array.from({ length: n }, (_, i) => Object.assign({ k: 'm:row' + i, n: 'Row' + i, t: 9 - i }, r(3) ? { s: true, t: null } : {}));
+      rows.splice(r(n + 1), 0, { k: 'c:' + CB, n: 'Shade', t: 5, c: CB });   // Shade's seat is Hidden
+      const init = {}; for (let i = 0; i < n; i++) if (r(4)) init['row' + i] = r(4) ? ['e' + i] : ['e' + i, 'e' + r(n)];   // a few groups
+      const o = O(r(n + 2), rows), hf = c => c.list.filter(x => x.n === HIDDEN).length; let h = u.playersCopy(app, T, o, F(mk(), init), []);
+      let lostYet = false; for (let s = 0; s < 4; s++) { const cs = mk(), keep = !lostYet && r(2), left = {}; for (const q in init) if (keep || r(2)) left[q] = init[q]; if (!keep) lostYet = true;
+        const c = u.playersCopy(app, T, o, F(cs, left), [], h), again = u.playersCopy(app, T, o, F(cs, left), [], c), at = c.list[c.cur];
+        const unseen = cs.filter(e => e.vis === 'h').map(e => e.name), back = c.list.filter(x => /^Row/.test(x.n) && !h.list.some(y => y.n === x.n) && !left[x.n.toLowerCase()]);
+        const max = Math.max(hf(h), at && at.n === HIDDEN ? hf(h) + (h.list[h.cur].n === HIDDEN ? 0 : 1) : 0);
+        if (hf(c) > max || c.list.some(x => unseen.includes(x.n)) || back.length || c.list.some(x => x.n === 'Shade') || JSON.stringify(c) !== JSON.stringify(again) || (keep && JSON.stringify(c) !== JSON.stringify(u.playersCopy(app, T, o, F(cs, left), [])))) { wrong.push([o.cur, rows, left, cs, h.list, c.list, again.list]); break; }
+        h = c; } }
+    check('#1188 20,000 invented fights: nothing unseen is told, nobody comes back without a link; with all links nobody is missing', !wrong.length, wrong[0]); }
+  { const mob = Array.from({ length: 32 }, (_, i) => ({ k: 'm:mob ' + i, n: 'Mob ' + i, t: 1 })), h30 = { cur: 0, list: [{ n: 'Pip', t: 18, c: CA }].concat(mob.slice(0, 29).map(x => ({ n: x.n, t: 1 }))) };
+    check('#1188 …nor in an order of 30 rows and more', !/Boss/.test(names(O(0, [{ k: 'm:boss', n: 'Boss', t: 12 }].concat(mob)), F([HP('z', 'Boss', 'h')], {}), [], h30))); }
+  const boss = [{ k: 'm:wolf', n: 'Wolf', t: 14 }, { k: 'm:boss', n: 'Boss', t: 12 }], had = { cur: 0, list: [{ n: 'Pip', t: 18, c: CA }, { n: 'Wolf', t: 14 }] };
+  check('#1188 New fight emptied the links before its order came: a hidden Boss doesn\'t come back', names(O(0, boss), F([HP('w', 'Wolf'), HP('z', 'Boss', 'h')], {}), [], had) === 'Pip 18,Wolf 14', names(O(0, boss), F([], {}), [], had));
+}
+
 // ── checkDmOrder ────────────────────────────────────────────────────────────────────────────────────────────
 const turns = { since: SINCE, round: 1, cur: 0, at: NOW, list: [{ n: 'Pip', t: 18 }] };
 const dm = o => Object.assign({ since: SINCE, round: 1, cur: 0, list: order(0).list }, o);

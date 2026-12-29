@@ -6,7 +6,8 @@
 //      (12 h at most; the DM can end it), kept as this device's sign-in, then on to /board/<table> (the board page).
 //   2. Someone already signed in on this device as a player: the screen says so first, because the tablet session
 //      takes the place of their sign-in here (their sheet stays on the server, and their own phone is untouched).
-//   3. A tablet session that's still live: straight on to its board.
+//   3. A tablet session that's still live: straight on to its board. One that ended or ran out comes back from the board
+//      with ?ended (web/board.js screenOut, #1186) and is told so here.
 //   4. Since #292 the right code alone isn't enough: the screen waits ("Waiting to be let in") and asks every 2 seconds
 //      (POST /api/board/join/wait with the ticket the join gave it, kept only in this page) until whoever showed the
 //      code, the DM or the co-DM taps Allow on their phone; then it gets its session. Denied, or 10 minutes gone: back
@@ -23,11 +24,15 @@
   const whole = c => c.length === 8 || c.length === 6;   // 6: a link made before the 8-letter codes (#320)
   const st = { code: '', msg: '', busy: false, player: false, wait: '', waitAt: 0 };
   const rec = pb.authStore.record;
-  // a live tablet session: back to its board
-  if (pb.authStore.isValid && rec && rec.collectionName === 'board_guests' && rec.table) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
+  const NOBODY = { Authorization: '' };   // asked as nobody: the server lets a live screen's session open only its board (server/board_maps.go tabletGate)
+  // a live tablet session: back to its board, unless a new code was scanned: that goes first (#1186: the session may have
+  // been ended by the DM, which only the board finds out; it comes back here with ?ended then, its session forgotten)
+  const guest = !!(pb.authStore.isValid && rec && rec.collectionName === 'board_guests' && rec.table);
+  if (guest && location.hash.length < 2) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
   st.player = !!(pb.authStore.isValid && rec && rec.collectionName === 'users');
   try { st.code = clean(decodeURIComponent(location.hash.slice(1))); } catch (_) { st.code = clean(location.hash.slice(1)); }   // a stray % in the address
-  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (/[?&]ended\b/.test(location.search)) st.msg = '{{plain:server.boardLink.screenEnded}}';
+  if (location.hash || location.search) history.replaceState(null, '', location.pathname);
 
   function paint(){
     if (st.wait) {
@@ -48,11 +53,13 @@
     if (st.busy || !whole(st.code)) return;
     st.busy = true; st.msg = ''; paint();
     try {
-      const r = await pb.send('/api/board/join', { method: 'POST', body: { code: st.code }, requestKey: null });
+      const r = await pb.send('/api/board/join', { method: 'POST', body: { code: st.code }, requestKey: null, headers: NOBODY });
       if (r.token) { inside(r); return; }   // (a server from before #292)
       st.wait = String(r.wait || ''); st.waitAt = Date.now(); st.busy = false; paint(); poll();
       return;
     } catch (e) {
+      // the code of the map it is on, scanned once more: used up, and the session is still good (an ended one comes back here)
+      if (guest && e && e.response && e.response.message === '{{plain:server.boardLink.full}}') { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
       st.msg = (navigator.onLine && e && e.response && e.response.message) || '{{plain:server.boardLink.offline}}';
     }
     st.busy = false; paint();
@@ -72,7 +79,7 @@
     if (Date.now() - st.waitAt > WAIT_MS) { st.wait = ''; st.msg = '{{plain:server.boardLink.denied}}'; paint(); return; }
     if (document.hidden) { addEventListener('visibilitychange', function back(){ if (document.hidden) return; removeEventListener('visibilitychange', back); poll(); }); return; }
     try {
-      const r = await pb.send('/api/board/join/wait', { method: 'POST', body: { wait: w }, requestKey: null });
+      const r = await pb.send('/api/board/join/wait', { method: 'POST', body: { wait: w }, requestKey: null, headers: NOBODY });
       if (st.wait !== w) return;
       if (r.token) { st.wait = ''; inside(r); return; }
     } catch (e) {
