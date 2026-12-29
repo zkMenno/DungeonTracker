@@ -447,6 +447,14 @@ details.dmbecome:not([open]){gap:0}
 .dmjournal .dmjacts .btn.small,.dmjournal .saverow .btn.small{min-height:44px;padding:6px 14px}
 /* ── Campaigns tab (#321; web/index.js drawCampaigns): a card per D&D Beyond campaign, Refresh, the join box ── */
 .dmhead > .dmban{grid-column:1/-1;margin-bottom:0;max-height:200px}
+/* a painting (#1215) never costs a DM room mid-game: none on a phone, lower beside the tab bar, and gone on the Combat
+   tab once the tabs are a side menu (there its height moves nothing you tap) */
+.dmhead > .dmban.artban{max-height:120px}
+@media (max-width:599px){ .dmhead > .dmban.artban{display:none} }
+@media (min-width:1100px){
+.dmhead > .dmban.artban{max-height:180px}
+.homelayout:has(#dmp-combat:not([hidden])) .dmban.artban{display:none}
+}
 @media (min-width:960px){
 .dmhead > .dmban{--cp:20px}
 }   /* (the DM screen's cards have 20 px of padding there) */

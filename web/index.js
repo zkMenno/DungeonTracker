@@ -473,7 +473,7 @@ const newPlayerFold = () => `<details class="newdnd"><summary><h2>{{home.newPlay
 function renderOnboarding() {
   header();
   $('#main').innerHTML = `
-    <form id="add" class="card onb">
+    <form id="add" class="card onb"><div class="campban artban ab-characters"></div>
       <p class="stepno">{{home.onboarding.step1Of2}}</p>
       <h1>{{home.onboarding.addYourCharacter}}</h1>
       <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm">{{home.dm.open}} <span aria-hidden="true">→</span></a></p>
@@ -908,7 +908,7 @@ function drawLists(list, me, failed) {
   const wasOpen = [...$('#mine').querySelectorAll('.ch details[open]')].map(d => d.className + d.closest('.ch').querySelector('.open').getAttribute('href'));
   // (.noch marks "no character here yet": the import box below then pulses, home.css)
   $('#mine').innerHTML = (active.length ? active.map(card).join('') : (failed && !mine.length ? '<p class="muted">' + (navigator.onLine ? '{{home.list.couldnTLoadYour}}' : '{{home.list.listOffline}}') + '</p>'
-      : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>' + (mine.length ? '' : newPlayer())))
+      : '<div class="artspot as-characters"><p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p></div>' + (mine.length ? '' : newPlayer())))
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   if (wasOpen.length) $('#mine').querySelectorAll('.ch details').forEach(d => { d.open = wasOpen.includes(d.className + d.closest('.ch').querySelector('.open').getAttribute('href')); });
   bindListTools(active);
@@ -1037,7 +1037,7 @@ function drawCampaigns(list, me, row) {
   for (const t of loadLists.tables || []) if (t.kind === 'campaign' && t.campaign && (t.dm || camps.has(t.campaign))) get(t.campaign).table = t;
   const cards = [...camps.values()].map(k => Object.assign(k, { name: campName(k.id, list) }))
     .sort((a, b) => (!!(b.table && b.table.dm) - !!(a.table && a.table.dm)) || a.name.localeCompare(b.name));
-  if (!cards.length) { box.innerHTML = '<p class="muted campempty">{{home.camps.empty}}</p>'; return; }
+  if (!cards.length) { box.innerHTML = '<section class="card"><div class="artspot as-campaigns"><p class="muted campempty">{{home.camps.empty}}</p></div></section>'; return; }
   const myIds = new Set(list.filter(c => c.owner === me).map(c => c.id));
   box.innerHTML = cards.map(k => {
     const t = k.table, others = t ? (t.members || []).filter(m => !myIds.has(m.character)).map(m => m.name).filter(Boolean) : [];
@@ -1055,7 +1055,7 @@ function drawCampaigns(list, me, row) {
     const pic = t && (loadLists.pics || {})[t.id];   // the table's campaign picture (#536), decorative: the name is under it
     // 🚩 on the picture (#934): a player at the table reports it (web/feedback.js); not its DM or co-DM, whose upload it is
     const rep = pic && !t.dm && !t.codm && window.openFeedback ? `<button type="button" class="campreport" data-report="campimg:${esc(t.id)}" data-label="${esc(k.name)}" aria-label="{{attr:home.camps.report name=${esc(k.name)}}}" title="{{attr:home.camps.reportTip}}"><span aria-hidden="true">🚩</span></button>` : '';
-    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async">${rep}</div>` : ''}${secH('🏰', esc(k.name))}
+    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async">${rep}</div>` : `<div class="campban artban${loadLists.pics ? ' ' + window.artBanner(t || { campaign: k.id }) : ''}"></div>`}${secH('🏰', esc(k.name))}
       ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}

@@ -8,7 +8,7 @@
 // ── Account tab → Settings (#874, UX audit A2): username, units and light or dark in one card, first on the tab.
 // Each setting has this one place; the ☰ menu's Settings row leads here. Light or dark is this device's dt-mode (as the
 // ☰ switch was): the home, DM, help and legal pages wear it, and so do your own sheets until one is picked on a sheet.
-const settingsCard = me => `<section class="card" id="settings">${secH('⚙️', '{{home.settings.title}}')}${nameCard(me)}${unitsCard(me)}${modeRow()}</section>`;
+const settingsCard = me => `<section class="card" id="settings"><div class="campban artban ab-settings"></div>${secH('⚙️', '{{home.settings.title}}')}${nameCard(me)}${unitsCard(me)}${modeRow()}</section>`;
 // Your username: it's in every sheet link. New accounts get player-xxxxx; while it is, the Characters tab carries a
 // one-line nudge (unNudge) leading here.
 function nameCard(me) {
@@ -460,7 +460,7 @@ async function patreonBack(showTab) {
 }
 // ── Your data tab (GDPR, see /legal) ──────────────────────────────────────────────────────────────────
 // Your data: download everything, and (in the danger zone) delete the account
-const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.yourData}}')}
+const dataCard = () => `<section class="card"><div class="campban artban ab-data"></div>${secH('🗄️', '{{home.data.yourData}}')}
     <p class="small muted">{{home.data.everythingThisAppKeeps}}</p>
     <div class="row saverow"><button class="btn" id="export">{{home.data.downloadMyData}}</button></div></section>
   <section class="card dangerzone">${secH('⚠️', '{{home.data.theDangerZone}}')}

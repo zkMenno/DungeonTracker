@@ -613,6 +613,10 @@ window.onReconnect = (pb, fn, ready) => {
   if (ready) ready.then(ok => { if (!ok) missed = true; });
   return window.liveSub(pb, () => pb.realtime.subscribe('PB_CONNECT', () => { const again = !first || missed; first = false; missed = false; if (again) fn(); })).stop;
 };
+// The painting a campaign without a picture of its own gets (#1215; home.css .ab-…): the same one for a campaign every
+// time, on every page and device, worked out from its D&D Beyond id. A code table (a one-shot) has its own.
+window.artBanner = t => 'ab-' + (t.kind === 'code' ? 'oneshot'
+  : ['forest', 'mountain', 'coast', 'crypt', 'desert'][[...String(t.campaign || t.id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 0) % 5]);
 window.follow = (pb, coll, id, o) => {
   // first: the coming connect is the start (not a connect the SDK is still retrying for a dropped connection)
   let live = true, early = false, missed = false, ev = 0, rd = 0, shown = 0, first = !pb.realtime.isConnected && !pb.realtime.reconnectAttempts;
