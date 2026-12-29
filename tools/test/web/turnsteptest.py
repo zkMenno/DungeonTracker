@@ -87,6 +87,7 @@ s, _ = step(1, AT, td, 'nosuchtable0001'); check('2: a table that doesn\'t exist
 s, _ = req('POST', '/api/tables/turns/step', {'table': T, 'dir': 2, 'at': AT}, td); check('a step of 2: 400', s == 400, s)
 check('none of those moved the turn', pub()['at'] == AT and pub()['round'] == 2, pub())
 
+# (the Assassin's row has no link: a roll from the DM's own dice. A linked one gets its enemy's name in sight, #1188: e2e-seennames.js)
 # ── the fight: enemies the players see, one Hidden, one fogged, one down, two Hidden with awkward names ──────────────
 LONG = 'a very long name for a hidden thing that lurks behind the screen tonight'   # 72 characters
 typ = {'id': 'tsgob', 'name': 'Goblin', 'ac': 15, 'hp': 7, 'ib': 2, 'atk': [], 'u': 1000}
@@ -94,7 +95,7 @@ cp = lambda i, n, hp=7, vis=None: dict({'id': i, 't': 'tsgob', 'name': n, 'max':
 FIGHT = {'types': {'tsgob': typ}, 'num': {}, 'lair': False,
          'copies': [cp('tsgob1', 'Goblin'), cp('tsimp1', 'Imp', vis='h'), cp('tslurk', 'Lurker'), cp('tsogre', 'Ogre', 0, 'n'), cp('tsass1', 'Assassin'),
                     cp('tslong', 'Long', vis='h'), cp('tsboss', 'Boss', vis='h')],
-         'init': {'goblin': ['tsgob1'], 'imp': ['tsimp1'], 'lurker': ['tslurk'], 'ogre': ['tsogre'], 'assassin': ['tsass1'], LONG: ['tslong'], 'imp <3 boss': ['tsboss']}}
+         'init': {'goblin': ['tsgob1'], 'imp': ['tsimp1'], 'lurker': ['tslurk'], 'ogre': ['tsogre'], LONG: ['tslong'], 'imp <3 boss': ['tsboss']}}
 s, r = req('POST', '/api/foes/fight', {'table': T, 'fight': FIGHT}, td); check('(set-up) the DM saves the fight', s == 200, [s, r])
 lay = lambda body: req('POST', '/api/board/layout', dict({'table': T}, **body), td)
 s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}); BID = r.get('board', {}).get('id')

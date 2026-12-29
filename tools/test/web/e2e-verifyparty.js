@@ -86,6 +86,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     ok('2. …and says the campaign and DM can now see it, with Undo', /campaign and DM can now see this sheet/.test(joined) && !!(await v.$('#verifynudge [data-vn=undo]')));
     { const r = await rec(vel.chars[0]); ok('2. the server: verified, and shared with the party', r.verified === true && r.visibility === 'party', [r.verified, r.visibility]); }
     await shot(v, 'joined-390');
+    ok('2. …and this open sheet is at the campaign\'s table at once: shared rolls and the map button, no reload (#1185)', await watch.until(v, () => SR.table && SR.table.name === 'Saltreach Crossing' && !!SR.unsub));
     await v.click('#verifynudge [data-vn=undo]'); await v.waitForFunction(() => /Back to Private/.test((document.querySelector('#verifynudge') || {}).textContent || ''));
     ok('2. Undo: back to Private', (await rec(vel.chars[0])).visibility === 'private');
     await v.click('#verifynudge [data-vn=close]');
@@ -109,6 +110,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await h.click('.campcard[data-camp="' + CAMP + '"] [data-claim]'); await h.waitForSelector('.campcard .claim code');
     vfix('Mine: ' + (await h.textContent('.campcard .claim code')).trim());
     await h.click('.campcard .claim [data-check]'); await h.waitForSelector('.campcard .claim [data-undo]');
+    ok('2. home page: "Reading D&D Beyond…" is gone once it is verified (#1193)', !/Reading D&D Beyond/.test(await h.evaluate(() => document.body.innerText)));
     ok('2. home page: verified, "Your campaign and DM can now see this sheet", Undo', /can now see this sheet/.test(await h.textContent('.campcard .claim')) && (await rec(hom.chars[0])).visibility === 'party');
     await h.click('.campcard .claim [data-undo]'); await h.waitForFunction(() => !document.querySelector('.campcard .claim [data-undo]'));
     ok('2. …Undo there: back to Private', (await rec(hom.chars[0])).visibility === 'private');

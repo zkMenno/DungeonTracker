@@ -29,8 +29,10 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
   const codeFor = async em => { for (let i = 0; i < 60; i++) { const t = fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '', m = t.split('=== TO ').filter(x => x.startsWith(em)).pop(), c = m && m.match(/Subject: (\d{6}) is your/); if (c) return c[1]; await new Promise(r => setTimeout(r, 250)); } };
 
   { // the picture comes once, before the welcome: never a second address of it that would load while it plays
+    // (addresses, not requests: watch()'s route switches the browser's cache off, and Chromium 141 then asks the same address
+    // again for the stylesheet; without the route it loads once there too, #1196)
     const p = await phone({ serviceWorkers: 'block' }), got = []; p.on('request', r => { if (/signin-gate-phone/.test(r.url())) got.push(r.url()); });
-    await card(p); await ready(p); await p.click('#pwgo'); await gone(p); ok('its picture is asked for once', got.length === 1, got); await p.context().close(); }
+    await card(p); await ready(p); await p.click('#pwgo'); await gone(p); ok('the welcome uses the picture that came with the card, from one address', new Set(got).size === 1, got); await p.context().close(); }
   for (const width of [390, 320]) {
     const p = await phone({ viewport: { width, height: width === 320 ? 640 : 844 } }), at = width + ' px: ';
     await card(p); await ready(p); await p.click('#pwgo'); await gone(p);

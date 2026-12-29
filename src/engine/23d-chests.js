@@ -14,7 +14,7 @@
    giftsLoad (§11), reduceMotion (§4). Called from srListen (§23) whenever the table changes; drawn by render (§13).
    ============================================================================ */
 // var, not const: render() (§13) draws the card's box and may run before this section has
-var CH = { table: '', list: [], first: true, unsub: null, busy: false, anim: new Set(), done: new Set() };
+var CH = { table: '', list: [], first: true, unsub: null, busy: false, anim: new Set(), done: new Set(), look: new Set() };
 // the table this sheet rolls to changed (or was just found): listen to its chests instead
 function chListen(){
   const api = window.SHEET.chests, want = api && srActive() ? SR.table.id : '';
@@ -47,7 +47,14 @@ function chItem(c, e){
   const lbl = mine ? '{{attr:gear.chest.putBack item=' + esc(nm) + '}}' : '{{attr:gear.chest.take item=' + esc(nm) + '}}';
   return '<li><button type="button" class="chitem' + (mine ? ' mine' : '') + '" data-ch="pick" data-id="' + esc(c.id) + '" data-i="' + e.i + '" aria-pressed="' + mine + '"'
     + (off ? ' disabled' : '') + (e.gone ? '' : ' aria-label="' + lbl + '"') + '><span class="chname">' + name + '</span>'
-    + (who ? '<span class="chwho">' + who + '</span>' : '') + '</button></li>';
+    + (who ? '<span class="chwho">' + who + '</span>' : '') + '</button>' + chWhat(c, e, nm) + '</li>';
+}
+// what the item does (#1193), folded under its row, so nobody has to ask the DM before taking it; none without a text
+function chWhat(c, e, nm){
+  const t = e.gone ? '' : String((e.item || {}).text || '').trim(); if (!t) return '';
+  const k = c.id + ':' + e.i, on = CH.look.has(k);
+  return '<button type="button" class="chlook" data-ch="look" data-id="' + esc(c.id) + '" data-i="' + e.i + '" aria-expanded="' + on + '" aria-label="{{attr:gear.chest.whatOf item=' + esc(nm) + '}}">{{gear.chest.what}}</button>'
+    + (on ? '<p class="chtext">' + esc(t) + ((e.item || {}).more || t.length >= 259 && !/[.!?)]$/.test(t) ? '…' : '') + '</p>' : '');
 }
 // the share mode in plain words, with what's left of a Choose N
 function chMode(c){
@@ -75,13 +82,20 @@ function chCard(){
 }
 function chPaint(){
   const el = $('#chestbox'); if (!el) return;
+  // a repaint (someone else's pick) keeps the keyboard where it was
+  const a = document.activeElement, d = a && el.contains(a) ? a.dataset : null;
   el.innerHTML = chCard(); CH.anim.clear();   // the opening plays once
+  if (d) { const n = [...el.querySelectorAll('[data-ch="' + d.ch + '"]')].find(x => x.dataset.id === d.id && x.dataset.i === d.i); if (n) n.focus({ preventScroll: true }); }
 }
 // a route's refusal in words: offline (no answer) or the server's own message
 const chErr = e => !e || !e.status ? '{{plain:gear.chest.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
 async function chDo(b){
   const api = window.SHEET.chests, c = CH.list.find(x => x.id === b.dataset.id);
-  if (!api || !c || CH.busy) return;
+  if (!api || !c) return;
+  if (b.dataset.ch === 'look') {   // only on this screen: works offline too
+    const k = c.id + ':' + b.dataset.i; if (!CH.look.delete(k)) CH.look.add(k);
+    return chPaint(); }
+  if (CH.busy) return;
   if (!chOnline()) return gearToast('{{plain:gear.chest.offline}}');
   const i = +b.dataset.i, on = b.dataset.ch === 'pick' ? !c.picks.some(p => p.i === i && p.mine) : null;
   CH.busy = true;

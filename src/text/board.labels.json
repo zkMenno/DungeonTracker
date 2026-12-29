@@ -142,6 +142,8 @@
     "more": "The tray's end while some of it is out of sight; tapping scrolls the rest in",
     "full": "Toast: a group or Place everyone would pass the board's 60 tokens",
     "backInTray": "Toast after the top bar's Undo took a placed group off the map ({what}: the group's name, or Everyone)",
+    "where": "Toast after a hero in the tray is pressed while the middle of the map is under fog: the next tap on the map places them; has a button and a ✕",
+    "whereMiddle": "That toast's button: place them in the middle of the screen",
     "placed": "Toast after a group or Place everyone was put on the map (with an Undo button)",
     "placedOne": "Toast after one token was put on the map ({name}: the hero or enemy), with an Undo button",
     "noRoom": "Toast when a token from the tray finds no free square on the map",
@@ -1018,5 +1020,13 @@
     "label": "Party row: name for screen readers",
     "hp": "Party row: a character's hit points",
     "down": "Party row: a character at 0 HP"
+  },
+  "foesOut": {
+    "_": [
+      "Enemies out of view",
+      "The button on a phone's map while enemies stand outside the screen (#1180)."
+    ],
+    "one": "Phone button at the bottom right of the map: one enemy is outside the screen; a tap goes there",
+    "many": "The same for more enemies; {n}: how many"
   }
 }

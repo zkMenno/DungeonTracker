@@ -314,13 +314,13 @@ function appLd(site) {
 }
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js),
 // with the questions as structured data (faqData).
-const HERO_PRELOAD = '<link rel="preload" as="image" href="/media/crit-attack.webp" fetchpriority="high">'
-  + ['/fonts/alegreya-sc-700-latin.woff2', '/fonts/alegreya-400-latin.woff2', '/fonts/alegreya-700-latin.woff2', '/fonts/wordmark-italic-500.woff2']
-      .map(f => '<link rel="preload" as="font" type="font/woff2" href="' + f + '" crossorigin>').join('');
+// The fonts of the first screen, asked for early (no jump when they come in, #911) but after the stylesheets: nothing shows
+// before those, and on a slow phone they once shared the line with 119 KB of fonts and poster (#1208).
+const HERO_FONTS = ['alegreya-sc-700-latin', 'alegreya-400-latin', 'alegreya-700-latin', 'wordmark-italic-500']
+  .map(f => '<link rel="preload" as="font" type="font/woff2" href="/fonts/' + f + '.woff2" crossorigin>').join('');
 fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/', canonical: true })
   + '<link rel="alternate" type="text/markdown" href="/index.md">'   // the plain-text version (#650)
-  + HERO_PRELOAD
-  + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">\n'   // landing.css: the front page's own (#533)
+  + '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/landing.css">' + HERO_FONTS + '\n'   // landing.css: the front page's own (#533)
   + TOPBAR('<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>')
   + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg" role="status"></p><main id="main"></main>\n'
   + SITE_FOOT + faqData() + appLd(true)   // FAQPage first: tools/test/home-dice.js reads the first block

@@ -111,15 +111,11 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     // what this save changed, for a save based on an older version (#460); never a reason for the save to fail
     if (had) { try { u.noteChanges(tid, r.id, had, hadV, fight, out.v, src); } catch (err) { console.log("fight changes: " + err); } }
     // what players may know of it, on the map-mode board (decision 1); never a reason for the DM's save to fail (review, 18 Nov)
-    let under = [];   // the copies under the board's fog (#338): hidden from players like a Hidden one
-    try { under = require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight, r) || []; } catch (err) { console.log("board foes: " + err); }
+    try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight, r); } catch (err) { console.log("board foes: " + err); }
     try { out.fogged = require(`${__hooks}/board_hooks.js`).fogOf(r); } catch (_) {}
-    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send
-    try {
-      const had = u.turnsOf(T);
-      if (had) { const bu = require(`${__hooks}/board_utils.js`), seen = bu.turnsSeen(had, require(`${__hooks}/board_fog.js`).fogHidden(fight, under), "{{plain:home.dm.hiddenRow}}");
-        if (!bu.sameJson(seen, had)) { T.set("turns", seen); tx.save(T); } }   // key order aside (stored JSON comes back sorted: #329)
-    } catch (err) { console.log("turns seen: " + err); }
+    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send; one shown reads
+    // by its name (#1188). The copies under the board's fog (#338) count as Hidden there
+    try { u.turnsAgain(tx, T, fight); } catch (err) { console.log("turns seen: " + err); }
   });
   if (gone) throw nope();
   if (merged) out.merged = true;

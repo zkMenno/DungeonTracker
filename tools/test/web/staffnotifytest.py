@@ -17,7 +17,7 @@
 # notify() yet. Crons are run through POST /api/crons/<id> (they run in the background: the test waits for mails, no
 # fixed waits, R13). Accounts are made by the test superuser (R11). The URL argument is accepted and ignored.
 # Run: python3 tools/test/web/staffnotifytest.py, or bash tools/verify.sh staffnotifytest
-import email, email.header, json, os, shutil, sqlite3, subprocess, sys, tempfile, time, uuid
+import email, email.header, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _http
 from _http import req, check, all_ok
@@ -42,6 +42,11 @@ def start(**env):
     os.symlink(os.path.join(ROOT, 'dist', 'web'), os.path.join(app, 'dist', 'web'))
     shutil.copytree(os.path.join(ROOT, 'dist', 'pb_hooks'), os.path.join(app, 'dist', 'pb_hooks'))
     open(os.path.join(app, 'dist', 'pb_hooks', 'zz_notifytest.pb.js'), 'w').write(HOOK)
+    # the every-minute flush never runs by itself here (31 February), only when a test calls FLUSH(): on a whole minute it
+    # fell between two steps of a test and took the queue (#1198). That it is every minute in the app is checked here too.
+    nf = os.path.join(app, 'dist', 'pb_hooks', 'notify.pb.js'); js = open(nf).read(); off = re.sub(r'(cronAdd\("staff-notify-flush",\s*)"\* \* \* \* \*"', r'\1"0 0 31 2 *"', js)
+    if off == js: return False, 'notify.pb.js: no every-minute staff-notify-flush cron found'
+    open(nf, 'w').write(off)
     e = dict(os.environ, APP_DIR=app, PB_PORT=str(PORT), PB_WORK=WORK, PB_PID=WORK + '.pid', PB_LOG=WORK + '.log',
              DT_TEST_NO_LIMITS='1', DDB_FIXTURES=os.path.join(ROOT, 'tools/test/fixtures/ddb'), **env)
     subprocess.run(['bash', os.path.join(ROOT, 'tools/devserver.sh'), 'mail'], env=e)
