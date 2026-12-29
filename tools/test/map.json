@@ -119,6 +119,7 @@
     { "files": ["server/item_image*.go", "server/pb_migrations/1765120000_item_pics.js", "src/engine/11-gear-and-traits.js", "src/engine/11c-gear-dialogs.js", "web/sheet-boot.js", "tools/test/web/e2e-itempics.js"], "tests": ["go-portrait", "e2e-itempics", "boardquotatest", "slowuploadtest", "e2e-export"] },
     { "files": ["web/board.js"], "tests": ["e2e-fogplace"], "_why": "heroes placed on fogged ground (#1187)" },
     { "files": ["web/tablet.js", "web/board.js", "web/index.js", "server/pb_hooks/board_hooks.js"], "tests": ["e2e-tabletend"], "_why": "an ended or old table screen (#1186)" },
+    { "files": ["server/pb_hooks/table_utils.js", "server/pb_hooks/board_utils.js", "server/pb_hooks/board_hooks.js", "server/pb_hooks/foes.pb.js", "server/pb_hooks/scenes_utils.js", "web/dm.js"], "tests": ["e2e-seennames"], "_why": "names of enemies that rolled unseen (#1188)" },
     { "files": ["web/index.js"], "tests": ["e2e-verify", "e2e-look", "e2e-home320", "e2e-privseat", "e2e-verifyparty"] },
     { "files": ["web/index.js", "web/home.css", "src/text/home*.json"], "tests": ["e2e-newplayer"], "_why": "the New to D&D? block (#629)" },
     { "files": ["web/index-account.js", "web/signed-in.js", "src/signed-in.html", "server/pb_hooks/account.pb.js", "server/pb_hooks/link_utils.js"], "tests": ["oauthtest", "oauthlinktest", "e2e-linklogin", "e2e-signedin"], "_why": "outside logins, and linking one under Settings (#1083)" },
