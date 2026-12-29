@@ -279,7 +279,9 @@ function asLoaded(tx, T, sc) {
   const B = require(`${__hooks}/board_hooks.js`), rec = B.boardOf(tx, T.id, true);
   const maps = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", 0, 0, { b: rec.id }).map(m => m.id);
   const sorted = (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, x) => { o[x] = v[x]; return o; }, {}) : v;
-  return $security.sha256(["loaded", T.id, sc.id, sc.getString("updated"), maps.join(), JSON.stringify(JSON.parse(JSON.stringify(snapshot(tx, T, rec, B.fightRec(tx, T.id), true).data)), sorted)].join("|"));
+  const text = o => JSON.stringify(JSON.parse(JSON.stringify(o)), sorted);
+  // (the scene by what it holds, not when it was changed: a new name or note is still the same scene)
+  return $security.sha256(["loaded", T.id, sc.id, text(B.J(sc, "data") || {}), sc.getStringSlice("maps").join(), maps.join(), text(snapshot(tx, T, rec, B.fightRec(tx, T.id), true).data)].join("|"));
 }
 function lay(tx, T, rec, sc, me, reuse, over) {
   const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`), FG = require(`${__hooks}/board_fog.js`);

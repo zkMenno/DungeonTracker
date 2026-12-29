@@ -95,6 +95,7 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
     ok('…also after the panel was closed and opened again', await said(d, '#bscpanel .bskmsg', UNSURE, 500), await d.textContent('#bscpanel .bskmsg')); await w.off();
     await d.evaluate(() => { window.__looks = 0; addEventListener('dt-recheck', () => window.__looks++); dispatchEvent(new Event('online')); });
     ok('…back online the panel reads again and offers Undo', await until(d, () => !!document.querySelector('#bscpanel [data-sc="undo"]:not([disabled])') && !/didn’t go through|No answer/.test(document.querySelector('#bscpanel .bskmsg').textContent)), await d.textContent('#bscpanel .bskmsg'));
+    ok('…without naming a scene it isn’t sure of', !/Cave/.test(await d.textContent('#bscpanel .bscundo')), await d.textContent('#bscpanel .bscundo'));
     ok('…once, however many presses had no answer', await d.evaluate(() => window.__looks) === 1, await d.evaluate(() => window.__looks));
     await d.click('#bscpanel [data-sc="askload"]'); const second = d.waitForResponse(r => /\/api\/board\/scene$/.test(r.url()) && /"load"/.test(r.request().postData() || '')); await d.click('#bscpanel [data-sc="load"]'); await second; await idle(d);
     await d.click('#bscpanel [data-sc="undo"]:not([disabled])'); await d.waitForSelector('#bscpanel [data-sc="undo"]', { state: 'detached', timeout: 20000 }); ok('…which, even after the DM loaded it once more, brings back the map from before', await at() === '9,7', await at());

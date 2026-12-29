@@ -275,7 +275,7 @@
     st.sc.busy = true; st.sc.bad = false; st.sc.msg = body.op === 'load' || body.op === 'undo' ? '{{plain:board.scenes.loading}}' : ''; paintSc();
     // a load copies maps, so it gets 30 s; sent twice it must not put the scene over the one Undo (sw-register.js onceSend)
     try { const r = await (body.op === 'load' ? window.onceSend(o.pb, '/api/board/scene', Object.assign({ table: o.tid }, body), 30000) : send('/api/board/scene', body)); st.sc.msg = ''; if (done) await done(r); }
-    catch (e) { st.sc.msg = errText(e); if (e && e.unsure) st.sc.unsure = true; }
+    catch (e) { st.sc.msg = errText(e); if (e && e.unsure) { st.sc.unsure = true; st.sc.loaded = ''; } }   // (which scene lies there now isn't known)
     st.sc.busy = false; await list();
   }
   async function laid(r) {
