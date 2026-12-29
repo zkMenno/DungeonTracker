@@ -95,7 +95,6 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
     ok('…also after the panel was closed and opened again', await said(d, '#bscpanel .bskmsg', UNSURE, 500), await d.textContent('#bscpanel .bskmsg')); await w.off();
     await d.evaluate(() => { window.__looks = 0; addEventListener('dt-recheck', () => window.__looks++); dispatchEvent(new Event('online')); });
     ok('…back online the panel reads again and offers Undo', await until(d, () => !!document.querySelector('#bscpanel [data-sc="undo"]:not([disabled])') && !/didn’t go through|No answer/.test(document.querySelector('#bscpanel .bskmsg').textContent)), await d.textContent('#bscpanel .bskmsg'));
-    ok('…without naming a scene it isn’t sure of', !/Cave/.test(await d.textContent('#bscpanel .bscundo')), await d.textContent('#bscpanel .bscundo'));
     ok('…once, however many presses had no answer', await d.evaluate(() => window.__looks) === 1, await d.evaluate(() => window.__looks));
     await d.click('#bscpanel [data-sc="askload"]'); const second = d.waitForResponse(r => /\/api\/board\/scene$/.test(r.url()) && /"load"/.test(r.request().postData() || '')); await d.click('#bscpanel [data-sc="load"]'); await second; await idle(d);
     await d.click('#bscpanel [data-sc="undo"]:not([disabled])'); await d.waitForSelector('#bscpanel [data-sc="undo"]', { state: 'detached', timeout: 20000 }); ok('…which, even after the DM loaded it once more, brings back the map from before', await at() === '9,7', await at());
@@ -108,6 +107,12 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
     await pop(s, 'gobc1'); w = await drop(s, '/api/board/foehp', 1); await hurt(s, 4, 'scrhp'); await until(s, () => document.querySelector('#btoasts').textContent.length > 0);
     ok('1 the table screen\'s 4 damage, its answer lost: counts once', same(w.keys) && (await foe('gobc1')).hp === g - 4, [w.keys, g, (await foe('gobc1')).hp]); await w.off(); g -= 4;
     w = await drop(s, '/api/board/foehp', 2); await hurt(s, 1, 'scrhp'); ok('2 both lost: it says to ask the DM', await said(s, '#btoasts', /The hit may have landed: ask your DM/) && (await foe('gobc1')).hp === g - 1, (await foe('gobc1')).hp); await s.screenshot({ path: watch.shot('once-screen-1024.png') }); await w.off();
+
+    // one scene loaded, then another load without an answer: the panel doesn't say which scene lies there
+    const loadIt = async () => { await d.click('#bscpanel [data-sc="askload"]'); await d.click('#bscpanel [data-sc="load"]'); };
+    await loadIt(); ok('(a load with its answer names the scene)', await said(d, '#bscpanel .bscundo', /Cave/)); await idle(d);
+    w = await drop(d, '/api/board/scene', 99); await loadIt(); await said(d, '#bscpanel .bskmsg', UNSURE, 15000); await w.off(); await d.evaluate(() => dispatchEvent(new Event('online')));
+    ok('2 after a load without an answer it names no scene it isn’t sure of', await until(d, () => { const u = document.querySelector('#bscpanel .bscundo'); return !!u && !/Cave/.test(u.textContent); }), await d.textContent('#bscpanel .bscundo'));
 
     // ── the DM's item ──
     const lamp = (await call(d, '/api/homebrew', { table: tid, name: 'Storm lamp', filter: 'Other Gear' })).j.item.id;

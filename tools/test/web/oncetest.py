@@ -131,8 +131,10 @@ def main():
     r, read, want, two = load(w); ok(send(once(r, key()))); w.hp(hp=11); ok(send(hp_req(w))); ok(send(once(r, key()))); undo(); check('4 …also when a player\'s HP changed in between', w.at() == [9, 9], w.at())
     sc = lambda op, **k: ok(req('POST', '/api/board/scene', dict({'table': w.T, 'op': op, 'id': w.scene}, **k), w.dm))
     r, read, want, two = load(w); ok(send(once(r, key()))); sc('edit', notes='The bridge falls'); ok(send(once(r, key()))); undo(); check('4 …also when only the scene\'s notes changed in between', w.at() == [9, 9], w.at())
-    r, read, want, two = load(w); ok(send(once(r, key()))); mv(5, 5); sc('save', name='Cave'); ok(send(once(r, key()))); at = w.at(); mv(7, 7); ok(send(once(r, key()))); undo(); check('4 (guard) …a scene saved over in between is a new load', at == [5, 5] and w.at() == [7, 7], [at, w.at()])
-    mv(2, 2); sc('save', name='Cave')
+    # the scene saved over from the DM's second table: this board stays as loaded, yet it's another scene now
+    other = ok(req('POST', '/api/tables', {'name': 'Second', 'dm': True}, w.dm))['table']['id']; ok(req('POST', '/api/board/open', {'table': other}, w.dm))
+    r, read, want, two = load(w); ok(send(once(r, key()))); sc('save', name='Cave', table=other); ok(send(once(r, key()))); undo(); check('4 (guard) …a scene saved over in between is a new load: Undo gives the board it replaced', w.at() == [2, 2], w.at())
+    sc('save', name='Cave')
     r, read, want, two = load(w); ok(send(once(r, key()))); mv(5, 5); ok(send(once(r, key()))); at = w.at(); undo(); check('4 (guard) …a token moved in between: the load puts it back, and Undo gives the move back', at == [2, 2] and w.at() == [5, 5], [at, w.at()])
     r, read, want, two = load(w); ok(send(once(r, key()))); ok(upmap(w.T, w.dm, jpeg(900, 600), ADDR)); nm = len(rows('board_maps', 'board="%s"' % w.bid)); ok(send(once(r, key()))); undo()
     check('4 (guard) …a map added in between: Undo brings that map back', nm == 2 and len(rows('board_maps', 'board="%s"' % w.bid)) == 2, [nm, len(rows('board_maps', 'board="%s"' % w.bid))])
