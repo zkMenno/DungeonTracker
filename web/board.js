@@ -1688,6 +1688,21 @@
   // table, its seats and the table's roll feed straight from the records its rules allow (#271). It is never the DM,
   // and names, HP and pictures come from the board's party summary (#252), not the sheets.
   const isTablet = () => { const r = pb.authStore.record; return !!(r && r.collectionName === 'board_guests'); };
+  // A table screen or a stream whose link was ended (or ran out): its session is worth nothing any more, and nothing tells
+  // it, so it stood there with an old map that looked alive (#1186). It asks for its own board every 6 s while it shows; two
+  // refusals in a row send it to the code page (one can be a passing error of the server's; its code is used up, so the DM
+  // would have to let it in again). No answer, or a busy server, is no refusal
+  const refused = e => !!e && [401, 403, 404].includes(e.status), SCREEN_TOKEN = pb.authStore.token;
+  // (another tab here may have scanned a new code meanwhile: that session stays, and /tablet goes to its map)
+  function screenOut() { const own = pb.authStore.token === SCREEN_TOKEN; if (own) pb.authStore.clear(); location.replace('/tablet' + (own ? '?ended' : '')); }
+  const boardRead = () => pb.collection('boards').getFirstListItem(pb.filter('table = {:t}', { t: TID }), { fields: 'id', requestKey: null });
+  let looking = false;
+  async function screenLook() {
+    if (looking || document.hidden) return; looking = true;
+    try { if (!pb.authStore.isValid || pb.authStore.token !== SCREEN_TOKEN) return screenOut();
+      try { await boardRead(); } catch (e) { if (!refused(e)) return; await new Promise(r => setTimeout(r, 2000)); try { await boardRead(); } catch (e2) { if (refused(e2)) screenOut(); } }
+    } finally { looking = false; }
+  }
   async function readTableAsTablet() {
     const n = turnsN;
     const [rec, seats, feed] = await Promise.all([
@@ -2754,7 +2769,7 @@
     try {
       const r = await api(path, path === '/api/board/link' ? { table: TID, kind: st.isDm ? L.kind : '' } : { table: TID });
       if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); const w = rolesWatch(); if (w) w.kick(); }
-      else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; }
+      else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; linkStatus(); }
     } catch (e) { L.msg = errText(e); }
     L.busy = false; paintPanel();
     const f = $('#bpanel [data-act="' + (L.on ? 'linkend' : 'linkmake') + '"]'); if (f && FINE.matches) f.focus({ preventScroll: true });
@@ -3386,6 +3401,7 @@
     if (!ID.test(TID)) { fail('{{board.fail.noTable}}'); return; }
     // back here after sign-in: the whole address, ?t= (/board?t=…) and #place=… (the sheet's Place on board) too (#396)
     const here = () => location.pathname + location.search + location.hash;
+    if (!pb.authStore.isValid && isTablet()) { screenOut(); return; }   // a screen's session ran out: the code page, not sign-in
     if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent(here()); return; }
     st.me = pb.authStore.record.id;
     { const c = ls.get(COVER_KEY); st.coverCol = COVER_COLS.includes(c) ? c : 'night'; }
@@ -3394,6 +3410,7 @@
     const v = ls.get(VIEW_KEY);
     try { await readTable(); await readBoard(); }
     catch (e) {
+      if (isTablet() && refused(e)) { await new Promise(r => setTimeout(r, 2000)); try { await boardRead(); location.reload(); } catch (e2) { if (refused(e2)) screenOut(); else fail('{{board.fail.offline}}'); } return; }
       if (e && (e.status === 404 || e.status === 403)) { fail('{{board.fail.notYours}}'); return; }
       if (e && e.status === 401) { location.href = '/?next=' + encodeURIComponent(here()); return; }
       fail('{{board.fail.offline}}'); return;
@@ -3404,6 +3421,7 @@
     focusSeen = f0.at || 0;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
+    if (isTablet()) { setInterval(screenLook, 6000); document.addEventListener('visibilitychange', screenLook); }
     const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
     if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,
       busy: () => !!(st.dragging || pan || pinch || toolPid !== null) });   // (the co-DM: not the handouts set-up, #292)   // handouts (#339, web/board-handouts.js)
