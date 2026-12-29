@@ -22,15 +22,15 @@ const B = watch.B, LONG = 'Benachrichtigungseinstellungendrache of the Sunless H
     // a tap the way a thumb does it: the target is brought into view first, then its place is read, then the tap
     const tap = async sel => { const l = d.locator(sel).first(); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await settle();
       const y = await l.evaluate(e => e.getBoundingClientRect().top); await l.click(); await settle(); return y; };   // (evaluate waits for the element when a live redraw has just replaced it; boundingBox answered null)
-    // the free part of the screen: under the tab bar, above the phone's dock
-    const seen = sel => d.evaluate(s => { const e = document.querySelector(s); if (!e) return { gone: s }; const r = e.getBoundingClientRect(), bar = document.querySelector('.dmtabs').getBoundingClientRect(), k = document.querySelector('.dmdock');
+    // the free part of the screen: under the tab bar (from 1100 px it is a menu at the side and covers nothing), above the phone's dock
+    const seen = sel => d.evaluate(s => { const e = document.querySelector(s); if (!e) return { gone: s }; const r = e.getBoundingClientRect(), n = document.querySelector('.dmtabs'), bar = getComputedStyle(n).flexDirection === 'column' ? { bottom: 0 } : n.getBoundingClientRect(), k = document.querySelector('.dmdock');
       const lo = k && k.getClientRects().length ? k.getBoundingClientRect().top : innerHeight, l = e.closest('.foelist'), L = l && l.getBoundingClientRect();
       return { in: r.top >= bar.bottom - 1 && r.bottom <= lo + 1 && (!L || (r.top >= L.top - 1 && r.top < L.bottom)), top: r.top, bar: bar.bottom, bottom: r.bottom, lo }; }, sel);
     const box = sel => d.evaluate(s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
     const text = sel => d.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
     const helps = () => d.evaluate(() => [...document.querySelectorAll('#dmturns p')].filter(p => p.getClientRects().length && !p.closest('.dmcallout') && !/^Round \d+$/.test(p.textContent.trim())).map(p => p.textContent.replace(/\s+/g, ' ').trim()));
     const wide = () => d.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
-    const home = async sel => { await d.evaluate(s => { const e = document.querySelector(s); scrollTo(0, 0); if (e) scrollBy(0, e.getBoundingClientRect().top - document.querySelector('.dmtabs').getBoundingClientRect().height - 24); }, sel); await settle(); };
+    const home = async sel => { await d.evaluate(s => { const e = document.querySelector(s); scrollTo(0, 0); if (e) scrollBy(0, e.getBoundingClientRect().top - (innerWidth >= 1100 ? 0 : document.querySelector('.dmtabs').getBoundingClientRect().height) - 24); }, sel); await settle(); };
     // (the phone's dock comes back a moment after a field lets go: dm.css)
     const shot = async n => { if (phone) await d.waitForFunction(() => getComputedStyle(document.querySelector('.dmdock')).visibility === 'visible'); await d.screenshot({ path: watch.shot('dmfight-' + w + '-' + theme + '-' + n + '.png') }); };
 

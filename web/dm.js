@@ -871,7 +871,7 @@
   }
   // ── The tabs (#357, spec: the project doc claude/dm-screen-spec.md) ────────────────────────────────────────
   // A header (the table's name and kind, 🗺️ Open board, on a laptop 🎲 Your dice), the home screen's tab bar (.hometabs:
-  // same look and keys) and five panels, all drawn at once so every card keeps its id; only the chosen one shows. A tab
+  // same look and keys; from 1100 px its side menu, .homelayout, Menno 27 Dec) and five panels, all drawn at once so every card keeps its id; only the chosen one shows. A tab
   // switches at once (no slide: tens of times a session, DESIGN.md §3), ← → Home End move along the bar, and the tab
   // sits in the address (/dm#combat) so a reload keeps it. Opening: the address's tab, else Combat while a fight
   // is on, else Overview (Menno's 3a). A live update to a hidden tab is skipped and drawn when the tab shows (swap).
@@ -884,14 +884,14 @@
   const hashTab = () => { const h = location.hash.slice(1); return tabOk(h) ? h : ''; };
   function headerCard(){
     const t = st.cur;
-    return '<section class="card dmhead" id="dmhead">' + campimg.banner() + '<div class="dmheadt"><h2 class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</h2>'
+    return '<section class="card dmhead" id="dmhead">' + campimg.banner() + '<div class="dmheadt"><h2 class="sech"><span class="emo" aria-hidden="true">🛡️</span><span class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</span></h2>'
       + '<p class="small muted">' + (co() ? '{{home.dm.kindCodm}}' : t.kind === 'campaign' ? '{{home.dm.kindCampaign}}' : '{{home.dm.kindCode}}') + '</p></div>'
       + '<div class="row dmheadb"><a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
       + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
   }
   // stuck at the top: the strip over the gap above the bar (home.css .hometabs.stuck; QA 27 Nov)
   addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
-  const tabBar = () => '<nav class="hometabs dmtabs" role="tablist" aria-label="{{attr:home.dm.tabs}}">' + tabsNow().map(([k, e, l]) =>
+  const tabBar = () => '<nav class="hometabs dmtabs" role="tablist" aria-label="{{attr:home.dm.tabs}}" data-title="{{attr:home.dm.title}}">' + tabsNow().map(([k, e, l]) =>
     '<button type="button" role="tab" id="dmt-' + k + '" data-dmtab="' + k + '" aria-controls="dmp-' + k + '" aria-selected="' + (st.tab === k) + '" tabindex="' + (st.tab === k ? 0 : -1) + '"><span class="dmte" aria-hidden="true">' + e + '</span><span class="dmtl">' + l + '</span></button>').join('') + '</nav>';
   // who's seated (from the table card, which moved to Settings). At a campaign table, once its seats are read: a row per
   // seat with a quiet Hide or Unhide (#806; not on your own seat, and not at a code table: D11)
@@ -971,7 +971,7 @@
     const left = ($('.dmtabs') || {}).scrollLeft;   // (the tab row scrolls at large text sizes: a redraw keeps its place)
     st.painting = true;   // (a typed-initiative box taken out here fires change: skipped, see paintTurns)
     try { keepFocus(() => { box.innerHTML = tabs
-      ? headerCard() + tabBar() + tabsNow().map(x => panel(x[0])).join('') + diceSheet() + fab()
+      ? '<div class="homelayout dmlayout">' + headerCard() + tabBar() + tabsNow().map(x => panel(x[0])).join('') + '</div>' + diceSheet() + fab()
       : '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? backRow() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
     st.dirty.clear();
     if (tabs) { const n = $('.dmtabs'); if (left === undefined) tabSeen(); else { n.scrollLeft = left; tabsEdge(); } }
@@ -981,8 +981,10 @@
   const tabSeen = () => { const n = $('.dmtabs'), b = n && n.querySelector('[aria-selected="true"]'); if (!b) return; const r = b.getBoundingClientRect(), N = n.getBoundingClientRect(), pad = 40;
     if (r.left < N.left + pad) n.scrollLeft -= N.left + pad - r.left; else if (r.right > N.right - pad) n.scrollLeft += r.right - N.right + pad; tabsEdge(); };
   box.addEventListener('scroll', e => { if (e.target.classList.contains('dmtabs')) tabsEdge(); }, true); addEventListener('resize', tabsEdge);
-  // where the free part of the screen starts: under the tab bar, also when the page's end has pushed the stuck bar up
-  const barEnd = () => { const n = $('.dmtabs'); return n ? Math.max(n.getBoundingClientRect().bottom, (parseFloat(getComputedStyle(n).top) || 0) + n.offsetHeight) : 0; };
+  // where the free part of the screen starts: under the tab bar, also when the page's end has pushed the stuck bar up;
+  // beside the side menu (from 1100 px, home.css .homelayout) nothing covers the top but staging's banner
+  const barEnd = () => { const n = $('.dmtabs'); if (n && getComputedStyle(n).flexDirection === 'column') return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stagebar')) || 0;
+    return n ? Math.max(n.getBoundingClientRect().bottom, (parseFloat(getComputedStyle(n).top) || 0) + n.offsetHeight) : 0; };
   // shows tab k (a tap, ← →, a link inside the page or the address changing); nothing slides
   function showTab(k, focus){
     if (!tabOk(k) || !st.cur || st.adding) return;
@@ -1133,14 +1135,14 @@
     if (st.leaving) { st.leaving = false; e.preventDefault(); paint(); return back('#dmleave'); }
     if (st.cur && foes.escape()) e.preventDefault();
   });
-  // the tab bar's keys, as on the home screen: ← → (round the end), Home and End; the tab shows at once. Inside Your
+  // the tab bar's keys, as on the home screen: ← → (↑ ↓ in the side menu; round the end), Home and End; the tab shows at once. Inside Your
   // dice over the page, Tab stays in it (a dialog)
   box.addEventListener('keydown', e => {
     if (e.key === 'Tab' && diceOver()) { const sh = $('#dmsheet'), f = sh ? [...sh.querySelectorAll('button:not([disabled]), input, select, a[href]')] : [];
       if (f.length && (e.shiftKey ? document.activeElement === f[0] : document.activeElement === f[f.length - 1])) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } return; }
     const tb = e.target.closest && e.target.closest('[data-dmtab]'); if (!tb) return;
     const TABS = tabsNow(), i = TABS.findIndex(x => x[0] === tb.dataset.dmtab), n = TABS.length;
-    const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    const j = /^Arrow(Right|Down)$/.test(e.key) ? (i + 1) % n : /^Arrow(Left|Up)$/.test(e.key) ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
     if (j < 0) return; e.preventDefault(); showTab(TABS[j][0], true);
   });
   box.addEventListener('keydown', e => { if (e.key !== 'Enter') return;
