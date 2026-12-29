@@ -53,7 +53,7 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     for (const k of ['chars', 'party', 'account', 'data']) { await p.click('[data-hometab=' + k + ']'); await arrived(p);
       if (k === 'chars') ok(at + ' My characters with a character: no painting', !p.art.size, [...p.art]);
       if (k === 'party') ok(at + ' a campaign without a picture has a painting', await seen(p, '.campcard .artban[class*="ab-"]'));
-      if (k === 'account' || k === 'data') ok(at + ' ' + k + ' has its painting', await seen(p, '.htab:not([hidden]) .artban'));
+      if (k === 'account' || k === 'data') ok(at + ' ' + k + ' has its painting', await seen(p, '.htab:not([hidden]) .artspot'));
       await shot(p, 'home-' + k + '-' + at); }
     ok(at + ' account: no sideways scroll, no errors', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.errs.length && !p.bad.length, [p.errs, p.bad]); await p.context().close();
     p = await page(arch, { width: w, height: h }, sch); await p.goto(B + '/');

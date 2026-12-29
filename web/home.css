@@ -1357,7 +1357,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
 /* One gap between every section of the DM screen (Menno, 1 Dec: "still messy with too little whitespace between
    sections", #527): 18 px on a phone, 24 px from 960 px, and more air inside each card. */
-.dmmain{--cp:16px;--dmgap:18px;display:grid;gap:var(--dmgap)}
+.dmmain{--cp:16px;--up:44px;--dmgap:18px;display:grid;gap:var(--dmgap)}
 @media (min-width:60em){
 .dmmain{--cp:20px;--dmgap:24px} .dmmain .card{padding:20px}
 }
@@ -1387,7 +1387,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .unitseg button{padding:8px 6px;font-size:.9375rem;white-space:nowrap}   /* "Imperial (ft, lb)" stays on one line at 320 (audit A6) */
 .modeseg{max-width:372px;margin:4px 0 0}
 /* the Settings card (#874): username, units and light or dark as rows under one title, split by a line */
-#settings .setrow + .setrow{padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line)}
+#settings .setrow + .setrow,#settings .artspot + .setrow{padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line)}
 .modeseg button{padding:8px 6px;white-space:nowrap}   /* "☀️ Light" stays on one line at 320 */
 #settings .seth{margin:0 0 4px;font-size:var(--read);font-weight:700}
 #settings .setrow > p{margin:0 0 8px}
@@ -1449,8 +1449,6 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .ab-crypt{--art:url(/media/places/banner-crypt-800.webp);--arty:50%}
 .ab-desert{--art:url(/media/places/banner-desert-800.webp);--arty:45%}
 .ab-oneshot{--art:url(/media/places/banner-oneshot-800.webp);--arty:45%}
-.ab-settings{--art:url(/media/places/account-settings-800.webp);--arty:45%}
-.ab-data{--art:url(/media/places/account-data-800.webp);--arty:85%}
 @media (min-width:600px){
 .ab-forest{--art:url(/media/places/banner-forest.webp)}
 .ab-mountain{--art:url(/media/places/banner-mountain.webp)}
@@ -1458,12 +1456,11 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .ab-crypt{--art:url(/media/places/banner-crypt.webp)}
 .ab-desert{--art:url(/media/places/banner-desert.webp)}
 .ab-oneshot{--art:url(/media/places/banner-oneshot.webp)}
-.ab-settings{--art:url(/media/places/account-settings.webp)}
-.ab-data{--art:url(/media/places/account-data.webp)}
 }
 .ab-characters{--art:url(/media/places/empty-characters.webp);--arty:42%}   /* step 1 of a new player; not on a phone, where the link box comes first */
 @media (max-width:599px){ .onb .artban{display:none} }
 .artspot{display:grid;gap:12px}
+.htab .artspot:not(:last-child){margin-bottom:12px}   /* (DM Tools' cards have a gap of their own) */
 .artspot::before{content:"";height:150px;margin:0 calc(-1*var(--cp,16px));background:var(--art) 50% 50%/cover no-repeat;
   -webkit-mask-image:linear-gradient(light-dark(#000,transparent),#000 22%,#000 70%,light-dark(#000,transparent));mask-image:linear-gradient(light-dark(#000,transparent),#000 22%,#000 70%,light-dark(#000,transparent))}
 .artspot > p{margin:0;max-width:44ch;text-wrap:pretty}
@@ -1475,12 +1472,13 @@ a.tmlink{text-decoration:none;color:var(--ink)}
   -webkit-mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%),linear-gradient(light-dark(#000,transparent),#000 16%,#000 84%,light-dark(#000,transparent));-webkit-mask-composite:source-in;
   mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%),linear-gradient(light-dark(#000,transparent),#000 16%,#000 84%,light-dark(#000,transparent));mask-composite:intersect}
 .sech + .artspot::before,.artspot:first-child::before{border-radius:0 var(--r,14px) 0 0;-webkit-mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%),linear-gradient(#000 84%,light-dark(#000,transparent));mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%),linear-gradient(#000 84%,light-dark(#000,transparent))}
-.sech + .artspot::before{margin-top:calc(-1*var(--cp,16px) - 44px);height:200px}
 .artspot:first-child::before{margin-top:calc(-1*var(--cp,16px))}
-#mine > .artspot::before{margin-top:calc(-1*var(--cp,16px) - 56px);height:220px}   /* (its title is outside the list) */
+.sech + .artspot::before,#mine > .artspot::before{margin-top:calc(-1*var(--cp,16px) - var(--up,56px));height:220px}   /* (My characters' title is outside its list) */
 .artspot:last-child{margin-bottom:calc(-1*var(--cp,16px))}
 .artspot:last-child::before{border-radius:0 var(--r,14px) var(--r,14px) 0;-webkit-mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%);mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%)}
 }
+.as-settings{--art:url(/media/places/account-settings.webp)}
+.as-data{--art:url(/media/places/account-data.webp)}
 .as-party{--art:url(/media/places/empty-party.webp)}
 .as-combat{--art:url(/media/places/empty-combat.webp)}
 .as-npcs{--art:url(/media/places/empty-npcs.webp)}
