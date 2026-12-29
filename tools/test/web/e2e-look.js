@@ -126,10 +126,10 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
     ok('…a tap outside closes it and does nothing else', await p.isHidden('#tmbox') && await p.evaluate(() => document.activeElement.id === 'tmbtn') && await p.getAttribute('[data-hometab][aria-selected=true]', 'data-hometab') === tab); }
   // a small phone: it scrolls, says so until the end, and its title with × stays in sight
   await p.setViewportSize({ width: 320, height: 640 }); await p.click('#tmbtn');
-  const sc = await p.evaluate(async () => { const x = document.querySelector('#tmbox'), cue = () => getComputedStyle(x, '::after').opacity === '1', f = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const a = cue(); x.scrollTop = 1e6; await f(); const q = x.getBoundingClientRect(), o = document.querySelector('#out').getBoundingClientRect(), t = document.querySelector('#tmx').getBoundingClientRect();
-    return { start: a, end: cue(), out: o.bottom <= q.bottom, x: t.top >= q.top && t.top < q.top + 20 }; });
-  ok('☰ at 320 × 640: “scroll for more” until the last row shows, × always in sight', sc.start && !sc.end && sc.out && sc.x, sc);
+  const sc = await p.evaluate(async () => { const x = document.querySelector('#tmbox'), cue = () => getComputedStyle(x, '::after').visibility === 'visible', f = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const a = cue(), r = x.getBoundingClientRect(), safe = document.elementFromPoint(r.left + r.width / 2, r.bottom - 12) === x; x.scrollTop = 1e6; await f(); const q = x.getBoundingClientRect(), o = document.querySelector('#out').getBoundingClientRect(), t = document.querySelector('#tmx').getBoundingClientRect();
+    return { start: a, safe, end: cue(), out: o.bottom <= q.bottom, x: t.top >= q.top && t.top < q.top + 20 }; });
+  ok('☰ at 320 × 640: “scroll for more” until the last row shows (a tap on it presses no row), × always in sight', sc.start && sc.safe && !sc.end && sc.out && sc.x, sc);
   await p.keyboard.press('Escape'); await p.setViewportSize(vp);
   await p.click('#tmbtn'); await p.click('#tmswsum'); ok('…Switch account still folds open', await p.isVisible('#tmaddacct')); await p.keyboard.press('Escape');
   await p.click('#tmbtn'); await still('#tmbox [data-feedback]');

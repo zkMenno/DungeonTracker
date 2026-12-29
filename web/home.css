@@ -1155,8 +1155,8 @@ body > main:has(.vismenu[open],.chmore[open]){z-index:2}   /* an open menu at th
 .tmbox[hidden]{display:none}
 .tmbox > *{flex:none}
 /* more rows below: the sheet's "scroll for more" strip (src/app.css .restbox.more); it always keeps its place, over the last rows, so nothing moves when it goes */
-.tmbox::after{content:'▾ scroll for more';flex:none;position:sticky;bottom:-12px;height:44px;margin:-52px -12px 0;display:grid;place-content:end center;padding-bottom:6px;box-sizing:border-box;font-size:.875rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);opacity:0;pointer-events:none}
-.tmbox.more::after{opacity:1}
+.tmbox::after{content:'▾ scroll for more';flex:none;position:sticky;bottom:-12px;height:44px;margin:-52px -12px 0;display:grid;place-content:end center;padding-bottom:6px;box-sizing:border-box;font-size:.875rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);visibility:hidden}   /* (shown, it takes the tap itself: the row under it is half out of sight) */
+.tmbox.more::after{visibility:visible}
 .tmbar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -12px;padding:6px 8px 6px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
 .tmbar h2{margin:0;min-width:0;font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;line-height:1.15;color:var(--brass)}
 .tmx{flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
