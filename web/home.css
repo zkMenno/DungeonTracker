@@ -1459,14 +1459,14 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 }
 .ab-characters{--art:url(/media/places/empty-characters.webp);--arty:42%}   /* step 1 of a new player; not on a phone, where the link box comes first */
 @media (max-width:599px){ .onb .artban{display:none} }
-.artspot{display:grid;gap:12px}
+.artspot{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .htab .artspot:not(:last-child){margin-bottom:12px}   /* (DM Tools' cards have a gap of their own) */
 .artspot::before{content:"";height:150px;margin:0 calc(-1*var(--cp,16px));background:var(--art) 50% 50%/cover no-repeat;
   -webkit-mask-image:linear-gradient(light-dark(#000,transparent),#000 22%,#000 70%,light-dark(#000,transparent));mask-image:linear-gradient(light-dark(#000,transparent),#000 22%,#000 70%,light-dark(#000,transparent))}
 .artspot > p{margin:0;max-width:44ch;text-wrap:pretty}
 /* from 600 px: the picture at the card's right edge; right under a title it starts at the card's top, and as the card's
    last part it runs to the bottom */
-@media (min-width:600px){
+@media (min-width:37.5em){
 .artspot{grid-template-columns:minmax(0,1fr) min(50%,300px);margin-right:calc(-1*var(--cp,16px))}
 .artspot::before{order:1;height:180px;margin:0;border-radius:var(--r,14px) 0 0 var(--r,14px);
   -webkit-mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%),linear-gradient(light-dark(#000,transparent),#000 16%,#000 84%,light-dark(#000,transparent));-webkit-mask-composite:source-in;

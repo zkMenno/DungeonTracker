@@ -31,6 +31,9 @@ gets a fix.
 - **Whitespace** (Menno, 2 Dec, #578): the cards of a page sit `--space-section` apart (src/theme.css, 20 px; the
   signed-in tabs and the staff dashboard), every tab's first title starts at the same height, and a card's title has
   16 px under it. One token, no hand-typed gaps between cards.
+- **Painted art in the app** (Menno, 29 Dec, #1215) goes where a page is empty or quiet: `.artspot` beside an empty list's
+  line, `.artban` as a campaign's banner (web/home.css). None in a running fight, a filled list or behind text; a DM's
+  own picture always wins; the tab's title keeps its height.
 - **No "A · B · C" lists** (Menno, 10 Nov: "very AI coded"). Write it as a sentence or a phrase: commas, a colon,
   brackets, "and", or separate lines. Not swapped for another symbol (|, /, •).
 - Every text lives in `src/text/*.json`; D&D voice for actions ("Roll in", "Inscribe"), plain words for Delete,
