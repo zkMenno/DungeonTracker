@@ -14,7 +14,7 @@
 //     text only fades in (150 ms, no movement)
 //   - the sheet's "?" links (HP, Conditions, Rest, Attacks, Share my rolls) open Help at their topic in a new tab
 //   - offline: after the sheet's ☰ has opened once online, Help opens with no signal, script and all
-//   - 320 and 1280 px: no sideways scroll, the bar stays in reach
+//   - 320 and 1280 px: no sideways scroll, the bar stays in reach; 300 to 460 px with every section open: none either (#1204)
 // Run: node tools/test/web/e2e-helppage.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -197,6 +197,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     for (const w of [320, 345, 390, 430]) { await q.setViewportSize({ width: w, height: 800 }); (await q.evaluate(() => [...document.querySelectorAll('.helpbody svg.ic')].filter(i => i.nextSibling && /^\s\S/.test(i.nextSibling.data || '')).filter(i => {
       const r = document.createRange(); r.setStart(i.nextSibling, 1); r.setEnd(i.nextSibling, 2); return r.getBoundingClientRect().top > i.getBoundingClientRect().bottom; }).map(i => i.parentElement.textContent.slice(0, 40)))).forEach(x => apart.add(x)); }
     ok('#1114. no icon ends a line while its word starts the next', !apart.size && await q.$$eval('.helpbody .helpic svg.ic', l => l.length) > 20, [...apart].slice(0, 5));
+    // …and the pair goes to the next line together instead of sticking out (#1204): every section open, on every phone width
+    const out = [];
+    for (let w = 300; w <= 460; w += 3) { await q.setViewportSize({ width: w, height: 800 }); const by = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (by > 0) out.push(w + ' px: ' + by); }
+    ok('#1204. 300 to 460 px, every section open: no sideways scroll', !out.length && (await st(q)).open.length >= 10, out);
     await h2.close(); }
 
   // ── the pictures (#854): each in the front page's phone frame, with a caption, never wider than its column at 320 px;
