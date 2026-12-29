@@ -275,12 +275,12 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
 - **Where the button sits.** On the right, with the way out to its left. On a phone a form's one button may take the full
   width. Never alone on the left.
 - **Picked.** A tab (where you are) fills with brass on pages (on a phone the home page's four stand in one row, icon over
-  word; in a list down the side the open one is brass text on a brass tint); the sheet's tabs keep their own colour. A switch (one of
+  word; in a list down the side, as on the account page and in DM Tools from 1100 px, the open one is brass text on a brass tint); the sheet's tabs keep their own colour. A switch (one of
   two or three, a setting) fills with ink, as the sheet's `.seg`. A chip (any number can be on) fills with sea, as
   the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
 - **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 16 px text. Checkboxes, radios and sliders are
   brass by themselves (`accent-color` in `src/theme.css`).
-- **Panels over play** (the sheet's drawers, Map Mode's panels): the title in `--f-pirate`, 400, 1.35rem, brass, no icon; a
+- **Panels over play** (the sheet's drawers, Map Mode's panels, the ☰ window on the sheet and the account page): the title in `--f-pirate`, 400, 1.35rem, brass, no icon; a
   ringed ? beside it where there is help; a round × at the right. Pages keep the card title below.
 - **Titles.** A page's title is Alegreya SC. A card's title is Alegreya bold with its icon (on the sheet: the look's own
   title face). A heading inside a card is bold at the text size, 18 px, never smaller than the text under it.

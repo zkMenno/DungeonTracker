@@ -112,6 +112,20 @@ const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, 
   ok('…focus moves into it', await p.evaluate(() => document.getElementById('tmbox').contains(document.activeElement)));
   await p.keyboard.press('Escape');
   ok('Escape closes it and gives focus back to the button', await p.isHidden('#tmbox') && await p.evaluate(() => document.activeElement.id === 'tmbtn'));
+  // a window like the sheet's ☰ (Menno, 27 Dec): every row in sight, Tab stays inside, × and a tap outside close it
+  const vp = p.viewportSize();
+  for (const [w, h] of [[1280, 800], [390, 844]]) { await p.setViewportSize({ width: w, height: h }); await p.click('#tmbtn');
+    const m = await p.evaluate(() => { const x = document.querySelector('#tmbox'), l = [...x.querySelectorAll(':scope > .tmlink, :scope > details > .tmlink')].map(e => e.getBoundingClientRect()), d = [...x.querySelectorAll('.tmlink .dst > span')].filter(e => e.offsetParent && e.textContent);
+      return { n: l.length, last: l[l.length - 1].bottom, H: innerHeight, scroll: x.scrollHeight - x.clientHeight, tall: l.every(r => r.height >= 44), lines: Math.max(...d.map(e => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight) || 1))), modal: x.getAttribute('role') === 'dialog' && document.querySelector('#tmtitle').textContent.includes('Menu') }; });
+    ok('☰ at ' + w + ' × ' + h + ': all seven rows on the screen without scrolling, 44 px or more', m.n === 7 && m.last <= m.H && m.scroll <= 0 && m.tall && m.modal && (w < 1000 || m.lines === 1), m);
+    await p.focus('#out'); await p.keyboard.press('Tab');
+    ok('…Tab from the last row goes round to ×', await p.evaluate(() => document.activeElement.id === 'tmx'));
+    await p.click('#tmx'); ok('…× closes it, focus back on ☰', await p.isHidden('#tmbox') && await p.evaluate(() => document.activeElement.id === 'tmbtn'));
+    const tab = await p.getAttribute('[data-hometab][aria-selected=true]', 'data-hometab'); await p.click('#tmbtn');
+    await p.mouse.click(w / 2, h - 5);
+    ok('…a tap outside closes it and does nothing else', await p.isHidden('#tmbox') && await p.evaluate(() => document.activeElement.id === 'tmbtn') && await p.getAttribute('[data-hometab][aria-selected=true]', 'data-hometab') === tab); }
+  await p.setViewportSize(vp);
+  await p.click('#tmbtn'); await p.click('#tmswsum'); ok('…Switch account still folds open', await p.isVisible('#tmaddacct')); await p.keyboard.press('Escape');
   await p.click('#tmbtn'); await still('#tmbox [data-feedback]');
   ok('the menu has no light or dark switch any more, and a Settings row (#874)', await p.evaluate(() => !document.querySelector('#tmbox [data-tmode]') && /Settings/.test(document.querySelector('#tmacct').textContent)));
   await p.click('#tmbox [data-feedback]'); await p.waitForSelector('#fbpop.show');

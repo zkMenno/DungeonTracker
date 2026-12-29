@@ -86,6 +86,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       footHidden: !!f && !f.getClientRects().length }; });
   ok('#969: Buy me a coffee alone on top, I already did and Not now under it', R.rows.join('|') === 'go|done later' && R.under, R);
   ok('#969: while the card shows, the footer has no coffee line', R.footHidden, R);
+  // Menno, 27 Dec: only Characters has the card, so the footer's line shows on the other tabs
+  const foot = {}; for (const k of ['party', 'account', 'data', 'chars']) { await p.click('[data-hometab=' + k + ']'); foot[k] = await p.evaluate(() => !!document.querySelector('footer .foot-support').getClientRects().length); }
+  ok('the card waiting on Characters: the footer\'s coffee line shows on Campaigns, Settings and Your data, not on Characters', foot.party && foot.account && foot.data && !foot.chars, foot);
   await p.click('#coffee [data-coffee=later]');
   ok('#969: …once Not now took the card away, the footer’s coffee line shows', await p.evaluate(() => !!document.querySelector('footer .foot-support').getClientRects().length));
   ok('Not now: the card goes, back in 10 play days', !(await p.$('#coffee')) && (await state()).next === 13, await state());

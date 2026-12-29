@@ -381,31 +381,33 @@ function header() {
 }
 // The ☰ button and its box, in the place of the old "@name · Sign out": who is signed in, Settings (the Account tab,
 // where light or dark now lives too: #874, one place per setting), Report a bug or share an idea (web/feedback.js opens it from [data-feedback]) and Sign out. One list of
-// rows, so more can join later. A disclosure (button + box, aria-expanded): Escape or a tap outside closes it and
-// focus goes back to the button; focus leaving the box closes it too.
+// rows, so more can join later. A window like the sheet's ☰ (Menno, 27 Dec: the narrow list was taller than the screen):
+// ×, Escape or a tap outside closes it, Tab stays inside, and focus goes back to the button.
+let closeTop = () => {};   // closes the open ☰ menu, if any (topMenu sets it)
 function topMenu(me) {
-  $('#who').innerHTML = `<button type="button" class="btn tmbtn" id="tmbtn" aria-expanded="false" aria-controls="tmbox" aria-label="{{attr:home.top.menu}}">
+  $('#who').innerHTML = `<button type="button" class="btn tmbtn" id="tmbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="tmbox" aria-label="{{attr:home.top.menu}}">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-    <div id="tmbox" class="tmbox" hidden>
+    <div id="tmbox" class="tmbox" role="dialog" aria-modal="true" aria-labelledby="tmtitle" hidden>
+      <div class="tmbar"><h2 id="tmtitle">{{menu.menu.menu}}</h2><button type="button" class="tmx" id="tmx" aria-label="{{attr:menu.menu.close}}">✕</button></div>
       <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
       ${window.isInstalled && window.isInstalled() ? '' : '<button type="button" class="tmlink" data-install><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>'}
       <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>
       <button type="button" class="tmlink" id="tmacct"><span class="mico" aria-hidden="true">⚙️</span><span class="dst"><b>{{home.top.account}}</b><span>{{home.top.accountSub}}</span></span></button>
       <a class="tmlink" href="/help" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
-      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
+      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span>{{home.top.goesStraightToThe}}</span></span></button>
       <details class="tmswitch" id="tmswitch"><summary class="tmlink" id="tmswsum"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{home.top.switchAccount}}</b><span id="tmswsub"></span></span><span class="xchev" aria-hidden="true"></span></summary><div class="tmswlist" id="tmswlist"></div></details>
       <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.signOutSub}}</span></span></button>
     </div>`;
   const btn = $('#tmbtn'), box = $('#tmbox');
-  // opens or closes the box; closing by keyboard puts focus back on the button
-  const show = (on, refocus) => { if (on) paintSwitchMenu(); box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
-    if (on) { const f = box.querySelector('button'); if (f) f.focus(); } else if (refocus) btn.focus(); };
+  let release = null;   // trapFocus: gives the focus back to the button
+  // opens or closes the window
+  const show = on => { if (on === !box.hidden) return; if (on) paintSwitchMenu(); box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
+    if (on) { btn.focus({ preventScroll: true }); release = window.trapFocus(box); box.scrollTop = 0; box.querySelector('.tmlink').focus({ preventScroll: true }); } else { release(); release = null; } };
+  closeTop(); closeTop = () => show(false);
   paintSwitchMenu();
-  btn.onclick = () => show(box.hidden);
-  box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); show(false, true); } });
-  btn.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) show(false, true); });
-  box.addEventListener('focusout', e => { if (!box.hidden && e.relatedTarget && !$('#who').contains(e.relatedTarget)) show(false); });
-  box.querySelector('[data-feedback]').addEventListener('click', () => show(false));   // the feedback box takes over
+  btn.onclick = () => show(true);
+  $('#tmx').onclick = closeTop;
+  box.querySelectorAll('[data-feedback],[data-donate],[data-install]').forEach(b => b.addEventListener('click', closeTop));   // each opens a window of its own (web/feedback.js)
   $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
   // Account and your data, from anywhere: the only way there for a new account with no character yet (onboarding has
   // no tabs) and for a DM who never adds one (QA report 26 Nov, #2: username, password, units and Delete my account
@@ -419,7 +421,6 @@ function topMenu(me) {
 // while "Add another account" requires a connection.
 function paintSwitchMenu() {
   const listEl = $('#tmswlist'), subEl = $('#tmswsub'); if (!listEl || !subEl) return;
-  const closeMenu = () => { const box = $('#tmbox'), btn = $('#tmbtn'); if (box) box.hidden = true; if (btn) btn.setAttribute('aria-expanded', 'false'); };
   const curId = pb.authStore.record && pb.authStore.record.id;
   const others = window.knownAccounts ? window.knownAccounts.get(curId) : [];
   const online = navigator.onLine !== false;
@@ -435,15 +436,16 @@ function paintSwitchMenu() {
     + (online ? '' : '<span>{{home.top.switchOffline}}</span>') + '</span></button>';
   listEl.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => {
     const target = others.find(x => x.record.id === b.dataset.switch);
-    closeMenu();
+    closeTop();
     if (target) switchAccount(target);
   });
   const addBtn = $('#tmaddacct');
-  if (addBtn) addBtn.onclick = () => { closeMenu(); addAnotherAccount(); };
+  if (addBtn) addBtn.onclick = () => { closeTop(); addAnotherAccount(); };
 }
-// a tap anywhere outside the open ☰ menu closes it
-document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who');
-  if (box && !box.hidden && !who.contains(e.target)) { box.hidden = true; $('#tmbtn').setAttribute('aria-expanded', 'false'); } });
+// Escape or a tap outside the open ☰ menu closes it, and the tap does nothing else (as on the sheet, src/engine/04-dice.js)
+const topOpen = () => { const box = $('#tmbox'); return box && !box.hidden ? box : null; };
+document.addEventListener('click', e => { const box = topOpen(); if (box && !box.contains(e.target)) { e.stopPropagation(); e.preventDefault(); closeTop(); } }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && topOpen()) { e.stopPropagation(); closeTop(); } }, true);
 
 // ── New player: ① add your character ───────────────────────────────────────────────────────────────────────
 // Step 1 of 2: paste your D&D Beyond link, with how to make the character public. The page's only heading is its h1
