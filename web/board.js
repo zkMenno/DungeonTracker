@@ -3105,6 +3105,7 @@
   // Place everyone (#864): the party left of the view's middle, every unplaced enemy that isn't Hidden right of it, in
   // one call (one Undo). "The view" is what's on screen now, clear of the rail
   async function placeAll() {
+    putStop();
     const on = new Set((st.board.tokens || []).map(t => t.id)), chars = st.members.filter(m => !on.has(m.character)), foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id) && visOf(c) !== 'h') : [];
     if (!isTablet()) await Promise.all(chars.filter(m => !st.chars[m.character]).map(m => readSheet(m.character).catch(() => {})));
     const rail = $('#bbar'), left = rail && innerWidth >= 600 ? rail.getBoundingClientRect().right : 0, my = innerHeight / 2, off = (innerWidth - left) / 4, busy = busyNow();

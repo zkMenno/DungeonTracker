@@ -59,7 +59,7 @@
       return;
     } catch (e) {
       // the code of the map it is on, scanned once more: used up, and the session is still good (an ended one comes back here)
-      if (guest && e && e.status === 400) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
+      if (guest && e && e.response && e.response.message === '{{plain:server.boardLink.full}}') { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
       st.msg = (navigator.onLine && e && e.response && e.response.message) || '{{plain:server.boardLink.offline}}';
     }
     st.busy = false; paint();

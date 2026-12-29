@@ -498,15 +498,17 @@ module.exports.typedSeated = function typedSeated(app, T, dm, was) {
 // app: the transaction when inside one; T: the table record; full: a stored whole order; fight: foe_fights.data.
 // had: the players' copy as it stands, given when only the fight or the fog moved (turnsAgain): an enemy row without a link
 // may have lost it (New fight empties fight.init before its new order is in), so such rows never come back: an open one
-// only when its name is there, hidden figures no more than there are. Past 30 rows had is a part: then rows only leave it
+// only when its name is there, and hidden figures never more than there are (the row whose turn it is always counts as one)
 module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds, had) {
   const H = typeof __hooks === "undefined" ? "." : __hooks, hiddenName = "{{plain:home.dm.hiddenRow}}";
   const seats = app.findRecordsByFilter("memberships", "table = {:t}", "", 50, 0, { t: T.id });
   const seated = new Set(seats.map(m => m.getString("character"))), hidden = new Set(seats.filter(m => m.getBool("hidden")).map(m => m.getString("character")));
   const U = require(`${H}/board_utils.js`), known = require(`${H}/board_fog.js`).fogHidden(fight, fogIds || []);
   const foe = x => !x.c && !x.l && x.k !== "lair";
-  if (had && had.list.length >= TURNS_MAX && full.list.some(x => foe(x) && U.shownAs(x, known) === null)) return U.turnsSeen(had, known, hiddenName);
-  const was = had ? new Set(had.list.filter(x => !x.c).map(x => x.n)) : null; let figures = had ? had.list.filter(x => !x.c && x.n === hiddenName).length : 99;
+  const was = had ? new Set(had.list.filter(x => !x.c).map(x => x.n)) : null, lost = x => !x.s && !!was && !was.has(x.n);   // an open row that may have lost its link
+  let figures = 99;
+  if (had) { const x = full.list[full.cur], as = x && foe(x) ? U.shownAs(x, known) : null;
+    figures = had.list.filter(r => !r.c && r.n === hiddenName).length - (x && (x.c ? hidden.has(x.c) : foe(x) && (as === "" || (as === null && (x.s || lost(x))))) ? 1 : 0); }
   let list = [], cur = 0;
   full.list.forEach((x, i) => {
     const y = Object.assign({}, x);
@@ -514,7 +516,7 @@ module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds, h
     if (i === full.cur) cur = list.length;
     let out = !!y.c && hidden.has(y.c);
     if (foe(x)) { const as = U.shownAs(x, known);
-      if (as === null) out = x.s ? figures-- <= 0 : !!was && !was.has(x.n);
+      if (as === null) out = x.s ? i !== full.cur && figures-- <= 0 : lost(x);
       else if (x.s && as) y.as = as; else if (x.s) out = true; }
     if (!out) list.push(y);
     else if (i === full.cur) list.push({ k: "", n: hiddenName, t: null });

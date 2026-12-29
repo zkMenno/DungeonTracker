@@ -65,6 +65,21 @@ check('…current 34: the last 30 rows, current kept', p.list.length === 30 && p
   const dead = [HP('a', 'Goblin 1', '', 0), HP('b', 'Goblin 2', 'h'), HP('c', 'Goblin 3', 'h')];
   check('#1188 the only one they saw has fallen, others lurk: the row is gone, a hidden figure on its turn', names(O(0), F(dead)) === 'Pip 18,' + HIDDEN && u.playersCopy(app, T, O(1), F(dead), []).list.map(x => x.n).join() === ['Pip', HIDDEN, HIDDEN].join(), names(O(0), F(dead)));
   { const h2 = { cur: 0, list: [{ n: 'Pip', t: 18, c: CA }, { n: HIDDEN, t: null }] }; check('#1188 …nor do hidden figures: no more than there were', names(O(0), F(all(), {}), [], h2) === 'Pip 18,' + HIDDEN && names(O(0), F(all(), {}), [], { cur: 0, list: h2.list.slice(0, 1) }) === 'Pip 18', names(O(0), F(all(), {}), [], h2)); }
+  // any fight, any turn, links lost or kept, saved over and over: the players' copy made again never holds more hidden figures
+  // than it did (one for the turn aside), never the name of an enemy that is Hidden or fogged, and settles at once
+  { let seed = 1188; const r = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n, wrong = [];
+    for (let k = 0; k < 20000 && wrong.length < 3; k++) {
+      const n = 1 + r(6), hid = i => ['', 'h'][r(2)], mk = () => Array.from({ length: n }, (_, i) => HP('e' + i, 'Foe' + i, hid(i), r(4) ? 7 : 0));
+      const rows = Array.from({ length: n }, (_, i) => Object.assign({ k: 'm:row' + i, n: 'Row' + i, t: 9 - i }, r(3) ? { s: true, t: null } : {}));
+      const init = {}; for (let i = 0; i < n; i++) if (r(4)) init['row' + i] = ['e' + i];
+      const o = O(r(n + 1), rows), hf = c => c.list.filter(x => x.n === HIDDEN).length; let h = u.playersCopy(app, T, o, F(mk(), init), []);
+      for (let s = 0; s < 4; s++) { const cs = mk(), left = {}; for (const q in init) if (r(2)) left[q] = init[q];
+        const c = u.playersCopy(app, T, o, F(cs, left), [], h), again = u.playersCopy(app, T, o, F(cs, left), [], c), at = c.list[c.cur];
+        const unseen = cs.filter(e => e.vis === 'h').map(e => e.name), back = c.list.filter(x => /^Row/.test(x.n) && !h.list.some(y => y.n === x.n) && !left[x.n.toLowerCase()]);
+        const max = Math.max(hf(h), at && at.n === HIDDEN ? hf(h) + (h.list[h.cur].n === HIDDEN ? 0 : 1) : 0);
+        if (hf(c) > max || c.list.some(x => unseen.includes(x.n)) || back.length || JSON.stringify(c) !== JSON.stringify(again)) { wrong.push([o.cur, rows, left, cs, h.list, c.list, again.list]); break; }
+        h = c; } }
+    check('#1188 20,000 invented fights: nothing unseen is told, nobody comes back without a link', !wrong.length, wrong[0]); }
   { const mob = Array.from({ length: 32 }, (_, i) => ({ k: 'm:mob ' + i, n: 'Mob ' + i, t: 1 })), h30 = { cur: 0, list: [{ n: 'Pip', t: 18, c: CA }].concat(mob.slice(0, 29).map(x => ({ n: x.n, t: 1 }))) };
     check('#1188 …nor in an order of 30 rows and more', !/Boss/.test(names(O(0, [{ k: 'm:boss', n: 'Boss', t: 12 }].concat(mob)), F([HP('z', 'Boss', 'h')], {}), [], h30))); }
   const boss = [{ k: 'm:wolf', n: 'Wolf', t: 14 }, { k: 'm:boss', n: 'Boss', t: 12 }], had = { cur: 0, list: [{ n: 'Pip', t: 18, c: CA }, { n: 'Wolf', t: 14 }] };
