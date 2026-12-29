@@ -2352,6 +2352,10 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .chitem .chwho{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere;max-width:100%}
 .chitem.mine{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,transparent)}
 .chitem.mine .chwho{color:var(--ink)}
+.chlook{min-height:44px;padding:4px 12px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:.88rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transition:color .15s ease,transform var(--t-press) var(--ease-out)}
+.chlook:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){ .chlook:hover{color:var(--ink)} }
+.chtext{margin:0 12px 8px;font-size:.92rem;line-height:1.5;overflow-wrap:anywhere;text-wrap:pretty}
 .chitem:disabled{cursor:default;opacity:.6}
 @media (hover:hover) and (pointer:fine){ .chitem:not(:disabled):hover{border-color:var(--sea)} }
 .chdone{margin:0;padding:10px 14px;border:1px solid var(--rope);border-radius:var(--r);background:var(--surface);text-wrap:pretty}
@@ -2625,7 +2629,7 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .syncwin p{margin:0 0 10px;line-height:1.5}
 /* the two parts stand apart (a divider and room above each, .syncpart below), the heading sits on its own line */
 .syncwin .synclast{margin:-2px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.synch{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-size:1.02rem}
+.synch{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-size:1.02rem;text-wrap:balance}
 .synch:first-of-type{margin-top:0}
 .syncno{flex:none;width:max(26px,1.45rem);height:max(26px,1.45rem);border-radius:50%;display:grid;place-items:center;background:var(--brass);color:var(--bg);font-weight:800;font-size:1rem}
 .syncok{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--good) 14%,transparent);border:1px solid color-mix(in srgb,var(--good) 40%,transparent)}

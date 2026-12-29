@@ -175,11 +175,18 @@
     if (b.id && O.board !== b.id) { O.board = b.id; ovListen(t, b.id); }
     paintOv();
   }
+  // someone joined or left while this page is open (#1193): the seats card, the party sheets and the turn order's names follow
+  async function seatsAgain(){
+    const t = st.cur; if (!t) return;
+    try { const n = ((await api('/api/tables')).tables || []).find(x => x.id === t.id); if (n && st.cur && st.cur.id === t.id) st.cur.members = n.members; } catch (_) { return; }
+    if (!st.cur || st.cur.id !== t.id) return;
+    loadSeats(); if (!co()) loadParty(); paintSeats(); paintTurns();
+  }
   // the board record, live; read again after a reconnect (follow()). Only the party is used here.
   function ovListen(t, id){
     const sig = p => (p || []).map(x => x && x.id + ':' + x.st).join();
     const got = rec => { const O = st.ov; if (st.cur !== t || !rec) return; if (foes.seek) foes.seek();   // a fight the co-DM started (#419)
-      const p = Array.isArray(rec.party) ? rec.party : [], again = sig(p) !== sig(O.party); O.party = p; paintOv(); if (again) loadOverview(); };
+      const p = Array.isArray(rec.party) ? rec.party : [], again = sig(p) !== sig(O.party), ids = x => (x || []).map(y => y && y.id).sort().join(), moved = ids(p) !== ids(O.party); O.party = p; paintOv(); if (again) loadOverview(); if (moved) seatsAgain(); };
     st.unsub.push(window.follow(pb, 'boards', id, { have: true, fields: 'id,party', read: () => loadOverview(), on: e => { if (e.record) got(e.record); } }));
   }
 
@@ -231,11 +238,13 @@
   // ── Become the DM ──────────────────────────────────────────────────────────────────────────────────────────
   async function check(){
     const inp = $('#dmlink'), campaign = (inp ? inp.value : (st.claim && st.claim.campaign) || '').trim();
-    if (!campaign || st.busy) return;
+    if (st.busy) return;
+    if (!campaign) { st.msg = '{{plain:home.dm.linkFirst}}'; st.bad = true; paintBecome(); const i = $('#dmlink'); if (i) i.focus(); return; }
+    st.campLink = campaign;   // the box keeps it when the check fails: a player verifies, then Check again (#1190)
     st.busy = true; st.msg = ''; paintBecome();
     try {
       const r = await api('/api/dm/check', { campaign });
-      if (r.dm) { st.claim = null; st.msg = '{{plain:home.dm.youreDm name=' + (r.name || '') + '}}'; st.bad = false; st.tableMsg = st.msg; addDone(); await loadTables(); }
+      if (r.dm) { st.claim = null; st.campLink = ''; st.msg = '{{plain:home.dm.youreDm name=' + (r.name || '') + '}}'; st.bad = false; st.tableMsg = st.msg; addDone(); await loadTables(); }
       else if (st.claim && st.claim.campaign === campaign && r.claim === 'yours') { st.msg = '{{plain:home.dm.notYet}}'; st.bad = true; }
       // no code yet, or the one shown is gone (another account's replaced it after half an hour): a fresh one
       else { const c = await api('/api/dm/claim', { campaign }); st.claim = { campaign, code: c.code, name: c.name }; st.msg = ''; }
@@ -353,7 +362,7 @@
   function becomeBody(c){
     return ''
       + '<p class="small muted">{{home.dm.becomeText}}</p>'
-      + '<label class="dmfield"><span class="small muted">{{home.dm.campaignLink}}</span><input id="dmlink" type="url" inputmode="url" autocomplete="off" placeholder="{{attr:home.dm.campaignPh}}" value="' + esc(c ? c.campaign : '') + '"></label>'
+      + '<label class="dmfield"><span class="small muted">{{home.dm.campaignLink}}</span><input id="dmlink" type="url" inputmode="url" autocomplete="off" placeholder="{{attr:home.dm.campaignPh}}" value="' + esc(c ? c.campaign : st.campLink || '') + '"></label>'
       + (c ? '<div class="dmcode"><b>{{home.dm.codeTitle}}' + (c.name ? ': ' + esc(c.name) : '') + '</b><p class="small">{{home.dm.codeSteps}}</p>'
           + '<div class="dmcoderow"><code id="dmcodev">' + esc(c.code) + '</code><button type="button" class="btn small" id="dmcopy">{{home.dm.copy}}</button></div></div>' : '')
       + (st.msg ? '<p class="small dmmsg' + (st.bad ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>' : '')
@@ -845,7 +854,7 @@
     const sent = st.refused ? '{{home.dm.turnsFailed}}' : T.on || over ? (st.unsent ? '{{home.dm.turnsNotSent}}' : '') : '';
     const says = over ? '{{home.dm.fightOver}}' + (sent ? ' ' + sent : '') : stuck ? esc(stuck) : sent || (away ? (rows.length ? '' : '{{home.dm.turnsEmpty}}')
       : !T.on ? (roll || rows.length ? '{{home.dm.helpNewFoes}}' : '{{home.dm.helpNew}}')
-      : allDown ? '{{home.dm.helpDown}}' : roll ? '{{home.dm.helpRoll}}' : rows.length ? '{{home.dm.turnsShared}}' : '{{home.dm.helpAdd}}');
+      : allDown ? '{{home.dm.helpDown}}' : roll ? '{{home.dm.helpRoll}}' : rows.length ? (Date.now() - Math.max(T.at, st.srvAt[st.cur.id] || 0) > 6 * 3600000 ? '{{home.dm.turnsOld}}' : '{{home.dm.turnsShared}}') : '{{home.dm.helpAdd}}');
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
       + (btns ? '<div class="row saverow dmturntop">' + btns + '</div>' : '')
       + (says ? '<div class="dmturnsays"><p class="' + (stuck && !over ? 'dmmsg bad' : 'muted') + '" role="status">' + says + '</p>' + (over ? '<button type="button" class="btn" id="dmundo">{{home.dm.undo}}</button>' : '') + '</div>' : '')
@@ -923,7 +932,7 @@
         + '<span class="dmopnum"><span class="dmophp">' + esc('{{plain:home.dm.ovHp hp=' + hp + ' max=' + max + '}}') + '</span>' + (temp ? ' <span class="dmoptemp">' + esc('{{plain:home.dm.ovTemp n=' + temp + '}}') + '</span>' : '')
         + (ac ? ', <span class="dmopac">' + esc('{{plain:home.dm.ovAc n=' + ac + '}}') + '</span>' : '') + '</span>'
         + '<span class="dmopbar' + lvl + '" aria-hidden="true"><span style="transform:scaleX(' + (hp / max).toFixed(3) + ')"></span></span>'
-        + (cond.length || x.conc ? '<span class="small dmopc">' + (cond.length ? esc(cond.join(', ')) : '') + (cond.length && x.conc ? '. ' : '') + (x.conc ? esc('{{plain:home.dm.ovConc spell=' + x.conc + '}}') : '') + '</span>' : '');
+        + (cond.length || x.conc || !hp ? '<span class="small dmopc">' + (hp ? '' : '<b>{{home.dm.foes.down}}</b>' + (cond.length || x.conc ? '. ' : '')) + (cond.length ? esc(cond.join(', ')) : '') + (cond.length && x.conc ? '. ' : '') + (x.conc ? esc('{{plain:home.dm.ovConc spell=' + x.conc + '}}') : '') + '</span>' : '');
       return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';
     }).join('');
     return '<section class="card dmoparty" id="dmoparty">' + secH('🍻', '{{home.dm.ovParty}}')
@@ -1096,7 +1105,7 @@
       case 'dminit': { t.init = !t.init; if (t.init && !count()) t.d = { 20: 1 }; paintTray(); const n = $('#dminit'); if (n) n.focus(); return; }
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; st.trayMsg = ''; return paintTray();
       case 'dmroll': return roll();
-      case 'dmpartyre': { await loadParty(); const r = $('#dmpartyre'); if (r) r.focus(); return; }
+      case 'dmpartyre': { await Promise.all([loadParty(), loadSeats()]); const r = $('#dmpartyre'); if (r) r.focus(); return; }
       // the row whose turn starts: an enemy\'s gets its legendary actions back and rolls to recharge (dm-foes.js)
       case 'dmnext': case 'dmonext': return nextTurn();
       case 'dmdicebtn': case 'dmfab': return diceOpen(b.id);

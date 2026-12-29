@@ -46,7 +46,21 @@ function trWatch(){
 // A new order: kept, drawn, and said when it just became this character's turn (quiet: the first one, on opening the
 // sheet, isn't said: the strip shows it). key = fight + round + whose turn, so Next turn round the table to you
 // again is said again, but a redraw for someone else's new Initiative roll isn't.
-function trSet(v, quiet){
+// While a throw of your own is on its way or still in your hand ("Flick to roll"), a new order waits for it: the strip said
+// "You're next" behind an Initiative die that hadn't been thrown (#1192). The newest one shows once the dice lie, or after 20 s.
+let trHeld = null;   // { v, end, idle, tm }
+function trHold(v){
+  if (trHeld) { trHeld.v = v; return true; }
+  if (!fxBusy && !(SR.flying > 0)) return false;
+  const h = trHeld = { v, end: Date.now() + 20000, idle: 0 }, id = TR.table;
+  // idle twice in a row: between the server's answer and the throw there is a short pause (§23 afterShared)
+  h.tm = setInterval(() => { h.idle = fxBusy || SR.flying > 0 ? 0 : h.idle + 1; if (h.idle < 2 && Date.now() < h.end) return;
+    clearInterval(h.tm); trHeld = null; if (TR.table === id) trSet(h.v, false, true); }, 250);
+  return true;
+}
+function trSet(v, quiet, now0){
+  if (!quiet && !now0 && trHold(v)) return;
+  if (quiet && trHeld) { clearInterval(trHeld.tm); trHeld = null; }   // another table's first order: what waited is old
   const t = trClean(v), was = TR.key, had = !!TR.turns;
   TR.turns = t; TR.key = t && trMine(t) ? t.since + ':' + t.round + ':' + t.cur : '';
   if (!t) TR.open = false;
