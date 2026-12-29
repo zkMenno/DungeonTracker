@@ -117,11 +117,12 @@ routerAdd("POST", "/api/homebrew/{id}/give", (e) => {
   const H = require(`${__hooks}/homebrew_utils.js`), me = e.auth.id, id = e.request.pathValue("id");
   if (!require(`${__hooks}/table_utils.js`).allowSave("homebrew", me)) throw new TooManyRequestsError("{{plain:home.dm.items.slowDown}}");
   let b; try { b = H.checkGive(e.requestInfo().body); } catch (err) { throw new BadRequestError(String(err.message || err)); }
-  const out = []; let no = "";
+  const O = require(`${__hooks}/once_utils.js`), out = []; let no = "", again = false;
   $app.runInTransaction(tx => {
     const T = H.table(tx, b.table);
     let r = null; try { r = tx.findRecordById("homebrew_items", id); } catch (_) {}
     if (!H.mayUse(tx, r, T, me)) { no = "404"; return; }
+    if (O.seen(tx, e, "dmgive")) { again = true; return; }   // the same press again (#1202)
     const co = T.getString("dm") !== me;
     let to = b.to === "all"
       ? tx.findRecordsByFilter("memberships", "table = {:t} && character != ''", "", 50, 0, { t: T.id }).map(s => s.getString("character")).filter(c => !co || !H.hiddenChar(tx, c))
@@ -140,13 +141,14 @@ routerAdd("POST", "/api/homebrew/{id}/give", (e) => {
       g.set("item", item); g.set("text", r.getString("text")); g.set("fromName", T.getString("name").slice(0, H.MAX.from));
       tx.save(g); out.push({ id: g.id, to: c, state: "pending", qty: b.qty });
     });
+    O.keep(tx, e, "dmgive");
   });
   if (no === "404") throw new NotFoundError("{{plain:home.dm.items.gone}}");
   if (no === "nobody") throw new BadRequestError("{{plain:home.dm.items.nobody}}");
   if (no === "seat") throw new BadRequestError("{{plain:home.dm.items.notSeated}}");
   if (no === "pending") throw new BadRequestError("{{plain:home.dm.items.pendingFull}}");
   if (no === "big") throw new BadRequestError("{{plain:home.dm.items.tooBig}}");
-  return e.json(200, { gifts: out });
+  return e.json(200, again ? { again } : { gifts: out });
 }, $apis.requireAuth("users"));
 
 // ── Gifts ──

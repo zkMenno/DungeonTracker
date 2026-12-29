@@ -1,0 +1,20 @@
+// A press counts once (#1202; spec: project doc claude/once-keys-spec.md). The page sends a random key with each press,
+// in the body as `once` (web/sw-register.js onceSend); when no answer came it sends the same key again. The route asks
+// seen() inside its transaction, after its own checks on who may do this, and calls keep() only where it saves: a
+// refused press leaves no key and can be tried again. The key is stored in the same transaction as the change
+// (once_keys, UNIQUE), so there is never one without the other, also after a server restart.
+// A body without `once` (a page from before this, or a script) counts every time, as it always did.
+// Two real presses have two keys. Stored: a hash of the sender, the route and the key, nothing readable.
+const SHAPE = /^[a-z0-9]{20}$/;
+function hash(e, route) {
+  const k = (e.requestInfo().body || {}).once;
+  if (k === undefined || k === null) return "";
+  if (typeof k !== "string" || !SHAPE.test(k)) throw new BadRequestError("once: 20 small letters and digits");
+  return $security.sha256([e.auth.collection().name, e.auth.id, route, k].join("|"));
+}
+const seen = (tx, e, route) => { const k = hash(e, route); return !!k && tx.countRecords("once_keys", $dbx.hashExp({ k })) > 0; };
+function keep(tx, e, route) {
+  const k = hash(e, route); if (!k) return;
+  const r = new Record(tx.findCollectionByNameOrId("once_keys")); r.set("k", k); tx.save(r);
+}
+module.exports = { seen, keep };

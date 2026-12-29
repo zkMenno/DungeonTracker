@@ -75,7 +75,8 @@ routerAdd("POST", "/api/board/scene", (e) => {
   }
 
   if (op === "load" || op === "undo") {
-    let rec = null, fr = null, dropped = 0;
+    const O = require(`${__hooks}/once_utils.js`);
+    let rec = null, fr = null, dropped = 0, undo = op === "load";
     $app.runInTransaction(tx => {
       const T = tx.findRecordById("tables", at.t.id);
       if (T.getString("dm") !== me) throw new NotFoundError("{{plain:server.table.notThere}}");
@@ -83,6 +84,8 @@ routerAdd("POST", "/api/board/scene", (e) => {
       rec = B.boardOf(tx, T.id, true);
       if (op === "load") {
         const sc = mine(tx, b.id);
+        // the same press again (#1202): a second load would put this scene over the one Undo copy
+        if (O.seen(tx, e, "load")) { fr = B.fightRec(tx, T.id); undo = !!undoOf(tx); return; }
         // the board as it is now becomes this table's one Undo (it replaces the one before)
         let old = null; try { old = tx.findFirstRecordByFilter("board_scenes", "dm = {:d} && kind = 'undo' && table = {:t}", { d: me, t: T.id }); } catch (_) {}
         const u = old || new Record(tx.findCollectionByNameOrId("board_scenes"));
@@ -95,7 +98,7 @@ routerAdd("POST", "/api/board/scene", (e) => {
         // one that doesn't fit: no load (the transaction rolls back, the old Undo stays)
         const r = S.lay(tx, T, rec, sc, me, false, "{{plain:server.board.sceneUndoQuota}}");
         fr = r.fr; dropped = r.dropped;
-        const d = B.J(u, "data") || {}; d.added = r.added; d.hid = r.hid; u.set("data", d); tx.save(u);   // the Undo takes these enemies out of the fight again, and unhides those
+        const d = B.J(u, "data") || {}; d.added = r.added; d.hid = r.hid; u.set("data", d); tx.save(u); O.keep(tx, e, "load");   // the Undo takes these enemies out of the fight again, and unhides those
       } else {
         const u = undoOf(tx);
         if (!u) throw new BadRequestError("{{plain:server.board.sceneNoUndo}}");
@@ -105,7 +108,7 @@ routerAdd("POST", "/api/board/scene", (e) => {
         if (S.storedBytes(tx, me) > S.quotaOf(tx, me)) throw new BadRequestError("{{plain:server.board.sceneQuota}}");
       }
     });
-    return answer(rec, fr, { undo: op === "load", dropped });
+    return answer(rec, fr, { undo, dropped });
   }
   throw new BadRequestError("board: bad scene op");
 }, $apis.requireAuth("users"));
