@@ -57,9 +57,7 @@ def flood_cut(rgb, every=False):
     holes = []
     for k in range(1, n):   # a flat grey pocket fully inside: see-through (between legs, inside a ring)
         if k in edge or st[k, 4] < (60 if every else 0.0006 * rgb.shape[0] * rgb.shape[1]): continue
-        if every:
-            if d[lab == k].mean() <= t: out |= lab == k; holes.append(int(st[k, 4]))
-            continue
+        if every: out |= lab == k; holes.append(int(st[k, 4])); continue
         p = d[lab == k]   # only the flat painted grey opens; textured pale glass, marble or snow stays
         ring = (cv2.dilate((lab == k).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & (lab != k)
         if np.median(d[ring]) < 40: continue   # framed by pale paint: a highlight inside glass, snow or marble, keep
