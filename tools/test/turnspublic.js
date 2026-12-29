@@ -67,7 +67,7 @@ check('…current 34: the last 30 rows, current kept', p.list.length === 30 && p
   { const h2 = { cur: 0, list: [{ n: 'Pip', t: 18, c: CA }, { n: HIDDEN, t: null }] }; check('#1188 …nor do hidden figures: no more than there were', names(O(0), F(all(), {}), [], h2) === 'Pip 18,' + HIDDEN && names(O(0), F(all(), {}), [], { cur: 0, list: h2.list.slice(0, 1) }) === 'Pip 18', names(O(0), F(all(), {}), [], h2)); }
   // any fight, any turn, links lost or kept, saved over and over: the players' copy made again never holds more hidden figures
   // than it did (one for the turn aside), never the name of an enemy that is Hidden or fogged, and settles at once
-  { let seed = 1188; const r = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n, wrong = [];
+  { let seed = 1188; const r = n => Math.floor((seed = seed * 48271 % 2147483647) / 2147483647 * n), wrong = [];
     for (let k = 0; k < 20000 && wrong.length < 3; k++) {
       const n = 1 + r(6), hid = i => ['', 'h'][r(2)], mk = () => Array.from({ length: n }, (_, i) => HP('e' + i, 'Foe' + i, hid(i), r(4) ? 7 : 0));
       const rows = Array.from({ length: n }, (_, i) => Object.assign({ k: 'm:row' + i, n: 'Row' + i, t: 9 - i }, r(3) ? { s: true, t: null } : {}));
