@@ -460,7 +460,8 @@ func patreonRoutes(r *router.Router[*core.RequestEvent]) {
 	}
 	r.POST("/api/patreon/start", on(patreonStart)).Bind(apis.RequireAuth("users"))
 	r.GET("/api/patreon/callback", on(patreonCallback))
-	r.POST("/api/patreon/finish", on(patreonFinish)).Bind(apis.RequireAuth("users"))
+	// Patreon's code works once: the page finishing twice gets one answer, not "linked" and "failed" (server/twins.go)
+	r.POST("/api/patreon/finish", on(func(e *core.RequestEvent) error { return twins(e, func() error { return patreonFinish(e) }) })).Bind(apis.RequireAuth("users"))
 	r.GET("/api/patreon/me", on(patreonMe)).Bind(apis.RequireAuth("users"))
 	r.POST("/api/patreon/unlink", on(patreonUnlink)).Bind(apis.RequireAuth("users"))
 	r.POST("/api/patreon/webhook", on(patreonWebhook))

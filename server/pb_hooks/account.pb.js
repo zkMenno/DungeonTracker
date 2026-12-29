@@ -149,6 +149,10 @@ routerAdd("POST", "/api/account/confirm", (e) => {
     if (n >= 3) $app.store().remove(key);
     throw new BadRequestError(n >= 3 ? "{{plain:server.account.tooManyWrongCodes}}" : (st.code2 ? "{{plain:server.account.oneOfTheCodes}}" : "{{plain:server.account.thatCodeIsnT}}"));
   }
+  // a right code works once: taken in one atomic step, so two different answers with it sent at once (two passwords, say)
+  // can't both go through (29 Dec 2026, twicetest.py)
+  let mine = false; $app.store().setFunc(key, old => { mine = !!old; return ""; });
+  if (!mine) throw new BadRequestError("{{plain:server.account.askForACode}}");
   if (st.purpose === "delete") {
     $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id); $app.store().set("del-ok:" + e.auth.id, String(Date.now()));
     return e.json(200, { ok: true, purpose: "delete" });

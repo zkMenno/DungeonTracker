@@ -275,15 +275,17 @@ func jsGate(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	t := time.NewTimer(jsWait)
-	defer t.Stop()
-	select {
-	case slots <- struct{}{}:
-	case <-t.C:
-		return busyError()
-	case <-e.Request.Context().Done():
-		return e.Request.Context().Err()
-	}
-	defer func() { <-slots }()
-	return e.Next()
+	return twins(e, func() error { // the same request twice at once runs once (server/twins.go)
+		t := time.NewTimer(jsWait)
+		defer t.Stop()
+		select {
+		case slots <- struct{}{}:
+		case <-t.C:
+			return busyError()
+		case <-e.Request.Context().Done():
+			return e.Request.Context().Err()
+		}
+		defer func() { <-slots }()
+		return e.Next()
+	})
 }

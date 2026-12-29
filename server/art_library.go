@@ -148,6 +148,11 @@ func uploadArt(e *core.RequestEvent) error {
 		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}
 	defer leave()
+	done, err := bodyFirst(e, bigReadBy) // as the other uploads; the same picture sent twice stops here (server/twins.go)
+	defer done()
+	if err != nil {
+		return err
+	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy)) // 10 MB on a slow line (board_maps.go)
 	packId, monster, src, err := readArtForm(e.Request)

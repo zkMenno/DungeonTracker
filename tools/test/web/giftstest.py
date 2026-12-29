@@ -30,7 +30,7 @@
 # bash tools/verify.sh giftstest. Needs a server started with DDB_FIXTURES set (tools/devserver.sh). Run it once per
 # server start: the server remembers D&D Beyond's answers for 5 minutes, so a second run soon after finds Pip out of
 # the campaign (the set-up check then fails).
-import copy, json, os, sys, threading, time, urllib.parse
+import copy, json, os, sys, threading, time, urllib.parse, uuid
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from screenjoin import screen_join
 from _http import req, _su, user, check, all_ok   # the shared test helpers (#534)
@@ -57,8 +57,9 @@ def mk(tok, owner, ddb, data, vis='party'):
     s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': data, 'visibility': vis}, tok)
     return c if s == 200 else {'id': 'x' * 15, 'err': c}
 setdata = lambda tok, c, data: req('PATCH', '/api/collections/characters/records/' + c['id'], {'data': data}, tok)[0]
-give = lambda tok, frm, to, src, qty, **kw: req('POST', '/api/gifts', dict({'from': frm['id'], 'to': to['id'], 'src': str(src), 'qty': qty}, **kw), tok)
-take = lambda tok, by, frm, src, qty: req('POST', '/api/gifts/take', {'by': by['id'], 'from': frm['id'], 'src': str(src), 'qty': qty}, tok)
+# each request is its own (?n=): the very same one twice at once, or within a second, is a double-click, one gift (server/twins.go; twicetest)
+give = lambda tok, frm, to, src, qty, **kw: req('POST', '/api/gifts?n=' + uuid.uuid4().hex, dict({'from': frm['id'], 'to': to['id'], 'src': str(src), 'qty': qty}, **kw), tok)
+take = lambda tok, by, frm, src, qty: req('POST', '/api/gifts/take?n=' + uuid.uuid4().hex, {'by': by['id'], 'from': frm['id'], 'src': str(src), 'qty': qty}, tok)
 act = lambda tok, gid, what: req('POST', '/api/gifts/%s/%s' % (gid, what), {}, tok)
 cancel = lambda tok, gid: req('DELETE', '/api/gifts/' + gid, tok=tok)
 listed = lambda tok, c: req('GET', '/api/gifts/char/' + c['id'], tok=tok)

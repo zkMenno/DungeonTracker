@@ -18,7 +18,7 @@
 #     the old DM's items (404); a deleted library item takes its pending gifts, its accepted gift stays
 # Accounts made by the test superuser (REVIEW.md R11). Characters from the saved D&D Beyond answers (DDB_FIXTURES), at a
 # code table. Run: python3 tools/test/web/homebrewtest.py [server URL], or bash tools/verify.sh homebrewtest.
-import os, random, sys, threading, urllib.parse
+import os, random, sys, threading, urllib.parse, uuid
 import functools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import _su, user, check, all_ok, form, jpeg
 from screenjoin import screen_join
@@ -43,10 +43,11 @@ check('(set-up: a code table with its DM, a seated co-DM, Pip, Bree, Cade and a 
 
 FLAME = {'name': 'Flame Tongue Shortsword (homebrew)', 'filter': 'Weapon', 'base': 'Shortsword', 'rarity': 'Rare', 'attune': True, 'charges': 3, 'weight': 2 / 0.45,
          'text': 'While you hold this sword, flames burst from it. ' + 'x' * 1951, 'sheet': {'damage': '1d6', 'dmgType': 'Piercing', 'props': ['Finesse', 'Light']}}
-new = lambda n, body, t=T: req('POST', '/api/homebrew', dict(body, table=t), tok(n))
+# each request is its own (?n=): the very same one twice at once, or within a second, is a double-click, one item or gift (server/twins.go; twicetest)
+new = lambda n, body, t=T: req('POST', '/api/homebrew?n=' + uuid.uuid4().hex, dict(body, table=t), tok(n))
 patch = lambda n, i, body, t=T: req('PATCH', '/api/homebrew/' + i, dict(body, table=t), tok(n))
 drop = lambda n, i: req('DELETE', '/api/homebrew/' + i, tok=tok(n))
-give = lambda n, i, to, qty=1, t=T: req('POST', '/api/homebrew/%s/give' % i, {'table': t, 'to': to, 'qty': qty}, tok(n))
+give = lambda n, i, to, qty=1, t=T: req('POST', '/api/homebrew/%s/give?n=%s' % (i, uuid.uuid4().hex), {'table': t, 'to': to, 'qty': qty}, tok(n))
 lib = lambda n, t=T: req('GET', '/api/homebrew?table=' + t, tok=tok(n))
 act = lambda n, g, what: req('POST', '/api/dmgifts/%s/%s' % (g, what), {}, tok(n))
 back = lambda n, g: req('DELETE', '/api/dmgifts/' + g, tok=tok(n))

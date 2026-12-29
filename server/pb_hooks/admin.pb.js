@@ -59,14 +59,18 @@ routerAdd("POST", "/api/admin/login", (e) => {
 // account has no authenticator app yet. left: the seconds the code still works (its own 10 minutes, or less when the
 // password step's ticket runs out first), for the countdown
 routerAdd("POST", "/api/admin/login/email", (e) => {
-  const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""), t = u.ticketGet(id);
+  const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""); let t = u.ticketGet(id);
   if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
   if (Date.now() - t.codeAt < 60000) throw new BadRequestError("{{plain:server.account.aCodeIsOn}}");
   const s = $app.findRecordById("staff", t.staff), m = require(`${__hooks}/mail_utils.js`);
   if (t.key !== s.tokenKey()) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
   if (s.getString("totp_secret")) throw new BadRequestError("{{plain:server.admin.useTheApp}}");   // app set up: no emailed codes (verify)
   if (m.allowMail(s.email(), true)) throw new TooManyRequestsError("{{plain:server.admin.mailBusy}}");
-  t.code = $security.randomStringWithAlphabet(6, "0123456789"); t.codeAt = Date.now(); t.codeTries = 0; u.ticketSet(id, t);
+  // the minute is read and taken in one atomic step: two asks at once send one code (29 Dec 2026, twicetest.py)
+  const now = Date.now(); let busy = true;
+  $app.store().setFunc("stafft:" + id, old => { if (!old) return old; const x = JSON.parse(String(old)); if (now - x.codeAt < 60000) return old;
+    busy = false; x.code = $security.randomStringWithAlphabet(6, "0123456789"); x.codeAt = now; x.codeTries = 0; t = x; return JSON.stringify(x); });
+  if (busy) throw new BadRequestError("{{plain:server.account.aCodeIsOn}}");
   const meta = $app.settings().meta, c = m.codeMail(t.code, "{{plain:emails.codeFor.openAdmin}}", "{{emails.codes.adminNote}}");
   $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: s.email() }],
     subject: "{{plain:emails.codes.adminSubject code=" + t.code + "}}", html: c.html }));
@@ -103,6 +107,9 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   if (!ok) { u.failed(s, fails);
     if (tries >= 5) u.ticketDrop(id);
     throw new BadRequestError(tries >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
+  // the ticket is swapped for one session, in one atomic step: an emailed code sent twice at once signs in once (29 Dec 2026)
+  let mine = false; $app.store().setFunc("stafft:" + id, old => { mine = !!old; return ""; });
+  if (!mine) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
   // a fresh sign-in (password + second step) proves it's the owner: their step-up lock (codeGate) ends too
   u.ticketDrop(id); u.failsClear(s.id); $app.store().remove("stepfail:" + s.id);
   u.log(u.who(s), "signin", "", method === "recovery" ? "recovery code (" + u.recoveryLeft(s) + " left)" : method);
@@ -195,7 +202,13 @@ routerAdd("POST", "/api/admin/invite", (e) => {
   const h = s && s.getString("invite_hash");
   if (!s || !h || s.getInt("invite_until") < Date.now() || !$security.equal($security.sha256(String(b.token || "")), h)) throw new BadRequestError("{{plain:server.admin.inviteGone}}");
   if (pw.length < 12 || Array.from(pw).length > 71 || utf8Len(pw) > 72) throw new BadRequestError("{{plain:server.admin.passwordShort}}");
-  s.setPassword(pw); s.set("invite_hash", ""); s.set("invite_until", 0); s.refreshTokenKey(); $app.save(s);
+  // read and used up in one transaction: the link opened twice at once sets one password (29 Dec 2026, twicetest.py)
+  let used = false;
+  $app.runInTransaction(tx => {
+    s = tx.findRecordById("staff", s.id); if (s.getString("invite_hash") !== h) { used = true; return; }
+    s.setPassword(pw); s.set("invite_hash", ""); s.set("invite_until", 0); s.refreshTokenKey(); tx.save(s);
+  });
+  if (used) throw new BadRequestError("{{plain:server.admin.inviteGone}}");
   require(`${__hooks}/admin_utils.js`).log(s.getString("name") || s.email(), "invite-used", "", "");
   return e.json(200, { email: s.email() });
 });

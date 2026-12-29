@@ -610,7 +610,8 @@ func main() {
 		storageRoutes(se.Router)       // your own storage line: used and quota (server/storage_usage.go, #294)
 		clientErrorRoutes(se.Router)   // script errors from players' devices into the log (server/client_errors.go, #459)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
-		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
+		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate})           // a rush waits here (server/js_gate.go)
+		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtTwinUploads", Func: twinUploads}) // a picture sent twice (server/twins.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtEmailCase", Func: emailCase}) // sign-in emails in any case (server/email_case.go, #451)
 		// After a social sign-in: PocketBase's redirect to its dashboard becomes one to /signed-in (above).

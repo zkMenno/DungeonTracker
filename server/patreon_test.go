@@ -20,12 +20,15 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
+	"github.com/pocketbase/pocketbase/tools/router"
 )
 
 // invented values only: tier 111 is the €1.99 tier, 222 the €3.99 one, 333 a tier not in the config
@@ -207,6 +210,8 @@ type fakePatreon struct {
 	tier    string
 	members string // the members page's JSON
 	down    bool
+	once    bool // a code works once, as Patreon's do
+	used    atomic.Bool
 }
 
 func newFakePatreon(t testing.TB) *fakePatreon {
@@ -220,6 +225,10 @@ func newFakePatreon(t testing.TB) *fakePatreon {
 		case r.URL.Path == "/api/oauth2/token":
 			_ = r.ParseForm()
 			if r.Form.Get("code") != "good-code" || r.Form.Get("client_secret") != "test-secret" || r.Form.Get("redirect_uri") != "https://staging.example.test/api/patreon/callback" {
+				http.Error(w, `{"error":"invalid_grant"}`, 400)
+				return
+			}
+			if f.once && f.used.Swap(true) {
 				http.Error(w, `{"error":"invalid_grant"}`, 400)
 				return
 			}
@@ -492,4 +501,87 @@ func apisNewRouter(app *tests.TestApp) (http.Handler, error) {
 	}
 	patreonRoutes(r)
 	return r.BuildMux()
+}
+
+// Every Patreon write twice in the same moment, and once more after (tools/test/web/twicetest.py does the other routes):
+// Patreon sends a webhook again when an answer was slow, and the page back from Patreon can finish twice.
+func TestPatreonTwice(t *testing.T) {
+	withPatreonEnv(t, patreonEnv)
+	f := newFakePatreon(t)
+	app, who := patreonApp(t)
+	defer app.Cleanup()
+	r, err := apisNewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(path, body string, hdr map[string]string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", path, strings.NewReader(body))
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		req.Body = &router.RereadableReadCloser{ReadCloser: req.Body} // as main's dtBodyLimit
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+	twice := func(fs ...func() *httptest.ResponseRecorder) (out []*httptest.ResponseRecorder) {
+		out = make([]*httptest.ResponseRecorder, len(fs))
+		var wg sync.WaitGroup
+		gate := make(chan struct{})
+		for i, fn := range fs {
+			wg.Add(1)
+			go func() { defer wg.Done(); <-gate; out[i] = fn() }()
+		}
+		close(gate)
+		wg.Wait()
+		return
+	}
+	links := func() int64 { n, _ := app.CountRecords(patreonColl); return n }
+	ana := map[string]string{"Authorization": tokOf(t, who["ana"]), "Content-Type": "application/json"}
+	f.once = true
+	for round := range 10 {
+		// the page back from Patreon finishes twice: both say linked, one link
+		f.used.Store(false)
+		b, _ := json.Marshal(map[string]string{"code": "good-code", "state": makeState(who["ana"].Id, time.Now())})
+		fin := func() *httptest.ResponseRecorder { return send("/api/patreon/finish", string(b), ana) }
+		res := append(twice(fin, fin), fin())
+		for i, x := range res {
+			if x.Code != 200 || !strings.Contains(x.Body.String(), `"linked"`) {
+				t.Fatalf("round %d: finish %d of 3 said %d %s, but the account is linked", round, i+1, x.Code, x.Body)
+			}
+		}
+		if links() != 1 {
+			t.Fatalf("round %d: %d links after two finishes", round, links())
+		}
+		// a webhook delivered twice, then replayed
+		up := hookBody("5001", "active_patron", "111")
+		hook := func() *httptest.ResponseRecorder {
+			return send("/api/patreon/webhook", up, map[string]string{"X-Patreon-Signature": sign(up, "test-hook")})
+		}
+		for _, x := range append(twice(hook, hook), hook()) {
+			if x.Code != 204 {
+				t.Fatalf("round %d: a webhook twice: %d %s", round, x.Code, x.Body)
+			}
+		}
+		if q := quotaFor(app, who["ana"].Id) >> 20; q != 700 || links() != 1 {
+			t.Fatalf("round %d: %d MB and %d links after the same webhook three times, want 700 and 1", round, q, links())
+		}
+		// the daily check twice at once
+		f.members = `{"data":[` + strings.TrimSuffix(strings.TrimPrefix(up, `{"data":`), `}`) + `]}`
+		daily := func() *httptest.ResponseRecorder { patreonDaily(app); return httptest.NewRecorder() }
+		twice(daily, daily)
+		if q := quotaFor(app, who["ana"].Id) >> 20; q != 700 || links() != 1 {
+			t.Fatalf("round %d: %d MB and %d links after two daily checks", round, q, links())
+		}
+		// unlink twice while a webhook comes in: every answer clear, and the link stays gone
+		un := func() *httptest.ResponseRecorder { return send("/api/patreon/unlink", "", ana) }
+		for i, x := range twice(un, un, hook) {
+			if x.Code >= 300 {
+				t.Fatalf("round %d: unlink twice with a webhook: answer %d is %d %s", round, i+1, x.Code, x.Body)
+			}
+		}
+		if links() != 0 {
+			t.Fatalf("round %d: %d links after the unlink", round, links())
+		}
+	}
 }

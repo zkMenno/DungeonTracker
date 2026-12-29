@@ -46,6 +46,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"image"
@@ -613,14 +614,14 @@ func bodyFirst(e *core.RequestEvent, by time.Duration) (done func(), err error) 
 	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(by)) // best effort: a writer that can't set deadlines (tests) runs without
-	w := &uploadCounter{}
-	_, err = io.Copy(w, r.Body)
+	w, h := &uploadCounter{}, sha256.New()
+	_, err = io.Copy(io.MultiWriter(w, h), r.Body)
 	done = func() { uploadBytes.Add(-w.n) }
 	switch {
 	case err == nil:
 		_ = rc.SetReadDeadline(time.Time{})
 		r.Body.(router.Rereader).Reread()
-		return done, nil
+		return done, twinBody(e, h.Sum(nil)) // the same request again, right after the first (server/twins.go)
 	case errors.Is(err, errBodyBudget):
 		return done, e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}

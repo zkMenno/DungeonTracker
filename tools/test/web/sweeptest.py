@@ -23,7 +23,8 @@ SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'a
 
 # ── Sign-in codes in parallel ──────────────────────────────────────────────────────────
 got = []
-def ask(): got.append(req('POST','/api/collections/users/request-otp',{'email':'swa@example.test'})[0])
+def ask(): got.append(req('POST','/api/collections/users/request-otp?n=%d' % threading.get_ident(),   # its own request each: the very same one at once is a double-click, one mail (server/twins.go)
+    {'email':'swa@example.test'})[0])
 th = [threading.Thread(target=ask) for _ in range(12)]
 for t in th: t.start()
 for t in th: t.join()
