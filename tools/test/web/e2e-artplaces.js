@@ -58,6 +58,8 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     ok(at + ' account: no sideways scroll, no errors', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.errs.length && !p.bad.length, [p.errs, p.bad]); await p.context().close();
     p = await page(arch, { width: w, height: h }, sch); await p.goto(B + '/');
     for (const k of ['chars', 'party']) { await p.waitForSelector('[data-hometab=' + k + ']'); await p.click('[data-hometab=' + k + ']'); await p.waitForSelector('.htab[data-tab=' + k + '] .artspot'); await arrived(p);
+      ok(at + ' ' + k + ': the picture stays inside its card', await p.evaluate(k => { const n = document.querySelector('.htab[data-tab=' + k + '] .artspot'), c = n.closest('.card'); if (getComputedStyle(c).overflowY === 'clip') return true;
+        const m = parseFloat(getComputedStyle(n, '::before').marginTop); return n.getBoundingClientRect().top + m >= c.getBoundingClientRect().top - .5; }, k));
       ok(at + ' an empty ' + k + ' list has its picture', await seen(p, '.htab[data-tab=' + k + '] .artspot')); await shot(p, 'empty-' + k + '-' + at); }
     ok(at + ' empty lists: no errors, every picture there', !p.errs.length && !p.bad.length, [p.errs, p.bad]); await p.context().close();
     p = await page(fresh, { width: w, height: h }, sch); await p.goto(B + '/'); await p.waitForSelector('#add'); await shot(p, 'new-' + at); await p.context().close();
