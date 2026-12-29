@@ -94,6 +94,7 @@ class live_session:   # the live connections, spread over loopback addresses on 
     def __init__(s):     # (rtPerAddr, server/realtime_guard.go), so from one address a 1,000-player step measured refused reconnects
         ips = [f'127.0.0.{70 + k}' for k in range(16)] if urllib.parse.urlparse(B).hostname == '127.0.0.1' else [None]
         s.all = [aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0, force_close=True, local_addr=(ip, 0) if ip else None)) for ip in ips]
+    # (its subscribe request opens a connection of its own, so "live connect" times since 29 Dec 2026 hold a handshake)
     def one(s): return random.choice(s.all)   # a connection and its subscribe request: the same address, or the server refuses it
     async def close(s): await asyncio.gather(*[x.close() for x in s.all])
 async def req(s, m, p, body=None, tok=None, timeout=120):

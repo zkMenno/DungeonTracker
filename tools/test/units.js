@@ -69,6 +69,11 @@ withBrowser(async browser => {
     try { unitPass(); } finally { Element.prototype.closest = was; }
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) texts++; return { n, texts }; });
   check('#1200 a pass over a sheet already in feet hardly touches the skip list', cost.texts > 500 && cost.n < 50, cost);
+  // …also when only the text inside changes, with no new element (the pass then gets the text itself)
+  const later = await own.evaluate(async () => { const note = document.querySelector('.ntext'), app = document.createElement('p'); app.textContent = 'x'; document.body.appendChild(app);
+    const deep = n => { while (n.firstChild) n = n.firstChild; return n; }; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    deep(note).data = 'Now 9 m deep'; deep(app).data = 'Reach 9 m'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return { note: note.textContent, app: app.textContent }; });
+  check('#1200 a changed text: a note keeps "9 m", the app\'s own turns into 30 ft', later.note.includes('Now 9 m deep') && later.app === 'Reach 30 ft', later);
   check('#1131 no page errors', !own.errs.length, own.errs); await own.close2();
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
