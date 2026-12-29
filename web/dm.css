@@ -11,9 +11,11 @@
    emoji over a short word in one row of five, and a round 🎲 (safe-area aware) with room under the last card. */
 .dmhead{grid-template-columns:minmax(0,1fr) auto !important;align-items:center}
 .dmheadt{min-width:0;display:grid;gap:2px}
-.dmname{margin:0;font-size:1.375rem;overflow-wrap:anywhere;text-wrap:balance}
+.dmname{display:block;min-width:0;font-size:1.375rem;overflow-wrap:anywhere;text-wrap:balance}
 .dmheadb{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dmtabs{flex-wrap:nowrap}
+.dmhead .sech{align-items:flex-start}   /* a long name wraps beside its icon */
+.dmlayout{display:grid;gap:var(--dmgap);grid-template-columns:minmax(0,1fr)}
 .dmtabs button{transition:transform var(--t-press) var(--ease-out);display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .dmpanel{display:grid;gap:var(--dmgap);min-width:0}
 .dmpanel[hidden]{display:none}
@@ -25,6 +27,17 @@
 /* #868 (D6): the turn order stays in view beside a long enemy list, under the sticky tab bar; a long order scrolls in place */
 .dmcols-combat>.dmcol:first-child{position:sticky;top:calc(88px + var(--stagebar,0px));max-height:calc(100dvh - 104px - var(--stagebar,0px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .dmcols-rolls{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+}
+/* the side menu (web/home.css .homelayout) from 1100 px, as on the account page: the table card and the open tab at its
+   right. The menu says "DM Tools", so the page title is for screen readers only (on a phone the table's name is the title, #1077) */
+@media (max-width:719px),(min-width:68.75em){
+body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media (min-width:68.75em){
+.dmlayout{grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr;gap:var(--dmgap) 32px}
+.dmlayout > *{grid-column:2}
+.dmlayout > .dmtabs{grid-row:1 / span 2}
+.dmcols-combat>.dmcol:first-child{top:calc(16px + var(--stagebar,0px));max-height:calc(100dvh - 32px - var(--stagebar,0px))}
 }
 .dmolast .srlist{margin:0}
 /* the Overview's party (#357 B2): a row per seat, HP bar grows by scaleX (DESIGN.md §4), numbers tabular */
@@ -109,9 +122,9 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 /* a phone at a table (#1077): the table's name is the page's title and Open map sits beside it, so the tabs start on the
    first half of the screen; "DM Tools" stays for screen readers. The button goes under the name when a word of it
    wouldn't fit beside it (min-content: its longest word) */
-body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dmmain .dmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}
 .dmheadt{display:block;min-width:0;flex-grow:1;flex-shrink:1;flex-basis:min-content} .dmheadb{margin-left:auto} .dmhead>.dmban{flex:none;margin-top:-12px}
+.dmmain .dmhead .sech{display:block;margin-bottom:12px} .dmhead .sech .emo{display:none}
 .dmmain .dmname{overflow-wrap:break-word;font-family:var(--f-display);font-size:min(1.4rem,11vw);line-height:1.15}
 }
 /* the tab row on a phone, or with large text on a wider screen: a picture over a short word, each 44 px or more. Where the seven don't
@@ -119,7 +132,7 @@ body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-
    over the gap above the stuck bar is a shadow here, since a box that scrolls cuts off the ::before of home.css. */
 @media (max-width:600px),(max-width:37.5em){
 .dmtabs.hometabs{padding:4px;gap:2px;border-radius:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
-.dmtabs.hometabs button{flex:1 0 auto;min-width:44px;flex-direction:column;gap:0;padding:4px 3px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
+.dmtabs.hometabs button{display:inline-flex;flex:1 0 auto;min-width:44px;flex-direction:column;gap:0;padding:4px 3px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
 .dmtabs .dmte{font-size:1.125rem}
 .dmtabs.hometabs.stuck{box-shadow:0 -9px 0 var(--bg),0 8px 24px rgba(0,0,0,.25)}
 .dmtabs.hometabs::before,.dmtabs.hometabs::after{content:none;position:sticky;z-index:1;flex:none;width:36px;height:auto;box-sizing:border-box;pointer-events:none;color:var(--ink);font-weight:700;font-size:1.5rem;line-height:1;align-content:center}

@@ -50,6 +50,16 @@ const B = watch.B;
   await d.keyboard.press('ArrowRight'); s = await sel(); ok('→ from Settings goes round to Overview', s.tab === 'overview', s);
   await d.keyboard.press('ArrowLeft'); s = await sel(); ok('← from Overview goes round to Settings', s.tab === 'settings', s);
   await d.keyboard.press('Home'); s = await sel(); ok('Home: Overview', s.tab === 'overview', s);
+  // from 1100 px the tabs are the account page's side menu (Menno, 27 Dec): title, list at the left, table card and open tab at its right
+  for (const w of [1100, 1280, 1440]) { await d.setViewportSize({ width: w, height: 900 });
+    const m = await d.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), n = r('.dmtabs'), h = r('#dmhead'), p = r('#dmp-overview'), ys = [...document.querySelectorAll('[data-dmtab]')].map(b => b.getBoundingClientRect());
+      return { title: getComputedStyle(document.querySelector('.dmtabs'), '::before').content, list: ys.every((y, i) => y.height >= 44 && (!i || y.top >= ys[i - 1].bottom)), left: n.right <= h.left && n.right <= p.left, level: Math.abs(n.top - h.top) < 1, under: p.top >= h.bottom && p.left === h.left, h1: r('h1').height <= 1, wide: document.documentElement.scrollWidth <= innerWidth }; });
+    ok(w + ' px: the tabs are a side menu titled DM Tools, level with the table card, the open tab under that card', m.title === '"DM Tools"' && m.list && m.left && m.level && m.under && m.h1 && m.wide, m); }
+  await d.setViewportSize({ width: 1099, height: 900 });
+  ok('1099 px: the bar across the page, as before', await d.evaluate(() => new Set([...document.querySelectorAll('[data-dmtab]')].map(b => Math.round(b.getBoundingClientRect().top))).size === 1));
+  await d.setViewportSize({ width: 1280, height: 900 });
+  await d.keyboard.press('ArrowDown'); s = await sel(); ok('↓ in the side menu: Party', s.tab === 'party' && s.focus === 'party', s);
+  await d.keyboard.press('ArrowUp'); s = await sel(); ok('↑: Overview again', s.tab === 'overview' && s.focus === 'overview', s);
   ok('only the chosen tab is in the Tab order', await d.evaluate(() => [...document.querySelectorAll('[data-dmtab]')].map(b => b.tabIndex).join() === '0,-1,-1,-1,-1,-1,-1'));
   await dmTab(d, 'settings'); await d.reload(); await d.waitForSelector('.dmtabs'); s = await sel();
   ok('a reload keeps the tab in the address (Settings)', s.tab === 'settings' && s.shown.join() === 'settings', s);
@@ -169,6 +179,10 @@ const B = watch.B;
   ok('1440: scrolled down to the Monster book, the turn order is still in view beside it', await d.evaluate(() => { const r = document.querySelector('#dmturns').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2 && r.bottom > 0; }),
     await d.evaluate(() => document.querySelector('#dmturns').getBoundingClientRect().top));
   await d.screenshot({ path: watch.shot('dmtabs-combat16-1440-dark.png') });
+  ok('…and the side menu too, both 16 px from the top', await d.evaluate(() => ['.dmtabs', '.dmcols-combat > .dmcol'].every(q => Math.abs(document.querySelector(q).getBoundingClientRect().top - 16) < 1)));
+  await d.click('[data-dmtab="settings"]');
+  ok('…another tab from down there starts 16 px from the top (or the page is too short to scroll that far)', await d.evaluate(() => { const t = document.querySelector('#dmp-settings').getBoundingClientRect().top; return Math.abs(t - 16) < 2 || t > 16 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2; }));
+  await dmTab(d, 'combat');
   await d.evaluate(() => scrollTo(0, 0));
 
   await shots(390, 844);

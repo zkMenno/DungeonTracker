@@ -112,8 +112,8 @@ footer.foot a{white-space:nowrap}
 } .coffeecard .btn:active{transform:scale(.97)}
 .coffeecard .coffeethanks{margin:0;font-weight:700}
 .coffeecard .coffeeout{margin-top:8px}
-/* one coffee at a time (#969): the footer's coffee line waits until the card has gone (Not now, I already did) */
-body:has(#coffee) .foot-support{display:none}
+/* one coffee at a time (#969): the footer's coffee line hides while the card is in sight, so only on Characters (Menno, 27 Dec) */
+body:has(.htab:not([hidden]) #coffee) .foot-support{display:none}
 .code{font-family:var(--f-num);font-weight:700;background:var(--brass-soft);padding:2px 8px;border-radius:6px;user-select:all}
 @media (max-width:32.5em){
 .ch{flex-wrap:wrap} .ch .open{flex-basis:100%}
@@ -1064,8 +1064,8 @@ body:not(.front) main h2{font-size:1.25rem}
 .homelayout > .hometabs.morer::after{content:"›";display:grid;right:-4px;margin-left:-38px;justify-content:end;padding-right:6px;background:linear-gradient(to right,transparent,var(--surface) 55%)}
 }
 /* The side menu (Menno, 2 Dec, #566): from 1100 px the home page's four tabs are a list down the left, sticky, the open
-   one lit, looking like Help's .helpside; the cards take the rest of the sheet-wide page. The DM screen's .dmtabs
-   aren't in a .homelayout and keep the bar. */
+   one lit, looking like Help's .helpside; the cards take the rest of the sheet-wide page. DM Tools'
+   .dmtabs use it too (Menno, 27 Dec); what differs there is in web/dm.css (.dmlayout). */
 @media (max-width:68.74em){ .homelayout > .htab{margin-top:var(--space-section)} }   /* under the bar: the same room as between cards */
 @media (min-width:68.75em){
 .homelayout{display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:32px;align-items:start}
@@ -1143,18 +1143,30 @@ body:not(.front) main h2{font-size:1.25rem}
 @media (prefers-reduced-motion:reduce){
 .visfold{transition:opacity 150ms ease} @starting-style{ .vismenu[open] .visfold{transform:none} }
 }
-/* ── Top bar ☰ menu on the signed-in pages (topMenu in index.js): the sheet's ☰ button and menu rows ─────── */
+/* ── Top bar ☰ menu on the signed-in pages (topMenu in index.js): the sheet's ☰ button, window and menu rows ─ */
 body > header.top{z-index:3}   /* the open menu lies over the page (main is z-index 1 too) */
 body > main:has(.vismenu[open],.chmore[open]){z-index:2}   /* an open menu at the foot of the page lies over the footer, which hid its last lines at 320 px (#969) */
 .tmbtn{display:inline-grid;place-items:center;padding:8px 12px;color:var(--ink)}
 .tmbtn[aria-expanded="true"]{border-color:var(--brass);color:var(--brass)}
-.tmbox{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(340px,calc(100vw - 28px));box-sizing:border-box;display:grid;gap:8px;padding:12px;
-  border-radius:var(--r-float);border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow-float);text-align:left;font-size:var(--read);color:var(--ink)}
+/* a window over the dimmed page, like the sheet's #menubox (Menno, 27 Dec: as a narrow list its last row fell off the
+   screen). A tap on the dim closes it (index.js) */
+.tmbox{--tmtop:calc(12px + var(--stagebar,0px) + env(safe-area-inset-top,0px));position:fixed;left:0;right:0;margin:0 auto;top:var(--tmtop);z-index:30;width:min(780px,calc(100vw - 28px));max-height:calc(100dvh - var(--tmtop) - 12px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;scroll-padding:64px 0 44px;
+  border-radius:var(--r-float);border:2px solid var(--brass);background:var(--surface);box-shadow:0 0 0 100vmax var(--scrim),var(--shadow-window);text-align:left;font-size:var(--read);color:var(--ink)}
 .tmbox[hidden]{display:none}
-.tmhead{display:flex;align-items:center;gap:12px;padding:2px 2px 12px;border-bottom:1px solid var(--line)}
+.tmbox > *{flex:none}
+/* more rows below: the sheet's "scroll for more" strip (src/app.css .restbox.more); it always keeps its place, over the last rows, so nothing moves when it goes */
+.tmbox::after{content:'▾ scroll for more';flex:none;position:sticky;bottom:-12px;height:44px;margin:-52px -12px 0;display:grid;place-content:end center;padding-bottom:6px;box-sizing:border-box;font-size:.875rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);visibility:hidden}   /* (shown, it takes the tap itself: the row under it is half out of sight) */
+.tmbox.more::after{visibility:visible}
+.tmbar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -12px;padding:6px 8px 6px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+.tmbar h2{margin:0;min-width:0;font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;line-height:1.15;color:var(--brass)}
+.tmx{flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
+.tmx:active{transform:scale(.97)}
+.tmx:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ .tmx:hover{background:color-mix(in srgb,var(--ink) 18%,transparent)} }
+.tmhead{display:flex;align-items:center;gap:12px;padding:0 12px 4px}
 .tmbox .dst{display:grid;gap:0;min-width:0;flex:1}
-.tmbox .dst span{font-size:var(--read);font-weight:400;color:var(--muted);overflow-wrap:anywhere;text-wrap:balance}
-.tmlink{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;padding:12px 12px;border-radius:12px;border:1px solid var(--line);
+.tmbox .dst span{font-size:var(--small);font-weight:400;color:var(--muted);overflow-wrap:anywhere;text-wrap:balance}
+.tmlink{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;padding:8px 12px;min-height:var(--tap);border-radius:var(--r-box);border:1px solid var(--line);
   background:var(--raised);color:var(--ink);font:inherit;cursor:pointer;transition:border-color var(--t-fade) var(--ease),background-color var(--t-fade) var(--ease)}
 @media (hover:hover) and (pointer:fine){
 .tmlink:not([disabled]):hover{border-color:var(--sea)}
@@ -1368,7 +1380,6 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .onbdm a{font-weight:700;white-space:nowrap}
 /* a long or unbroken character name wraps inside its ✕ button instead of pushing the page sideways on a phone (#368) */
 .dmmain .btn.small{min-height:44px}   /* the DM screen's small buttons (Copy code, ✕ name, End this link…): 44 px tall (#368) */
-.tmbox .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
 .unitseg{max-width:372px;margin:4px 0 8px}
 .unitseg button{padding:8px 6px;font-size:.9375rem;white-space:nowrap}   /* "Imperial (ft, lb)" stays on one line at 320 (audit A6) */
 .modeseg{max-width:372px;margin:4px 0 0}
