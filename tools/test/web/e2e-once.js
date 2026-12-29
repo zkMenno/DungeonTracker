@@ -137,6 +137,8 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
     ok('1 a gift, its answer lost: one offer', same(w.keys) && (await gifts('ask=false')).length === 1, [w.keys, (await gifts('ask=false')).length]); await w.off();
     await gear(pip, corPath); await menu(pip, '[data-g="ask"][data-id="' + BOW + '"]'); w = await drop(pip, '/api/gifts/take', 1); await box(pip, pip.cid); await pip.waitForSelector('.toast.geartoast');
     ok('1 a request, its answer lost: one request', same(w.keys) && (await gifts('ask=true')).length === 1, [w.keys, (await gifts('ask=true')).length]); await w.off();
+    // out of the shared campaign again: each run on one server added two names to every "Who gets it?"
+    for (const p of [pip, cor]) await adm('/api/collections/characters/records/' + p.cid, 'PATCH', { verified: false });
     for (const p of [d, s, pip, cor]) ok('no page errors', !p.errs.filter(e => !/ERR_CONNECTION_RESET|429|409|Failed to load resource/.test(e)).length, p.errs);
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL the test stopped: ' + e.stack.split('\n').slice(0, 3).join(' | ')); process.exit(1); });
