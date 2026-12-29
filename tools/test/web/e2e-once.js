@@ -87,6 +87,15 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
     await d.click('#bscpanel [data-sc="undo"]'); await d.waitForSelector('#bscpanel [data-sc="undo"]', { state: 'detached', timeout: 20000 });
     ok('…and Undo brings back the map from before', await at() === '9,7', await at());
 
+    // the line stays down: the panel's own read fails too, and must not say "didn't go through" (the review of #1202)
+    await call(d, '/api/board/move', { table: tid, id: pip.cid, x: 9, y: 7 }); await d.click('#bscpanel [data-sc="askload"]');
+    w = await drop(d, '/api/board/scene', 99); await d.click('#bscpanel [data-sc="load"]'); await said(d, '#bscpanel .bskmsg', /No answer from the server/, 15000); await until(d, () => false, null, 500);
+    ok('2 a scene load and the read after it both without an answer: it still says it may have gone through', w.keys.length > 2 && await said(d, '#bscpanel .bskmsg', UNSURE, 500), await d.textContent('#bscpanel .bskmsg')); await w.off();
+    await d.evaluate(() => { window.__looks = 0; addEventListener('dt-recheck', () => window.__looks++); dispatchEvent(new Event('online')); });
+    ok('…back online the panel reads again and offers Undo', await until(d, () => !!document.querySelector('#bscpanel [data-sc="undo"]:not([disabled])')) && await said(d, '#bscpanel .bskmsg', UNSURE, 500));
+    ok('…once, however many presses had no answer', await d.evaluate(() => window.__looks) === 1, await d.evaluate(() => window.__looks));
+    await d.click('#bscpanel [data-sc="undo"]'); await d.waitForSelector('#bscpanel [data-sc="undo"]', { state: 'detached', timeout: 20000 }); ok('…which brings back the map from before', await at() === '9,7', await at());
+
     // ── the table screen ──
     const c = await b.newContext(Object.assign({ viewport: { width: 1024, height: 768 }, hasTouch: true, locale: 'en-GB' }, O)), s = await c.newPage(); s.setDefaultTimeout(30000); s.errs = []; watch(s, s.errs);
     await s.goto(B + '/tablet#' + (await call(d, '/api/board/link', { table: tid })).j.code);

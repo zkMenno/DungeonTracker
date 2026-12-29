@@ -8,6 +8,7 @@
 #   3 one press on a character at 0 HP: one failed death save. 4 Undo after a doubled load: the board from before it
 #   5 (guard) a refused press leaves no key; a key of another shape is refused
 #   6 (guard) another account's same key is its own; who lost the right gets the refusal of a new press, no numbers
+#   10 (guard; the forced case is hurt-note.js) the DM, the co-DM and two table screens at once: no hit lost (#1181)
 #   7 nobody reads or writes once_keys. 8 the hourly clean-up, down() and up again. 9 a restart between the two
 # Checks 8 and 9 run on a copy of the database with a server of its own (port PB_PORT + 5).
 # Run: bash tools/verify.sh oncetest, or python3 tools/test/web/oncetest.py [server URL]. SAME=20 for the long run.
@@ -140,6 +141,20 @@ def main():
     ok(req('POST', '/api/tables/leave', {'table': w.T, 'character': w.ca}, w.pip)); a = send(r); check('6 (guard) a player who left the table: 404 for a repeated pick', a[0] == 404, a)
     ok(req('POST', '/api/board/link/end', {'table': w.T}, w.dm)); a = send(s); check('6 (guard) a table screen whose link ended: refused', a[0] in (401, 403, 404), a)
     patch('tables', w.T, {'dm': w.breeid}); a = send(d); check('6 (guard) a former DM: 404 for a repeated HP change', a[0] == 404, a)
+
+    # 10 everybody at once: two screens hit the goblin while the DM and the co-DM each save a change of their own
+    w = World(); ok(req('POST', '/api/tables/codm', {'table': w.T, 'character': w.cb}, w.dm)); L = ok(req('POST', '/api/board/link', {'table': w.T}, w.dm)); two = ok(screen_join(req, SU, {'code': L['code']}))['token']
+    f = w.fight()['fight']; f['copies'][0].update(max=999, hp=999); f['copies'] += [dict(f['copies'][0], id='gobc%d' % i, name='Goblin %d' % i, max=999, hp=999) for i in (2, 3)]
+    x = ok(req('POST', '/api/foes/fight', {'table': w.T, 'fight': f}, w.dm)); bad, hps = [], [999, 999, 999]
+    for n in range(40):
+        def save(tok, i, src): g = json.loads(json.dumps(x['fight'])); g['copies'][i]['hp'] -= 1; return req('POST', '/api/foes/fight', {'table': w.T, 'fight': g, 'v': x['v'], 'src': src}, tok)
+        hit = lambda t: send(('/api/board/foehp', {'table': w.T, 'id': 'gobc1', 'delta': 1, 'once': key()}, t))
+        go, out = threading.Barrier(4), []
+        def run(fn): go.wait(); out.append(fn()[0])
+        th = [threading.Thread(target=run, args=(fn,)) for fn in (lambda: hit(w.screen), lambda: hit(two), lambda: save(w.dm, 1, 'dm%dabcd' % n), lambda: save(w.bree, 2, 'co%dabcd' % n))]; [t.start() for t in th]; [t.join() for t in th]
+        x = ok(req('GET', '/api/foes/fight?table=' + w.T, tok=w.dm)); now = [c['hp'] for c in x['fight']['copies']]; hps = [hps[0] - 2, hps[1] - 1, hps[2] - 1]
+        if out != [200] * 4 or now != hps: bad.append([n, out, now, hps]); hps = now
+    check('10 (guard) the DM, the co-DM and two table screens at once, 40 rounds: every hit and both saves stay', not bad, bad[:3])
 
     # 7 closed
     ks = req('GET', '/api/collections/once_keys/records?perPage=1', tok=SU); check('7 once_keys exists and holds keys', ks[0] == 200 and ks[1]['totalItems'] > 0, ks)

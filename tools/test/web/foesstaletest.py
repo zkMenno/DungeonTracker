@@ -9,8 +9,8 @@
 #   • a save sent again after a lost answer (same src, same v) never lays its own change twice
 #   • a save based on the stored version merges nothing; a save without v is the last save winning, as before
 #   • a hit from the table screen in the same instant as a DM's save is never lost (#1181): HITS collisions (default 200),
-#     the save up to 8 ms after the hit, and rounds with the DM, the co-DM and two screens at once. The forced case, which
-#     fails every time without the fix, is tools/test/hurt-note.js
+#     the save up to 8 ms after the hit. The forced case, which fails every time without the fix, is
+#     tools/test/hurt-note.js; the DM, a co-DM and two screens at once: oncetest.py
 #   • a new fight record at the same table (a DM change) never gets the old fight's notes
 # Own account (fst1), a code table it makes itself: no D&D Beyond answers.
 # Run: python3 tools/test/web/foesstaletest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
@@ -125,12 +125,12 @@ while rounds < HITS:
     k = len(made); d, _ = user('fsh%d' % k); m = req('POST','/api/tables',{'name':'Hits','dm':True},d)[1]['table']['id']; made.append((d, m))
     v = req('POST','/api/foes/fight',{'table':m,'fight':BIG},d)[1]['v']; req('POST','/api/board/open',{'table':m},d)
     req('POST','/api/board/layout',{'table':m,'place':[{'k':'f','id':'gobc1','x':1,'y':1,'sz':1,'sp':6}]},d)
-    g = [screen_join(req, SU, {'code':req('POST','/api/board/link',{'table':m},d)[1]['code']})[1]['token'] for _ in range(1)]
+    g = screen_join(req, SU, {'code':req('POST','/api/board/link',{'table':m},d)[1]['code']})[1]['token']
     hp, fight = 9999, req('GET','/api/foes/fight?table='+m,tok=d)[1]['fight']
     for n in range(min(100, HITS - rounds)):
         f = clone(fight); cp(f,'gobc2')['hp'] = 9998 if cp(f,'gobc2')['hp'] == 9999 else 9999; wait = random.random() * .008
         def save(): time.sleep(wait); return req('POST','/api/foes/fight',{'table':m,'fight':f,'v':v,'src':'lap%dabc' % k},d)
-        a, b = at_once(lambda: req('POST','/api/board/foehp',{'table':m,'id':'gobc1','delta':1},g[0]), save)
+        a, b = at_once(lambda: req('POST','/api/board/foehp',{'table':m,'id':'gobc1','delta':1},g), save)
         x = req('GET','/api/foes/fight?table='+m,tok=d)[1]; fight, v, now = x['fight'], x['v'], cp(x['fight'],'gobc1')['hp']; rounds += 1
         if a[0] != 200 or b[0] != 200: bad.append([a, b[0]])
         elif now != hp - 1: lost += 1
