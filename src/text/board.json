@@ -98,7 +98,7 @@
     "more": "{n} more ›",
     "full": "A board holds 60 tokens at most. Take some off first.",
     "backInTray": "{what} went back to the tray.",
-    "where": "Tap the map where they start. The fog lifts around them.",
+    "where": "Tap where they start.",
     "whereMiddle": "Use the middle",
     "placed": "{n} placed on the map.",
     "placedOne": "{name} is on the map.",

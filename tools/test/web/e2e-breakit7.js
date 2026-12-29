@@ -87,7 +87,7 @@ const B = watch.B, { ok, call, until } = watch;
     await call(d, '/api/foes/fight', { table: tid, fight: { types: { b7ty: { id: 'b7ty', name: 'Goblin', ac: 13, hp: 7, atk: [], u: 1000 } }, num: { b7ty: 1 }, init: {}, lair: false, copies: [foe] } });
     const dark = async () => { const l = (await read()).tokens.map(x => x.id); if (l.length) await call(m, '/api/board/layout', { table: tid, remove: l });
       await call(m, '/api/board/fog', { table: tid, reveal: { [map]: { m: 9, dv: false } } }); await call(m, '/api/board/fog', { table: tid, fog: { [map]: '*' } }); await m.reload(); await ready(); await m.waitForSelector('#btray [data-place=c]'); await m.waitForFunction(() => document.querySelector('#bmaps img').style.width); return (await read()).fog[map]; };
-    const all = await dark(), asks = () => m.evaluate(() => /Tap the map where they start/.test(document.querySelector('#btoasts').textContent)), heroes = async () => (await read()).tokens.filter(x => x.k === 'c');
+    const all = await dark(), asks = () => m.evaluate(() => /Tap where they start/.test(document.querySelector('#btoasts').textContent)), heroes = async () => (await read()).tokens.filter(x => x.k === 'c');
     const when = async fn => { for (const end = Date.now() + 6000; Date.now() < end; await m.waitForTimeout(150)) if (fn(await read())) return true; return false; };   // the server's board, asked until fn says yes
     const placed = n => when(x => x.tokens.filter(k => k.k === 'c').length === n);
     await m.click('#btray [data-place=c]');
@@ -105,7 +105,7 @@ const B = watch.B, { ok, call, until } = watch;
     await m.focus('#btray [data-place=c]'); await m.keyboard.press('Enter'); ok('#1187 by keyboard the focus goes to "Use the middle"', await until(m, () => /Use the middle/.test(document.activeElement.textContent), null, 3000));
     await m.keyboard.press('Enter'); ok('#1187 …which places the hero', await placed(1));
     await dark(); await m.click('[data-placeall]');
-    ok('#1187 Place everyone: the enemy stands, the board asks for the party', await until(m, () => /Tap the map where they start/.test(document.querySelector('#btoasts').textContent)) && !(await heroes()).length);
+    ok('#1187 Place everyone: the enemy stands, the board asks for the party', await until(m, () => /Tap where they start/.test(document.querySelector('#btoasts').textContent)) && !(await heroes()).length);
     await m.click('#btoasts .btoast:has(.iconbtn) .iconbtn'); ok('#1187 ✕ stops it', !(await asks()));
     await call(m, '/api/board/fog', { table: tid, fog: { [map]: '' } }); await m.reload(); await ready(); await m.click('#btray [data-place=c]'); ok('#1187 without fog there: placed at once, as before', await placed(1) && !(await asks()));
 
