@@ -1,0 +1,67 @@
+# Throwaway (#1196): the six browser tests alone on GitHub's runner. Never merged; no secrets.
+name: Six tests (throwaway)
+on: { push: { branches: [runner-six-2026-12-29] } }
+permissions: {}
+env:
+  DOCKER_BUILD_RECORD_UPLOAD: false
+  APP: dnd                                  # the image build's cache scope (read only here)
+  WEB_PART: web
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { side: [before, after] } }
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
+      - name: Architecture
+        run: uname -m && node -p 'process.version + " " + process.arch'
+      - run: npm ci --ignore-scripts   # no package's install script runs on the runner (#391)
+      # PocketBase: the Dockerfile's `pb` stage, exported through `pb-bin` (just the binary), read from the image build's
+      # layer cache (scope dnd) when server/ is unchanged; only read from, so it never evicts the image build's layers.
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: PocketBase (the Dockerfile's pb stage)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: pb-bin
+          platforms: linux/arm64
+          outputs: type=local,dest=${{ runner.temp }}/pbout
+          cache-from: type=gha,scope=${{ env.APP }}
+      # The image was built from this checkout's server/, so the binary is current by construction. Docker keeps old file
+      # times though, and tools/devserver.sh rebuilds a binary that looks older than server/ (it has no Go or network here).
+      - run: touch "$RUNNER_TEMP/pbout/pocketbase" && "$RUNNER_TEMP/pbout/pocketbase" --version
+      # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
+      - name: Chromium for Playwright
+        if: env.WEB_PART == 'web'
+        run: |
+          npx playwright install --with-deps chromium
+          echo "CHROMIUM=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
+      # the fake mail server (tools/mailsink.py) for the sign-in code tests needs aiosmtpd
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - run: pip install --no-deps --require-hashes -r tools/test/mailsink-requirements.txt   # pinned with hashes (#91)
+      - name: The six tests
+        env:
+          PB_BIN: ${{ runner.temp }}/pbout/pocketbase
+          PB_WORK: ${{ runner.temp }}/pb
+          PB_PID: ${{ runner.temp }}/pb.pid
+          PB_LOG: ${{ runner.temp }}/pb.log
+          DDB_FIXTURES: ${{ github.workspace }}/tools/test/fixtures/ddb
+          OUT: ${{ runner.temp }}/shots
+          MAILSINK: ${{ runner.temp }}/mailsink.txt
+          HTTPS_PROXY: http://127.0.0.1:9
+          DT_TEST_NO_LIMITS: "1"
+          SIDE: ${{ matrix.side }}
+        run: |
+          export https_proxy=http://127.0.0.1:9; mkdir -p "$OUT"
+          [ "$SIDE" = after ] || cp -r zz-before/. tools/test/web/
+          node tools/build.js >/dev/null && bash tools/devserver.sh reset >/dev/null && bash tools/devserver.sh mail
+          for t in zz-gate320 e2e-homebrew e2e-gatein e2e-helppage e2e-boardcanvas e2e-battery e2e-vispick; do echo "== $t"; node tools/test/web/$t.js http://127.0.0.1:8090 | grep -v '^PASS' || true; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.side }}", path: "${{ runner.temp }}/shots", retention-days: 3 }
