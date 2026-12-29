@@ -55,6 +55,8 @@ const B = watch.B, { ok, call, until } = watch;
     ok('#1192 the strip waits while your own die isn\'t thrown', await p.evaluate(() => /Round 1/.test(document.querySelector('#turnstrip').textContent)));
     await p.evaluate(() => { fxBusy = false; });
     ok('#1192 …and shows once it lies', await until(p, () => /Round 2/.test((document.querySelector('#turnstrip') || {}).textContent || ''), null, 5000));
+    await p.evaluate(() => { fxBusy = true; window.wasStop = D3.stopRemote; D3.stopRemote = () => {}; }); await d.click('#dmnext');
+    ok('#1192 …but someone else\'s dice rolling here hold nothing back', await until(p, () => /Round 3/.test((document.querySelector('#turnstrip') || {}).textContent || ''), null, 5000)); await p.evaluate(() => { fxBusy = false; D3.stopRemote = wasStop; });
     await d.addInitScript(() => { const n = Date.now; Date.now = () => n.call(Date) + 7 * 3600000; }); await d.reload(); await d.waitForSelector('.dmtable', { state: 'attached' }); await dmTab(d, 'combat');
     ok('#1193 seven hours later: it says that Next turn shows it again, not "live"', await until(d, () => /from an earlier session/.test((document.querySelector('.dmturnsays') || {}).textContent || '')), await says());
 

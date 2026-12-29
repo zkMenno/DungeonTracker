@@ -49,12 +49,14 @@ function trWatch(){
 // While a throw of your own is on its way or still in your hand ("Flick to roll"), a new order waits for it: the strip said
 // "You're next" behind an Initiative die that hadn't been thrown (#1192). The newest one shows once the dice lie, or after 20 s.
 let trHeld = null;   // { v, end, idle, tm }
+// (someone else's dice playing here set fxBusy too, but D3.stopRemote with it: those never hold the order back)
+const trThrow = () => SR.flying > 0 || (fxBusy && !(typeof D3 !== 'undefined' && D3.stopRemote));
 function trHold(v){
   if (trHeld) { trHeld.v = v; return true; }
-  if (!fxBusy && !(SR.flying > 0)) return false;
+  if (!trThrow()) return false;
   const h = trHeld = { v, end: Date.now() + 20000, idle: 0 }, id = TR.table;
   // idle twice in a row: between the server's answer and the throw there is a short pause (§23 afterShared)
-  h.tm = setInterval(() => { h.idle = fxBusy || SR.flying > 0 ? 0 : h.idle + 1; if (h.idle < 2 && Date.now() < h.end) return;
+  h.tm = setInterval(() => { h.idle = trThrow() ? 0 : h.idle + 1; if (h.idle < 2 && Date.now() < h.end) return;
     clearInterval(h.tm); trHeld = null; if (TR.table === id) trSet(h.v, false, true); }, 250);
   return true;
 }
