@@ -86,6 +86,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     ok('2. …and says the campaign and DM can now see it, with Undo', /campaign and DM can now see this sheet/.test(joined) && !!(await v.$('#verifynudge [data-vn=undo]')));
     { const r = await rec(vel.chars[0]); ok('2. the server: verified, and shared with the party', r.verified === true && r.visibility === 'party', [r.verified, r.visibility]); }
     await shot(v, 'joined-390');
+    ok('2. …and this open sheet is at the campaign\'s table at once: shared rolls and the map button, no reload (#1185)', await watch.until(v, () => SR.table && SR.table.name === 'Saltreach Crossing' && !!SR.unsub));
     await v.click('#verifynudge [data-vn=undo]'); await v.waitForFunction(() => /Back to Private/.test((document.querySelector('#verifynudge') || {}).textContent || ''));
     ok('2. Undo: back to Private', (await rec(vel.chars[0])).visibility === 'private');
     await v.click('#verifynudge [data-vn=close]');
