@@ -92,12 +92,13 @@ try:
                     continue
                 k, _, val = line.partition(':'); ev[k] = val.strip()
         cid = json.loads(event()['data'])['clientId']
-        s, _ = req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': ['@oauth2']})
+        # our page's subscribe carries Sec-Fetch-Site: same-origin; @oauth2 is refused without it (realtime_guard.go)
+        s, _ = req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': ['@oauth2']}, headers={'Sec-Fetch-Site': 'same-origin'})
         return cid, c, event, s
-    def landing(method, query, form=None):
+    def landing(method, query, form=None, xff=None):
         """The provider's redirect to /api/oauth2-redirect, not followed: (status, Location)."""
         c = http.client.HTTPConnection(urllib.parse.urlsplit(B).netloc, timeout=10)
-        if form is None: c.request(method, '/api/oauth2-redirect?' + urllib.parse.urlencode(query))
+        if form is None: c.request(method, '/api/oauth2-redirect?' + urllib.parse.urlencode(query), headers={'X-Forwarded-For': xff} if xff else {})
         else: c.request(method, '/api/oauth2-redirect', body=urllib.parse.urlencode(form), headers={'Content-Type': 'application/x-www-form-urlencoded'})
         r = c.getresponse(); r.read(); c.close(); return r.status, r.getheader('Location')
     cid, conn, event, s0 = realtime()
@@ -115,6 +116,15 @@ try:
     cid, conn, event, _ = realtime()
     st, loc = landing('POST', None, {'state': cid, 'code': 'abc'})
     check('Apple\'s way (a form post): /signed-in with 303', st == 303 and loc == '/signed-in', [st, loc])
+    conn.close()
+    # The redirect must come from the waiting tab's own address (PocketBase). realtime_guard.go relies on it, so it's pinned
+    cid, conn, event, _ = realtime()
+    st, loc = landing('GET', {'state': cid, 'code': 'other'}, xff='203.0.113.9')
+    req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': ['@oauth2']}, headers={'Sec-Fetch-Site': 'same-origin'})
+    landing('GET', {'state': cid, 'code': 'own'})
+    got = json.loads(event().get('data') or '{}').get('code')
+    check('a redirect from another address than the waiting tab: failed, and nothing sent to the tab',
+          st == 307 and loc == '/signed-in?failed=1' and got == 'own', [st, loc, got])
     conn.close()
     st, loc = landing('GET', {'state': 'no-such-client', 'code': 'abc'})
     check('an unknown or old state: /signed-in?failed=1', st == 307 and loc == '/signed-in?failed=1', [st, loc])

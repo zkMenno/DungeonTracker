@@ -18,7 +18,9 @@ def live():
     while b'clientId' not in buf: buf += s.recv(4096)
     return s, re.search(rb'"clientId":"([a-zA-Z0-9]+)"', buf).group(1).decode()
 # Subscribes a client to topics: the status (204 when accepted).
-sub = lambda cid, topics, tok=None: req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': topics}, tok)[0]
+# A browser sends Sec-Fetch-Site on this POST; our own page's is "same-origin" (the default here). site=None sends
+# neither header, standing in for an old browser or a non-browser client; another value stands in for a page elsewhere.
+sub = lambda cid, topics, tok=None, site='same-origin': req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': topics}, tok, headers=({'Sec-Fetch-Site': site} if site else None))[0]
 
 su = req('POST', '/api/collections/_superusers/auth-with-password', {'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
 name = 'rtguard%d' % (int(time.time()) % 100000)
@@ -31,6 +33,14 @@ socks = []
 
 c, cid = live(); socks.append(c)
 check('signed out: the connect event and social sign-in may be subscribed', sub(cid, ['PB_CONNECT', '@oauth2']) == 204)
+# Only our own pages may ask for the sign-in topic (realtime_guard.go sameOriginSubscribe).
+check('a page on another site may not subscribe to the sign-in topic (@oauth2)', sub(cid, ['@oauth2'], site='cross-site') == 403)
+check('…nor one on another subdomain (same-site: staging vs live)', sub(cid, ['@oauth2'], site='same-site') == 403)
+check('…nor a request with no Sec-Fetch-Site and no Origin', sub(cid, ['@oauth2'], site=None) == 403)
+check('…nor another address speak for this connection, whatever its headers say (PocketBase; the rule above needs it)',
+      req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': ['@oauth2']}, xff='203.0.113.9', headers={'Sec-Fetch-Site': 'same-origin'})[0] == 400)
+check('…while our own page (same-origin) still subscribes it, so sign-in keeps working', sub(cid, ['@oauth2']) == 204)
+check('a cross-site request may still take PB_CONNECT (only the sign-in topic is tied to our pages)', sub(cid, ['PB_CONNECT'], site='cross-site') == 204)
 check('signed out: a record topic is dropped, not refused (the request still answers 204)', sub(cid, ['PB_CONNECT', 'play/'+pl['id']]) == 204)
 guest = c
 for t in ['play/*', 'characters/*', 'notes/*', 'memberships/*', 'roll_feeds/*', 'tables/*']:
