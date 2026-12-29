@@ -39,7 +39,8 @@ const NET = { offline: false, downloadThroughput: 1.6e6 / 8, uploadThroughput: 7
 const BUDGET = {
   // kb: measured 25 Dec 2026 (#1150, after #1147) plus 5 % (the lean pass's advice, #1105). Home cold 584, first 587; try 425,
   // 436; sheet 478, 587; DM 244, 243; board 292, 281. The warm ones stay as they were (KB: home 0, try 1, sheet 32, DM 4),
-  // the board's (14) is new. DM cold was 230 (Menno, 10 Dec, #787); chests, gifts and homebrew came after it. The board has no time budgets: its frames and CPU are tools/test/web/board-perf.js's.
+  // the board's (14) is new. DM cold was 230 (Menno, 10 Dec, #787); chests, gifts and homebrew came after it. The board's times: 29 Dec 2026 (#1200), ready 3.4 s cold and 1.9 s warm, plus half;
+  // its frames and idle CPU are tools/test/web/board-perf.js's.
   'home cold':  { kb: 613, lcp: 2500, tbt: 1500 },
   'home warm':  { kb: 60, lcp: 1200, tbt: 800 },
   'try cold':   { kb: 446, ready: 6500, tbt: 2500 },
@@ -52,10 +53,10 @@ const BUDGET = {
   'try first':   { kb: 458 },
   'dm first':    { kb: 255 },
   'sheet first': { kb: 616 },
-  'board cold':  { kb: 307 },
+  'board cold':  { kb: 307, ready: 5200, tbt: 800 },
   'board first': { kb: 295 },
-  'board warm':  { kb: 30 },
-  engine:       { derive: 80, render: 1500, tap: 400 },
+  'board warm':  { kb: 30, ready: 3000, tbt: 600 },
+  engine:       { derive: 80, render: 900, tap: 400 },   // render: 0.4 to 0.5 s on 29 Dec 2026; 1500 let 1.2 to 1.4 s through (#1200)
 };
 
 // ── The edge (Caddy's part) ────────────────────────────────────────────────────────────────────────────────

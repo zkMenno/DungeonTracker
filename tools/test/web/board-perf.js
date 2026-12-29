@@ -13,6 +13,8 @@
 // frames drawn, style recalcs and layouts, and the timers and animation frames the page asked for.
 // Usage: node tools/test/web/board-perf.js [server URL] (default http://127.0.0.1:8090, a local server made by
 // tools/devserver.sh or tools/verify.sh). Makes invented accounts there. Prints a table; JSON to $OUT/board-perf.json.
+// GOBLINS=32 makes it 40 tokens (4 goblins, 12 tokens without it). WALLS=1 with FOG=1 REVEAL=1: 60 walls and 4 open doors, so heroes
+// see by sight (#1200).
 // CASES=laptop4,phone6 picks cases. FOG=1 puts the whole map under fog of war first (#338); with REVEAL=1 too, the
 // fog lifts around heroes as they move (#358: SEL=1's drop then lifts fog on every board). DRAW=1 puts 40 drawn lines
 // across the map before each case (#343: the most a table keeps; they live a minute, so they're drawn again per case). Not part of the test suite: it measures, it doesn't pass or fail.
@@ -45,14 +47,14 @@ async function setup() {
   }
   const t = await api('POST', '/api/tables', { name: 'Perf', dm: true }, dm.token), T = t.table.id;
   const goblin = { id: 'gob1', name: 'Goblin', ac: 15, hp: 7, ib: 2, atk: [] }, ogre = { id: 'ogr1', name: 'Ogre', ac: 11, hp: 59, ib: -1, atk: [] };
-  const copies = [1, 2, 3, 4].map(i => ({ id: 'g' + i + 'aa', t: 'gob1', name: 'Goblin ' + i, max: 7, hp: i === 1 ? 2 : 7 })).concat([{ id: 'o1aaa', t: 'ogr1', name: 'Ogre', max: 59, hp: 59 }]);
-  await api('POST', '/api/foes/fight', { table: T, fight: { types: { gob1: goblin, ogr1: ogre }, copies, num: { gob1: 4, ogr1: 1 }, init: {} } }, dm.token);
+  const NG = +process.env.GOBLINS || 4, copies = Array.from({ length: NG }, (_, i) => i + 1).map(i => ({ id: 'g' + i + 'aa', t: 'gob1', name: 'Goblin ' + i, max: 7, hp: i === 1 ? 2 : 7 })).concat([{ id: 'o1aaa', t: 'ogr1', name: 'Ogre', max: 59, hp: 59 }]);
+  await api('POST', '/api/foes/fight', { table: T, fight: { types: { gob1: goblin, ogr1: ogre }, copies, num: { gob1: NG, ogr1: 1 }, init: {} } }, dm.token);
   for (const p of players) await api('POST', '/api/tables/join', { code: t.code, character: p.c.id }, p.a.token);
   await api('POST', '/api/board/open', { table: T }, dm.token);
   const k = '----perf' + tag, img = mapJpeg();
   const body = Buffer.concat([Buffer.from(`--${k}\r\nContent-Disposition: form-data; name="file"; filename="map.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`), img, Buffer.from(`\r\n--${k}--\r\n`)]);
   await api('POST', '/api/board/map/' + T, null, dm.token, { type: 'multipart/form-data; boundary=' + k, body });
-  const place = players.map((p, j) => ({ k: 'c', id: p.c.id, x: 8 + 3 * j, y: 6 })).concat(copies.map((c, j) => ({ k: 'f', id: c.id, x: 9 + 3 * j, y: 12 })));
+  const place = players.map((p, j) => ({ k: 'c', id: p.c.id, x: 8 + 3 * j, y: 6 })).concat(copies.map((c, j) => ({ k: 'f', id: c.id, x: j < 9 ? 9 + 3 * j : 3 + (j % 17) * 2, y: j < 9 ? 12 : 14 + Math.floor(j / 17) * 2 })));
   await api('POST', '/api/board/layout', { table: T, grid: { sq: 100, ox: 0, oy: 0 }, place }, dm.token);
   const fx = (f, summons) => api('POST', '/api/board/fx', Object.assign({ table: T, op: 'place', fx: f }, summons ? { summons } : {}), dm.token);
   await fx({ sp: 'Fog Cloud', by: 'dm', sh: 'sphere', a: 4, x: 12, y: 9, ob: true });
@@ -63,6 +65,9 @@ async function setup() {
   if (process.env.FOG === '1') { const m = (await api('GET', '/api/collections/board_maps/records?perPage=5', null, dm.token)).items[0];
     await api('POST', '/api/board/fog', { table: T, fog: { [m.id]: '*' } }, dm.token);
     // REVEAL=1 too (#358): "Reveal around heroes" on (9 m, darkvision counts), so every hero's move lifts fog
+    // WALLS=1 (with FOG=1 REVEAL=1): 60 walls and 4 doors too, so heroes see by sight (#481) and what they saw stays dim (#939)
+    if (process.env.WALLS === '1') { const w = []; for (let i = 0; i < 60; i++) { const x = 2 + (i % 12) * 3, y = 2 + Math.floor(i / 12) * 3; w.push(i % 2 ? [x, y, x + 2, y] : [x, y, x, y + 2]); }
+      await api('POST', '/api/board/walls', { table: T, map: m.id, walls: { add: w.map((a, i) => ({ i: 'w' + String(i).padStart(3, '0'), a: a.map(v => v * 100), k: i % 15 === 7 ? 'd' : 'w', ...(i % 15 === 7 ? { s: 'o' } : {}) })) } }, dm.token); }
     if (process.env.REVEAL === '1') await api('POST', '/api/board/fog', { table: T, reveal: { [m.id]: { m: 9, dv: true } } }, dm.token); }
   const b = (await api('POST', '/api/board/open', { table: T }, dm.token)).board;
   return { T, dm, player: players[1].a, senders: [dm.token].concat(players.map(p => p.a.token)), tokens: b.tokens.length, fx: b.fx.length };

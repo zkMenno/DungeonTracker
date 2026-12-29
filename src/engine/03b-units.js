@@ -69,9 +69,10 @@ function unitPass(root){
     const uu = el.getAttribute('data-uu'); if (uu && el.textContent !== (uu === 'kg' ? 'lb' : 'ft')) el.textContent = uu === 'kg' ? 'lb' : 'ft';
     for (const a of ['aria-label', 'title', 'aria-valuetext']) { const v = el.getAttribute(a); if (v) { const t = unitText(v); if (t !== v) el.setAttribute(a, t); } }
   }
-  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest(UNIT_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  // the text first, then the skip list: closest() with that many selectors on every text node was half of a full redraw (#1200)
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const todo = []; for (let n = root.nodeType === 3 ? root : walk.nextNode(); n; n = walk.nextNode()) if (/\d|metre/.test(n.data)) todo.push(n);
-  for (const n of todo) { const t = unitText(n.data); if (t !== n.data) n.data = t; }
+  for (const n of todo) { const t = unitText(n.data); if (t !== n.data && !(n.parentElement && n.parentElement.closest(UNIT_SKIP))) n.data = t; }
 }
 // everything drawn later (repaints, drawers, the dock, tooltips) gets the same pass; changing a text node fires the
 // observer again, but the converted text has nothing metric left, so it stops there
