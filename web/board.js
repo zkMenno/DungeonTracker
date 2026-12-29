@@ -990,7 +990,7 @@
   // idle; two fingers still pan. Undo (8 s) sets only those cells back, on the fog as it is then, so a change someone
   // made meanwhile stays. The DM and co-DM only (the fog route is theirs). Not in the board's shared Undo, like all fog.
   function roomStart(add, m) {
-    roomStop();
+    roomStop(); putStop();
     const el = toast(add ? '{{plain:board.fog.hideHint}}' : '{{plain:board.fog.revealHint}}'); if (!el) return;
     st.room = { add: add ? 1 : 0, map: m.id };
     el.classList.add('broom'); clearTimeout(el.tm);
@@ -1004,6 +1004,25 @@
     const r = st.room; if (!r) return; st.room = null; clearTimeout(r.tm); document.body.classList.remove('rooming');
     if (r.el && r.el.isConnected) r.el.remove();
   }
+  // A hero placed with a press on the tray lands in the middle of the screen. With "Lift fog as heroes move" on and fog there,
+  // that uncovered a room nobody had reached, for everyone (#1187). So then the board asks where: the next tap on the map
+  // places them there (a drag still moves the map), the hint's button puts them in the middle after all (the keyboard's way).
+  // It ends as Reveal here does: after the tap, on Escape, the ✕ or 30 s idle.
+  const fogAt = w => { const m = mapNear(w.x, w.y); if (!m || !(st.board.reveal || {})[m.id]) return false;
+    const g = fogCells(m), r = rectOf(m), bits = fogDecode((st.board.fog || {})[m.id], g.w * g.h), at = (v, a, len, px, n) => Math.min(n - 1, Math.max(0, Math.floor((v - a) / len * px / g.c)));
+    return !!bits && !!bits[at(w.y, r.y, r.h, m.h, g.h) * g.w + at(w.x, r.x, r.w, m.w, g.w)]; };
+  function putAsk(run) {   // run(sx, sy): place them at this point of the screen
+    putStop(); roomStop(); if (st.mode) { closePanel(); paintBar(); }
+    { const w = $('#bwtools:not([hidden]) [data-wact="done"]'); if (w) w.click(); }   // Walls take their taps themselves
+    const el = toast('{{plain:board.tray.where}}'); if (!el) return;
+    clearTimeout(el.tm);
+    const b = document.createElement('button'), x = document.createElement('button');
+    b.type = x.type = 'button'; b.className = 'btn small'; b.textContent = '{{plain:board.tray.whereMiddle}}'; b.addEventListener('click', () => { putStop(); run(); });
+    x.className = 'iconbtn'; x.setAttribute('aria-label', '{{plain:sheet.header.close}}'); x.textContent = '✕'; x.addEventListener('click', putStop);
+    el.append(b, x); st.put = { run, el, tm: setTimeout(putStop, 30000) }; document.body.classList.add('rooming');
+    if (document.activeElement && document.activeElement.matches(':focus-visible')) b.focus();   // from the keyboard: straight to the button
+  }
+  function putStop() { const r = st.put; if (!r) return; st.put = null; clearTimeout(r.tm); document.body.classList.remove('rooming'); if (r.el.isConnected) r.el.remove(); }
   function roomToast(add, undo) { undoToast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}', () => roomUndo(undo)); }
   function roomUndo(undo) {
     const send = {};
@@ -1996,6 +2015,8 @@
     if (st.room && st.isDm && st.live && !fogPan && visibleMaps().length) {
       const tool = st.fogTool; st.fogTool = Object.assign({}, tool, { rect: true, add: !!st.room.add }); fogBegin(e); st.fogTool = tool;
       pan.room = { add: st.room.add, tool, map: st.room.map }; clearTimeout(st.room.tm); capture(stage(), e.pointerId); return; }
+    // a hero waiting for its place (#1187): a tap puts it there, on a token or a cover too; a drag moves the map
+    if (st.put && !/^(grid|maps)$/.test(st.mode)) { pan = { kind: 'view', put: true, sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; capture(stage(), e.pointerId); return; }
     if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; capture(stage(), e.pointerId); return; }
     if (tool && tool.active && tool.active() && !/^(grid|maps|fog)$/.test(st.mode) && tool.down(e, tokEl ? tokEl.dataset.id : '')) {
       toolPid = e.pointerId; capture(stage(), e.pointerId); return; }
@@ -2142,6 +2163,7 @@
     }
     if (!pan) return;
     const was = pan; pan = null; clearTimeout(was.hold); loupeOff();
+    if (was.put && !was.moved) { if (e.type === 'pointerup' && st.put) { const { run } = st.put; putStop(); run(e.clientX, e.clientY); } return; }
     if (was.kind === 'corner') { if (e.type === 'pointerup') cornerTap(e); return; }
     if (was.kind === 'fog') { fogEnd(was, e.type === 'pointerup'); return; }
     if (was.kind === 'box') { boxShow(null); if (was.moved && e.type === 'pointerup') { if (!boxPick({ x: was.sx, y: was.sy }, { x: e.clientX, y: e.clientY })) toast('{{plain:board.tokens.boxNone}}'); } else if (!was.moved) selClear(); return; }
@@ -2320,6 +2342,7 @@
     if (mod || e.altKey) return;
     if (e.key === 'Escape' && st.ask) { closeAsk(false); return; }
     if (e.key === 'Escape' && st.room) { roomStop(); return; }
+    if (e.key === 'Escape' && st.put) { putStop(); return; }
     // Delete or Backspace (#538 job 2): the DM's picked enemies (else the one whose card is open), or the selected cover;
     // stickers, walls and lights have theirs in their own files
     if ((e.key === 'Delete' || e.key === 'Backspace') && st.live && st.board) {
@@ -2665,7 +2688,7 @@
 
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
-    roomStop();   // a "Reveal here" waiting for its drag ends when a tool opens (#866)
+    roomStop(); putStop();   // a "Reveal here" waiting for its drag ends when a tool opens (#866), a hero waiting for its place too
     if (st.panel === which) { closePanel(); return; }
     st.lineup = '';
     st.panel = which; st.mapLib = false; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : which === 'fog' ? 'fog' : ''; st.corners = [];
@@ -3033,20 +3056,31 @@
   }
   // a group from the tray (#864): its members in one cluster where it was dropped, else the middle of the screen; one
   // layout call, so one step of the board's Undo
-  async function placeGroup(key, sx, sy) {
+  async function placeGroup(key, sx, sy, sure) {
+    if (key === 'party' && sx == null && !sure && fogAt(toWorld(innerWidth / 2, innerHeight / 2))) { putAsk((x, y) => placeGroup(key, x, y, true)); return; }
     const on = new Set((st.board.tokens || []).map(t => t.id)), chars = st.members.filter(m => !on.has(m.character)), foes = st.fight ? (st.fight.copies || []).filter(c => !on.has(c.id)) : [];
     const g = trayGroups(chars, foes).find(x => x.key === key); if (!g) return;
     if (!g.foe && !isTablet()) await Promise.all(g.ids.filter(id => !st.chars[id]).map(id => readSheet(id).catch(() => {})));
     const w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy);
     groupPut(cluster(g.ids.map(id => trayToken(g.foe ? 'f' : 'c', id)), w.x, w.y), g.name, g.ids.length);
   }
+  // the fog a placing lifted, as roomUndo takes it: its Undo fogs those cells again (#1187; before, the heroes left and the
+  // room stayed open on every player's map)
+  function fogLifted(was) {
+    const undo = {};
+    for (const m of visibleMaps()) { const g = fogCells(m), n = g.w * g.h, a = fogDecode(was[m.id], n), b = a && (fogDecode((st.board.fog || {})[m.id], n) || new Uint8Array(n)); if (!a) continue;
+      const ch = []; a.forEach((x, i) => { if (x && !b[i]) ch.push(i); }); if (ch.length) undo[m.id] = { n, ch, v: 1 }; }
+    return undo;
+  }
   // one call for the lot; the top bar's ↶ then takes the whole group back off the map (Remove's way back, #538 job 2:
   // the server's history has no "placed" entry). At most 60 tokens on a board (board_utils.js MAX_TOKENS)
   function groupPut(put, what, want, back) {   // back: what else its Undo puts back (a Hidden enemy's Hidden)
     if (!put.length) { toast('{{plain:board.tray.noRoom}}', 'bad'); return; }
     if ((st.board.tokens || []).length + put.length > 60) { toast('{{plain:board.tray.full}}', 'bad'); return; }
+    const was = st.isDm && put.some(t => t.k === 'c') ? Object.assign({}, st.board.fog) : null;
     return layout({ place: put }).then(ok => { if (!ok) return;
-      const run = () => layout({ remove: put.map(t => t.id) }).then(ok => { if (!ok) return; if (back) back(); toast('{{plain:board.tray.backInTray what=' + what + '}}'); }), mine = putBack = { what, run };
+      const lit = was && fogLifted(was);
+      const run = () => layout({ remove: put.map(t => t.id) }).then(ok => { if (!ok) return; if (lit) roomUndo(lit); if (back) back(); toast('{{plain:board.tray.backInTray what=' + what + '}}'); }), mine = putBack = { what, run };
       // the toast's own Undo (#1026: a tablet has no Ctrl+Z), the same step as ↶; nothing once something else came after
       undoEl = undoToast(want > put.length ? '{{plain:board.tray.someLeft n=' + put.length + ' left=' + (want - put.length) + '}}' : put.length === 1 ? '{{plain:board.tray.placedOne name=' + what + '}}' : '{{plain:board.tray.placed n=' + put.length + '}}',
         () => { if (putBack === mine) step('undo'); }); paintBar(); });
@@ -3062,11 +3096,16 @@
     if (m) { const r = rectOf(m), p = toWorld(left, 0), q = toWorld(innerWidth, innerHeight), x0 = Math.max(r.x, Math.min(p.x, q.x)), x1 = Math.min(r.x + r.w, Math.max(p.x, q.x)), [l, w] = x1 > x0 ? [x0, x1 - x0] : [r.x, r.w];
       a = { x: l + w / 4, y: mid.y }; b = { x: l + w * 3 / 4, y: mid.y }; }
     const heroes = chars.filter(m => !(st.hidSeats && st.hidSeats.has(m.character)));
+    if (heroes.length && fogAt(a)) {   // the enemies now, the party where the DM taps (#1187); its Undo takes the enemies back too
+      const all = '{{plain:board.tray.all}}', foe = cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy); if (foe.length) await groupPut(foe, all, foes.length);
+      putAsk((x, y) => { const w = toWorld(x == null ? innerWidth / 2 : x, y == null ? innerHeight / 2 : y), first = putBack;
+        groupPut(cluster(heroes.map(m => trayToken('c', m.character)), w.x, w.y), all, heroes.length, first && foe.length && first.what === all ? () => layout({ remove: foe.map(t => t.id) }) : null); }); return; }
     groupPut(cluster(heroes.map(m => trayToken('c', m.character)), a.x, a.y, busy).concat(cluster(foes.map(c => trayToken('f', c.id)), b.x, b.y, busy)), '{{plain:board.tray.all}}', heroes.length + foes.length);
   }
   // place a party character or an enemy from the tray: where it was dropped, or the middle of the screen, on the nearest
   // free spot inside the map; ↶ or the toast's Undo takes it back (#1026)
-  async function place(kind, id, sx, sy) {
+  async function place(kind, id, sx, sy, sure) {
+    if (kind === 'c' && sx == null && !sure && fogAt(toWorld(innerWidth / 2, innerHeight / 2))) { putAsk((x, y) => place(kind, id, x, y, true)); return; }
     if (kind === 'c' && !st.chars[id] && !isTablet()) await readSheet(id);   // its speed, when the DM may read that sheet
     const w = toWorld(sx == null ? innerWidth / 2 : sx, sy == null ? innerHeight / 2 : sy), what = info({ k: kind, id }).name;
     const put = back => groupPut(cluster([trayToken(kind, id)], w.x, w.y), what, 1, back);
@@ -3079,6 +3118,8 @@
   }
 
   // ── Clicks ──────────────────────────────────────────────────────────────────────────────────────────────
+  // a tool picked on the rail (Walls, Draw, Reveal here…) ends the wait for a hero's place: the next tap is the tool's (#1187)
+  addEventListener('click', e => { if (st.put && e.target.closest && e.target.closest('#bbar')) putStop(); }, true);
   function onClick(e) {
     const b = e.target.closest('button,[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act;
