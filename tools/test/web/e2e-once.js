@@ -60,7 +60,7 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
     ok('…and the map shows the stored HP', await label(d, pip.cid, ', ' + hp + ' of ') && (await play(pip)).hp === hp, [hp, (await play(pip)).hp]); await d.screenshot({ path: watch.shot('once-map-1280.png') }); await w.off();
     w = await drop(d, '/api/board/hp', 1, { then: 429 }); await hurt(d, 2); hp -= 2; await until(d, () => false, null, 300); await idle(d); ok('2 the second try refused (too many requests): the stored HP too', await label(d, pip.cid, ', ' + hp + ' of ') && w.keys.length === 2 && (await play(pip)).hp === hp, [w.keys, hp, (await play(pip)).hp]); await w.off();
     { const keys = []; const see = r => { if (/\/api\/board\/hp$/.test(r.url())) keys.push(r.postDataJSON().once); }; d.on('request', see);
-      await d.fill('#bpamt', '2'); await d.click('#bpop [data-act="hp"][data-d="-1"]'); await d.fill('#bpamt', '2'); await d.click('#bpop [data-act="hp"][data-d="-1"]'); hp -= 4;
+      for (let i = 0; i < 2; i++) await d.evaluate(() => { document.querySelector('#bpamt').value = '2'; document.querySelector('#bpop [data-act="hp"][data-d="-1"]').click(); }); hp -= 4;   // (one step: a redraw between typing and pressing emptied the box)
       ok('3 (guard) two quick presses: two keys, and both count', await label(d, pip.cid, ', ' + hp + ' of ') && keys.length === 2 && keys[0] !== keys[1] && (await play(pip)).hp === hp, [keys, hp, (await play(pip)).hp]); d.off('request', see); }
 
     // ── 4 an enemy on the DM's map ──
@@ -90,11 +90,14 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
     // the line stays down: the panel's own read fails too, and must not say "didn't go through" (the review of #1202)
     await call(d, '/api/board/move', { table: tid, id: pip.cid, x: 9, y: 7 }); await d.click('#bscpanel [data-sc="askload"]');
     w = await drop(d, '/api/board/scene', 99); await d.click('#bscpanel [data-sc="load"]'); await said(d, '#bscpanel .bskmsg', /No answer from the server/, 15000); await until(d, () => false, null, 500);
-    ok('2 a scene load and the read after it both without an answer: it still says it may have gone through', w.keys.length > 2 && await said(d, '#bscpanel .bskmsg', UNSURE, 500), await d.textContent('#bscpanel .bskmsg')); await w.off();
+    ok('2 a scene load and the read after it both without an answer: it still says it may have gone through', w.keys.length > 2 && await said(d, '#bscpanel .bskmsg', UNSURE, 500), await d.textContent('#bscpanel .bskmsg'));
+    await d.click('#bscpanel [data-sc="close"]'); await watch.tool(d, '#bscbtn'); await until(d, () => false, null, 800);
+    ok('…also after the panel was closed and opened again', await said(d, '#bscpanel .bskmsg', UNSURE, 500), await d.textContent('#bscpanel .bskmsg')); await w.off();
     await d.evaluate(() => { window.__looks = 0; addEventListener('dt-recheck', () => window.__looks++); dispatchEvent(new Event('online')); });
-    ok('…back online the panel reads again and offers Undo', await until(d, () => !!document.querySelector('#bscpanel [data-sc="undo"]:not([disabled])')) && await said(d, '#bscpanel .bskmsg', UNSURE, 500));
+    ok('…back online the panel reads again and offers Undo', await until(d, () => !!document.querySelector('#bscpanel [data-sc="undo"]:not([disabled])') && !/didn’t go through|No answer/.test(document.querySelector('#bscpanel .bskmsg').textContent)), await d.textContent('#bscpanel .bskmsg'));
     ok('…once, however many presses had no answer', await d.evaluate(() => window.__looks) === 1, await d.evaluate(() => window.__looks));
-    await d.click('#bscpanel [data-sc="undo"]'); await d.waitForSelector('#bscpanel [data-sc="undo"]', { state: 'detached', timeout: 20000 }); ok('…which brings back the map from before', await at() === '9,7', await at());
+    await d.click('#bscpanel [data-sc="askload"]'); const second = d.waitForResponse(r => /\/api\/board\/scene$/.test(r.url()) && /"load"/.test(r.request().postData() || '')); await d.click('#bscpanel [data-sc="load"]'); await second; await idle(d);
+    await d.click('#bscpanel [data-sc="undo"]:not([disabled])'); await d.waitForSelector('#bscpanel [data-sc="undo"]', { state: 'detached', timeout: 20000 }); ok('…which, even after the DM loaded it once more, brings back the map from before', await at() === '9,7', await at());
 
     // ── the table screen ──
     const c = await b.newContext(Object.assign({ viewport: { width: 1024, height: 768 }, hasTouch: true, locale: 'en-GB' }, O)), s = await c.newPage(); s.setDefaultTimeout(30000); s.errs = []; watch(s, s.errs);

@@ -5,6 +5,7 @@
 #   1 the same body and key, SAME pairs at one moment (two open connections, the last byte of both sent together) and
 #     LATER pairs 3 seconds apart: one change, both answers 200
 #   2 (guard) two keys, and no key at all, count twice
+#     (a scene load excepted: its Undo stays the board from before while nothing changed, 4)
 #   3 one press on a character at 0 HP: one failed death save. 4 Undo after a doubled load: the board from before it
 #   5 (guard) a refused press leaves no key; a key of another shape is refused
 #   6 (guard) another account's same key is its own; who lost the right gets the refusal of a new press, no numbers
@@ -89,7 +90,7 @@ def foehp(w): w.fight(); return ('/api/board/foehp', {'table': w.T, 'id': 'gobc1
 def load(w):
     ok(req('POST', '/api/board/scene', {'table': w.T, 'op': 'load', 'id': w.scene}, w.dm)); ok(req('POST', '/api/board/move', {'table': w.T, 'id': w.ca, 'x': 9, 'y': 9}, w.dm))
     def undone(): ok(req('POST', '/api/board/scene', {'table': w.T, 'op': 'undo'}, w.dm)); return w.at()
-    return ('/api/board/scene', {'table': w.T, 'op': 'load', 'id': w.scene}, w.dm), undone, [9, 9], [2, 2]
+    return ('/api/board/scene', {'table': w.T, 'op': 'load', 'id': w.scene}, w.dm), undone, [9, 9], [9, 9]
 def give(w): w.together(); return ('/api/gifts', {'from': w.ca, 'to': w.cb, 'src': '502', 'qty': 1}, w.pip), lambda: len(rows('item_gifts', 'from="%s"' % w.ca)), 1, 2
 def ask(w): w.together(); return ('/api/gifts/take', {'by': w.cb, 'from': w.ca, 'src': '502', 'qty': 1}, w.bree), lambda: len(rows('item_gifts', 'from="%s" && ask=true' % w.ca)), 1, 2
 def dmgive(w): drop('dm_gifts', 'table="%s"' % w.T); return ('/api/homebrew/%s/give' % w.item, {'table': w.T, 'to': [w.ca, w.cb], 'qty': 1}, w.dm), lambda: len(rows('dm_gifts', 'table="%s"' % w.T)), 2, 4
@@ -121,6 +122,16 @@ def main():
     r, read, want, two = load(w); r = once(r, key()); a, b = send(r), send(r)
     check('4 a repeated load answers with the board as it is, Undo still there', b[0] == 200 and b[1]['undo'] is True and b[1]['board']['id'] == a[1]['board']['id'] and b[1]['dropped'] == 0, b)
     ok(req('POST', '/api/board/scene', {'table': w.T, 'op': 'undo'}, w.dm)); b = send(r); check('4 …after that Undo it says there is none, and the board stays', b[0] == 200 and b[1]['undo'] is False and w.at() == [9, 9], [b[1].get('undo'), w.at()])
+    # the scene loaded again by a real press (another key, or none): the Undo stays the board from before the first load
+    # while nothing changed; once something did, Undo gives that back, as always
+    undo = lambda: ok(req('POST', '/api/board/scene', {'table': w.T, 'op': 'undo'}, w.dm)); mv = lambda x, y: ok(req('POST', '/api/board/move', {'table': w.T, 'id': w.ca, 'x': x, 'y': y}, w.dm))
+    n = lambda: len(rows('foe_fights', 'table="%s"' % w.T)[0]['data']['copies']); r, read, want, two = load(w); had = n()
+    for _ in range(3): ok(send(once(r, key())))
+    undo(); check('4 the scene loaded three times by three presses: Undo gives the board from before the first, and no goblin too many', w.at() == [9, 9] and n() == had, [w.at(), had, n()])
+    r, read, want, two = load(w); ok(send(once(r, key()))); w.hp(hp=11); ok(send(hp_req(w))); ok(send(once(r, key()))); undo(); check('4 …also when a player\'s HP changed in between', w.at() == [9, 9], w.at())
+    r, read, want, two = load(w); ok(send(once(r, key()))); mv(5, 5); ok(send(once(r, key()))); at = w.at(); undo(); check('4 (guard) …a token moved in between: the load puts it back, and Undo gives the move back', at == [2, 2] and w.at() == [5, 5], [at, w.at()])
+    r, read, want, two = load(w); ok(send(once(r, key()))); ok(upmap(w.T, w.dm, jpeg(900, 600), ADDR)); nm = len(rows('board_maps', 'board="%s"' % w.bid)); ok(send(once(r, key()))); undo()
+    check('4 (guard) …a map added in between: Undo brings that map back', nm == 2 and len(rows('board_maps', 'board="%s"' % w.bid)) == 2, [nm, len(rows('board_maps', 'board="%s"' % w.bid))])
     # the answer of a repeated HP change is today's numbers
     w.hp(); r = once(hp_req(w), key()); send(r); w.hp(hp=22); b = send(r); check('4 a repeated HP change answers with the HP of now', b[0] == 200 and b[1]['hp'] == 22 and w.play()['hp'] == 22, b)
 

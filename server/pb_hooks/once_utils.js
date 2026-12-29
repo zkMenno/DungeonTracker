@@ -12,9 +12,7 @@ function hash(e, route) {
   if (typeof k !== "string" || !SHAPE.test(k)) throw new BadRequestError("once: 20 small letters and digits");
   return $security.sha256([e.auth.collection().name, e.auth.id, route, k].join("|"));
 }
-const seen = (tx, e, route) => { const k = hash(e, route); return !!k && tx.countRecords("once_keys", $dbx.hashExp({ k })) > 0; };
-function keep(tx, e, route) {
-  const k = hash(e, route); if (!k) return;
-  const r = new Record(tx.findCollectionByNameOrId("once_keys")); r.set("k", k); tx.save(r);
-}
-module.exports = { seen, keep };
+const has = (tx, k) => !!k && tx.countRecords("once_keys", $dbx.hashExp({ k })) > 0;
+function put(tx, k) { if (!k) return; const r = new Record(tx.findCollectionByNameOrId("once_keys")); r.set("k", k); tx.save(r); }
+const seen = (tx, e, route) => has(tx, hash(e, route)), keep = (tx, e, route) => put(tx, hash(e, route));
+module.exports = { seen, keep, has, put };   // (has, put: a hash of something else that must be known for an hour: scenes.pb.js, a board as a load left it)

@@ -262,21 +262,21 @@
   }
 
   // ── The DM's Scenes panel ───────────────────────────────────────────────────────────────────────────
-  // keep: a load without an answer (sw-register.js onceSend) keeps its "may have gone through" when this read fails too:
-  // "didn't go through" made the DM load again, and that put the scene over the one Undo (#1202 review)
-  addEventListener('dt-recheck', () => { if (o && st.sc.items) list(true); });
-  async function list(keep) {
-    try { const r = await send('/api/board/scene', { op: 'list' }); st.sc.items = r.items || []; st.sc.undo = !!r.undo; st.sc.info = r; }
-    catch (e) { st.sc.items = st.sc.items || []; if (!keep) st.sc.msg = errText(e); }
+  // unsure: a load had no answer (sw-register.js onceSend). Until a read of the list succeeds, a failed one says "may have
+  // gone through", not "didn't", also with the panel closed and opened again; the read that succeeds takes a failed one's line away
+  addEventListener('dt-recheck', () => { if (o && st.sc.items) list(); });
+  async function list() {
+    try { const r = await send('/api/board/scene', { op: 'list' }); st.sc.items = r.items || []; st.sc.undo = !!r.undo; st.sc.info = r; st.sc.unsure = false; if (st.sc.bad) { st.sc.bad = false; st.sc.msg = ''; } }
+    catch (e) { st.sc.items = st.sc.items || []; st.sc.bad = true; st.sc.msg = st.sc.unsure ? '{{plain:common.once.unsure}}' : errText(e); }
     if (st.sc.open) paintSc();
   }
   async function scAct(body, done) {
     if (st.sc.busy) return;
-    let unsure = false; st.sc.busy = true; st.sc.msg = body.op === 'load' || body.op === 'undo' ? '{{plain:board.scenes.loading}}' : ''; paintSc();
+    st.sc.busy = true; st.sc.bad = false; st.sc.msg = body.op === 'load' || body.op === 'undo' ? '{{plain:board.scenes.loading}}' : ''; paintSc();
     // a load copies maps, so it gets 30 s; sent twice it must not put the scene over the one Undo (sw-register.js onceSend)
     try { const r = await (body.op === 'load' ? window.onceSend(o.pb, '/api/board/scene', Object.assign({ table: o.tid }, body), 30000) : send('/api/board/scene', body)); st.sc.msg = ''; if (done) await done(r); }
-    catch (e) { st.sc.msg = errText(e); unsure = !!(e && e.unsure); }
-    st.sc.busy = false; await list(unsure);
+    catch (e) { st.sc.msg = errText(e); if (e && e.unsure) st.sc.unsure = true; }
+    st.sc.busy = false; await list();
   }
   async function laid(r) {
     o.take(r.board, r.fogged); await o.readMaps(); await o.readFight(); paint(true);

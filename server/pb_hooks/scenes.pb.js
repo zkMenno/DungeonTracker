@@ -91,14 +91,17 @@ routerAdd("POST", "/api/board/scene", (e) => {
         const u = old || new Record(tx.findCollectionByNameOrId("board_scenes"));
         if (!old) { u.set("dm", me); u.set("kind", "undo"); u.set("table", T.id); }
         u.set("name", "");
-        const snap = S.snapshot(tx, T, rec, B.fightRec(tx, T.id));
-        S.keep(tx, u, snap);
+        // this scene lies there already, just as its load left it: the DM loads it again because they didn't see it land
+        // (no answer, #1202). It is laid again, but the Undo stays the board from before the first load
+        const again = !!old && O.has(tx, S.asLoaded(tx, T, sc)), before = again ? B.J(u, "data") || {} : {};
+        if (!again) S.keep(tx, u, S.snapshot(tx, T, rec, B.fightRec(tx, T.id)));
         // the Undo copy counts toward the DM's storage like a scene (#352), checked once the board's old maps are gone
         // and the scene's are in (lay), so maps that are only swapped never count twice (independent review, #369);
         // one that doesn't fit: no load (the transaction rolls back, the old Undo stays)
         const r = S.lay(tx, T, rec, sc, me, false, "{{plain:server.board.sceneUndoQuota}}");
         fr = r.fr; dropped = r.dropped;
-        const d = B.J(u, "data") || {}; d.added = r.added; d.hid = r.hid; u.set("data", d); tx.save(u); O.keep(tx, e, "load");   // the Undo takes these enemies out of the fight again, and unhides those
+        const d = B.J(u, "data") || {}; d.added = (before.added || []).concat(r.added); d.hid = Object.assign({}, r.hid, before.hid || {}); u.set("data", d); tx.save(u); O.keep(tx, e, "load");
+        { const k = S.asLoaded(tx, T, sc); if (!O.has(tx, k)) O.put(tx, k); }   // the Undo takes these enemies out of the fight again, and unhides those
       } else {
         const u = undoOf(tx);
         if (!u) throw new BadRequestError("{{plain:server.board.sceneNoUndo}}");
