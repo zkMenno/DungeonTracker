@@ -126,7 +126,8 @@
     const t = sending ? '{{plain:board.top.saving}}' : '{{plain:board.top.saved}}'; if (el.textContent !== t) el.textContent = t; el.classList.toggle('on', !!sending); }
   function saving(p) { sending++; st.saveSeen = true; paintSave(); const done = () => { sending--; paintSave(); }; p.then(done, done); return p; }
   { const send = pb.send.bind(pb); pb.send = (path, o) => { const p = send(path, o); return o && o.method && o.method !== 'GET' && !/^\/api\/(realtime|collections)\b/.test(path) ? saving(p) : p; }; }   // (not realtime subscribing nor sign-in refreshes)
-  const errText = e => (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  { const once = window.onceSend; window.onceSend = (...a) => saving(once(...a)); }   // still "Saving…" in the second before it tries again (#1202)
+  const errText = e => (e && e.unsure ? isTablet() ? '{{plain:common.once.screen}}' : '{{plain:common.once.unsure}}' : e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
 
   // ── Toasts ──────────────────────────────────────────────────────────────────────────────────────────────
   // toast(text, kind[, el]): el, a toast it made before, is changed in place ("Sending the map…" becomes "Map added",
@@ -273,11 +274,14 @@
       paintAsk();
     }
   }
+  // src: a new id for each save, so one that arrives twice never lays its own change again (#1202; table_utils.js
+  // keepChanges). Not one per page: a Hide pressed right after damage would then put the enemy's HP back
+  const saveFight = v => api('/api/foes/fight', { table: TID, fight: st.fight, v, src: window.onceKey(16) });
   // several enemies' HP in one fight save (fightChange changes one copy)
   async function fightChangeMany(fn) {
     let v; try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; v = r.v; } catch (e) { toast(errText(e), 'bad'); return; }
     (st.fight.copies || []).forEach(fn);
-    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight, v }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintTray(); }
+    try { const r = await saveFight(v); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintTray(); }
     catch (e) { toast(errText(e), 'bad'); readFight(); }
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ask]'); if (b && b.closest('#bsaves')) askAct(b.dataset.ask, b); });
@@ -2584,7 +2588,7 @@
   // this board takes in the answer at once and the play record's live event after it
   async function dmChange(cid, body) {
     try {
-      const r = await api('/api/board/hp', Object.assign({ table: TID, character: cid }, body));
+      const r = await window.onceSend(pb, '/api/board/hp', Object.assign({ table: TID, character: cid }, body));
       const c = st.chars[cid];
       if (c && c.play) { c.play = Object.assign({}, c.play, { hp: r.hp, temp: r.temp, conc: r.conc, cond: Object.fromEntries(r.cond.map(n => [n, true])), ctm: r.ctm || {} }); }
       drawTokens(); paintPop();
@@ -2596,7 +2600,7 @@
     let v; try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; v = r.v; } catch (e) { toast(errText(e), 'bad'); return; }
     const c = st.fight && (st.fight.copies || []).find(x => x.id === id); if (!c) return false;
     fn(c);
-    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight, v }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintPop(); paintTray(); return true; }
+    try { const r = await saveFight(v); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintPop(); paintTray(); return true; }
     catch (e) { toast(errText(e), 'bad'); readFight(); return false; }
   }
   function popAct(act, btn) {
@@ -2613,7 +2617,7 @@
     if (act === 'scrhp') {   // the central screen on an enemy (#292): the server changes the DM's fight; the board's summary shows it
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
-      api('/api/board/foehp', { table: TID, id: t.id, delta: -d * amt }).then(() => { toast(d < 0 ? '{{plain:board.roles.hurt}}' : '{{plain:board.roles.healed}}'); paintPop(); }, e => toast(errText(e), 'bad'));
+      window.onceSend(pb, '/api/board/foehp', { table: TID, id: t.id, delta: -d * amt }).then(() => { toast(d < 0 ? '{{plain:board.roles.hurt}}' : '{{plain:board.roles.healed}}'); paintPop(); }, e => toast(errText(e), 'bad'));
       return;
     }
     if (act === 'vis') {   // Hidden: the token leaves every board (the DM's too; it waits in the tray, marked)
@@ -3467,6 +3471,7 @@
     focusSeen = f0.at || 0;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
+    addEventListener('dt-recheck', async () => { try { await readBoard(); await readMaps(); await readChars(); await readFight(); drawAll(); paintPop(); } catch (_) {} });   // a press without an answer (sw-register.js onceSend)
     if (isTablet()) { setInterval(screenLook, 6000); document.addEventListener('visibilitychange', screenLook); }
     const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
     if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,

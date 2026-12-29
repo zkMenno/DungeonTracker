@@ -78,7 +78,7 @@ function chPaint(){
   el.innerHTML = chCard(); CH.anim.clear();   // the opening plays once
 }
 // a route's refusal in words: offline (no answer) or the server's own message
-const chErr = e => !e || !e.status ? '{{plain:gear.chest.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
+const chErr = e => e && e.unsure ? '{{plain:common.once.unsure}}' : !e || !e.status ? '{{plain:gear.chest.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
 async function chDo(b){
   const api = window.SHEET.chests, c = CH.list.find(x => x.id === b.dataset.id);
   if (!api || !c || CH.busy) return;
