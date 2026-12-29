@@ -800,6 +800,7 @@ button.bchit:disabled{cursor:default;background:none;border-style:dashed} button
 .bfoesout{position:fixed;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px + var(--trayh,0px));z-index:8;display:inline-flex;align-items:center;gap:8px;min-height:44px;max-width:calc(100vw - 24px);box-sizing:border-box;
   background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);font-variant-numeric:tabular-nums}
 .bfoesout[hidden],body:has(:is(#bpop,#bsel,#bask,.bpanel,.bdtools,.bsaves):not([hidden])) .bfoesout{display:none}
+.bfoesout > span{text-wrap:balance}   /* large text: two even lines, no lone word */
 .bfoarr{flex:none;width:1.25em;text-align:center;font-size:1.25rem;line-height:1}
 body:has(#btray:not([hidden])) .bfoesout{margin-bottom:8px}
-@media (max-width:599px){ body:has(#bribbon:not([hidden])) .bfoesout{margin-bottom:60px} }
+@media (max-width:599px){ body:has(#bribbon:not([hidden])) .bfoesout{margin-bottom:56px} body:has(#btray:not([hidden])):has(#bribbon:not([hidden])) .bfoesout{margin-bottom:76px} }

@@ -91,6 +91,12 @@ const NAMES = ['Kestra', 'Brann', 'Ægir', 'Ilse of the Drowned Bells', 'Mo', 'T
     await tab.waitForURL(/\/board\//, { timeout: 20000 }); await ready(tab);
     ok('#1180. the board-link screen never shows it, even on a phone', await tab.evaluate(() => !!document.querySelector('#bfoesout')) && await says(tab, 0)); await tctx.close();
 
+    // ── Above the DM's tray and the party row ──
+    ok('(set-up) one goblin waits in the tray', (await call(d, '/api/board/layout', { table: tid, remove: [G[4]] })).s === 200);
+    await first(d, 390, 844); await d.waitForSelector('#btray:not([hidden])'); await watch.tool(d, '#bribbtn'); await d.waitForSelector('#bribbon:not([hidden])');
+    { const clear = await watch.until(d, () => { const r = s => document.querySelector(s).getBoundingClientRect(), b = r('#bfoesout'), x = r('#bribbon'); return b.height > 0 && b.bottom <= x.top && x.bottom <= r('#btray').top; }); ok('#1180. the button stands above the party row and the tray', clear, await look(d)); }
+    await watch.tool(d, '#bribbtn'); await place(foesAt(near));
+
     // ── The turn strip and an open card ──
     const since = Date.now() - 9000, list = heroes.map((c, i) => ({ n: ['Pip', ...NAMES][i], t: 20 - i, c }));
     ok('(set-up) a fight', (await call(d, '/api/tables/turns', { table: tid, turns: { since, round: 1, cur: 2, list }, dm: { since, round: 1, cur: 2, list: list.map(x => Object.assign({ k: 'c:' + x.c }, x)) } })).s === 200);
