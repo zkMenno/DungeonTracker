@@ -3195,7 +3195,7 @@ body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #
   .skinmode{flex-direction:column}
   .roll .ln.hang{grid-template-columns:minmax(0,1fr)} .roll .ln.hang .rn{grid-column:1}
   .roll .opt{flex-wrap:wrap} .roll .opt .od{flex:1 1 7em} .roll .opt .btn{margin-left:auto} .roll .boosts summary{font-size:min(1rem,6.6vw)}
-  .menulink{gap:8px;padding-inline:8px} .menulink .dst b{font-size:min(1em,8.6vw)}
+  .menulink{gap:8px;padding-inline:8px} .menulink .dst :is(b,span){font-size:min(1rem,8.6vw)}   /* a one-word dice theme (Thunderstrike) stays whole (#1172) */
   .pager .btn{font-size:min(.95rem,6vw)}
   .coinhead > .cointotal{clear:both}
   .concnow .cname{font-size:min(1.05rem,5.4vw)}

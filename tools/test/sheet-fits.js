@@ -21,7 +21,8 @@ const SCREENS = [
   ['Speed', RF, '#hpedit', p => p.click('#vitals .vt:nth-child(4)')],
   ['Short rest', SWB, '#restbox', p => p.evaluate(() => openRest('short'))],
   ['Long rest', SWB, '#restbox', p => p.evaluate(() => openRest('long'))],
-  ['Theme', RF, '#menubox', async p => { await p.click('#menubtn'); await p.click('[data-act="menuview"][data-v="skin"]'); }],
+  // (with the dice theme that has the longest word, Thunderstrike: a new sheet picks one at random, so this failed 1 run in 10, #1172)
+  ['Theme', RF, '#menubox', async p => { await p.evaluate(() => { const word = k => Math.max(...DICE_SETS[k].name.split(/[\s-]/).map(w => w.length)); ui.dice = Object.keys(DICE_SETS).sort((a, b) => word(b) - word(a))[0]; }); await p.click('#menubtn'); await p.click('[data-act="menuview"][data-v="skin"]'); }],
   ['Found something', RF, '.lootbox', async p => { await p.evaluate(() => { showTab('gear'); openLoot(); }); await p.waitForSelector('#lootname'); }],
   ['Add item, one picked', RF, '.ibox', async p => { await p.evaluate(() => { showTab('gear'); openItemPicker(); }); await p.waitForSelector('.ibox [data-i="pick"]'); await p.evaluate(() => document.querySelector('.ibox [data-n="Potion of Healing"]').click()); }],
   ['Attack, one or two hands', 'stoutreed', '#dock .roll', async p => { await p.evaluate(() => { startAttack(D.weapons.find(w => w.versatile), { mode: 'norm' }); }); await wait(p); }],

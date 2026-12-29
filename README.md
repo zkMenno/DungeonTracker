@@ -285,7 +285,7 @@ This repo is public, so its runs on GitHub's standard runners are free; the 2,00
 
 - A staging push takes about 7 minutes. Docs-only pushes (`*.md`, `docs/`) skip CI. Never run CI "just to check": run the tests locally.
 - **"Ship it"** fast-forwards `main` to the tested `staging` commit: CI reuses that commit's image and only deploys (~1 min). If the `staging` head is docs-only, CI deploys the nearest earlier commit's image when only docs changed since; otherwise it refuses. Pushing something else to `main` never builds an image. Every deploy waits until `/version` serves the deployed commit (#91).
-- The Sunday browser run costs ~15 min (~1 min when `main` hasn't changed). Superseded runs are not cancelled on purpose: that could interrupt a deploy.
+- The Sunday browser run costs ~95 min (~1 min when `main` hasn't changed). Superseded runs are not cancelled on purpose: that could interrupt a deploy.
 
 ### Shipping
 
