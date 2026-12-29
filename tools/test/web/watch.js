@@ -6,10 +6,13 @@
 // e2e-help.js clears it to test the tips themselves.
 module.exports = (p, errs) => {
   p.on('pageerror', e => errs.push(e.message));
-  p.addInitScript(() => { try { if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '123'); } catch (_) {} }).catch(() => {});
+  const tips = p.addInitScript(() => { try { if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '123'); } catch (_) {} }).catch(() => {});
   // the visit statistics (stats.dungeontracker.com, src/head.html) never load in tests: refused at once, so a
   // missing network can't hold the page's deferred scripts up (Umami counts only on the live site anyway)
-  p.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort()).catch(() => {});
+  const stats = p.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort()).catch(() => {});
+  // the first page opened waits for both: Chromium 141 (GitHub's runner) otherwise loads it without them, so the tips
+  // showed up in the middle of a test there (#1196)
+  const go = p.goto.bind(p); p.goto = async (...a) => { await tips; await stats; return go(...a); };
   p.on('console', m => { if (m.type() === 'error' && /Content Security Policy|Refused to (execute|load|apply|connect|frame)/i.test(m.text())) errs.push('CSP: ' + m.text()); });
   return errs;
 };

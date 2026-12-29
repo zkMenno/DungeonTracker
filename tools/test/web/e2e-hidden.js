@@ -42,7 +42,7 @@ const answer = (id, name) => { const a = JSON.parse(JSON.stringify(base)), d = a
   const signedIn = async (email, vp, scheme) => { const ctx = await b.newContext({ viewport: vp || { width: 390, height: 844 }, colorScheme: scheme || 'light', locale: 'en-GB' });
     const p = await ctx.newPage(); p.setDefaultTimeout(20000); p.errs = []; watch(p, p.errs); pages.push(p);
     await p.goto(B + '/#signin'); await p.waitForSelector('#login'); await p.fill('input[name=email]', email);
-    await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', watch.PW); await p.click('#pwgo'); await p.waitForSelector('#add'); return p; };
+    await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', watch.PW); await p.click('#pwgo'); await p.waitForSelector('#add', { state: 'attached' }); return p; };
   const camps = async p => { await p.click('[data-hometab=party]'); await p.waitForSelector('#shared[data-ready]'); };
   const shot = (p, name) => p.screenshot({ path: watch.shot('hidden-' + name + '.png') });
   const listIds = p => p.evaluate(() => (JSON.parse(localStorage.getItem('sheet-list') || '[]')).map(c => c.id));

@@ -361,9 +361,13 @@ async function signedIn(fresh) {
   // No answer in 8 s counts as a failed one: home, never a card that stays shut
   const card = !count && fresh && $('#login'); if (card) { card.inert = true; msg('{{plain:home.login.signingIn}}'); }
   if (!count) { count = 1; try { count = (await Promise.race([pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' }), new Promise((_, no) => setTimeout(no, 8000))])).totalItems; } catch (_) {} }
+  // no character, but a table they run (#1191): home, on its Campaigns tab (Run as DM), not "Step 1 of 2" at every visit
+  let runs = false;
+  if (!count) try { runs = ((await Promise.race([pb.send('/api/tables', { requestKey: null }), new Promise((_, no) => setTimeout(no, 4000))])).tables || []).some(t => t.dm || t.codm); } catch (_) {}
+  if (runs) try { if (!localStorage.getItem('home-tab')) localStorage.setItem('home-tab', 'party'); } catch (_) {}
   if (card) msg('');
   // back from Patreon (#647): the Account tab finishes the link, also for an account with no character yet (a DM)
-  const page = count || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
+  const page = count || runs || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
   if (fresh) welcome();   // over the page just drawn, never before it: on a slow line the welcome was over first, and the sign-in card showed again, without ☰ (#1132)
   return page;
 }
@@ -1149,6 +1153,7 @@ async function startClaim(id, boxId) {
       try { const r = await pb.send('/api/claim/' + id + '/check', { method: 'POST' });
         // auto Party (#322): a private sheet in a campaign is now shared with it; Undo puts it back, right here
         if (r.verified && r.was && r.visibility !== r.was) {
+          msg('');
           box.innerHTML = '<p role="status">{{home.list.verifiedShared}}</p><div class="row btnrow"><button class="btn" data-undo>{{home.list.undo}}</button><button class="btn primary" data-ok>{{home.list.close}}</button></div>';
           box.querySelector('[data-ok]').onclick = () => { box.hidden = true; loadLists(); };
           box.querySelector('[data-undo]').onclick = async () => {
@@ -1246,6 +1251,11 @@ window.addEventListener('hashchange', () => {
 // First paint: refresh a saved login and go home (or to ?next=); signed out, the sign-in card for #signin or ?next=,
 // else the front page.
 (async () => {
+  // a table screen's session (board_guests) is no player (#1186): a live one goes to its map; one that ran out, or somebody
+  // who came to sign in here (#signin, ?next=), forgets it
+  if (pb.authStore.record && pb.authStore.record.collectionName === 'board_guests') {
+    if (pb.authStore.isValid && location.hash !== '#signin' && !new URLSearchParams(location.search).get('next')) { location.replace('/tablet'); return; }
+    pb.authStore.clear(); }
   // a saved login this browser knows has expired, while online: the app's own sign-out, with its wipe (#47). Offline
   // it stays: the sheet page keeps going on it with this device's copy (web/sheet-boot.js).
   if (!pb.authStore.isValid && pb.authStore.token && navigator.onLine) window.forcedOut(pb);

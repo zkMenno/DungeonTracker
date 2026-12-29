@@ -355,8 +355,7 @@ function lay(tx, T, rec, sc, me, reuse, over) {
   // the players' summary of the enemies, and those under the scene's fog off their boards, in this same save
   fr = B.fogStep(tx, T, rec, null, fr).fr;
   // the enemies the Undo took out leave the players' turn order now, also with DM Tools closed (#1127)
-  const turns = require(`${__hooks}/table_utils.js`).turnsOf(T), kept = turns && fr && bu.turnsSeen(turns, B.J(fr, "data"), "{{plain:home.dm.hiddenRow}}");
-  if (kept && !bu.sameJson(kept, turns)) { T.set("turns", kept); tx.save(T); }
+  if (fr) require(`${__hooks}/table_utils.js`).turnsAgain(tx, T, B.J(fr, "data"));
   tx.save(rec);
   return { fr, added, dropped, hid };
 }

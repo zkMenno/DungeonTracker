@@ -222,10 +222,12 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   ok('five maps on the board', !!mapD && !!mapE && (await ids()).length === 5);
   // Pip's phone opens the board afresh, framed on map A (Follow me): one map picture is fetched, map A's
   const asked = [], lp = await a.context().newPage(); lp.setDefaultTimeout(30000); lp.errs = []; watch(lp, lp.errs);
-  lp.on('request', r => { const m = r.url().match(/\/api\/board\/mapimg\/[a-z0-9]+\/([a-z0-9]+)/); if (m) asked.push({ id: m[1], at: Date.now() }); });
+  lp.on('request', r => { const m = r.url().match(/\/api\/board\/mapimg\/[a-z0-9]+\/([a-z0-9]+)/); if (m) asked.push({ id: m[1], url: r.url(), at: Date.now() }); });
   await open(lp); await watch.until(lp, () => document.querySelectorAll('#bmaps img').length === 5, null, 10000);
   await lp.waitForTimeout(2500);
-  const first = asked.map(x => x.id);
+  // (each address once: the page loads a picture aside and then shows it from the same address, which Chromium 141 asks for
+  // again, but only while watch()'s route switches the browser's cache off, #1196)
+  const first = asked.filter((x, i) => asked.findIndex(y => y.url === x.url) === i).map(x => x.id);
   ok('a 5-map board opened on a 390 px phone framed on one map fetches one map picture, that map\'s', first.length === 1 && first[0] === mapA, first);
   // panned over to map C: its picture comes within a second
   const t0 = Date.now(); await lp.evaluate(() => BOARD.view.follow(false));

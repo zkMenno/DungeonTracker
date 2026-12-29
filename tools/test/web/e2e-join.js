@@ -39,7 +39,8 @@ const B = watch.B, MAIL = watch.MAIL;
     const p = await ctx.newPage(); p.setDefaultTimeout(20000); p.errs = []; watch(p, p.errs); return p; };
   const signInPw = async (p, email) => { await p.waitForSelector('#login'); await p.fill('input[name=email]', email);
     await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', watch.PW); await p.click('#pwgo'); };
-  const signedIn = async (email) => { const p = await page(); await p.goto(B + '/#signin'); await signInPw(p, email); await p.waitForSelector('#add'); return p; };
+  const signedIn = async (email) => { const p = await page(); await p.goto(B + '/#signin'); await signInPw(p, email); await p.waitForSelector('#add', { state: 'attached' }); return p;   // (a DM without a character lands on Campaigns, #1191)
+  };
   const seats = async tid => (await api('/api/collections/memberships/records?perPage=50&filter=' + encodeURIComponent("table='" + tid + "'"), null, su)).j.items.map(m => m.character);
   const onBoard = (p, tid) => p.waitForURL(new RegExp('/board/' + tid + '$'), { timeout: 15000 }).then(() => true, () => false);
   const shot = async (p, name) => { await p.screenshot({ path: watch.shot('join-' + name + '.png') }); };

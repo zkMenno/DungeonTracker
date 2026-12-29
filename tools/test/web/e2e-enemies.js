@@ -302,7 +302,7 @@ const B = watch.B;
   const signIn = async (p, email, up) => {
     await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
     if (up) await p.evaluate(watch.makeAccount);
-    await p.click('#pwgo'); await p.waitForSelector('#add');
+    await p.click('#pwgo'); await p.waitForSelector('#add', { state: 'attached' });   // (a DM without a character lands on Campaigns, #1191)
   };
   const mEmail = 'foem' + t + '@example.test';
   const m = await page(390); await signIn(m, mEmail, true);
@@ -354,7 +354,8 @@ const B = watch.B;
     await r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'turnsMoved', message: 'moved', turns }) }); };
   await m.route('**/api/tables/turns', moved);
   await held(async () => { await m.fill('#foeamt', '3'); await m.click('[data-foehurt]'); });   // 5 / 10 again
-  ok('#1041: the order sent again meets a moved turn (409): it still reaches the player', goneUp && await mark(true) && sends > 2, [sends, await strip()]);
+  const bled2 = await mark(true); for (let i = 0; i < 40 && sends < 3; i++) await m.waitForTimeout(150);   // (since #1188 the fight's save alone brings the mark, before the third send)
+  ok('#1041: the order sent again meets a moved turn (409): it still reaches the player', goneUp && bled2 && sends > 2, [sends, await strip()]);
   await m.unroute('**/api/tables/turns', moved);
 
   const m2 = await page(1280); await signIn(m2, mEmail, false);

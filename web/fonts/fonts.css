@@ -14,6 +14,19 @@
   font-display: swap;
   src: url(/fonts/wordmark-italic-500.woff2) format('woff2');
 }
+/* The species over the front page's party plates (web/landing.css .plates .bk; #1208): Alegreya SC 500 cut down to basic
+   latin (U+0020-007E), because those five words were all the front page used the whole face for. A letter outside it
+   falls back to the whole face. Made with fontTools:
+     pyftsubset web/fonts/alegreya-sc-500-latin.woff2 --unicodes="U+0020-007E" --flavor=woff2 \
+       --layout-features='kern,liga,ccmp' --output-file=web/fonts/alegreya-sc-500-basic.woff2 */
+@font-face {
+  font-family: 'DT Plates';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/alegreya-sc-500-basic.woff2) format('woff2');
+  unicode-range: U+0020-007E;
+}
 @font-face {
   font-family: 'Alegreya SC';
   font-style: normal;
