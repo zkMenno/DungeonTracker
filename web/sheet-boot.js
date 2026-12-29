@@ -433,8 +433,7 @@ function verifyNudge(pb, ch) {
     if (busy || !code) return; busy = true; last = Date.now(); draw('checking');
     try {
       const r = await pb.send('/api/claim/' + encodeURIComponent(ch.id) + '/check', { method: 'POST', requestKey: null });
-      if (r && r.verified) { ch.verified = true; was = r.visibility !== r.was ? r.was : ''; if (r.visibility) ch.visibility = r.visibility; draw('joined');
-        if (window.srBoot) window.srBoot('').catch(() => {}); }   // the seat is new: this open sheet is at the table now, not after a reload (#1185)
+      if (r && r.verified) { ch.verified = true; was = r.visibility !== r.was ? r.was : ''; if (r.visibility) ch.visibility = r.visibility; draw('joined'); }
       else draw('code', '{{plain:sheet.verify.notYet}}');
     } catch (e) { draw('code', escHtml((e && e.status === 429 && e.response && e.response.message) || '{{plain:sheet.verify.failed}}')); }
     busy = false;

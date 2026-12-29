@@ -547,7 +547,7 @@ window.popup = (el, onClose) => {
 // keepLive(pb): once per client, every 2.5 s it looks; when the SDK has given up and listeners wait, it connects again
 // after 5, 10, 20, then every 30 s (each with jitter, so a full site isn't hit by every page in the same second),
 // sooner when the device comes online or the page is shown again. A dropped connection (which the SDK does retry)
-// is retried as before for the first seconds, then every 3, 5 and 8–15 s. A phone shown again after 30 s connects anew (#1189). It sends 'dt-live' on window: { on: false } once
+// is retried as before for the first seconds, then every 3, 5 and 8–15 s. It sends 'dt-live' on window: { on: false } once
 // live updates have been missing 15 s while online (the sheet's small "paused" line, web/sheet-boot.js offlineBadge),
 // { on: true } once they're back. A reconnect fires PB_CONNECT, which every live list hears to read again.
 // liveSub(pb, start) → { ready, stop }: start() is the subscribe call; it runs once, never again, and stop() removes
@@ -592,15 +592,7 @@ window.keepLive = pb => {
   };
   const soon = () => { next = Date.now() + 500 + Math.random() * 1500; };
   setInterval(look, 2500);
-  // a phone or tablet back after 30 s away (#1189): its connection may be dead without the browser knowing (no error comes),
-  // and then the sheet showed an old turn for good. So it connects again, the way a dropped one does (the SDK's own
-  // error path), and every live list reads again. Not with a mouse: a laptop changes tabs all evening and keeps its line
-  let hidAt = 0;
-  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  const fresh = () => { const es = rt.eventSource; if (rt.isConnected && es && es.onerror) es.onerror(); };
-  if (on) { addEventListener('online', soon); addEventListener('visibilitychange', () => { down = 0;
-    if (document.hidden) { hidAt = Date.now(); return; }
-    soon(); if (touch && hidAt && Date.now() - hidAt > 30000) fresh(); hidAt = 0; }); }
+  if (on) { addEventListener('online', soon); addEventListener('visibilitychange', () => { down = 0; if (!document.hidden) soon(); }); }
 };
 window.liveSub = (pb, start) => {
   window.keepLive(pb);
