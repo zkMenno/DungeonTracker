@@ -90,6 +90,12 @@ def sampler(name, bind):   # GET / → the container's numbers now, read from it
 # ── generator side: HTTP helpers (aiohttp only here: the target runs nomfa and sampler with plain Python) ──
 try: import aiohttp
 except ImportError: aiohttp = None
+class live_session:   # the live connections, spread over loopback addresses on a local run: the server takes 600 from one address
+    def __init__(s):     # (rtPerAddr, server/realtime_guard.go), so from one address a 1,000-player step measured refused reconnects
+        ips = [f'127.0.0.{70 + k}' for k in range(16)] if urllib.parse.urlparse(B).hostname == '127.0.0.1' else [None]
+        s.all = [aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0, force_close=True, local_addr=(ip, 0) if ip else None)) for ip in ips]
+    def one(s): return random.choice(s.all)   # a connection and its subscribe request: the same address, or the server refuses it
+    async def close(s): await asyncio.gather(*[x.close() for x in s.all])
 async def req(s, m, p, body=None, tok=None, timeout=120):
     t0 = time.time()
     try:
@@ -180,13 +186,13 @@ def worker(w, steps, t0, mix, q):
         else: x.err[f"{kind} {r[0]} {str((r[1] or {}).get('message', ''))[:50]}"] += 1
     async def main():
         rs = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=400))
-        ls = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0, force_close=True))
+        ls = live_session()
         async def connect(tok, subs, me):   # the page's live connection: PB_CONNECT, the subscriptions; reconnects like the SDK
             first = True
             while time.time() < END:
-                up = False
+                up = False; me_ls = ls.one()
                 try:
-                    async with ls.get(B + '/api/realtime', headers={'Accept': 'text/event-stream'}, timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=None)) as r:
+                    async with me_ls.get(B + '/api/realtime', headers={'Accept': 'text/event-stream'}, timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=None)) as r:
                         ev = data = None
                         async for raw in r.content:
                             line = raw.decode(errors='replace').rstrip('\r\n')
@@ -194,7 +200,7 @@ def worker(w, steps, t0, mix, q):
                             elif line.startswith('data:'): data = line[5:].strip()
                             elif line == '' and ev:
                                 if ev == 'PB_CONNECT':
-                                    x = await req(rs, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok)
+                                    x = await req(me_ls, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok)
                                     note('live connect' if first else 'live reconnect', x); first = False
                                     if x[0] == 204 or x[0] == 200: up = True; live[0] += 1
                                 elif ev.startswith('dt/notes/'):   # #110 ping: the sheet loads its own notes again
@@ -437,7 +443,7 @@ async def setupboard(T):
         a = accs[i % A]
         async with sem:
             for _ in range(30):
-                r = await req(s, 'POST', '/api/collections/characters/records', {'ddb_id': 920000000 + i, 'owner': a['uid'], 'data': dict(board_sheet(), id=920000000 + i, name=f'Hero {i}'), 'visibility': 'private'}, a['tok'])
+                r = await req(s, 'POST', '/api/collections/characters/records', {'ddb_id': 920000000 + i, 'owner': a['uid'], 'data': dict(board_sheet(), id=920000000 + i, name=f'Hero {i}'), 'visibility': 'party'}, a['tok'])
                 if r[0] != 429: break
                 m = re.search(r'turn in (\d+) s', str((r[1] or {}).get('message', ''))); await asyncio.sleep((int(m.group(1)) if m else 5) + random.random())
             c = must(r, f'character {i}'); stamp = (c.get('data') or {}).get('syncedAt')   # the sheet's stamp: /api/board/hp needs it
@@ -449,7 +455,7 @@ async def setupboard(T):
     json.dump(chars, open(STATE + '.chars', 'w')); msem = asyncio.Semaphore(2)
     async def tablet(tid):   # a board tablet (#240) made by the superuser: board/join limits tries per address, and this is one address
         l = must(await req(s, 'GET', '/api/collections/board_links/records?skipTotal=1&filter=' + urllib.parse.quote(f"table='{tid}'"), tok=su), 'link')['items'][0]['id']
-        g = must(await req(s, 'POST', '/api/collections/board_guests/records', {'table': tid, 'link': l, 'email': f'stress{random.random():.9f}'[8:] + 'x@board.invalid', 'password': PW, 'passwordConfirm': PW}, su), 'tablet')
+        g = must(await req(s, 'POST', '/api/collections/board_guests/records', {'table': tid, 'link': l, 'email': f'stress{random.random():.9f}'[8:] + 'x@board.invalid', 'password': PW, 'passwordConfirm': PW, 'allowed': True}, su), 'tablet')   # allowed: a screen waits for Allow since #292
         return must(await req(s, 'POST', f"/api/collections/board_guests/impersonate/{g['id']}", {'duration': 43200}, su), 'tablet token')['token']
     async def table(t):
         d = dms[t]; members = chars[t * 4:t * 4 + 4]
@@ -483,13 +489,13 @@ def board_worker(w, steps, t0, q):   # as worker(), for the board mix: steps cou
         elif r[0] in (503, 429): x.busy[kind] += 1
         else: x.err[f"{kind} {r[0]} {str((r[1] or {}).get('message', ''))[:50]}"] += 1
     async def main():
-        rs = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=400)); ls = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0, force_close=True))
+        rs = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=400)); ls = live_session()
         async def connect(tok, subs):
             first = True
             while time.time() < END:
-                up = False
+                up = False; me_ls = ls.one()
                 try:
-                    async with ls.get(B + '/api/realtime', headers={'Accept': 'text/event-stream'}, timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=None)) as r:
+                    async with me_ls.get(B + '/api/realtime', headers={'Accept': 'text/event-stream'}, timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=None)) as r:
                         e = data = None
                         async for raw in r.content:
                             line = raw.decode(errors='replace').rstrip('\r\n')
@@ -497,7 +503,7 @@ def board_worker(w, steps, t0, q):   # as worker(), for the board mix: steps cou
                             elif line.startswith('data:'): data = line[5:].strip()
                             elif line == '' and e:
                                 if e == 'PB_CONNECT':
-                                    x = await req(rs, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok)
+                                    x = await req(me_ls, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok)
                                     note('live connect' if first else 'live reconnect', x); first = False
                                     if x[0] in (200, 204): up = True; live[0] += 1
                                 else: c = ev[step_now()]; k = e.split('/')[0]; c[k + ' events'] += 1; c[k + ' bytes'] += len(data or '')
