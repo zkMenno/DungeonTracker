@@ -402,11 +402,12 @@ function topMenu(me) {
   let release = null;   // trapFocus: gives the focus back to the button
   // opens or closes the window
   const show = on => { if (on === !box.hidden) return; if (on) paintSwitchMenu(); box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
-    if (on) { btn.focus({ preventScroll: true }); release = window.trapFocus(box); box.scrollTop = 0; box.querySelector('.tmlink').focus({ preventScroll: true }); } else { release(); release = null; } };
+    if (on) { btn.focus({ preventScroll: true }); release = window.trapFocus(box); box.scrollTop = 0; box.querySelector('.tmlink').focus({ preventScroll: true }); topMore(); } else { release(); release = null; } };
   closeTop(); closeTop = () => show(false);
   paintSwitchMenu();
   btn.onclick = () => show(true);
   $('#tmx').onclick = closeTop;
+  box.addEventListener('scroll', topMore, { passive: true }); $('#tmswitch').addEventListener('toggle', topMore);
   box.querySelectorAll('[data-feedback],[data-donate],[data-install]').forEach(b => b.addEventListener('click', closeTop));   // each opens a window of its own (web/feedback.js)
   $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
   // Account and your data, from anywhere: the only way there for a new account with no character yet (onboarding has
@@ -443,6 +444,9 @@ function paintSwitchMenu() {
   if (addBtn) addBtn.onclick = () => { closeTop(); addAnotherAccount(); };
 }
 // Escape or a tap outside the open ☰ menu closes it, and the tap does nothing else (as on the sheet, src/engine/04-dice.js)
+// "scroll for more" at the foot of the menu while rows are out of sight (home.css .tmbox.more)
+const topMore = () => { const b = topOpen(); if (b) b.classList.toggle('more', b.scrollHeight - b.clientHeight - b.scrollTop > 8); };
+addEventListener('resize', topMore);
 const topOpen = () => { const box = $('#tmbox'); return box && !box.hidden ? box : null; };
 document.addEventListener('click', e => { const box = topOpen(); if (box && !box.contains(e.target)) { e.stopPropagation(); e.preventDefault(); closeTop(); } }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && topOpen()) { e.stopPropagation(); closeTop(); } }, true);

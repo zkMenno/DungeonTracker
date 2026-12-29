@@ -29,12 +29,14 @@
 .dmcols-rolls{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 }
 /* the side menu (web/home.css .homelayout) from 1100 px, as on the account page: the table card and the open tab at its
-   right. The menu says "DM Tools", so the page title is for screen readers only */
+   right. The menu says "DM Tools", so the page title is for screen readers only (on a phone the table's name is the title, #1077) */
+@media (max-width:719px),(min-width:68.75em){
+body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
 @media (min-width:68.75em){
 .dmlayout{grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr;gap:var(--dmgap) 32px}
 .dmlayout > *{grid-column:2}
 .dmlayout > .dmtabs{grid-row:1 / span 2}
-body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dmcols-combat>.dmcol:first-child{top:calc(16px + var(--stagebar,0px));max-height:calc(100dvh - 32px - var(--stagebar,0px))}
 }
 .dmolast .srlist{margin:0}
@@ -120,7 +122,6 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 /* a phone at a table (#1077): the table's name is the page's title and Open map sits beside it, so the tabs start on the
    first half of the screen; "DM Tools" stays for screen readers. The button goes under the name when a word of it
    wouldn't fit beside it (min-content: its longest word) */
-body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dmmain .dmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}
 .dmheadt{display:block;min-width:0;flex-grow:1;flex-shrink:1;flex-basis:min-content} .dmheadb{margin-left:auto} .dmhead>.dmban{flex:none;margin-top:-12px}
 .dmmain .dmhead .sech{display:block;margin-bottom:12px} .dmhead .sech .emo{display:none}
