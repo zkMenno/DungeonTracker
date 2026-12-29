@@ -14,7 +14,7 @@
 #     exists and everything changed since is docs only; else refused, nothing deploys (#91). Only a staging push or a
 #     staging run by hand builds an image; on main a run by hand only tests (#91, Menno 12 Nov).
 #   Every deploy waits until the site serves the deployed commit at /version (Dockerfile, GIT_SHA), not just /health.
-#   Sunday 03:17 UTC: the browser tests (`tools/test.sh web`, ~15 min), test only, never deploys; `browser-due` skips
+#   Sunday 03:17 UTC: the browser tests (`tools/test.sh web`, ~95 min), test only, never deploys; `browser-due` skips
 #     them (≈1 min) when main's commit already passed a scheduled browser run. Also by hand: Run workflow → browser.
 #   Docs-only pushes (*.md, docs/) don't run at all.
 # Before #34: staging 7, main 2, browser runs 16 (Wed + Sun). Never add a pull_request trigger (README, Shipping).
@@ -190,7 +190,9 @@ jobs:
       needs.browser-due.outputs.due != 'false'
     runs-on: ubuntu-24.04-arm
     env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
-    timeout-minutes: ${{ github.event_name == 'push' && 18 || 25 }}   # 14 until 17 Dec: the push runs reached it (#963)
+    # Pushes 18 (14 until 17 Dec: they reached it, #963). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
+    # plus 30 for one hung test (tools/test.sh stops it then), plus room for new tests. Other runs by hand 25.
+    timeout-minutes: ${{ github.event_name == 'push' && 18 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
     permissions:
       contents: read
     steps:
