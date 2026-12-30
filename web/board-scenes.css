@@ -4,7 +4,8 @@
    on release, no animation (DESIGN.md §3: a direct manipulation). The two panels take the board's panel look on the
    left, like the handouts, one at a time; on a phone the same bottom card. 44 px tap targets, hover only on a mouse. */
 .bstickers{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
-.bstk{position:absolute;left:0;top:0;transform-origin:center;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+.bstk{position:absolute;left:0;top:0;transform-origin:center;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;user-select:none;-webkit-user-select:none}
+/* The one row is as high as the box: an automatic row grew with a tall picture, which was drawn over twice its size (#1218). */
 .bstke{font-size:var(--fs,40px);line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
 /* The art has no painted shadow (#850): this one shadow sits every prop on the map, and turns with nothing. Effects are
    light or shade on the floor, so they get none. */

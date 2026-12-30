@@ -111,6 +111,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
     return f && t && f.getBoundingClientRect().width / t.getBoundingClientRect().width; }, null, { timeout: 15000 }).then(h => h.jsonValue(), () => 0);
   ok('a fireball lands at the art library\'s size, 4 squares', Math.abs(size - 4) < 0.3, size);
   ok('…and the player\'s board never loaded the art list', !listReq.length, listReq);
+  // #1218: a picture keeps inside its sticker's square, which is also what a tap and a turn go by; tall ones ran out at the bottom
+  const props = [['a:props/ship-galleon', 8, 0], ['a:props/corpse-skeleton', 2, 1], ['a:props/cart-wagon', 3, 0, true], ['a:effects/fx-lightning-line', 6, 0], ['a:props/barrel', 1, 0], ['b:door', 2, 0]], put = [];
+  for (const [i, [s, w, r, fl]] of props.entries()) put.push((await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s, x: 2 + i * 3, y: 12, w, r, fl: !!fl } })).s);
+  ok('the DM lays a tall, a turned, a flipped, a wide, a square and a drawn sticker', put.every(x => x === 200), put);
+  const boxes = p => p.waitForFunction(() => { const e = [...document.querySelectorAll('#bstickers .bstk')].slice(-6), im = e.map(x => x.querySelector('img'));
+    return e.length === 6 && e[0].dataset.s === 'a:props/ship-galleon' && im.every(i => !i || (i.complete && i.naturalWidth > 0)) && e.map(x => { const c = x.firstElementChild;
+      return { s: x.dataset.s, box: [x.offsetWidth, x.offsetHeight], pic: [c.offsetWidth, c.offsetHeight], at: [c.offsetLeft, c.offsetTop], fit: x.dataset.s[0] === 'b' || getComputedStyle(c).objectFit === 'contain' }; }); }, null, { timeout: 15000 }).then(h => h.jsonValue(), () => []);
+  const inside = l => l.length === 6 && l.every(x => x.fit && x.box[0] === x.box[1] && x.at.every(v => v >= -1) && x.pic.every((v, i) => v + x.at[i] <= x.box[i] + 1) && (x.s[0] === 'b' || x.pic.every((v, i) => Math.abs(v - x.box[i]) <= 1)));
+  const bd = await boxes(db), bp = await boxes(pb);
+  ok('every sticker\'s picture stays whole inside its square, on the DM\'s board and the player\'s', inside(bd) && inside(bp), { bd, bp });
   const bad = await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'a:props/nope', x: 1, y: 1, w: 1, r: 0 } }),
     path2 = await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'a:props/../../api/x', x: 1, y: 1, w: 1, r: 0 } });
   ok('the server refuses an art key it doesn\'t list, and a path', bad.s === 400 && path2.s === 400, [bad.s, path2.s]);
