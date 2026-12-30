@@ -110,6 +110,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await h.click('.campcard[data-camp="' + CAMP + '"] [data-claim]'); await h.waitForSelector('.campcard .claim code');
     vfix('Mine: ' + (await h.textContent('.campcard .claim code')).trim());
     await h.click('.campcard .claim [data-check]'); await h.waitForSelector('.campcard .claim [data-undo]');
+    ok('2. home page: "Reading D&D Beyond…" is gone once it is verified (#1193)', !/Reading D&D Beyond/.test(await h.evaluate(() => document.body.innerText)));
     ok('2. home page: verified, "Your campaign and DM can now see this sheet", Undo', /can now see this sheet/.test(await h.textContent('.campcard .claim')) && (await rec(hom.chars[0])).visibility === 'party');
     await h.click('.campcard .claim [data-undo]'); await h.waitForFunction(() => !document.querySelector('.campcard .claim [data-undo]'));
     ok('2. …Undo there: back to Private', (await rec(hom.chars[0])).visibility === 'private');

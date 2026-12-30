@@ -12,7 +12,7 @@
 //	dt/handouts/<table id>, dt/cards/<board id>                the app's own pings (server/live_pings.go; handouts #339, cards #697)
 //	dt/chests/<table id>                                       a table's treasure chests (live_pings.go, #297; not a board screen's)
 //	dt/draw/<table id>                                         a board's pings and drawn lines (server/board_live.go, #343)
-//	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord/Twitch sign-in)
+//	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord/Twitch sign-in; sign-in only from our own pages)
 //
 // A board screen (a board_guests session: the central screen or a spectator, #292) narrower still: only what a board
 // page listens to, boards/<id>, roll_feeds/<id>, tables/<id>, dt/draw/<table>, dt/handouts/<table> and dt/cards/<board>. Never a sheet's
@@ -45,6 +45,7 @@ package main
 import (
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -278,9 +279,30 @@ func guardConnect(e *core.RealtimeConnectRequestEvent) error {
 
 var (
 	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|prefs|handouts|draw|cards|chests)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
-	openTopics  = map[string]bool{"PB_CONNECT": true, "@oauth2": true}
+	openTopics  = map[string]bool{"PB_CONNECT": true, oauth2Topic: true}
 	guestTopic  = regexp.MustCompile(`^(?:boards|roll_feeds|tables)/[a-z0-9]{15}$|^dt/(?:handouts|draw|cards)/[a-z0-9]{15}$`)
 )
+
+// oauth2Topic: PocketBase's topic for social sign-in. Only our own pages may ask for it (sameOriginSubscribe).
+const oauth2Topic = "@oauth2"
+
+// sameOriginSubscribe: the subscribe request came from one of our own pages, going by what the browser says about it
+// (Sec-Fetch-Site, else Origin; page script can set neither). It holds because PocketBase also refuses a subscribe
+// (realtimeguardtest.py) and a redirect (oauthtest.py) from another address than the connection's.
+func sameOriginSubscribe(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "same-origin", "none":
+		return true // our own page's fetch ("none": the person themselves, never another site's script)
+	case "":
+		// an older browser: Origin against Host. Neither sent: refused; the email code and password still sign in.
+		u, err := url.Parse(r.Header.Get("Origin"))
+		return err == nil && u.Host != "" && u.Host == r.Host
+	}
+	return false // same-site (another subdomain) and cross-site
+}
 
 // topicBase: a topic without PocketBase's "?options=…".
 func topicBase(t string) string {
@@ -300,7 +322,8 @@ func topicAllowed(t string, signedIn bool) bool {
 // collection, another collection, an odd id, a topic named twice) refuses the request. A topic that is only out of reach
 // right now (a record topic after the sign-in ran out, or one more connection past perAccountTopic) is dropped and the
 // rest still subscribe: the PocketBase SDK sends every topic again with each later subscribe, so refusing would cost
-// that tab all its live updates until it reloads (independent review, #216).
+// that tab all its live updates until it reloads (independent review, #216). The @oauth2 sign-in topic is refused
+// outright from a page that isn't ours (sameOriginSubscribe).
 func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 	if e.HasSuperuserAuth() {
 		if err := e.Next(); err != nil {
@@ -320,6 +343,9 @@ func guardSubscribe(e *core.RealtimeSubscribeRequestEvent) error {
 		b := topicBase(t)
 		// "play/<id>?x=1", "?x=2"…: each spelling would cost its own rule check on every save (review, #216)
 		if !topicAllowed(t, true) || seen[b] {
+			return apis.NewApiError(http.StatusForbidden, serverTexts["liveNotHere"], nil)
+		}
+		if b == oauth2Topic && !sameOriginSubscribe(e.Request) {
 			return apis.NewApiError(http.StatusForbidden, serverTexts["liveNotHere"], nil)
 		}
 		seen[b] = true

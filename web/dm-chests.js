@@ -31,7 +31,8 @@
       const t = o.table(); if (!t) return;
       if (S.tid !== t.id) { S.tid = t.id; S.list = null; S.F = null; S.err = false; follow(t.id); }   // another table: its own chests and ping
       if (S.err) { S.err = false; paint(); }
-      try { const l = (await api('/api/chests?table=' + encodeURIComponent(t.id), 'GET')).chests || []; if (S.tid !== t.id) return; S.list = l; S.err = false; }   // (a late answer of the table shown before: dropped, #1072)
+      try { const l = (await api('/api/chests?table=' + encodeURIComponent(t.id), 'GET')).chests || []; if (S.tid !== t.id) return; if (S.msg === '{{plain:home.dm.chests.saved}}' && S.list && l.some(c => c.state !== 'draft' && !S.list.some(x => x.id === c.id && x.state === c.state))) S.msg = '';   // placed or opened from the map: "Place it when…" is over (#1193)
+        S.list = l; S.err = false; }   // (a late answer of the table shown before: dropped, #1072)
       catch (_) { if (S.tid !== t.id) return; if (S.list === null) S.err = true; }
       paint();
     }

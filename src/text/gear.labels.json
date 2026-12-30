@@ -551,6 +551,11 @@
       "Chest card: an item's name for screen readers when you took it",
       "{item}: the item's name"
     ],
+    "what": "Chest card: the button under an item that opens its description",
+    "whatOf": [
+      "Chest card: that button as a screen reader says it",
+      "{item}: the item's name"
+    ],
     "taken": "Chest card: who took an item when their character is hidden",
     "gone": "Chest card: a DM library item that isn't there any more",
     "coins": [

@@ -852,5 +852,9 @@
     "label": "The party",
     "hp": "{hp} of {max} HP",
     "down": "down"
+  },
+  "foesOut": {
+    "one": "1 enemy out of view",
+    "many": "{n} enemies out of view"
   }
 }

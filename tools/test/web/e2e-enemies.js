@@ -302,7 +302,7 @@ const B = watch.B;
   const signIn = async (p, email, up) => {
     await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
     if (up) await p.evaluate(watch.makeAccount);
-    await p.click('#pwgo'); await p.waitForSelector('#add');
+    await p.click('#pwgo'); await p.waitForSelector('#add', { state: 'attached' });   // (a DM without a character lands on Campaigns, #1191)
   };
   const mEmail = 'foem' + t + '@example.test';
   const m = await page(390); await signIn(m, mEmail, true);
