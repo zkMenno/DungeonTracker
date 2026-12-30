@@ -278,6 +278,8 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
   word; in a list down the side, as on the account page and in DM Tools from 1100 px, the open one is brass text on a brass tint); the sheet's tabs keep their own colour. A switch (one of
   two or three, a setting) fills with ink, as the sheet's `.seg`. A chip (any number can be on) fills with sea, as
   the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
+- **A choice with a description** (the sharing menu): the name bold at 1rem, the description under it in `--small`, three lines at the
+  most on a 320 px phone. More to say goes to Help.
 - **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 16 px text. Checkboxes, radios and sliders are
   brass by themselves (`accent-color` in `src/theme.css`).
 - **Panels over play** (the sheet's drawers, Map Mode's panels, the ☰ window on the sheet and the account page): the title in `--f-pirate`, 400, 1.35rem, brass, no icon; a
