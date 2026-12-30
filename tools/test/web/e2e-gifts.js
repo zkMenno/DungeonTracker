@@ -8,6 +8,7 @@
 //     Give; Pip's sheet adds it. A second ask, refused: gone on both.
 //   • The DM's view: the campaign table's DM opens Corwin's sheet: "Given to Pip" without buttons.
 //   • Offline: Give and Ask say they need a connection. D&D Beyond down: the gifts stay. Add item, then give.
+//   • #1216: an open sheet hears of a gift on the next turn or on coming back: a mark on Gear, one message, no redraw.
 //   • #1135: an offer from 26 days ago arrives when accepted; a removed gift stays away, also from a second phone with
 //     an old copy that hears of the gift before it has read the stored tracker.
 // Uses its own accounts (gift-*-<run>), so other tests on the same server don't meet it.
@@ -119,6 +120,51 @@ const DAGGER = '1081762489', BOW = '1081762491', SWORD = '1081762490';
   ok('Add item, then give: the lantern leaves Corwin\'s list', await until(c, () => !DATA.inventory.some(i => i.name === 'Lantern, Hooded')));
   await gear(pp, pPath); await pp.click('.giftcard [data-g="accept"]');
   ok('…and Pip accepts it', await until(pp, () => DATA.inventory.some(i => i.name === 'Lantern, Hooded' && i.from === 'Corwin Tidewell')));
+
+  // ── The open sheet hears of a gift (#1216): on the next turn or on coming back, a mark on Gear and one message ──
+  const mark = p => p.evaluate(() => !!document.querySelector('#tabs [data-tab="gear"] .giftmark')), said = p => p.evaluate(() => (document.querySelector('.toast.geartoast') || {}).textContent || '');
+  // (what §23b trSet does on each new order; giftsAt: the last look was over 10 seconds ago)
+  const turn = (p, cur) => p.evaluate(cur => { giftsAt = 0; TR.turns = cur === null ? null : { since: 5, round: 1, cur, list: [{ n: 'Goblin', t: 9 }, { n: 'Pip', t: 4 }] }; tmNudge(false); }, cur);
+  const back = p => p.evaluate(() => { giftsAt = 0; document.dispatchEvent(new Event('visibilitychange')); });
+  await gear(pp, pPath); await pp.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); scrollTo(0, 900); showTab('combat'); document.querySelector('#vitals').dataset.same = '1'; });
+  ok('no gift: no mark on Gear', !(await mark(pp)));
+  let asked = []; pp.on('request', r => { const u = new URL(r.url()); if (/\/api\/(gifts|dmgifts)\/char\/|collections\/characters\/records$/.test(u.pathname)) asked.push(u.pathname); });
+  await gear(c); await c.evaluate(([to, id]) => window.SHEET.gifts.give(to, id, 1), [pId, SWORD]);
+  await turn(pp, 0);
+  ok('Corwin gives a Shortsword, the turn moves: Pip\'s open sheet marks Gear', await until(pp, () => !!document.querySelector('#tabs [data-tab="gear"] .giftmark')));
+  ok('…and says so', /Corwin Tidewell offers you Shortsword/.test(await said(pp)), await said(pp));
+  ok('…the page under the player\'s hands isn\'t drawn again', await pp.evaluate(() => document.querySelector('#vitals').dataset.same === '1' && ui.tab === 'combat'));
+  ok('…with two small requests, not the campaign\'s list', asked.length === 2 && !asked.some(u => /characters/.test(u)), asked);
+  const box0 = await pp.evaluate(() => { const t = document.querySelector('#tabs [data-tab="gear"]'), w = t.offsetWidth; t.querySelector('.giftmark').style.display = 'none'; const w0 = t.offsetWidth; t.querySelector('.giftmark').style.display = ''; return { w, w0, name: t.textContent }; });
+  ok('…the mark doesn\'t widen the tab, and a screen reader hears it', box0.w === box0.w0 && /Gear, Gifts and asks/.test(box0.name), box0);
+  const edge = side => pp.evaluate(side => { const a = document.querySelector('.tabarrow.' + side); return !!a.querySelector('.giftmark') && a.offsetParent !== null; }, side), strip = x => pp.evaluate(x => { document.querySelector('#tabs').scrollLeft = x; }, x);
+  await strip(0); ok('…Gear is out of sight in the phone\'s strip: the arrow to it carries the mark', await until(pp, () => !!document.querySelector('.tabarrow.r .giftmark')) && await edge('r') && !(await edge('l')));
+  await pp.screenshot({ path: watch.shot('e2e-gifts-mark-390.png') });
+  await pp.evaluate(() => document.querySelector('#tabs [data-tab="gear"]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }));
+  ok('…Gear in sight: only the tab', await until(pp, () => !document.querySelector('.tabarrow .giftmark')) && await mark(pp)); await pp.screenshot({ path: watch.shot('e2e-gifts-mark-tab-390.png') });
+  await pp.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); asked = [];
+  await turn(pp, 1); await until(pp, () => !giftsBusy && !giftsTm); ok('the next turn: the mark stays, the message isn\'t said again', asked.length === 2 && await mark(pp) && !(await said(pp)), asked);
+  asked = []; await pp.evaluate(() => { TR.turns = { since: 5, round: 2, cur: 0, list: [] }; tmNudge(false); TR.turns = { since: 5, round: 2, cur: 1, list: [] }; tmNudge(false); }); await pp.waitForTimeout(600);
+  ok('turns that fly by: not one look each', asked.length === 0 && await pp.evaluate(() => !!giftsTm), asked);
+  await pp.evaluate(() => goTab('gear')); await until(pp, () => ui.tab === 'gear' && !animating);
+  ok('Gear, left far down before, opens at the gift', await pp.evaluate(() => { const r = document.querySelector('.panel.on .giftcard').getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }));
+  await pp.reload(); await pp.waitForSelector('#vitals'); await pp.evaluate(() => giftsLoad());
+  ok('after a reload: the mark, without the message again', await mark(pp) && !(await said(pp)), await said(pp));
+  await pp.evaluate(() => { showTab('gear'); scrollTo(0, 900); }); const y0 = await pp.evaluate(() => { const e = [...document.querySelectorAll('.panel.on .item.gr')].find(x => x.getBoundingClientRect().top > 300); e.id = 'watched'; return e.getBoundingClientRect().top; });
+  await c.evaluate(async id => { const r = GIFTS.out.concat((await window.SHEET.gifts.load()).out).find(x => x.state === 'pending' && x.src === id); return window.SHEET.gifts.cancel(r.id); }, SWORD);
+  await back(pp);
+  ok('taken back, and Pip comes back to the page: the mark goes', await until(pp, () => !document.querySelector('.giftmark') && !document.querySelector('.panel.on .giftcard')));
+  await pp.waitForTimeout(300); const y1 = await pp.evaluate(() => { const e = document.querySelector('#watched'); return e && e.getBoundingClientRect().top; });
+  ok('…and the list Pip was reading stays where it was', Math.abs(y1 - y0) <= 1, [y0, y1]);
+  await turn(pp, null); await until(pp, () => !giftsBusy && !giftsTm); ok('the fight ends: looked at too, nothing new, nothing said', !(await said(pp)));
+  asked = []; await pp.evaluate(() => { giftsAt = 0; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); TR.turns = { since: 6, round: 1, cur: 0, list: [] }; tmNudge(false); TR.turns = null; }); await pp.waitForTimeout(500);
+  ok('a sheet that isn\'t on screen asks nothing', !asked.length, asked);
+  await gear(pp, cPath); await pp.evaluate(([by, id]) => window.SHEET.gifts.take(by, id, 1), [pId, SWORD]).catch(() => {});
+  await c.evaluate(() => showTab('combat')); await back(c);
+  ok('Pip asks Corwin for something: the same mark and message on Corwin\'s sheet', await until(c, () => !!document.querySelector('.giftmark') && /asks for your Shortsword/.test((document.querySelector('.toast.geartoast') || {}).textContent || '')), await said(c));
+  ok('…and no mark on Corwin\'s sheet as Pip sees it', !(await mark(pp)));
+  await c.evaluate(async () => { for (const r of giftAsks()) await window.SHEET.gifts.decline(r.id); return giftsLoad(); });
+  ok('…refused: gone', !(await mark(c)));
 
   // ── An offer from 26 days ago, a removed gift, and a second phone with an old copy (#1135) ──
   // (the rows' age can't be set from here: the phone reads the server's answer with an older created)

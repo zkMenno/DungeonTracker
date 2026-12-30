@@ -2,7 +2,7 @@
    §15 TABS — moving between tabs: tab taps, ‹ › buttons, arrow keys, swipes
    Every way of changing tab ends in goTab()/showTab() (§14). Neighbouring tabs slide in as a carousel: the next
    panel gets .peek (absolutely placed beside the current one) and both move together, so the screen is never empty.
-   Defines: isDesk, visTabs, tabLabel, paintPager, tabY, panesTop, keptY, keepPanesInView, panelOf, placePeek, clearPeek, slideTo, finishSlide,
+   Defines: isDesk, visTabs, tabLabel, paintPager, tabY, panesTop, keptY, keepPanesInView, panelOf, placePeek, clearPeek, slideTo, finishSlide, giftMark,
    goTab, wrapTab, stepTab, bump, tabEdges, bindTabs, setMsg; at load it adds the ← → key and touch-swipe listeners.
    Also where the strip sits on phones (top or bottom of the screen): tabsBottom, tabBarH, applyTabBar, fitTabBar,
    fitHpDrawer, setTabBar.
@@ -203,14 +203,28 @@ function tabEdges(){
     if (nav.scrollWidth > nav.clientWidth + 1) w.classList.add('tight');
     if (nav.scrollWidth > nav.clientWidth + 1) w.classList.add('tighter');
     if (nav.scrollWidth > nav.clientWidth + 1) w.classList.add('tightest');
-    w.classList.remove('can-l', 'can-r'); return;
+    w.classList.remove('can-l', 'can-r'); return giftMark();
   }
   const max = nav.scrollWidth - nav.clientWidth;
   w.classList.toggle('can-l', nav.scrollLeft > 4);
   w.classList.toggle('can-r', nav.scrollLeft < max - 4);
+  giftMark();
 }
 // Wire up the tab strip after a render: re-check its edges on scroll and on resize of the strip or any tab (web fonts
 // arriving resize the tabs; §12 FONTS_DONE re-checks too). (The keys and swipes are bound once at load, above.)
+// The mark on Gear while a gift or an ask waits for the player's answer (§11 giftNews). It lies on the tab's corner, so the
+// strip doesn't move when it comes or goes; its words are for screen readers. On a phone Gear is often out of sight: then
+// the strip's arrow to it carries the mark too.
+function giftMark(){
+  const nav = $('#tabs'), w = $('#tabwrap'), t = nav && nav.querySelector('.tab[data-tab="gear"]'); if (!t || !w) return;
+  const on = !VIEW && giftOffers().length + giftAsks().length > 0;
+  const put = (el, yes, in_) => { const m = el.querySelector('.giftmark'); if (m && !yes) m.remove(); else if (yes && !m) el.insertAdjacentHTML('beforeend', '<span class="giftmark dot e" style="position:absolute;'+in_+'</span>'); };
+  if (on) t.style.position = 'relative';
+  put(t, on, 'top:3px;right:6px"><span class="vh">, {{gear.gift.title}}</span>');
+  const m = on ? t.querySelector('.giftmark').getBoundingClientRect() : null, n = nav.getBoundingClientRect();
+  ['l', 'r'].forEach(k => { const a = w.querySelector('.tabarrow.' + k); if (!a) return; const can = w.classList.contains('can-' + k);
+    put(a, on && can && (k === 'r' ? m.right > n.right - 34 : m.left < n.left + 34), 'top:-3px;right:-3px" aria-hidden="true">'); });
+}
 function bindTabs(){
   const pn = $('#panes'); if (pn && TAB_MOVE) pn.addEventListener('touchmove', TAB_MOVE, {passive:false});   // the swipe (above)
   const nav = $('#tabs'); if (!nav) return;
