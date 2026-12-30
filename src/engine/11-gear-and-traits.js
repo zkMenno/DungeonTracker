@@ -973,7 +973,8 @@ function giftsTake(l, may){
   const n = giftsSettle(); if (n) save(); if (moved || n || may) addedChanged();
 }
 // a request's failure in words: offline (no answer at all) or the server's own message
-const giftErr = e => !e || !e.status ? '{{plain:gear.gift.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
+addEventListener('dt-recheck', () => { if (giftApi()) giftsLoad(); });   // a give or an ask without an answer (web/sw-register.js onceSend)
+const giftErr = e => e && e.unsure ? '{{plain:common.once.unsure}}' : !e || !e.status ? '{{plain:gear.gift.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
 // D12: these need a connection; says so and gives false when there is none
 const giftNet = () => navigator.onLine || (gearToast('{{plain:gear.gift.offline}}'), false);
 // Give… and Ask for it…: who (a party member to give to; the asker's own character when there are two) and how many,
