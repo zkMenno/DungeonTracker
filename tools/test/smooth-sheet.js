@@ -64,7 +64,10 @@ withBrowser(async browser => {
     check(at + 'the first enemy rolled: it stays, whose turn it is stands above it', (width === 320 ? /^round 1$/i : /^round 1\s*, goblin warrior\s+group’s turn$/i).test(r.small) && r.who === 'Roll Initiative!' && r.roll && !r.cut, r);
     check(at + '… said to screen readers too, and Roll is a full target inside the bar', /Goblin Warrior group’s turn\. Roll Initiative!$/.test(r.say) && r.size[1] >= 44 && r.size[0] >= 44 && r.inside, r);
     await shot(s, 'smooth-rollinit-' + width);
-    if (width === 390) { await s.evaluate(() => { FEATURES.throwDice = false; }); await s.click('.turnroll'); check(at + 'one tap rolls Initiative', await s.evaluate(() => checkRoll && checkRoll.label === 'Initiative' && !TR.open)); await s.waitForFunction(() => !checkRoll.veil); await shut(s); }
+    if (width === 390) { await s.evaluate(() => { FEATURES.throwDice = false; }); await s.click('.turnroll'); check(at + 'one tap rolls Initiative', await s.evaluate(() => checkRoll && checkRoll.label === 'Initiative' && !TR.open)); await s.waitForFunction(() => !checkRoll.veil); await shut(s);
+      r = await bar(s); check(at + 'rolled, and not in the order (a Hidden character): the turn shows, Roll is gone for this fight', /Goblin Warrior\s+group’s turn/.test(r.who) && !r.roll && !/Roll Init/.test(r.say), r);
+      await s.evaluate(() => { TR.turns.list = []; trPaint(); }); r = await bar(s); check(at + '… also while the order is still empty', r.who === 'Turn order' && !r.roll, r);
+      await s.evaluate(() => { trSet(Object.assign({}, TR.turns, { since: 6, at: Date.now() }), true); }); r = await bar(s); check(at + '… and the next fight asks again', r.who === 'Roll Initiative!' && r.roll, r); }
     await fight(s, [['Goblin Warrior ×11', 15], ['Me', 12, true]]); r = await bar(s);
     check(at + 'in the order: the turn as before, no Roll button', r.small.toLowerCase() === 'round 1' && /Goblin Warrior\s+group’s turn/.test(r.who) && !r.roll && !/Roll Init/.test(r.say), r);
     await fight(s, [['Goblin', 15], ['Me', 12, true]], 1); r = await bar(s); check(at + '… and "Your turn!"', r.who === 'Your turn!' && !r.roll, r);
@@ -91,6 +94,13 @@ withBrowser(async browser => {
     await s.click('[data-act="addnote"]'); await s.waitForSelector('[data-act="noteedit"]'); await s.evaluate(() => addedChanged()); check('added: the box is empty and stays so', (await at())[0] === '');
     await s.click('[data-act="noteedit"]'); await s.fill('#note-edit', 'The baron told the truth'); await s.evaluate(() => addedChanged());
     check('a note being edited stays open with its new words', await s.evaluate(() => (document.querySelector('#note-edit') || {}).value) === 'The baron told the truth');
+    // a title the app filled in isn't "typed": a newer session's title replaces it; a refused note comes back in the new box
+    const title = await s.evaluate(() => { sessTitle = null; NOTES = [{ id: 'a', text: 'x', kind: 'story', at: 1, session: 4, stitle: 'Old crypt' }]; paintSession(); const was = document.querySelector('#sesstitle').value;
+      NOTES.push({ id: 'b', text: 'y', kind: 'story', at: 2, session: 5, stitle: 'New keep' }); addedChanged(); return [was, document.querySelector('#sesstitle').value]; });
+    check('a session title filled in by the app follows the newest session', title.join() === 'Old crypt,New keep', title);
+    const back = await s.evaluate(async () => { const add = notesStore.add; notesStore.add = () => new Promise((_, r) => setTimeout(() => r(new Error('no')), 200));
+      document.querySelector('#note-text').value = 'Refused'; const p = addNote(); addedChanged(); await p; notesStore.add = add; return document.querySelector('#note-text').value; });
+    check('a note that could not be saved is back in the box, also after a redraw', back === 'Refused', back);
     check('notes: no page errors', !s.errs.length, s.errs); await s.close2(); }
 
   // in a fight on a 390 × 844 phone a starred spell's Cast button is in view without a scroll (it was 952 px down)

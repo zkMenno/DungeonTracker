@@ -643,7 +643,7 @@ function rollCheckMode(label, bonus, mode, opts){
   if (opts && opts.cc) { me.cc = opts.cc; me.ccBefore = S.conc; }
   if (opts && opts.as) me.as = opts.as;   // an area save asked for from the board (§8b asAnswer, #346)   // the concentration check (§8b ccApply, #346)
   me.exh = me.ds ? condPen('save') : condPen(...condKindOf(label));   // 2024 exhaustion: −2 a level on every d20 test (§12b)
-  chkEmoji = checkEmoji(label);
+  chkEmoji = checkEmoji(label); if (label === 'Initiative') trRolled();   // (§23b: the turn bar stops asking)
   paintCheck(false, true, 'next');
   afterShared({ dice: [{n:1, s:20}], mode: mode === 'norm' ? '' : mode, mod: bonus + me.exh, label, kind: me.ds ? 'save' : checkKind(label) },
     (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },

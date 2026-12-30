@@ -60,7 +60,7 @@ function curTitle(){ if (sessTitle != null) return sessTitle; const s = curSessi
   const n = NOTES.filter(x => +x.session === s && x.stitle).sort((a,b) => b.at - a.at)[0]; return n ? n.stitle : ''; }
 // repaint the session number and the title box (unless it's being typed in)
 function paintSession(){ const o = $('#sessnum'); if (o) o.textContent = curSession() || '–';
-  const t = $('#sesstitle'); if (t && document.activeElement !== t) t.value = curTitle(); }
+  const t = $('#sesstitle'); if (t && document.activeElement !== t) t.defaultValue = t.value = curTitle(); }   // (its default too: keepTyped then knows typed from filled in)
 // a note's heading: "Session 4: The Sunken Crypt, 18 Nov 2026", "Session 4, …", "The Sunken Crypt, …" or just the date
 const noteHead = n => { const t = String(n.stitle || '').trim(), s = +n.session || 0;
   const lab = s && t ? '{{sheet.notes.sessionTitled n='+s+' t='+esc(t)+'}}' : s ? '{{sheet.notes.sessionN n='+s+'}}' : esc(t);
@@ -85,9 +85,9 @@ function notesPanel(){
     + '<div class="mode"><div class="seg" role="group" aria-label="{{attr:sheet.notes.noteType}}" id="notekinds">'+k('story','{{sheet.notes.story2}}')+k('todo','{{sheet.notes.toDo}}')+'</div><button class="btn primary" data-act="addnote">{{sheet.notes.addNote}}</button><span class="small muted" id="notemsg"></span></div></div>') + '</section>'   // no composer on a shared sheet (#85: CSS alone hid it, and Ctrl+Enter still wrote)
     + '<section class="card"><div class="cardhead"><div class="chips" id="notefilters"></div></div><div class="notelist" id="notelist"><p class="muted" style="margin:0">{{sheet.notes.loadingNotes}}</p></div></section>';
 }
-// Before the page is drawn again (§13): what's typed on the Notes tab, and where the cursor is. Returns what puts it back.
+// Before the page is drawn again (§13): what's typed on the Notes tab or as a table's code or name, and where the cursor is. Returns what puts it back.
 function keepTyped(){
-  const was = ['note-text', 'sesstitle', 'note-edit', 'note-sess', 'note-stitle'].map(id => document.getElementById(id)).filter(x => x && (x.value !== x.defaultValue || x === document.activeElement))
+  const was = ['note-text', 'sesstitle', 'note-edit', 'note-sess', 'note-stitle', 'srcode', 'srname'].map(id => document.getElementById(id)).filter(x => x && (x.value !== x.defaultValue || x === document.activeElement))
     .map(x => ({ id: x.id, v: x.value, y: x.scrollTop, on: x === document.activeElement, a: x.selectionStart, b: x.selectionEnd }));   // (a number box has no selection: null)
   return () => was.forEach(w => { const x = document.getElementById(w.id); if (!x) return; x.value = w.v; x.scrollTop = w.y;
     if (w.on) { x.focus({ preventScroll: true }); if (w.a !== null) x.setSelectionRange(w.a, w.b); } });
@@ -171,7 +171,8 @@ async function addNote(){
   // "Added." goes after 1.5 s, unless a "Couldn't save" took its place meanwhile (that one stays)
   ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(() => { const m = $('#notemsg'); if (m && m.textContent === '{{plain:sheet.notes.added}}') noteMsg(''); }, 1500);
   try { await notesStore.add(Object.assign({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}, curTitle().trim() ? {stitle: curTitle().trim().slice(0, 80)} : {})); }
-  catch(e){ if (!ta.value) ta.value = text; noteMsg(e && e.code==='quota_exceeded' ? '{{plain:sheet.notes.notesAreFullDelete}}' : '{{plain:sheet.notes.couldnTSaveThat}}'); }
+  catch(e){ const box = $('#note-text'); if (box && !box.value) box.value = text;   // (looked up again: the page may be drawn anew meanwhile)
+    noteMsg(e && e.code==='quota_exceeded' ? '{{plain:sheet.notes.notesAreFullDelete}}' : '{{plain:sheet.notes.couldnTSaveThat}}'); }
 }
 // A dropped connection must never blank the list: keep what's shown, fall back to the
 // last copy cached on this device (NCACHE, own notes only), and quietly reconnect.
