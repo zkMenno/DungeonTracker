@@ -4,8 +4,7 @@
 //      one opened last here), under it Quick campaign and Missing a campaign?. The address says what shows: /dm the
 //      list, /dm?table=<id>#<tab> that campaign, so a reload, Back and two tabs on two campaigns work (route, go).
 //      The list follows nothing live and sends nothing.
-//   1. Become the DM ("Missing a campaign?"): paste the D&D Beyond campaign link → POST /api/dm/check. The server says yes straight away when
-//      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
+//   1. Become the DM ("Missing a campaign?"): paste the D&D Beyond campaign link → POST /api/dm/check. The server hands out
 //      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
 //   2. The campaign: who's at it and "Stop being the DM". A quick campaign (a code table, phase 2b) also shows its code
 //      (on the Overview too while nobody is at it), a new code and ✕ to take a character off (both ask first, in place).

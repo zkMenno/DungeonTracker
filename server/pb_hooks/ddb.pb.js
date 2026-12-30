@@ -220,8 +220,8 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   if (rec.getString("owner") !== e.auth.id || rec.getString("claim_code") !== code) return e.json(200, { verified: false });
   const others = $app.findRecordsByFilter("characters", "ddb_id = {:d} && verified = true && id != {:id}", "", 50, 0, { d: rec.getInt("ddb_id"), id: rec.id });
   for (const o of others) u.charSet(o.id, { verified: false });   // only the proof: never another player's sheet as read here (#362)
-  // ddb_user: the D&D Beyond account that owns the sheet, now proven to be this player (shared rolling matches it
-  // against a campaign's DM). The save also puts the character at its campaign's table (table.pb.js).
+  // ddb_user: the D&D Beyond account that owns the sheet, now proven to be this player (the nightly
+  // re-check matches it for DMs stored as "account", table_utils.js dmProofHolds). The save also puts the character at its campaign's table (table.pb.js).
   // the fresh read also refreshes name and campaign, and restarts the re-check's clock (#43)
   // written on the record as stored after the D&D Beyond read (ddb_utils.js charSet), so a sheet save during the
   // read keeps its data (#362); only these fields change
