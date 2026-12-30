@@ -2690,11 +2690,11 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 /* what you changed in play, on top: here now, after the sync, and what stays (#1235) */
 .pkplay{margin:0 0 14px}
 .pkplay h4{margin:0 0 8px;font-size:1.1rem}
-.mbox .pkplay .pkkey{margin:-4px 0 6px;color:var(--muted)}
+.mbox .pkplay .pkkey{margin:0 0 6px;color:var(--muted)}
 .pkto{list-style:none;margin:0 0 10px;padding:0;border:1px solid var(--line);border-radius:12px}
 .pkto li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;padding:8px 12px;overflow-wrap:anywhere}
 .pkto li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
-.pkv{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.pkv{margin-left:auto;text-align:right;font-variant-numeric:lining-nums tabular-nums}
 .pkv b{color:var(--brass)}
 .mbox p.pknote{margin:6px 0 12px;color:var(--ink);line-height:1.45;text-wrap:pretty}
 /* the Sync window's three sections (#95, §21 syncPickBox): a header (a fold button with the name and a one-line

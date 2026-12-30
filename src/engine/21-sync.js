@@ -444,10 +444,10 @@ function syncPlay(keys, every, a, b, L){
 function syncPlayHtml(r){
   if (!r.to.length && !r.stay.length) return '';
   return '<section class="pkplay"><h4>{{menu.sync.playTitle}}</h4>'
+    + (r.stay.length ? '<p class="pkstay"><b>{{menu.sync.playStays}}</b> ' + esc(syncAnd(r.stay.map(x => x.what + (x.here === '' ? '' : ' (' + x.here + ')')))) + '</p>' : '')   // (first: a long list below never hides it)
     + (r.to.length ? '<p class="pkkey">{{menu.sync.playKey}}</p><ul class="pkto">'
       + r.to.map(x => '<li><b>' + esc(x.what) + '</b><span class="pkv"><span>' + esc(x.here) + '</span> → <b>' + esc(x.ddb) + '</b></span></li>').join('') + '</ul>'
-      : '<p>{{menu.sync.playSafe}}</p>')
-    + (r.stay.length ? '<p class="pkstay"><b>{{menu.sync.playStays}}</b> ' + esc(syncAnd(r.stay.map(x => x.what + (x.here === '' ? '' : ' (' + x.here + ')')))) + '</p>' : '') + '</section>';
+      : '<p>{{menu.sync.playSafe}}</p>') + '</section>';
 }
 // After the reload of a sync of some parts (this device, your own sheet): the tracker's values for what came in take
 // D&D Beyond's (freshState, §3), as a full sync would for them; the rest stays. A picked item's drop or unequip
@@ -548,7 +548,7 @@ async function syncChoose(full){
       took: rows.filter(r => keys.has(r.k)).map(r => r.t + ': ' + r.d), left: rows.filter(r => !keys.has(r.k)).map(r => r.t) };
   }
   const r = syncPlay(null, true, a, b, L);
-  return !r.to.length || await confirmBox('{{menu.sync.startOver}}', '<div class="syncwin"><p>{{menu.sync.startOverWhy}}</p>' + syncPlayHtml(r) + '</div>', '{{menu.sync.startOverGo}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}') ? { all: true } : null;
+  return !r.to.length || await confirmBox('{{menu.sync.startOver}}', '<div class="syncwin"><p>{{menu.sync.startOverWhy}}</p>' + syncPlayHtml(r) + '</div>', '{{menu.sync.startOverGo}}', true, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}') ? { all: true } : null;
 }
 // ── Updates from D&D Beyond: the nudge and "what changed" ────────────────────────────────────────────
 // D&D Beyond stays where characters are built and levelled; this sheet is where they're played. So:
