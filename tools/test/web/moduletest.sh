@@ -3,13 +3,18 @@
 # #984) is built into a real
 # server through tools/modules.js and server/modules.go, and each part answers; the same server built without modules
 # (the public build) has none of them, and its module list is empty. Runs on its own port and folder, never the shared
-# test server. Needs Go and a built dist/ (node tools/build.js). Run: bash tools/test/web/moduletest.sh
+# test server. It builds its own public web app, because on staging dist/ holds the private module (#1231). Needs Go and
+# node_modules. Run: bash tools/test/web/moduletest.sh
 set -u
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd); cd "$ROOT" || exit 1
 fails=0; check(){ if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1${3:+  → $3}"; fails=$((fails+1)); fi; }
 W=$(mktemp -d); PORT=${MOD_PORT:-8197}; B=http://127.0.0.1:$PORT; pid=
 trap '[ -n "$pid" ] && kill $pid 2>/dev/null; rm -rf "$W"' EXIT
-[ -d dist/pb_hooks ] || { echo "FAIL no dist/pb_hooks: run node tools/build.js first"; exit 1; }
+# the public build, in a copy of what the build reads (the Dockerfile's `web` stage copies the same)
+P=$W/public; mkdir -p "$P/server" "$P/tools" "$P/modules"
+cp -r package.json src packs data web "$P/" && cp -r server/pb_hooks "$P/server/" && cp tools/*.js tools/*.json "$P/tools/" && ln -s "$ROOT/node_modules" "$P/node_modules"
+(cd "$P" && DT_MODULES= node tools/build.js) >"$W/build.log" 2>&1 || { echo "FAIL the public build: $(tail -5 "$W/build.log")"; exit 1; }
+DIST=$P/dist
 
 # the invented module, outside the checkout (as a private repo's checkout would be)
 M=$W/testmod; mkdir -p "$M/server" "$M/pb_hooks" "$M/web" "$M/packs"
@@ -49,14 +54,15 @@ stop(){ kill $pid 2>/dev/null; wait $pid 2>/dev/null; pid=; }
 get(){ curl -s -o "$W/body" -w '%{http_code}' "$B$1"; }
 # Go fetches the toolchain server/go.mod asks for when it can. Where it can't (CI blocks downloads and its Go is
 # older than go.mod's, as go-portrait says) the server can't be built, so the test counts as skipped, as go-portrait
-# and secretscan do there; any other build error still fails.
+# does; on CI ($CI) a skip fails, because the workflows bring go.mod's Go (#1231). Any other build error fails too.
 gobuild(){ (cd server && CGO_ENABLED=0 go build -overlay "$1" -o "$2" .) >"$W/go.log" 2>&1 || { tail -5 "$W/go.log"; return 1; }; }
-command -v go >/dev/null || { echo "skipped: no Go here"; exit 0; }
+skip(){ echo "skipped: $1"; [ -z "${CI:-}" ]; exit; }
+command -v go >/dev/null || skip "no Go here"
 if ! (cd server && go list . >"$W/golist" 2>&1); then
-  grep -qE 'requires go >=|toolchain|proxy\.golang|dial tcp|i/o timeout' "$W/golist" && { echo "skipped: Go $(go version | cut -d' ' -f3) can't get server/go.mod's toolchain here"; exit 0; }
+  grep -qE 'requires go >=|toolchain|proxy\.golang|dial tcp|i/o timeout' "$W/golist" && skip "Go $(go version | cut -d' ' -f3) can't get server/go.mod's toolchain here"
 fi
 
-mkdir -p "$W/with" && cp -r dist/pb_hooks dist/web "$W/with/"
+mkdir -p "$W/with" && cp -r "$DIST/pb_hooks" "$DIST/web" "$W/with/"
 DT_MODULES=$M node -e 'require("./tools/modules.js").build({ out: process.argv[1] })' "$W/with" >/dev/null; check "the build copies the module's parts" $?
 DT_MODULES=$M node tools/modules.js overlay "$W/overlay.json"; grep -q 'mod_testmod_route.go' "$W/overlay.json"; check "the Go overlay lists the module's file as part of server/" $?
 gobuild "$W/overlay.json" "$W/pb-with"; check "the server builds with the module" $?
@@ -72,8 +78,8 @@ grep -q 'modules: \[testmod\]' "$W/pb.log"; check "the server logs which modules
 [ "$(get /api/health)" = 200 ]; check "the core still answers" $?
 stop
 
-grep -qx '{"modules":\[\]}' dist/web/modules/index.json; check "tools/build.js ran the module step: this checkout's build lists no modules" $?
-mkdir -p "$W/pub" && cp -r dist/pb_hooks dist/web "$W/pub/"
+grep -qx '{"modules":\[\]}' "$DIST/web/modules/index.json"; check "tools/build.js ran the module step: the public build lists no modules" $?
+mkdir -p "$W/pub" && cp -r "$DIST/pb_hooks" "$DIST/web" "$W/pub/"
 DT_MODULES= node -e 'require("./tools/modules.js").build({ out: process.argv[1] })' "$W/pub" >"$W/pubbuild" 2>&1
 [ ! -s "$W/pubbuild" ] && [ -z "$(ls "$W/pub/pb_hooks" | grep '^mod-')" ]; check "the public build has no module parts and prints nothing" $?
 DT_MODULES= node tools/modules.js overlay "$W/empty.json"; grep -q '"Replace": {}' "$W/empty.json"; check "the public overlay is empty" $?
