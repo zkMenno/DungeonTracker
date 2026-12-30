@@ -56,13 +56,13 @@ var (
 )
 
 // signedInAdmin: staff with role admin who finished setting up the authenticator app, re-read from the database (the
-// same test as requireStaff(e, "admin") in pb_hooks/admin_utils.js). Returns the staff record or nil.
+// same test as requireStaff(e, "admin") in pb_hooks/admin_utils.js, an ended session included). Returns the staff record or nil.
 func signedInAdmin(e *core.RequestEvent) *core.Record {
 	if e.Auth == nil || e.Auth.Collection().Name != "staff" {
 		return nil
 	}
 	s, err := e.App.FindRecordById("staff", e.Auth.Id)
-	if err != nil || s.GetString("totp_secret") == "" || s.GetString("role") != "admin" {
+	if err != nil || s.TokenKey() != e.Auth.TokenKey() || s.GetString("totp_secret") == "" || s.GetString("role") != "admin" {
 		return nil
 	}
 	return s
@@ -160,6 +160,8 @@ func uploadArt(e *core.RequestEvent) error {
 		return e.BadRequestError(serverTexts["portraitNoFile"], nil)
 	case !artId.MatchString(packId) || !artMonster.MatchString(monster):
 		return e.BadRequestError("", nil)
+	case signedInAdmin(e) == nil: // logged out while the picture came in (#1207)
+		return e.NotFoundError("", nil)
 	}
 	pack, err := e.App.FindRecordById("art_packs", packId)
 	if err != nil {

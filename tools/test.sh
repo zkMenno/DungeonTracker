@@ -160,12 +160,13 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   and sight, #481), board-reveal (the fog lifting around heroes, #358), board-names (Owl, Owl 1, Owl 2, #291)
 #   bg-remove       Remove background, the cut-out (#278 job 3)
 #   store-clean     the store clean-up drops every kind of counter (#313)
+#   staff-code-once an emailed staff code sent twice signs in once (#1207)
 #   hurt-note       a player's hit is noted before a DM's save can miss it (#1181)
 #   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
 #   build-check     scoped ASSET_V in icons.js/feedback.js, sw.js exclusions, and warm incremental build reproducibility
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note staff-code-once turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -292,7 +293,8 @@ elif [ -x "$PB_BIN" ]; then
   t rollowntest "map mode dice (server: typed real-dice rolls checked per die, aimed attacks answer hit or miss only, damage lands in the DM's fight, #248)" python3 tools/test/web/rollowntest.py "$B"
   t boardhardentest "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)" python3 tools/test/web/boardhardentest.py "$B"
   t serverracetest "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)" python3 tools/test/web/serverracetest.py "$B"
-  t twicetest "every write, webhook and job twice at the same moment, and once more after (server: nothing made twice, no answer that isn't true; one press makes one record, also 3 seconds later, #1207; a new write route needs a case)" python3 tools/test/web/twicetest.py "$B"
+  # not in the server part GitHub runs on every push: about 6 minutes, and that run stops after 18
+  [ "$part" = server ] || t twicetest "every write, webhook and job twice at the same moment, and once more after (server: nothing made twice, no answer that isn't true; one press makes one record, also 3 seconds later, #1207; a new write route needs a case)" python3 tools/test/web/twicetest.py "$B"
   t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
   t staffnotifytest "staff notification emails (its own server on 8098: staff-only routes, own settings, security mails to every admin and the actor, own actions, removed and demoted staff, the hourly cap, the daily summary, migration down; #160)" python3 tools/test/web/staffnotifytest.py
   t staffnotifybudgettest "staff notification emails and the mail budgets (its own server on 8098: codes always win, the floor reserve, floor items kept in the queue; #160)" python3 tools/test/web/staffnotifybudgettest.py
@@ -375,6 +377,7 @@ elif [ -x "$PB_BIN" ]; then
   bash tools/devserver.sh mail || fail=1
   t admintest "site admin (staff accounts, two-step sign-in, invites)" python3 tools/test/web/admintest.py "$B"
   t suotptest "the PocketBase dashboard code email in the site layout (#412)" python3 tools/test/web/suotptest.py "$B"
+  t signintwicetest "a session that ended never gets a new one, and an account or staff change sent twice works once (#1207)" python3 tools/test/web/signintwicetest.py "$B"
   t signinhardentest "accounts and staff sign-in hardening (server: no password by account update, account and tracker limits, each staff code once, last admin kept, IPv6 /64; #388)" python3 tools/test/web/signinhardentest.py "$B"
   t signintest "player sign-in log (server: own rows only, no API writes, 90 days, staff read)" python3 tools/test/web/signintest.py "$B"
   t tidytest "server tidy (notes refuse unclosed tags, account codes one a minute at once, live codes survive the clean-up; #88)" python3 tools/test/web/tidytest.py "$B"
