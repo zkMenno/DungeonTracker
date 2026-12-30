@@ -91,7 +91,8 @@ function thSimulate(objs, v, box){
 // Same contract as dice3d(dice, done) (§6): dice = [{s, v, off?}], the values already rolled; done() runs once they
 // have landed and faded. The dice wait, resting, until the player throws them (drag and let go, a tap, Enter or
 // Space); "Roll for me" or Escape throws them from where they rest, a bit harder than a tap. Without WebGL it is the
-// automatic one (which falls back to the flat dice itself).
+// automatic one (which falls back to the flat dice itself). Once thrown, a tap, Enter, Space or Escape shows the result at
+// once, and the pause after landing follows ☰ → Roll animations (§5 SPEEDS), as in the automatic throw (#1216).
 // opt (optional; the sheet never passes it, so there the dice rest in their usual group): opt.from = one entry per
 // die, [{x, y, face?, turn?, k?}], where that die already lies on screen. The front page's tray (web/home-anim.js)
 // passes its pictures' centres, so the dice are picked up from where they lay instead of appearing somewhere else.
@@ -163,6 +164,7 @@ function throwDiceIn(dice, done, opt, added){
   });
   // state: 'wait' (resting), 'hold' (being dragged), 'fly' (thrown), 'gone' (cleaned up)
   let mode = 'wait', grab = null, t0 = 0, raf = 0, blendFrom = null;
+  let pressed = false, hurry = false;   // a press that began in flight (not the one that threw them); show the result now
   const samples = [];   // recent pointer positions while dragging: {x, y, t}, for the release speed
   // leaves the overlay: stop listening, take the dice off the scene, remove the overlay
   const teardown = () => {
@@ -195,6 +197,7 @@ function throwDiceIn(dice, done, opt, added){
   // Grabbing anywhere on the overlay picks up all the dice (they follow the finger, keeping their spacing), so a
   // near miss of a small die still works.
   wrap.addEventListener('pointerdown', e => {
+    pressed = mode === 'fly';
     if (mode !== 'wait' || e.target.closest('button')) return;
     e.preventDefault(); grab = { id: e.pointerId, sx: e.clientX, sy: e.clientY }; mode = 'hold';
     samples.length = 0; samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
@@ -224,12 +227,13 @@ function throwDiceIn(dice, done, opt, added){
   wrap.addEventListener('pointerup', release);
   // the browser took the touch away: the dice go back to rest, nothing is thrown
   wrap.addEventListener('pointercancel', () => { if (mode !== 'hold') return; grab = null; mode = 'wait'; objs.forEach(o => { o.die.position.x = o.hx; o.die.position.y = o.hy; }); });
-  // clicks stay inside the overlay (the page's own click handlers never see them); "Roll for me" throws for the player
-  wrap.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('.throwskip')) skip(); });
+  // clicks stay inside the overlay (the page's own click handlers never see them); "Roll for me" throws for the player,
+  // and a tap while the dice fly shows the result
+  wrap.addEventListener('click', e => { e.stopPropagation(); if (pressed && mode === 'fly') hurry = true; else if (e.target.closest('.throwskip')) skip(); });
   // ── Keyboard: Enter or Space throws gently; Escape, or Enter on the focused "Roll for me", is Roll for me ──
   function onKey(e){
     if (mode === 'gone' || e.key === 'Tab') return;
-    if (mode === 'fly') { if (e.key !== 'Shift') { e.stopPropagation(); e.preventDefault(); } return; }
+    if (mode === 'fly') { if (e.key !== 'Shift') { e.stopPropagation(); e.preventDefault(); } if (!e.repeat && ['Enter', ' ', 'Escape'].includes(e.key)) hurry = true; return; }
     e.stopPropagation(); e.preventDefault(); if (e.repeat) return;
     if (e.key === 'Escape' || ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.classList.contains('throwskip'))) return skip();
     if (e.key === 'Enter' || e.key === ' ') launch({ x: 0, y: 0 });
@@ -257,7 +261,7 @@ function throwDiceIn(dice, done, opt, added){
       });
     } else {
       // (a frame's time can be a little before the throw started: count from 0)
-      const el = Math.max(0, now - t0), k = Math.floor(el / 1000 / TH.dt), bl = Math.min(1, el / 200);
+      const el = hurry ? 1e6 : Math.max(0, now - t0), k = Math.floor(el / 1000 / TH.dt), bl = Math.min(1, el / 200);
       let all = true;
       objs.forEach((o, i) => {
         const p = o.path[Math.min(k, o.path.length - 1)];
@@ -269,7 +273,8 @@ function throwDiceIn(dice, done, opt, added){
         o.die.scale.setScalar(o.sz * (1 + (o.landed ? .16 * Math.sin(Math.PI * lk) : 0) + (o.d.s===20 && o.d.v===20 && o.landed ? .08 : 0)));
       });
       // every die at rest: hold the result a moment (as the automatic throw does), then fade out
-      if (all && now - Math.max(...objs.map(o => o.landed)) > 1200) {
+      // (hurried: once the frame that shows them landed is drawn)
+      if (all && now - Math.max(...objs.map(o => o.landed)) > (hurry ? 0 : SPD().d3[3])) {
         teardown(); wrap.classList.add('out'); setTimeout(() => wrap.remove(), 160);
         done();
         if (typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');

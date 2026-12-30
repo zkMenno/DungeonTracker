@@ -61,9 +61,10 @@ var tipWaiting = new Set();   // parts met while another part or a window was sh
 // The player meets part n: show it once (after part 1, and when nothing else is up), else keep it for later.
 function tipsMeet(n){
   if (!tipsOk() || tipsSeen().includes(String(n))) return;
-  if (tipPart || tipsFight() || (n > 1 && !tipsSeen().includes('1')) || $('#syncnudge') || document.querySelector('.modal') || (typeof menuOpen !== 'undefined' && menuOpen)) { tipWaiting.add(n); return; }
+  if (tipPart || tipsFight() || !$('#dock').hidden || (n > 1 && !tipsSeen().includes('1')) || $('#syncnudge') || document.querySelector('.modal') || (typeof menuOpen !== 'undefined' && menuOpen)) { tipWaiting.add(n); return; }
   tipWaiting.delete(n); showTips(n, tipAt[n] || 0);
 }
+// (An open roll card counts as a window: closeRoll, §4, brings the tip back.)
 // During a fight the tips wait (#1029: a card lay over skills and notes mid-turn), and a card that's up steps aside for a
 // fight or the menu, to come back at the same step. A replay (☰ → Tips) was asked for: only the menu closes it.
 function tipsFight(){ return !!(typeof TR !== 'undefined' && TR && TR.turns); }
@@ -131,6 +132,8 @@ function tipSpot(el){
   tipSpot.stop = () => { removeEventListener('scroll', later, { capture: true }); removeEventListener('resize', later); cancelAnimationFrame(raf); };
 }
 // part 1 on the first sheet this device opens; parts 2 and 3 come from tipsMeet calls (§15 a tab change, §23 a table)
-if (tipsOk()) setTimeout(() => tipsMeet(1), 1500);
+// (until then body.tipsoon holds back the card about joining a table: it showed for a second, then the tips took its place
+// under the player's thumb, #1216)
+if (tipsOk()) { document.body.classList.toggle('tipsoon', !tipsSeen().includes('1')); setTimeout(() => { tipsMeet(1); document.body.classList.remove('tipsoon'); }, 1500); }
 // Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…): §16 textObs
 if (textObs) textObs.observe(document.body, {childList:true, subtree:true});

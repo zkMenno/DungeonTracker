@@ -192,6 +192,25 @@ withBrowser(async browser => {
   check('six dice: each landed on its value', r6.done && JSON.stringify(r6.faces) === JSON.stringify(six.map(d => d.s+':'+d.v)), r6);
   await p.waitForTimeout(500); await p.setViewportSize({ width: 390, height: 900 });
 
+  // ── Nothing waits for the die (#1216): thrown, a tap or Enter shows the result at once, and without one the pause after
+  // landing follows ☰ → Roll animations. t: ms from the throw until the result is in
+  const flight = async (how, speed) => {
+    await p.evaluate(s => { ui.rollSpeed = s; window.__done = 0; fx(null, () => { window.__done = performance.now(); }, [{ s: 20, v: 14 }]); }, speed);
+    await waitsForThrow(p); await recordFaces(p);
+    await p.evaluate(() => { const w = document.querySelector('.throwfx'); window.__thrown = 0; let at = ''; (function still(){ const m = D3.scene.children.find(c => c.isMesh); if (!m) return; const now = m.position.toArray().map(x => x.toFixed(4)).join(); if (now !== at) { at = now; window.__moved = performance.now(); } requestAnimationFrame(still); })(); new MutationObserver(() => { window.__thrown = window.__thrown || performance.now(); }).observe(w, { attributes: true, attributeFilter: ['class'] }); });
+    if (how === 'tap twice') { const at = await diePos(p); await p.mouse.click(at.x, at.y); const early = await p.evaluate(() => window.__done); await p.waitForTimeout(150); await p.mouse.click(200, 200); if (early) return { early }; }
+    else { await p.keyboard.press('Enter'); if (how === 'Enter twice') { await p.waitForTimeout(150); await p.keyboard.press('Enter'); } }
+    try { await p.waitForFunction(() => window.__done, null, { timeout: 15000 }); } catch (_) {}
+    const r = await p.evaluate(() => ({ t: Math.round(window.__done - window.__thrown), pause: Math.round(window.__done - window.__moved), face: window.__faces[0] && window.__faces[0].v, dock: !document.querySelector('#dock').hidden }));
+    await p.waitForTimeout(400); return r;
+  };
+  for (const how of ['tap twice', 'Enter twice']) { const r = await flight(how, 'normal');
+    check(how + ': the first throws, the second shows the result at once, on its value', r.t > 100 && r.t < 700 && r.face === 14, r); }
+  // the flight itself is random, so what counts is the pause: from the die's last move until the result is in
+  const quick = await flight('Enter', 'quick'), normal = await flight('Enter', 'normal');
+  check('without a tap the pause after landing follows the speed: about 0.3 s on Quick, 0.6 s on Normal (it was 1.2 s on both)', quick.pause >= 250 && quick.pause < 520 && normal.pause >= 550 && normal.pause < 900, { quick, normal });
+  await p.evaluate(() => { delete ui.rollSpeed; });
+
   // ── Reduced motion and Automatic: never wait ───────────────────────────────────────────────────────────
   await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.evaluate(() => rollCheckMode('Charisma', 2, 'norm'));

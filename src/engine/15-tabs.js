@@ -2,7 +2,7 @@
    §15 TABS — moving between tabs: tab taps, ‹ › buttons, arrow keys, swipes
    Every way of changing tab ends in goTab()/showTab() (§14). Neighbouring tabs slide in as a carousel: the next
    panel gets .peek (absolutely placed beside the current one) and both move together, so the screen is never empty.
-   Defines: isDesk, visTabs, tabLabel, paintPager, keepPanesInView, panelOf, placePeek, clearPeek, slideTo, finishSlide,
+   Defines: isDesk, visTabs, tabLabel, paintPager, tabY, panesTop, keptY, keepPanesInView, panelOf, placePeek, clearPeek, slideTo, finishSlide,
    goTab, wrapTab, stepTab, bump, tabEdges, bindTabs, setMsg; at load it adds the ← → key and touch-swipe listeners.
    Also where the strip sits on phones (top or bottom of the screen): tabsBottom, tabBarH, applyTabBar, fitTabBar,
    fitHpDrawer, setTabBar.
@@ -29,27 +29,29 @@ function paintPager(){
     + (next ? '<button class="btn" data-act="tabnext">'+esc(tabLabel(next))+' ›</button>' : '<span></span>');
 }
 let animating = false;   // a slide is running: a new tab tap lands it at once first (goTab)
-// After a switch: if the page is scrolled past the top of the panels, scroll back up so the tab strip and the top of
-// the new panel show. Never scrolls down.
-function keepPanesInView(){
-  const panes = $('#panes'), top = $('.top'); if (!panes || !top) return;
-  const y = panes.getBoundingClientRect().top + window.scrollY - (top.offsetHeight - hdrUpNow()) - 10;   // (the name's row is scrolled away then, #78)
-  if (window.scrollY > y) window.scrollTo({top: Math.max(0, y)});
-}
+// Where each tab was scrolled to when the player left it (showTab, §14), until the page closes: Spells opens at the spell
+// you cast last turn, not a screen and a half above it (#1216).
+const tabY = {};
+// Tab k's kept place as a page scroll, or null: none, or no further down than the top of the panels (panesTop).
+const panesTop = () => { const panes = $('#panes'), top = $('.top');
+  return panes && top ? Math.max(0, panes.getBoundingClientRect().top + window.scrollY - (top.offsetHeight - hdrUpNow()) - 10) : Infinity; };   // (the name's row is scrolled away then, #78)
+const keptY = k => tabY[k] > panesTop() ? tabY[k] : null;
+// After a switch without a slide: go to where the open tab was left, else up to the top of the panels (never down).
+function keepPanesInView(){ const y = keptY(ui.tab) ?? Math.min(window.scrollY, panesTop()); if (y !== window.scrollY) window.scrollTo({top: y}); }
 // ── Carousel ───────────────────────────────────────────────────────────────────────────────────────────────
 // The next tab rides in beside the current one (with a small gap), so there is never an empty moment.
 // Used by tab taps, the ‹ › buttons, arrow keys and swipes.
 const SLIDE_GAP = 20;   // px between the two panels while they slide
 // The panel element for a tab key.
 const panelOf = k => document.querySelector('.panel[data-panel="'+k+'"]');
-// Show a neighbouring panel beside the current one (.peek), lined up with what's on screen: its top is moved down to
-// just under the sticky header. Returns that offset in px, so finishSlide can keep the new panel where it was seen.
+// Show a neighbouring panel beside the current one (.peek), lined up with what's on screen: its top is moved to
+// just under the sticky header, or to where the player left that tab (tabY). Returns that offset in px, so finishSlide can keep the new panel where it was seen.
 function placePeek(el){
   if (spellsDirty && el && el.dataset && el.dataset.panel === 'spells') paintSpells(true);   // it was skipped while hidden (§8b)
   if (growDirty && el && el.dataset && el.dataset.panel === 'grow') paintGrow();   // built when first seen (§11b)
   const panes = $('#panes'), top = $('.top'); if (!panes || !el) return 0;
   const hb = top ? top.getBoundingClientRect().bottom : 0, pt = panes.getBoundingClientRect().top;
-  const off = Math.max(0, hb + 8 - pt);
+  const kept = keptY(el.dataset.panel), off = kept === null ? Math.max(0, hb + 8 - pt) : window.scrollY - kept;
   el.classList.add('peek'); el.style.top = off + 'px'; el.style.transition = 'none';
   return off;
 }
@@ -75,8 +77,9 @@ function slideTo(cur, next, dir, fromDx, w, done){
 function finishSlide(cur, next, k, off){
   cur.style.transition = cur.style.transform = cur.style.opacity = '';
   clearPeek(next);
+  const y = Math.max(0, window.scrollY - off);   // (before showTab: a shorter tab lets the browser pull the page up)
   showTab(k);
-  if (off) window.scrollTo({top: Math.max(0, window.scrollY - off)});   // keep the new section exactly where it was on screen
+  if (off) window.scrollTo({top: y});   // keep the new section exactly where it was on screen
   else keepPanesInView();
   animating = false;
 }

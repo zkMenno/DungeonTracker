@@ -87,7 +87,8 @@ let concOpen = false;   // the fold-out list of concentration spells is open
 // War Caster (feat, both editions): advantage on the CON saves that keep concentration (the banner's save, §20)
 const warCaster = () => (DATA.feats || []).some(f => f && f.name === 'War Caster');
 // Concentration on the Spells tab (sp = the prepared spells). Concentrating: a banner with the spell, how long it
-// lasts, a CON save button for when you take damage, End and Change. Not concentrating (or Change): your
+// lasts, a CON save button for when you take damage, End and Change. Not concentrating is one line, so your spells start
+// sooner (#1216); its button (or Change) opens your
 // concentration spells as cards in a fold-out list, for a spell cast earlier or tracked at the table; casting one
 // sets it too. Rage (or anything with noSpells) locks it. S.conc holds the spell's name.
 function concBox(sp){
@@ -109,7 +110,7 @@ function concBox(sp){
     + (concOpen ? picker : '')+'</div>';
   return '<div class="concbox">'
     + '<div class="concnow off"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><b class="cname">{{spells.concentration.notConcentrating}}</b>'
-    + '<span class="small muted">'+(lock ? '{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}' : '{{spells.concentration.castingASpellSets}}')+'</span></div>'
+    + (lock || concOpen ? '<span class="small muted">'+(lock ? '{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}' : '{{spells.concentration.castingASpellSets}}')+'</span>' : '')+'</div>'
     + (lock ? '' : toggle('{{spells.concentration.pickASpell}}'))+'</div>'
     + (concOpen && !lock ? picker : '')+'</div>';
 }
