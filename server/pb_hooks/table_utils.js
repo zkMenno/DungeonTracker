@@ -937,7 +937,7 @@ module.exports.dmTable = function dmTable(b){
 //     cleared, so it leaves the party and table. Pulling it again later puts it back.
 //   • DMs: every campaign table whose DM was last proven (tables.dm_checked) 14 days ago. D&D Beyond still naming the
 //     same DM account (dm_ddb_user) proves it again with nothing for the DM to do; another account ends DM status;
-//     a DM proven "by account" (tables.dm_how, #87) must also still own a verified character on that D&D Beyond
+//     a DM proven "by account" (tables.dm_how, #87; no new ones since 30 Dec 2026, /api/dm/check takes a code only) must also still own a verified character on that D&D Beyond
 //     account: a newer proof of that character by someone else un-verifies theirs, and then the seat goes too (a code
 //     proof stands on the code in the campaign's description, read once);
 //     a campaign that can't be read is tried nightly and ends DM status after 28 days.
