@@ -44,7 +44,8 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     await p.goto(B + '/dm?table=' + tid); await p.waitForSelector('#dmhead');
     await p.evaluate(() => { window.__cls = 0; });   // (the first draw itself moves the footer, with or without paintings: 0.4 to 0.9 before #1215)
     await p.waitForSelector('#dmoparty .artspot'); await arrived(p);
-    ok(at + ' DM Tools: only the open tab\'s pictures load', !['empty-npcs', 'empty-items'].some(x => p.art.has(x)) && ['empty-party', 'empty-combat', 'empty-rolls'].every(x => p.art.has(x) === w > 358), [...p.art]);
+    ok(at + ' DM Tools: only the open tab\'s pictures load', !['empty-npcs', 'empty-items'].some(x => p.art.has(x)) && p.art.has('empty-party') === w > 358 && ['empty-combat', 'empty-rolls'].every(x => p.art.has(x) === w >= 600), [...p.art]);
+    if (w < 600) ok(at + ' Overview on a phone: at most one picture, a strip of 80 px at most', await p.evaluate(() => { const on = [...document.querySelectorAll('#dmp-overview .artspot')].map(n => getComputedStyle(n, '::before')).filter(b => b.display !== 'none'); return on.length <= 1 && on.every(b => parseFloat(b.height) <= 80); }));
     ok(at + ' DM Tools: a one-shot has its banner' + (w < 600 ? ', not on a phone' : ''), await seen(p, '.dmban.ab-oneshot') === (w >= 600));
     if (w >= 600) ok(at + ' Overview: each picture runs to its card\'s bottom edge', await p.evaluate(() => ['#dmoparty', '#dmoturns'].every(id => { const n = document.querySelector(id + ' .artspot:last-child'); if (!n) return true; const c = n.closest('.card'), b = getComputedStyle(n, '::before');
       const bottom = n.getBoundingClientRect().top + parseFloat(b.marginTop) + parseFloat(b.height), cb = c.getBoundingClientRect().bottom - parseFloat(getComputedStyle(c).borderBottomWidth); return Math.abs(bottom - cb) <= 1; })));
@@ -67,7 +68,9 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     for (const k of ['chars', 'party']) { await p.waitForSelector('[data-hometab=' + k + ']'); await p.click('[data-hometab=' + k + ']'); await p.waitForSelector('.htab[data-tab=' + k + '] .artspot'); await arrived(p);
       ok(at + ' ' + k + ': the picture stays inside its card', await p.evaluate(k => { const n = document.querySelector('.htab[data-tab=' + k + '] .artspot'), c = n.closest('.card'); if (getComputedStyle(c).overflowY === 'clip' || /^inset\(0px? /.test(getComputedStyle(c).clipPath)) return true;
         const m = parseFloat(getComputedStyle(n, '::before').marginTop); return n.getBoundingClientRect().top + m >= c.getBoundingClientRect().top - .5; }, k));
-      ok(at + ' an empty ' + k + ' list has its picture', await seen(p, '.htab[data-tab=' + k + '] .artspot')); await shot(p, 'empty-' + k + '-' + at); }
+      ok(at + ' an empty ' + k + ' list has its picture', await seen(p, '.htab[data-tab=' + k + '] .artspot'));
+      if (w >= 600) ok(at + ' ' + k + ': the picture reaches its card\'s bottom edge', await p.evaluate(k => { const n = document.querySelector('.htab[data-tab=' + k + '] .artspot:last-child'); if (!n) return true; const c = n.closest('.card'), b = getComputedStyle(n, '::before');
+        return Math.abs(n.getBoundingClientRect().top + parseFloat(b.marginTop) + parseFloat(b.height) - c.getBoundingClientRect().bottom + parseFloat(getComputedStyle(c).borderBottomWidth)) <= 1; }, k)); await shot(p, 'empty-' + k + '-' + at); }
     ok(at + ' empty lists: no errors, every picture there', !p.errs.length && !p.bad.length, [p.errs, p.bad]); await p.context().close();
     p = await page(fresh, { width: w, height: h }, sch); await p.goto(B + '/'); await p.waitForSelector('#add'); await shot(p, 'new-' + at); await p.context().close();
     p = await page(null, { width: w, height: h }, sch); await p.goto(B + '/no-such-page'); await p.waitForSelector('.lostart'); await arrived(p);
