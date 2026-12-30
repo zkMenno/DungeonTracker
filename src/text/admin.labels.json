@@ -49,6 +49,7 @@
     "accounts": "Text: Accounts",
     "verifiedEmails": "Text: Verified emails",
     "newThisWeek": "Text: New this week",
+    "tablesPlayed": "Number on the Overview: tables with a DM where two players rolled within 6 hours, past 7 days",
     "characters": "Text: Characters",
     "sharedWithParty": "Text: Shared with party",
     "sharedWithAll": "Text: Shared with all",

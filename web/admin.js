@@ -171,7 +171,7 @@
       // the code emails today: the server sends "1 / 100000"; shown as "1 of 100 000" (#108, sweep #67 item 21)
       const mailOf = v => { const m = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(String(v == null ? '' : v)); return m ? '{{admin.panel.ofBudget sent='+grp(m[1])+' budget='+grp(m[2])+'}}' : (v == null ? v : esc(v)); };
       let o; try { o = await api('/api/admin/overview'); } catch (e) { const b = el.querySelector('#admnums'); if (b) b.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
-      const c = o.counts || {}, N = [['{{admin.panel.accounts}}', c.users], ['{{admin.panel.verifiedEmails}}', c.verified], ['{{admin.panel.newThisWeek}}', c.newUsers7d], ['{{admin.panel.characters}}', c.characters],
+      const c = o.counts || {}, N = [['{{admin.panel.accounts}}', c.users], ['{{admin.panel.verifiedEmails}}', c.verified], ['{{admin.panel.newThisWeek}}', c.newUsers7d], ['{{admin.panel.tablesPlayed}}', c.tablesPlayed7d], ['{{admin.panel.characters}}', c.characters],
         ['{{admin.panel.sharedWithParty}}', c.sharedParty], ['{{admin.panel.sharedWithAll}}', c.sharedAll], ['{{admin.panel.notes}}', c.notes], ['{{admin.panel.feedback}}', c.feedback], ['{{admin.panel.emailsToday}}', mailOf(c.mailToday)]];
       el.querySelector('#admnums').innerHTML = N.map(([k, v]) => '<div class="admnum"><b class="num">' + (v == null ? '–' : typeof v === 'number' ? grp(v) : v) + '</b><span>' + k + '</span></div>').join('');
       paintCharts(o.charts);
