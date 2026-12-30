@@ -337,6 +337,8 @@
     "none": "None",
     "conditions": "Conditions",
     "deathSaves": "Death saves",
+    "on": "On",
+    "off": "Off",
     "concentration": "Concentration",
     "noRoom": "This device has no storage space left, so nothing was changed. Free some space, then sync again.",
     "startOver": "Start this sheet over?",

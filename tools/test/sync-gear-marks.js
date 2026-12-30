@@ -27,7 +27,7 @@ withBrowser(async browser => {
       try { const v = await Promise.race([syncChoose({ data: { id: DATA.id } }), new Promise(x => setTimeout(() => x('asked'), 500))]), b = syncStored();
         return { rows: syncRows(syncStored(), b).length, every: v && v.every, list: changes().length, named: syncPlay(new Set(['level']), false, syncStored(), b, syncLive({ data: { id: DATA.id } })).to.map(x => x.what + ' ' + x.here + '>' + x.ddb) }; } finally { compact = real; } });
     check('marks only: no lines in the Sync window, no question (the change list still shows them)', r.rows === 0 && r.every === true && r.list === 2, r);
-    check('…with something to pick, the window names both as changing', r.named.join() === 'Shortsword not equipped>equipped,Dagger 1>2', r.named);
+    check('…with something to pick, the window names both as changing', r.named.join() === 'Dagger 1>2,Shortsword not equipped>equipped', r.named);
     check('…no page errors', !p.errs.length, p.errs);
     await p.close2();
   }

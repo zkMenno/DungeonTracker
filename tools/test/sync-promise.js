@@ -1,0 +1,64 @@
+// The Sync window keeps its word (src/engine/21-sync.js syncPlay, #1235): what it lists as "now → after" and under
+// "Stays" is what the sheet has after the sync. Random play here, random changes on D&D Beyond and random ticks, from
+// fixed seeds, on four invented characters; after each sync the page is reloaded and every promise is read back from
+// the tracker itself, not through the window's own code. A value changed here that ends up different without being
+// named fails too. Then: play on the old copy while the new one hasn't loaded yet is added to the new values.
+// Run: node tools/test/sync-promise.js (after node tools/build.js); SEEDS=<n> for more rounds.
+const fs = require('fs');
+const { check, withBrowser, openSheet, fixtureSheet } = require('./lib');
+const dataRe = /(<script id="trial-brute-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
+const writeData = (f, data) => { const src = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, src.replace(dataRe, (m, a, b, c) => a + JSON.stringify(data).replace(/</g, '\\u003c') + c)); };
+const N = +process.env.SEEDS || 14;
+// the bare value of a key, straight from the tracker and the character
+const readBack = () => { const o = { hp: S.hp, temp: S.temp, exh: S.exh || 0, ds: S.dsS + ' / ' + S.dsF, insp: S.insp ? 'Yes' : 'No', conc: S.conc || 'None', cond: CONDS.filter(c => S.cond[c[0]]).map(c => c[0]).join(', ') || 'None' };
+  RES.forEach(r => { o['r.' + r.key] = S[r.key] || 0; }); D.hitDice.forEach(h => { o['hd.' + h.cls] = S.hd[h.cls] || 0; }); COINS.forEach(([c]) => { o['c.' + c] = S.coins[c] + ' ' + c; });
+  [...new Set(DATA.inventory.concat(DDB_INV).map(i => useKey(i.name)))].forEach(n => { o['i.' + n] = itemLeft(n); });
+  DATA.inventory.forEach(i => { o['e.' + i.id] = i.equipped ? 'equipped' : 'not equipped'; });
+  (DATA.creatures || []).forEach(c => { const s = petState(c); o['p.' + c.id] = s.hp + ' HP' + (s.temp ? ' + ' + s.temp : ''); }); return o; };
+
+withBrowser(async browser => {
+  for (const fx of ['rogue-fighter', 'sorc-warlock-bard', 'paladin-barb', 'wild-barb']) {
+    const bad = []; let promises = 0;
+    for (let seed = 1; seed <= N; seed++) {
+      const F = fixtureSheet(fx, d => { d.creatures = [{ id: 77, name: 'Biscuit', hpMax: 11, removed: 4, temp: 0, stats: [10, 10, 10, 10, 10, 10], actions: '' }]; }, 'sync-promise-' + fx + seed);
+      const p = await openSheet(browser, F, 390), back = '(' + readBack + ')()', base = await p.evaluate(back);
+      const r = await p.evaluate(([seed, src]) => { let x = seed * 7919 % 2147483647; const rnd = n => (x = x * 48271 % 2147483647) % n, yes = n => rnd(n) === 0;
+        // play
+        S.hp = rnd(D.hpMax + 1); if (!S.hp) { S.dsS = rnd(3); S.dsF = rnd(3); } if (yes(3)) S.temp = 1 + rnd(8); if (yes(3)) S.insp = !S.insp; if (yes(3)) S.exh = rnd(4);
+        if (yes(2)) S.cond = Object.fromEntries(CONDS.filter(() => yes(6)).map(c => [c[0], true])); RES.forEach(r => { if (yes(2)) S[r.key] = rnd(r.max + 1); });
+        D.hitDice.forEach(h => { if (yes(2)) hdTo(h.cls, rnd(h.total + 1)); }); COINS.forEach(([c]) => { if (yes(3)) S.coins[c] = rnd(60); }); if (yes(2)) S.pet = { 77: { hp: rnd(12), temp: rnd(3) } };
+        const two = DDB_INV.filter(i => i.qty > 1), pot = DDB_INV.find(i => healPotion(i.name)) || DDB_INV[0];
+        const gifts = [[pot.name, 2]].concat([['Potion of Climbing', 3]]).filter(() => yes(2)); if (gifts.length) { S.addm = {};
+          gifts.forEach(([name, qty], i) => { const id = 'add-j' + (i + 1); S.addm[id] = { inv: { id, name, qty, filter: 'Potion', weight: 0.5 }, had: ddbQty(name), at: 1e12 + i, t: 1e12 + i }; }); S.added = addRows(S.addm, true); ADDED = addRows(S.addm); mergeAdded(); }
+        if (yes(2)) S.spent = Object.assign({}, S.spent, { [useKey(pot.name)]: 1 }); if (gifts.some(g => /Climb/.test(g[0])) && yes(2)) S.spent['Potion of Climbing'] = 1;
+        save(); const sw = DDB_INV.find(i => i.equipped && i.qty === 1); if (yes(2) && two.length) gearDrop(String(two[rnd(two.length)].id)); if (yes(2) && sw) gearEq(String(sw.id));
+        // D&D Beyond
+        const b = syncStored(); if (yes(2)) { b.classes[0].level += 1; b.hp.base += 6; } else if (yes(3) && b.classes[0].level > 2) { b.classes[0].level -= 1; b.hp.base -= 6; } else if (yes(4) && b.classes.length > 1) { b.classes.pop(); }
+        if (yes(2)) b.hp.removed = rnd(9); if (yes(3)) b.currency.gp += 1 + rnd(9); if (yes(3)) b.exhaustion = rnd(3); if (yes(3)) b.conditions = [CONDS[rnd(CONDS.length)][1]]; if (yes(3) && b.slotsUsed) b.slotsUsed[0] = rnd(3);
+        if (yes(3)) b.inventory.find(i => i.id === pot.id).qty += rnd(3); if (yes(4) && two.length) b.inventory.find(i => i.id === two[0].id).qty += 2; if (yes(4)) b.creatures[0].removed = 2;
+        if (yes(3)) b.inventory.push(Object.assign({}, pot, { id: 900100077, defId: 900200077, name: 'Potion of Climbing', qty: 3 })); if (yes(4)) b.inventory.splice(rnd(b.inventory.length), 1);
+        const a = syncStored(), rows = syncRows(a, b); if (!rows.length) return null;
+        const keys = rows.map(r => r.k).filter(() => !yes(3)), all = yes(2) || !keys.length, pick = new Set(all ? rows.map(r => r.k) : keys), every = pick.size === rows.length;
+        const play = syncPlay(pick, every, a, b), here = eval(src), real = compact; compact = () => JSON.parse(JSON.stringify(b));
+        const data = syncMerge({ data: { id: DATA.id } }, { keys: pick, every, partAt: new Date().toISOString() }); compact = real; return { play, here, data, pick: [...pick], every }; }, [seed, back]);
+      if (!r) { await p.close2(); continue; }
+      writeData(F, r.data); await p.reload(); await p.waitForTimeout(500); const now = await p.evaluate(back);
+      const said = Object.fromEntries(r.play.to.concat(r.play.stay).map(x => [x.k, x]));
+      Object.values(said).forEach(x => { promises++; const v = now[x.k]; if (String(v === undefined ? (x.k[0] === 'i' ? 0 : '') : v) !== x.n) bad.push([seed, r.every ? 'every' : r.pick.join(), x.k, 'here ' + x.here, 'said ' + x.n, 'got ' + v]); });
+      Object.keys(r.here).forEach(k => { if (k in base && String(base[k]) !== String(r.here[k]) && String(now[k]) !== String(r.here[k]) && !said[k] && !(k === 'ds' && now.hp > 0)) bad.push([seed, r.every ? 'every' : r.pick.join(), k, 'not named', r.here[k] + ' → ' + now[k]]); });
+      if (p.errs.length) bad.push([seed, p.errs]); await p.close2();
+    }
+    check(fx + ': ' + N + ' random syncs, each value is what the window said (' + promises + ' promises), nothing changed unnamed', !bad.length && promises > N * 3, bad.slice(0, 12));
+  }
+
+  // ── play on the old copy while the new one hasn't loaded (the connection dropped before the reload) ──
+  const F = fixtureSheet('rogue-fighter', null, 'sync-promise-wait'), p = await openSheet(browser, F, 390);
+  const m = await p.evaluate(() => { S.hp -= 20; S.coins.gp += 12; save(); const b = syncStored(); b.hp.base += 7; b.classes[1].level += 1; const real = compact; compact = () => JSON.parse(JSON.stringify(b));
+    try { return syncMerge({ data: { id: DATA.id } }, { keys: new Set(['level']), every: true, partAt: new Date().toISOString() }); } finally { compact = real; } });
+  await p.reload(); await p.waitForTimeout(500);   // the old copy again
+  await p.evaluate(() => { S.hp -= 9; S.sd = (S.sd || 0) + 1; S.coins.gp -= 2; S.cond = { Prone: true }; spendHitDie('Fighter'); save(); });
+  writeData(F, m); await p.reload(); await p.waitForTimeout(700);
+  const w = await p.evaluate(() => ({ hp: S.hp, max: D.hpMax, sd: S.sd, gp: S.coins.gp, cond: Object.keys(S.cond).join(), hd: S.hd.Fighter, led: hdlCount(S, 'Fighter'), note: ls.get(SKEY + '-part') }));
+  check('9 damage, a superiority die, a hit die and Prone on the old copy after the sync: all there on the new values, the gold too', w.hp === w.max - 9 && w.sd === 1 && w.gp === 52 && w.cond === 'Prone' && w.hd === 1 && w.led === 1 && !w.note, w);
+  check('no page errors', !p.errs.length, p.errs); await p.close2();
+});

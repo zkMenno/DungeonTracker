@@ -433,6 +433,8 @@
     "none": "Sync window: no conditions",
     "conditions": "Sync window: name of the row with conditions",
     "deathSaves": "Sync window: name of the row with death saves",
+    "on": "Sync window: something like Rage is switched on",
+    "off": "Sync window: something like Rage is switched off",
     "concentration": "Sync window: name of the row with concentration",
     "noRoom": "Sync window: this device has no storage space",
     "startOver": "Start over window: title",

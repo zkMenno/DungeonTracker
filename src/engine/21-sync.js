@@ -3,7 +3,7 @@
    ☰ → Sync opens one window (syncWindow); the server fetches D&D Beyond.
    Defines: syncLast, syncWhen, syncTableHtml, syncFx, syncWindow, syncRun, syncCompact, the update nudge: syncSummary,
    syncDiff, syncRemember, syncChangedCard, syncCard, syncCheck, and choosing what a sync brings in: SYNC_GROUPS,
-   syncStored, syncRows, syncPart, syncMerge, syncPickBox, syncPlay, syncChoose, syncPartApply (called in §99). Uses
+   syncStored, syncRows, syncPart, syncMerge, syncPickBox, syncPlay, syncVals, syncChoose, syncPartApply (called in §99). Uses
    changes/changesText (§10), compact (§01), GEAR / DDB_INV / keepGear / gearView / mergeAdded (§02), canon / freshState /
    CONDS / COINS / save / hdlKey / tick (§3), confirmBox (§17), setMsg (§15), ls, PACK, DATA, THEME (§02).
    Order: the code that runs at load (wrapping three paint functions, render(), bootStore(), the MutationObserver and
@@ -46,14 +46,16 @@ function syncFx(state, el){
 // so a value matches exactly when D&D Beyond already has it. A counter it can't place keeps the last sync's value.
 // null when the reading isn't this character or can't be read. Kept in LIVE (§10) for the Notes change list.
 function syncLive(raw){
-  try {
-    if (!raw || !raw.data || raw.data.id !== DATA.id) return null;
-    const b = compact(raw), d = derive(b);
-    const mods = Object.fromEntries(activeModules(b).flatMap(m => m.resources ? m.resources(d) || [] : []).filter(Boolean).map(r => [r.key, r.used || 0]));
+  try { return !raw || !raw.data || raw.data.id !== DATA.id ? null : syncRead(compact(raw)); } catch (_) { return null; }
+}
+// the same numbers from a compact character b (D&D Beyond's, or the one a sync would store, syncPlay)
+function syncRead(b){
+    const d = derive(b), res = activeModules(b).flatMap(m => m.resources ? m.resources(d) || [] : []).filter(Boolean), sl = slotsFor(b.classes), maxes = Object.fromEntries(res.map(r => [r.key, r.max]).concat(sl.slots.map((n, i) => ['sl' + (i + 1), n]), sl.pact ? [['pact', sl.pact.n]] : []));
+    const mods = Object.fromEntries(res.map(r => [r.key, r.used || 0]));
     const items = Object.fromEntries(itemCharges(b.inventory, []).map(r => [r.key, r.used || 0]));
     const acts = Object.fromEntries((b.actions || []).map(a => [a.name, a.used || 0]));
     const spell = n => (b.spells || []).find(x => x.name === n && x.lu);
-    return { at: Date.now(), hp: d.hpCur, temp: +(b.hp || {}).temp || 0, insp: !!b.inspiration,
+    return { at: Date.now(), hpMax: d.hpMax, hitDice: d.hitDice, has: r => r.key in maxes, max: r => maxes[r.key] || ((b.actions || []).find(a => a.name === r.name) || {}).max || r.max, hp: d.hpCur, temp: +(b.hp || {}).temp || 0, insp: !!b.inspiration,
       coins: Object.fromEntries(COINS.map(([k]) => [k, (b.currency || {})[k] || 0])),
       hd: Object.fromEntries(d.hitDice.map(h => [h.cls, h.used || 0])),
       used: r => r.key in mods ? mods[r.key] : r.slotLevel && /^sl\d/.test(r.key) ? (b.slotsUsed || [])[r.slotLevel - 1] || 0
@@ -61,7 +63,6 @@ function syncLive(raw){
         : r.freeOf ? (spell(r.freeOf) ? spell(r.freeOf).lu.used || 0 : undefined) : r.name in acts ? acts[r.name] : undefined,
       inv: id => (b.inventory || []).find(i => String(i.id) === String(id)) || null,
       qty: n => { const k = itemKey(n); return (b.inventory || []).filter(i => itemKey(i.name) === k).reduce((a, i) => a + (i.qty || 0), 0); } };
-  } catch (_) { return null; }
 }
 // Open the Sync window (closing the ☰ menu). D&D Beyond is read first (a spinning die), so the table shows what it
 // has now, not the last sync's copy (Menno, 12 Nov); that same reading is what Sync now brings in, if it's under two
@@ -339,7 +340,7 @@ function syncMerge(full, pick){
   // update nudge waits for its next change instead of asking again every hour; the Sync window still lists them
   if (!pick.every && syncRows(a, b).every(r => keys.has(r.k) || r.s === 'usage')) out.ddbModified = b.ddbModified;
   // (no room on this device for the note: the values wouldn't follow, so nothing is saved and the player is told)
-  if (!ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(syncOwn(keys, pick.every), a, b)))) throw new Error('{{plain:menu.sync.noRoom}}');
+  if (!ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(syncOwn(keys, pick.every), a, b), { was: syncCounts() }))) throw new Error('{{plain:menu.sync.noRoom}}');
   return out;
 }
 // "Bring in all" also copies the stats: HP, hit dice and uses, slots, conditions (Menno, 30 Dec: "just copy the same
@@ -403,43 +404,65 @@ function syncReset(s, p, f){
   names.forEach(n => { if (n in s.spent) s.spent[n] = 0; });
   return s;
 }
-// What a sync does with the values played here: {to: [{what, here, ddb}] (these change), stay: [{what, here}]}. keys:
-// the picked lines (null: the complete start-over), b: D&D Beyond's version, L: the same as a reading (syncLive).
-// The tracker is reset as the sync will, and each change made here is compared before and after: gone (D&D Beyond's
-// value comes in), another value, or the same (it stays). What D&D Beyond already has is in neither. Measured from the
-// last sync, not from the change list's Clear, so a cleared change that would be reset still shows (#1235).
-function syncPlay(keys, every, a, b, L){
-  const keep = S, f = freshState(), own = keys && syncOwn(keys, every), to = [], stay = [], has = g => !own || own.has(g);
-  const none = '{{plain:menu.sync.none}}', put = (what, here, after) => { if (String(here) !== String(after)) to.push({ what, here, ddb: after }); };
-  // (one item can have two lines, dropped and unequipped: told apart by the kind of value)
-  const key = x => x.what + (/^\d/.test(x.here) || x.here === '{{plain:sheet.changes.goneHere}}' ? '' : '|' + x.here);
-  try {
-    S = JSON.parse(JSON.stringify(keep)); delete S.base;
-    const mine = changes(), live = new Map(changes(L || undefined).map(x => [key(x), x]));
-    const left = Object.fromEntries(mine.map(x => [x.what, itemLeft(useKey(x.what))]));
-    S = own ? syncReset(S, syncResetNote(own, a, b), f) : Object.assign({}, f, { gear: {} });   // (a new sync time drops the marks on items, §2 GEAR)
-    const after = new Map(changes().map(x => [key(x), x]));
-    mine.forEach(x => {
-      if (x.ddb === '{{plain:sheet.changes.notThereYet}}') {   // added here: it stays, until D&D Beyond lists it too (keepAdded, §2)
-        const k = itemKey(x.what), n = L ? L.qty(x.what) : 0, inNow = n && (b.inventory || []).some(i => itemKey(i.name) === k && (every || !own || own.has('i:' + i.id)));
-        if (!inNow) return stay.push({ what: x.what, here: '' });
-        return put(x.what, left[x.what], n + ADDED.filter(y => itemKey(y.inv.name) === k && n < (+y.had || 0) + (+y.inv.qty || 1)).reduce((t, y) => t + (+y.inv.qty || 1), 0)); }
-      const l = live.get(key(x)), z = after.get(key(x)); if (!l) return;
-      if (z && z.here === x.here) stay.push({ what: x.what, here: x.here }); else put(x.what, x.here, z ? z.here : l.ddb); });
-  } finally { S = keep; }
-  // what the change list doesn't hold, when changed here: conditions, exhaustion, death saves, companions' HP; a
-  // start-over also ends concentration and what is switched on (Rage)
-  const extra = (g, what, here, was, after) => { if (here === was || here === after) return; if (has(g)) put(what, here, after); else if (here !== none) stay.push({ what, here }); };
-  const conds = o => CONDS.filter(c => (o || {})[c[0]]).map(c => c[0]).join(', ') || none, ids = l => CONDS.filter(c => l.includes(c[1])).map(c => c[0]).join(', ') || none;
-  extra('conds', '{{plain:menu.sync.conditions}}', conds(S.cond), conds(f.cond), ids(b.conditions || []));
-  extra('conds', '{{plain:menu.sync.gExhaustion}}', S.exh || 0, f.exh || 0, +b.exhaustion || 0);
-  if (has('hp') && (S.dsS || S.dsF)) put('{{plain:menu.sync.deathSaves}}', S.dsS + ' / ' + S.dsF, '0 / 0');
-  const petHpOf = st => st.hp + ' HP' + (st.temp ? ' + ' + st.temp : '');
-  (DATA.creatures || []).filter(c => (S.pet || {})[c.id]).forEach(c => { const n = (b.creatures || []).find(x => x.id === c.id);
-    extra('pets', c.name, petHpOf(petState(c)), null, n ? petHpOf({ hp: Math.max(0, n.hpMax - (n.removed || 0)), temp: n.temp || 0 }) : none); });
-  if (!own) { if (S.conc) put('{{plain:menu.sync.concentration}}', S.conc, none);
-    RES.filter(x => x.toggle && (S.active || {})[x.key]).forEach(x => put(x.name, x.toggle.onChip, none)); }
+// What a sync does with the values played here: {to: [{what, here, ddb}] (these change), stay: [{what, here}]}, each
+// with its key k and bare value n after the sync (syncVals). keys:
+// the picked lines (null: the complete start-over), a: the stored character, b: D&D Beyond's (#1235).
+// Every value is worked out three times by the same code (syncVals): as the last sync left it, as it is here, and as
+// it will be: the tracker reset by syncReset, on the character that this pick stores. Changed here since the last sync:
+// it's listed, as changing or as staying. (Not read from the change list: that can't tell what a mix of picked and
+// unpicked lines gives; security review, 30 Dec.)
+function syncPlay(keys, every, a, b){
+  const f = freshState(), own = keys && syncOwn(keys, every), copy = x => JSON.parse(JSON.stringify(x));
+  const M = own && !every ? syncPart(a, b, keys) : copy(b), L = syncRead(copy(M)), A = syncRead(copy(a)), up = D.hpMax - A.hpMax;   // up: HP from items added or switched on here
+  L.hp += up; L.hpMax += up;
+  const now = { hpMax: D.hpMax, hitDice: D.hitDice, max: r => r.max, res: () => true };
+  // (a slot level the character no longer has, or a counter that went with its class, is gone)
+  const lost = (a.classes || []).some(c => !(M.classes || []).some(x => x.name === c.name));
+  L.res = r => r.slotLevel ? L.has(r) && L.max(r) > 0 : A.has(r) ? L.has(r) : L.used(r) !== undefined || !lost;
+  // D&D Beyond's values as freshState() will give them on the new character
+  const f2 = Object.assign({}, f, { hp: L.hp, temp: L.temp, insp: L.insp, coins: L.coins, hd: L.hd, pet: {}, gear: {}, exh: +M.exhaustion || 0,
+    cond: Object.fromEntries(CONDS.filter(c => (M.conditions || []).includes(c[1])).map(c => [c[0], true])) }, Object.fromEntries(RES.map(r => { const u = L.used(r); return [r.key, u === undefined ? f[r.key] : u]; })));
+  const s = copy(S); delete s.base;
+  let s2 = f2, added = ADDED;
+  if (own) s2 = syncReset(s, syncResetNote(own, a, b), f2);
+  else { const m = copy(S.addm || {}); addSpend(m, S.spent, {}); added = addRows(m); }   // (a new sync time takes the uses into the added items, §2 ADDM0)
+  const sum = (inv, n) => inv.filter(i => useKey(i.name) === n).reduce((t, i) => t + (n === 'Ball Bearings' ? 1 : i.qty || 0), 0);
+  const inB = new Set((b.inventory || []).map(i => String(i.id))), mark = id => own && !inB.has(id) && GEAR[id] || {};   // marks go for every item D&D Beyond still lists
+  const given = i => { const c = DATA.inventory.find(x => x.id === i.id), o = DDB_INV.find(x => x.id === i.id); return o ? Math.max(0, (o.qty || 0) - ((GEAR[String(i.id)] || {}).lost || 0) - (c ? c.qty || 0 : 0)) : 0; };   // (given to someone in the party)
+  const inv2 = M.inventory.map(i => Object.assign({}, i, { qty: Math.max(0, (i.qty || 0) - (mark(String(i.id)).lost || 0) - given(i)) })).concat(keepAdded(added, L.qty).map(x => x.inv));
+  const flag = (inv, g) => (id, k, q) => { const i = inv.find(x => String(x.id) === id); return i ? (k in (g(id)) ? !!g(id)[k] : !!i[q]) : null; };
+  const was = syncVals(f, now, n => sum(DDB_INV, n), flag(DDB_INV, () => ({})), DATA.creatures), here = syncVals(S, now, itemLeft, flag(DDB_INV, id => GEAR[id] || {}), DATA.creatures);
+  const then = syncVals(s2, L, n => Math.max(0, sum(inv2, n) - ((s2.spent || {})[n] || 0)), flag(M.inventory, mark), M.creatures);
+  const to = [], stay = [], none = '{{plain:menu.sync.none}}';
+  here.forEach((x, k) => { const o = was.get(k), z = then.get(k), v = z ? z.v : none; if (o && o.v === x.v) return;
+    if (z && z.n === x.n) stay.push({ k, n: x.n, what: x.what, here: x.v }); else if (v !== x.v) to.push({ k, n: z ? z.n : '', what: x.what, here: x.v, ddb: v }); });
   return { to, stay };
+}
+// The values a player changes at the table, of tracker s: a Map key → {what, v (as shown), n (the bare value)}. R: the
+// character's maximums, left(name): how many of an item, flag(id, fact, field): equipped / attuned, pets: its companions.
+function syncVals(s, R, left, flag, pets){
+  const out = new Map(), none = '{{plain:menu.sync.none}}', put = (k, what, v, n) => out.set(k, { what, v: String(v), n: String(n === undefined ? v : n) });
+  const hp = Math.min(s.hp, R.hpMax);
+  put('hp', '{{plain:sheet.changes.hitPoints}}', hp); put('temp', '{{plain:sheet.changes.temporaryHp2}}', s.temp || 0);
+  put('ds', '{{plain:menu.sync.deathSaves}}', hp > 0 ? '0 / 0' : (s.dsS || 0) + ' / ' + (s.dsF || 0));
+  put('insp', 'Heroic Inspiration', s.insp ? '{{plain:sheet.changes.yes}}' : '{{plain:sheet.changes.no}}');
+  RES.filter(R.res).forEach(r => { const max = R.max(r), u = Math.max(0, Math.min(max, +s[r.key] || 0));
+    put('r.' + r.key, r.name, r.pool ? '{{plain:sheet.changes.leftOf n='+(max-u)+' max='+max+'}}' : max === 1 ? (u ? '{{plain:sheet.changes.used}}' : '{{plain:sheet.changes.ready}}') : '{{plain:sheet.changes.usedOf n='+u+' max='+max+'}}', u); });
+  R.hitDice.forEach(h => { const u = Math.min(h.total, (s.hd || {})[h.cls] || 0); put('hd.' + h.cls, '{{plain:sheet.changes.hitDice cls='+h.cls+' die='+h.die+'}}', '{{plain:sheet.changes.ofUsed n='+u+' total='+h.total+'}}', u); });
+  COINS.forEach(([k, n]) => put('c.' + k, n, ((s.coins || {})[k] || 0) + ' ' + k));
+  [...new Set(Object.keys(S.spent || {}).concat(ADDED.map(x => useKey(x.inv.name)), DDB_INV.filter(i => (GEAR[String(i.id)] || {}).lost).map(i => useKey(i.name))))].forEach(n => put('i.' + n, n, left(n)));
+  DDB_INV.forEach(i => { const id = String(i.id), g = GEAR[id] || {}, e = 'eq' in g ? flag(id, 'eq', 'equipped') : null, t = 'at' in g ? flag(id, 'at', 'attuned') : null;
+    if (e !== null) put('e.' + id, i.name, e ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}');
+    if (t !== null) put('t.' + id, i.name, t ? '{{plain:sheet.changes.attunedV}}' : '{{plain:sheet.changes.notAttunedV}}'); });
+  put('cond', '{{plain:menu.sync.conditions}}', CONDS.filter(c => (s.cond || {})[c[0]]).map(c => c[0]).join(', ') || none);
+  put('exh', '{{plain:menu.sync.gExhaustion}}', s.exh || 0);
+  (pets || []).forEach(c => { const p = (s.pet || {})[c.id], st = p ? { hp: Math.min(c.hpMax, +p.hp || 0), temp: +p.temp || 0 } : { hp: Math.max(0, c.hpMax - (c.removed || 0)), temp: c.temp || 0 };   // (petState, §12c)
+    put('p.' + c.id, c.name, st.hp + ' HP' + (st.temp ? ' + ' + st.temp : '')); });
+  put('conc', '{{plain:menu.sync.concentration}}', s.conc || none);
+  const on = MODS.flatMap(m => m.actives ? m.actives(D) : []).filter(Boolean);
+  Object.keys(S.active || {}).forEach(k => { const r = RES.find(x => x.key === k), m = on.find(x => x.key === k);
+    put('a.' + k, r ? r.name : m ? m.chip : k.charAt(0).toUpperCase() + k.slice(1), (s.active || {})[k] ? '{{plain:menu.sync.on}}' : '{{plain:menu.sync.off}}'); });
+  return out;
 }
 // ...as the box on top of the pick window
 function syncPlayHtml(r){
@@ -456,6 +479,9 @@ function syncPlayHtml(r){
 // death saves, 'slots' the slots, 'uses' the hit dice, free casts and other uses, 'coins' the purse, 'conds' the
 // conditions, exhaustion and inspiration, 'pets' the companions' HP. Saved as changes made now, so the merge with
 // the stored tracker and other devices (§3) takes them. Runs once, before the first paint (§99).
+// The counts of the tracker a sync resets, kept in its note: what is played after it on a page that still has the old
+// character (the connection dropped before the reload) is added to the new values, like another device's play (#1235).
+const syncCounts = () => JSON.parse(JSON.stringify(Object.assign({ hp: S.hp, temp: S.temp, coins: S.coins, hd: S.hd, cond: S.cond, exh: S.exh, insp: S.insp, spent: S.spent }, Object.fromEntries(RES.map(r => [r.key, S[r.key] || 0])))));
 function syncPartApply(){
   if (VIEW) return;
   const key = SKEY + '-part', p = ls.get(key);
@@ -464,7 +490,16 @@ function syncPartApply(){
   if (typeof p.at === 'string' && p.at > (DATA.partAt || '') && p.at > DATA.syncedAt) return;
   ls.del(key);
   if (typeof p !== 'object' || !p.at || p.at !== DATA.partAt) return;   // another sync, or this one didn't save
+  const w = p.was && typeof p.was === 'object' ? p.was : null, n = w && syncCounts(), g = new Set(p.groups || []);
   syncReset(S, p, freshState());
+  // (the tracker was held within the new maximums when it loaded, normalizeState §3: so are the noted values)
+  if (w) { const more = (to, x, y, max) => Math.max(0, Math.min(max, (+to || 0) + (+x || 0) - Math.min(max, +y || 0)));
+    if (g.has('hp')) { S.hp = more(S.hp, n.hp, w.hp, D.hpMax); S.temp = more(S.temp, n.temp, w.temp, 999); }
+    RES.forEach(r => { if (r.key in w && (r.slotLevel ? g.has('slots') : g.has('uses') && !/^i_/.test(r.key))) S[r.key] = more(S[r.key], n[r.key], w[r.key], r.max); });
+    if (g.has('uses')) D.hitDice.forEach(h => { const d = ((n.hd || {})[h.cls] || 0) - Math.min(h.total, (w.hd || {})[h.cls] || 0); if (d) hdTo(h.cls, (S.hd[h.cls] || 0) + d); });
+    (p.names || []).forEach(k => { const d = ((n.spent || {})[k] || 0) - ((w.spent || {})[k] || 0); if (d > 0) S.spent[k] = (S.spent[k] || 0) + d; });
+    if (g.has('coins')) COINS.forEach(([k]) => { S.coins[k] = more(S.coins[k], (n.coins || {})[k], (w.coins || {})[k], Infinity); });
+    if (g.has('conds')) ['cond', 'exh', 'insp'].forEach(k => { if (canon(n[k]) !== canon(w[k])) S[k] = n[k]; }); }
   if (gearMoved() || fxMoved()) { GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, #627)
   save();
 }
@@ -544,16 +579,16 @@ function syncPickBox(rows, was, play){
 // the lines brought in and the names left out, for the card after the reload), {all: true} (nothing differs and the
 // player starts over: the full sync, after a question that names what goes back), or null (Cancel).
 async function syncChoose(full){
-  const a = syncStored(), b = compact(full), rows = syncRows(a, b), L = syncLive(full);
+  const a = syncStored(), b = compact(full), rows = syncRows(a, b);
   if (rows.length) {
-    const keys = await syncPickBox(rows, null, (k, every) => syncPlayHtml(syncPlay(k, every, a, b, L)));
+    const keys = await syncPickBox(rows, null, (k, every) => syncPlayHtml(syncPlay(k, every, a, b)));
     return keys && { keys, every: keys.size === rows.length, partAt: new Date().toISOString(),
       took: rows.filter(r => keys.has(r.k)).map(r => r.t + ': ' + r.d), left: rows.filter(r => !keys.has(r.k)).map(r => r.t) };
   }
   // nothing differs: starting over, when that changes more than the marks on items, which every sync clears without
   // asking (Menno, 17 Nov); else the stored copy is just refreshed
-  const r = syncPlay(null, true, a, b, L);
-  if (r.to.length === syncPlay(new Set(), false, a, b, L).to.length) return { keys: new Set(), every: true, partAt: new Date().toISOString(), took: [], left: [] };
+  const r = syncPlay(null, true, a, b);
+  if (r.to.length === syncPlay(new Set(), false, a, b).to.length) return { keys: new Set(), every: true, partAt: new Date().toISOString(), took: [], left: [] };
   return await confirmBox('{{menu.sync.startOver}}', '<div class="syncwin"><p>{{menu.sync.startOverWhy}}</p>' + syncPlayHtml(r) + '</div>', '{{menu.sync.startOverGo}}', true, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}') ? { all: true } : null;
 }
 // ── Updates from D&D Beyond: the nudge and "what changed" ────────────────────────────────────────────
