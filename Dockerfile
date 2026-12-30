@@ -43,6 +43,13 @@ RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /poc
 FROM scratch AS pb-bin
 COPY --from=pb /pocketbase /pocketbase
 
+# 1c. Go itself with the downloaded packages, for CI's Go tests (both workflows: --target go-bin; #1231): the runner's own Go
+#     is older than server/go.mod's. Not in the image. --chmod: Go keeps the packages in read-only folders, and CI's user
+#     couldn't write the files into those.
+FROM scratch AS go-bin
+COPY --from=pb /usr/local/go /go
+COPY --chmod=755 --from=pb /go/pkg/mod /mod
+
 # 2. the web app (engine + packs + pages) and the server hooks, with their texts (src/text/*.json, tools/text.js)
 #    filled in: the build writes dist/web and dist/pb_hooks. npm ci --omit=dev installs only esbuild (the build minifier,
 #    kept in dependencies; --ignore-scripts: nothing here needs an install script, esbuild's binary comes as its platform package)
