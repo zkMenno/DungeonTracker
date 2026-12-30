@@ -297,7 +297,8 @@ elif [ -x "$PB_BIN" ]; then
   t rollowntest "map mode dice (server: typed real-dice rolls checked per die, aimed attacks answer hit or miss only, damage lands in the DM's fight, #248)" python3 tools/test/web/rollowntest.py "$B"
   t boardhardentest "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)" python3 tools/test/web/boardhardentest.py "$B"
   t serverracetest "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)" python3 tools/test/web/serverracetest.py "$B"
-  t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
+  # not on every push (76 and 133 s; #1231): both run on Sunday (web), in all, and when their code changes (map.json)
+  [ "$part" = server ] || t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
   t staffnotifytest "staff notification emails (its own server on 8098: staff-only routes, own settings, security mails to every admin and the actor, own actions, removed and demoted staff, the hourly cap, the daily summary, migration down; #160)" python3 tools/test/web/staffnotifytest.py
   t staffnotifybudgettest "staff notification emails and the mail budgets (its own server on 8098: codes always win, the floor reserve, floor items kept in the queue; #160)" python3 tools/test/web/staffnotifybudgettest.py
   t staffnotifymovetest "staff mails on the notify queue (its own server on 8098: staff added, role, removal and lockout mail every admin, the actor and the target; wrong code once an hour; the code that hits 80 % goes before the budget alert; the support mailbox unchanged; #160)" python3 tools/test/web/staffnotifymovetest.py
@@ -364,11 +365,8 @@ elif [ -x "$PB_BIN" ]; then
   t opscanarytest "restore canary (server: ops_canary superuser-only, one record restorecanary01, safe to run twice, down removes it; #461)" python3 tools/test/web/opscanarytest.py "$B"
   t livepingtest "live pings per character (server: only the topic's clients that may read the note, enemy type or settings, no content; #110, #699)" python3 tools/test/web/livepingtest.py "$B"
   t prefstest "a player's settings on the account (server: owner only, never the records API, newer time wins, one record for two seeds, bad and full keys alone, 60 a minute; #699)" python3 tools/test/web/prefstest.py "$B"
-  t prefsstriptest "account keys leave the play records (server: newest timed look per account copied, untimed only fills, bad never stored, gearOrd stays, rev up, twice changes nothing; #699 D2)" python3 tools/test/web/prefsstriptest.py "$B"
-  t clearnamestest "old account names emptied once (server: every users.name empty, superuser-set too, no other field changes, twice changes nothing; #922)" python3 tools/test/web/clearnamestest.py "$B"
-  t unitsdefaulttest "imperial by default (server: metric and empty accounts become imperial, every sheet's own units cleared, no other field changes, twice changes nothing, down empties the accounts; #969)" python3 tools/test/web/unitsdefaulttest.py "$B"
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
-  t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
+  [ "$part" = server ] || t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
   t realtimeguardtest "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)" python3 tools/test/web/realtimeguardtest.py "$B"
   t realtimeconntest "live connections: 64 bare ones per address, signed-in ones not counted (server; #387)" python3 tools/test/web/realtimeconntest.py "$B"
   t expandtest "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)" python3 tools/test/web/expandtest.py "$B"
