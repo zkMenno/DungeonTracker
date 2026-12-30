@@ -131,12 +131,15 @@ let noteScope = 'own';
 const PARTY_LOG = () => !!(window.SHEET.partyLog);
 // db collection for the notes on show
 const NOTE_COL = () => noteScope === 'party' ? 'partynotes' : 'notes';
+// a note of the log that isn't on show, refused by the server: { k: its log, text }; back in the box when that log opens
+let noteBack = null;
 // switches between My notes and Party log: redraws the panel and subscribes to the other collection
 function setNoteScope(sc){
   if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null; editDraft = null;
   const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); markText(el); }
   if (sc === 'rolls') return;   // the Rolls list (§23) has its own feed
   paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB);
+  if (noteBack && noteBack.k === sc) { const box = $('#note-text'); if (box) { box.value = noteBack.text; noteBack = null; noteMsg('{{plain:sheet.notes.couldnTSaveThat}}'); } }
 }
 // Add, update, delete. Each changes NOTES first and rolls back if the db refuses (the error is rethrown for the
 // caller's message). Without a db (notesLocal) they write to localStorage instead.
@@ -166,12 +169,13 @@ function noteMsg(t){ const m = $('#notemsg'); if (m) m.textContent = t; }
 // A viewer of a shared sheet can't add one by any path (the button, Ctrl+Enter, a script): the read-only note instead.
 async function addNote(){
   if (VIEW) return viewNote();
-  const ta = $('#note-text'); const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+  const k = noteScope, ta = $('#note-text'); const text = ta.value.trim(); if (!text) { ta.focus(); return; }
   const st = $('#sesstitle'); if (st) sessTitle = st.value;   // the title as typed; it stays for the next note of this session
   // "Added." goes after 1.5 s, unless a "Couldn't save" took its place meanwhile (that one stays)
   ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(() => { const m = $('#notemsg'); if (m && m.textContent === '{{plain:sheet.notes.added}}') noteMsg(''); }, 1500);
   try { await notesStore.add(Object.assign({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}, curTitle().trim() ? {stitle: curTitle().trim().slice(0, 80)} : {})); }
-  catch(e){ const box = $('#note-text'); if (box && !box.value) box.value = text;   // (looked up again: the page may be drawn anew meanwhile)
+  catch(e){ if (noteScope !== k) { noteBack = { k, text }; return; }   // never in the other log's box: a private note could go to the party
+    const box = $('#note-text'); if (box && !box.value) box.value = text;   // (looked up again: the page may be drawn anew meanwhile)
     noteMsg(e && e.code==='quota_exceeded' ? '{{plain:sheet.notes.notesAreFullDelete}}' : '{{plain:sheet.notes.couldnTSaveThat}}'); }
 }
 // A dropped connection must never blank the list: keep what's shown, fall back to the
