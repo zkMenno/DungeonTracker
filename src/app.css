@@ -370,6 +370,14 @@ details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height
 :is(.item,.resrow,.spell) .use[open] > summary{position:absolute;top:-6px;right:-6px;margin:0;min-width:44px;justify-content:flex-end;z-index:1}
 :is(.item,.resrow,.spell) .use .foldbd{padding:4px 22px 4px 0}   /* (its first line where the folded line was: no jump on opening, H13-7) */
 .resrow:has(details.use){align-items:start}   /* (a row with a fold stays put at its top when the fold opens, H13-7) */
+/* an action's text (Menno, 31 Dec): folded two lines beside its buttons, open the whole row's width under them */
+.resrow:has(> .use){row-gap:0;grid-template-rows:auto 1fr}
+.resrow:not(.wide) > .use{grid-column:1} .resrow:not(.wide):has(> .use) > .rctl{grid-column:2;grid-row:1 / span 2}
+.resrow:not(.wide) > .use[open]{grid-column:1 / -1;grid-row:2;margin-top:4px} .resrow:not(.wide):has(> .use[open]) > .rctl{grid-row:1}
+.resrow.wide > .use + .rctl{margin-top:12px}
+.resrow > .use .foldbd > p{margin:0 0 8px} .resrow > .use .foldbd > p:last-child{margin-bottom:0}
+.resmore{min-height:var(--tap);padding:0 8px 0 0}
+.resrow > .use:not([open]) .usetx{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 @media (hover:hover) and (pointer:fine){ :is(.item,.resrow,.spell) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow,.spell) .use > summary:hover .chev{border-color:var(--ink)} }
 :is(.resrow,.spell) .use > summary{margin-top:0;margin-bottom:-4px}
 :is(.resrow,.spell) .use .foldbd{padding-top:10px}   /* (no reach up here, so the open text starts 10 px down like the folded line, H13-7) */   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
@@ -2254,7 +2262,7 @@ button.chip.ic.term{text-decoration:none}
 .iplus > span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass)}
 .iplus:active{transform:scale(.94)}
 /* ＋'s note is a row of its own at the window's foot, never over a button */
-.ibox > .geartoast{position:static;flex:none;transform:none;width:auto;max-width:none;margin:8px 12px 12px;box-shadow:none}
+.ibox > .geartoast{position:static;flex:0 1 auto;min-height:52px;overflow:auto;transform:none;width:auto;max-width:none;margin:8px 12px 12px;box-shadow:none}
 .iown{margin:14px 8px 4px;text-align:right}
 .iown .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ilist > .carry{margin:6px 8px 10px}

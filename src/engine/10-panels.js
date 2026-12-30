@@ -186,10 +186,10 @@ document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.clas
 let foldFitQ = 0;
 function foldFit(){
   foldFitQ = 0;
-  const todo = [];
+  const todo = [];   // (a line may be two lines high, .resrow: then it's the height that says whether the text fits)
   document.querySelectorAll('details.use:not([open]):not(.more), details.tip:not([open])').forEach(d => {
     const l = d.querySelector(':scope > summary .foldln'); if (!l || !l.offsetParent) return;
-    const fits = l.scrollWidth <= l.clientWidth + 1;
+    const fits = l.scrollWidth <= l.clientWidth + 1 && l.scrollHeight <= l.clientHeight + 4;
     if (fits !== d.classList.contains('fits')) todo.push([d, fits]);
   });
   todo.forEach(([d, fits]) => {
@@ -509,14 +509,20 @@ let HAS_ARROWS = (DATA.inventory||[]).some(i => /Arrow/.test(i.name)) || D.weapo
 // A resource's text folded to one line with a chevron, a tap opens it, like an item's "what it does" (Menno, 25 Nov:
 // "Make the descriptions of these actions also collapsible, like item descriptions"); open or shut remembered per
 // resource on this device (ui.tipOpen "r:<key>", §10 foldTips), shut by default. desc is HTML (esc-ok above).
-const resFold = x => !x.desc ? '' : foldBox('use small', 'r:'+x.key, x.desc, 'usetx');   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
+// full (§2 resText: D&D Beyond's text was too long for the row): a Read more that opens the whole of it in the tooltip
+// What comes back on a rest is a paragraph of its own when open (Menno, 31 Dec); a class module's text (src/classes.js) has it as its last sentence.
+const resFold = x => { if (!x.desc) return ''; let more = '';
+  const paras = /<p>/.test(x.desc) ? '' : x.desc.replace(/^([^]*?[.!?)]) ((?:All |One (?:use |Rage )?)?[Bb]ack on a [^]*)$/, '<p>$1</p><p>$2</p>');
+  if (x.full) { const k = resTerm(x);   // (§18e: its own entry in the glossary, or one made from the whole text)
+    more = '<p><button type="button" class="term resmore" data-term="'+esc(k)+'" aria-label="{{attr:gear.gift.readMoreName name='+esc(x.name)+'}}">{{gear.gift.readMore}}</button></p>'; }
+  return foldBox('use small', 'r:'+x.key, x.desc, 'usetx', '', more ? x.desc.replace('</p>', '</p>' + more) : paras !== x.desc && paras); };   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
 function resHtml(){
   const pips = pipsHtml;
   // − / + for an inventory count (arrows, potions): moves S.spent for that item
   const stepper = (item, label) => '<div class="stepper"><button class="iconbtn" data-inv="'+esc(item)+'" data-d="-1" aria-label="{{attr:sheet.resources.oneLess label='+label+'}}">−</button><output class="num" data-invn="'+esc(item)+'">'+itemLeft(item)+'</output><button class="iconbtn" data-inv="'+esc(item)+'" data-d="1" aria-label="{{attr:sheet.resources.oneMore label='+label+'}}">+</button></div>';
   return '<div class="cardhead"><h2><span class="emo" aria-hidden="true">⏳</span>{{sheet.resources.actionResources}}</h2>'+(VIEW ? '<span class="small muted">{{sheet.resources.theirTrackerLive}}</span>' : '<button type="button" class="qbtn term" data-term="Action resources" aria-label="{{attr:sheet.resources.aboutResources}}">?</button>')+'</div><div class="res">'
     + RES.filter(x => !x.spell).map(x => '<div class="resrow'+(x.toggle && S.active[x.key] ? ' on' : '')+(x.buttons || x.pool ? ' wide' : '')+'"><div><b>'+esc(x.name)+'</b>'+((x.chip||x.die) ? ' <span class="chip brass">'+esc(x.chip||x.die)+'</span>' : '')
-        + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+(x.toggle && S.active[x.key] ? '<div class="small muted">'+x.toggle.onDesc+'</div>' : resFold(x))+'</div>'   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
+        + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+(x.toggle && S.active[x.key] ? '<div class="small muted">'+x.toggle.onDesc+'</div>' : '')+'</div>'+(x.toggle && S.active[x.key] ? '' : resFold(x))   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
         + '<div class="rctl'+(x.button || x.buttons || x.toggle ? ' col' : '')+'">'+resButtons(x)+(x.pool ? poolCtl(x) : pips(x.max,S[x.key],x.key))+'</div></div>').join('')
     + (HAS_ARROWS ? '<div class="resrow"><div><b>{{sheet.resources.arrows}}</b><div class="small muted">{{sheet.resources.recoverHalfAfterA}}</div></div><div class="rctl">'+stepper(ARROW_N,'arrow')+'</div></div>' : '')
     + potionNames().map(n => '<div class="resrow"><div><b>'+esc(n)+'</b><div class="small muted">'+potionDice(n)+'. Bonus action: drink it yourself or give it to an ally within 1.5 m.</div></div><div class="rctl col"><button class="btn primary actbtn" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>{{sheet.resources.drink}}</button>'+stepper(n, 'potion')+'</div></div>').join('')
