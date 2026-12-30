@@ -34,10 +34,10 @@ function trClean(v){
 }
 // is this character in t's order (they rolled Initiative, or the DM put them in)?
 const trIn = t => t.list.some(x => x.c === window.SHEET.character.id);
-// Roll is offered: not in the order, and this device hasn't rolled Initiative in this fight. A Hidden character never gets a
+// Roll is offered: not in the order, and this device hasn't sent an Initiative roll in this fight. A Hidden character never gets a
 // row, and the order waits while the DM's screen is closed: a second roll would replace the first one there
 const trOut = t => !trIn(t) && ui.initFor !== t.since;
-// called as an Initiative roll starts (§8 rollCheckMode)
+// called once the table or the DM has an Initiative roll (§8 rollCheckMode); one that stayed on the device doesn't count
 function trRolled(){ if (!TR.turns || !trOn()) return; ui.initFor = TR.turns.since; saveUi(); trPaint(); }
 // is it this character's turn in t?
 const trMine = t => !!(t && t.list.length && t.list[t.cur].c === window.SHEET.character.id);
