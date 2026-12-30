@@ -71,8 +71,7 @@
     "end": "Button: End",
     "notConcentrating": "Title: Not concentrating",
     "isOnNoConcentration": "Text: {name} is on: no concentration until it ends.",
-    "castingASpellSets": "Text: Casting a 🧠 spell sets it. Holding one from earlier?…",
-    "pickASpell": "Text: 🧠 Pick a spell"
+    "castingASpellSets": "Text: Casting a 🧠 spell sets it. Holding one from earlier?…"
   },
   "tip": {
     "_": [

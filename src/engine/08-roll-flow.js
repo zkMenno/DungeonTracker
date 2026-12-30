@@ -646,7 +646,8 @@ function rollCheckMode(label, bonus, mode, opts){
   chkEmoji = checkEmoji(label);
   paintCheck(false, true, 'next');
   afterShared({ dice: [{n:1, s:20}], mode: mode === 'norm' ? '' : mode, mod: bonus + me.exh, label, kind: me.ds ? 'save' : checkKind(label) },
-    (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
+    (res, srv) => { const at = res ? res.srv : srv; if (label === 'Initiative' && at && at.id && at.shared) trRolled();   // (§23b: the turn bar stops asking)
+      if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
     () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; if (me.cc) ccApply(me); if (me.as) asAnswer(me); flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // let the incoming sheet settle before the action animation covers it (by the roll speed: 120 / 230 / 340 ms, §5)
