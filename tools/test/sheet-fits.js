@@ -2,7 +2,7 @@
 // drifted from DESIGN.md §12 stay right. On test sheets in the web app (lib.js, no PocketBase):
 //   - at 320 px, at 390 px, and at 390 and 320 px with the phone's text size at 200 % (and 390 px at 130 %): HP (full, at
 //     0 with the death saves, with the free roll open), Conditions, Core stats, Speed, short and long rest, an item picked in Add item, the ☰
-//     theme switch, Found something? and an attack's roll card: nothing sticks out of the page or its box, no word runs out of its
+//     theme switch, its list of dice sets, Found something? and an attack's roll card: nothing sticks out of the page or its box, no word runs out of its
 //     button or sits under another one, and no word is broken over two lines
 //   - the picked tab shows whole, clear of the ‹ › arrows and the fade over the strip's ends, on every tab
 //   - Core stats' Speed says the same as the Speed tile, in feet and in metres
@@ -12,6 +12,9 @@
 const { check, withBrowser, openSheet, still, shot, wait } = require('./lib');
 const SIZES = [[320, 1], [390, 1], [390, 1.3], [390, 2], [320, 2]];
 const RF = 'rogue-fighter', SWB = 'sorc-warlock-bard';   // (three classes with 6, 6 and 8 hit dice: the longest short rest)
+const diceList = async p => { await p.evaluate(() => localStorage.setItem('dt-dice-custom', JSON.stringify({ v: 1, sets: [{ id: 'abc123', name: 'Grandfather Thunderstone', cd: { col: ['#335577', '#112233', '#ffffff'], finish: 'matte', font: 'pirate', size: 1 } }] })));
+  await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn')); await still(p);
+  await p.click('#menubtn'); await p.click('[data-act="menuview"][data-v="dice"]'); await p.waitForSelector('#menubox .dsedit'); };
 const SCREENS = [
   ['HP', RF, '#hpedit', p => p.click('.hptile')],
   ['HP at 0', RF, '#hpedit', async p => { await p.evaluate(() => { S.hp = 0; save(); paintVitals(); }); await p.click('.hptile'); }],
@@ -23,6 +26,10 @@ const SCREENS = [
   ['Long rest', SWB, '#restbox', p => p.evaluate(() => openRest('long'))],
   // (with the dice theme that has the longest word, Thunderstrike: a new sheet picks one at random, so this failed 1 run in 10, #1172)
   ['Theme', RF, '#menubox', async p => { await p.evaluate(() => { const word = k => Math.max(...DICE_SETS[k].name.split(/[\s-]/).map(w => w.length)); ui.dice = Object.keys(DICE_SETS).sort((a, b) => word(b) - word(a))[0]; }); await p.click('#menubtn'); await p.click('[data-act="menuview"][data-v="skin"]'); }],
+  // the open list of dice sets, with one of your own in it (✎ and 🗑 beside its name), its 🗑 pressed once, and Reorder (#1184)
+  ['Dice sets', RF, '#menubox .msub', diceList],
+  ['Dice sets, delete asked', RF, '#menubox .msub', async p => { await diceList(p); await p.click('#menubox .dsdel'); }],
+  ['Dice sets, reorder', RF, '#menubox .msub', async p => { await diceList(p); await p.click('[data-act="diceedit"]'); }],
   ['Found something', RF, '.lootbox', async p => { await p.evaluate(() => { showTab('gear'); openLoot(); }); await p.waitForSelector('#lootname'); }],
   ['Add item, one picked', RF, '.ibox', async p => { await p.evaluate(() => { showTab('gear'); openItemPicker(); }); await p.waitForSelector('.ibox [data-i="pick"]'); await p.evaluate(() => document.querySelector('.ibox [data-n="Potion of Healing"]').click()); }],
   ['Attack, one or two hands', 'stoutreed', '#dock .roll', async p => { await p.evaluate(() => { startAttack(D.weapons.find(w => w.versatile), { mode: 'norm' }); }); await wait(p); }],
@@ -35,9 +42,9 @@ const MAIN = { 'Long rest': '[data-act="finishlong"]', Attack: '#dock [data-act=
 const look = (p, sel) => p.evaluate(sel => {
   const box = document.querySelector(sel), B = box.getBoundingClientRect(), out = [], split = [], spill = [], under = [], w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let n;
   for (const e of box.querySelectorAll('button,input,select')) { const r = e.getBoundingClientRect(); if (r.width && (r.right > B.right + 1 || r.left < B.left - 1)) out.push(e.textContent.trim() || e.id || e.className); }
-  const ROW = '.srrow,.srfrow,.hpedit,.hpfoot,.redorow,.opt,.lootrow,.lootcoins,.condexh,.frline';   // rows with words and buttons side by side
-  const over = [...box.querySelectorAll('button:not(.term)')].filter(e => e.checkVisibility() && e.closest(ROW)).map(e => [e, e.getBoundingClientRect()]);
-  while ((n = w.nextNode())) { const e = n.parentElement; if (!n.textContent.trim() || !e.getClientRects().length || e.closest('[hidden],[aria-hidden=true],.vh,select,option')) continue;
+  const ROW = '.srrow,.srfrow,.hpedit,.hpfoot,.redorow,.opt,.lootrow,.lootcoins,.condexh,.frline,.dsopt';   // rows with words and buttons side by side (.dsprev is a dice row's own ground: its buttons sit on it)
+  const over = [...box.querySelectorAll('button:not(.term):not(.dsprev)')].filter(e => e.checkVisibility() && e.closest(ROW)).map(e => [e, e.getBoundingClientRect()]);
+  while ((n = w.nextNode())) { const e = n.parentElement; if (!n.textContent.trim() || !e.getClientRects().length || e.closest('[hidden],[aria-hidden=true],.vh,select,option') || e.matches('.dsopt .dst > span')) continue;   // (a dice set's second line is cut with … on purpose)
     const btn = e.closest('button:not(.term)'), L = btn && btn.getBoundingClientRect();
     for (const m of n.textContent.matchAll(/[^\s\u00a0\-\/]+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
       const q = [...r.getClientRects()].filter(x => x.width > 1); if (!q.length) continue;
