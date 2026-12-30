@@ -735,6 +735,8 @@ func savePreview(e *core.RequestEvent) error {
 		return e.Error(http.StatusRequestEntityTooLarge, "Picture too big: 2 MB at most.", nil)
 	case err != nil:
 		return e.BadRequestError("Couldn't read the form.", nil)
+	case !signedInStaff(e): // logged out while the form came in (#1207)
+		return e.NotFoundError("", nil)
 	}
 	title, desc, alt := oneLine(fields["title"]), oneLine(fields["description"]), oneLine(fields["alt"])
 	for _, f := range []struct {

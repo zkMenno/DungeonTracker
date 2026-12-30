@@ -10,10 +10,11 @@
 // at once. Non-staff get 404s, as if the routes weren't there.
 
 // ── Roles ─────────────────────────────────────────────────────────────────────────────────────────────────────
-// The signed-in staff record, re-read from the database (the one in the request may be old), or null.
+// The signed-in staff record, re-read from the database (the one in the request may be old), or null; null too when the
+// session this request came with has ended since (a new token key: log out, a reset; #1207).
 const staffOf = function (e) {
   if (!e.auth || e.auth.collection().name !== "staff") return null;
-  try { return $app.findRecordById("staff", e.auth.id); } catch (_) { return null; }
+  try { const s = $app.findRecordById("staff", e.auth.id); return s.tokenKey() === e.auth.tokenKey() ? s : null; } catch (_) { return null; }
 };
 module.exports.staffOf = staffOf;
 

@@ -374,6 +374,7 @@ elif [ -x "$PB_BIN" ]; then
   bash tools/devserver.sh mail || fail=1
   t admintest "site admin (staff accounts, two-step sign-in, invites)" python3 tools/test/web/admintest.py "$B"
   t suotptest "the PocketBase dashboard code email in the site layout (#412)" python3 tools/test/web/suotptest.py "$B"
+  t signintwicetest "a session that ended never gets a new one, and an account or staff change sent twice works once (#1207)" python3 tools/test/web/signintwicetest.py "$B"
   t signinhardentest "accounts and staff sign-in hardening (server: no password by account update, account and tracker limits, each staff code once, last admin kept, IPv6 /64; #388)" python3 tools/test/web/signinhardentest.py "$B"
   t signintest "player sign-in log (server: own rows only, no API writes, 90 days, staff read)" python3 tools/test/web/signintest.py "$B"
   t tidytest "server tidy (notes refuse unclosed tags, account codes one a minute at once, live codes survive the clean-up; #88)" python3 tools/test/web/tidytest.py "$B"

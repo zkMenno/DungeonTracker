@@ -292,7 +292,7 @@ func signedInStaff(e *core.RequestEvent) bool {
 		return false
 	}
 	s, err := e.App.FindRecordById("staff", e.Auth.Id)
-	return err == nil && s.GetString("totp_secret") != ""
+	return err == nil && s.TokenKey() == e.Auth.TokenKey() && s.GetString("totp_secret") != ""
 }
 
 // serveShot: GET /api/admin/feedback/{id}/shots/{name}. Only names the note really has; never cached.
