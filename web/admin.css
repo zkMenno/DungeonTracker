@@ -15,7 +15,7 @@
 .admnums{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .admnum{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
 .admnum b{font-size:1.5rem;line-height:1.1}
-.admnum span{font-size:var(--read);color:var(--muted)}
+.admnum span{font-size:var(--read);color:var(--muted);text-wrap:balance}
 /* recording: one row per try-out character */
 .admrec{display:grid;gap:10px;margin:10px 0}
 .admrecr{display:grid;gap:10px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
