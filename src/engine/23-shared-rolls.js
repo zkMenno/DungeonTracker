@@ -233,7 +233,7 @@ async function srBoot(pick){
   SR.to = 'table'; SR.toUsed = false;   // another table: a "DM only" choice doesn't come along
   SR.feed = []; srListen(); srRepaint();
   // the first sheet at a table brings the "At the table" tips (§99, #82)
-  if (srActive() && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(3), 1200);
+  if (srActive() && typeof tipsSoon === 'function') tipsSoon(3, 1200);
 }
 // Switches the table rolls go to (the "Rolling to" picker), remembered for this character (ui.rollTable, which follows it
 // to every device through S.pref since #699 slice B, §3)

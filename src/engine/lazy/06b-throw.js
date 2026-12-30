@@ -3,7 +3,7 @@
 // checks d3Ready() first, so it comes with §6's drawing code in /engine/dice3d.js (tools/build.js; Ponytail audit,
 // 1 Dec 2026). The front page's dice (web/home-dice.js) build it in after §6b.
 // Defines: TH, thFace, thParts, thWhat, thWhatHtml, thSimulate, throwDice, throwDiceIn.
-// Uses: THREE, D3, d3Ready, d3Die, d3FacePose, d3Shape, diceSet, dice3d, DICE_PREVIEW (§6); sndThrown (§6d).
+// Uses: THREE, D3, d3Ready, d3Die, d3FacePose, d3Shape, diceSet, dice3d, DICE_PREVIEW (§6); SPD (§5); sndThrown (§6d).
 
 // ── Throw tuning ───────────────────────────────────────────────────────────────────────────────────────────
 // Simulation step and limits, in world units (the 3D scene's) and seconds. Speeds are clamped so a lazy flick still
@@ -162,12 +162,20 @@ function throwDiceIn(dice, done, opt, added){
     return { die, mat, d, fin, r: size, sz, hx: x, hy: y, x, y, z: 0, rest, q, ph: Math.random() * 6, landed: 0, path: null, stop: 0 };
   });
   // state: 'wait' (resting), 'hold' (being dragged), 'fly' (thrown), 'gone' (cleaned up)
-  let mode = 'wait', grab = null, t0 = 0, raf = 0, blendFrom = null;
+  let mode = 'wait', grab = null, t0 = 0, raf = 0, blendFrom = null, rate = 1, tapped = false;   // rate: how fast the worked-out path plays; tapped: a press began while the dice were flying
   const samples = [];   // recent pointer positions while dragging: {x, y, t}, for the release speed
   // leaves the overlay: stop listening, take the dice off the scene, remove the overlay
   const teardown = () => {
     mode = 'gone'; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey, true);
     objs.forEach(o => { D3.scene.remove(o.die); d3Drop(o.mat); o.die.children.forEach(c => { c.geometry.dispose(); d3Drop(c.material); }); });   // (d3Drop, §6: keeps shader programs warm)
+  };
+  // the throw is over (at rest long enough, or skipped): the dice go and the result shows
+  const finish = () => {
+    if (mode === 'gone') return;
+    teardown(); wrap.classList.add('out'); setTimeout(() => wrap.remove(), 160);
+    done();
+    if (typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');
+      if (dk && !dk.hidden && dk.querySelector('.roll')) dicePromptAfterRoll = true; else dicePromptMaybe(); }
   };
   // throws the dice from where they are with a velocity in screen px/ms ({x, y}, y down). Too slow (a tap, Enter) =
   // a gentle toss up the table; lively ("Roll for me", Escape) = a firmer one, a little to either side.
@@ -185,7 +193,10 @@ function throwDiceIn(dice, done, opt, added){
     const k = Math.max(TH.vMin, Math.min(TH.vMax, sp)) / sp; vx *= k; vy *= k;
     objs.forEach(o => { o.x = o.die.position.x; o.y = o.die.position.y; o.z = Math.max(0, o.die.position.z); });
     thSimulate(objs, {x: vx, y: vy}, box);
-    if (typeof sndThrown === 'function') sndThrown(objs);   // the dice's knocks on the table, timed to their paths (§6d)
+    // Quick (§5 SPEEDS, along): the same path, played fast enough that the last die lies within the automatic throw's roll
+    // time, so the number shows in about a second, as the menu says (#1216). Normal and Slow play it as it was thrown.
+    const spd = SPD(); rate = spd.along ? Math.max(1, Math.max(...objs.map(o => o.stop)) * TH.dt * 1000 / spd.d3[2]) : 1;
+    if (typeof sndThrown === 'function') sndThrown(objs, rate);   // the dice's knocks on the table, timed to their paths (§6d)
     blendFrom = objs.map(o => o.die.quaternion.clone());
     grab = null; mode = 'fly'; t0 = performance.now(); wrap.classList.add('thrown');
   };
@@ -195,6 +206,7 @@ function throwDiceIn(dice, done, opt, added){
   // Grabbing anywhere on the overlay picks up all the dice (they follow the finger, keeping their spacing), so a
   // near miss of a small die still works.
   wrap.addEventListener('pointerdown', e => {
+    if (mode === 'fly') tapped = true;
     if (mode !== 'wait' || e.target.closest('button')) return;
     e.preventDefault(); grab = { id: e.pointerId, sx: e.clientX, sy: e.clientY }; mode = 'hold';
     samples.length = 0; samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
@@ -224,12 +236,14 @@ function throwDiceIn(dice, done, opt, added){
   wrap.addEventListener('pointerup', release);
   // the browser took the touch away: the dice go back to rest, nothing is thrown
   wrap.addEventListener('pointercancel', () => { if (mode !== 'hold') return; grab = null; mode = 'wait'; objs.forEach(o => { o.die.position.x = o.hx; o.die.position.y = o.hy; }); });
-  // clicks stay inside the overlay (the page's own click handlers never see them); "Roll for me" throws for the player
-  wrap.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('.throwskip')) skip(); });
-  // ── Keyboard: Enter or Space throws gently; Escape, or Enter on the focused "Roll for me", is Roll for me ──
+  // clicks stay inside the overlay (the page's own click handlers never see them); "Roll for me" throws for the player,
+  // and a tap while the dice fly shows the number at once (DESIGN.md §3; #1216). Only a press that began in the air counts:
+  // the click that ends the throwing tap itself comes after the dice have left the hand.
+  wrap.addEventListener('click', e => { e.stopPropagation(); if (mode === 'fly') { if (tapped) finish(); } else if (e.target.closest('.throwskip')) skip(); });
+  // ── Keyboard: Enter or Space throws gently; Escape, or Enter on the focused "Roll for me", is Roll for me; in the air each of them shows the number ──
   function onKey(e){
     if (mode === 'gone' || e.key === 'Tab') return;
-    if (mode === 'fly') { if (e.key !== 'Shift') { e.stopPropagation(); e.preventDefault(); } return; }
+    if (mode === 'fly') { if (e.key !== 'Shift') { e.stopPropagation(); e.preventDefault(); } if (!e.repeat && ['Enter', ' ', 'Escape'].includes(e.key)) finish(); return; }
     e.stopPropagation(); e.preventDefault(); if (e.repeat) return;
     if (e.key === 'Escape' || ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.classList.contains('throwskip'))) return skip();
     if (e.key === 'Enter' || e.key === ' ') launch({ x: 0, y: 0 });
@@ -257,7 +271,7 @@ function throwDiceIn(dice, done, opt, added){
       });
     } else {
       // (a frame's time can be a little before the throw started: count from 0)
-      const el = Math.max(0, now - t0), k = Math.floor(el / 1000 / TH.dt), bl = Math.min(1, el / 200);
+      const el = Math.max(0, now - t0), k = Math.floor(el * rate / 1000 / TH.dt), bl = Math.min(1, el / 200);
       let all = true;
       objs.forEach((o, i) => {
         const p = o.path[Math.min(k, o.path.length - 1)];
@@ -268,14 +282,8 @@ function throwDiceIn(dice, done, opt, added){
         const lk = o.landed ? Math.min(1, (now - o.landed) / 220) : 0;
         o.die.scale.setScalar(o.sz * (1 + (o.landed ? .16 * Math.sin(Math.PI * lk) : 0) + (o.d.s===20 && o.d.v===20 && o.landed ? .08 : 0)));
       });
-      // every die at rest: hold the result a moment (as the automatic throw does), then fade out
-      if (all && now - Math.max(...objs.map(o => o.landed)) > 1200) {
-        teardown(); wrap.classList.add('out'); setTimeout(() => wrap.remove(), 160);
-        done();
-        if (typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');
-          if (dk && !dk.hidden && dk.querySelector('.roll')) dicePromptAfterRoll = true; else dicePromptMaybe(); }
-        return;
-      }
+      // every die at rest: hold the result a moment (as long as the automatic throw does at this roll speed, §5), then fade out
+      if (all && now - Math.max(...objs.map(o => o.landed)) > SPD().d3[3]) return finish();
     }
     D3.r.render(D3.scene, D3.cam);
     raf = requestAnimationFrame(frame);

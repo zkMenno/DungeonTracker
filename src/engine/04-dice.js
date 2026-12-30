@@ -291,6 +291,7 @@ function closeRoll(dir){
   rollBack();   // opened from the keyboard: focus goes back to its opener
   if (typeof ccPaint === 'function') setTimeout(ccPaint, 260);   // an open concentration check comes back once the card has gone (§8b, #346)
   if (dicePromptAfterRoll && typeof dicePromptMaybe === 'function') { dicePromptAfterRoll = false; setTimeout(dicePromptMaybe, 450); }
+  if (typeof tipsBack === 'function') tipsBack();   // a tip that waited for the card comes back (§99, #1216)
   if (!roll || reduceMotion()) { dk.hidden = true; if (window.bgStill) window.bgStill(); return; }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';
   roll.classList.remove('stepup','reveal','rolling'); roll.style.animation = 'none';

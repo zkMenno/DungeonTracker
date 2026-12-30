@@ -61,26 +61,35 @@ var tipWaiting = new Set();   // parts met while another part or a window was sh
 // The player meets part n: show it once (after part 1, and when nothing else is up), else keep it for later.
 function tipsMeet(n){
   if (!tipsOk() || tipsSeen().includes(String(n))) return;
-  if (tipPart || tipsFight() || (n > 1 && !tipsSeen().includes('1')) || $('#syncnudge') || document.querySelector('.modal') || (typeof menuOpen !== 'undefined' && menuOpen)) { tipWaiting.add(n); return; }
+  if (tipPart || tipsFight() || (n > 1 && !tipsSeen().includes('1')) || $('#syncnudge') || tipsRoll() || document.querySelector('.modal') || (typeof menuOpen !== 'undefined' && menuOpen)) { tipWaiting.add(n); return; }
   tipWaiting.delete(n); showTips(n, tipAt[n] || 0);
 }
 // During a fight the tips wait (#1029: a card lay over skills and notes mid-turn), and a card that's up steps aside for a
 // fight or the menu, to come back at the same step. A replay (☰ → Tips) was asked for: only the menu closes it.
 function tipsFight(){ return !!(typeof TR !== 'undefined' && TR && TR.turns); }
+// …and for an open roll card (#1216: a card came over a fresh result); closing it brings them back (§4 closeRoll).
+function tipsRoll(){ const dk = $('#dock'); return !!(dk && !dk.hidden); }
+// A tips card comes in ms: until then an empty, hidden .tipcard stands in for it, so the cards that wait for the tips
+// (app.css: Verify to join, a Private sheet's) don't show for that moment and get pushed away (#1216).
+function tipsSoon(n, ms){
+  if (!tipsOk() || tipsSeen().includes(String(n))) return;
+  const hold = document.createElement('i'); hold.className = 'tipcard'; hold.style.display = 'none'; document.body.appendChild(hold);
+  setTimeout(() => { hold.remove(); tipsMeet(n); }, ms);
+}
 var tipAt = {};   // part → the step it stepped aside at
 function tipsAside(menu){
   const box = $('#tips'); if (!box || !tipPart || (box.dataset.replay && !menu)) return;
   if (!box.dataset.replay) { tipWaiting.add(tipPart); tipAt[tipPart] = +box.dataset.step || 0; }
   tipPart = 0; box.remove(); document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null);
 }
-function tipsBack(){ const n = [...tipWaiting].filter(x => !tipsSeen().includes(String(x))).sort()[0]; if (n) setTimeout(() => tipsMeet(n), 900); }
+function tipsBack(){ const n = [...tipWaiting].filter(x => !tipsSeen().includes(String(x))).sort()[0]; if (n) tipsSoon(n, 900); }
 // Part n, step i (i past the last step ends the part). replay: from ☰ → Tips (no waiting part follows it).
 function showTips(n, i, replay){
   let box = $('#tips'); const [, steps] = TIP_PARTS[n];
   const off = () => { document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null); };
   if (i >= steps.length) { off(); if (box) box.remove(); tipsMark(String(n)); tipPart = 0;
     // a part met meanwhile comes a little later, so the two don't run together
-    if (!replay) { const next = [...tipWaiting].sort()[0]; if (next) setTimeout(() => tipsMeet(next), 900); } return; }
+    if (!replay) tipsBack(); return; }
   tipPart = n;
   if (!box) { box = document.createElement('section'); box.id = 'tips'; box.className = 'tipcard'; enterPre(box); document.body.appendChild(box); enterGo(box); }
   box.setAttribute('aria-label', TIP_PARTS[n][0]); box.dataset.part = n; box.dataset.step = i; box.dataset.replay = replay ? '1' : '';
@@ -131,6 +140,6 @@ function tipSpot(el){
   tipSpot.stop = () => { removeEventListener('scroll', later, { capture: true }); removeEventListener('resize', later); cancelAnimationFrame(raf); };
 }
 // part 1 on the first sheet this device opens; parts 2 and 3 come from tipsMeet calls (§15 a tab change, §23 a table)
-if (tipsOk()) setTimeout(() => tipsMeet(1), 1500);
+tipsSoon(1, 1500);
 // Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…): §16 textObs
 if (textObs) textObs.observe(document.body, {childList:true, subtree:true});

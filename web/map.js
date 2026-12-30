@@ -57,6 +57,19 @@
       + msg + '<div class="row saverow"><button type="button" class="btn primary" id="jgo"' + (ok ? '' : ' disabled') + '>{{server.join.go}}</button></div>');
   }
   const go = id => { location.replace('/board/' + encodeURIComponent(id)); };
+  // ← on the map leads to the sheet that sat down (dt-board-back, read by web/board.js backTo), not to the home page
+  // (#1216). Seated already: the sheet that opened this map last, else your character that rolled here last; a table's DM or co-DM keeps
+  // ← DM Tools. Only a convenience: no answer in 1.5 s, or none at all, and the map opens as before.
+  const BACK = 'dt-board-back';
+  const backTo = (t, ddb) => { if (/^\d{4,12}$/.test(String(ddb || ''))) try { localStorage.setItem(BACK, JSON.stringify({ t, u: '/' + ddb })); } catch (_) {} };
+  const backAt = () => { try { return (JSON.parse(localStorage.getItem(BACK)) || {}).t; } catch (_) { return ''; } };
+  const soon = p => Promise.race([p.catch(() => null), new Promise(r => setTimeout(r, 1500, null))]);
+  const ddbOf = character => soon(pb.collection('characters').getOne(character, { fields: 'ddb_id', requestKey: null })).then(c => c && c.ddb_id);
+  async function backSeated(t) {
+    if (backAt() === t) return;
+    const me = pb.authStore.record.id, r = await soon(pb.collection('memberships').getList(1, 1, { filter: pb.filter('table = {:t} && user = {:me}', { t, me }), sort: '-last', expand: 'character,table', fields: 'expand.character.ddb_id,expand.table.dm,expand.table.codm', requestKey: null }));
+    const x = r && r.items[0] && r.items[0].expand; if (x && x.character && !(x.table && [x.table.dm, x.table.codm].includes(me))) backTo(t, x.character.ddb_id);
+  }
   const failed = (e, back) => {
     if (e && e.status === 401) { pb.authStore.clear(); signIn(st.code); return; }
     st.msg = errText(e); st.phase = back; paint();
@@ -70,7 +83,7 @@
     let r; try { r = await pb.send('/api/tables/join', { method: 'POST', body: { code }, requestKey: null }); }
     catch (e) { failed(e, 'box'); return; }
     st.table = r.table || null; st.pick = Array.isArray(r.pick) ? r.pick : [];
-    if (r.seated && st.table) { go(st.table.id); return; }
+    if (r.seated && st.table) { await backSeated(st.table.id); go(st.table.id); return; }
     if (!st.pick.length) { st.phase = 'none'; paint(); return; }
     if (st.pick.length === 1) { sit(st.pick[0].id); return; }
     st.phase = 'pick'; paint(); const f = $('.jchar'); if (f) f.focus();
@@ -90,7 +103,7 @@
   async function sit(character) {
     const one = st.pick.length === 1;
     st.msg = ''; st.phase = 'joining'; paint();
-    try { const r = await pb.send('/api/tables/join', { method: 'POST', body: { code: st.code, character }, requestKey: null }); go(r.table.id); }
+    try { const [r, ddb] = await Promise.all([pb.send('/api/tables/join', { method: 'POST', body: { code: st.code, character }, requestKey: null }), ddbOf(character)]); backTo(r.table.id, ddb); go(r.table.id); }
     catch (e) { failed(e, one ? 'box' : 'pick'); }
   }
 

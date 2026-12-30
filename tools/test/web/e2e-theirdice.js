@@ -65,6 +65,14 @@ const B = watch.B;
   await roll(a); await h.waitForFunction(n => document.querySelectorAll('#srtoasts .srtoast').length > n || document.querySelector('.fx.fxremote'), before, { timeout: 8000 }).catch(() => {});
   await h.waitForTimeout(400);
   ok('…then a roll brings only the live card', await h.evaluate(() => !document.querySelector('.fx.fxremote')));
+  // Pip throws the dice and taps while they fly (#1216): the number shows at once, the same one that Corwin's screen has
+  await a.waitForFunction(() => !document.querySelector('.fx.fxdice') && !fxBusy, null, { timeout: 12000 }).catch(() => {}); await a.evaluate(() => { closeRoll(); FEATURES.throwDice = true; ui.rollSpeed = 'slow'; ui.dicePrompted = true; saveUi(); });
+  const n0 = await h.evaluate(() => SR.feed.length); await roll(a);
+  await a.waitForSelector('.throwfx:not(.thrown)'); await a.mouse.click(195, 500); await a.waitForSelector('.throwfx.thrown'); await a.mouse.click(195, 700);
+  await a.waitForFunction(() => checkRoll && checkRoll.veil === false, null, { timeout: 8000 });
+  await h.waitForFunction(n => SR.feed.length > n, n0, { timeout: 8000 }).catch(() => {});
+  const mineN = await a.evaluate(() => parseInt(document.querySelector('#dock .roll .n').innerText, 10)), theirsN = await h.evaluate(() => SR.feed[SR.feed.length - 1].t);
+  ok('a throw cut short by a tap shows the same number on both screens', mineN === theirsN, { mineN, theirsN });
   ok('no page errors or CSP blocks', !a.errs.length && !h.errs.length, a.errs.concat(h.errs));
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

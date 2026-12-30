@@ -65,6 +65,17 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('1. QR signed in, one character: lands on the board with no picker', await onBoard(p1, tid));
   ok('1. … with Kestra seated', (await seats(tid)).includes(one.chars[0].id));
   await p1.waitForSelector('#bbar'); await p1.waitForFunction(() => document.body.classList.contains('ready'));
+  // ← on the map leads to the character that sat down, not to the home page (#1216); so it does on a device that never opened
+  // that sheet, when the QR finds you seated already
+  const back = p => p.$eval('.bback', a => a.textContent + ' ' + new URL(a.href).pathname);
+  ok('1. … and ← leads to its sheet', await back(p1) === '← Sheet /900000003', await back(p1));
+  await p1.evaluate(() => localStorage.removeItem('dt-board-back')); await p1.goto(B + '/map?code=' + encodeURIComponent(code)); await onBoard(p1, tid);
+  await p1.waitForFunction(() => document.body.classList.contains('ready'));
+  ok('1. … seated already, on a fresh device: ← Sheet too', await back(p1) === '← Sheet /900000003', await back(p1));
+  await api('/api/collections/characters/records/' + one.chars[0].id, { data: {} }, su, 'PATCH');   // (the sheet reads D&D Beyond when it opens)
+  await p1.click('.bback'); await p1.waitForSelector('#vitals');
+  ok('1. … and it opens Kestra\'s sheet', /Kestra/.test(await p1.title()), await p1.title());
+  await p1.goto(B + '/board/' + tid); await p1.waitForFunction(() => document.body.classList.contains('ready'));
   // the board's Join QR: /map?code=<the code>, the code written under it
   ok('the board shows its Join QR button to a seated player', await watch.toolShown(p1, '#bjoinbtn'));
   await watch.tool(p1, '#bjoinbtn'); await p1.waitForSelector('#bpanel .bjqr svg');
@@ -144,6 +155,10 @@ const B = watch.B, MAIL = watch.MAIL;
   await pd.setViewportSize({ width: 1280, height: 900 });
   ok('…on a laptop its button stands left of Show a table screen, in one row (#1112)', await pd.evaluate(() => { const j = document.querySelector('#dmjoinqr').getBoundingClientRect(), m = document.querySelector('#dmblink').getBoundingClientRect(); return Math.abs(j.top - m.top) < 2 && j.right < m.left; }));
   await pd.screenshot({ path: watch.shot('join-dm-1280.png'), fullPage: true });
+
+  // the DM who scans their own QR keeps ← DM Tools (#1216)
+  await pd.goto(B + '/map?code=' + encodeURIComponent(code)); ok('the DM\'s own QR opens the board', await onBoard(pd, tid));
+  await pd.waitForFunction(() => document.body.classList.contains('ready')); ok('… with ← DM Tools', /^← DM Tools /.test(await back(pd)), await back(pd));
 
   // ── A campaign table: only that campaign's characters ──
   const cor = await account('jcor', [900000001]);
