@@ -40,7 +40,7 @@ withBrowser(async browser => {
     check(scheme + ': no page errors', !p.errs.length, p.errs); await p.close2();
   }
   // ── A class's own counters: the rest line is its own paragraph too, and nothing is lost ──
-  { const p = await openSheet(browser, fixtureSheet('trial-brute', d => d, 'res-fold-class'), 390, 'dark', 'imperial');
+  { const p = await openSheet(browser, fixtureSheet('paladin-barb', () => {}, 'res-fold-class'), 390, 'dark', 'imperial');
     const rows = await p.evaluate(() => { showTab('combat'); return RES.filter(r => /[.!?)] (All |One )?.*[Bb]ack on a [^.]*\.?$/.test(r.desc) && !/<p>/.test(r.desc)).map(r => { const d = document.createElement('div'); d.innerHTML = resFold(r); const ps = [...d.querySelectorAll('.foldbd > p')].map(x => x.textContent); return { name: r.name, ps, same: ps.join(' ') === Object.assign(document.createElement('div'), { innerHTML: r.desc }).textContent }; }); });
     check('a class counter\'s rest line is its own paragraph, and no word is lost', rows.length > 0 && rows.every(r => r.ps.length === 2 && r.same && /ack on a/.test(r.ps[1])), rows); await p.close2(); }
   // ── Long texts (invented) ──

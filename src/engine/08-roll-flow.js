@@ -172,6 +172,7 @@ const nb = (act, txt, extra) => '<button class="btn primary" data-act="'+act+'"'
 // Spends one piece of ammunition first (the picked magic ammo, else a plain one of the weapon's kind: arrow, bolt…) and adds automatic hit riders.
 // The empty sheet slides in, then the burst and dice play, then the numbers are written in (unless the card
 // was closed or replaced meanwhile).
+let atkNo = 0;
 function startAttack(w, o){
   const am = !w.spell && w.ammoKind ? ammoPick(w) : null;
   if (am) {   // magic ammunition: its bonus joins the shot, its extra damage becomes a rider, and one is used up
@@ -182,6 +183,7 @@ function startAttack(w, o){
     const n = plainAmmo(w.ammoKind);
     if (n && itemLeft(n) > 0) { S.spent = Object.assign({}, S.spent, {[n]: ((S.spent||{})[n]||0) + 1}); if (n === ARROW_N) S.fired = (S.fired||0) + 1; save(); paintRes(); }
   }
+  o = Object.assign({ tk: 'a' + (++atkNo) }, o);   // the turn this attack belongs to (turnNow): a combo's later attacks keep it (nextAttack)
   const me = cur = { w, o, mode:o.mode, t:d20(o.mode), hrid:{}, dmg:null, veil:'hit', exh: condPen('attack'), edge: !!o.edge && o.mode !== 'norm' }; checkRoll = null;
   ridersFor(w, cur, 'hit').filter(x => x.auto).forEach(x => applyRider(x, true, 'hit'));   // Sacred Weapon and the like
   const k = atkFx(w);
@@ -293,7 +295,7 @@ function rollDamage(variant){
   // Great Weapon Fighting: melee, held in two hands → 1s and 2s on the weapon dice count as 3
   cur.dmg.gwf = D.feats.includes('Great Weapon Fighting') && !w.ranged && !w.spell && (w.twoHanded || variant === 'two');
   if (cur.dmg.gwf) cur.dmg.raw = cur.dmg.wd.slice(), cur.dmg.wd = cur.dmg.wd.map(v => Math.max(3, v));
-  ridersFor(w, cur, 'dmg').filter(x => x.auto).forEach(x => applyRider(x, true, 'dmg'));
+  ridersFor(w, cur, 'dmg').filter(x => x.auto && freeNow(x)).forEach(x => applyRider(x, true, 'dmg'));
   const me = cur, d = me.dmg; me.veil = 'dmg';
   paintCur([], false, 'next');
   // one shared roll: the weapon dice (Great Weapon Fighting counts 1s and 2s as 3) and the automatic riders' dice
@@ -513,7 +515,8 @@ const findW = name => D.weapons.find(x=>x.name===name) || SPELL_W[name];
    later rays of that cast don't offer it (cur.w is the cast's SPELL_W entry, new each cast; #167)
    note: the rule, in the row's tooltip (#51); tag: a short status for the row ("DC 14 WIS"), else what's left or how often
    info (with auto): a line on the roll with no number and no button (Reckless Attack's reminder of its price);
-   auto: added by itself as the roll is made (Rage, Sacred Weapon); cost: spent from a resource when added, given back
+   auto: added by itself as the roll is made (Rage, Sacred Weapon); with once:'turn' only while it's still free this turn
+   (freeNow); mine: only on your own turn (Giant's Might); cost: spent from a resource when added, given back
    when removed; group: only one of the group at a time (Divine Smite at different slot levels). Damage dice double on a crit. */
 // every rider of one kind this attack could take, by pri; damage riders also get the weapon's own extra dice (xdmg)
 function ridersFor(w, c, kind){
@@ -521,10 +524,31 @@ function ridersFor(w, c, kind){
   const list = MODS.flatMap(m => m[hook] ? (m[hook](w, c) || []) : []).filter(Boolean).sort((a, b) => (a.pri||0) - (b.pri||0));
   const box = riderBox(kind) || {}, took = w.took || {};
   for (let i = list.length - 1; i >= 0; i--) if (list[i].perCast && took[list[i].key] && !box[list[i].key]) list.splice(i, 1);
+  if (kind !== 'hit') concRiders(w).forEach(x => { if (!list.some(y => y.key === x.key)) list.push(x); });
   if (kind !== 'hit') (w.xdmg||[]).forEach((x, i) => list.push({ key:'item'+i, label: x.src || w.name, emoji:'✨', dice: x.dice, type: x.type,
     note: (x.src ? '{{rolls.riders.fromItemIf dice='+esc(x.dice)+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}' : '{{rolls.riders.fromItemMagic dice='+esc(x.dice)+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}') }));
   return list;
 }
+// Concentration spells that add dice to your own hits (Menno, 31 Dec: an effect that is on adds its dice by itself). Only the
+// ones the sheet can be sure of: not a spell on one weapon (Elemental Weapon), on a friend (Enlarge) or at a distance
+// (Spirit Shroud). any: spell attacks too. The type comes from D&D Beyond's spell. (A Ranger's Hunter's Mark: src/classes.js.)
+const CONC_HITS = [
+  { re:/^Hex$/, key:'hex', emoji:'🔮', dice:'1d6', type:'Necrotic', any:true, note:'{{rolls.riders.concTarget}}' },
+  { re:/^Hunter.s Mark$/, key:'hm', emoji:'🎯', dice:'1d6', type:'Force', note:'{{rolls.riders.concTarget}}' },
+  { re:/^Divine Favor$/, key:'favor', emoji:'🌟', dice:'1d4', type:'Radiant', note:'{{rolls.riders.concWeapon}}' },
+  { re:/^Crusader.s Mantle$/, key:'mantle', emoji:'🌟', dice:'1d4', type:'Radiant', note:'{{rolls.riders.concWeapon}}' },
+  { re:/^Flame Arrows$/, key:'flame', emoji:'🔥', dice:'1d6', type:'Fire', ok: w => !!w.ammoKind, note:'{{rolls.riders.concArrows}}' }];
+function concRiders(w){
+  const n = S.conc || '', x = CONC_HITS.find(x => x.re.test(n)); if (!x || (w.spell && !x.any) || (x.ok && !x.ok(w))) return [];
+  const g = ((spellBy(n) || {}).dmg || [])[0];
+  return [{ key:x.key, label:n, emoji:x.emoji, dice:x.dice, type: g && g.type || x.type, auto:true, note:x.note }];
+}
+// Once per turn: which turn is this? The fight's, when the DM runs one, else this attack with the rest of its combo (cur.o.tk).
+// used = the turn each rider was last taken in; an automatic one adds itself only while it's free. Kept in memory only.
+const RID_USED = {};
+const turnNow = () => typeof TR !== 'undefined' && TR.turns && TR.turns.list.length ? TR.turns.since+':'+TR.turns.round+':'+TR.turns.cur : cur && cur.o.tk || '';
+const usedNow = x => x.once === 'turn' && !!turnNow() && RID_USED[x.key] === turnNow();
+const freeNow = x => !usedNow(x) && !(x.mine && typeof TR !== 'undefined' && TR.turns && trIn(TR.turns) && !trMine(TR.turns));
 // where a kind of rider lives on the current attack: cur.hrid (hit) or cur.dmg.rid (damage)
 const riderBox = kind => !cur ? null : kind === 'hit' ? (cur.hrid = cur.hrid || {}) : cur.dmg ? cur.dmg.rid : null;
 // Add a rider to the current roll: spends its cost (not if there isn't enough), drops others in its group, rolls its
@@ -536,6 +560,7 @@ function applyRider(x, quiet, kind){
   const p = parseDice(x.dice || ''), vals = p.n ? rollDice(p.n * (kind === 'hit' ? 1 : cur.dmg.mult), p.d) : [];
   const rec = box[x.key] = { key:x.key, label:x.label, emoji:x.emoji||'➕', die:p.d, vals, flat:x.flat||0, type:x.type||'', cost:x.cost||null, group:x.group||null, after:x.after||'', perCast:!!x.perCast };
   if (x.perCast && cur.w) cur.w.took = Object.assign({}, cur.w.took, {[x.key]: true});
+  if (x.once === 'turn') { rec.wasUsed = RID_USED[x.key]; RID_USED[x.key] = turnNow(); }
   if (quiet) return;
   if (kind === 'hit') cur.view = 'hit';
   const me = cur, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
@@ -553,6 +578,7 @@ function dropRider(k, kind){
   const box = riderBox(kind), x = box && box[k]; if (!x) return;
   if (x.cost) { S[x.cost.key] = Math.max(0, S[x.cost.key] - x.cost.n); save(); paintRes(); paintUse(); }
   if (x.perCast && cur.w && cur.w.took) { const t = Object.assign({}, cur.w.took); delete t[k]; cur.w.took = t; }
+  if ('wasUsed' in x) RID_USED[k] = x.wasUsed;   // free again, unless an earlier attack this turn had it
   delete box[k];
 }
 // rider button: add it, or remove it if it's on
@@ -583,9 +609,9 @@ function riderRows(w, c, kind){
     const leftTxt = rr ? '{{rolls.riders.leftOf n='+left+' what='+what+'}}' : '';
     // (the status line names just the kind, "4 dice left"; the tooltip the whole "4 Superiority Dice left")
     const leftShort = rr ? (rr.spell ? leftTxt : '{{rolls.riders.leftOf n='+left+' what='+esc(unit.split(' ').pop().toLowerCase())+'}}') : '';
-    const once = x.once ? '{{rolls.riders.oncePerStatus once='+x.once+'}}' : '';
+    const once = !x.once ? '' : !on && usedNow(x) ? '{{rolls.riders.usedThisTurn}}' : '{{rolls.riders.oncePerStatus once='+x.once+'}}';
     // the status line says one thing (Menno, 11 Nov): the rider's own tag, else what's left, else how often
-    const status = x.tag ? esc(x.tag) : leftShort || once;
+    const status = x.tag && (on || !usedNow(x)) ? esc(x.tag) : leftShort || once;
     const tip = x.note + [once, leftTxt].filter(t => t && t !== status).map(t => '<br>'+t.charAt(0).toUpperCase()+t.slice(1)+'.').join('');
     return { key: 'rider:'+kind+':'+x.key, name: x.label, tip, status,
       // the button: its emoji and what it adds ("🗡️ +2d6"; the name is on the row now, #51); screen readers hear the name too
@@ -599,7 +625,7 @@ const saOK = w => D.sneakDice && !w.spell && (w.ranged || w.finesse);
 function nextAttack(){
   const q = cur && cur.o.queue; if (!q || !q.length) return;
   const [s, ...rest] = q;
-  startAttack(s.w, {...s, title:cur.o.title, queue:rest, step:'{{rolls.attack.stepOf n='+(cur.o.n - rest.length)+' total='+cur.o.n+'}}', n:cur.o.n});
+  startAttack(s.w, {...s, title:cur.o.title, tk:cur.o.tk, queue:rest, step:'{{rolls.attack.stepOf n='+(cur.o.n - rest.length)+' total='+cur.o.n+'}}', n:cur.o.n});
 }
 // ── Checks and saves ───────────────────────────────────────────────────────────────────────────────────────
 // Commanding Presence: spend a superiority die and add it to the open check, once per check. 'commanding' is the

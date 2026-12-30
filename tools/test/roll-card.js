@@ -81,7 +81,10 @@ withBrowser(async browser => {
     const get = n => dm.find(x => x[0] === n) || [];
     check('damage step: Sneak Attack "✓ advantage, it counts", Menacing Attack "DC … WIS", Savage Attacker "once per turn"', /advantage, it counts/.test(get('Sneak Attack')[1]) && /^DC \d+ WIS$/.test(get('Menacing Attack')[1]) && get('Savage Attacker')[1] === 'once per turn', dm);
     check('…every row says one short thing (a status line of 30 characters or less)', dm.length >= 3 && dm.every(x => x[1].length <= 30), dm);
-    const sn = await p.evaluate(() => { const before = cur.dmg ? curDmg() : 0; document.querySelector('#dock [data-act="rider"][data-k="sneak"]').click(); return before; });
+    // (it added itself: ✕ Remove takes its dice off, the button puts them back)
+    const tap = () => p.evaluate(() => { document.querySelector('#dock [data-act="rider"][data-k="sneak"]').click(); return curDmg(); });
+    const withIt = await p.evaluate(() => curDmg()), sn = await tap(); check('✕ Remove takes Sneak Attack off the damage', sn < withIt && await p.evaluate(() => !cur.dmg.rid.sneak), { withIt, sn });
+    await wait(p); await tap();
     await wait(p); await p.waitForTimeout(300);
     const sa = await p.evaluate(() => ({ on: !!cur.dmg.rid.sneak, n: (cur.dmg.rid.sneak || {}).vals && cur.dmg.rid.sneak.vals.length, total: curDmg() }));
     check('Sneak Attack\'s button still adds its dice to the damage', sa.on && sa.n >= 1 && sa.total > sn, { sa, sn });
