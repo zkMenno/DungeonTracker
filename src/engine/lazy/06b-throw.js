@@ -162,7 +162,7 @@ function throwDiceIn(dice, done, opt, added){
     return { die, mat, d, fin, r: size, sz, hx: x, hy: y, x, y, z: 0, rest, q, ph: Math.random() * 6, landed: 0, path: null, stop: 0 };
   });
   // state: 'wait' (resting), 'hold' (being dragged), 'fly' (thrown), 'gone' (cleaned up)
-  let mode = 'wait', grab = null, t0 = 0, raf = 0, blendFrom = null, rate = 1, tapped = false;   // rate: how fast the worked-out path plays; tapped: a press began while the dice were flying
+  let mode = 'wait', grab = null, t0 = 0, raf = 0, blendFrom = null, hush = null, rate = 1, tapped = false;   // rate: how fast the worked-out path plays; tapped: a press began while the dice were flying
   const samples = [];   // recent pointer positions while dragging: {x, y, t}, for the release speed
   // leaves the overlay: stop listening, take the dice off the scene, remove the overlay
   const teardown = () => {
@@ -172,6 +172,7 @@ function throwDiceIn(dice, done, opt, added){
   // the throw is over (at rest long enough, or skipped): the dice go and the result shows
   const finish = () => {
     if (mode === 'gone') return;
+    if (hush && !objs.every(o => o.landed)) hush();   // cut short: no knocks from dice that are gone
     teardown(); wrap.classList.add('out'); setTimeout(() => wrap.remove(), 160);
     done();
     if (typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');
@@ -196,7 +197,7 @@ function throwDiceIn(dice, done, opt, added){
     // Quick (§5 SPEEDS, along): the same path, played fast enough that the last die lies within the automatic throw's roll
     // time, so the number shows in about a second, as the menu says (#1216). Normal and Slow play it as it was thrown.
     const spd = SPD(); rate = spd.along ? Math.max(1, Math.max(...objs.map(o => o.stop)) * TH.dt * 1000 / spd.d3[2]) : 1;
-    if (typeof sndThrown === 'function') sndThrown(objs, rate);   // the dice's knocks on the table, timed to their paths (§6d)
+    if (typeof sndThrown === 'function') hush = sndThrown(objs, rate);   // the dice's knocks on the table, timed to their paths (§6d)
     blendFrom = objs.map(o => o.die.quaternion.clone());
     grab = null; mode = 'fly'; t0 = performance.now(); wrap.classList.add('thrown');
   };
@@ -283,7 +284,7 @@ function throwDiceIn(dice, done, opt, added){
         o.die.scale.setScalar(o.sz * (1 + (o.landed ? .16 * Math.sin(Math.PI * lk) : 0) + (o.d.s===20 && o.d.v===20 && o.landed ? .08 : 0)));
       });
       // every die at rest: hold the result a moment (as long as the automatic throw does at this roll speed, §5), then fade out
-      if (all && now - Math.max(...objs.map(o => o.landed)) > SPD().d3[3]) return finish();
+      if (all && now - Math.max(...objs.map(o => o.landed)) > (SPD().rest || SPD().d3[3])) return finish();
     }
     D3.r.render(D3.scene, D3.cam);
     raf = requestAnimationFrame(frame);

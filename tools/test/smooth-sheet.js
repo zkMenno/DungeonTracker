@@ -34,14 +34,17 @@ withBrowser(async browser => {
   }
   check('Quick: the number shows in about a second (1.4 s at most here)', took.quick <= 1400, took);
   check('Normal rests shorter than Slow, Quick shorter than both', took.quick < took.normal && took.normal < took.slow, took);
+  await p.evaluate(() => { sndSave({ on: true }); return engineLoad('/engine/sounds.js'); });
   // a tap throws (its own click doesn't skip), a second tap shows the number at once
   await roll(p, 'slow'); await p.mouse.click(195, 500); await p.waitForTimeout(120);
   check('the tap that throws doesn\'t skip its own throw', await p.evaluate(() => !!document.querySelector('.throwfx.thrown:not(.out)') && checkRoll.veil === true));
   await p.evaluate(() => { window.__under = 0; document.addEventListener('click', () => window.__under++); addEventListener('pointerdown', () => { window.__t.tap = performance.now(); }, true); });
+  await p.evaluate(() => { window.__hush = 0; const f = sndFade; window.sndFade = g => { window.__hush++; f(g); }; });
   await p.mouse.click(195, 780); await shown(p);
   const tap = await p.evaluate(() => ({ ms: Math.round(window.__t.shown - window.__t.tap), under: window.__under }));
   check('a tap while they fly shows the number within 300 ms', tap.ms <= 300, tap);
   check('… the number rolled before the throw, and the tap reached nothing under the dice', await right(p) && tap.under === 0, tap);
+  check('… and the knocks still to come fall silent', await p.evaluate(() => window.__hush === 1), await p.evaluate(() => [sndPrefs().on, window.__hush]));
   check('… and no dice stay behind', await p.evaluate(() => !D3.scene.children.some(c => c.isMesh)));
   await shut(p);
   for (const key of ['Enter', 'Escape']) {

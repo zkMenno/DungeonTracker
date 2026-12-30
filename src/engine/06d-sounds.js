@@ -199,7 +199,9 @@ function sndRoll(kind, dice, after){
 // "Throw it yourself" (§6b) let go of the dice: their worked-out paths (o.path, one step every TH.dt seconds) say when
 // each one comes down on the table or bounces off an edge; a knock plays at each, as loud as the hit (at most 6 per
 // die, 16 in all). The roll waiting for them is SND.cur.
-function sndThrown(objs, rate){   // rate: how fast the paths play (§6b)
+// rate: how fast the paths play. Returns a function that silences the knocks still to come (a throw cut short by a tap,
+// #1216), or nothing.
+function sndThrown(objs, rate){
   const r = SND.cur; if (!r || r.diced) return;
   r.diced = true; r.mode = 'throw';
   if (r.real && SND.up.every && sndUp('every', 'every', {})) { r.every = true; return; }
@@ -212,7 +214,9 @@ function sndThrown(objs, rate){   // rate: how fast the paths play (§6b)
       if ((vx0 * vx1 < 0 && Math.abs(vx0) > 1.5) || (vy0 * vy1 < 0 && Math.abs(vy0) > 1.5)) { hits.push([k * dt, Math.min(.8, .2 + Math.max(Math.abs(vx0), Math.abs(vy0)) / 15)]); k2++; }   // an edge or another die
     } });
   hits.sort((x, y) => x[0] - y[0]); const list = hits.slice(0, 16), p = sndDiceP(r.pk);
-  sndGo('dice', (o, t) => list.forEach(([at, s]) => sndHit(o, t + at / (rate || 1), p.mat, s, p)), { p, info: { src: 'set', pk: r.pk, n: (objs || []).length, mode: 'throw', hits: list.length } });
+  let g = null; try { if (sndCtx() && SND.bus) { g = SND.ctx.createGain(); g.connect(SND.bus.master); } } catch (_) { g = null; }
+  sndGo('dice', (o, t) => list.forEach(([at, s]) => sndHit(o, t + at / (rate || 1), p.mat, s, p)), { p, to: g || undefined, info: { src: 'set', pk: r.pk, n: (objs || []).length, mode: 'throw', hits: list.length } });
+  return g ? () => sndFade(g) : undefined;
 }
 // Someone else's roll at your table (§23 srTheirDice, only while "Show the others' dice" is on): their set's dice, and a
 // natural 20 / 1 as their dice land (~1.4 s), quieter, through a gain your own next roll silences. Their uploaded
@@ -232,7 +236,9 @@ function sndTheirs(e, dice, set){
   if (nat) sndGo(nat, (o, t) => sndPlayType(o, nat, p, t), Object.assign({ p, at: 1.45, info: { src: 'set', pk, theirs: true } }, opt));
 }
 // silences the other player's roll that is still sounding
-function sndStopTheirs(){ const g = SND.theirs; if (!g || !SND.ctx) return; SND.theirs = null; try { g.gain.setTargetAtTime(0, SND.ctx.currentTime, .03); setTimeout(() => { try { g.disconnect(); } catch (_) {} }, 400); } catch (_) {} }
+function sndStopTheirs(){ const g = SND.theirs; if (!g || !SND.ctx) return; SND.theirs = null; sndFade(g); }
+// a gain's sounds fall silent in a moment (no click), those still to come too
+function sndFade(g){ try { g.gain.setTargetAtTime(0, SND.ctx.currentTime, .03); setTimeout(() => { try { g.disconnect(); } catch (_) {} }, 400); } catch (_) {} }
 // A ▶ in the menu or the dice maker: plays type as it would play (an upload where one would win), the dice and the
 // natural 20 / 1 in profile pk (default: the set in use). Plays even with sounds off, at the set volume.
 function sndPreview(type, pk){
