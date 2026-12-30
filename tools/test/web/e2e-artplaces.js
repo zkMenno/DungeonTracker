@@ -24,7 +24,7 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     return p; };
   // every painting on show has arrived (a state: its address is in the page's list of loaded files)
   const arrived = p => p.waitForFunction(() => { const got = performance.getEntriesByType('resource').filter(e => e.responseEnd).map(e => e.name);
-    return [...document.querySelectorAll('.artban,.artspot,.lostart')].filter(n => n.offsetParent).every(n => { const c = getComputedStyle(n, n.matches('.lostart') ? null : '::before').backgroundImage, u = /url\("?([^")]+)/.exec(c);
+    return [...document.querySelectorAll('.artban,.artspot,.lostart,.artcard')].filter(n => n.offsetParent).every(n => { const c = getComputedStyle(n, n.matches('.lostart,.artcard') ? null : '::before').backgroundImage, u = /url\("?([^")]+)/.exec(c);
       return !u || got.some(x => x === u[1]); }); }, null, { timeout: 10000 }).catch(() => {});
   const shot = async (p, n) => { if (SHOTS) { await arrived(p); await p.screenshot({ path: watch.shot('artplaces-' + n + '.png'), fullPage: true }); } };
   const seen = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].some(n => n.offsetParent && n.getBoundingClientRect().height > 60), sel);
@@ -38,6 +38,9 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
   for (const [w, h, sch] of sizes) {
     const at = w + '-' + sch, wide = w >= 1100;
     let p = await page(dm, { width: w, height: h }, sch);
+    await p.goto(B + '/dm'); await p.waitForSelector('.dmcban.ab-oneshot'); await arrived(p);
+    ok(at + ' the campaign list: a card without a picture has its painting', await p.evaluate(() => { const n = document.querySelector('.dmcban.artcard'); return /banner-oneshot/.test(getComputedStyle(n).backgroundImage) && n.getBoundingClientRect().height > 60; }));
+    await shot(p, 'dm-list-' + at);
     await p.goto(B + '/dm?table=' + tid); await p.waitForSelector('#dmhead');
     await p.evaluate(() => { window.__cls = 0; });   // (the first draw itself moves the footer, with or without paintings: 0.4 to 0.9 before #1215)
     await p.waitForSelector('#dmoparty .artspot'); await arrived(p);

@@ -1457,7 +1457,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .ab-desert{--art:url(/media/places/banner-desert.webp)}
 .ab-oneshot{--art:url(/media/places/banner-oneshot.webp)}
 }
-.ab-characters{--art:url(/media/places/empty-characters.webp);--arty:42%}   /* step 1 of a new player; not on a phone, where the link box comes first */
+.ab-characters{--art:url(/media/places/empty-characters.webp);--arty:18%}   /* step 1 of a new player; not on a phone, where the link box comes first */
 @media (max-width:599px){ .onb .artban{display:none} }
 .artspot{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .htab .artspot:not(:last-child){margin-bottom:12px}   /* (DM Tools' cards have a gap of their own) */
