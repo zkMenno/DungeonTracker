@@ -403,41 +403,42 @@ function syncReset(s, p, f){
   names.forEach(n => { if (n in s.spent) s.spent[n] = 0; });
   return s;
 }
-// The table changes a sync would warn about: changes() without the marks on items (dropped, unequipped, attuned),
-// since every sync clears those anyway and items follow D&D Beyond (Menno, 17 Nov), so they're no loss to ask about
-function syncChanges(){
-  const keep = S, ids = VIEW ? [] : Object.keys(GEAR || {});
-  if (!ids.length) return changes();
-  const gear = {}; DDB_INV.forEach(i => { if (ids.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
-  try { S = syncReset(JSON.parse(JSON.stringify(S)), { groups: [], ids: [], names: [], gear, hpUp: 0 }, freshState()); return changes(); }
-  catch (_) { return changes(); }
-  finally { S = keep; }
-}
 // What a sync does with the values played here: {to: [{what, here, ddb}] (these change), stay: [{what, here}]}. keys:
 // the picked lines (null: the complete start-over), b: D&D Beyond's version, L: the same as a reading (syncLive).
-// A value that D&D Beyond already has is in neither. Measured from the last sync, not from the change list's Clear, so
-// a cleared change that would be reset still shows (#1235).
+// The tracker is reset as the sync will, and each change made here is compared before and after: gone (D&D Beyond's
+// value comes in), another value, or the same (it stays). What D&D Beyond already has is in neither. Measured from the
+// last sync, not from the change list's Clear, so a cleared change that would be reset still shows (#1235).
 function syncPlay(keys, every, a, b, L){
-  const keep = S, f = freshState(), own = keys && syncOwn(keys, every), to = [], stay = [];
-  const put = (x, gone) => (gone ? to : stay).push(x);
+  const keep = S, f = freshState(), own = keys && syncOwn(keys, every), to = [], stay = [], has = g => !own || own.has(g);
+  const none = '{{plain:menu.sync.none}}', put = (what, here, after) => { if (String(here) !== String(after)) to.push({ what, here, ddb: after }); };
+  // (one item can have two lines, dropped and unequipped: told apart by the kind of value)
+  const key = x => x.what + (/^\d/.test(x.here) || x.here === '{{plain:sheet.changes.goneHere}}' ? '' : '|' + x.here);
   try {
     S = JSON.parse(JSON.stringify(keep)); delete S.base;
-    const mine = syncChanges(), live = new Map(changes(L || undefined).map(x => [x.what, x]));
-    const note = own && syncResetNote(own, a, b);
-    S = own ? syncReset(S, note, f) : f;
-    const left = new Set(changes().map(x => x.what)), hp = S.hp;
-    mine.forEach(x => { const l = live.get(x.what), added = x.ddb === '{{plain:sheet.changes.notThereYet}}';
-      if (!l && !added) return;
-      // (Level alone: HP moves with the maximum, the damage stays)
-      if (own && !own.has('hp') && note.hpUp && x.what === '{{plain:sheet.changes.hitPoints}}') return put({ what: x.what, here: x.here, ddb: hp }, true);
-      put({ what: x.what, here: added ? '' : x.here, ddb: l ? l.ddb : x.ddb }, !added && !left.has(x.what)); });
+    const mine = changes(), live = new Map(changes(L || undefined).map(x => [key(x), x]));
+    const left = Object.fromEntries(mine.map(x => [x.what, itemLeft(useKey(x.what))]));
+    S = own ? syncReset(S, syncResetNote(own, a, b), f) : Object.assign({}, f, { gear: {} });   // (a new sync time drops the marks on items, §2 GEAR)
+    const after = new Map(changes().map(x => [key(x), x]));
+    mine.forEach(x => {
+      if (x.ddb === '{{plain:sheet.changes.notThereYet}}') {   // added here: it stays, until D&D Beyond lists it too (keepAdded, §2)
+        const k = itemKey(x.what), n = L ? L.qty(x.what) : 0, inNow = n && (b.inventory || []).some(i => itemKey(i.name) === k && (every || !own || own.has('i:' + i.id)));
+        if (!inNow) return stay.push({ what: x.what, here: '' });
+        return put(x.what, left[x.what], n + ADDED.filter(y => itemKey(y.inv.name) === k && n < (+y.had || 0) + (+y.inv.qty || 1)).reduce((t, y) => t + (+y.inv.qty || 1), 0)); }
+      const l = live.get(key(x)), z = after.get(key(x)); if (!l) return;
+      if (z && z.here === x.here) stay.push({ what: x.what, here: x.here }); else put(x.what, x.here, z ? z.here : l.ddb); });
   } finally { S = keep; }
-  // what the change list doesn't hold: conditions and exhaustion, companions' HP
-  const none = '{{plain:menu.sync.none}}', names = l => CONDS.filter(c => l.includes(c[1])).map(c => c[0]).join(', ') || none;
-  const on = CONDS.filter(c => (S.cond || {})[c[0]]).map(c => c[0]).join(', ') || none, there = names(b.conditions || []), conds = !own || own.has('conds');
-  if (on !== none && on !== there) put({ what: '{{plain:menu.sync.conditions}}', here: on, ddb: there }, conds);
-  if (S.exh && S.exh !== (+b.exhaustion || 0)) put({ what: '{{plain:menu.sync.gExhaustion}}', here: S.exh, ddb: +b.exhaustion || 0 }, conds);
-  (DATA.creatures || []).forEach(c => { const st = (S.pet || {})[c.id]; if (st && (st.hp !== c.hpMax || st.temp)) put({ what: c.name, here: st.hp + ' HP', ddb: c.hpMax + ' HP' }, !own || own.has('pets')); });
+  // what the change list doesn't hold, when changed here: conditions, exhaustion, death saves, companions' HP; a
+  // start-over also ends concentration and what is switched on (Rage)
+  const extra = (g, what, here, was, after) => { if (here === was || here === after) return; if (has(g)) put(what, here, after); else if (here !== none) stay.push({ what, here }); };
+  const conds = o => CONDS.filter(c => (o || {})[c[0]]).map(c => c[0]).join(', ') || none, ids = l => CONDS.filter(c => l.includes(c[1])).map(c => c[0]).join(', ') || none;
+  extra('conds', '{{plain:menu.sync.conditions}}', conds(S.cond), conds(f.cond), ids(b.conditions || []));
+  extra('conds', '{{plain:menu.sync.gExhaustion}}', S.exh || 0, f.exh || 0, +b.exhaustion || 0);
+  if (has('hp') && (S.dsS || S.dsF)) put('{{plain:menu.sync.deathSaves}}', S.dsS + ' / ' + S.dsF, '0 / 0');
+  const petHpOf = st => st.hp + ' HP' + (st.temp ? ' + ' + st.temp : '');
+  (DATA.creatures || []).filter(c => (S.pet || {})[c.id]).forEach(c => { const n = (b.creatures || []).find(x => x.id === c.id);
+    extra('pets', c.name, petHpOf(petState(c)), null, n ? petHpOf({ hp: Math.max(0, n.hpMax - (n.removed || 0)), temp: n.temp || 0 }) : none); });
+  if (!own) { if (S.conc) put('{{plain:menu.sync.concentration}}', S.conc, none);
+    RES.filter(x => x.toggle && (S.active || {})[x.key]).forEach(x => put(x.name, x.toggle.onChip, none)); }
   return { to, stay };
 }
 // ...as the box on top of the pick window
@@ -459,6 +460,8 @@ function syncPartApply(){
   if (VIEW) return;
   const key = SKEY + '-part', p = ls.get(key);
   if (!p) return;
+  // the page came from this device's offline copy, from before the sync: the note waits for the new version (#1235)
+  if (typeof p.at === 'string' && p.at > (DATA.partAt || '') && p.at > DATA.syncedAt) return;
   ls.del(key);
   if (typeof p !== 'object' || !p.at || p.at !== DATA.partAt) return;   // another sync, or this one didn't save
   syncReset(S, p, freshState());
@@ -547,8 +550,11 @@ async function syncChoose(full){
     return keys && { keys, every: keys.size === rows.length, partAt: new Date().toISOString(),
       took: rows.filter(r => keys.has(r.k)).map(r => r.t + ': ' + r.d), left: rows.filter(r => !keys.has(r.k)).map(r => r.t) };
   }
+  // nothing differs: starting over, when that changes more than the marks on items, which every sync clears without
+  // asking (Menno, 17 Nov); else the stored copy is just refreshed
   const r = syncPlay(null, true, a, b, L);
-  return !r.to.length || await confirmBox('{{menu.sync.startOver}}', '<div class="syncwin"><p>{{menu.sync.startOverWhy}}</p>' + syncPlayHtml(r) + '</div>', '{{menu.sync.startOverGo}}', true, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}') ? { all: true } : null;
+  if (r.to.length === syncPlay(new Set(), false, a, b, L).to.length) return { keys: new Set(), every: true, partAt: new Date().toISOString(), took: [], left: [] };
+  return await confirmBox('{{menu.sync.startOver}}', '<div class="syncwin"><p>{{menu.sync.startOverWhy}}</p>' + syncPlayHtml(r) + '</div>', '{{menu.sync.startOverGo}}', true, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}') ? { all: true } : null;
 }
 // ── Updates from D&D Beyond: the nudge and "what changed" ────────────────────────────────────────────
 // D&D Beyond stays where characters are built and levelled; this sheet is where they're played. So:

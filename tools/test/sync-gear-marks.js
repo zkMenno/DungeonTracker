@@ -1,9 +1,9 @@
-// Any sync clears the marks made here on items (src/engine/21-sync.js syncResetNote / syncChanges, src/engine/02-boot.js
+// Any sync clears the marks made here on items (src/engine/21-sync.js syncResetNote, src/engine/02-boot.js
 // GEAR). Why (Menno, 17 Nov): "On D&D Beyond I have a spear but it doesn't read it when I sync … the item should just
 // show up and follow the equip status of D&D Beyond". A weapon dropped or unequipped in the app used to stay that way
 // through every sync while D&D Beyond's copy of it stayed the same. Checked on the invented rogue-fighter (Pip Marrowby):
-//   • marks only (a dropped dagger, an unequipped shortsword): the Sync window has no lines for them and no
-//     "replace these values?" asks about them
+//   • marks only (a dropped dagger, an unequipped shortsword): the Sync window has no lines for them and nothing
+//     asks about them; with a line to pick, the window names them among what changes (#1235)
 //   • a sync of some parts (one unrelated part): after the reload every mark is gone, the shortsword back on Combat,
 //     the dagger back to D&D Beyond's count; the damage taken here stays
 //   • a full sync (new sync time): after the reload no marks, nothing under Lost or left behind
@@ -23,8 +23,11 @@ withBrowser(async browser => {
   { const F = fixtureSheet('rogue-fighter', null, 'gear-marks-rows');
     const p = await openSheet(browser, F, 390);
     await p.evaluate(([d, s]) => { gearDrop(d); gearEq(s); }, [DAGGER, SWORD]);
-    const r = await p.evaluate(() => ({ rows: syncRows(syncStored(), syncStored()).length, ask: syncChanges().length, list: changes().length }));
-    check('marks only: no lines in the Sync window, no "replace these values?" (the change list still shows them)', r.rows === 0 && r.ask === 0 && r.list === 2, r);
+    const r = await p.evaluate(async () => { const real = compact; compact = () => syncStored();
+      try { const v = await Promise.race([syncChoose({ data: { id: DATA.id } }), new Promise(x => setTimeout(() => x('asked'), 500))]), b = syncStored();
+        return { rows: syncRows(syncStored(), b).length, every: v && v.every, list: changes().length, named: syncPlay(new Set(['level']), false, syncStored(), b, syncLive({ data: { id: DATA.id } })).to.map(x => x.what + ' ' + x.here + '>' + x.ddb) }; } finally { compact = real; } });
+    check('marks only: no lines in the Sync window, no question (the change list still shows them)', r.rows === 0 && r.every === true && r.list === 2, r);
+    check('…with something to pick, the window names both as changing', r.named.join() === 'Shortsword not equipped>equipped,Dagger 1>2', r.named);
     check('…no page errors', !p.errs.length, p.errs);
     await p.close2();
   }

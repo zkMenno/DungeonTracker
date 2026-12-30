@@ -214,6 +214,27 @@ withBrowser(async browser => {
   await go8(g8, await g8.evaluate(() => syncStored())); await g8.click('.modal [data-m="1"]'); await g8.waitForFunction(() => window.__res !== 'open'); check('…Start over: the full sync', await g8.evaluate(() => window.__res.all === true));
   check('new level: no page errors', !g8.errs.length, g8.errs); await g8.close2();
 
+  // ── #1235, security review of 30 Dec: the reload that opens the offline copy, and values the window must name ──
+  const F9 = fixtureSheet('rogue-fighter', d => { d.conditions = [11]; d.exhaustion = 2; d.creatures = [{ id: 77, name: 'Biscuit', hpMax: 11, removed: 4, temp: 0, stats: [10, 10, 10, 10, 10, 10], actions: '' }]; }, 'partial-sync-review'), g9 = await openSheet(browser, F9, 390, 'dark');
+  const cond9 = await g9.evaluate(() => Object.keys(S.cond).join());
+  await g9.evaluate(() => { S.hp = 0; S.dsS = 1; S.dsF = 2; S.cond = {}; S.exh = 0; S.pet = { 77: { hp: 11, temp: 0 } }; S.conc = 'Bless';
+    S.addm = { 'add-j1': { inv: { id: 'add-j1', name: 'Potion of Climbing', qty: 3, filter: 'Potion', weight: 0.5 }, had: 0, at: Date.now(), t: Date.now() } }; S.added = addRows(S.addm, true); ADDED = addRows(S.addm); mergeAdded(); S.spent = Object.assign({}, S.spent, { 'Potion of Climbing': 1 }); save(); });
+  const B9 = await g9.evaluate(() => { const b = syncStored(); b.hp.base += 7; b.classes[1].level += 1; b.inventory.push(Object.assign({}, b.inventory.find(i => i.name === 'Potion of Healing'), { id: 900100077, defId: 900200077, name: 'Potion of Climbing', qty: 3 })); return b; });
+  await go8(g9, B9); await pkAll(g9); const w9 = await playBox(g9);
+  check('cured here, still on D&D Beyond: conditions and exhaustion are named as coming back; death saves too', cond9 && ['Conditions|None|' + cond9, 'Exhaustion|0|2', 'Death saves|1 / 2|0 / 0'].every(x => w9.rows.includes(x)), [cond9, w9]);
+  check('a gift, 1 of 3 used, now on D&D Beyond: it changes from 2 to 3, not under Stays', w9.rows.includes('Potion of Climbing|2|3') && !/Stays:.*Climbing.*Now/.test(w9.text), w9);
+  check('the companion stays as played here, and so it says', /Biscuit \(11 HP\)/.test(w9.text), w9.text);
+  await g9.click('.pkbox [data-m="1"]'); await g9.waitForFunction(() => window.__res !== 'open');
+  const m9 = await g9.evaluate(() => syncMerge({ data: { id: DATA.id } }, window.__res));   // saved, but the page that opens is the old copy
+  await g9.reload(); await g9.waitForTimeout(900);
+  check('the reload opens the offline copy: nothing reset yet, the note waits', await g9.evaluate(() => S.hp === 0 && D.totalLevel === 6 && !!ls.get(SKEY + '-part')));
+  writeData(F9, m9); await g9.reload(); await g9.waitForTimeout(900);
+  const a9 = await g9.evaluate(() => ({ hp: S.hp, cur: D.hpCur, lvl: D.totalLevel, exh: S.exh, ds: S.dsS + S.dsF, conc: S.conc, pet: petState(petBy(77)).hp, climb: itemLeft('Potion of Climbing'), note: ls.get(SKEY + '-part') }));
+  check('…and with the new version the stats come in; concentration and the companion stay; each value as the window said', a9.lvl === 7 && a9.hp === a9.cur && a9.hp > 0 && a9.exh === 2 && !a9.ds && a9.conc === 'Bless' && a9.pet === 11 && a9.climb === 3 && !a9.note, a9);
+  await go8(g9, await g9.evaluate(() => syncStored())); const o9 = await playBox(g9);
+  check('starting over: concentration and the companion (to its 7 of 11 on D&D Beyond) are named', o9.rows.includes('Concentration|Bless|None') && o9.rows.includes('Biscuit|11 HP|7 HP'), o9);
+  check('review cases: no page errors', !g9.errs.length, g9.errs); await g9.close2();
+
   // ── after Clear on the change list (review M2): what comes in never shows as a change to type into D&D Beyond ──
   const F6 = fixtureSheet('rogue-fighter', null, 'partial-sync-clear');
   const c6 = await openSheet(browser, F6, 390, 'dark');

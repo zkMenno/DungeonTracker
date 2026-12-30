@@ -336,6 +336,8 @@
     "playStays": "Stays:",
     "none": "None",
     "conditions": "Conditions",
+    "deathSaves": "Death saves",
+    "concentration": "Concentration",
     "noRoom": "This device has no storage space left, so nothing was changed. Free some space, then sync again.",
     "startOver": "Start this sheet over?",
     "startOverWhy": "D&D Beyond has nothing new. Starting over puts these back to D&D Beyond’s numbers.",
