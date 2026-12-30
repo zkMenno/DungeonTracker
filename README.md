@@ -18,7 +18,7 @@
 - **Themes & offline play:** pick a look in *☰ → Theme*, play offline once a sheet has loaded on your device, or use **🎭 Play a copy** on any shared sheet.
 
 **For Dungeon Masters**
-- **DM screen:** watch your party's rolls as they land (including private rolls sent only to you), roll in the open or behind the screen, and run an initiative turn order that lines itself up from players' rolls.
+- **DM screen:** watch your party's rolls as they land (including private rolls sent only to you), roll in the open or behind the screen, and run an initiative turn order that lines itself up from players' rolls. It starts with your campaigns; without a D&D Beyond campaign, a quick campaign gives you a code to share.
 - **Enemies & SRD monster book:** build enemy packs or pull stat blocks from the 2024 and 2014 SRD monster books, with HP tracking, conditions, legendary/lair actions, recharge dice, and group saves. Works with a D&D Beyond campaign or a table code for any group.
 - **Map mode (VTT):** battle maps with tokens, props, effects, fog of war, pings, drawings, handouts, and stickers.
 

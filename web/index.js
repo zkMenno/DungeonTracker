@@ -353,7 +353,7 @@ async function signedIn(fresh) {
   if (next) { try { const u = new URL(next, location.origin);
     if (u.origin === location.origin) { location.href = u.href; return; } } catch (_) {} }
   const pend = ss.get(PENDING); ss.set(PENDING, null);
-  if (pend) return addById(+pend, true);
+  if (pend) { if (fresh) window.scrollTo(0, 0); return addById(+pend, true); }
   // has characters? This device's saved list says so at once; only without one the server is asked
   let count = 0;
   try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
@@ -368,6 +368,7 @@ async function signedIn(fresh) {
   if (card) msg('');
   // back from Patreon (#647): the Account tab finishes the link, also for an account with no character yet (a DM)
   const page = count || runs || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
+  if (fresh) window.scrollTo(0, 0);   // the sign-in card may have been scrolled down to its button: ☰ was then out of view (#1205)
   if (fresh) welcome();   // over the page just drawn, never before it: on a slow line the welcome was over first, and the sign-in card showed again, without ☰ (#1132)
   return page;
 }
@@ -1251,6 +1252,11 @@ window.addEventListener('hashchange', () => {
 // First paint: refresh a saved login and go home (or to ?next=); signed out, the sign-in card for #signin or ?next=,
 // else the front page.
 (async () => {
+  // a table screen's session (board_guests) is no player (#1186): a live one goes to its map; one that ran out, or somebody
+  // who came to sign in here (#signin, ?next=), forgets it
+  if (pb.authStore.record && pb.authStore.record.collectionName === 'board_guests') {
+    if (pb.authStore.isValid && location.hash !== '#signin' && !new URLSearchParams(location.search).get('next')) { location.replace('/tablet'); return; }
+    pb.authStore.clear(); }
   // a saved login this browser knows has expired, while online: the app's own sign-out, with its wipe (#47). Offline
   // it stays: the sheet page keeps going on it with this device's copy (web/sheet-boot.js).
   if (!pb.authStore.isValid && pb.authStore.token && navigator.onLine) window.forcedOut(pb);

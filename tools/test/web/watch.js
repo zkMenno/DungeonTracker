@@ -6,10 +6,13 @@
 // e2e-help.js clears it to test the tips themselves.
 module.exports = (p, errs) => {
   p.on('pageerror', e => errs.push(e.message));
-  p.addInitScript(() => { try { if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '123'); } catch (_) {} }).catch(() => {});
+  const tips = p.addInitScript(() => { try { if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '123'); } catch (_) {} }).catch(() => {});
   // the visit statistics (stats.dungeontracker.com, src/head.html) never load in tests: refused at once, so a
   // missing network can't hold the page's deferred scripts up (Umami counts only on the live site anyway)
-  p.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort()).catch(() => {});
+  const stats = p.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort()).catch(() => {});
+  // the first page opened waits for both: Chromium 141 (GitHub's runner) otherwise loads it without them, so the tips
+  // showed up in the middle of a test there (#1196)
+  const go = p.goto.bind(p); p.goto = async (...a) => { await tips; await stats; return go(...a); };
   p.on('console', m => { if (m.type() === 'error' && /Content Security Policy|Refused to (execute|load|apply|connect|frame)/i.test(m.text())) errs.push('CSP: ' + m.text()); });
   return errs;
 };
@@ -137,6 +140,20 @@ module.exports.addChar = async (p, link) => {
 module.exports.call = (p, path, body) => p.evaluate(async ([path, body]) => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
   const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', Authorization: tk }, body: body ? JSON.stringify(body) : undefined });
   let j = null; try { j = await r.json(); } catch (_) {} return { s: r.status, j }; }, [path, body]);
+// openTable(p, tab, id): opens a campaign in DM Tools by its address (#1213: /dm by itself is the list of campaigns), as a
+// fresh load, and waits for its tabs. id left out: the one opened last on this device, else the account's first.
+module.exports.openTable = async (p, tab = '', id) => {
+  const B = module.exports.B; if (!id && !p.url().startsWith(B)) await p.goto(B + '/help');
+  if (!id) id = await p.evaluate(async () => localStorage.getItem('dm-table') || ((await (await fetch('/api/tables', { headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } })).json()).tables.find(t => t.dm || t.codm) || {}).id);
+  await p.goto(B + '/dm.html?table=' + id + (tab ? '#' + tab : '')); await p.waitForSelector('.dmtabs');   // (dm.html: a load also when only the tab differs)
+};
+// toList(p): the way back to the list of campaigns, as a DM taps it (header card or side menu). An unsaved form asks first.
+module.exports.toList = p => p.evaluate(() => [...document.querySelectorAll('.dmall')].find(a => a.getClientRects().length).click());
+// toTable(p, id): from one campaign to another over the list, both taps at once; id left out: another one than this.
+module.exports.toTable = async (p, id) => {
+  await p.evaluate(id => { const was = new URLSearchParams(location.search).get('table'); [...document.querySelectorAll('.dmall')].find(a => a.getClientRects().length).click();
+    [...document.querySelectorAll('[id^="dmgo-"]')].find(a => id ? a.id === 'dmgo-' + id : a.id !== 'dmgo-' + was).click(); }, id);
+};
 // codeTable(d, name) → its join code: the DM on page d makes a code table on the DM screen and opens its Combat tab.
 module.exports.codeTable = async (d, name) => {
   await d.goto(module.exports.B + '/dm.html'); await d.waitForSelector('#dmmake');

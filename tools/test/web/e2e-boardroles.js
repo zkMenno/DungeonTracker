@@ -138,7 +138,7 @@ const B = watch.B;
     await u.goto(B + '/board/' + tid); await ready(u);
     await watch.tool(u, '#btabbtn'); await u.waitForSelector('#bpanel:not([hidden]) [data-act="linkend"]');
     const onBoard = endTime(await u.innerText('#bpanel'));
-    await u.goto(B + '/dm.html'); await u.waitForSelector('#dmboard [id="dmblinkend"]', { state: 'attached', timeout: 15000 });
+    await watch.openTable(u); await u.waitForSelector('#dmboard [id="dmblinkend"]', { state: 'attached', timeout: 15000 });
     const onDm = endTime(await u.textContent('#dmboard'));
     ok('the link\'s end time reads the same on the board and the DM screen, 24-hour in en-US too', !!onBoard && onBoard === onDm && !/[AP]M/i.test(onBoard), [onBoard, onDm]);
     await us.close();

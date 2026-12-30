@@ -1735,6 +1735,20 @@ a.menulink.homelink .mico{font-size:min(1.6rem,32px);line-height:1;font-weight:7
 .dsmine:has(.dsdel.arm) .dsedit,.dsrow:has(.dsdel.arm) .dsw6{display:none}
 .dsrow .dst{overflow:hidden}
 @media (max-width:420px){ .dsrow:has(.dsmine) .dsroll{display:none} }
+/* a narrow phone or a big text size: the dice and the row's buttons on one line, the name under them with the whole
+   width, so it breaks between words only (#1184). Your own sets (✎ 🗑) and Reorder (▲ ▼) need it from a wider phone on */
+@media (max-width:24em){
+  .dsrow{position:relative} .dsprev{flex-wrap:wrap;row-gap:6px} .dsrow .dst{order:1;flex:1 0 100%} .dsroll{margin-left:0}
+  .dsrow .dspick{position:absolute;top:6px;right:0}
+}
+@media (max-width:29.5em){
+  .dsord,.dsgh,.dshint{flex-wrap:wrap;row-gap:6px} .dsord .dst{order:1;flex:1 0 100%} .dsord .jarrows{margin-left:auto} .dsord b{font-size:min(1em,8.2vw)} .msub .dshint>span{flex:1 1 7em}
+  .dsrow:has(.dsmine){position:relative;flex-wrap:wrap} .dsrow:has(.dsmine) .dsprev{flex:1 0 100%;flex-wrap:wrap;row-gap:6px} .dsrow:has(.dsmine) .dst{order:1;flex:1 0 100%}
+  .dsrow:has(.dsmine) .dsroll{display:none} .dsrow:has(.dsmine) .dspick{position:absolute;top:6px;right:0} .dsmine{position:absolute;top:6px;right:52px}
+  /* "Delete <name>?" takes its own line under the name, so both dice can stay */
+  .dsrow:has(.dsdel.arm) .dsw6{display:grid}
+  .dsmine:has(.dsdel.arm){position:static;flex:1 0 100%;box-sizing:border-box;padding:0 12px 10px} .dsdel.arm{flex:0 1 auto;max-width:100%;border-radius:22px}
+}
 /* the window: a header, a body that scrolls, and the footer (Delete, Cancel, Save and use) always in view, on a phone
    and on a desktop; the box is never taller than the screen */
 .modal.dmaker{align-items:flex-start;overflow-y:auto;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
@@ -2574,7 +2588,9 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .concbox.on{border-color:var(--sea);background:linear-gradient(135deg,color-mix(in srgb,var(--sea) 16%,var(--raised)),var(--raised) 75%)}
 .concnow{display:flex;gap:12px;align-items:center}
 .cbrain{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:min(1.5rem,32px);background:color-mix(in srgb,var(--sea) 22%,transparent);box-shadow:inset 0 0 0 2px var(--sea)}
-.concnow.off .cbrain{background:transparent;box-shadow:inset 0 0 0 2px var(--line);filter:grayscale(.6);opacity:.8}
+.concnow.off{flex-wrap:wrap;gap:4px 12px}   /* one line, so the spells start sooner (#1216) */
+.concbox:not(.on){padding:6px 12px}
+.concnow.off .cbrain{width:34px;height:34px;font-size:min(1.1rem,24px);background:transparent;box-shadow:inset 0 0 0 2px var(--line);filter:grayscale(.6);opacity:.8}
 .concbox.on .cbrain{animation:cpulse 2.4s ease-in-out 2}
 @keyframes cpulse{50%{box-shadow:inset 0 0 0 2px var(--sea),0 0 0 6px color-mix(in srgb,var(--sea) 18%,transparent)}}
 @media (prefers-reduced-motion:reduce){ .concbox.on .cbrain{animation:none} }
@@ -2591,12 +2607,11 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .concopt .cic{flex:none;font-size:1.25rem}
 .concopt .ctx{display:grid;gap:1px;min-width:0;flex:1}
 .concopt .cchk{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--sea);color:var(--sea-ink);font-weight:700}
-.concnow.off .concopen{margin-left:auto;flex:none}
+.concnow.off .concopen{margin-left:auto;flex:none;min-height:44px}
 .concopen .cchev{display:inline-block;transition:transform .2s}
 .concopen.open .cchev{transform:rotate(180deg)}
 @media (max-width:520px){
-  .concnow.off{display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:12px;row-gap:8px}
-  .concnow.off .concopen{grid-column:2;justify-self:start;margin-left:0}
+  .concnow.off .cbrain{display:none}   /* (its button carries the same picture) */
 }
 
 /* ── Read-only view of a shared sheet (web app) ────────────────────────────────────────────────────────── */
@@ -3163,8 +3178,8 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 .verifynudge .vncode code{font-size:1.125rem;letter-spacing:.04em;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);user-select:all}
 .verifynudge .btn{min-height:44px;box-sizing:border-box}
 .verifynudge .vnstate{color:var(--muted)}
-body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge{display:none}   /* #369: one card at a time, the verify card first */
-body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
+body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body.tipsoon #privnudge{display:none}   /* #369: one card at a time, the verify card first */
+body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge,body.tipsoon #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
 
 /* the player's own combos (§9b, #932): Edit beside 🎲 Roll; the dialog's message line */
 .combo .cbbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}

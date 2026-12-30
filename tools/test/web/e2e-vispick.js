@@ -43,7 +43,8 @@ const B = watch.B, { ok } = watch;
     await p.context().close();
   }
   { const p = await open({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true }, state, 'light'), cdp = await p.context().newCDPSession(p);
-    await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 2 }); await menu(p); await p.evaluate(() => document.querySelector('#mine .vismenu').scrollIntoView()); await shot(p, '320-text200');
+    // (the browser's own font size, as e2e-textscale: Chromium 141 has no <meta name=text-scale> yet, so the OS setting did nothing there, #1196)
+    await cdp.send('Page.enable'); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await menu(p); await p.evaluate(() => document.querySelector('#mine .vismenu').scrollIntoView()); await shot(p, '320-text200');
     const cut = await p.evaluate(() => { const out = []; for (const e of document.querySelectorAll('#mine .vismenu .visname')) { const n = e.firstChild; for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) out.push(m[0]); } }
       const x = document.querySelector('#mine .vismenu [aria-pressed=true]'), t = x.querySelector('.vischk').getBoundingClientRect(), a = x.querySelector('.visname').getBoundingClientRect(); return { out, size: getComputedStyle(x).fontSize, over: t.right > a.left && t.top < a.bottom && t.bottom > a.top && t.left < a.right, wide: document.documentElement.scrollWidth > innerWidth }; });
     ok('320, 200 % text: every name keeps its words whole, the ✓ clear of them', !cut.out.length && !cut.over && !cut.wide && parseFloat(cut.size) > 22, cut); await p.context().close(); }

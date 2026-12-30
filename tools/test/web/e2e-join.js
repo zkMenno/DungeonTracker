@@ -65,6 +65,9 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('1. QR signed in, one character: lands on the board with no picker', await onBoard(p1, tid));
   ok('1. … with Kestra seated', (await seats(tid)).includes(one.chars[0].id));
   await p1.waitForSelector('#bbar'); await p1.waitForFunction(() => document.body.classList.contains('ready'));
+  // #1216: ← goes to the sheet of the character that sat down, not Home (the map may still be empty)
+  const kes = (await api('/api/collections/characters/records/' + one.chars[0].id, null, su)).j;
+  ok('1. … and ← goes to Kestra\'s sheet', await p1.evaluate(() => document.querySelector('.bback').textContent.trim() + ' ' + document.querySelector('.bback').getAttribute('href')) === '← Sheet /' + kes.handle + '/900000003', await p1.evaluate(() => document.querySelector('.bback').outerHTML));
   // the board's Join QR: /map?code=<the code>, the code written under it
   ok('the board shows its Join QR button to a seated player', await watch.toolShown(p1, '#bjoinbtn'));
   await watch.tool(p1, '#bjoinbtn'); await p1.waitForSelector('#bpanel .bjqr svg');
@@ -138,7 +141,7 @@ const B = watch.B, MAIL = watch.MAIL;
 
   // ── The DM screen's Join QR ──
   const pd = await signedIn(dm.email);
-  await pd.goto(B + '/dm.html#settings'); await pd.waitForSelector('#dmjoinqr'); await pd.click('#dmjoinqr'); await pd.waitForSelector('.dmjoin .dmqr svg');
+  await watch.openTable(pd, 'settings'); await pd.waitForSelector('#dmjoinqr'); await pd.click('#dmjoinqr'); await pd.waitForSelector('.dmjoin .dmqr svg');
   ok('the DM screen\'s Join QR opens /map?code=<the new code>', await qrIs(pd, '.dmjoin .dmqr', B + '/map?code=' + encodeURIComponent(code), false) && await pd.textContent('.dmjoin code') === code);
   await pd.screenshot({ path: watch.shot('join-dm.png'), fullPage: true });
   await pd.setViewportSize({ width: 1280, height: 900 });
@@ -186,12 +189,24 @@ const B = watch.B, MAIL = watch.MAIL;
   const nwChars = (await api('/api/collections/characters/records?filter=' + encodeURIComponent("owner='" + nw.id + "'"), null, su)).j.items.map(c => c.id);
   ok('… with that character at the table', nwChars.length === 1 && (await seats(tid)).includes(nwChars[0]), nwChars);
 
+  // ── #1216: the sheet was open before its player scanned the QR (another tab): back on it, it's at the table without a reload ──
+  const op = await account('jopen', []), pop = await signedIn(op.email);
+  op.chars = [(await api('/api/collections/characters/records', { ddb_id: 900000040, owner: op.id, pack: 'bare', data: {}, visibility: 'party' }, op.tok)).j];   // (data {}: the sheet's first open reads D&D Beyond)
+  await pop.goto(B + '/' + (await api('/api/collections/characters/records/' + op.chars[0].id, null, su)).j.handle + '/900000040'); await pop.waitForSelector('#vitals');
+  await watch.until(pop, () => SR.booted); let asked = 0; pop.on('request', r => { if (/\/api\/tables$/.test(new URL(r.url()).pathname)) asked++; });
+  const back = ago => pop.evaluate(ago => { srLooked = Date.now() - ago; document.dispatchEvent(new Event('visibilitychange')); }, ago);
+  await back(1000); await pop.waitForTimeout(500); ok('an open sheet at no table, back within 10 seconds: asks nothing', asked === 0, asked);
+  await back(11000); await pop.waitForTimeout(800); ok('… later: one small question, still at no table', asked === 1 && await pop.evaluate(() => !SR.table), asked);
+  await api('/api/tables/join', { code, character: op.chars[0].id }, op.tok);
+  await back(11000); ok('… its player sat down meanwhile: the sheet is at the table, no reload', await watch.until(pop, () => SR.table && SR.table.name === 'Join night'));
+  asked = 0; await back(11000); await pop.waitForTimeout(500); ok('… and at a table it doesn\'t ask again', asked === 0, asked);
+
   // ── A code never signs anyone in ──
   const pn = await page();
   await pn.goto(B + '/map/' + code); await pn.waitForSelector('#login');
   ok('a code never signs anyone in: the sign-in card, nothing stored', !(await authed(pn)) && (await api('/api/tables/join', { code })).s === 401);
 
-  const errs = [p1, pw, p2, p3, p4, p5, pd, pc, pp, po, pnw, pn].flatMap(p => p.errs);
+  const errs = [p1, pw, p2, p3, p4, p5, pd, pc, pp, po, pnw, pop, pn].flatMap(p => p.errs);
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; process.exit(1); });

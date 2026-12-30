@@ -31,7 +31,7 @@
 // Mixed quietly (a table is a shared space): every sound is under 1.5 s and goes through one gain and a compressor.
 // The synth (the audio graph, the voices and recipes, SND_A) is src/engine/lazy/06d-synth.js, loaded on demand as
 // /engine/sounds.js (sndLib, below); this file keeps the settings, the playing, the uploads and the menu.
-// Defines: SND, SND_P, SND_LOOK, SND_TYPES, sndPrefs, sndLib, sndStart, sndProfileOf, sndRoll, sndAction, sndThrown,
+// Defines: SND, SND_P, SND_LOOK, SND_TYPES, sndPrefs, sndLib, sndStart, sndProfileOf, sndRoll, sndAction, sndThrown, sndThrownStop,
 //   sndTheirs, sndStopTheirs, sndPreview, sndRow (the menu row, §18), sndAct (its buttons, §20), sndMakerField (the dice
 //   maker's choice, §18b).
 // Uses: ls (§2), engineLoad, DICE_SETS, DICE_SKIN, DICE_LOOK, diceSet, d3Ready (§6), TH (§6b), cur, checkRoll (§8), hdBusy (§18e, at
@@ -212,8 +212,10 @@ function sndThrown(objs){
       if ((vx0 * vx1 < 0 && Math.abs(vx0) > 1.5) || (vy0 * vy1 < 0 && Math.abs(vy0) > 1.5)) { hits.push([k * dt, Math.min(.8, .2 + Math.max(Math.abs(vx0), Math.abs(vy0)) / 15)]); k2++; }   // an edge or another die
     } });
   hits.sort((x, y) => x[0] - y[0]); const list = hits.slice(0, 16), p = sndDiceP(r.pk);
-  sndGo('dice', (o, t) => list.forEach(([at, s]) => sndHit(o, t + at, p.mat, s, p)), { p, info: { src: 'set', pk: r.pk, n: (objs || []).length, mode: 'throw', hits: list.length } });
+  sndGo('dice', (o, t) => { SND.thrown = o.out; list.forEach(([at, s]) => sndHit(o, t + at, p.mat, s, p)); }, { p, info: { src: 'set', pk: r.pk, n: (objs || []).length, mode: 'throw', hits: list.length } });
 }
+// The player tapped the throw to its end (§6b): the knocks still to come stay silent
+function sndThrownStop(){ try { if (SND.thrown) SND.thrown.disconnect(); } catch (_) {} SND.thrown = null; }
 // Someone else's roll at your table (§23 srTheirDice, only while "Show the others' dice" is on): their set's dice, and a
 // natural 20 / 1 as their dice land (~1.4 s), quieter, through a gain your own next roll silences. Their uploaded
 // sounds stay on their device, and yours are for your rolls only.

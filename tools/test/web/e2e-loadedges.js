@@ -144,7 +144,7 @@ const BUSY = JSON.stringify({ status: 429, message: 'Lots of players at the tabl
   const pip = () => d.evaluate(cid => (window.BOARD.state().tokens || []).find(x => x.id === cid) || null, a.cid);
   const p0 = await pip();
   ok('2b. live cap reached: the DM\'s board opens and shows the table (no error wall)', p0 && p0.x === 3 && !(await d.evaluate(() => !!document.querySelector('.boot'))), p0);
-  await d2.goto(B + '/dm.html'); await d2.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' });
+  await watch.openTable(d2); await d2.waitForSelector('#dmturns', { timeout: 15000, state: 'attached' });
   ok('…the DM screen opens too', !(await d2.evaluate(() => !!document.querySelector('.boot'))) && d2.connects > 0, { connects: d2.connects });
   // meanwhile, from the DM's other device: Pip's token moves (HP on the board and the sheet: check 3 and e2e-boardhp)
   ok('(set-up) Pip\'s token moves while the board can\'t listen', (await watch.call(d, '/api/board/move', { table: tid, id: a.cid, x: 6, y: 2 })).s === 200);

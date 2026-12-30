@@ -215,7 +215,7 @@ const B = watch.B;
   await a.emulateMedia({ colorScheme: 'dark' }); await a.screenshot({ path: watch.shot('ho-board-viewer-390-dark.png') }); await a.emulateMedia({ colorScheme: 'light' });
 
   // ── The DM journal ──
-  await d.goto(B + '/dm.html#party'); await d.waitForSelector('#dmjournal #dmjnew');   // (#357: the journal is in the Party tab)
+  await watch.openTable(d, 'party'); await d.waitForSelector('#dmjournal #dmjnew');   // (#357: the journal is in the Party tab)
   ok('the DM screen has the 📓 DM journal card', /DM journal/.test(await d.textContent('#dmjournal h2')));
   await d.fill('#dmjnew', SECRET + ': the innkeeper leads the cult.'); await d.click('#dmjadd');
   ok('Inscribe adds the entry', await watch.until(d, s => [...document.querySelectorAll('#dmjournal .dmjbody')].some(x => x.textContent.includes(s)), SECRET));
@@ -252,7 +252,7 @@ const B = watch.B;
   const oldDm = CT.dm || ''; await su('PATCH', '/api/collections/tables/records/' + CT.id, { dm: dmId });
   const posted = await call(a, '/api/collections/notes/records', { character: a.cid, author: await a.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).record.id), scope: 'party', campaign: camp, text: 'We met a goblim at the mill.', at: Date.now() });
   ok('Pip posts to the party log', posted.s === 200, posted);
-  await d.evaluate(id => localStorage.setItem('dm-table', id), CT.id); await d.setViewportSize({ width: 1280, height: 800 }); await d.reload();
+  await d.setViewportSize({ width: 1280, height: 800 }); await watch.openTable(d, 'party', CT.id);
   ok('the DM screen shows the campaign\'s party log under the journal', await watch.until(d, () => /goblim/.test((document.querySelector('#dmjournal') || {}).textContent || ''), null, 15000));
   // this test's own entry (other tests' entries may share the campaign's log)
   const mineRow = () => d.locator('#dmjournal .dmjrow', { hasText: 'goblim at the mill' });

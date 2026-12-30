@@ -251,6 +251,14 @@ function srPic(){
   get(t.id).then(u => { if (SR.table !== t) return; SR.pic = u || ''; if (SR.pic !== was) srRepaint(true); }, () => {});
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SR.table) srPic(); });
+// Back on a sheet that's at no table: did its player sit down meanwhile (the Join QR opens in another tab)? Then this
+// sheet is at the table too, without a reload (#1216). One small read, at most every 10 seconds, only without a table.
+var srLooked = Date.now();
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !SR.booted || SR.table || !srPossible() || Date.now() - srLooked < 10000) return;
+  srLooked = Date.now();
+  try { if (((await window.SHEET.tables()).tables || []).length && !SR.table) srBoot(''); } catch (_) {}   // offline: next time
+});
 // Listens to the table's feed: the first answer only fills the list, later ones also show a live card for every roll
 // by someone else. window.SHEET.feed refetches after a reconnect; rolls already seen (by id) never show twice.
 function srListen(){

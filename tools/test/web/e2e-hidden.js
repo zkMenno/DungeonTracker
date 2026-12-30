@@ -83,7 +83,7 @@ const answer = (id, name) => { const a = JSON.parse(JSON.stringify(base)), d = a
 
     // ── 3. the DM hides it ────────────────────────────────────────────────────────────────────────────────────
     await api('/api/collections/characters/records/' + N.id, { visibility: 'party' }, own.tok, 'PATCH');   // the owner shares it again
-    const dmPage = async (vp, scheme) => { const p = await signedIn(dm.email, vp, scheme); await p.goto(B + '/dm.html'); await p.waitForSelector('.dmtabs'); await dmTab(p, 'party');
+    const dmPage = async (vp, scheme) => { const p = await signedIn(dm.email, vp, scheme); await watch.openTable(p); await p.waitForSelector('.dmtabs'); await dmTab(p, 'party');
       await p.waitForSelector('#dmseated [data-hide="' + M.id + '"]'); return p; };
     const d = await dmPage({ width: 1280, height: 800 });
     const sent = []; d.on('request', r => { if (/\/api\/tables\/turns$/.test(r.url()) && r.method() === 'POST') sent.push(r.postData() || ''); });
@@ -119,7 +119,7 @@ const answer = (id, name) => { const a = JSON.parse(JSON.stringify(base)), d = a
     ok('4. …and never the Hidden character\'s name or id', playerTurns.every(s => !/Nim Ashgrove/.test(s) && s.indexOf(N.id) < 0), playerTurns);
 
     // ── 5. the co-DM ──────────────────────────────────────────────────────────────────────────────────────────
-    const c = await signedIn(co.email, { width: 390, height: 844 }, 'dark'); await c.goto(B + '/dm.html'); await c.waitForSelector('.dmtabs'); await dmTab(c, 'settings');
+    const c = await signedIn(co.email, { width: 390, height: 844 }, 'dark'); await watch.openTable(c); await c.waitForSelector('.dmtabs'); await dmTab(c, 'settings');
     await c.waitForSelector('#dmseated [data-hide="' + N.id + '"]');
     ok('5. the co-DM\'s Table tab: the seats, the Hidden one marked, none for their own character', /Hidden/.test(await c.textContent('#dmseated')) && !(await c.$('#dmseated [data-hide="' + C.id + '"]')), await c.textContent('#dmseated'));
     await shot(c, 'codm-390-dark');

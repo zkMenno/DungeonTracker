@@ -292,37 +292,32 @@ routerAdd("POST", "/api/dm/claim", (e) => {
   if (full) throw new TooManyRequestsError("{{plain:server.table.tooManyClaims}}");
   return e.json(200, { code: r.getString("code"), name: t.getString("name") });
 }, $apis.requireAuth("users"));
-// POST /api/dm/check {campaign} → {dm, how: 'account'|'code'|'', name, claim}: makes the caller the table's DM when
-//   (a) they own a verified character on the D&D Beyond account that runs the campaign, or
-//   (b) their own code (from claim) is in the campaign's Description (only the DM can edit that on D&D Beyond).
-// Every code for that table is used up then. Anyone else (a player who read the description) gets dm: false.
+// POST /api/dm/check {campaign} → {dm, how: 'code'|'', name, claim}: makes the caller the table's DM when their own code
+// (from claim) is in the campaign's Description (only the DM can edit that on D&D Beyond). The check
+// takes the code only (Menno, 30 Dec 2026). Every code for that table is used up then. Anyone else (a player who read the description) gets dm: false.
 routerAdd("POST", "/api/dm/check", (e) => {
   const u = require(`${__hooks}/table_utils.js`), t = u.dmTable(e.requestInfo().body), me = e.auth.id;
   if (t.getString("dm") === me) return e.json(200, { dm: true, how: "", name: t.getString("name") });
   // claim: 'yours' (your code is waiting) or 'gone' (none, or more than a day old): the DM screen asks for a new one
   const mine = u.dmClaim(t.id, me), claim = mine ? "yours" : "gone";
-  // nothing to check without a code or a verified character on a D&D Beyond account: no fetch from D&D Beyond
-  const accounts = $app.findRecordsByFilter("characters", "owner = {:o} && verified = true && ddb_user > 0", "", 20, 0, { o: me }).map(c => c.getInt("ddb_user"));
-  if (!mine && !accounts.length) return e.json(200, { dm: false, how: "", claim });
+  // nothing to check without a code: no fetch from D&D Beyond
+  if (!mine) return e.json(200, { dm: false, how: "", claim });
   if (!u.allowDm(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
   // and the account's D&D Beyond allowance (#400): charged once, though the check may read up to two members' sheets
   require(`${__hooks}/ddb_utils.js`).allowFetch(me);
   const c = u.dmCampaign(t, 2, true); if (!c) throw new BadRequestError("{{plain:server.table.cantReadCampaign}}");
-  let how = "";
+  if (String(c.description || "").indexOf(mine.getString("code")) < 0) return e.json(200, { dm: false, how: "", claim });
   const dmUser = Number(c.dmUserId) || 0;
-  if (dmUser && accounts.indexOf(dmUser) >= 0) how = "account";
-  else if (mine && String(c.description || "").indexOf(mine.getString("code")) >= 0) how = "code";
-  if (!how) return e.json(200, { dm: false, how: "", claim });
   // the handover in one step: the DM feed is cleared and the new DM set together, so a roll "to the DM" lands either
   // before (and is cleared) or after (and sees the new DM; see /api/roll)
   $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id), changed = T.getString("dm") !== me;
     if (changed) { u.clearDmFeed(t.id, tx); T.set("turns", null); }
     // dm_how: which proof it was, so the nightly re-check knows what must still hold (table_utils dmProofHolds, #87)
-    T.set("dm", me); T.set("dm_ddb_user", dmUser); T.set("dm_how", how); T.set("dm_checked", new DateTime()); tx.save(T);
+    T.set("dm", me); T.set("dm_ddb_user", dmUser); T.set("dm_how", "code"); T.set("dm_checked", new DateTime()); tx.save(T);
     if (changed) u.dropFoes(t.id, tx);   // the last DM's fight isn't the new one's; after the save, so the board's hidden stickers go to the new DM (#352)
   });
   for (let rs; (rs = $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 200, 0, { t: t.id })).length;) rs.forEach(r => $app.delete(r));   // all used up
-  return e.json(200, { dm: true, how, name: t.getString("name") });
+  return e.json(200, { dm: true, how: "code", name: t.getString("name") });
 }, $apis.requireAuth("users"));
 // POST /api/dm/leave {table} → {ok}: the DM steps down (the table stays, for its players)
 routerAdd("POST", "/api/dm/leave", (e) => {

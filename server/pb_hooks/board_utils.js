@@ -392,6 +392,18 @@ function foesSummary(fight, pics) {
 // A turn row's key in fight.init: a players' row by its name in lower case; a row of the DM's whole order (#863) by its
 // key k ("m:" + the init key; none for a character or the Lair), with "<" as the fight keeps it (foes_utils txt: "‹")
 const initKey = x => x.k === undefined ? String(x.n).toLowerCase() : String(x.k).slice(0, 2) === "m:" ? String(x.k).slice(2).replace(/</g, "‹") : null;
+// What players may call an enemy row that was rolled behind the screen (#1188), given the fight with fogged copies as Hidden:
+// null when the row is linked to no enemy (the DM's own dice: it stays "A hidden figure"), "" while they see none of its
+// enemies still up, else the names of those they see, as the map shows them, without a number when there are more: never the
+// row's own label ("Goblin ×4 (Hidden)"), which tells how many there are and what the DM calls them.
+function shownAs(x, fight) {
+  const init = fight && fight.init && typeof fight.init === "object" ? fight.init : {}, key = initKey(x);
+  const ids = key !== null && Object.prototype.hasOwnProperty.call(init, key) ? init[key] : null; if (!Array.isArray(ids)) return null;
+  const cs = (Array.isArray(fight.copies) ? fight.copies : []).filter(c => c && ids.indexOf(c.id) >= 0), up = cs.filter(c => Number(c.hp) > 0);
+  const seen = (up.length ? up : cs).filter(c => visOf(c) !== "h").map(c => name(c.name)).filter(Boolean);
+  if (seen.length < 2) return seen[0] || "";
+  return Array.from([...new Set(seen.map(n => n.replace(/ \d{1,2}$/, "")))].join(", ")).slice(0, 60).join("");
+}
 function turnsSeen(turns, fight, hiddenName) {
   if (!turns || !Array.isArray(turns.list)) return turns;
   const init = fight && fight.init && typeof fight.init === "object" ? fight.init : {};
@@ -563,4 +575,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? lean(u[u.length - 1]) : null, lr: r.length ? lean(r[r.length - 1]) : null };
 }
 
-module.exports = { charId, halfOf, applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, initKey, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };
+module.exports = { charId, halfOf, applyMoveMany, applyFlip, applyHeight, checkHeight, histDrop, checkSize, hidesBloodied, LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, shownAs, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, initKey, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf, aimingOf };

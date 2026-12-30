@@ -3,6 +3,7 @@
 // only the page itself comes from the server. Checks, at a 390 px phone unless said otherwise:
 // - big counts are grouped with a no-break space ("128 404") in the number tiles and at the bar ends, and a 6-digit
 //   bar value stays on one line;
+// - "Tables played this week" (#1220) holds 0, 1, 128 404 and a failed count ("–") at 320, 390 and 1280 px, light and dark;
 // - the column charts' middle grid line is a clean number (2 500, not 2 105) and the axis text shows near 11 px;
 // - a 4,000-letter feedback note folds with "Show all" (and opens and closes); a short note gets no button; a note
 //   that fits on a laptop but not on a phone gets its button after the window narrows (review, 19 Dec);
@@ -14,7 +15,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 const day = n => new Date(Date.now() - n * 864e5).toISOString().replace('T', ' ');
 const MAIL = 'bartholomew.fitzgerald-montgomery@northwind-industries-holdings.example.com';
 const API = {
-  overview: { counts: { users: 128404, verified: 99871, newUsers7d: 1284, characters: 412337, sharedParty: 50112, sharedAll: 9, notes: 1203456, feedback: 1, mailToday: '99 / 100' },
+  overview: { counts: { users: 128404, verified: 99871, newUsers7d: 1284, tablesPlayed7d: 128404, characters: 412337, sharedParty: 50112, sharedAll: 9, notes: 1203456, feedback: 1, mailToday: '99 / 100' },
     charts: { from: day(29).slice(0, 10), signups: Array.from({ length: 30 }, (_, i) => i === 27 ? 4210 : i % 9), characters: Array.from({ length: 30 }, (_, i) => (i * 53) % 400),
       ways: { password: 88412, google: 30111, apple: 4 }, sharing: { private: 352000, hidden: 1, party: 50112, public: 9 } } },
   users: { items: [{ id: 'u1', username: 'aleksandra-wisniewsk', email: MAIL, characters: 1284, created: day(400), active: day(0), verified: true }], more: false, sort: 'joined' },
@@ -51,6 +52,14 @@ const answer = p => /\/signins$/.test(p) ? { items: [] } : /\/users\/u1$/.test(p
   ok('the chart grid sits on clean numbers (0, 2 500, 5 000)', ['0', '2\u00a0500', '5\u00a0000'].every(v => n.mid.includes(v)), n.mid);
   ok('axis text is readable on a phone (9 px or more)', n.axis >= 9, n.axis);
 
+  for (const w of [320, 390, 1280]) for (const [v, want] of [[0, '0'], [1, '1'], [128404, '128\u00a0404'], [null, '–']]) {
+    API.overview.counts.tablesPlayed7d = v; const q = await open(w);
+    for (const m of ['dark', 'light']) { await q.emulateMedia({ colorScheme: m }); await q.evaluate(m => { document.querySelector('#admnums').scrollIntoView({ block: 'center' }); if (window.Skin) window.Skin.set(null, m); }, m); await q.waitForTimeout(100);
+      const t = await q.evaluate(() => { const e = [...document.querySelectorAll('#admnums .admnum')].find(x => /^Tables played/.test(x.querySelector('span').textContent)); return e && { n: e.querySelector('b').textContent, cut: [...e.children].some(c => c.scrollWidth > c.clientWidth + 1 || c.getBoundingClientRect().right > e.getBoundingClientRect().right), page: document.documentElement.scrollWidth - innerWidth }; });
+      ok('Tables played this week: ' + want + ' at ' + w + ' px, ' + m, t && t.n === want && !t.cut && t.page <= 0, t);
+      if (v === 128404 || v === null) await q.screenshot({ path: watch.shot('admin-played-' + (v === null ? 'none' : 'big') + '-' + w + '-' + m + '.png') }); }
+    await q.context().close(); }
+  API.overview.counts.tablesPlayed7d = 128404;
   await tab(p, 'feedback'); await p.waitForSelector('.admfbi');
   const f = () => p.evaluate(() => [...document.querySelectorAll('.admfbi')].map(a => { const t = a.querySelector('.admfbt'), bt = a.querySelector('.admfbfull');
     return { id: a.dataset.id, btn: !!bt && !bt.hidden, cut: t.scrollHeight > t.clientHeight + 2, h: Math.round(t.getBoundingClientRect().height) }; }));

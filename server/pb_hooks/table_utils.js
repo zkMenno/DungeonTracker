@@ -244,6 +244,7 @@ module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta) {
     c.hp = Math.max(0, Math.min(max, (Number(c.hp) || 0) - delta));
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
     try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tableId, fight); } catch (err) { console.log("board foes: " + err); }
+    try { module.exports.turnsAgain(tx, T, fight); } catch (err) { console.log("turns again: " + err); }   // the last one of a group in sight fell: its row goes
     done = { v: r.getInt("v") };
   });
   // remembered for the DM's next save (foes.pb.js keepHurts): a DM device that hadn't seen this version yet would
@@ -492,24 +493,37 @@ module.exports.typedSeated = function typedSeated(app, T, dm, was) {
 // no longer seated keeps its name, loses its id; (2) Hidden seats (#806, memberships.hidden) and enemies Hidden or under
 // fog (#263, #338: turnsSeen on the fight with fogIds as Hidden, rows matched on k) leave it, except the current one,
 // which reads "A hidden figure" with no number; (3) a row rolled behind the screen (s) loses its number, an enemy's its
-// name too; (4) only then, past 30 rows, a window of 30 from 10 rows before the current one, so its place never shows
+// name too, unless the players see one of that row's enemies now (#1188, shownAs below); (4) only then, past 30 rows, a window of 30 from 10 rows before the current one, so its place never shows
 // a hidden row passing. Keys, the Lair flag and the DM's names of hidden rows never reach the players.
 // app: the transaction when inside one; T: the table record; full: a stored whole order; fight: foe_fights.data.
-module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds) {
+// had: the players' copy as it stands, given when only the fight or the fog moved (turnsAgain): an enemy row without a link
+// may have lost it (New fight empties fight.init before its new order is in), so such rows never come back: an open one
+// only when its name is there, and hidden figures never more than there are (the row whose turn it is counts as one when it was one)
+module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds, had) {
   const H = typeof __hooks === "undefined" ? "." : __hooks, hiddenName = "{{plain:home.dm.hiddenRow}}";
   const seats = app.findRecordsByFilter("memberships", "table = {:t}", "", 50, 0, { t: T.id });
   const seated = new Set(seats.map(m => m.getString("character"))), hidden = new Set(seats.filter(m => m.getBool("hidden")).map(m => m.getString("character")));
+  const U = require(`${H}/board_utils.js`), known = require(`${H}/board_fog.js`).fogHidden(fight, fogIds || []);
+  const foe = x => !x.c && !x.l && x.k !== "lair";
+  const was = had ? new Set(had.list.filter(x => !x.c).map(x => x.n)) : null, lost = x => !x.s && !!was && !was.has(x.n);   // an open row that may have lost its link
+  let figures = 99;
+  if (had) { const x = full.list[full.cur], as = x && foe(x) ? U.shownAs(x, known) : null;
+    figures = had.list.filter(r => !r.c && r.n === hiddenName).length - (x && (had.list[had.cur] || {}).n === hiddenName && (x.c ? hidden.has(x.c) : foe(x) && (as === "" || (as === null && (x.s || lost(x))))) ? 1 : 0); }
   let list = [], cur = 0;
   full.list.forEach((x, i) => {
     const y = Object.assign({}, x);
     if (y.c && !seated.has(y.c)) delete y.c;
     if (i === full.cur) cur = list.length;
-    if (!y.c || !hidden.has(y.c)) list.push(y);
+    let out = !!y.c && hidden.has(y.c);
+    if (foe(x)) { const as = U.shownAs(x, known);
+      if (as === null) out = x.s ? i !== full.cur && figures-- <= 0 : lost(x);
+      else if (x.s && as) y.as = as; else if (x.s) out = true; }
+    if (!out) list.push(y);
     else if (i === full.cur) list.push({ k: "", n: hiddenName, t: null });
   });
-  const seen = require(`${H}/board_utils.js`).turnsSeen({ cur, list }, require(`${H}/board_fog.js`).fogHidden(fight, fogIds || []), hiddenName);
+  const seen = U.turnsSeen({ cur, list }, known, hiddenName);
   list = seen.list.map(x => {
-    const o = x.s && !x.c ? { n: hiddenName, t: null } : { n: x.n, t: x.s ? null : x.t };
+    const o = x.s && !x.c ? { n: x.as || hiddenName, t: null } : { n: x.n, t: x.s ? null : x.t };
     if (x.c) o.c = x.c;
     if (x.b && !x.s) o.b = true;
     if (x.d) o.d = true;
@@ -518,6 +532,19 @@ module.exports.playersCopy = function playersCopy(app, T, full, fight, fogIds) {
   cur = seen.cur;
   if (list.length > TURNS_MAX) { const start = Math.min(Math.max(0, cur - 10), list.length - TURNS_MAX); list = list.slice(start, start + TURNS_MAX); cur -= start; }
   return { since: full.since, round: full.round, cur, at: full.at, list };
+};
+
+// The players' copy made again after the fight changed (the DM's save, a player's hit, a scene's undo; #1188): from the DM's
+// whole order when that belongs to this fight, since the name of a row rolled behind the screen can't be matched back to its
+// enemies; else (an order from before #863, or one too long to keep) rows and marks are only taken away.
+// app: the transaction; T: the table record, saved here when the strip changed; fight: foe_fights.data as it is now.
+module.exports.turnsAgain = function turnsAgain(app, T, fight) {
+  const had = module.exports.turnsOf(T); if (!had) return;
+  const H = typeof __hooks === "undefined" ? "." : __hooks, B = require(`${H}/board_hooks.js`), U = require(`${H}/board_utils.js`);
+  const fr = B.fightRec(app, T.id), fog = B.fogOf(fr).t.map(x => x.id), o = fr ? B.J(fr, "turns_dm") : null;
+  const now = o && o.full && Array.isArray(o.list) && o.since === had.since ? module.exports.playersCopy(app, T, o, fight, fog, had)
+    : U.turnsSeen(had, require(`${H}/board_fog.js`).fogHidden(fight, fog), "{{plain:home.dm.hiddenRow}}");
+  if (!U.sameJson(now, had)) { T.set("turns", now); app.save(T); }   // key order aside (stored JSON comes back sorted: #329)
 };
 
 // ── Server-side parts (PocketBase globals) ─────────────────────────────────────────────────────────────────
@@ -910,7 +937,7 @@ module.exports.dmTable = function dmTable(b){
 //     cleared, so it leaves the party and table. Pulling it again later puts it back.
 //   • DMs: every campaign table whose DM was last proven (tables.dm_checked) 14 days ago. D&D Beyond still naming the
 //     same DM account (dm_ddb_user) proves it again with nothing for the DM to do; another account ends DM status;
-//     a DM proven "by account" (tables.dm_how, #87) must also still own a verified character on that D&D Beyond
+//     a DM proven "by account" (tables.dm_how, #87; no new ones since 30 Dec 2026, /api/dm/check takes a code only) must also still own a verified character on that D&D Beyond
 //     account: a newer proof of that character by someone else un-verifies theirs, and then the seat goes too (a code
 //     proof stands on the code in the campaign's description, read once);
 //     a campaign that can't be read is tried nightly and ends DM status after 28 days.

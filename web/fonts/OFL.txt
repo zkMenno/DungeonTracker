@@ -7,6 +7,7 @@ them small; they stay under the same licence. Copyright notices, per font:
 
 Alegreya           Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
 Alegreya SC        Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+                   (alegreya-sc-500-basic: subset)
 Alegreya Sans      Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
 Almendra           Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
 Audiowide          Copyright (c) 2012 by Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com),

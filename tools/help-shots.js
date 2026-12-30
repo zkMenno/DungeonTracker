@@ -146,7 +146,7 @@ const yOf = (p, sel, pad) => p.evaluate(([s, d]) => { const e = document.querySe
   await p.goto(B + '/board/' + T); await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 20000 });
   await settle(p, 2000); await shot(p, 'map');
   // ── The DM screen, running that table: its tabs, the dice tray and the feed ──
-  await p.goto(B + '/dm'); await settle(p, 2000); await shot(p, 'dm');
+  await p.goto(B + '/dm?table=' + T); await settle(p, 2000); await shot(p, 'dm');
   await b.close();
   fs.rmSync(TMP, { recursive: true, force: true });
 })().catch(e => { console.error(e); process.exit(1); });

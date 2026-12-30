@@ -112,8 +112,8 @@ function scan([ref, keep]) {
     ['dm', '/dm', true, async (p, audit) => {
       // a new DM makes a table (the phone run); the laptop run finds it already made. Its code is on ⚙️ Settings
       // (the DM screen's tabs since batch m)
-      await p.waitForSelector('#dmmake, #dmt-settings');
-      if (await p.$('#dmmake')) { await p.evaluate(() => { document.querySelector('#dmmake').open = true; }); await p.fill('#dmname', 'Thursday fight club'); await p.click('#dmmakego'); }
+      await p.waitForSelector('#dmmake'); await audit('the campaigns');
+      if (await p.$('.dmcamp a')) await p.click('.dmcamp a'); else { await p.fill('#dmname', 'Thursday fight club'); await p.click('#dmmakego'); }
       await p.waitForSelector('#dmt-settings'); await p.click('#dmt-settings');
       await p.waitForSelector('.dmtable code'); await p.waitForTimeout(800); await audit('with a table');
       DMCODE = await p.evaluate(() => document.querySelector('.dmtable code').textContent);
@@ -128,7 +128,7 @@ function scan([ref, keep]) {
       if (DMCODE) try {
         await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.waitForTimeout(400); await audit('notes · rolls');
         await p.fill('#srcode', DMCODE); await p.press('#srcode', 'Enter'); await p.waitForFunction(() => SR.table && SR.unsub, null, { timeout: 10000 }).catch(() => {});
-        const d = await p.context().newPage(); await d.goto(SITE + '/dm', { waitUntil: 'load' }); await d.waitForSelector('#dmfight'); await d.waitForTimeout(800); await d.click('#dmfight');
+        const d = await p.context().newPage(); await d.goto(SITE + '/dm', { waitUntil: 'load' }); await d.click('.dmcamp a'); await d.waitForSelector('.dmtabs'); await d.click('#dmt-combat'); await d.waitForSelector('#dmfight'); await d.waitForTimeout(800); await d.click('#dmfight');
         await p.waitForSelector('#turnstrip .turnbar', { timeout: 10000 }); await p.evaluate(() => goTab(TABS[0][0])); await p.waitForTimeout(500); await audit('turn order strip');
         await p.evaluate(() => trToggle()); await p.waitForTimeout(500); await audit('turn order open'); await p.evaluate(() => trToggle());
         await d.waitForTimeout(800); report[`dm · in a fight · ${p.viewportSize().width < 600 ? 'phone' : 'laptop'}`] = await d.evaluate(scan, [REF, KEEP]); await d.close();
