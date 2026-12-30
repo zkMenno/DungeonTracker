@@ -117,11 +117,12 @@ const { B, ok, call, until, poll } = watch;
     let pics = 0; d.on('request', r => { if (/\/collections\/table_pics\/records/.test(r.url())) pics++; });
     await d.addInitScript(() => { window.__cls = 0; new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput && e.sources.some(s => s.node && (s.node.nodeType === 1 ? s.node : s.node.parentElement || document.body).closest('main,.foot'))) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
     await d.route('**/api/files/**', async r => { await new Promise(z => setTimeout(z, 700)); await r.continue(); });
+    const tops = () => d.evaluate(() => [...document.querySelectorAll('.dmcamp, #dmmake')].map(n => Math.round(n.getBoundingClientRect().top)).join()); let t0 = '';
     // (the pictures' list waits until the cards stand still in their own fonts, so only what the pictures move is counted)
-    await d.route('**/table_pics/records**', async r => { await list(d); await watch.still(d); await d.evaluate(() => { window.__cls = 0; }); await r.continue(); }, { times: 1 });
+    await d.route('**/table_pics/records**', async r => { await list(d); await watch.still(d); t0 = await tops(); await d.evaluate(() => { window.__cls = 0; }); await r.continue(); }, { times: 1 });
     await d.goto(B + '/dm'); await d.waitForSelector('.dmcban img');
-    const tops = () => d.evaluate(() => [...document.querySelectorAll('.dmcamp, #dmmake')].map(n => Math.round(n.getBoundingClientRect().top)).join()), t0 = await tops(); await until(d, () => { const i = document.querySelector('.dmcban img'); return i && i.complete && i.naturalWidth > 0; });
-    const cls = await d.evaluate(() => window.__cls); ok('pictures: one request, and nothing moves when they come in (under 0.1)', pics === 1 && t0 === await tops() && cls < 0.1, [pics, cls]); await d.screenshot({ path: watch.shot('dmcampaigns-pictures-390.png'), fullPage: true });
+    await until(d, () => { const i = document.querySelector('.dmcban img'); return i && i.complete && i.naturalWidth > 0; });
+    const cls = await d.evaluate(() => window.__cls); ok('pictures: one request, and nothing moves when they come in (under 0.1)', pics === 1 && !!t0 && t0 === await tops() && cls < 0.1, [pics, cls, t0, await tops()]); await d.screenshot({ path: watch.shot('dmcampaigns-pictures-390.png'), fullPage: true });
     await d.unroute('**/api/files/**'); await d.route('**/api/files/table_pics/**', r => r.abort()); await d.route('**/api/files/*/*/**', r => r.abort()); await d.reload(); await list(d); ok('…one that fails leaves the icon', await until(d, () => !document.querySelector('.dmcban img') && !!document.querySelector('.dmcban .emo')));
     await d.unrouteAll({ behavior: 'ignoreErrors' });
 
