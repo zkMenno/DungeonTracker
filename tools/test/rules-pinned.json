@@ -220,6 +220,13 @@
   "updateRule": null,
   "viewRule": "owner = @request.auth.id"
  },
+ "once_keys": {
+  "createRule": null,
+  "deleteRule": null,
+  "listRule": null,
+  "updateRule": null,
+  "viewRule": null
+ },
  "ops_canary": {
   "createRule": null,
   "deleteRule": null,

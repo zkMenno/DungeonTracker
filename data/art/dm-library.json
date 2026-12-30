@@ -8,7 +8,7 @@
  },
  "negative": "text, letters, numbers, runes that read as writing, watermark, signature, logo, people or creatures unless named, more than one object unless named, cropped object, photo, 3D render, perspective view (except item tokens)",
  "counts": {
-  "props": 473,
+  "props": 474,
   "effects": 42,
   "terrain": 50,
   "items": 371
@@ -2292,6 +2292,14 @@
    "w": 6,
    "h": 12,
    "desc": "wooden ship hull hanging under a large balloon",
+   "cat": "ship-and-vehicles"
+  },
+  {
+   "id": "airship-deck",
+   "name": "Airship deck",
+   "w": 6,
+   "h": 12,
+   "desc": "the airship without its balloon, open deck to walk on; same outline as airship, so one can lie on the other",
    "cat": "ship-and-vehicles"
   },
   {
