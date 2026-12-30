@@ -89,6 +89,25 @@ const B = watch.B;
     const d1 = await a.evaluate(() => { const n = curDmg(); aimAt('cp01'); document.querySelector('[data-hit]').click(); return n; });
     await a.waitForTimeout(3000); await a.unroute('**/api/roll/*/target');
     ok('…the next attack started before the aim was answered: the damage lands, once', await hp() === h0 - d1, { h0, d1, now: await hp() });
+    // a rider on a slow line around the landing: it adds what the table rolled, and never costs the rest
+    const hitCard = async () => { let k = 1; for (let i = 0; i < 4 && k === 1; i++) { await a.evaluate(() => { closeRoll(); document.querySelector('[data-hit]').click(); });
+      await a.waitForSelector('#dock [data-act="rolldmg"]'); k = await a.evaluate(() => cur.t.pick); }
+      await a.evaluate(() => document.querySelector('#dock [data-act="rolldmg"]').click()); await a.waitForSelector('#dock .dmgl [data-act="aim"]', { timeout: 15000 }).catch(() => {}); };
+    const slow = (what, ms) => a.route(what, async r => { await new Promise(z => setTimeout(z, ms)); await r.continue(); });
+    // (the table takes 15 shared rolls a minute from one player, allowShare: a new minute for these, and for the last two)
+    const minute = () => a.waitForTimeout(61000); await minute();
+    for (const [name, path, next] of [['the aim, then a rider', '**/api/roll', 0], ['the aim, a rider, the next attack', '**/api/roll', 1], ['a slow landing, a rider, the next attack', '**/api/roll/*/land', 1]]) {
+      await hitCard(); const h1 = await hp(); await slow(path, 700);
+      await a.evaluate(() => { window.card = cur; aimAt('cp01'); }); await a.waitForTimeout(300);
+      await a.evaluate(n => { applyRider({ key: 'rid3', label: 'Slow rider', dice: '1d4' }, false, 'dmg'); if (n) document.querySelector('[data-hit]').click(); }, next);
+      await a.waitForTimeout(4500); await a.unroute(path);
+      const s1 = await a.evaluate(() => dmgSum(card)), h2 = await hp(); ok('…' + name + ': all of it lands, once', h2 === h1 - s1, { h1, s1, h2 }); }
+    // a rider that never reached the table: the rest still lands, and the card says how much
+    await minute();
+    await hitCard(); { const h1 = await hp(), base = await a.evaluate(() => curDmg()); await a.route('**/api/roll', r => r.abort());
+      await a.evaluate(() => applyRider({ key: 'rid4', label: 'Lost rider', dice: '1d4' }, false, 'dmg')); await a.waitForTimeout(1500); await a.unroute('**/api/roll');
+      await a.evaluate(() => aimAt('cp01')); await a.waitForTimeout(2500); const h2 = await hp();
+      ok('…a rider the table never got: the rest lands, and the card says that number', h2 === h1 - base && await a.evaluate(n => document.querySelector('#dock .dmgl').innerText.includes(n + ' damage lands'), base), { h1, base, h2 }); }
     // a miss, aimed after the damage: the damage card says MISS and nothing lands (AC 99, and not a natural 20)
     await api('/api/foes/fight', { table: T, fight: { types: { gob1: Object.assign({}, gob, { ac: 99, u: 2000 }) }, copies: [{ id: 'cp01', t: 'gob1', name: 'Goblin boss', max: 300, hp: 300 }], num: {}, init: {} } }, dm);
     pick = 20; for (let i = 0; i < 4 && pick === 20; i++) {

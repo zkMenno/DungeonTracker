@@ -271,14 +271,17 @@ function aimDmgHtml(c){
   if (a.lerr) return '<div class="srmark">'+esc(a.lerr)+'</div>';
   return a.landed != null ? '<div class="srmark aimres hit" role="status">💥 {{rolls.aim.landed n='+(+a.landed)+' name='+esc(a.tn)+'}}</div>' : '';
 }
+// what the table has of a card's damage: a rider still on its way, or one that stayed on this device, doesn't count (yet)
+const dmgSent = c => { const d = c.dmg; return dmgSum({ dmg: Object.assign({}, d, { rid: Object.fromEntries(Object.entries(d.rid || {}).filter(([, x]) => !x.unsent)) }) }); };
 // lands the damage card's total on the enemy hit (once its numbers are in; also when the player has gone on to the next card)
 function aimLand(c){
   const a = c.aim; if (!a || !a.tn || !a.hit || !c.dmg || c.veil || a.landing || !aimOk(c)) return;
-  const n = dmgSum(c); if (n === a.landed || n === a.tried) return;
+  const n = dmgSent(c); if (n === a.landed || n === a.tried) return;
   a.landing = true; a.tried = n; a.lerr = '';
   window.SHEET.aim('land', SR.table.id, c.srv.id, { dmg: n }).then(r => { a.landed = +r.dealt; a.tried = null; },
     e => { a.lerr = (e && e.response && e.response.message) || '{{plain:rolls.aim.landFailed}}'; })
-    .then(() => { a.landing = false; if (cur === c && c.view === 'dmg' && !c.veil) paintCur([]); else if (cur !== c && a.lerr) playToast(a.lerr, 'status', 6000); });
+    .then(() => { a.landing = false; aimLand(c);   // (a rider that came in meanwhile, whichever card is open)
+      if (cur === c && c.view === 'dmg' && !c.veil) paintCur([]); else if (cur !== c && a.lerr) playToast(a.lerr, 'status', 6000); });
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
 const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur) + (cur.exh || 0);
@@ -543,15 +546,16 @@ function applyRider(x, quiet, kind){
   if (x.perCast && cur.w) cur.w.took = Object.assign({}, cur.w.took, {[x.key]: true});
   if (quiet) return;
   if (kind === 'hit') cur.view = 'hit';
-  const me = cur, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
+  rec.unsent = true;   // until the table has it (aimLand)
+  const me = cur, came = res => { rec.unsent = !(res.srv && res.srv.shared); if (cur !== me) aimLand(me); }, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
   // a flat rider tapped after a shared attack (Sacred Weapon, Rage, Empowered Evocation): a roll of no dice "of" it, so the
   // server's total (and the hit or the damage that may land on an aimed enemy, map mode #248) matches the card
   const of = kind === 'hit' ? cur.srv || {} : dmgOf(cur);
   if (!vals.length) return x.flat && of.id && of.shared && srActive()
-    ? withRoll({ dice: [], mod: x.flat, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' }, { vals: [] }, () => go()) : go();
+    ? withRoll({ dice: [], mod: x.flat, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' }, { vals: [] }, res => { came(res); go(); }) : go();
   // a rider with dice (Sneak Attack, Divine Smite…) is its own shared roll, after the attack or damage it adds to
   withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' },
-    { vals: [vals] }, res => { rec.vals = res.vals[0]; go(); });
+    { vals: [vals] }, res => { rec.vals = res.vals[0]; came(res); go(); });
 }
 // take a rider off the current roll and give its cost back
 function dropRider(k, kind){
