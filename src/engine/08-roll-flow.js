@@ -249,10 +249,10 @@ function aimAt(id){
   const t = (a.list || []).find(x => x.id === id); if (!t) return;
   a.busy = true; a.err = ''; paintCur([]);
   // (a rider still on its way to the table goes first, or its damage wouldn't count)
-  const landed = () => SR.flying ? new Promise(z => setTimeout(z, 100)).then(landed) : 0;
-  Promise.resolve(landed()).then(() => window.SHEET.aim('target', SR.table.id, c.srv.id, { target: id })).then(r => { a.tn = String(r.tn || t.n); a.hit = !!r.hit; },
+  const T = SR.table.id, landed = () => SR.flying ? new Promise(z => setTimeout(z, 100)).then(landed) : 0;
+  Promise.resolve(landed()).then(() => window.SHEET.aim('target', T, c.srv.id, { target: id })).then(r => { a.tn = String(r.tn || t.n); a.hit = !!r.hit; },
     e => { a.err = (e && e.response && e.response.message) || '{{plain:rolls.aim.failed}}'; })
-    .then(() => { a.busy = false; if (cur === c) paintCur([]); });
+    .then(() => { a.busy = false; if (cur === c) paintCur([]); else { if (a.err) playToast(a.err, 'status', 6000); aimLand(c); } });   // (Next tapped meanwhile: its damage still lands)
 }
 // the roll that more damage belongs to: the attack itself, which the server counts by when it is aimed late, else the damage
 const dmgOf = c => (c.srv && c.srv.shared ? c.srv : c.dmg && c.dmg.srv) || c.srv || {};
@@ -271,14 +271,14 @@ function aimDmgHtml(c){
   if (a.lerr) return '<div class="srmark">'+esc(a.lerr)+'</div>';
   return a.landed != null ? '<div class="srmark aimres hit" role="status">💥 {{rolls.aim.landed n='+(+a.landed)+' name='+esc(a.tn)+'}}</div>' : '';
 }
-// lands the damage card's total on the enemy hit (only the open card's own attack, once its numbers are in)
+// lands the damage card's total on the enemy hit (once its numbers are in; also when the player has gone on to the next card)
 function aimLand(c){
-  const a = c.aim; if (!a || !a.tn || !a.hit || !c.dmg || c.veil || a.landing || cur !== c || !aimOk(c)) return;
-  const n = curDmg(); if (n === a.landed || n === a.tried) return;
+  const a = c.aim; if (!a || !a.tn || !a.hit || !c.dmg || c.veil || a.landing || !aimOk(c)) return;
+  const n = dmgSum(c); if (n === a.landed || n === a.tried) return;
   a.landing = true; a.tried = n; a.lerr = '';
   window.SHEET.aim('land', SR.table.id, c.srv.id, { dmg: n }).then(r => { a.landed = +r.dealt; a.tried = null; },
     e => { a.lerr = (e && e.response && e.response.message) || '{{plain:rolls.aim.landFailed}}'; })
-    .then(() => { a.landing = false; if (cur === c && c.view === 'dmg' && !c.veil) paintCur([]); });
+    .then(() => { a.landing = false; if (cur === c && c.view === 'dmg' && !c.veil) paintCur([]); else if (cur !== c && a.lerr) playToast(a.lerr, 'status', 6000); });
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
 const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur) + (cur.exh || 0);
@@ -287,7 +287,7 @@ const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur)
 const curCrit = () => !!cur.t && cur.t.pick >= (cur.w && !cur.w.spell ? (D.critMin || 20) : 20);
 // current damage total (weapon dice + modifier + damage riders)
 // damage never goes below 0 (a −3 bow rolling a 2 did "−1 damage"; edge-case hunt, 1 Nov 2026)
-const curDmg = () => { const d = cur.dmg; return Math.max(0, sum(d.wd) + d.flat + riderSum(d.rid)); };
+const dmgSum = c => { const d = c.dmg; return Math.max(0, sum(d.wd) + d.flat + riderSum(d.rid)); }, curDmg = () => dmgSum(cur);
 // Roll damage for the current attack: variant 'two' uses the versatile die. Dice double on a crit; Great Weapon
 // Fighting and automatic damage riders (Rage…) apply. Same veil → burst → numbers sequence as the hit.
 function rollDamage(variant){

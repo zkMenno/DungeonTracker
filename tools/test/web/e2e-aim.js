@@ -79,6 +79,16 @@ const B = watch.B;
     const l2 = await a.evaluate(() => ({ dmg: curDmg(), err: cur.aim.lerr || '' }));
     ok('…and a rider rolled after the aim adds only itself', l2.dmg > l.dmg && !l2.err && await hp() === was - l2.dmg, { l, l2, now: await hp() });
     await a.screenshot({ path: watch.shot('aim-after-damage-landed-390.png') });
+    // Extra Attack on a slow phone: the next attack starts before the aim is answered; the damage still lands
+    pick = 1; for (let i = 0; i < 4 && pick === 1; i++) {
+      await a.evaluate(() => { closeRoll(); document.querySelector('[data-hit]').click(); });
+      await a.waitForSelector('#dock [data-act="rolldmg"]'); pick = await a.evaluate(() => cur.t.pick); }
+    await a.evaluate(() => document.querySelector('#dock [data-act="rolldmg"]').click());
+    await a.waitForSelector('#dock .dmgl [data-act="aim"]', { timeout: 15000 }).catch(() => {});
+    const h0 = await hp(); await a.route('**/api/roll/*/target', async r => { await new Promise(z => setTimeout(z, 600)); await r.continue(); });
+    const d1 = await a.evaluate(() => { const n = curDmg(); aimAt('cp01'); document.querySelector('[data-hit]').click(); return n; });
+    await a.waitForTimeout(3000); await a.unroute('**/api/roll/*/target');
+    ok('…the next attack started before the aim was answered: the damage lands, once', await hp() === h0 - d1, { h0, d1, now: await hp() });
     // a miss, aimed after the damage: the damage card says MISS and nothing lands (AC 99, and not a natural 20)
     await api('/api/foes/fight', { table: T, fight: { types: { gob1: Object.assign({}, gob, { ac: 99, u: 2000 }) }, copies: [{ id: 'cp01', t: 'gob1', name: 'Goblin boss', max: 300, hp: 300 }], num: {}, init: {} } }, dm);
     pick = 20; for (let i = 0; i < 4 && pick === 20; i++) {
