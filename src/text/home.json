@@ -437,7 +437,7 @@
     "newCode": "New code",
     "remove": "Take off the table:",
     "makeTitle": "Quick campaign",
-    "makeText": "For a one-shot, or a group without D&D Beyond. You get a code to share, and each player joins on their sheet (Notes → Rolls) with their own character. After 30 days without a roll it is deleted, also when you have already prepared it.",
+    "makeText": "For a one-shot, or a group without D&D Beyond. You get a code to share, and each player joins on their sheet (Notes → Rolls) with their own character. It is deleted after 30 days without a roll, even if you have prepared it.",
     "makeName": "Campaign name",
     "makePh": "Friday one-shot",
     "make": "Create",

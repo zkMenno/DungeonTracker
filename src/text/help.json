@@ -303,7 +303,7 @@
     "li06": "In <b>DM Tools</b>, paste your D&D Beyond campaign link (under <b>Missing a campaign?</b> if you run one already) and tap <b>Check</b>.",
     "li07": "If you have a verified character from the D&D Beyond account that runs the campaign, you’re in.",
     "li08": "Otherwise you get a code. Add it anywhere in your campaign’s description on D&D Beyond, save, and tap <b>Check</b> again.",
-    "li09": "No D&D Beyond campaign, or a one-shot tonight? <b>Quick campaign</b> gives you a code that your players join with from their sheet. After 30 days without a roll it is deleted, also when you have already prepared it.",
+    "li09": "No D&D Beyond campaign, or a one-shot tonight? <b>Quick campaign</b> gives you a code that your players join with from their sheet. It is deleted after 30 days without a roll, even if you have prepared it.",
     "h10": "Your dice and the feed",
     "li11": "<b>🎲 Your dice</b> (on a phone, the round 🎲) opens them on any tab; they’re on the <b>Rolls</b> tab too. Tap dice (d4 to d100), set a modifier and what it’s for, and tap <b>🎲 Roll</b>.",
     "li12": "<b>🤫 Behind the screen</b> on: players only see \"the DM rolled\".",

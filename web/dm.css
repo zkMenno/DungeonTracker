@@ -17,7 +17,7 @@
 .dmcban>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .dmcampt{flex:1 1 9rem;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;min-width:0}
 .dmcampt :is(h3,p){margin:0;overflow-wrap:anywhere;text-wrap:pretty}
-.dmcampt h3{font-size:1.25rem;line-height:1.25;text-wrap:balance}
+.dmcampt>h3{font-size:1.25rem;line-height:1.25} .dmcampt>h3:first-child{text-wrap:balance}
 .dmcfight{color:var(--brass);font-weight:700}
 .dmcamp>.saverow{flex:1 0 100%;margin:0}
 .dmcamp .btn{min-height:44px;box-sizing:border-box}
@@ -521,7 +521,9 @@ details.dmbecome:not([open]){gap:0}
 .npcask .btn{scroll-margin:calc(88px + min(10rem,30vh) + var(--stagebar,0px)) 0 calc(80px + env(safe-area-inset-bottom))}   /* focused, it comes clear of the tab bar and a phone's dice dock, with the question above it in sight (#1159) */
 .npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
 /* a phone: the question reads from the left, over answers that share the row, or stack at one width (#1159) */
-.dmmake .dmfield{margin-top:12px}   /* the label belongs to its box, not to the text above it */
+.dmbecome .dmfield{margin-top:12px}   /* the label belongs to its box, not to the text above it */
+details.dmbecome>:not(summary){margin-top:12px} details.dmbecome>.dmfield{margin-top:24px}   /* (a fold's parts get no gap from its grid) */
+.dmbecome>p{text-wrap:pretty}
 @media (max-width:32.5em){ .npcask>span{text-align:left} .npcask .btn{flex:1 1 auto} }
 .npcshowhint{margin:-4px 0 0;text-wrap:pretty}
 @media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child,.dmcols-items.open>.dmcol:last-child>.card:not(:first-child),.npchint{display:none} }

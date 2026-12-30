@@ -26,7 +26,7 @@ const { B, ok, call, until, poll } = watch;
     await d.goto(B + '/dm'); await d.waitForSelector('#dmmake');
     ok('no campaigns: no list, both ways to start', !(await d.$('.dmcamps')) && !!(await d.$('#dmname')) && /Become the DM/.test(await d.textContent('#dmbecome')));
     await d.click('#dmmakego'); ok('Create without a name says so, the box in focus', /name first/.test(await d.textContent('#dmmake')) && await d.evaluate(() => document.activeElement.id === 'dmname'));
-    ok('…it says that a quick campaign is deleted after 30 days, prepared or not', /30 days without a roll/.test(await d.textContent('#dmmake')) && /already prepared/.test(await d.textContent('#dmmake')));
+    ok('…it says that a quick campaign is deleted after 30 days, prepared or not', /30 days without a roll/.test(await d.textContent('#dmmake')) && /even if you have prepared it/.test(await d.textContent('#dmmake')));
     await d.fill('#dmname', 'New Year one-shot'); await d.dblclick('#dmmakego'); await d.waitForSelector('.dmtabs');
     const A = at(d), tables = async () => (await call(d, '/api/tables')).j.tables, codeA = (await tables())[0].code;
     ok('a double press on Create makes one campaign, and it is in the address', !!A && (await tables()).length === 1);
