@@ -8,7 +8,7 @@
 //      yours, a campaign table only those in its D&D Beyond campaign. Exactly one → it sits down at once; several →
 //      pick one (at a campaign table, one not verified on D&D Beyond yet says so); none → a box for the character's
 //      D&D Beyond link right here (Menno, 19 Nov: a new player shouldn't have to leave), which adds it and goes on.
-//   3. POST /api/tables/join {code, character} seats it, then on to the board.
+//   3. POST /api/tables/join {code, character} seats it, then on to the board, whose ← goes to that character's sheet (#1216).
 // The code: the table's join code ("TBL-7KQ3MX2A", typed any way); campaign tables have one too, for their QR. A shared tablet signed in with a board link (#240) is told to use a player's own phone.
 // Texts: src/text/server.json → join.* (and boardLink.offline). Page: tools/build.js (map.html).
 (() => {
@@ -87,10 +87,16 @@
     await find();
     if (st.phase === 'none' && before === 'campaign') { st.msg = '{{plain:server.join.addedElsewhere}}'; paint(); }
   }
+  // the board's ← opens the sheet of the character that sat down (dt-board-back, as when a sheet opens the board:
+  // web/board.js backTo), so a new player who lands on an empty map isn't left with only Home. Not found: ← Home, as before.
+  async function backToSheet(table, character) {
+    try { const c = await pb.collection('characters').getOne(character, { fields: 'handle,ddb_id', requestKey: null });
+      localStorage.setItem('dt-board-back', JSON.stringify({ t: table, u: (c.handle ? '/' + c.handle : '') + '/' + c.ddb_id })); } catch (_) {}
+  }
   async function sit(character) {
     const one = st.pick.length === 1;
     st.msg = ''; st.phase = 'joining'; paint();
-    try { const r = await pb.send('/api/tables/join', { method: 'POST', body: { code: st.code, character }, requestKey: null }); go(r.table.id); }
+    try { const r = await pb.send('/api/tables/join', { method: 'POST', body: { code: st.code, character }, requestKey: null }); await backToSheet(r.table.id, character); go(r.table.id); }
     catch (e) { failed(e, one ? 'box' : 'pick'); }
   }
 

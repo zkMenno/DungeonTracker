@@ -147,7 +147,8 @@ function showTab(k){
   if (k==='stats' && window.matchMedia('(min-width:1040px)').matches) k = 'combat';
   // an unknown tab (a saved one this sheet doesn't have) would hide every panel: fall back to the first tab
   const vis = visTabs(); if (!vis.includes(k)) k = vis.includes(TABS[0][0]) ? TABS[0][0] : vis[0];
-  const was = ui.tab; ui.tab = k; saveUi();
+  const was = ui.tab; if (was !== k) tabY[was] = window.scrollY;   // (§15: a tab opens again where it was left)
+  ui.tab = k; saveUi();
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab===k)));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel===k));
   paintJump(); tabIntoView(); tabEdges(); paintPager();   // (paintJump first: ↕ Sections takes its place from the strip, #1042)

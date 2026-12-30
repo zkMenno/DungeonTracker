@@ -85,6 +85,26 @@ withBrowser(async browser => {
     check('a tab switch far down the page: the new tab starts just under the pinned header', r.pt >= r.hb && r.pt - r.hb <= 20, r);
     await p.close2();
   }
+  // #1216: a tab opens again where the player left it, by tap and by key; a tab left at its top still opens at its top, and a
+  // place further down than a tab now reaches stops at its end
+  for (const [w, reduce] of [[390, false], [390, true], [1280, false]]) {
+    const p = await sheet(browser, w, { reduce }), at0 = w + ' px' + (reduce ? ', reduced motion' : '') + ': ';
+    const go = async k => { await p.evaluate(k => goTab(k), k); await p.waitForTimeout(700); return p.evaluate(() => ({ y: Math.round(scrollY), hb: Math.round(document.querySelector('.top').getBoundingClientRect().bottom), pt: Math.round(document.querySelector('#panes').getBoundingClientRect().top), max: document.documentElement.scrollHeight - innerHeight })); };
+    await p.evaluate(() => { document.querySelectorAll('.panel').forEach(x => { x.style.minHeight = '2600px'; }); });
+    await go('gear'); await at(p, 1100); const c = await go('combat');
+    check(at0 + 'the first visit of a tab starts at its top', c.pt >= c.hb && c.pt - c.hb <= 20, c);
+    const g = await go('gear'); check(at0 + 'back on Gear: where it was left', Math.abs(g.y - 1100) <= 1, g);
+    // seen from the page's top, the part of the kept tab above the panels stays hidden while it slides in (it lay over a
+    // card above the tabs), and nothing of that stays on the panel after
+    await go('combat'); await at(p, 0);
+    const mid = await p.evaluate(() => { const g = panelOf('gear'), off = placePeek(g), cut = parseFloat((getComputedStyle(g).clipPath.match(/inset\(([\d.]+)px/) || [])[1] || 0), top = g.getBoundingClientRect().top + cut, pt = document.querySelector('#panes').getBoundingClientRect().top; clearPeek(g); return { off, gap: Math.round(top - pt), after: g.style.clipPath }; });
+    check(at0 + 'sliding in from the page top, a kept tab shows nothing above the panels', mid.off < 0 && mid.gap === 0 && !mid.after, mid);
+    await go('gear'); await at(p, 1500); await p.evaluate(() => stepTab(1, true)); await p.evaluate(() => stepTab(-1, true)); const k = await p.evaluate(() => scrollY);
+    check(at0 + 'the arrow keys keep it too', Math.abs(k - 1500) <= 1, k);
+    await go('combat'); await p.evaluate(() => { document.querySelector('[data-panel="gear"]').style.minHeight = '0'; [...document.querySelectorAll('[data-panel="gear"] > *')].slice(1).forEach(x => x.remove()); }); await at(p, 1800);
+    const s = await go('gear'); check(at0 + 'a tab that got shorter stops at its end, no errors', s.y <= Math.max(0, s.max) + 1 && !p.errs.length, { s, e: p.errs });
+    await p.close2();
+  }
   // desktop: one header row, nothing moves
   {
     const p = await sheet(browser, 1280, { h: 800 });

@@ -71,6 +71,25 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await v.click('#verifynudge [data-vn=copy]');
     ok('1. Copy puts the code on the clipboard', await v.evaluate(() => navigator.clipboard.readText()).catch(() => '') === code);
     await shot(v, 'card-390');
+    // #1216: on a device that hasn't seen the tips, the card waits for them: it never shows first and then makes way under the
+    // player's thumb. And a tip that comes up while a roll card is open waits until that has gone.
+    { const f = await v.context().newPage(); f.setDefaultTimeout(20000); f.errs = []; watch(f, f.errs); pages.push(f);
+      await f.addInitScript(() => { if (!sessionStorage.getItem('t0') || sessionStorage.getItem('dock')) { localStorage.removeItem('dt-tips'); sessionStorage.setItem('t0', '1'); }
+        window.__seen = []; let held = sessionStorage.getItem('dock'); const look = () => { const dk = document.querySelector('#dock'); if (held && dk && typeof tipWaiting !== 'undefined') { dk.hidden = false; held = ''; } const on = s => { const e = document.querySelector(s); return !!e && e.checkVisibility({ visibilityProperty: true }); };
+          const now = on('#verifynudge') ? 'verify' : on('#tips') ? 'tips' : ''; if (now && now !== __seen[__seen.length - 1]) __seen.push(now); requestAnimationFrame(look); }; requestAnimationFrame(look); });
+      await f.goto(v.url()); await f.waitForSelector('#tips'); await f.waitForSelector('#verifynudge', { state: 'attached' });
+      await f.click('#tips [data-tip=end]'); await f.waitForSelector('#verifynudge');
+      ok('1. a new device: the tips first, then the card, never the other way round', JSON.stringify(await f.evaluate(() => __seen)) === '["tips","verify"]', await f.evaluate(() => __seen));
+      // … also when a roll card is open as the tips are due: the join card doesn't slip in between
+      await f.evaluate(() => sessionStorage.setItem('dock', '1')); await f.reload(); await f.waitForSelector('#verifynudge', { state: 'attached' });
+      for (let i = 0; i < 40 && !await f.evaluate(() => typeof tipWaiting !== 'undefined' && tipWaiting.has(1)); i++) await f.waitForTimeout(250);
+      ok('1. the tips wait while a roll card is open', await f.evaluate(() => tipWaiting.has(1) && !document.querySelector('#tips')), await f.evaluate(() => ({ w: [...tipWaiting], dock: $('#dock').hidden, seen: localStorage.getItem('dt-tips'), s: __seen })));
+      await f.evaluate(() => closeRoll()); await f.waitForSelector('#tips');
+      ok('1. … also with a roll card open when the tips are due', JSON.stringify(await f.evaluate(() => __seen)) === '["tips"]', await f.evaluate(() => __seen)); await f.click('#tips [data-tip=end]'); await f.waitForSelector('#verifynudge');
+      await f.evaluate(() => { ui.rolling = 'own'; $('#dock').hidden = false; tipsMeet(2); });
+      ok('1. a tip met under an open roll card waits', await f.evaluate(() => !document.querySelector('#tips') && tipWaiting.has(2)));
+      await f.evaluate(() => closeRoll()); await f.waitForSelector('#tips');
+      ok('1. … and comes when the card has gone', await f.evaluate(() => document.querySelector('#tips').dataset.part === '2')); await f.evaluate(() => localStorage.setItem('dt-tips', '123')); }
     // the check's own answers, for the FAIL line: a bare timeout here once hid that the check said "ask for a code"
     // (#371: the sheet's first save put the handed-out code back to empty; fixed on the server by keepStored, #362)
     const checks = []; v.on('response', r => { if (/\/api\/claim\/[^/]+\/check$/.test(r.url())) checks.push(r.text().then(b => r.status() + ' ' + b, () => String(r.status()))); });
