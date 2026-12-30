@@ -2,7 +2,7 @@
 // the party log. Not a hook file (no .pb.js); each handler require()s it, because handlers run in their own JS VMs.
 // The limits here and in server/board_handouts.go are the same numbers: keep them together (MAX, QUOTA).
 const H = typeof __hooks === "undefined" ? "." : __hooks;
-const { recent } = require(H + "/guard_utils.js");
+const { recent } = require(H + "/guard_utils.js"), O = require(H + "/once_utils.js");   // (once_utils: the same press again, #1207)
 const MAX = 12, QUOTA = 200 * 1024 * 1024, NOTE = 1000, TITLE = 80;   // handouts a table; picture bytes a DM (board_handouts.go)
 const JMAX = 300, JTEXT = 4000;                                        // journal entries a table, characters an entry
 const PARTY_TEXT = 10000;                                              // a party log entry (as ddb.pb.js's own cap)
@@ -68,9 +68,10 @@ function handout(e) {
     $app.runInTransaction(tx => {
       const T = tx.findRecordById("tables", t.id);
       if (T.getString("dm") !== at.me) throw new NotFoundError("{{plain:server.table.notThere}}");
+      const had = O.made(tx, e, "handout", "board_handouts"); if (had) { out = item(had); return; }
       if (countOf(tx, t.id) >= MAX) throw new BadRequestError("{{plain:server.board.handoutFull}}");
       const r = new Record(tx.findCollectionByNameOrId("board_handouts"));
-      r.set("table", t.id); r.set("kind", kind); r.set("title", title); r.set("note", note); r.set("art", art);
+      r.set("id", O.idOf(e, "handout")); r.set("table", t.id); r.set("kind", kind); r.set("title", title); r.set("note", note); r.set("art", art);
       r.set("w", 0); r.set("h", 0); r.set("shown", Date.now()); r.set("bytes", 0); r.set("dm", at.me);
       tx.save(r); out = item(r);
     });
@@ -110,9 +111,12 @@ function journal(e) {
     noTags(s); return s; };
   if (op === "add") {
     const s = text();
-    if ($app.countRecords("dm_journal", $dbx.hashExp({ table: t.id, dm: me })) >= JMAX) throw new BadRequestError("{{plain:server.board.journalFull}}");
-    const r = new Record($app.findCollectionByNameOrId("dm_journal"));
-    r.set("table", t.id); r.set("dm", me); r.set("text", s); r.set("pinned", b.pinned === true); $app.save(r);
+    $app.runInTransaction(tx => {
+      if (O.made(tx, e, "journal", "dm_journal")) return;
+      if (tx.countRecords("dm_journal", $dbx.hashExp({ table: t.id, dm: me })) >= JMAX) throw new BadRequestError("{{plain:server.board.journalFull}}");
+      const r = new Record(tx.findCollectionByNameOrId("dm_journal"));
+      r.set("id", O.idOf(e, "journal")); r.set("table", t.id); r.set("dm", me); r.set("text", s); r.set("pinned", b.pinned === true); tx.save(r);
+    });
   } else if (op === "edit") { const r = own(b.id); r.set("text", text()); $app.save(r); }
   else if (op === "pin") { const r = own(b.id); r.set("pinned", b.pinned === true); $app.save(r); }
   else if (op === "remove") $app.delete(own(b.id));

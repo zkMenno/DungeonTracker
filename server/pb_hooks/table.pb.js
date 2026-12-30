@@ -335,24 +335,26 @@ routerAdd("POST", "/api/dm/leave", (e) => {
 // characters seated straight away and/or as its DM ("I'm running this"). Its code lets others join with a character
 // of theirs (verified or not). Its maker and its DM can remove a character (the code changes with it, so a removed
 // player can't come back with the old one), make a new code, or delete the table.
-// POST /api/tables {name, character?, dm?} → {table: {id, name}, code}
+// POST /api/tables {name, character?, dm?, once?} → {table: {id, name}, code}. The same press again (#1207): the table it
+// made, looked up before the limits; its character is seated then too, in case the first try stopped before that.
 routerAdd("POST", "/api/tables", (e) => {
-  const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
+  const u = require(`${__hooks}/table_utils.js`), O = require(`${__hooks}/once_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
   const name = String(b.name || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
   if (!name || name.length > 60 || u.TAG.test(name)) throw new BadRequestError("{{plain:server.table.tableName}}");
   const ch = b.character ? u.ownCharacter(b.character, me) : null;
   if (!ch && !b.dm) throw new BadRequestError("{{plain:server.table.pickCharacter}}");
-  if ($app.countRecords("tables", $dbx.hashExp({ kind: "code", creator: me })) >= 20) throw new BadRequestError("{{plain:server.table.tooManyTables}}");
-  if (!u.allowMake(me)) throw new BadRequestError("{{plain:server.table.tooManyToday}}");
   let t;
   $app.runInTransaction(tx => {
-    t = new Record(tx.findCollectionByNameOrId("tables"));
+    t = O.made(tx, e, "tables", "tables"); if (t) return;
+    if (tx.countRecords("tables", $dbx.hashExp({ kind: "code", creator: me })) >= 20) throw new BadRequestError("{{plain:server.table.tooManyTables}}");
+    if (!u.allowMake(me)) throw new BadRequestError("{{plain:server.table.tooManyToday}}");
+    t = new Record(tx.findCollectionByNameOrId("tables")); t.set("id", O.idOf(e, "tables"));
     t.set("kind", "code"); t.set("name", name); t.set("code", u.newTableCode()); t.set("creator", me); if (b.dm) t.set("dm", me); t.set("used", new DateTime());
     tx.save(t);
     for (const a of ["table", "dm"]) { const F = new Record(tx.findCollectionByNameOrId("roll_feeds")); F.set("table", t.id); F.set("audience", a); F.set("rolls", []); F.set("oldest", 0); tx.save(F); }
   });
   if (ch) u.seat(t, ch);
-  return e.json(200, { table: { id: t.id, name }, code: t.getString("code") });
+  return e.json(200, { table: { id: t.id, name: t.getString("name") }, code: t.getString("code") });
 }, $apis.requireAuth("users"));
 // POST /api/tables/join {code, character?}: joining a table by its code, from a sheet (code + character) or from the
 // Join QR and /map (#287; web/map.js). code: the table's join code ("TBL-7KQ3MX2A", typed any way cleanCode takes). A
@@ -433,11 +435,17 @@ routerAdd("POST", "/api/tables/kick", (e) => {
   $app.runInTransaction(tx => { tx.delete(tx.findRecordById("memberships", m.id)); const T = tx.findRecordById("tables", t.id); T.set("code", u.newTableCode()); tx.save(T); code = T.getString("code"); });
   return e.json(200, { code });
 }, $apis.requireAuth("users"));
-// POST /api/tables/code {table} → {code}: a new code (the old one stops working); a campaign table's DM too (#287)
+// POST /api/tables/code {table, once?} → {code}: a new code (the old one stops working); a campaign table's DM too (#287).
+// The same press again (#1207): the code as it is now
 routerAdd("POST", "/api/tables/code", (e) => {
-  const u = require(`${__hooks}/table_utils.js`), t = u.manageTable((e.requestInfo().body || {}).table, e.auth.id);
-  t.set("code", u.newTableCode()); $app.save(t);
-  return e.json(200, { code: t.getString("code") });
+  const u = require(`${__hooks}/table_utils.js`), O = require(`${__hooks}/once_utils.js`);
+  let code = "";
+  $app.runInTransaction(tx => {
+    const t = u.manageTable((e.requestInfo().body || {}).table, e.auth.id, tx);
+    if (!O.seen(tx, e, "tablecode")) { t.set("code", u.newTableCode()); tx.save(t); O.keep(tx, e, "tablecode"); }
+    code = t.getString("code");
+  });
+  return e.json(200, { code });
 }, $apis.requireAuth("users"));
 // POST /api/tables/codm {table, character} → {ok, codm}: the table's DM names its co-DM (#292, Menno 19 Nov: "the DM names
 // one; everything except removing the DM"): the player whose character is seated here (character: its id), or nobody

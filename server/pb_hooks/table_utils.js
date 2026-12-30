@@ -705,8 +705,8 @@ module.exports.dropIfEmpty = function dropIfEmpty(t, app) {
 };
 // a table whose seats and code you may manage, else 404: a code table's maker or DM, or a campaign table's DM (its
 // join code and the seats taken by the Join QR, #287; Menno 19 Nov: the DM removes seats, a co-DM is its own job)
-module.exports.manageTable = function manageTable(id, me) {
-  let t; try { t = $app.findRecordById("tables", String(id || "")); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
+module.exports.manageTable = function manageTable(id, me, app) {
+  let t; try { t = (app || $app).findRecordById("tables", String(id || "")); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
   const k = t.getString("kind"), ok = k === "code" ? (t.getString("creator") === me || t.getString("dm") === me) : k === "campaign" && !!me && t.getString("dm") === me;
   if (!ok) throw new NotFoundError("{{plain:server.table.notThere}}");
   return t;

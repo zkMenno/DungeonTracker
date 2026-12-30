@@ -142,6 +142,7 @@
     { "files": ["web/art/**"], "tests": ["e2e-boardart", "board-scenes"] },
     { "files": ["web/art/maps/**", "tools/test/web/e2e-maplib.js"], "tests": ["e2e-maplib", "map-library"] },
     { "files": ["data/art/base-maps.json", "tools/art/map_*.py"], "tests": ["map-library"] },
+    { "files": ["server/pb_hooks/**", "server/*.go"], "tests": ["twicetest"], "also": true, "_why": "a new write route needs its fire-twice case (29 Dec 2026); also: added to what the other rules pick" },
     { "files": ["server/**"], "tests": ["@server"], "fallback": true }
   ]
 }
