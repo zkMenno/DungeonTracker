@@ -1255,12 +1255,14 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .turnbar:focus-visible{outline:var(--focus-ring);outline-offset:-3px}
 .turnrow{display:flex;align-items:center}
 .turnroll{flex:none;min-height:var(--tap);margin-right:8px}
+@media (max-width:18em){ .turnrow{flex-wrap:wrap} .turnroll{margin:0 8px 8px auto} .turnbar .emo{display:none} .turnround{white-space:nowrap} }   /* large phone text: Roll on its own line, so "Roll Initiative!" stays whole */
 /* two fixed lines instead of wrapped text, so no word is ever left alone on a line: a small "Round 2" label over
    whose turn it is (one line, cut with … for a very long name), and "You're next" as a pill on the right */
 .turntxt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .turnround{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .turnround:has(.turnby),.turnby{display:flex;white-space:pre;min-width:0}   /* (only the name is cut, as in .turnwho below) */
-@media (max-width:359px){ .turnby{display:none} }   /* no room for it: the open list and the bar's spoken name have it */
+/* no room for it (em: large phone text counts as a narrow screen): the open list and the bar's spoken name have it */
+@media (max-width:22.4em){ .turnby{display:none} }
 .turnwho{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .turnwho:has(.turnnm){display:flex;white-space:pre}   /* only the name is cut: "Bartholo… group’s turn" (#1030) */
 .turnnm{min-width:0;overflow:hidden;text-overflow:ellipsis}
