@@ -97,8 +97,9 @@ const B = watch.B, { ok, call, until } = watch;
     const F = (await call(d, '/api/foes/fight?table=' + tid)).j.fight, last = orders[orders.length - 1] || { list: [] }, rows = await d.evaluate(() => document.querySelectorAll('#dmturns .dmturnl li').length);
     ok(how + ': both rolled the Hidden Spies their own way', Object.keys(F.init).some(k => /×2/.test(k)) && Object.keys(F.init).some(k => /^spy 1/.test(k)), [F.init, rows]);
     ok('…the players\' order ends with the Goblin only', last.list.length > 0 && last.list.every(x => /^Goblin/.test(x.n)), [last, F.init]);
-    const mine = await Promise.all([d, m].map(x => x.evaluate(t => JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).init, tid))), flat = i => JSON.stringify(Object.keys(i).sort().map(k => [k, i[k].slice().sort()]));
-    ok('…both screens hold the server\'s links', mine.every(i => flat(i) === flat(F.init)), [F.init, mine]);
+    // (the other screen's save can reach this one a moment after both are done: wait for it)
+    const links = x => x.evaluate(t => JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).init, tid), same = x => until(x, ([t, want]) => { const i = JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).init; return JSON.stringify(Object.keys(i).sort().map(k => [k, i[k].slice().sort()])) === want; }, [tid, JSON.stringify(Object.keys(F.init).sort().map(k => [k, F.init[k].slice().sort()]))]);
+    ok('…both screens hold the server\'s links', await same(d) && await same(m), [F.init, await links(d), await links(m)]);
   }
 
   ok('no errors on the pages', !errs.concat(d.errs, m.errs).length, errs.concat(d.errs, m.errs));
