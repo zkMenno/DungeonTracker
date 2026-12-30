@@ -35,11 +35,12 @@
     const wRead = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n > 0 ? (imp() ? n : n / 0.45) : 0; };
     const isDm = () => { const t = o.table(); return !!t && !!t.dm; };
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
-    const fail = (e, off) => e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.items.failed}}') : off || '{{plain:home.dm.items.offline}}';
+    const fail = (e, off) => e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.items.failed}}') : off || '{{plain:home.dm.items.offline}}';
     const paint = () => { readForm(); o.repaint(); };
     // 🧰 Chests under the library (#297, web/dm-chests.js): it shares this tab's hooks and the library loaded here
     const chests = window.DMChests ? window.DMChests.init(Object.assign({}, o, { lib: () => S.list, repaint: () => paint() })) : null;
 
+    addEventListener('dt-recheck', () => load());   // a give without an answer (sw-register.js onceSend)
     async function load(){
       const t = o.table(); if (!t) return;
       if (S.tid !== t.id) { S.tid = t.id; S.F = null; S.list = null; S.err = false; }   // another table: its own library and seats
@@ -132,7 +133,7 @@
       if (dirty()) { S.gmsg = '{{plain:home.dm.items.giveUnsaved}}'; S.gbad = true; return paint(); }
       if (!to.length) { S.gmsg = '{{plain:home.dm.items.givePick}}'; S.gbad = true; return paint(); }
       S.busy = true; S.gmsg = ''; paint();
-      try { await api('/api/homebrew/' + encodeURIComponent(F.id) + '/give', 'POST', { table: t.id, to, qty: Math.min(99, Math.max(1, Math.floor(+S.qty) || 1)) });
+      try { await window.onceSend(o.pb, '/api/homebrew/' + encodeURIComponent(F.id) + '/give', { table: t.id, to, qty: Math.min(99, Math.max(1, Math.floor(+S.qty) || 1)) });
         S.gmsg = '{{plain:home.dm.items.giveDone}}'; S.gbad = false; S.pick = new Set(); }
       catch (e) { S.gmsg = fail(e); S.gbad = true; }
       S.busy = false; await load();

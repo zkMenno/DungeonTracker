@@ -51,7 +51,7 @@
     sc: { open: false, items: null, undo: false, busy: false, msg: '', ask: '', edit: '', name: '', notes: '', ename: '', enotes: '', info: null, loaded: '' }, token: '', tokenAt: 0 };
   // the server's reason in our words: too big (413, or a cut-off upload: no status) and too many (429, PocketBase's own
   // English "Too Many Requests.") get our texts (#457, break-it B finding 4); else its message, else "didn't go through"
-  const errText = e => e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
+  const errText = e => e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
     : (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
   const send = (path, body, signal) => o.pb.send(path, { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null, signal });
 
@@ -262,16 +262,20 @@
   }
 
   // ── The DM's Scenes panel ───────────────────────────────────────────────────────────────────────────
+  // unsure: a load had no answer (sw-register.js onceSend). Until a read of the list succeeds, a failed one says "may have
+  // gone through", not "didn't", also with the panel closed and opened again; the read that succeeds takes a failed one's line away
+  addEventListener('dt-recheck', () => { if (o && st.sc.items) list(); });
   async function list() {
-    try { const r = await send('/api/board/scene', { op: 'list' }); st.sc.items = r.items || []; st.sc.undo = !!r.undo; st.sc.info = r; }
-    catch (e) { st.sc.items = st.sc.items || []; st.sc.msg = errText(e); }
+    try { const r = await send('/api/board/scene', { op: 'list' }); st.sc.items = r.items || []; st.sc.undo = !!r.undo; st.sc.info = r; st.sc.unsure = false; if (st.sc.bad) { st.sc.bad = false; st.sc.msg = ''; } }
+    catch (e) { st.sc.items = st.sc.items || []; st.sc.bad = true; st.sc.msg = st.sc.unsure ? '{{plain:common.once.unsure}}' : errText(e); }
     if (st.sc.open) paintSc();
   }
   async function scAct(body, done) {
     if (st.sc.busy) return;
-    st.sc.busy = true; st.sc.msg = body.op === 'load' || body.op === 'undo' ? '{{plain:board.scenes.loading}}' : ''; paintSc();
-    try { const r = await send('/api/board/scene', body); st.sc.msg = ''; if (done) await done(r); }
-    catch (e) { st.sc.msg = errText(e); }
+    st.sc.busy = true; st.sc.bad = false; st.sc.msg = body.op === 'load' || body.op === 'undo' ? '{{plain:board.scenes.loading}}' : ''; paintSc();
+    // a load copies maps, so it gets 30 s; sent twice it must not put the scene over the one Undo (sw-register.js onceSend)
+    try { const r = await (body.op === 'load' ? window.onceSend(o.pb, '/api/board/scene', Object.assign({ table: o.tid }, body), 30000) : send('/api/board/scene', body)); st.sc.msg = ''; if (done) await done(r); }
+    catch (e) { st.sc.msg = errText(e); if (e && e.unsure) { st.sc.unsure = true; st.sc.loaded = ''; } }   // (which scene lies there now isn't known)
     st.sc.busy = false; await list();
   }
   async function laid(r) {
