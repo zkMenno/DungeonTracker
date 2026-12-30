@@ -266,12 +266,13 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
             .finally(() => { busy = false; if (again && live) { again = false; read(); } }); };
         const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };
         read();
+        addEventListener('dt-recheck', soon);   // a pick without an answer (sw-register.js onceSend)
         const sub = window.liveSub(pb, () => pb.realtime.subscribe('dt/chests/' + id, soon));
         const conn = window.onReconnect(pb, () => { if (live) soon(); }, sub.ready);
-        return () => { live = false; clearTimeout(timer); sub.stop(); conn(); };
+        return () => { live = false; clearTimeout(timer); removeEventListener('dt-recheck', soon); sub.stop(); conn(); };
       },
       open: id => pb.send('/api/chests/' + encodeURIComponent(id) + '/open', { method: 'POST', body: { char: ch.id }, requestKey: null }),
-      pick: (id, i, on) => pb.send('/api/chests/' + encodeURIComponent(id) + '/pick', { method: 'POST', body: { char: ch.id, i, on }, requestKey: null }),
+      pick: (id, i, on) => window.onceSend(pb, '/api/chests/' + encodeURIComponent(id) + '/pick', { char: ch.id, i, on }),
     } : null,
     // a handout's picture as an address for <img>: an upload through a file token (the phone copy unless big), an art-library
     // picture fetched with the sign-in header (GET /api/art/… needs it) as a data: address (the CSP allows no blob:
@@ -392,8 +393,8 @@ function giftsApi(pb, me, ch, mine){
       try { localStorage.setItem(KEY, JSON.stringify({ list: api.list, people: api.people, as: api.as })); } catch (_) {}
       return list;
     },
-    give: (to, src, qty) => send('', 'POST', { from: ch.id, src, qty, to }),
-    take: (by, src, qty) => send('/take', 'POST', { by, from: ch.id, src, qty }),
+    give: (to, src, qty) => window.onceSend(pb, '/api/gifts', { from: ch.id, src, qty, to }),
+    take: (by, src, qty) => window.onceSend(pb, '/api/gifts/take', { by, from: ch.id, src, qty }),
     accept: id => dmIds.has(id) ? dmSend(id, 'accept') : send('/' + encodeURIComponent(id) + '/accept', 'POST'),
     decline: id => dmIds.has(id) ? dmSend(id, 'decline') : send('/' + encodeURIComponent(id) + '/decline', 'POST'),
     cancel: id => send('/' + encodeURIComponent(id), 'DELETE'),

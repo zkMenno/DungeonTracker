@@ -8,10 +8,13 @@
 #   • a field both changed keeps the screen's (it changed it itself), a copy the screen removed stays removed
 #   • a save sent again after a lost answer (same src, same v) never lays its own change twice
 #   • a save based on the stored version merges nothing; a save without v is the last save winning, as before
+#   • a hit from the table screen in the same instant as a DM's save is never lost (#1181): HITS collisions (default 200),
+#     the save up to 8 ms after the hit. The forced case, which fails every time without the fix, is
+#     tools/test/hurt-note.js; the DM, a co-DM and two screens at once: oncetest.py
 #   • a new fight record at the same table (a DM change) never gets the old fight's notes
 # Own account (fst1), a code table it makes itself: no D&D Beyond answers.
 # Run: python3 tools/test/web/foesstaletest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import os, json, sys
+import json, os, random, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _http import req, user, check, all_ok, _su   # the shared test helpers (#534)
 SU = _su()
 cp = lambda f, i: next((c for c in f['copies'] if c['id'] == i), None)
@@ -109,6 +112,31 @@ s,m = req('POST','/api/tables',{'name':'Other table','dm':True},t2); T2 = m['tab
 s,r = req('POST','/api/foes/fight',{'table':T2,'fight':START},t2)
 s,r = req('POST','/api/foes/fight',{'table':T2,'fight':START,'v':0},t2)
 check('another DM\'s table: a save on version 0 lays nothing from this table', s==200 and all(c['hp']==20 and c['cond']==[] for c in r['fight']['copies']) and 'merged' not in r, r)
+
+# #1181: hits and the DM's saves in the same instant. A new DM and table every 100 rounds (120 fight saves a minute an account)
+from screenjoin import screen_join
+def at_once(*fs):
+    go, out = threading.Barrier(len(fs)), [None] * len(fs)
+    def run(i): go.wait(); out[i] = fs[i]()
+    th = [threading.Thread(target=run, args=(i,)) for i in range(len(fs))]; [x.start() for x in th]; [x.join() for x in th]; return out
+BIG = {'types':{'gob1':gob},'copies':[{'id':i,'t':'gob1','name':i,'max':9999,'hp':9999,'cond':[]} for i in ('gobc1','gobc2')],'num':{'gob1':2},'init':{},'lair':False}
+HITS, lost, bad, rounds, made = int(os.environ.get('HITS', '200')), 0, [], 0, []
+while rounds < HITS:
+    k = len(made); d, _ = user('fsh%d' % k); m = req('POST','/api/tables',{'name':'Hits','dm':True},d)[1]['table']['id']; made.append((d, m))
+    v = req('POST','/api/foes/fight',{'table':m,'fight':BIG},d)[1]['v']; req('POST','/api/board/open',{'table':m},d)
+    req('POST','/api/board/layout',{'table':m,'place':[{'k':'f','id':'gobc1','x':1,'y':1,'sz':1,'sp':6}]},d)
+    g = screen_join(req, SU, {'code':req('POST','/api/board/link',{'table':m},d)[1]['code']})[1]['token']
+    hp, fight = 9999, req('GET','/api/foes/fight?table='+m,tok=d)[1]['fight']
+    for n in range(min(100, HITS - rounds)):
+        f = clone(fight); cp(f,'gobc2')['hp'] = 9998 if cp(f,'gobc2')['hp'] == 9999 else 9999; wait = random.random() * .008
+        def save(): time.sleep(wait); return req('POST','/api/foes/fight',{'table':m,'fight':f,'v':v,'src':'lap%dabc' % k},d)
+        a, b = at_once(lambda: req('POST','/api/board/foehp',{'table':m,'id':'gobc1','delta':1},g), save)
+        x = req('GET','/api/foes/fight?table='+m,tok=d)[1]; fight, v, now = x['fight'], x['v'], cp(x['fight'],'gobc1')['hp']; rounds += 1
+        if a[0] != 200 or b[0] != 200: bad.append([a, b[0]])
+        elif now != hp - 1: lost += 1
+        hp = now
+check('%d hits in the same instant as a DM save: none lost, none counted twice' % rounds, not lost and not bad, [lost, bad[:3]])
+for tk, tb in made: req('POST','/api/tables/delete',{'table':tb},tk)
 
 for tk, tb in [(t, T), (t2, T2)]: req('POST','/api/tables/delete',{'table':tb},tk)
 print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

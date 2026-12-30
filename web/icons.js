@@ -64,3 +64,7 @@
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+// The painting a campaign without a picture of its own gets (#1215; home.css .ab-…): the same one for a campaign every
+// time, on every page and device, worked out from its D&D Beyond id. A code table (a one-shot) has its own.
+window.artBanner = t => 'ab-' + (t.kind === 'code' ? 'oneshot'
+  : ['forest', 'mountain', 'coast', 'crypt', 'desert'][[...String(t.campaign || t.id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 0) % 5]);

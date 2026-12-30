@@ -59,7 +59,7 @@
 
   const st = {
     tables: [], cur: null,                 // the tables you're the DM of, and the one showing
-    read: false, listMsg: '', pics: {},    // the list came in once, what it has to say (a campaign that's gone), its pictures by table (#1213)
+    read: false, listMsg: '', pics: {}, picsRead: false,    // the list came in once, what it has to say (a campaign that's gone), its pictures by table (#1213); picsRead: that list was asked for, so a card without one gets its painting (#1215)
     feed: { table: [], dm: [] },           // the two feeds of the current table
     unsub: [],                             // stops listening to them
     claim: null,                           // {campaign, code, name} while a code is waiting in the description
@@ -142,8 +142,8 @@
       const old = r => { const o = st.pics[r.table]; return o && o.f === r.small && now - o.at < 120000 ? o : null; };
       const token = l.every(old) ? '' : await pb.files.getToken({ requestKey: null });
       st.pics = Object.fromEntries(l.map(r => [r.table, old(r) || { f: r.small, at: now, url: pb.files.getURL(r, r.small, { token }) }]));
-      if (!st.cur && !st.offline) paint();
-    } catch (_) {}   // the plain cards stay
+    } catch (_) {}   // the paintings
+    st.picsRead = true; if (!st.cur && !st.offline) paint();
   }
   // shows one table and listens to its two feeds
   // fresh: t comes straight from the server's list; opened from the list on the screen it may be as old as the page (#1057)
@@ -392,7 +392,7 @@
   // a card: its picture (or its icon, in the same place, so nothing moves when a picture comes in), and one link that covers it
   function campCard(t){
     const on = running(t), n = (t.members || []).length, pic = st.pics[t.id], name = t.name || '{{plain:home.dm.tableTitle}}';
-    return '<li class="card dmcamp"><span class="dmcban" aria-hidden="true"><span class="emo">' + (t.kind === 'campaign' ? '🏰' : '🎟️') + '</span>' + (pic ? '<img src="' + esc(pic.url) + '" alt="" decoding="async">' : '') + '</span>'
+    return '<li class="card dmcamp"><span class="dmcban' + (!pic && st.picsRead ? ' artcard ' + window.artBanner(t) : '') + '" aria-hidden="true"><span class="emo">' + (t.kind === 'campaign' ? '🏰' : '🎟️') + '</span>' + (pic ? '<img src="' + esc(pic.url) + '" alt="" decoding="async">' : '') + '</span>'
       + '<div class="dmcampt"><h3>' + esc(name) + '</h3><p class="small muted">' + kindText(t) + (t.dm ? '' : '. {{home.dm.kindCodm}}') + '</p>'
       + '<p class="small">' + (n ? n === 1 ? '{{home.dm.chars1}}' : esc('{{plain:home.dm.chars n=' + n + '}}') : '{{home.dm.nobody}}') + '</p>'
       + (on ? '<p class="small dmcfight"><span aria-hidden="true">⚔️</span> ' + esc('{{plain:home.dm.fightOn n=' + Math.max(1, +t.turns.round || 1) + '}}') + '</p>' : '')
