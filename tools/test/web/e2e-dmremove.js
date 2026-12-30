@@ -104,9 +104,15 @@ const B = watch.B, { ok, call, until, poll } = watch;
   ok('…taken out then: still none', await has(d, left), await rows(d));
 
   // ── DM Tools closed everywhere: the stored fight alone takes a removed enemy off the players' order ──
-  await add(1); await roll(); await phone(left.concat('Goblin Warrior')); await calm(d); await m.goto(B + '/'); await d.goto(B + '/');
-  const had = (await call(d, '/api/foes/fight?table=' + tid)).j; await call(d, '/api/foes/fight', { table: tid, v: had.v, fight: Object.assign({}, had.fight, { copies: [] }) });
-  ok('an enemy taken out with DM Tools closed leaves the phone\'s order too', await phone(left), await phoneSays());
+  // The dice don't decide (#1199): both rows the DM typed get an enemy (no roll), and the one whose turn it isn't is taken out.
+  // On its own turn the phone reads "A hidden figure" until the turn passes, on purpose (#1127; turnspublic checks that)
+  await phone(left); await calm(d); await m.goto(B + '/'); await d.goto(B + '/');
+  const save = async f => { const had = (await call(d, '/api/foes/fight?table=' + tid)).j; return (await call(d, '/api/foes/fight', { table: tid, v: had.v, fight: f(had.fight) })).s === 200; };
+  const foe = (id, name) => Object.assign(copy(1), { id, name });
+  ok('set-up: an enemy behind "Goblin 1" and one behind "Boss"', await save(f => Object.assign({}, f, { types: { rmgob1: ty }, copies: [foe('rmcopa', 'Goblin 1'), foe('rmcopb', 'Boss')], init: { 'goblin 1': ['rmcopa'], boss: ['rmcopb'] } })) && await phone(left), await phoneSays());
+  const now = (await call(d, '/api/collections/tables/records/' + tid)).j.turns, out = now.list[now.cur].n === 'Boss' ? 'Goblin 1' : 'Boss';
+  await save(f => Object.assign({}, f, { copies: f.copies.filter(c => c.name !== out) }));
+  ok('an enemy taken out with DM Tools closed leaves the phone\'s order too', await phone(left.filter(n => n !== out)), [out, await phoneSays()]);
 
   ok('no errors on the pages', !d.errs.length && !m.errs.length && !p.errs.length, [d.errs, m.errs, p.errs]);
   await b.close();

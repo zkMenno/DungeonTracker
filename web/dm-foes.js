@@ -441,7 +441,9 @@
     }
     // Live changes to the fight of the table showing only: one subscription, moved when the DM switches table (the
     // old one used to stay, one per table ever opened; #64). Another table's fight is read afresh when it's opened.
-    let sub = { tid: '', id: '', off: null };
+    // late: a change that came in while this screen's own save was under way or waiting. That save's answer can be older
+    // than it (the other screen's save landed just after), so it is looked at again once this one is done (sendNow, #1212)
+    let sub = { tid: '', id: '', off: null }, late = null;
     function listen(tid, id){
       if (!id || !H.pb || tid !== S.tid || sub.id === id) return;
       if (sub.off) sub.off().catch(() => {});
@@ -450,10 +452,14 @@
       const s = window.liveSub(H.pb, () => H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;
         takeFogged(tid, e.record.fogged);   // the fog changes on the board without a new version of the fight
-        const x = F(tid); if (!holds(tid) || ownDirty(x) || diskDirty(tid) || busy.fight[tid] || +e.record.v <= x.v) return;
-        takeFight(tid, e.record.data, +e.record.v);
+        late = { tid, v: +e.record.v, data: e.record.data }; follow(tid);
       }));
       me.off = () => { s.stop(); return Promise.resolve(); };
+    }
+    // takes the newest live change over, unless it is no news or this device still has something of its own to send
+    function follow(tid){
+      const x = F(tid); if (!late || late.tid !== tid || !holds(tid) || ownDirty(x) || diskDirty(tid) || busy.fight[tid]) return;
+      const l = late; late = null; if (l.v > x.v) takeFight(tid, l.data, l.v);
     }
     // the DM switched to a table with no fight on the account yet: the old table's subscription goes now
     function unlisten(){ if (sub.tid && sub.tid !== S.tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
@@ -530,7 +536,7 @@
         else { x.stuck = true; const d = diskEntry(tid); if (!(d && (d.dirty ? d.by !== SRC : +d.v > +x.v))) keepFight(tid); if (e.status === 400 && S.tid === tid) { S.info = '{{plain:home.dm.foes.syncFightBig}}'; H.repaint(); } busy.fight[tid] = false; return; }
       }
       busy.fight[tid] = false;
-      if (x.dirty) fightChanged(tid);
+      if (x.dirty) fightChanged(tid); else follow(tid);
     }
     function start(){
       if (started) return;
