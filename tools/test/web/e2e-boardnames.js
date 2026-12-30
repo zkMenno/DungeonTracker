@@ -96,7 +96,7 @@ const B = watch.B;
   await d.click('#bpop [data-act="closepop"]');
   ok('a player can\'t rename an enemy (no board route for it)', (await call(a, '/api/board/name', { table: tid, id: g2, n: 'Bob' })).s === 400);
   // a fourth goblin from the DM screen: the free number
-  await d.goto(B + '/dm.html#combat'); await d.waitForSelector('[data-foeadd]');
+  await watch.openTable(d, 'combat'); await d.waitForSelector('[data-foeadd]');
   await d.click('[data-foedn]'); await d.click('[data-foedn]'); await d.click('[data-foeadd]');
   await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 4);
   ok('a fourth goblin takes the free number, and Grik keeps his name', JSON.stringify((await names()).slice().sort()) === '["Goblin 1","Goblin 2","Goblin 3","Grik"]', await names());

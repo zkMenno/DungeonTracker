@@ -58,7 +58,7 @@ const SHOTS = [
     await p.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, r => r.abort()); await p.goto('about:blank');
     await p.setContent(t.body.split('{OTP}').join('48210793'), { waitUntil: 'load' }); }, { signed: true }],
   // (the DM screen listens live, so "network idle" never comes either: wait for it to draw past "Loading…"; #193)
-  ['dm', '/dm', null, { signed: true, ready: '#dm .dmintro' }],
+  ['dm', '/dm', null, { signed: true, ready: '#dmmake' }],
 ];
 const VIEWS = [['phone', 390, 844], ['desk', 1280, 860]];
 

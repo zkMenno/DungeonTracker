@@ -125,7 +125,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     // X's DM screen still open in another tab saves its switches once more, after the home page wiped the laptop for Y
     // (the case the flag is for: the wipe alone has already run)
     await L.evaluate(() => localStorage.setItem('dm-foes-prefs', JSON.stringify({ hid: false, each: true, rollHp: true })));
-    await L.goto(B + '/dm.html'); await L.waitForSelector('#dm');
+    await watch.openTable(L); await L.waitForSelector('#dm');
     ok('Y opens the DM screen: the flag is used up', await watch.until(L, () => !localStorage.getItem('dt-prefs-noseed'), null, 10000));
     const yp = await prefs(Y);
     ok('…and Y\'s record holds none of X\'s switches', !('foeEach' in (yp.p || {})) && !('foeHid' in (yp.p || {})) && !('foeRollHp' in (yp.p || {})), yp);

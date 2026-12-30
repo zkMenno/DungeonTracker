@@ -177,7 +177,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     };
     // on its Rolls tab: a hidden tab's card is drawn when it shows, and since #528 the feed's first read waits for the
     // live subscription, so it lands after the first paint (it used to race it)
-    const dm = await opened(d, B + '/dm.html#rolls', '#dmfeed .rlrow'), sheet = await opened(h, h.url(), '#vitals');
+    const dm = await opened(d, B + '/dm.html?table=' + new URL(d.url()).searchParams.get('table') + '#rolls', '#dmfeed .rlrow'), sheet = await opened(h, h.url(), '#vitals');
     const feeds = o => Object.keys(o).filter(k => /^roll_feeds/.test(k));
     ok('#525: the DM screen reads each roll feed once when it opens (table and DM feed)', feeds(dm).length === 2 && feeds(dm).every(k => dm[k] === 1), dm);
     ok('#525: …and the table record once (the campaign id fetched once)', Object.keys(dm).filter(k => /^tables/.test(k)).every(k => dm[k] === 1), dm);
@@ -273,7 +273,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.fill('#dmname', 'Side quest'); await d.click('#dmmakego');
   await d.waitForFunction(() => /Side quest/.test((document.querySelector('.dmname') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
   await dmTab(d, 'party');
-  ok('📚 Party sheets on a code table: no sheets, "a table without a D&D Beyond campaign"', await d.evaluate(() => { const c = document.querySelector('#dmparty'); return !!c && !c.querySelector('a') && /without a D&D\sBeyond campaign/.test(c.textContent); }));
+  ok('📚 Party sheets on a code table: no sheets, "a quick campaign has none"', await d.evaluate(() => { const c = document.querySelector('#dmparty'); return !!c && !c.querySelector('a') && /quick campaign has no party sheets/.test(c.textContent); }));
   await dmTab(d, 'settings');
   await d.route('**/api/tables/delete', r => r.abort('failed'));   // no answer at all (the connection dropped)
   await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});

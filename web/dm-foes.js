@@ -162,7 +162,7 @@
       prefsIn();
     }
     S.fight = cleanFight(tid ? getJ(fightKey()) : null);
-    SY.unlisten(); if (tid) SY.fightOpen(tid);
+    SY.unlisten(); if (tid) SY.fightOpen(tid); else SY.release();   // (no table shows, DM Tools' list: another tab may have this fight, #1213)
   }
   // ── The three switches (#699: on the account) ──
   // account key → this screen's name; S.pf: the values last taken in, so a tap sends only the switch it changed
@@ -363,9 +363,10 @@
         const mine = owed.filter(o => o.turn === me.tid); owed = owed.filter(o => o.turn !== me.tid); mine.forEach(turnDo);
         fightOpen(me.tid); }
     });
+    function release(){ if (!ask) return; const old = ask; ask = null; if (own === old.tid) own = ''; dropSub(old.tid); letGo(old); }
     function claim(tid){
       if (!LOCKS || !tid || (ask && ask.tid === tid)) return;
-      if (ask) { const old = ask; ask = null; if (own === old.tid) own = ''; dropSub(old.tid); letGo(old); }
+      release();
       const ac = new AbortController(), me = ask = { tid, rel: null, stop(){ ac.abort(); if (me.rel) me.rel(); } }, got = gotFor(me);
       navigator.locks.request(lockName(tid), { ifAvailable: true }, l => {
         if (l) return got();
@@ -557,7 +558,7 @@
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, seek, take, holds, turnOwed, isRead, saveNow: () => { clearTimeout(T.fight[S.tid]); fightSend(S.tid); }, unsaved: () => diskDirty(S.tid), st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, release, seek, take, holds, turnOwed, isRead, saveNow: () => { clearTimeout(T.fight[S.tid]); fightSend(S.tid); }, unsaved: () => diskDirty(S.tid), st };
   };
 
   const alive = c => c.hp > 0;
@@ -612,5 +613,5 @@
   // stat blocks it may link (My enemies by id; the book's monsters of the edition the book card shows)
   const types = () => (ensure(), S.lib.map(t => ({ id: t.id, name: t.name })));
   const book = async () => { ensure(); const ed = S.book.ed; await loadBook(ed); const D = S.book.data[ed]; return { ed, list: D ? D.m.map(m => ({ i: m.i, n: m.n })) : null }; };
-  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { card, initBtn, toRoll, stuck, allDown, label, endFight, away: () => !!S.away, unsaved: () => SY.unsaved(), ready: readyCount, alive: aliveRow, gone: goneRow, typed: typedRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, isRead: () => { ensure(); return SY.isRead(S.tid); }, seek: () => SY.seek(), escape: () => escapeKey() }; } };
+  window.DMFoes = { addNpc, framedPic, look: lookSvg, types, book, init: hooks => { H = hooks; AP = window.AcctPrefs({ pb: H.pb, seed: prefsSeed, on: () => { if (S.libRead) { prefsIn(); keepPrefs(); H.repaint(); } } }); SY = makeSync(); bind(H.root); H.root.addEventListener('click', e => { if (e.target.closest('#foeuse')) SY.take(); }); SY.start(); AP.start(); return { look: ensure, card, initBtn, toRoll, stuck, allDown, label, endFight, away: () => !!S.away, unsaved: () => SY.unsaved(), ready: readyCount, alive: aliveRow, gone: goneRow, typed: typedRow, down: downRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, isRead: () => { ensure(); return SY.isRead(S.tid); }, seek: () => SY.seek(), escape: () => escapeKey() }; } };
 })();

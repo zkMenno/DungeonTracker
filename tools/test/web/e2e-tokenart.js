@@ -79,7 +79,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
   await d.screenshot({ path: OUT + '/tokenart-dm-laptop.png' });
 
   // the DM's enemy form: a Wolf with the look Beast
-  await d.goto(B + '/dm.html#combat'); await d.waitForSelector('#dmlib');
+  await watch.openTable(d, 'combat'); await d.waitForSelector('#dmlib');
   await d.click('#foenew'); await d.waitForSelector('#foelook');
   await d.fill('#foename', 'Wolf'); await d.fill('#foehp', '11'); await d.selectOption('#foelook', 'beast'); await d.click('#foesave');
   await d.waitForFunction(() => [...document.querySelectorAll('.foetype b')].some(x => x.textContent === 'Wolf'));

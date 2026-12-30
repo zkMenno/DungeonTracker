@@ -1,10 +1,14 @@
 // ── DM screen (/dm; built by tools/build.js from src/dm.html, texts in src/text/home.json → dm.*) ─────────────
 // The page for a campaign's DM (shared rolling 1c, spec: the D&D project doc _archive/spec-shared-rolling.md; server: server/pb_hooks/table.pb.js).
-//   1. Become the DM: paste the D&D Beyond campaign link → POST /api/dm/check. The server says yes straight away when
+//   0. The first screen (#1213): "Choose a campaign", a card per campaign you run or co-run (a running fight first, then the
+//      one opened last here), under it Quick campaign and Missing a campaign?. The address says what shows: /dm the
+//      list, /dm?table=<id>#<tab> that campaign, so a reload, Back and two tabs on two campaigns work (route, go).
+//      The list follows nothing live and sends nothing.
+//   1. Become the DM ("Missing a campaign?"): paste the D&D Beyond campaign link → POST /api/dm/check. The server says yes straight away when
 //      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
 //      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
-//   2. The table: who's at it, a picker when you run several, and "Stop being the DM". A code table (phase 2b) also
-//      shows its code, a new code and ✕ to take a character off (both ask first, in place); "Run a table without a campaign" makes one.
+//   2. The campaign: who's at it and "Stop being the DM". A quick campaign (a code table, phase 2b) also shows its code
+//      (on the Overview too while nobody is at it), a new code and ✕ to take a character off (both ask first, in place).
 //   ⚔️ Turn order: the initiative rolls since "New fight", highest first; Next turn, the round and End fight are kept on
 //      this device first, then sent to the server (POST /api/tables/turns), so the players at the table see the order on
 //      their sheets, live (engine §23b). A roll behind the screen goes out with its name but without its number.
@@ -39,8 +43,7 @@
 //      for an answer with Take back. The co-DM has it too (O3a); its script loads at the tab's first open, like the NPCs'.
 // Layout (#357, spec: the project doc claude/dm-screen-spec.md): a header with the table's name, then seven tabs:
 //   🏰 Overview (the party from the board's summary with AC, the initiative now with Next turn, the last 3 rolls), 🍻 Party (who's seated, 6 and 8), ⚔️ Combat (the
-//   turn order and 5), 🎭 NPCs (10), 🎁 Items (11), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's table controls, 7, Run another campaign: it leads to
-//   becoming the DM of another campaign and to a table with a code, as #322 left it).
+//   turn order and 5), 🎭 NPCs (10), 🎁 Items (11), 🎲 Rolls (3 and 4) and ⚙️ Settings (2's controls, 7).
 //   On a phone a round 🎲 opens Your dice over any tab; on a laptop the header's 🎲 Your dice does, and the page widens.
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
 // besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
@@ -57,7 +60,7 @@
 
   const st = {
     tables: [], cur: null,                 // the tables you're the DM of, and the one showing
-    adding: /[?&]new\b/.test(location.search),   // "Run another campaign" is open (#322): the become / make cards, not the table
+    read: false, listMsg: '', pics: {},    // the list came in once, what it has to say (a campaign that's gone), its pictures by table (#1213)
     feed: { table: [], dm: [] },           // the two feeds of the current table
     unsub: [],                             // stops listening to them
     claim: null,                           // {campaign, code, name} while a code is waiting in the description
@@ -91,31 +94,73 @@
   // through" when there's none or the connection is gone (the list is read again, so the table stays; sweep #70)
   const failText = e => (navigator.onLine && e && e.status ? errText(e) : '') || '{{plain:home.dm.actionFailed}}';
 
-  async function loadTables(){
-    let list = [];
+  // quiet: a second look in the background (back on the list, a campaign just opened from it): one that fails changes
+  // nothing. Only the newest answer counts: an older one doesn't know a campaign made since
+  let loadN = 0;
+  async function loadTables(quiet){
+    const n = ++loadN; let list = [];
     // offline or the server unreachable: say so (with Try again) instead of showing "Become the DM"
-    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm || t.codm); st.offline = false; }   // and the tables you're co-DM of (#419)
-    catch (e) { if (!window.loginGone || !window.loginGone(e)) { st.offline = true; return paint(); } list = []; }
-    st.tables = list;
-    // ?table=<id>: Run as DM on a campaign's card on the home page (#322); else the table run last on this device
-    // (read once: dropped from the address, so a later reload of the list keeps the table picked since; review #322)
-    const q = new URLSearchParams(location.search), asked0 = q.get('table'), want = asked0 || store.get('dm-table');
-    if (q.has('table')) { q.delete('table'); try { history.replaceState(null, '', '/dm' + (q.toString() ? '?' + q : '')); } catch (_) {} }
-    // a ?table= link to a table that's gone or not yours: say so instead of quietly showing another one (#455, break-it N3)
-    if (asked0 && !list.some(t => t.id === asked0)) { st.tableMsg = '{{plain:home.dm.tableGone}}'; if (!list.length) { st.msg = st.tableMsg; st.bad = true; } }
-    pick(list.find(t => t.id === want) || list[0] || null, true);
+    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm || t.codm); }   // and the tables you're co-DM of (#419)
+    catch (e) { if (quiet || n !== loadN) return; if (!window.loginGone || !window.loginGone(e)) { st.offline = true; return paint(); } }
+    if (n !== loadN) return;
+    st.offline = false; st.read = true; st.tables = list;
+    // the campaign on the screen is as it was: not drawn again under the DM's hands (its turn order comes in live)
+    const same = t => JSON.stringify([t.name, t.code, t.members, t.dm, t.codm, t.feed, t.dm_feed]), now = quiet && st.cur && list.find(t => t.id === st.cur.id);
+    if (now && asked() === now.id && same(now) === same(st.cur)) return;
+    route(true); if (!st.cur) loadPics();
+  }
+  // ── Which campaign: the address says it (#1213) ─────────────────────────────────────────────────────────────
+  const asked = () => new URLSearchParams(location.search).get('table') || '';
+  const addr = id => id ? '/dm?table=' + encodeURIComponent(id) : '/dm';
+  // shows what the address names; a campaign that's gone or not yours: the list says so (#455, break-it N3)
+  function route(fresh){
+    const id = asked(), t = st.tables.find(x => x.id === id) || null;
+    if (id && !t) { st.listMsg = '{{plain:home.dm.tableGone}}'; try { history.replaceState(null, '', '/dm'); } catch (_) {} }
+    pick(t, fresh);
+  }
+  // to another address of this page: at once from what is known, then the list is read again. The focus goes to the open
+  // tab, or on the list to the campaign just left
+  function go(url){ history.pushState(null, '', url); scrollTo(0, 0); arrive(); }
+  function arrive(){
+    const was = st.cur && st.cur.id; st.listMsg = ''; route(); loadTables(true);
+    const n = st.cur ? $('#dmt-' + st.tab) : document.getElementById('dmgo-' + was) || $('#dmlisth'); if (n) n.focus({ preventScroll: true });
+  }
+  // the same, but an NPC, item or chest not inscribed asks first, in its own form (#1109, #1159)
+  function leaveTo(url){
+    const m = st.cur && unsaved(); if (!m || !tabOk(m.tab)) return go(url);
+    showTab(m.tab); m.askLeave(() => leaveTo(url));
+  }
+  addEventListener('popstate', () => {
+    if (!st.read || asked() === (st.cur ? st.cur.id : '')) return;   // (not read yet: route() follows; only the tab: hashchange)
+    const m = st.cur && unsaved(); if (!m || !tabOk(m.tab)) return arrive();
+    const url = location.href; history.pushState(null, '', addr(st.cur.id) + '#' + st.tab); leaveTo(url);   // Back is done already: this campaign's address again until the DM chose
+  });
+  // the cards' pictures: one list and one file token for them all, as on the home page (#536). A picture keeps its address
+  // for two minutes (a token lasts about three), so it doesn't load again at every look
+  async function loadPics(){
+    try {
+      const l = await pb.collection('table_pics').getFullList({ fields: 'id,collectionId,collectionName,table,small', requestKey: null }), now = Date.now();
+      const old = r => { const o = st.pics[r.table]; return o && o.f === r.small && now - o.at < 120000 ? o : null; };
+      const token = l.every(old) ? '' : await pb.files.getToken({ requestKey: null });
+      st.pics = Object.fromEntries(l.map(r => [r.table, old(r) || { f: r.small, at: now, url: pb.files.getURL(r, r.small, { token }) }]));
+      if (!st.cur && !st.offline) paint();
+    } catch (_) {}   // the plain cards stay
   }
   // shows one table and listens to its two feeds
-  // fresh: t comes straight from the server's list; from the picker it may be as old as the page (#1057)
+  // fresh: t comes straight from the server's list; opened from the list on the screen it may be as old as the page (#1057)
   function pick(t, fresh){
     // the same table again (after New code, ✕ or a reload of the list): keep its feeds and listeners. Listening
     // afresh to the same feeds dropped the live rolls until the page was reloaded (the old listener's late
     // unsubscribe took the new one with it; UX review, 8 Nov)
     if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
+    if (!t && !st.cur) return paint();
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
-    const first = !st.cur;   // the page just opened
+    const first = !!fresh && !st.cur;   // the page just opened
+    // what was open in the campaign left stays behind (a "Delete?" asked there must not show for the next one)
+    Object.assign(st, { tab: '', dice: false, leaving: false, ask: null, tableMsg: '', joinQr: false, initEdit: null, initDraft: {}, initBad: false });
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
-    if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first); }
+    if (!t) { foes.look(); return paint(); }   // the list: nothing to follow, and another tab may have the fight
+    store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first);
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load(); items.load();
   }
@@ -244,7 +289,8 @@
     st.busy = true; st.msg = ''; paintBecome();
     try {
       const r = await api('/api/dm/check', { campaign });
-      if (r.dm) { st.claim = null; st.campLink = ''; st.msg = '{{plain:home.dm.youreDm name=' + (r.name || '') + '}}'; st.bad = false; st.tableMsg = st.msg; addDone(); await loadTables(); }
+      if (r.dm) { st.claim = null; st.campLink = ''; st.msg = '{{plain:home.dm.youreDm name=' + (r.name || '') + '}}'; st.bad = false; const had = st.tables.filter(x => x.dm).map(x => x.id); await loadTables();
+        const t = !st.cur && st.tables.find(x => x.dm && !had.includes(x.id)); if (t) { go(addr(t.id)); st.tableMsg = st.msg; st.msg = ''; paint(); } }
       else if (st.claim && st.claim.campaign === campaign && r.claim === 'yours') { st.msg = '{{plain:home.dm.notYet}}'; st.bad = true; }
       // no code yet, or the one shown is gone (another account's replaced it after half an hour): a fresh one
       else { const c = await api('/api/dm/claim', { campaign }); st.claim = { campaign, code: c.code, name: c.name }; st.msg = ''; }
@@ -333,51 +379,55 @@
   addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href]'), m = a && unsaved();
-    if (!m || !st.cur || st.adding || !tabOk(m.tab) || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !/^http/.test(a.protocol) || a.href.split('#')[0] === location.href.split('#')[0]) return;
+    if (!m || !st.cur || a.dataset.go !== undefined || !tabOk(m.tab) || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !/^http/.test(a.protocol) || a.href.split('#')[0] === location.href.split('#')[0]) return;
     e.preventDefault(); showTab(m.tab); m.askLeave(() => a.click());
   }, true);
-  // Another table from the picker drops the Items tab's open forms (an item, a chest: they belong to the table shown), so
-  // the form asks first (#1159); then back on Settings, where the picker is. An NPC is the DM's own and stays open.
-  function toTable(t){
-    if (!items.dirty()) return pick(t);
-    const s = $('#dmpick'); if (s) s.value = st.cur.id;
-    showTab('items'); items.askLeave(() => { toTable(t); if (!items.dirty()) { showTab('settings'); const n = $('#dmpick'); if (n) n.focus({ preventScroll: true }); } });
-  }
   // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card
   const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
-    repaint: () => { if (st.cur && !st.adding) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
+    repaint: () => { if (st.cur) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
   const secH = (emo, title) => '<h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>';
-  // Becoming the DM of a campaign. Shown when you run no table yet, or after "Run another campaign" (#322: no longer
-  // inside the screen of a table you run, where it read as making a new campaign inside that one; Menno, 20 Nov).
-  function becomeCard(){
-    const c = st.claim;
-    return '<section class="card dmbecome" id="dmbecome">' + secH('🛡️', st.tables.length ? '{{home.dm.addTitle}}' : '{{home.dm.becomeTitle}}') + becomeBody(c) + '</section>';
+  // ── The list (#1213) ──
+  const running = t => !!(t.turns && +t.turns.since);
+  const kindText = t => t.kind === 'campaign' ? '{{home.dm.kindCampaign}}' : '{{home.dm.kindCode}}';
+  // a card: its picture (or its icon, in the same place, so nothing moves when a picture comes in), and one link that covers it
+  function campCard(t){
+    const on = running(t), n = (t.members || []).length, pic = st.pics[t.id], name = t.name || '{{plain:home.dm.tableTitle}}';
+    return '<li class="card dmcamp"><span class="dmcban" aria-hidden="true"><span class="emo">' + (t.kind === 'campaign' ? '🏰' : '🎟️') + '</span>' + (pic ? '<img src="' + esc(pic.url) + '" alt="" decoding="async">' : '') + '</span>'
+      + '<div class="dmcampt"><h3>' + esc(name) + '</h3><p class="small muted">' + kindText(t) + (t.dm ? '' : '. {{home.dm.kindCodm}}') + '</p>'
+      + '<p class="small">' + (n ? n === 1 ? '{{home.dm.chars1}}' : esc('{{plain:home.dm.chars n=' + n + '}}') : '{{home.dm.nobody}}') + '</p>'
+      + (on ? '<p class="small dmcfight"><span aria-hidden="true">⚔️</span> ' + esc('{{plain:home.dm.fightOn n=' + Math.max(1, +t.turns.round || 1) + '}}') + '</p>' : '')
+      + (t.kind === 'code' ? '<p class="small muted">{{home.dm.quickGone}}</p>' : '') + '</div>'
+      + '<div class="row saverow"><a class="btn' + (on ? ' primary' : '') + '" id="dmgo-' + esc(t.id) + '" data-go href="' + esc(addr(t.id) + location.hash) + '" aria-label="' + (on ? '{{attr:home.dm.goOn}}' : '{{attr:home.dm.openIt}}') + ' ' + esc(name) + '">' + (on ? '{{home.dm.goOn}}' : '{{home.dm.openIt}}') + ' <span aria-hidden="true">→</span></a></div></li>';
   }
-  // "Run another campaign" under the table you run, and the way back from there: no page load (the feeds keep listening)
-  const anotherRow = () => '<div class="row dmanother"><button type="button" class="btn quiet" id="dmanother"><span aria-hidden="true">➕</span> {{home.dm.runAnother}}</button></div>';
-  const backRow = () => '<div class="row dmback"><button type="button" class="btn" id="dmbackto"><span aria-hidden="true">←</span> {{home.dm.backToTable}}</button></div>';
-  function addDone(){ st.adding = false; st.makeAsk = false; st.makeName = ''; if (/[?&]new\b/.test(location.search)) try { history.replaceState(null, '', '/dm'); } catch (_) {} }
+  function listHtml(){
+    const last = store.get('dm-table'), rank = t => (running(t) ? 0 : 2) + (t.id === last ? 0 : 1);
+    const list = st.tables.slice().sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
+    return (list.length ? '<h2 class="dmlisth" id="dmlisth" tabindex="-1">{{home.dm.chooseTitle}}</h2>' : '<p class="dmintro muted">{{home.dm.intro}}</p>')
+      + (st.listMsg ? '<p class="dmmsg bad dmlistmsg" role="alert">' + esc(st.listMsg) + '</p>' : '')
+      + (list.length ? '<ul class="dmcamps">' + list.map(campCard).join('') + '</ul>' : '') + '<div class="dmcols dmcols-add">' + makeCard() + becomeCard() + '</div>';
+  }
+  box.addEventListener('error', e => { if (e.target.closest && e.target.closest('.dmcban')) e.target.remove(); }, true);   // a picture that doesn't load: the icon under it
+  // Becoming the DM of a campaign: open when you run none yet, else folded under "Missing a campaign?"
+  function becomeCard(){
+    const c = st.claim, body = becomeBody(c);
+    return st.tables.length ? '<details class="card dmbecome" id="dmbecome"' + (st.missing || c || st.msg ? ' open' : '') + '><summary class="sech"><span class="emo" aria-hidden="true">🛡️</span>{{home.dm.missTitle}}</summary>' + body + '</details>'
+      : '<section class="card dmbecome" id="dmbecome">' + secH('🛡️', '{{home.dm.becomeTitle}}') + body + '</section>';
+  }
   function becomeBody(c){
     return ''
       + '<p class="small muted">{{home.dm.becomeText}}</p>'
-      + '<label class="dmfield"><span class="small muted">{{home.dm.campaignLink}}</span><input id="dmlink" type="url" inputmode="url" autocomplete="off" placeholder="{{attr:home.dm.campaignPh}}" value="' + esc(c ? c.campaign : st.campLink || '') + '"></label>'
+      + '<label class="dmfield"><span class="small muted">{{home.dm.campaignLink}}</span><input id="dmlink" type="url" inputmode="url" autocomplete="off" placeholder="{{attr:home.dm.campaignPh}}" value="' + esc(st.campLink || (c ? c.campaign : '')) + '"></label>'
       + (c ? '<div class="dmcode"><b>{{home.dm.codeTitle}}' + (c.name ? ': ' + esc(c.name) : '') + '</b><p class="small">{{home.dm.codeSteps}}</p>'
           + '<div class="dmcoderow"><code id="dmcodev">' + esc(c.code) + '</code><button type="button" class="btn small" id="dmcopy">{{home.dm.copy}}</button></div></div>' : '')
       + (st.msg ? '<p class="small dmmsg' + (st.bad ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>' : '')
       + '<div class="row saverow"><button type="button" class="btn primary" id="dmcheck"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '{{home.dm.checking}}' : '{{home.dm.check}}') + '</button></div>';
   }
-  // the co-DM's Table tab (#419): what they share with the DM, and the picker when they run or help run several tables
-  function coCard(){
-    const t = st.cur, picker = st.tables.length > 1 ? '<label class="dmfield"><span class="small muted">{{home.dm.pickTable}}</span><select id="dmpick">'
-      + st.tables.map(x => '<option value="' + esc(x.id) + '"' + (x === t ? ' selected' : '') + '>' + esc(x.name || x.id) + '</option>').join('') + '</select></label>' : '';
-    return '<section class="card dmtable dmco" id="dmco">' + secH('🔑', '{{home.dm.tableTitle}}') + '<p class="small">{{home.dm.codmText}}</p>' + picker + '</section>';
-  }
+  // the co-DM's Table tab (#419): what they share with the DM
+  const coCard = () => '<section class="card dmtable dmco" id="dmco">' + secH('🔑', '{{home.dm.tableTitle}}') + '<p class="small">{{home.dm.codmText}}</p></section>';
   function tableCard(){
     const t = st.cur;
-    const picker = st.tables.length > 1 ? '<label class="dmfield"><span class="small muted">{{home.dm.pickTable}}</span><select id="dmpick">'
-      + st.tables.map(x => '<option value="' + esc(x.id) + '"' + (x === t ? ' selected' : '') + '>' + esc(x.name || x.id) + '</option>').join('') + '</select></label>' : '';
     // a code table you made is deleted, not stepped down from (the server refuses that: nobody would run it)
     const leave = t.made ? (st.leaving
       ? '<p class="small">' + esc('{{plain:home.dm.deleteSure name=' + (t.name || '') + '}}') + '</p><div class="row saverow"><button type="button" class="btn" id="dmleaveno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmdelyes">{{home.dm.deleteYes}}</button></div>'
@@ -397,30 +447,36 @@
     const code = t.kind === 'code' || camp ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(t.code) + '</code>'
         + '<button type="button" class="btn small" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
         + (kickable.length ? '<div class="dmkick"><span class="small muted dmkickl">' + (camp ? '{{server.join.removeLabel}}' : '{{home.dm.remove}}') + '</span>' + kickable.map(m => '<button type="button" class="btn small" data-kick="' + esc(m.character) + '" data-name="' + esc(m.name) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + ask + '</div>' : '';
-    return '<section class="card dmtable">' + secH('🔑', '{{home.dm.tableTitle}}') + picker + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
+    return '<section class="card dmtable">' + secH('🔑', '{{home.dm.tableTitle}}') + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
   }
-  // Run a table without a D&D Beyond campaign: a code table with you as its DM (POST /api/tables {name, dm: true})
+  // Quick campaign: a code table with you as its DM (POST /api/tables {name, dm: true}); it opens at once
   function makeCard(){
-    return '<details class="card dmbecome dmmake" id="dmmake"' + (st.makeMsg || st.makeAsk || st.makeName ? ' open' : '') + '><summary class="sech"><span class="emo" aria-hidden="true">🎟️</span>{{home.dm.makeTitle}}</summary>'
-      + '<p class="small muted">{{home.dm.makeText}}</p><label class="dmfield"><span class="small muted">{{home.dm.makeName}}</span><input id="dmname" maxlength="60" autocomplete="off" placeholder="{{attr:home.dm.makePh}}" value="' + esc(st.makeName || '') + '"></label>'
-      + (st.makeMsg ? '<p class="small dmmsg bad" role="status">' + esc(st.makeMsg) + '</p>' : '')
-      + (st.makeAsk ? leaveQ('mk', '{{home.dm.makeLeaveSure}}', '{{home.dm.make}}') : '<div class="row saverow"><button type="button" class="btn primary" id="dmmakego">{{home.dm.make}}</button></div>') + '</details>';
+    return '<section class="card dmbecome dmmake" id="dmmake">' + secH('🎟️', '{{home.dm.makeTitle}}')
+      + '<p class="small muted">{{home.dm.makeText}}</p><label class="dmfield"><span class="small muted">{{home.dm.makeName}}</span><input id="dmname" maxlength="60" autocomplete="off" enterkeyhint="go" placeholder="{{attr:home.dm.makePh}}" value="' + esc(st.makeName || '') + '"></label>'
+      + (st.makeMsg ? '<p class="small dmmsg bad" role="alert">' + esc(st.makeMsg) + '</p>' : '')
+      + '<div class="row saverow"><button type="button" class="btn primary" id="dmmakego"' + (st.working ? ' disabled' : '') + '>{{home.dm.make}}</button></div></section>';
   }
-  // The new table opens at once, which drops an item or a chest not inscribed at the table left: asks here first, before
-  // anything is made (#1159). (A campaign's link needs no question: the table you run stays.) sure: the question was answered
-  async function makeTable(sure){
-    const n = (($('#dmname') || {}).value || '').trim(); if (!n || st.working) return;
-    st.makeName = n; st.makeAsk = !sure && items.dirty();
-    if (st.makeAsk) { st.makeMsg = ''; paint(); $('#mkleaveno').focus(); return; }
-    st.working = true; box.querySelectorAll('#dmmake button, #dmbackto').forEach(b => { b.disabled = true; });   // (no way back to a form the new table is about to close)
-    try { const r = await api('/api/tables', { name: n, dm: true }); st.makeMsg = ''; store.set('dm-table', r.table.id); addDone(); await loadTables(); }
-    catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; paint(); }
-    st.working = false;
+  async function makeTable(){
+    if (st.working) return;
+    const n = (st.makeName = ($('#dmname') || {}).value || '').trim();
+    if (!n) { st.makeMsg = '{{plain:home.dm.makeNoName}}'; paint(); $('#dmname').focus(); return; }
+    st.working = true; st.makeMsg = ''; paint();
+    try { const r = await api('/api/tables', { name: n, dm: true }); st.makeName = '';
+      if (!st.cur) { history.pushState(null, '', addr(r.table.id)); scrollTo(0, 0); }   // (another campaign was opened meanwhile: that one stays)
+      await loadTables(); const b = $('#dmt-' + st.tab); if (b) b.focus({ preventScroll: true }); }
+    catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; }
+    st.working = false; if (!st.cur) paint();
+  }
+  // Delete and Stop being the DM: back to the list
+  async function endTable(path){
+    st.leaving = false;
+    try { await api(path, { table: st.cur.id }); st.tableMsg = ''; history.replaceState(null, '', '/dm'); } catch (e) { st.tableMsg = failText(e); }
+    await loadTables(); const n = !st.cur && $('#dmlisth'); if (n) n.focus({ preventScroll: true });
   }
   async function tableDo(path, body, msg){
     if (st.working) return; st.working = true; st.tableMsg = '';   // one table action at a time (a double tap); the last message goes
     try { await api(path, Object.assign({ table: st.cur.id }, body)); st.tableMsg = msg; } catch (e) { st.tableMsg = failText(e); }
-    await loadTables();   // the same table stays (remembered as dm-table), with its new code and seats
+    await loadTables();   // the same table stays (the address names it), with its new code and seats
     st.working = false;
   }
   // ── 🗺️ Board and the board link (#240) ──────────────────────────────────────────────────────────────
@@ -694,7 +750,7 @@
       else if (st.cur && st.cur.id === tid) { st.unsent = false; st.refused = sig; }
     }
     st.sending = false;
-    if (!st.cur) return;
+    if (!st.cur) return loadTables(true);   // (the list shows now: its card says what this send changed)
     if (st.cur.id !== tid) { const l = st.later, t2 = st.cur.id; st.later = null; return l && +l.at > (st.srvAt[t2] || 0) ? adoptRead(t2, l) : turnsSend(); }   // the table showing now was heard meanwhile, or has something to send
     const later = moved[0] || st.later; st.later = null;
     if (later && st.cur && st.cur.id === tid && (moved.length || +later.at > (st.srvAt[tid] || 0))) return adoptRead(tid, later, moved.length > 0);   // sends again from there if still different
@@ -891,17 +947,19 @@
   const tabsNow = () => co() ? CO_TABS : ALL_TABS;
   const tabOk = k => tabsNow().some(x => x[0] === k);
   const hashTab = () => { const h = location.hash.slice(1); return tabOk(h) ? h : ''; };
+  // the way back to the list (#1213): in the header card, and from 1100 px at the top of the side menu with the campaign's name
+  const allLink = (id, name) => '<a class="dmall" id="' + id + '" data-go href="/dm"><span class="small muted"><span aria-hidden="true">←</span> {{home.dm.allCamps}}</span>' + (name ? ' <b>' + esc(name) + '</b>' : '') + '</a>';
   function headerCard(){
     const t = st.cur;
-    return '<section class="card dmhead" id="dmhead">' + campimg.banner() + '<div class="dmheadt"><h2 class="sech"><span class="emo" aria-hidden="true">🛡️</span><span class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</span></h2>'
-      + '<p class="small muted">' + (co() ? '{{home.dm.kindCodm}}' : t.kind === 'campaign' ? '{{home.dm.kindCampaign}}' : '{{home.dm.kindCode}}') + '</p></div>'
+    return '<section class="card dmhead" id="dmhead">' + campimg.banner() + '<div class="dmheadt">' + allLink('dmallh') + '<h2 class="sech"><span class="emo" aria-hidden="true">🛡️</span><span class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</span></h2>'
+      + '<p class="small muted">' + (co() ? '{{home.dm.kindCodm}}' : kindText(t)) + '</p></div>'
       + '<div class="row dmheadb"><a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
       + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
   }
   // stuck at the top: the strip over the gap above the bar (home.css .hometabs.stuck; QA 27 Nov)
   addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
-  const tabBar = () => '<nav class="hometabs dmtabs" role="tablist" aria-label="{{attr:home.dm.tabs}}" data-title="{{attr:home.dm.title}}">' + tabsNow().map(([k, e, l]) =>
-    '<button type="button" role="tab" id="dmt-' + k + '" data-dmtab="' + k + '" aria-controls="dmp-' + k + '" aria-selected="' + (st.tab === k) + '" tabindex="' + (st.tab === k ? 0 : -1) + '"><span class="dmte" aria-hidden="true">' + e + '</span><span class="dmtl">' + l + '</span></button>').join('') + '</nav>';
+  const tabBar = () => '<nav class="hometabs dmtabs" aria-label="{{attr:home.dm.title}}">' + allLink('dmallm', st.cur.name || '{{plain:home.dm.tableTitle}}') + '<div class="dmtabl" role="tablist" aria-label="{{attr:home.dm.tabs}}">' + tabsNow().map(([k, e, l]) =>
+    '<button type="button" role="tab" id="dmt-' + k + '" data-dmtab="' + k + '" aria-controls="dmp-' + k + '" aria-selected="' + (st.tab === k) + '" tabindex="' + (st.tab === k ? 0 : -1) + '"><span class="dmte" aria-hidden="true">' + e + '</span><span class="dmtl">' + l + '</span></button>').join('') + '</div></nav>';
   // who's seated (from the table card, which moved to Settings). At a campaign table, once its seats are read: a row per
   // seat with a quiet Hide or Unhide (#806; not on your own seat, and not at a code table: D11)
   function seatedCard(){
@@ -936,7 +994,9 @@
       return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';
     }).join('');
     return '<section class="card dmoparty" id="dmoparty">' + secH('🍻', '{{home.dm.ovParty}}')
-      + (rows ? '<ul class="dmopl">' + rows + '</ul>' : O.err ? '<p class="small dmmsg bad" role="status">{{home.dm.ovFailed}}</p>' : O.read ? '<p class="muted">{{home.dm.nobody}}</p>' : '<p class="muted" role="status">{{home.dm.partyLoading}}</p>') + '</section>';
+      + (rows ? '<ul class="dmopl">' + rows + '</ul>' : O.err ? '<p class="small dmmsg bad" role="status">{{home.dm.ovFailed}}</p>' : O.read ? '<p class="muted">{{home.dm.nobody}}</p>' : '<p class="muted" role="status">{{home.dm.partyLoading}}</p>')
+      // a quick campaign nobody is at yet: its code is the next thing to do (#1213)
+      + (!rows && st.cur.kind === 'code' && st.cur.code && !co() && !(st.cur.members || []).length ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div></div>' : '') + '</section>';
   }
   // Overview: the turn order read-only, with Next turn (the full one, with typed numbers and New fight, is in Combat)
   function ovTurnsCard(){
@@ -962,8 +1022,8 @@
       case 'npcs': return npcs.card();
       case 'items': return items.card();
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
-      case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + (st.cur.kind === 'campaign' ? seatedCard() : '') + campimg.card() + anotherRow() + '</div></div>'
-        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + campimg.card() + '</div><div class="dmcol">' + boardCard() + '</div></div>' + anotherRow();
+      case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + (st.cur.kind === 'campaign' ? seatedCard() : '') + campimg.card() + '</div></div>'
+        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + campimg.card() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
     }
     return '';
   }
@@ -974,16 +1034,19 @@
   const fab = () => '<div class="dmdock"' + (diceOver() ? ' hidden' : '') + '><button type="button" class="dmfab" id="dmfab" aria-haspopup="dialog" aria-label="{{attr:home.dm.yourDice}}"' + (diceOver() ? ' hidden' : '') + '><span aria-hidden="true">🎲</span></button></div>';
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
-    const tabs = !!(st.cur && !st.adding);
+    const tabs = !!st.cur;
     if (tabs && !st.tab) st.tab = hashTab() || (turnsGet().on ? 'combat' : 'overview');
     document.body.classList.toggle('dmtabbed', tabs);
+    if (!tabs) {   // (drawn again only when something changed; what is typed or folded open stays)
+      const d = $('#dmbecome'); if (d && d.tagName === 'DETAILS') st.missing = d.open;
+      const html = listHtml(); if (html !== st.listWas || !$('#dmmake')) keepFocus(() => { box.innerHTML = st.listWas = html; });
+      return st.dirty.clear();
+    }
     const left = ($('.dmtabs') || {}).scrollLeft;   // (the tab row scrolls at large text sizes: a redraw keeps its place)
     st.painting = true;   // (a typed-initiative box taken out here fires change: skipped, see paintTurns)
-    try { keepFocus(() => { box.innerHTML = tabs
-      ? '<div class="homelayout dmlayout">' + headerCard() + tabBar() + tabsNow().map(x => panel(x[0])).join('') + '</div>' + diceSheet() + fab()
-      : '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? backRow() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
+    try { keepFocus(() => { box.innerHTML = '<div class="homelayout dmlayout">' + headerCard() + tabBar() + tabsNow().map(x => panel(x[0])).join('') + '</div>' + diceSheet() + fab(); }); } finally { st.painting = false; }
     st.dirty.clear();
-    if (tabs) { const n = $('.dmtabs'); if (left === undefined) tabSeen(); else { n.scrollLeft = left; tabsEdge(); } }
+    if (left === undefined) tabSeen(); else { $('.dmtabs').scrollLeft = left; tabsEdge(); }
   }
   // the tab row at large text sizes (#1073, dm.css): which side has more tabs, and the chosen tab in view
   const tabsEdge = () => { const n = $('.dmtabs'); if (!n) return; const x = n.scrollLeft; n.classList.toggle('morel', x > 4); n.classList.toggle('morer', x < n.scrollWidth - n.clientWidth - 4); };
@@ -996,7 +1059,7 @@
     return n ? Math.max(n.getBoundingClientRect().bottom, (parseFloat(getComputedStyle(n).top) || 0) + n.offsetHeight) : 0; };
   // shows tab k (a tap, ← →, a link inside the page or the address changing); nothing slides
   function showTab(k, focus){
-    if (!tabOk(k) || !st.cur || st.adding) return;
+    if (!tabOk(k) || !st.cur) return;
     const was = st.tab; st.tab = k;
     if (k === 'npcs') npcs.open(); else if (k === 'party') journal.open(); else if (k === 'items') items.open();
     if (k === 'rolls' && st.dice) st.dice = false;   // the tray is in the tab itself now
@@ -1050,7 +1113,7 @@
   const paintTurns = () => { st.painting = true; try { keepFocus(() => { swap('dmturns', turnsCard); swap('dmoturns', ovTurnsCard); }); } finally { st.painting = false; } };
   const paintParty = () => { if (st.cur) { swap('dmparty', partyCard); swap('dmoparty', ovPartyCard); } };   // (the Overview's links come from the list)
   const paintSeats = () => { if (st.cur) keepFocus(() => swap('dmseated', seatedCard)); };
-  const paintOv = () => { if (st.cur && !st.adding) keepFocus(() => swap('dmoparty', ovPartyCard)); };
+  const paintOv = () => { if (st.cur) keepFocus(() => swap('dmoparty', ovPartyCard)); };
   const paintFeed = () => { swap('dmfeed', feedCard); swap('dmolast', ovRollsCard); paintTurns(); };
 
   // Next turn (Combat, and the Overview's copy): the row whose turn starts; an enemy's gets its legendary actions back
@@ -1064,8 +1127,8 @@
   }
   // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
   box.addEventListener('click', async e => {
-    if (e.target.closest('#dmanother')) { st.adding = true; paint(); window.scrollTo(0, 0); return; }
-    if (e.target.closest('#dmbackto')) { addDone(); paint(); return; }
+    const a = e.target.closest('a[data-go]');   // (a new tab or window opens the address itself)
+    if (a) { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); leaveTo(a.href); } return; }
     if (e.target.id === 'dmsheetbg') { diceClose(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.dmtab) return showTab(b.dataset.dmtab);
@@ -1091,10 +1154,7 @@
       case 'dmblinkyes': st.ask = null; return linkDo('/api/board/link');
       case 'dmretry': return loadTables();
       case 'dmmakego': return makeTable();
-      case 'mkleaveyes': return makeTable(true);
-      case 'mkleaveno': { const n0 = st.makeName; addDone(); st.makeName = n0;   // (the table's name waits for the next time)
-        st.tab = 'items'; paint(); showTab('items'); const n = document.getElementById(items.field()); if (n) n.focus(); return; }
-      case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
+      case 'dmdelyes': return endTable('/api/tables/delete');
       case 'dmnewcode': { st.ask = { k: 'code' }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       case 'dmaskno': st.ask = null; paint(); return;
       case 'dmaskyes': { const a = st.ask; st.ask = null; if (!a) return paint();
@@ -1121,12 +1181,11 @@
         turnsSet(Object.assign(o.T, { p: Object.assign({}, o.T.p, { undo: o.id }) })); store.set(initsKey(), o.inits || ''); paintTurns(); const n = $('#dmend'); if (n) n.focus({ preventScroll: true }); return turnsSend(); }
       case 'dmleave': st.leaving = true; st.tableMsg = ''; return paint();
       case 'dmleaveno': st.leaving = false; return paint();
-      case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
+      case 'dmleaveyes': return endTable('/api/dm/leave');
     }
   });
-  box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; if (e.target.dataset.initc) st.initDraft[e.target.dataset.initc] = e.target.value; });
-  box.addEventListener('change', e => { if (e.target.id === 'dmpick') { const t = st.tables.find(x => x.id === e.target.value); if (t) toTable(t); }
-    if (e.target.dataset.initc && !st.painting) initCommit(e.target.dataset.initc, e.target.value); });
+  box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; if (e.target.id === 'dmname') st.makeName = e.target.value; if (e.target.id === 'dmlink') st.campLink = e.target.value; if (e.target.dataset.initc) st.initDraft[e.target.dataset.initc] = e.target.value; });
+  box.addEventListener('change', e => { if (e.target.dataset.initc && !st.painting) initCommit(e.target.dataset.initc, e.target.value); });
   // Escape closes the innermost thing open (DESIGN.md §3.3; #107): a question here (✕, New code, Stop being
   // the DM or Delete), else the enemy tracker's (a question, the Monster book, an open row), and the focus goes back to
   // the button that opened it. Not while the focus is somewhere else on the page (the feedback box has its own).
@@ -1136,7 +1195,6 @@
     const back = sel => { const n = sel && box.querySelector(sel); if (n) n.focus(); };
     if (st.dice && diceOver()) { e.preventDefault(); diceClose(); return; }
     if (st.initEdit) { const c = st.initEdit; st.initEdit = null; st.initBad = false; delete st.initDraft[c]; e.preventDefault(); paintTurns(); return back('[data-initedit="' + CSS.escape(c) + '"]'); }
-    if (st.makeAsk) { st.makeAsk = false; e.preventDefault(); paint(); return back('#dmmakego'); }
     const no = [...box.querySelectorAll('#npcleaveno,#hbleaveno,#chleaveno')].find(n => n.getClientRects().length);   // unsaved text: Escape keeps it
     if (no) { e.preventDefault(); return no.click(); }
     if (st.ask) { const k = st.ask; st.ask = null; e.preventDefault();
@@ -1160,11 +1218,12 @@
 
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
   (async () => {
-    if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent('/dm'); return; }
+    const signIn = '/?next=' + encodeURIComponent('/dm' + location.search + location.hash);   // the campaign and the tab too
+    if (!pb.authStore.isValid) { location.href = signIn; return; }
     // another account's saved foes: gone first (#47); its unsent ones wait for the home page's question (#405 item 7)
     if (!window.claimLocal(pb.authStore.record && pb.authStore.record.id)) { location.replace('/'); return; }
     try { await window.loginCheck(pb); }
-    catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent('/dm'); return; } }
+    catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { window.forcedOut(pb); location.href = signIn; return; } }
     await loadTables();
   })();
 })();

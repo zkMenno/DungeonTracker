@@ -159,7 +159,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     ok('Inscribe offline: says so, and the typed line stays', /offline/.test(await msg(d)) && await d.inputValue('#npcshown') === 'Pours a fine ale', [await msg(d), await d.inputValue('#npcshown')]);
     await d.context().setOffline(false);
     const d2 = await d.context().newPage(); d2.setDefaultTimeout(30000); d2.errs = []; watch(d2, d2.errs);
-    await d2.goto(B + '/dm.html#npcs'); await d2.waitForSelector('#dmnpcs .npcrow'); await openRow(d2, 'Bram');
+    await watch.openTable(d2, 'npcs'); await d2.waitForSelector('#dmnpcs .npcrow'); await openRow(d2, 'Bram');
     await d2.fill('#npcnotes', 'Paid the guild.'); await inscribe(d2, 'Inscribed'); await d2.close();
     const reread = () => d.waitForResponse(r => /\/api\/npcs$/.test(r.url()) && r.request().method() === 'GET');
     let rr = reread(); await inscribe(d, 'another device or tab');
@@ -169,7 +169,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     await d.fill('#npcshown', 'Pours a fine ale'); await inscribe(d, 'Inscribed');
     ok('…and Inscribe goes through without a reload', await msg(d) === 'Inscribed.', await msg(d));
     const other = async notes => { const p = await d.context().newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
-      await p.goto(B + '/dm.html#npcs'); await p.waitForSelector('#dmnpcs .npcrow'); await openRow(p, 'Bram'); await p.fill('#npcnotes', notes); await inscribe(p, 'Inscribed'); await p.close(); };
+      await watch.openTable(p, 'npcs'); await p.waitForSelector('#dmnpcs .npcrow'); await openRow(p, 'Bram'); await p.fill('#npcnotes', notes); await inscribe(p, 'Inscribed'); await p.close(); };
     const srv = async () => (await call(d, '/api/npcs')).j.npcs.find(n => n.name === 'Bram');
     const changed = () => d.waitForFunction(() => /another device or tab/.test(document.querySelector('#npcprof .dmmsg').textContent));
     await other('Upload race.'); let p0 = await srv();
@@ -229,7 +229,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
       await openRow(d, 'Bram'); await d.reload(); await d.waitForSelector('#dmnpcs .npcrow'); ok('…with nothing typed: it doesn\'t', native === 1, native);
       await openRow(d, 'Bram'); await d.fill('#npcnotes', T); await d.click('.top a[href="/"]'); await Promise.all([d.waitForURL(u => u.pathname === '/'), d.click('#npcleaveyes')]);
       ok('…Leave them on a link: goes there, no second question', native === 1, native); d.off('dialog', dlg);
-      await d.goto(B + '/dm.html#npcs'); await d.waitForSelector('#dmnpcs .npcrow'); await openRow(d, 'Bram'); ok('…and the saved notes are as they were', await d.inputValue('#npcnotes') !== T); await d.click('#npcclose'); }
+      await watch.openTable(d, 'npcs'); await d.waitForSelector('#dmnpcs .npcrow'); await openRow(d, 'Bram'); ok('…and the saved notes are as they were', await d.inputValue('#npcnotes') !== T); await d.click('#npcclose'); }
 
     // ── 3. a linked My-enemies type deleted ──
     await dmTab(d, 'combat'); await d.fill('#foebq', 'commoner');
@@ -289,7 +289,7 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     for (const w of [390, 320]) {
       const ctx = await b.newContext({ storageState: state, viewport: { width: w, height: 844 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
       const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs);
-      await p.goto(B + '/dm.html#npcs'); await p.waitForSelector('#dmnpcs .npcrow');
+      await watch.openTable(p, 'npcs'); await p.waitForSelector('#dmnpcs .npcrow');
       const bar = await p.evaluate(() => { const n = document.querySelector('.dmtabs'); return { fits: n.scrollWidth <= n.clientWidth + 1, more: n.matches('.morel,.morer'), clipped: [...n.querySelectorAll('.dmtl')].filter(l => l.scrollWidth > l.clientWidth + 1).map(l => l.textContent) }; });
       ok(w + ' px: the tabs ' + (w === 390 ? 'fit the bar' : 'scroll, with an arrow') + ', no label cut', (w === 390 ? bar.fits : !bar.fits && bar.more) && !bar.clipped.length, bar);
       if (w === 320) { await p.locator('.dmtabs').screenshot({ path: OUT + '/npcs-tabs-320.png' }); await p.screenshot({ path: OUT + '/npcs-list-320.png' }); }
@@ -427,19 +427,19 @@ function png(w, h, px) {   // an RGBA PNG made here (as e2e-bgremove)
     await watch.addChar(c, 'https://www.dndbeyond.com/characters/900000003');
     const tid = await watch.joinCode(c, code);
     ok('the DM names Corwin\'s player co-DM', !!tid && (await call(d, '/api/tables/codm', { table: tid, character: c.cid })).s === 200);
-    await c.goto(B + '/dm.html#npcs'); await c.waitForSelector('.dmtabs', { timeout: 15000 });
+    await watch.openTable(c, 'npcs'); await c.waitForSelector('.dmtabs', { timeout: 15000 });
     const co = await c.evaluate(() => ({ tabs: [...document.querySelectorAll('[data-dmtab]')].map(x => x.dataset.dmtab), panel: !!document.querySelector('#dmp-npcs, #dmnpcs'), show: !!document.querySelector('#npcshow') }));
     ok('co-DM: no NPCs tab, and #npcs opens none', !co.tabs.includes('npcs') && !co.panel && co.tabs.length === 5, co);   // (Overview, Combat, Items #766, Rolls, Table)
     ok('(e) co-DM: no Show the table anywhere on the DM screen', !co.show, co);
 
-    // #1109: typed text in an NPC of their own table, then the table they co-run (no NPCs tab): a link still works, the browser asks
+    // #1109, #1213: typed text in an NPC of their own campaign, then the way to the one they co-run (no NPCs tab): asked first, so nothing unsaved is left where no form shows it
     { const own = (await call(c, '/api/tables', { name: 'Own table', dm: true })).j, dl = []; c.on('dialog', x => { dl.push(x.type()); return x.accept(); });
-      await c.goto(B + '/dm.html'); await c.reload(); await c.waitForSelector('.dmtabs'); await dmTab(c, 'settings');
-      const mine = await c.evaluate(t => [...document.querySelectorAll('#dmpick option')].map(x => x.value).find(v => v !== t), tid);
-      await c.selectOption('#dmpick', mine); await c.waitForSelector('[data-dmtab="npcs"]'); await dmTab(c, 'npcs'); await c.waitForSelector('#npcnew:not([disabled])'); await c.click('#npcnew'); await c.fill('#npcname', 'Half typed');
-      await dmTab(c, 'settings'); await c.selectOption('#dmpick', tid); await c.waitForSelector('[data-dmtab="npcs"]', { state: 'detached' });
+      await watch.openTable(c, 'npcs', own.table.id); await c.waitForSelector('#npcnew:not([disabled])'); await c.click('#npcnew'); await c.fill('#npcname', 'Half typed');
+      await dmTab(c, 'settings'); await watch.toList(c); await c.waitForSelector('#npcleaveno');
+      ok('All campaigns with an NPC not inscribed: asks in its form, the campaign stays', new URL(c.url()).searchParams.get('table') === own.table.id && await c.inputValue('#npcname') === 'Half typed');
+      await c.click('#npcleaveyes'); await c.click('#dmgo-' + tid); await c.waitForSelector('.dmtabs'); ok('…Leave it: the campaign they co-run, no NPCs tab', !(await c.$('[data-dmtab="npcs"]')));
       await c.click('.top a[href="/"]'); const left = await c.waitForURL(u => u.pathname === '/', { timeout: 10000 }).then(() => true, () => false);
-      ok('a link on a table they co-run, with an NPC of their own table not inscribed: the browser asks, then it goes there', left && dl.join() === 'beforeunload', [own, left, dl]); }
+      ok('…and a link there goes on without another question', left && !dl.length, [left, dl]); }
     ok('no page errors', ![d, e, c].some(p => p.errs.length), [d, e, c].map(p => p.errs.slice(0, 3)));
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

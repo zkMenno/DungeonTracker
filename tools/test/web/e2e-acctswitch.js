@@ -388,7 +388,7 @@ const takeShots = async (p, name) => {
   await tabSheet.goto(B + '/' + A.record.username + '/' + chA.ddb_id);
   await tabSheet.waitForSelector('#vitals', { timeout: 20000 });
   await tabSheet.evaluate(() => { localStorage.setItem('bare-play-900000001-dirty', '1'); });
-  await tabDm.goto(B + '/dm');
+  await watch.openTable(tabDm);
   await tabDm.waitForSelector('#dm', { timeout: 20000 });
   await tabDm.evaluate(() => { localStorage.setItem('dm-foes-sync', JSON.stringify({ pend: { f1: { name: 'Goblin' } } })); });
   // Switch A → B from Tab 1 (accept unsent dialog)

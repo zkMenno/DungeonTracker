@@ -6,9 +6,9 @@
 // listens to. A DM at two code tables, Pip's player seated at both:
 //   1. the sheet switches the table it rolls to (Notes → Rolls, "Rolling to") 10 times: none of the other table's
 //      topics (its feed, turn order, handouts) is left
-//   2. the DM screen switches table 10 times (Settings → the picker): the same
+//   2. the DM screen switches table 10 times (over the list, #1213): the same
 // Run: bash tools/verify.sh e2e-subs (a fresh local server with the saved D&D Beyond answers).
-const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
+const { chromium } = require('playwright'), watch = require('./watch');
 const B = watch.B;
 (async () => {
   const { ok } = watch;
@@ -24,9 +24,8 @@ const B = watch.B;
   const d = await make('subd' + t + '@example.test', { width: 1280, height: 900 }); topicsOf(d);
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   const table = async n => {
-    if (await d.$('.dmtabs')) await dmTab(d, 'settings');
-    if (await d.$('#dmanother')) { await d.click('#dmanother'); await d.waitForSelector('#dmmake'); }   // a second table: Run another campaign first (#322)
-    await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', n); await d.click('#dmmakego');
+    if (await d.$('.dmtabs')) { await watch.toList(d); await d.waitForSelector('#dmmake'); }   // a second table: from the list (#1213)
+    await d.fill('#dmname', n); await d.click('#dmmakego');
     await d.waitForFunction(x => ((document.querySelector('.dmname') || {}).textContent || '').includes(x), n);
     return { n, code: await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent),
       id: await d.evaluate(() => document.querySelector('.dmhead a[href^="/board/"]').getAttribute('href').split('/').pop()) };
@@ -59,7 +58,7 @@ const B = watch.B;
   ok('1. …after 10 more switches: none of table B\'s topics left (' + bOnly.join(', ') + ')', s10, last(p));
 
   // ── 2. the DM screen switches table, 10 times ──
-  const dmTo = async x => { await dmTab(d, 'settings'); await d.selectOption('#dmpick', x.id);
+  const dmTo = async x => { if (!(await d.url()).includes(x.id)) await watch.toTable(d, x.id);
     await d.waitForFunction(n => ((document.querySelector('.dmname') || {}).textContent || '').includes(n), x.n); };
   await dmTo(Bt); const db = await settled(d, [Bt.id], [A.id]), dOnB = last(d);
   await dmTo(A); const da = await settled(d, [A.id], [Bt.id]), dbOnly = onlyB(dOnB, last(d));

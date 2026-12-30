@@ -143,7 +143,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     ok('three steps with DM Tools closed', want.length === 3 && third.n === want[2], [want, third]);
     d = await ctx.newPage(); d.setDefaultTimeout(30000); d.errs = []; watch(d, d.errs); open = 0; track(d);
     const sent = []; d.on('request', r => { if (r.url().endsWith('/api/tables/turns') && r.method() === 'POST') { try { sent.push(JSON.parse(r.postData() || '{}')); } catch (_) {} } });
-    await d.goto(B + '/dm.html'); await d.waitForSelector('#dmturns .dmturnl li', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
+    await watch.openTable(d); await d.waitForSelector('#dmturns .dmturnl li', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat');
     ok('DM Tools opened after them shows the third', await shows(d, third.n), await order(d));
     await quiet();
     const after = await dmNow();
@@ -157,7 +157,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     s = await step(1); ok('one more step', s.s === 200 && await shows(d, s.j.dm.n), s); await quiet();
     await d.goto(B + '/privacy'); await d.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(Object.assign(JSON.parse(v), { at: Date.now() + 3600000 }))), [key, old]);
     no = await stub(d, 503); sent.length = 0;
-    await d.goto(B + '/dm.html'); await d.waitForSelector('#dmturns .dmturnl li', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat'); await asked(no, 1);
+    await watch.openTable(d); await d.waitForSelector('#dmturns .dmturnl li', { timeout: 15000, state: 'attached' }); await dmTab(d, 'combat'); await asked(no, 1);
     ok('at load, the read failing: DM Tools shows its own older turn', await onName(d) === third.n, await order(d));
     await roll();
     const kept = await dmNow();
@@ -172,12 +172,12 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     s = await step(1); ok('…and the next change is read as before', s.s === 200 && await shows(d, s.j.dm.n), await order(d)); await quiet();
 
     // ── #1057: a table shown again after another one: its Next turn still goes to the server ───────────────────
-    await dmTab(d, 'settings'); await d.click('#dmanother'); await d.waitForSelector('#dmmake'); await d.evaluate(() => { document.querySelector('#dmmake').open = true; });
+    await watch.toList(d); await d.waitForSelector('#dmmake');
     await d.fill('#dmname', 'Other night'); await d.click('#dmmakego'); await d.waitForFunction(t => localStorage.getItem('dm-table') !== t, tid);
-    await d.waitForSelector('#dmpick', { state: 'attached' });
-    // shows table t ('': the other one) by the picker; for t, waits until its turn has been read and nothing is on its way
+    await d.waitForSelector('.dmtabs');
+    // shows table t ('': the other one) over the list; for t, waits until its turn has been read and nothing is on its way
     const show = async t => { const read = t && d.waitForResponse(r => r.url().includes('/collections/tables/records/' + t), { timeout: 10000 }).catch(() => {});
-      await d.evaluate(t => { const p = document.querySelector('#dmpick'); p.value = t || [...p.options].find(o => !o.selected).value; p.dispatchEvent(new Event('change', { bubbles: true })); }, t); await read; await quiet(); };
+      await watch.toTable(d, t); await read; await quiet(); };
     await show(tid); await dmTab(d, 'combat'); await d.waitForSelector('#dmturns .dmturnl li.on');
     const was = (await dmNow()).key; await d.click('#dmnext');
     let went = false; for (let i = 0; i < 50 && !went; i++) { went = (await dmNow()).key !== was; if (!went) await d.waitForTimeout(100); }
@@ -229,12 +229,12 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     // Next here with a slow send, then the other table: its Next goes out all the same (it was heard during that send)
     await dmTab(d, 'combat'); await newFight(); await show(''); const other = await d.evaluate(() => localStorage.getItem('dm-table')), co2 = Object.assign(theirs(), { table: other, from: [] }); await api('/api/tables/turns', co2); for (const n of ['Zed', 'Yan']) await api('/api/roll', { table: other, dice: [{ n: 1, s: 20 }], mod: 0, kind: 'other', to: 'table', label: 'Initiative ' + n }); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await show(tid); await d.reload(); await d.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(d, 'combat'); await quiet();
     let open1; const gate1 = new Promise(r => { open1 = r; }), slowSend = async r => { if (r.request().method() === 'POST' && (r.request().postDataJSON() || {}).table === tid) await gate1; await r.continue(); };
-    await d.route('**/api/tables/turns', slowSend); await d.click('#dmnext'); await d.evaluate(t => { const p = document.querySelector('#dmpick'); p.value = t; p.dispatchEvent(new Event('change', { bubbles: true })); }, other); await d.waitForResponse(r => r.url().includes('/collections/tables/records/' + other)).catch(() => {}); open1(); await quiet(); await d.unroute('**/api/tables/turns', slowSend);
+    await d.route('**/api/tables/turns', slowSend); await d.click('#dmnext'); await watch.toTable(d, other); await d.waitForResponse(r => r.url().includes('/collections/tables/records/' + other)).catch(() => {}); open1(); await quiet(); await d.unroute('**/api/tables/turns', slowSend);
     const theirAt = async () => ((await api('/api/collections/tables/records/' + other)).j.turns || {}).at, at0 = await theirAt();
     await dmTab(d, 'combat'); await d.click('#dmnext'); ok('…a slow send here, then Next turn on the other table: it reaches the server', await until(async () => await theirAt() !== at0), [at0, await theirAt()]);
     // Next with a slow answer, a quick look at the other table and back while it is open: the next press goes out too
     await show(tid); await dmTab(d, 'combat'); await d.waitForSelector('#dmnext'); await quiet(); let open2; const gate2 = new Promise(r => { open2 = r; }), slowAnswer = async r => { const a = await r.fetch(); await gate2; await r.fulfill({ response: a }); };
-    const sw = t => d.evaluate(t => { const p = document.querySelector('#dmpick'); p.value = t; p.dispatchEvent(new Event('change', { bubbles: true })); }, t), seenRead = t => d.waitForResponse(r => r.url().includes('/collections/tables/records/' + t), { timeout: 10000 }).catch(() => {});
+    const sw = t => watch.toTable(d, t), seenRead = t => d.waitForResponse(r => r.url().includes('/collections/tables/records/' + t), { timeout: 10000 }).catch(() => {});
     await d.route('**/api/tables/turns', slowAnswer, { times: 1 }); await d.click('#dmnext'); let rd = seenRead(other); await sw(other); await rd; await d.waitForTimeout(1000); rd = seenRead(tid);   // (a second's look, as a DM does)
     await sw(tid); await rd; await d.waitForTimeout(200); open2(); await quiet();
     const at1 = (await srv()).at; await dmTab(d, 'combat'); await d.click('#dmnext');
@@ -260,19 +260,19 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     // (End and New fight, no dice: the server shares 15 rolls a minute, and the checks above used them)
     // (room: about 60 sends in the last minute here, so End could be refused (429) and go out only at DM Tools' second retry, 15 s later: #1155)
     await room(); await dmTab(d, 'combat'); await d.click('#dmfight'); const mine2 = (await here()).since, began = await until(async () => (await srv() || {}).since === mine2);
-    await show(''); await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForFunction(t => localStorage.getItem('dm-table') === t, tid); await quiet();
+    await show(''); await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.click('#dmgo-' + tid); await d.waitForSelector('.dmtabs'); await quiet();
     await dmTab(d, 'combat'); await d.click('#dmend'); ok('…the other table deleted: End fight here reaches the server', began && await until(async () => !await srv()), [began, await srv()]);
     await room();
     // the same with a new other table (shown once made): the clean-up empties this one meanwhile; and a send of this one still open
-    const extra = async name => { await dmTab(d, 'settings'); await d.click('#dmanother'); await d.waitForSelector('#dmmake'); await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', name); await d.click('#dmmakego'); await d.waitForFunction(t => localStorage.getItem('dm-table') !== t, tid); await d.waitForSelector('#dmpick', { state: 'attached' }); };
-    const drop = async () => { await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForFunction(t => localStorage.getItem('dm-table') === t, tid); await quiet(); };
+    const extra = async name => { await watch.toList(d); await d.waitForSelector('#dmmake'); await d.fill('#dmname', name); await d.click('#dmmakego'); await d.waitForFunction(t => localStorage.getItem('dm-table') !== t, tid); await d.waitForSelector('.dmtabs'); };
+    const drop = async () => { await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.click('#dmgo-' + tid); await d.waitForSelector('.dmtabs'); await quiet(); };
     await d.click('#dmfight'); const known = await until(async () => (await srv() || {}).since === (await here()).since && (await here()).p === null);
     await extra('Third night'); await empty(); await drop();
     ok('…deleted after the clean-up took this fight away: it ends here and doesn\'t go back', known && await until(async () => !(await here()).on) && !await srv(), [known, await srv(), await here()]);
     await extra('Fourth night'); await show(tid); await dmTab(d, 'combat'); let open3; const gate3 = new Promise(r => { open3 = r; }), late = async r => { const a = await r.fetch(); await gate3; await r.fulfill({ response: a }); };
     await d.route('**/api/tables/turns', late, { times: 1 }); await d.click('#dmfight'); const mine3 = (await here()).since; await until(async () => (await srv() || {}).since === mine3);
-    await d.evaluate(() => { const p = document.querySelector('#dmpick'); p.value = [...p.options].find(o => !o.selected).value; p.dispatchEvent(new Event('change', { bubbles: true })); });
-    await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForFunction(t => localStorage.getItem('dm-table') === t, tid); await d.waitForTimeout(500); open3(); await quiet();
+    await watch.toTable(d);
+    await dmTab(d, 'settings'); await d.click('#dmleave'); await d.click('#dmdelyes'); await d.click('#dmgo-' + tid); await d.waitForSelector('.dmtabs'); await d.waitForTimeout(500); open3(); await quiet();
     await dmTab(d, 'combat'); await d.click('#dmend'); ok('…deleted while a send of this table was open: End fight here reaches the server', await until(async () => !await srv()), [mine3, await srv()]);
 
     // ── a read fails, then the live stream is down while the co-DM starts a new fight: the retry finds that one ─
