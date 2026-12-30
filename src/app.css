@@ -1734,6 +1734,7 @@ a.menulink.homelink .mico{font-size:min(1.6rem,32px);line-height:1;font-weight:7
    room next to ✎ 🗑 and the pick box */
 .dsmine:has(.dsdel.arm) .dsedit,.dsrow:has(.dsdel.arm) .dsw6{display:none}
 .dsrow .dst{overflow:hidden}
+@media (max-width:420px){ .dsrow:has(.dsmine) .dsroll{display:none} }
 /* a narrow phone or a big text size: the dice and the row's buttons on one line, the name under them with the whole
    width, so it breaks between words only (#1184). Your own sets (✎ 🗑) and Reorder (▲ ▼) need it from a wider phone on */
 @media (max-width:24em){
@@ -1744,7 +1745,8 @@ a.menulink.homelink .mico{font-size:min(1.6rem,32px);line-height:1;font-weight:7
   .dsord,.dsgh,.dshint{flex-wrap:wrap;row-gap:6px} .dsord .dst{order:1;flex:1 0 100%} .dsord .jarrows{margin-left:auto} .dsord b{font-size:min(1em,8.2vw)} .msub .dshint>span{flex:1 1 7em}
   .dsrow:has(.dsmine){position:relative;flex-wrap:wrap} .dsrow:has(.dsmine) .dsprev{flex:1 0 100%;flex-wrap:wrap;row-gap:6px} .dsrow:has(.dsmine) .dst{order:1;flex:1 0 100%}
   .dsrow:has(.dsmine) .dsroll{display:none} .dsrow:has(.dsmine) .dspick{position:absolute;top:6px;right:0} .dsmine{position:absolute;top:6px;right:52px}
-  /* "Delete <name>?" takes its own line under the name */
+  /* "Delete <name>?" takes its own line under the name, so both dice can stay */
+  .dsrow:has(.dsdel.arm) .dsw6{display:grid}
   .dsmine:has(.dsdel.arm){position:static;flex:1 0 100%;box-sizing:border-box;padding:0 12px 10px} .dsdel.arm{flex:0 1 auto;max-width:100%;border-radius:22px}
 }
 /* the window: a header, a body that scrolls, and the footer (Delete, Cancel, Save and use) always in view, on a phone
