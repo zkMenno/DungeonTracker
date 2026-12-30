@@ -1,7 +1,7 @@
 # Server test for job #87 (from the overnight sweep #70): a DM's seat follows a still-valid proof, one account can't
 # flood saves, and GET /api/tables answers the same in three queries instead of four per table.
-#   1. DM proof: a DM proven "by account" loses the seat at the nightly re-check once a newer proof by another account
-#      un-verifies their character; a DM proven by code keeps it without a character; an older DM (no dm_how stored)
+#   1. DM proof: the DM check takes the code only (30 Dec 2026). A DM stored as "account" (from before that day) loses the
+#      seat at the nightly re-check once a newer proof by another account un-verifies their character; a DM proven by code keeps it without a character; an older DM (no dm_how stored)
 #      who owns such a character is stored as "account"; /api/dm/leave clears what endDm clears.
 #      The DM check counts against the account's 40 D&D Beyond reads in 10 minutes (#400).
 #   2. Save limits per account: play 150 a minute, characters 200, notes 120 (pb_hooks/_limits.pb.js), and the per-IP
@@ -51,9 +51,19 @@ try:
     s,tb = req('GET','/api/collections/tables/records?filter='+urllib.parse.quote("kind='campaign' && campaign='%d'" % CAMP),tok=SU)
     T = (tb.get('items') or [{}])[0]; tid = T.get('id','')
     check('Proof Hollow has its campaign table', tid)
+    # the DM check takes the code only
     s,x = req('POST','/api/dm/check',{'campaign':str(CAMP)},td1)
-    check('the first account becomes DM "by account" (a verified character on the DM\'s D&D Beyond account)', s==200 and x.get('dm') and x.get('how')=='account', [s,x])
-    check('…and the server stores how (dm_how = account)', tbl(tid).get('dm_how')=='account', tbl(tid))
+    check('no code asked for: not the DM, and nothing is read', s==200 and x.get('dm') is False and x.get('claim')=='gone' and tbl(tid).get('dm')=='', [s,x,tbl(tid).get('dm')])
+    req('PATCH','/api/collections/tables/records/'+tid,{'dm':d3,'dm_ddb_user':DMU,'dm_how':'code','dm_checked':ago(0)},SU)
+    s,f = req('POST','/api/foes/fight',{'table':tid,'fight':{'types':{},'num':{},'init':{},'lair':False,'copies':[]}},td3)
+    s,x = req('POST','/api/dm/check',{'campaign':str(CAMP)},td1)
+    s2,c = req('POST','/api/dm/claim',{'campaign':str(CAMP)},td1)
+    s3,y = req('POST','/api/dm/check',{'campaign':str(CAMP)},td1)
+    check('…the same at a table with a DM, also with a code that isn\'t in the description', s==200 and x.get('dm') is False and s2==200 and s3==200 and y.get('dm') is False and y.get('claim')=='yours' and tbl(tid).get('dm')==d3, [s,x,s2,s3,y,tbl(tid).get('dm')])
+    s,g = req('GET','/api/foes/fight?table='+tid,tok=td3)
+    check('…who keeps the fight', f.get('v') and s==200 and (g or {}).get('fight') is not None and g.get('v')==f.get('v'), [f,s,g])
+    # a seat from before 30 Dec 2026, proven "by account"
+    req('PATCH','/api/collections/tables/records/'+tid,{'dm':d1,'dm_ddb_user':DMU,'dm_how':'account','dm_checked':ago(1)},SU)
     # a newer proof of that character by another account: theirs is verified, the first one's un-verified
     v2 = mk(td2,d2,900000095)
     s,c = req('POST','/api/claim/'+v2['id'],{},td2); code = (c or {}).get('code','')
@@ -88,6 +98,8 @@ try:
     tl, ul = user('proof-limit')
     lim = mk(tl, ul, 900000096)
     req('PATCH','/api/collections/characters/records/'+lim['id'],{'verified':True,'ddb_user':900100097},SU)
+    s,x = req('POST','/api/dm/claim',{'campaign':str(CAMP)},tl)
+    check('…a waiting code (without one the check reads nothing)', s==200 and x.get('code','').startswith('DM-'), [s,x])
     for _ in range(45):
         if req('GET','/api/ddb/900000096',tok=tl)[0] == 429: break
     s,x = req('POST','/api/dm/check',{'campaign':str(CAMP)},tl)

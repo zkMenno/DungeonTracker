@@ -113,15 +113,20 @@ s,t = tables(tg, gpip['id']); s2,t2 = tables(td, pip['id']); check('when another
 
 # ── The DM (phase 1c) ───────────────────────────────────────────────────────────────────────────────────────
 # The fixture campaign Saltreach Crossing (900200001): its DM on D&D Beyond is user 900100003, and its description
-# holds the code DM-FIXT01 (tools/test/fixtures/ddb). (tw,iw): the DM by account; (tx,ix): the DM by code.
+# holds the code DM-FIXT01 (tools/test/fixtures/ddb). Both DMs prove it by code: (tw,iw), who steps down, then (tx,ix).
 (tw,iw),(tx,ix) = user('wren'), user('xan')
 CAMP = 'https://www.dndbeyond.com/campaigns/900200001'
 s,_ = req('POST','/api/dm/check',{'campaign':'not a link'},tw); check('DM check: a link that isn\'t one is refused', s==400)
 s,_ = req('POST','/api/dm/check',{'campaign':'https://www.dndbeyond.com/campaigns/900209999'},tw); check('…a campaign nobody plays here yet: 404', s==404)
 s,r = req('POST','/api/dm/check',{'campaign':CAMP},tw); check('…without proof: not the DM', s==200 and r['dm'] is False, r)
-# (a) by account: wren's own verified character (Kestra, another campaign) is on the DM's D&D Beyond account
+# (a) wren, with a verified character of their own (Kestra, another campaign): the DM check takes the code only
+def by_code(tok, uid):   # as if they pasted their code into the description (the fixture's holds DM-FIXT01)
+    req('POST','/api/dm/claim',{'campaign':CAMP},tok)
+    c = req('GET','/api/collections/dm_claims/records?filter='+urllib.parse.quote("table='%s' && user='%s'" % (T['id'], uid)),tok=SU)[1]['items'][0]
+    req('PATCH','/api/collections/dm_claims/records/'+c['id'],{'code':'DM-FIXT01'},SU); return req('POST','/api/dm/check',{'campaign':CAMP},tok)
 wk = mk(tw,iw,900000003); verify(wk['id']); req('PATCH','/api/collections/characters/records/'+wk['id'],{'ddb_user':900100003},SU)
-s,r = req('POST','/api/dm/check',{'campaign':CAMP},tw); check('(a) a verified character on the campaign DM\'s D&D Beyond account: DM straight away', s==200 and r['dm'] is True and r['how']=='account', r)
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},tw); check('(a) no code asked for: not the DM', s==200 and r['dm'] is False, r)
+s,r = by_code(tw,iw); check('…the code in the description does, and the server stores how', s==200 and r['dm'] is True and r['how']=='code' and req('GET','/api/collections/tables/records/'+T['id'],tok=SU)[1].get('dm_how')=='code', r)
 s,t = tables(tw); D1 = [x for x in t['tables'] if x['id']==T['id']]
 check('the DM gets the table, with its DM feed, without a character there', D1 and D1[0]['dm'] is True and D1[0]['dm_feed'] and D1[0]['feed'], t)
 s,r = roll(tw, {'table':T['id'],'dice':[{'n':1,'s':20}],'mod':2,'label':'Goblin stealth','kind':'check','to':'dm'})
