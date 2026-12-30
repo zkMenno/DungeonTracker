@@ -1,9 +1,9 @@
 /* ============================================================================
    §21 SYNC — D&D Beyond → this sheet, and this sheet's changes → D&D Beyond (start-up is in §99)
    ☰ → Sync opens one window (syncWindow); the server fetches D&D Beyond.
-   Defines: changeListHtml, syncWhen, syncTableHtml, syncFx, syncWindow, syncRun, syncCompact, the update nudge: syncSummary,
+   Defines: syncLast, syncWhen, syncTableHtml, syncFx, syncWindow, syncRun, syncCompact, the update nudge: syncSummary,
    syncDiff, syncRemember, syncChangedCard, syncCard, syncCheck, and choosing what a sync brings in: SYNC_GROUPS,
-   syncStored, syncRows, syncPart, syncMerge, syncPickBox, syncChoose, syncPartApply (called in §99). Uses
+   syncStored, syncRows, syncPart, syncMerge, syncPickBox, syncPlay, syncChoose, syncPartApply (called in §99). Uses
    changes/changesText (§10), compact (§01), GEAR / DDB_INV / keepGear / gearView / mergeAdded (§02), canon / freshState /
    CONDS / COINS / save / hdlKey / tick (§3), confirmBox (§17), setMsg (§15), ls, PACK, DATA, THEME (§02).
    Order: the code that runs at load (wrapping three paint functions, render(), bootStore(), the MutationObserver and
@@ -15,17 +15,14 @@ const syncCompact = full => { surgeKeep(full); return compact(full); };
 
 // ── Sync helpers ───────────────────────────────────────────────────────────────────────────────────────────
 let syncing = false;   // a sync is running: further taps are ignored
-// The change list (from changes()) as a confirm-dialog body, with an optional note under it (HTML).
-function changeListHtml(c, note){
-  return '<ul class="chlist">'+c.map(x=>'<li>'+esc(x.t)+'<span class="chw">'+esc(x.where)+'</span></li>').join('')+'</ul>'+(note?'<p>'+note+'</p>':'');
-}
 
 // ── The Sync with D&D Beyond window ───────────────────────────────────────────────────────────────
 // One window from the ☰ menu. Part 1 lists what differs between this sheet and D&D Beyond (Dungeon Tracker can't
-// write there, so the player changes it on D&D Beyond); part 2 fetches D&D Beyond's version into this sheet, after a
-// second "replace these values?" when something would be lost. A ✓ moment, then the page reloads.
+// write there, so the player changes it on D&D Beyond); part 2 fetches D&D Beyond's version into this sheet; the
+// pick window shows which values played here change. A ✓ moment, then the page reloads.
 // When the character data was last synced, as "23 Oct 2026, 14:05".
-const syncWhen = (t = DATA.syncedAt) => new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const syncLast = () => (DATA.fullAt || '') > DATA.syncedAt ? DATA.fullAt : DATA.syncedAt;   // (a sync of every line keeps syncedAt, #1235)
+const syncWhen = (t = syncLast()) => new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 // Part 1's table: one row per difference, with this sheet's value next to D&D Beyond's.
 // live: the D&D Beyond column comes from a fresh reading (changes(L)): "D&D Beyond now"; else it's the last sync's copy
 function syncTableHtml(c, live){
@@ -69,7 +66,7 @@ function syncLive(raw){
 // Open the Sync window (closing the ☰ menu). D&D Beyond is read first (a spinning die), so the table shows what it
 // has now, not the last sync's copy (Menno, 12 Nov); that same reading is what Sync now brings in, if it's under two
 // minutes old. Can't read it (offline, busy, an error): the last sync's copy, said so. Get D&D Beyond's version → pick what to bring in (syncChoose: every
-// difference ticked; with all of them, a "replace these values?" first when values here would be lost) →
+// difference ticked, with what that does to the values played here on top) →
 // window.SHEET.pull saves the new characters.data on the server → ✓ and reload. A failure shows the message in a dialog.
 async function syncWindow(){
   if (syncing) return;
@@ -83,7 +80,7 @@ async function syncWindow(){
   }
   const c = changes(L || undefined), n = c.length, vals = n===1 ? '{{menu.sync.valuesOne n='+n+'}}' : '{{menu.sync.valuesMany n='+n+'}}';
   const body = '<p class="small muted synclast">{{menu.sync.lastSynced when='+esc(syncWhen())+'}}'
-      + (DATA.partAt && DATA.partAt > DATA.syncedAt ? ' {{menu.sync.partlyOn when='+esc(syncWhen(DATA.partAt))+'}}' : '') + '</p>'
+      + (DATA.partAt && DATA.partAt > syncLast() ? ' {{menu.sync.partlyOn when='+esc(syncWhen(DATA.partAt))+'}}' : '') + '</p>'
     + '<section class="syncpart"><h4 class="synch"><span class="syncno">1</span>{{menu.sync.syncTheValuesIn}}</h4>'
     + (window.SHEET.read && !L ? '<p class="small muted">{{menu.sync.couldNotCheck}}</p>' : '')
     + (n ? '<p>{{menu.sync.dungeonTrackerCanOnly}}</p>' + syncTableHtml(c, !!L)
@@ -126,7 +123,8 @@ async function syncRun(raw){
 // Once D&D Beyond's version is read, the differences between it and the stored character (both compact, §1) are
 // listed with a tick box each (syncPickBox, all ticked): every inventory entry that differs on its own line (by its
 // D&D Beyond inventory id: new, removed, quantity, equipped…), and the rest as one line per group (SYNC_GROUPS).
-// All ticked is a full sync, as before: a new syncedAt, so the tracker starts over. Some ticked: the new stored
+// All ticked: D&D Beyond's whole version and its stats, while coins, used-up items and gifts stay (syncMerge, #1235).
+// Nothing differs: a full sync, with a new syncedAt, so the tracker starts over. Some ticked: the new stored
 // character is the old one with only those parts taken from D&D Beyond (syncPart), saved the same way. It keeps
 // syncedAt and ddbModified, so the tracker carries on, and the update nudge and the next Sync window still show what
 // was left out (D&D Beyond is still different there; when only Usage was left out the nudge takes D&D Beyond's time and
@@ -134,7 +132,7 @@ async function syncRun(raw){
 // follows D&D Beyond in the tracker too (syncPartApply, after the reload): a picked item's drop, unequip, uses and
 // charges clear, Coins brings D&D Beyond's purse, and so on; everything else in the tracker stays as it was.
 // Fields that are about the sync itself, never a difference of their own (inventory is compared item by item).
-const SYNC_META = ['v', 'vFrom', 'syncedAt', 'ddbModified', 'partAt', 'id', 'inventory'];
+const SYNC_META = ['v', 'vFrom', 'syncedAt', 'ddbModified', 'partAt', 'fullAt', 'id', 'inventory'];
 // The groups besides items: k (key), t (its line in the window), f (DATA fields). Two fields are split: classes
 // (each class's features go with 'feats', the rest, levels, subclasses and hit dice, with 'level') and mods (an item's
 // own modifiers, src 'item' for a definition either version lists, go with that item; the rest are 'profs'). Fields
@@ -329,22 +327,31 @@ function syncPart(a, b, keys){
 // What a sync of some parts saves (pick from syncChoose: keys, partAt), from D&D Beyond's answer full. Leaves a note
 // for this device's tracker (syncPartApply runs it after the reload). The Wild Magic surge table on this device
 // (surgeKeep, §2) is only read again when the features come in.
+// Every line ticked (pick.every, #1235): D&D Beyond's whole version, also what no line lists, but with the sync time
+// kept, so no device starts its tracker over; the reset note then copies the stats too (SYNC_STATS). fullAt: the menu's
+// "Last synced" (syncLast).
 function syncMerge(full, pick){
   const keys = pick.keys, a = syncStored(), b = compact(full);
-  if (keys.has('feats')) surgeKeep(full);
-  const out = fitData(syncPart(a, b, keys)); out.partAt = pick.partAt;   // (kept under the server's size limit like compact(), §1)
+  if (pick.every || keys.has('feats')) surgeKeep(full);
+  const out = pick.every ? Object.assign(b, { syncedAt: a.syncedAt, fullAt: pick.partAt }) : fitData(syncPart(a, b, keys));   // (kept under the server's size limit like compact(), §1)
+  out.partAt = pick.partAt;
   // Only Usage left out (#95: off by default, so it differs after most sessions): D&D Beyond's time is taken, so the
   // update nudge waits for its next change instead of asking again every hour; the Sync window still lists them
-  if (syncRows(a, b).every(r => keys.has(r.k) || r.s === 'usage')) out.ddbModified = b.ddbModified;
-  ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(keys, a, b)));
+  if (!pick.every && syncRows(a, b).every(r => keys.has(r.k) || r.s === 'usage')) out.ddbModified = b.ddbModified;
+  // (no room on this device for the note: the values wouldn't follow, so nothing is saved and the player is told)
+  if (!ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(syncOwn(keys, pick.every), a, b)))) throw new Error('{{plain:menu.sync.noRoom}}');
   return out;
 }
+// "Bring in all" also copies the stats: HP, hit dice and uses, slots, conditions (Menno, 30 Dec: "just copy the same
+// stats (HP, etc) from D&D Beyond"). Coins, used-up items and gifts stay unless their own line is in the list (#1235).
+const SYNC_STATS = ['hp', 'uses', 'slots', 'conds'];
+const syncOwn = (keys, every) => every ? new Set([...keys, ...SYNC_STATS]) : keys;
 // What a pick (keys) resets in the tracker: {groups, ids (picked inventory ids), names (their item names, either side),
 // gear ({id: {q, e, a?}}: D&D Beyond's new quantity, equipped flag and, for an item that needs attunement, attuned
 // flag (1 / 0) of each picked item it still lists)}
 function syncResetNote(keys, a, b){
   const ids = [...keys].filter(k => /^i:/.test(k)).map(k => k.slice(2));
-  const names = [...new Set((a.inventory || []).concat(b.inventory || []).filter(i => ids.includes(String(i.id))).map(i => i.name))];
+  const names = [...new Set((a.inventory || []).concat(b.inventory || []).filter(i => ids.includes(String(i.id))).flatMap(i => [i.name, useKey(i.name)]))];   // (uses are counted under the use name: "Rations (1 day)" as Rations)
   // D&D Beyond's quantity, equipped and attuned flags for the picked items, and for every item marked here (dropped,
   // unequipped, attuned; §2 GEAR): any sync clears those marks, so items follow D&D Beyond (Menno, 17 Nov: a spear
   // unequipped here stayed off the sheet through every sync while D&D Beyond had it equipped)
@@ -373,7 +380,7 @@ function syncReset(s, p, f){
   // #95: HP and hit dice follow Usage ('hp', 'uses'), not Level. Level alone keeps the damage taken here: the HP grows
   // (or shrinks) with the max (p.hpUp), and a new class's hit dice start as D&D Beyond has them.
   if (g.has('hp')) ['hp', 'temp', 'dsS', 'dsF'].forEach(take);
-  else if (Number.isFinite(+p.hpUp) && +p.hpUp && typeof s.hp === 'number') s.hp = Math.max(0, s.hp + +p.hpUp);
+  else if (Number.isFinite(+p.hpUp) && +p.hpUp && typeof s.hp === 'number') s.hp = Math.max(s.hp > 0 ? 1 : 0, s.hp + +p.hpUp);   // (a lower maximum never knocks anyone out)
   if (g.has('uses')) take('hd');
   else if (g.has('level') && f.hd && typeof f.hd === 'object') s.hd = Object.assign({}, f.hd, s.hd && typeof s.hd === 'object' ? s.hd : {});
   // (and the hit dice ledger, §3: a new reset point per class at D&D Beyond's number, so older spends on any device stop
@@ -396,9 +403,6 @@ function syncReset(s, p, f){
   names.forEach(n => { if (n in s.spent) s.spent[n] = 0; });
   return s;
 }
-// The table changes (Notes → change list, changes() §10) that bringing in keys would lose: the lines that go away
-// once the picked parts' tracker values are reset. Nothing for a pick that owns none of them (Menno, 4 Nov: taking
-// D&D Beyond's new Oil count must not cost the HP and used items played here).
 // The table changes a sync would warn about: changes() without the marks on items (dropped, unequipped, attuned),
 // since every sync clears those anyway and items follow D&D Beyond (Menno, 17 Nov), so they're no loss to ask about
 function syncChanges(){
@@ -409,12 +413,41 @@ function syncChanges(){
   catch (_) { return changes(); }
   finally { S = keep; }
 }
-function syncLost(keys, a, b){
-  const before = syncChanges(), keep = S;
-  // (Level's HP move with a new maximum, hpUp, keeps the damage taken here: nothing played is lost, so it's left out)
-  try { S = syncReset(JSON.parse(JSON.stringify(S)), Object.assign(syncResetNote(keys, a, b), { hpUp: 0 }), freshState()); const after = changes().map(x => x.t); return before.filter(x => !after.includes(x.t)); }
-  catch (_) { return before; }   // can't tell: warn about all of them
-  finally { S = keep; }
+// What a sync does with the values played here: {to: [{what, here, ddb}] (these change), stay: [{what, here}]}. keys:
+// the picked lines (null: the complete start-over), b: D&D Beyond's version, L: the same as a reading (syncLive).
+// A value that D&D Beyond already has is in neither. Measured from the last sync, not from the change list's Clear, so
+// a cleared change that would be reset still shows (#1235).
+function syncPlay(keys, every, a, b, L){
+  const keep = S, f = freshState(), own = keys && syncOwn(keys, every), to = [], stay = [];
+  const put = (x, gone) => (gone ? to : stay).push(x);
+  try {
+    S = JSON.parse(JSON.stringify(keep)); delete S.base;
+    const mine = syncChanges(), live = new Map(changes(L || undefined).map(x => [x.what, x]));
+    const note = own && syncResetNote(own, a, b);
+    S = own ? syncReset(S, note, f) : f;
+    const left = new Set(changes().map(x => x.what)), hp = S.hp;
+    mine.forEach(x => { const l = live.get(x.what), added = x.ddb === '{{plain:sheet.changes.notThereYet}}';
+      if (!l && !added) return;
+      // (Level alone: HP moves with the maximum, the damage stays)
+      if (own && !own.has('hp') && note.hpUp && x.what === '{{plain:sheet.changes.hitPoints}}') return put({ what: x.what, here: x.here, ddb: hp }, true);
+      put({ what: x.what, here: added ? '' : x.here, ddb: l ? l.ddb : x.ddb }, !added && !left.has(x.what)); });
+  } finally { S = keep; }
+  // what the change list doesn't hold: conditions and exhaustion, companions' HP
+  const none = '{{plain:menu.sync.none}}', names = l => CONDS.filter(c => l.includes(c[1])).map(c => c[0]).join(', ') || none;
+  const on = CONDS.filter(c => (S.cond || {})[c[0]]).map(c => c[0]).join(', ') || none, there = names(b.conditions || []), conds = !own || own.has('conds');
+  if (on !== none && on !== there) put({ what: '{{plain:menu.sync.conditions}}', here: on, ddb: there }, conds);
+  if (S.exh && S.exh !== (+b.exhaustion || 0)) put({ what: '{{plain:menu.sync.gExhaustion}}', here: S.exh, ddb: +b.exhaustion || 0 }, conds);
+  (DATA.creatures || []).forEach(c => { const st = (S.pet || {})[c.id]; if (st && (st.hp !== c.hpMax || st.temp)) put({ what: c.name, here: st.hp + ' HP', ddb: c.hpMax + ' HP' }, !own || own.has('pets')); });
+  return { to, stay };
+}
+// ...as the box on top of the pick window
+function syncPlayHtml(r){
+  if (!r.to.length && !r.stay.length) return '';
+  return '<section class="pkplay"><h4>{{menu.sync.playTitle}}</h4>'
+    + (r.to.length ? '<p class="pkkey">{{menu.sync.playKey}}</p><ul class="pkto">'
+      + r.to.map(x => '<li><b>' + esc(x.what) + '</b><span class="pkv"><span>' + esc(x.here) + '</span> → <b>' + esc(x.ddb) + '</b></span></li>').join('') + '</ul>'
+      : '<p>{{menu.sync.playSafe}}</p>')
+    + (r.stay.length ? '<p class="pkstay"><b>{{menu.sync.playStays}}</b> ' + esc(syncAnd(r.stay.map(x => x.what + (x.here === '' ? '' : ' (' + x.here + ')')))) + '</p>' : '') + '</section>';
 }
 // After the reload of a sync of some parts (this device, your own sheet): the tracker's values for what came in take
 // D&D Beyond's (freshState, §3), as a full sync would for them; the rest stays. A picked item's drop or unequip
@@ -439,7 +472,8 @@ function syncPartApply(){
 // on this device, SKEY + '-syncsec', when the window is confirmed). was: the rows ticked when it opens again (Go back).
 // The main button says "Bring in all" or "Bring in N of M" (none ticked: it can't be pressed); a line under the list
 // names what's left out (a whole section by its name). Resolves to the Set of ticked row keys, or null (Cancel).
-// n: how many table changes this sheet has (Notes → change list): then a line says they stay unless picked.
+// play(keys, every): the box on top with the values played here, what they become and what stays (syncPlayHtml); it
+// follows the ticks. A short list opens with every section unfolded, so the differences show at once (Menno, 30 Dec).
 function syncSecState(){ const v = ls.get(SKEY + '-syncsec'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
 // a list as a phrase: "a", "a and b", "a, b and c"
 const syncAnd = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' {{plain:menu.sync.sAnd}} ' + l[l.length - 1];
@@ -460,18 +494,18 @@ function syncSecLine(sec, rows){
 const syncIsNew = r => !!r.item && r.d.startsWith('{{plain:menu.sync.iNew}}');
 // H4-12 (Menno, 18 Nov, a DM-given item after a boss fight): the Items section opens by itself when D&D Beyond has a
 // new item, its new rows come first, marked with a "New on D&D Beyond" tag, so a sync never hides what it brings.
-function syncPickBox(rows, was, n){
+const SYNC_SHORT = 6;
+function syncPickBox(rows, was, play){
   rows = rows.filter(syncIsNew).concat(rows.filter(r => !syncIsNew(r)));   // (only the Items section has new rows)
   const M = rows.length, mem = syncSecState(), secs = SYNC_SECTIONS.filter(x => rows.some(r => r.s === x.s));
   const dflt = x => typeof mem[x.s] === 'boolean' ? mem[x.s] : x.on, on = r => was ? was.has(r.k) : dflt(SYNC_SECTIONS.find(x => x.s === r.s) || SYNC_SECTIONS[0]);
   const row = r => '<li' + (syncIsNew(r) ? ' class="pknew"' : '') + '><label class="pkrow"><input type="checkbox" data-pk="' + esc(r.k) + '"' + (on(r) ? ' checked' : '') + '><span class="pkt"><b>' + esc(r.t) + '</b><span class="chw">' + (syncIsNew(r) ? '<span class="pknewtag">{{menu.sync.iNew}}</span>' + esc(r.d.slice('{{plain:menu.sync.iNew}}'.length)) : esc(r.d)) + '</span>' + (r.inc ? '<span class="pkinc">' + esc(r.inc) + '</span>' : '') + '</span></label></li>';
-  const sec = x => { const l = rows.filter(r => r.s === x.s), id = 'pks-' + x.s, open = l.some(syncIsNew);
+  const sec = x => { const l = rows.filter(r => r.s === x.s), id = 'pks-' + x.s, open = M <= SYNC_SHORT || l.some(syncIsNew);
     return '<section class="pksec" data-sec="' + x.s + '"><div class="pksh"><button type="button" class="pkhb" data-pf="' + x.s + '" aria-expanded="' + open + '" aria-controls="' + id + '">'
       + '<span class="pkchev" aria-hidden="true"></span><span class="pkt"><b>' + esc(x.t) + '</b><span class="chw pksum">' + esc(syncSecLine(x.s, l)) + '</span></span></button>'
       + '<button type="button" class="sw" role="switch" data-ps="' + x.s + '" aria-checked="false" aria-label="{{attr:menu.sync.secSwitch}} ' + esc(x.t) + '"><span></span></button></div>'
       + '<div class="fold' + (open ? '' : ' shut') + '" id="' + id + '"><div class="foldin"' + (open ? '' : ' inert') + '><ul class="pklist">' + l.map(row).join('') + '</ul></div></div></section>'; };
-  const body = '<p class="pkintro">{{menu.sync.pickIntro}}' + (n ? ' {{menu.sync.pickPlay}}' : '') + '</p>'
-    + '<div class="syncwin syncpick">' + secs.map(sec).join('') + '</div>'
+  const body = '<div class="syncwin syncpick"><div class="pkplayw"></div><p class="pkintro">{{menu.sync.pickIntro}}</p>' + secs.map(sec).join('') + '</div>'
     + '<p class="small pknote" aria-live="polite"></p>';
   let keys = null, mine = null; const flipped = new Set();
   // (Cancel in plain words, whatever the look calls it elsewhere)
@@ -490,7 +524,8 @@ function syncPickBox(rows, was, n){
       sw.setAttribute('aria-label', '{{plain:menu.sync.secSwitch}} ' + x.t + (k && k < t.length ? ' {{plain:menu.sync.secSome n='+k+' total='+t.length+'}}' : ''));
       el.querySelector('.pksum').textContent = syncSecLine(x.s, rows.filter(r => r.s === x.s)) + (k && k < t.length ? ' {{plain:menu.sync.secSome n='+k+' total='+t.length+'}}' : ''); });
     note.innerHTML = !n ? '{{menu.sync.pickNothing}}' : left.length ? '{{menu.sync.leftOut list='+esc(left.join(', '))+'}} {{menu.sync.pickKeep}}' : '';
-    note.hidden = !note.innerHTML; };
+    note.hidden = !note.innerHTML;
+    if (play) w.querySelector('.pkplayw').innerHTML = play(new Set(ticks.filter(x => x.checked).map(x => x.dataset.pk)), n === M); };
   w.addEventListener('change', paint);
   w.addEventListener('click', e => {
     const sw = e.target.closest('[data-ps]');
@@ -502,26 +537,18 @@ function syncPickBox(rows, was, n){
   paint();
   return box.then(v => { if (v && mine) ls.set(SKEY + '-syncsec', mine); return v ? keys : null; });
 }
-// After D&D Beyond's answer full is read: what to bring in. → {all: true} (everything: the
-// full sync, after a "replace these values?" when values here would be lost), {keys, partAt, took, left} (some
-// parts: syncMerge; took / left: the lines brought in and the names left out, for the card after the reload), or null
-// (Cancel). Nothing differs in what the sheet uses: a full sync, as before.
-// Some parts: the "replace?" lists only the table changes those parts would reset (syncLost), and doesn't show when
-// there are none; Go back returns to the pick window.
+// After D&D Beyond's answer full is read: what to bring in. → {keys, every, partAt, took, left} (syncMerge; took / left:
+// the lines brought in and the names left out, for the card after the reload), {all: true} (nothing differs and the
+// player starts over: the full sync, after a question that names what goes back), or null (Cancel).
 async function syncChoose(full){
-  const a = syncStored(), b = compact(full), rows = syncRows(a, b), n = syncChanges().length, vals = n===1 ? '{{menu.sync.valuesOne n='+n+'}}' : '{{menu.sync.valuesMany n='+n+'}}';
-  let keys = null;
-  for (;;) {
-    if (rows.length) { keys = await syncPickBox(rows, keys, n); if (!keys) return null; }
-    if (rows.length && keys.size < rows.length) {
-      const lost = n ? syncLost(keys, a, b) : [], k = lost.length, lv = k===1 ? '{{menu.sync.valuesOne n='+k+'}}' : '{{menu.sync.valuesMany n='+k+'}}';
-      if (k && !await confirmBox('{{menu.sync.replaceInThisSheet values='+lv+'}}', '<div class="syncwin"><p>{{menu.sync.pickLost}}</p>' + changeListHtml(lost, '{{menu.sync.keepThem}}') + '</div>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) continue;
-      return { keys, partAt: new Date().toISOString(),
-        took: rows.filter(r => keys.has(r.k)).map(r => r.t + ': ' + r.d), left: rows.filter(r => !keys.has(r.k)).map(r => r.t) };
-    }
-    if (!n || await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<div class="syncwin"><p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p></div>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) return { all: true };
-    if (!rows.length) return null;   // Go back with nothing to pick: back to the sheet
+  const a = syncStored(), b = compact(full), rows = syncRows(a, b), L = syncLive(full);
+  if (rows.length) {
+    const keys = await syncPickBox(rows, null, (k, every) => syncPlayHtml(syncPlay(k, every, a, b, L)));
+    return keys && { keys, every: keys.size === rows.length, partAt: new Date().toISOString(),
+      took: rows.filter(r => keys.has(r.k)).map(r => r.t + ': ' + r.d), left: rows.filter(r => !keys.has(r.k)).map(r => r.t) };
   }
+  const r = syncPlay(null, true, a, b, L);
+  return !r.to.length || await confirmBox('{{menu.sync.startOver}}', '<div class="syncwin"><p>{{menu.sync.startOverWhy}}</p>' + syncPlayHtml(r) + '</div>', '{{menu.sync.startOverGo}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}') ? { all: true } : null;
 }
 // ── Updates from D&D Beyond: the nudge and "what changed" ────────────────────────────────────────────
 // D&D Beyond stays where characters are built and levelled; this sheet is where they're played. So:

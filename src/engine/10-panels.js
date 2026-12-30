@@ -449,7 +449,7 @@ function liveSpent(L, n, b, add){
 }
 // the change list as plain text, for the Copy button
 function changesText(){
-  const when = new Date(S.base ? S.baseAt : DATA.syncedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const when = new Date(S.base ? S.baseAt : syncLast()).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   return '{{plain:sheet.changes.copyHead name='+DATA.name+' since='+(S.base?'{{plain:sheet.changes.sinceCleared}}':'{{plain:sheet.changes.sinceSync}}')+' when='+when+'}}\n' + changes(LIVE || undefined).map(x=>'- '+x.t+'\n    → '+x.where).join('\n');
 }
 // the change list card on the Notes tab (Copy, Clear and the table), or a one-line "matches D&D Beyond"
@@ -458,7 +458,7 @@ function changesText(){
 function changesHtml(){
   const L = LIVE || undefined, c = changes(L), own = window.SHEET.read && !VIEW;
   const tm = t => new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  const note = own ? '<p class="small muted chlive">'+(L ? '{{sheet.changes.checkedAt when='+esc(tm(L.at))+'}}' : '{{sheet.changes.lastSyncCopy when='+esc(tm(DATA.syncedAt))+'}}')
+  const note = own ? '<p class="small muted chlive">'+(L ? '{{sheet.changes.checkedAt when='+esc(tm(L.at))+'}}' : '{{sheet.changes.lastSyncCopy when='+esc(tm(syncLast()))+'}}')
     +' <button class="btn small" data-act="checkddb">{{sheet.changes.checkDndBeyond}}</button></p>' : '';
   if (!c.length) return '<div class="changes ok"><span class="dot p"></span><span>'+WORD.clean+' {{sheet.changes.matchesDndBeyondNothing}}</span></div>' + note;
   return '<div class="changes"><div class="cardhead" style="margin-bottom:6px"><h3><span class="emo" aria-hidden="true">📝</span>{{sheet.changes.toEnterInDnd}} <span class="chip brass">'+c.length+'</span></h3><div class="chbtns"><button class="btn small" data-act="copychanges">{{sheet.changes.copy}}</button><button class="btn small" data-act="clearchanges">{{sheet.changes.clear}}</button></div></div>'
