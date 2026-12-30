@@ -34,6 +34,11 @@ function trClean(v){
 }
 // is this character in t's order (they rolled Initiative, or the DM put them in)?
 const trIn = t => t.list.some(x => x.c === window.SHEET.character.id);
+// Roll is offered: not in the order, and this device hasn't rolled Initiative in this fight. A Hidden character never gets a
+// row, and the order waits while the DM's screen is closed: a second roll would replace the first one there
+const trOut = t => !trIn(t) && ui.initFor !== t.since;
+// called as an Initiative roll starts (§8 rollCheckMode)
+function trRolled(){ if (!TR.turns || !trOn()) return; ui.initFor = TR.turns.since; saveUi(); trPaint(); }
 // is it this character's turn in t?
 const trMine = t => !!(t && t.list.length && t.list[t.cur].c === window.SHEET.character.id);
 
@@ -126,8 +131,8 @@ function trStrip(){
   const whoH = n ? '<span class="turnnm">' + esc(trName(L[T.cur].n)[0]) + '</span>' + esc(trName(L[T.cur].n)[1]) : '';
   // not in the order yet: "Roll Initiative!" stays, with whose turn it is in the small line above it, and a button that rolls
   // (#1216: it went as soon as the first enemy had rolled, and the tap that looked like the roll opened a list)
-  const out = !trIn(T), their = '{{sheet.turns.theirTurn name=' + whoH + '}}';
-  const who = out ? '{{sheet.turns.rollInit}}' : mine ? '<b>{{sheet.turns.yourTurn}}</b>' : their;
+  const out = trOut(T), their = '{{sheet.turns.theirTurn name=' + whoH + '}}';
+  const who = out ? '{{sheet.turns.rollInit}}' : mine ? '<b>{{sheet.turns.yourTurn}}</b>' : n ? their : '{{sheet.turns.title}}';
   const list = TR.open ? '<ol class="turnlist" id="turnlist">' + L.map((x, i) => '<li class="' + (i === T.cur ? 'on' : '') + (x.c === me ? ' me' : '') + '"' + (i === T.cur ? ' aria-current="true"' : '') + '>'
       + '<span class="turnn">' + esc(x.n) + (x.c === me ? ' <span class="small muted">{{sheet.turns.you}}</span>' : '') + (x.b ? ' <span class="turnb small" title="{{attr:sheet.turns.bloodiedHelp}}">🩸&nbsp;{{sheet.turns.bloodied}}</span>' : '') + (x.d ? ' <span class="turnd small muted">{{sheet.turns.down}}</span>' : '') + '</span>'
       + (x.t === null ? '<b class="turnt hid" title="{{attr:sheet.turns.hiddenNum}}" aria-label="{{attr:sheet.turns.hiddenNum}}">?</b>' : '<b class="turnt">' + x.t + '</b>') + '</li>').join('') + '</ol>'
@@ -142,7 +147,7 @@ function trSaid(T){
   const L = T.list, me = window.SHEET.character.id, n = L.length;
   const what = !n ? '' : trMine(T) ? '{{plain:sheet.turns.yourTurn}}'
     : '{{plain:sheet.turns.theirTurn name=' + trName(L[T.cur].n).join('') + '}}' + (n > 1 && L[(T.cur + 1) % n].c === me ? '. {{plain:sheet.turns.onDeck}}' : '');
-  return ['{{plain:sheet.turns.round n=' + T.round + '}}', what, trIn(T) ? '' : '{{plain:sheet.turns.rollInit}}'].filter(Boolean).join('. ');
+  return ['{{plain:sheet.turns.round n=' + T.round + '}}', what, !trOut(T) ? '' : '{{plain:sheet.turns.rollInit}}'].filter(Boolean).join('. ');
 }
 // Redraws the strip in place (keeps the focus on it when it had it). pulse: it just became your turn.
 function trPaint(pulse){
