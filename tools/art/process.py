@@ -21,7 +21,7 @@ EFFECTS = {e['id'] for e in LIB['effects']}
 SOLID_FX = {'fx-earthquake', 'fx-grease', 'fx-spike-growth', 'fx-entangle', 'fx-wall-of-stone', 'fx-wall-of-thorns'}
 # art with thin ropes or hair and no pale grey parts of its own: every neutral grey pocket is background, small and soft ones
 # too (the 4K ships kept white triangles between the rigging and the hull, #1217)
-OPEN = {'ship-galleon', 'airship', 'corpse-goblin'}
+OPEN = {'ship-galleon', 'airship', 'airship-deck', 'corpse-goblin'}
 PX, MAXSQ = 256, 8
 # dark effects vanish on a dark map: a faint coloured rim at the alpha edge keeps their outline readable (#852)
 RIM = {'fx-darkness': (150, 100, 230)}
