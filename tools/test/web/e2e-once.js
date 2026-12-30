@@ -116,7 +116,7 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
 
     // ── the DM's item ──
     const lamp = (await call(d, '/api/homebrew', { table: tid, name: 'Storm lamp', filter: 'Other Gear' })).j.item.id;
-    await d.goto(B + '/dm.html'); await d.waitForSelector('.dmtabs'); await d.evaluate(() => { const x = [...document.querySelectorAll('.dmtabs button, .dmtabs a')].find(e => /Items/.test(e.textContent)); x.click(); });
+    await watch.openTable(d, 'items', tid);
     await d.click('[data-hb="' + lamp + '"]'); await d.waitForSelector('#hbgive'); await d.check('[data-hbto="' + pip.cid + '"], [data-hbto][value="' + pip.cid + '"]').catch(() => d.check('[data-hbto]'));
     w = await drop(d, '/give', 1); await d.click('#hbgive'); await d.waitForSelector('.hbwait'); await until(d, () => false, null, 500);
     ok('1 the DM\'s item, its answer lost: one gift', same(w.keys) && (await rows('dm_gifts', 'table="' + tid + '"')).length === 1, [w.keys, (await rows('dm_gifts', 'table="' + tid + '"')).length]); await w.off();
