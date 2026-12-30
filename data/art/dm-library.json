@@ -8,7 +8,7 @@
  },
  "negative": "text, letters, numbers, runes that read as writing, watermark, signature, logo, people or creatures unless named, more than one object unless named, cropped object, photo, 3D render, perspective view (except item tokens)",
  "counts": {
-  "props": 473,
+  "props": 474,
   "effects": 42,
   "terrain": 50,
   "items": 371
