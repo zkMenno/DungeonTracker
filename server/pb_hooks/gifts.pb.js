@@ -81,6 +81,7 @@ routerAdd("POST", "/api/gifts", (e) => {
   const G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id;
   let b; try { b = G.checkGive(e.requestInfo().body); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   if (!require(`${__hooks}/table_utils.js`).allowSave("gifts", me)) throw new TooManyRequestsError("{{plain:server.gift.slowDown}}");
+  const O = require(`${__hooks}/once_utils.js`);
   let out = null, no = "";
   $app.runInTransaction(tx => {
     const from = G.side(tx, b.from), to = G.side(tx, b.to);
@@ -89,6 +90,7 @@ routerAdd("POST", "/api/gifts", (e) => {
     if (!camp) { no = "camp"; return; }
     // a Hidden receiver isn't there for anyone else (#844); giving to your own Hidden character is fine
     if (!G.sameCampaign(from, to, camp) || (G.hidden(to) && to.getString("owner") !== me)) { no = "404"; return; }
+    if (O.seen(tx, e, "give")) { no = "again"; return; }   // the same press again (#1202)
     const sh = G.sheetOf(tx, b.from), it = G.itemOn(sh.data, sh.state, b.src);
     if (!it) { no = "404"; return; }
     if (G.secret(it)) { no = "secret"; return; }
@@ -101,7 +103,7 @@ routerAdd("POST", "/api/gifts", (e) => {
     const r = new Record(tx.findCollectionByNameOrId("item_gifts"));
     r.set("campaign", camp); r.set("from", b.from); r.set("to", b.to); r.set("fromName", from.getString("name").slice(0, 80)); r.set("ask", false);
     r.set("state", "pending"); r.set("src", b.src); r.set("qty", b.qty); r.set("fromBase", it.qty - it.lost); r.set("item", item); r.set("by", me);   // (below the drops, #872)
-    tx.save(r); out = r;
+    tx.save(r); out = r; O.keep(tx, e, "give");
   });
   if (no === "404") throw new NotFoundError("{{plain:server.gift.notThere}}");
   if (no === "camp") throw new BadRequestError("{{plain:server.gift.noCampaign}}");
@@ -111,6 +113,7 @@ routerAdd("POST", "/api/gifts", (e) => {
   if (no === "capGive") throw new BadRequestError("{{plain:server.gift.capGive}}");
   if (no === "capTake") throw new BadRequestError("{{plain:server.gift.capTake}}");
   if (no === "big") throw new BadRequestError("{{plain:server.gift.tooBig}}");
+  if (no === "again") return e.json(200, { again: true });
   return e.json(200, { gift: { id: out.id, state: "pending", qty: out.getInt("qty"), src: out.getString("src"), to: out.getString("to") } });
 }, $apis.requireAuth("users"));
 
@@ -118,6 +121,7 @@ routerAdd("POST", "/api/gifts/take", (e) => {
   const G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id;
   let b; try { b = G.checkTake(e.requestInfo().body); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   if (!require(`${__hooks}/table_utils.js`).allowSave("gifts", me)) throw new TooManyRequestsError("{{plain:server.gift.slowDown}}");
+  const O = require(`${__hooks}/once_utils.js`);
   let out = null, no = "";
   $app.runInTransaction(tx => {
     const by = G.side(tx, b.by), from = G.side(tx, b.from);
@@ -127,6 +131,7 @@ routerAdd("POST", "/api/gifts/take", (e) => {
     // the owner's sheet must be one the asker may read under the party rule (D17a): party or public (#844: Hidden too
     // is closed, else a take request tells, item by item, what a Hidden sheet carries)
     if (!G.sameCampaign(by, from, camp) || !G.shared(from)) { no = "404"; return; }
+    if (O.seen(tx, e, "take")) { no = "again"; return; }   // the same press again (#1202)
     const sh = G.sheetOf(tx, b.from), it = G.itemOn(sh.data, sh.state, b.src);
     if (!it || G.unseen(it)) { no = "404"; return; }   // (not there for the asker, as on the sheet they see)
     if (it.full) { no = "full"; return; }
@@ -135,13 +140,14 @@ routerAdd("POST", "/api/gifts/take", (e) => {
     const r = new Record(tx.findCollectionByNameOrId("item_gifts"));
     r.set("campaign", camp); r.set("from", b.from); r.set("to", b.by); r.set("fromName", from.getString("name").slice(0, 80)); r.set("ask", true);
     r.set("state", "pending"); r.set("src", b.src); r.set("qty", b.qty); r.set("fromBase", it.qty); r.set("item", item); r.set("by", me);
-    tx.save(r); out = r;
+    tx.save(r); out = r; O.keep(tx, e, "take");
   });
   if (no === "404") throw new NotFoundError("{{plain:server.gift.notThere}}");
   if (no === "camp") throw new BadRequestError("{{plain:server.gift.noCampaign}}");
   if (no === "full") throw new BadRequestError("{{plain:server.gift.fullContainer}}");
   if (no === "capAsk") throw new BadRequestError("{{plain:server.gift.capAsk}}");
   if (no === "big") throw new BadRequestError("{{plain:server.gift.tooBig}}");
+  if (no === "again") return e.json(200, { again: true });
   return e.json(200, { gift: { id: out.id, state: "pending", ask: true, qty: out.getInt("qty"), src: out.getString("src"), from: out.getString("from") } });
 }, $apis.requireAuth("users"));
 
