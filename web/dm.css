@@ -198,7 +198,7 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmlinks li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dmcoderow code{font-family:var(--f-num,monospace);white-space:nowrap;font-size:min(1.3rem,7.4vw);font-weight:700;letter-spacing:.06em;user-select:all}
-details.dmbecome>summary{font-weight:700;cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
+details.dmbecome>summary{border-radius:var(--r-box);font-weight:700;cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
 details.dmbecome>summary::-webkit-details-marker{display:none}
 details.dmbecome>summary::after{content:"＋";margin-left:auto;color:var(--muted);transition:transform .15s}
 details.dmbecome[open]>summary::after{transform:rotate(45deg)}
@@ -522,7 +522,7 @@ details.dmbecome:not([open]){gap:0}
 .npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
 /* a phone: the question reads from the left, over answers that share the row, or stack at one width (#1159) */
 .dmbecome .dmfield{margin-top:12px}   /* the label belongs to its box, not to the text above it */
-details.dmbecome>:not(summary){margin-top:12px} details.dmbecome>.dmfield{margin-top:24px} details.dmbecome>.saverow{margin-top:20px} details.dmbecome>summary{border-radius:var(--r-box)}   /* (a fold's parts get no gap from its grid) */
+details.dmbecome>:not(summary){margin-top:12px} details.dmbecome>.dmfield{margin-top:24px} details.dmbecome>.saverow{margin-top:20px}   /* (a fold's parts get no gap from its grid) */
 .dmbecome>p{text-wrap:pretty}
 @media (max-width:32.5em){ .npcask>span{text-align:left} .npcask .btn{flex:1 1 auto} }
 .npcshowhint{margin:-4px 0 0;text-wrap:pretty}
