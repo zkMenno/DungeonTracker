@@ -2154,7 +2154,7 @@
       const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
       if (!d.moved && Math.hypot(dx, dy) < 6) return;
       if (!d.may) return;   // not allowed to move it: a drag does nothing (a tap still opens the pop)
-      if (!d.moved) { d.moved = true; clearTimeout(d.hold); if (d.held) { d.group = null; }   // a hold that picked it, then a drag: just this one
+      if (!d.moved) { d.moved = true; clearTimeout(d.hold); if (d.held) selToggle(d.id);   // a hold that turns into a drag is a drag: its pick goes back, or the next tap would only unpick (#1223)
         d.els = (d.group || [{ id: d.id, wx: d.wx + (tinyOff(d.id)), wy: d.wy + (tinyOff(d.id)) }]).map(g => ({ g, el: document.querySelector('.btok[data-id="' + g.id + '"]') })).filter(x => x.el);
         for (const x of d.els) x.el.classList.add('lift'); }
       const { x: ox, y: oy } = wd(dx, dy);
