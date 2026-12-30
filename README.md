@@ -136,7 +136,8 @@ Paths and ports are configurable via environment variables (`PB_BIN`, `APP_DIR`,
 | `bash tools/test.sh all --parallel` | Runs sheet tests beside web tests (82 → 51 min, 25 Nov). Under load a timing check can flake; re-run a failure alone once. |
 | `bash tools/test.sh sheets` | Lint + all browser tests on test sheets (web app sheet, no server) and fixture sheets. |
 | `bash tools/test.sh web` | Fresh local server: rules, web e2e (including CSP watch), headers, and rate limits. |
-| `bash tools/test.sh server` | Same as `web` without browser tests (~2 min; what CI runs on every push). |
+| `bash tools/test.sh server` | Same as `web` without browser tests (~14 min; what CI runs on every pull request, and on a staging push that no pull request run tested before). |
+| `bash tools/test.sh modules` | Build, lint and five server tests (~1 min): what CI runs on a staging push whose exact files a green pull request run already tested. |
 | `DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web` | Exact command CI's Sunday browser run uses. |
 | `node tools/test/engine-diff.js origin/staging` | Zero-behaviour-change check (~30 s): builds ref in `/tmp` worktree and compares model, derived numbers, and every tab's text across all fixture characters and 300 play states. Approved diffs live in `tools/test/engine-diff-approved.json` (`--new <ref>` compares two refs; `-v` lists approved diffs). |
 | `bash tools/test.sh perf` | Page speed on a slowed-down phone with budgets (`tools/perf.js`; opt-in, not in `all`, ~8 min). Its KB budgets alone run as `e2e-weight` in every `smoke`, `affected` and `all`: a page over budget turns the run red. |
@@ -219,7 +220,7 @@ The core repository is AGPL and runs complete on its own (#651). Optional extras
   ```
   The `Dockerfile`'s `mods` stage does the same. Note: `tools/devserver.sh` and `tools/verify.sh` build the public core only (a module's Go code requires the overlay build above; its hooks alone run without it).
 - **CI & live:** `deploy.yml` checks out `zkMenno/DungeonTracker-supporters` into `modules/supporters` when the `SUPPORTERS_DEPLOY_KEY` secret is set (read-only deploy key). Without it, the public build ships.
-- **Test:** `tools/test/web/moduletest.sh` builds an invented module into a server, verifies each part responds, and confirms the public build includes none.
+- **Test:** `tools/test/web/moduletest.sh` (needs Go; on GitHub a skipped Go test fails the run) builds an invented module into a server, verifies each part responds, and confirms the public build includes none.
 
 ---
 
@@ -283,7 +284,8 @@ The live app runs at **dungeontracker.com** (`www.dungeontracker.com` and `dnd.m
 
 This repo is public, so its runs on GitHub's standard runners are free; the 2,000 minutes a month are shared by the private `zkMenno` repos (GardenLayer, AppInfra). Batch pushes anyway: each one means a wait.
 
-- A staging push takes about 7 minutes. Docs-only pushes (`*.md`, `docs/`) skip CI. Never run CI "just to check": run the tests locally.
+- **A landing is tested once (#1231):** when a green pull request run tested exactly the same files, the staging push runs only the short `modules` level, then builds and deploys (about 4 minutes; else about 17). `tools/tree-tested.js` holds the proof it needs; without it, or in any doubt, every server test runs. So merge after the pull request's run is green, and don't change files in between.
+- Docs-only pushes (`*.md`, `docs/`) skip CI. Never run CI "just to check": run the tests locally.
 - **"Ship it"** fast-forwards `main` to the tested `staging` commit: CI reuses that commit's image and only deploys (~1 min). If the `staging` head is docs-only, CI deploys the nearest earlier commit's image when only docs changed since; otherwise it refuses. Pushing something else to `main` never builds an image. Every deploy waits until `/version` serves the deployed commit (#91).
 - The Sunday browser run costs ~95 min (~1 min when `main` hasn't changed). Superseded runs are not cancelled on purpose: that could interrupt a deploy.
 
