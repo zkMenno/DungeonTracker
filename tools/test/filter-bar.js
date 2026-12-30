@@ -118,6 +118,15 @@ withBrowser(async browser => {
     check(at+'Add item: Undo takes the last one off', await has('Rope') === '1', await has('Rope'));
     await plus('Rope'); await a.click('.geartoast .gundo'); await a.fill('#itq', 'arrows'); await plus('Arrows');
     check(at+'Add item: Arrows come by 20', await a.evaluate(() => (ADDED.find(r => r.inv.name === 'Arrows') || { inv: {} }).inv.qty === 20 || (S.spent || {}).Arrows === -20));
+    // the note never covers ×, also with the longest name; a magic shield keeps its AC; a full sheet says so
+    await a.fill('#itq', 'decanter'); await plus('Decanter of Endless Water'); await a.waitForTimeout(250);
+    check(at+'Add item: the note leaves × and the search free', await a.evaluate(() => { const t = document.querySelector('.geartoast').getBoundingClientRect(), h = document.querySelector('.itop').getBoundingClientRect(); return t.top >= h.bottom && t.left >= 0 && t.right <= innerWidth; })); await a.click('.geartoast .gundo');
+    await a.fill('#itq', 'shield +1'); await plus('Shield +1');
+    check(at+'Add item: ＋ on Shield +1 is a shield with its AC', await a.evaluate(() => ADDED.some(r => r.inv.name === 'Shield +1' && r.inv.filter === 'Armor' && r.inv.ac === 2)), await a.evaluate(() => ADDED.map(r => r.inv).filter(i => /Shield/.test(i.name)))); await a.click('.geartoast .gundo');
+    check(at+'…and Undo takes it off', !(await has('Shield +1')));
+    await a.fill('#itq', 'lute'); await a.click('.irow .irpick'); await a.waitForSelector('[data-i="add"]');
+    await a.evaluate(() => { window.adMax = ADD_MAX.ui; ADD_MAX.ui = 0; }); await a.click('[data-i="add"]');
+    check(at+'Add item: Add on a full sheet says so and keeps the window', await a.evaluate(() => { ADD_MAX.ui = window.adMax; return !!document.querySelector('.idet') && /already holds/.test(document.querySelector('.itemmodal .geartoast').textContent); })); await a.click('.itemmodal [data-i="back"]');
     await a.fill('#itq', 'weapon +1'); await plus('Weapon +1');
     check(at+'Add item: ＋ on an item with a choice opens its details', await a.evaluate(() => !!document.querySelector('#itbase')) && !(await has('Weapon +1'))); await a.click('.itemmodal [data-i="back"]');
     check(at+'Add item: a phone gets the whole height', width >= 600 || await a.evaluate(() => { const r = document.querySelector('.ibox').getBoundingClientRect(); return r.top === 16 && Math.round(innerHeight - r.bottom) === 16; }));

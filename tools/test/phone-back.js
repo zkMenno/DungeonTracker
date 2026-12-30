@@ -51,6 +51,10 @@ withBrowser(async browser => {
     await back(p); check('…the last one first', (await st(p)).tab === 'gear'); await back(p); check('…then the one before it', (await st(p)).tab === 'stats');
     await back(p); check('…then out: never a trap', !on(p), p.url());
     await p.goForward(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('.panel.on')); await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('.panel.on')); await p.waitForTimeout(300);
+    // two fast Backs, the second in the middle of the first one's slide: the tab in between doesn't come back
+    await p.evaluate(() => { ui.tab !== 'combat' && showTab('combat'); }); for (const k of ['gear', 'stats']) await tab(p, k);
+    await p.evaluate(() => new Promise(r => { history.back(); setTimeout(() => { history.back(); setTimeout(r, 800); }, 80); }));
+    check('two fast Backs: two tabs back, nothing left in the trail', (await st(p)).tab === 'combat' && (await st(p)).trail === '', await st(p));
     let n = 0; while (on(p) && n < 4) { await back(p); n++; }
     check('after a reload Back gets out in one press', n === 1, n);
     check('no page errors', !p.errs.length, p.errs);
