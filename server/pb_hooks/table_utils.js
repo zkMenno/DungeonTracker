@@ -376,12 +376,13 @@ const initOf = x => x.h || !(x.k === "init" || (!x.c && /^initiative\b/i.test(x.
 // A feed's entries after adding one: older than 24 h dropped, the newest KEEP kept. Pure (now passed in).
 // since (feedSince below): the fight whose turn order is still wanted, or 0. DM Tools builds that order from the initiative
 // rolls in the feeds, so each creature's newest one stays beside the KEEP others: the order fell apart after 30 rolls
-// (#1234). The one before it stays too while the newest can still be taken back (withdraw, two minutes). At most INITS, so
-// a DM who names hundreds of rows can't fill the feed. sits(c): is the character still at the table? One who left goes with
+// (#1234). The one before it stays too while the newest can still be taken back (withdraw, two minutes): two at most, so
+// a player who rolls initiative again and again pushes nobody out. At most INITS creatures, so a DM who names hundreds of
+// rows can't fill the feed. sits(c): is the character still at the table? One who left goes with
 // the 30, as before; asked only when something has to go.
 // Small enough for the feed's field (roll_feeds.rolls, 30 000 bytes): the oldest go first (review 30 Oct: 30 worst-case
-// entries, long names and labels, 40 dice and a dice set each, could pass it and stop the table's sharing), an initiative
-// roll of the fight only when nothing else is left, the new entry never. Counted as if every letter outside ASCII took 3 bytes.
+// entries, long names and labels, 40 dice and a dice set each, could pass it and stop the table's sharing), then the
+// spare initiative rolls, a creature's newest only when nothing else is left, the new entry never. Counted as if every letter outside ASCII took 3 bytes.
 const INITS = 60, FEED_BYTES = 25000;
 module.exports.trimFeed = function trimFeed(rolls, entry, now, since, sits) {
   let list = (Array.isArray(rolls) ? rolls : []).filter(x => x && Number(x.at) > now - DAY);
@@ -390,13 +391,15 @@ module.exports.trimFeed = function trimFeed(rolls, entry, now, since, sits) {
   const sizes = new Map(list.map(x => [x, size(x)]));
   let bytes = list.reduce((n, x) => n + sizes.get(x), 1);
   if (list.length <= KEEP && bytes <= FEED_BYTES) return list;
-  const held = new Set(), last = {};
-  if (since) for (const x of list.slice().reverse()) { const k = initOf(x);
-    if (!k || !(Number(x.at) > since) || held.size >= INITS || (last[k] && last[k] <= now - 120000) || (x.c && sits && !sits(x.c))) continue;
-    held.add(x); last[k] = Number(x.at); }
-  const rest = new Set(list.filter(x => !held.has(x)).slice(-KEEP));
-  list = list.filter(x => held.has(x) || rest.has(x)); bytes = list.reduce((n, x) => n + sizes.get(x), 1);
-  while (list.length > 1 && bytes > FEED_BYTES) bytes -= sizes.get(list.splice(Math.max(0, list.findIndex((x, i) => !held.has(x) && i < list.length - 1)), 1)[0]);
+  const first = new Map(), spare = new Map();   // a creature's newest roll, and the one before it
+  if (since) for (const x of list.slice().reverse()) { const k = initOf(x), f = first.get(k);
+    if (!k || !(Number(x.at) > since) || (x.c && sits && !sits(x.c))) continue;
+    if (!f) { if (first.size < INITS) first.set(k, x); } else if (!spare.has(k) && Number(f.at) > now - 120000) spare.set(k, x); }
+  const held = new Set(first.values()), extra = new Set(spare.values()), free = x => !held.has(x) && !extra.has(x);
+  const rest = new Set(list.filter(free).slice(-KEEP));
+  list = list.filter(x => !free(x) || rest.has(x)); bytes = list.reduce((n, x) => n + sizes.get(x), 1);
+  const drop = ok => { const i = list.findIndex((x, i) => i < list.length - 1 && ok(x)); if (i >= 0) bytes -= sizes.get(list.splice(i, 1)[0]); return i >= 0; };
+  while (bytes > FEED_BYTES && (drop(free) || drop(x => extra.has(x)) || drop(() => true)));
   return list;
 };
 // the fight whose initiative rolls the feeds of table T keep: the one that runs, or the last one until New fight (End fight

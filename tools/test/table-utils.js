@@ -91,6 +91,12 @@ check('trim without a new entry only drops old ones', u.trimFeed([{ at: now - u.
   check('…a character who left the table goes with the 30, the others stay', ids(add(inits, S, c => c !== 'pip')).startsWith('g,typed,a1,'));
   const again = u.trimFeed(kept, I('p3', 240, { c: 'pip' }), T(240), S), back = again.filter(x => x.id !== 'p3');
   check('…a new roll that is taken back within two minutes leaves the one before it; after that only the newest stays', /p2/.test(ids(again)) && /p2/.test(ids(u.trimFeed(back, { id: 'z', at: T(250), k: 'attack' }, T(250), S))) && !/p2/.test(ids(u.trimFeed(again, { id: 'z', at: T(400), k: 'attack' }, T(400), S))));
+  for (const [what, x] of [['', {}], [', with 40 dice each', { g: Array.from({ length: 6 }, () => ({ n: 7, s: 100, v: Array(7).fill(100) })) }]]) {
+    let f = [I('g', 1, { l: 'Initiative Goblin' }), I('o', 2, { l: 'Initiative Ogre' }), I('z', 3, { c: 'zed' })];
+    for (let i = 0; i < 90; i++) f = u.trimFeed(f, I('x' + i, 10 + 2 * i, Object.assign({ c: i % 2 ? 'pip' : 'cor' }, x)), T(10 + 2 * i), S);
+    check('…two players who roll initiative again and again for three minutes push nobody out' + what, ids(f).startsWith('g,o,z,'), ids(f)); }
+  const spares = Array.from({ length: 40 }, (_, i) => I('s' + i, 100 + i, { c: 'c' + (i % 20), l: 'q'.repeat(700) })), sp = u.trimFeed([I('only', 1, { l: 'Initiative Ogre' })].concat(spares), I('new', 150, { c: 'zed' }), T(150), S);
+  check('…too big: a spare roll goes before a creature\'s only one', ids(sp).startsWith('only,') && new Set(sp.filter(x => /^s/.test(x.id)).map(x => x.c)).size === 20, ids(sp));
   const utf8 = l => Buffer.byteLength(JSON.stringify(l)), big = R(30, 200, 'x'.repeat(1500)), tb = u.trimFeed(inits.concat(big), I('new', 240, { c: 'zed' }), T(240), S);
   check('…long labels: the other rolls go first, all under 25 000 bytes', utf8(tb) <= 25000 && ids(tb).startsWith('g,typed,p2,a') && tb[tb.length - 1].id === 'new');
   const many = Array.from({ length: 90 }, (_, i) => I('m' + i, i, { l: 'Initiative foe ' + i })), tm = many.reduce((a, x) => u.trimFeed(a, x, x.at, S), []);
