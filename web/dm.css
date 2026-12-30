@@ -5,7 +5,34 @@
 
 /* ── DM screen (/dm, web/dm.js) ──────────────────────────────────────────────────────────────────────────
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
-.dmintro{margin:0}
+.dmintro,.dmlistmsg{margin:0}
+#dm:has(>.dmload){min-height:100dvh;align-content:start}   /* while it loads the footer waits below the screen, so nothing in sight jumps (#1213) */
+/* the first screen (#1213): a card per campaign. Its picture has the same room as the icon under it, so nothing moves when
+   it comes in: beside the words on a phone, a banner over them from 720 px. The link covers the whole card. */
+.dmlisth{margin:0;font-family:var(--f-display);font-size:1.375rem;line-height:1.2}
+.dmcamps{list-style:none;margin:0;padding:0;display:grid;gap:var(--dmgap);grid-template-columns:minmax(0,1fr)}
+.dmmain .dmcamp{position:relative;display:flex;flex-wrap:wrap;gap:12px 16px}   /* (large text: the words go under the picture) */
+.dmcban{position:relative;flex:none;width:72px;display:grid;place-items:center;height:72px;border-radius:var(--r-box);overflow:hidden;background:color-mix(in srgb,var(--brass) 12%,var(--raised))}
+.dmcban>.emo{margin:0;font-size:1.75rem;line-height:1}
+.dmcban>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dmcampt{flex:1 1 9rem;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;min-width:0}
+.dmcampt :is(h3,p){margin:0;overflow-wrap:anywhere;text-wrap:pretty}
+.dmcampt>h3{font-size:1.25rem;line-height:1.25} .dmcampt>h3:first-child{text-wrap:balance}
+.dmcfight{color:var(--brass);font-weight:700}
+.dmcamp>.saverow{flex:1 0 100%;margin:0}
+.dmcamp .btn{min-height:44px;box-sizing:border-box}
+.dmcamp .btn::after{content:"";position:absolute;inset:0;border-radius:var(--r)}
+.dmcamp .btn.primary{background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c)}   /* it takes you on (DESIGN.md §12) */
+.dmcamp,.dmcamp .btn{transition:transform var(--t-press) var(--ease-out),border-color var(--t-fade) var(--ease)}
+.dmmain .dmcamp .btn:active{transform:none}   /* (the button is the whole card's: the card answers the press) */
+.dmcamp:active{transform:scale(.99)}
+@media (hover:hover) and (pointer:fine){ .dmcamp:hover,.dmcamp:hover .btn{border-color:var(--brass)} }
+@media (min-width:45em){
+.dmcamps{grid-template-columns:repeat(auto-fill,minmax(min(100%,20em),1fr))}
+.dmmain .dmcamp{flex-direction:column;flex-wrap:nowrap}
+.dmcban{width:auto;height:112px} .dmcampt{flex:1 1 auto} .dmcamp>.saverow{flex:none}
+}
+.dmcols-add{align-items:start}
 /* the DM screen's header, tabs and Your dice over the page (#357; spec: the project doc claude/dm-screen-spec.md).
    body.dmtabbed: a table is showing (web/dm.js paint). Uses the unified 1320 px page width, two columns per tab from 960 px. Phone:
    emoji over a short word in one row of five, and a round 🎲 (safe-area aware) with room under the last card. */
@@ -14,6 +41,13 @@
 .dmname{display:block;min-width:0;font-size:1.375rem;overflow-wrap:anywhere;text-wrap:balance}
 .dmheadb{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dmtabs{flex-wrap:nowrap}
+.dmtabl{display:contents}   /* the tablist: its tabs are the bar's own items, beside the way back (which is no tab) */
+/* ← All campaigns (#1213): over the campaign's name in the header card; from 1100 px in the side menu, with the name */
+#dmallm{display:none}
+.dmall{color:var(--ink);text-decoration:none}
+#dmallh{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 -8px}
+.dmall:active{opacity:.75}
+@media (hover:hover) and (pointer:fine){ .dmall:hover,.dmall:hover .muted{color:var(--brass)} }
 .dmhead .sech{align-items:flex-start}   /* a long name wraps beside its icon */
 .dmlayout{display:grid;gap:var(--dmgap);grid-template-columns:minmax(0,1fr)}
 .dmtabs button{transition:transform var(--t-press) var(--ease-out);display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -37,6 +71,10 @@ body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-
 .dmlayout{grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr;gap:var(--dmgap) 32px}
 .dmlayout > *{grid-column:2}
 .dmlayout > .dmtabs{grid-row:1 / span 2}
+#dmallh{display:none}
+.dmlayout > .dmtabs.hometabs::before{content:none}   /* the campaign's name, the way back to the list, stands there (#1213) */
+#dmallm{display:grid;gap:2px;margin:-6px 0 6px;padding:8px 12px 12px;border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}
+#dmallm b{font-family:var(--f-display);font-weight:400;font-size:1.15rem;line-height:1.2;overflow-wrap:anywhere}
 .dmcols-combat>.dmcol:first-child{top:calc(16px + var(--stagebar,0px));max-height:calc(100dvh - 32px - var(--stagebar,0px))}
 }
 .dmolast .srlist{margin:0}
@@ -160,7 +198,7 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmlinks li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dmcoderow code{font-family:var(--f-num,monospace);white-space:nowrap;font-size:min(1.3rem,7.4vw);font-weight:700;letter-spacing:.06em;user-select:all}
-details.dmbecome>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
+details.dmbecome>summary{border-radius:var(--r-box);font-weight:700;cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
 details.dmbecome>summary::-webkit-details-marker{display:none}
 details.dmbecome>summary::after{content:"＋";margin-left:auto;color:var(--muted);transition:transform .15s}
 details.dmbecome[open]>summary::after{transform:rotate(45deg)}
@@ -453,7 +491,6 @@ details.dmbecome:not([open]){gap:0}
 .dmcampprev{width:100%;margin:0;border-radius:12px;max-width:420px;border:1px solid var(--line)}
 /* the card's own Hang button opens the uploader's picker: its Choose button (and a row left empty) not shown twice */
 .dmcampimg .upzone [data-up=pick],.dmcampimg .upzone .uprow:not(:has([data-up=photo])){display:none}
-.dmanother,.dmback{justify-content:center}
 /* ── 🎭 NPCs (#694, web/dm-npcs.js): the list (a row per NPC: its round face, name and role) and the open profile.
    Laptop: the list left, the profile right. Phone: an open profile takes the tab, Close goes back to the list. */
 .npcl,.npcfres{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -484,7 +521,9 @@ details.dmbecome:not([open]){gap:0}
 .npcask .btn{scroll-margin:calc(88px + min(10rem,30vh) + var(--stagebar,0px)) 0 calc(80px + env(safe-area-inset-bottom))}   /* focused, it comes clear of the tab bar and a phone's dice dock, with the question above it in sight (#1159) */
 .npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
 /* a phone: the question reads from the left, over answers that share the row, or stack at one width (#1159) */
-.dmmake :is(.dmfield,.npcask){margin-top:12px}   /* the label belongs to its box, not to the text above it */
+.dmbecome .dmfield{margin-top:12px}   /* the label belongs to its box, not to the text above it */
+details.dmbecome>:not(summary){margin-top:12px} details.dmbecome>.dmfield{margin-top:24px} details.dmbecome>.saverow{margin-top:20px}   /* (a fold's parts get no gap from its grid) */
+.dmbecome>p{text-wrap:pretty}
 @media (max-width:32.5em){ .npcask>span{text-align:left} .npcask .btn{flex:1 1 auto} }
 .npcshowhint{margin:-4px 0 0;text-wrap:pretty}
 @media (max-width:959px){ .dmcols-npcs.open>.dmcol:first-child,.dmcols-items.open>.dmcol:last-child>.card:not(:first-child),.npchint{display:none} }

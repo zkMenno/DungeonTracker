@@ -73,7 +73,7 @@ const B = watch.B;
   await h.evaluate(() => { const s = document.getElementById('srtoasts'); if (s) s.remove(); const el = document.createElement('div'); el.id = 'aimfeed'; el.innerHTML = srPanel(); document.body.prepend(el); window.scrollTo(0, 0); });
   await (await h.$('#aimfeed')).screenshot({ path: watch.shot('aim-feed-390.png') });
   // the DM screen's feed: the same marks
-  await d.goto(B + '/dm.html#rolls');   // (#357: the feed sits in the Rolls tab)
+  await watch.openTable(d, 'rolls');   // (#357: the feed sits in the Rolls tab)
   await d.waitForFunction(() => [...document.querySelectorAll('#dmfeed .srtags')].length >= 2, null, { timeout: 15000 }).catch(() => {});
   const dmTxt = await d.evaluate(() => (document.querySelector('#dmfeed') || {}).innerText || '');
   ok('the DM screen\'s feed shows 🎲 real dice and the attack on the goblin boss', /real dice/.test(dmTxt) && new RegExp('Goblin\\sboss:\\s' + (hit ? 'HIT' : 'MISS')).test(dmTxt), dmTxt.slice(0, 300));

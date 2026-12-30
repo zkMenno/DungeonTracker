@@ -280,6 +280,46 @@ s,d = req('GET','/api/admin/log',tok=TO); un = [x for x in d.get('items',[]) if 
 check('copies: unsharing is in the admin log, with the character and what it was', len(un)>=1 and 'was public' in str(un[-1]))
 req('POST','/api/collections/feedback/records',{'kind':'idea','text':'A test idea for the inbox','page':'/'})
 s,o = req('GET','/api/admin/overview',tok=TO); check('numbers, with today’s code emails against the budget', s==200 and re.match(r'^\d+ / \d+$', o['counts'].get('mailToday','')) and o['counts']['users']>=3 and o['counts']['feedback']>=1)
+# ── "Tables played this week" (#1220): seats made by the superuser with set times. The count covers the whole site, so
+# each case is the number with the table minus the number before it; the table goes again after each case
+import datetime as dt
+CH = {}
+for k, owner, ddb in (('x1',ix,900000001),('x2',ix,900000002),('b',ib,900000002),('o',io,900000001)):
+    f = '/api/collections/characters/records?filter=' + urllib.parse.quote('owner="%s" && ddb_id=%d' % (owner, ddb)); had = req('GET',f,tok=SU)[1].get('items')
+    CH[k] = (had[0] if had else req('POST','/api/collections/characters/records',{'ddb_id':ddb,'owner':owner,'data':{'id':ddb},'visibility':'private'},SU)[1]).get('id'), owner
+played = lambda: req('GET','/api/admin/overview',tok=TO)[1]['counts'].get('tablesPlayed7d')
+# seats: {character: how long ago its last shared roll was} (a timedelta; None: never rolled)
+def table(name, want, seats, dm=io):
+    base, now = played(), dt.datetime.now(dt.timezone.utc)
+    s,t = req('POST','/api/collections/tables/records',{'kind':'code','code':'TP'+os.urandom(4).hex(),'name':'Played','dm':dm},SU); made = [s==200]
+    for k, ago in seats.items():
+        last = '' if ago is None else (now-ago).strftime('%Y-%m-%d %H:%M:%S.')+'%03dZ' % ((now-ago).microsecond//1000)
+        s,m = req('POST','/api/collections/memberships/records',{'table':t.get('id'),'character':CH[k][0],'user':CH[k][1],'name':k,'last':last},SU); made.append(s==200 and m.get('last')==last)
+    got = played(); check('tables played: ' + name, all(made) and type(got) is int and type(base) is int and got-base==want, {'before':base,'with it':got,'made':made})
+    req('DELETE','/api/collections/tables/records/'+str(t.get('id')),tok=SU)
+h, D, M, ms = dt.timedelta(hours=1), dt.timedelta(days=1), dt.timedelta(minutes=1), dt.timedelta(milliseconds=1)
+table('nobody at it: 0', 0, {})
+table('one player: 0', 0, {'x1':h})
+table('two players: 1', 1, {'x1':h,'b':2*h})
+table('two characters of one user: 0', 0, {'x1':h,'x2':2*h})
+table('5 hours apart: 1', 1, {'x1':h,'b':6*h})
+table('exactly 6 hours apart: 1', 1, {'b':h,'x1':7*h})
+table('6 hours and 1 ms apart: 0', 0, {'x1':h,'b':7*h+ms})
+table('7 hours apart: 0', 0, {'x1':h,'b':8*h})
+table('both just inside 7 days: 1', 1, {'x1':7*D-M,'b':7*D-2*M})
+table('one just outside 7 days, the other an hour later: 0', 0, {'x1':7*D+M,'b':7*D+M-h})
+table('8 days old: 0', 0, {'x1':8*D,'b':8*D+h})
+table('three players, only the last two close together: 1', 1, {'x1':3*D,'b':20*h,'o':16*h}, dm=ib)
+table('three players, all close together: still 1', 1, {'x1':h,'b':2*h,'o':3*h})
+table('the DM\'s own character and one player: 1', 1, {'o':h,'x1':2*h})
+table('without a DM: 0', 0, {'x1':h,'b':2*h}, dm='')
+table('one who never rolled: 0', 0, {'x1':h,'b':None})
+# two tables with one player each: never a pair across tables
+s,t1 = req('POST','/api/collections/tables/records',{'kind':'code','code':'TQ'+os.urandom(4).hex(),'name':'One','dm':io},SU)
+req('POST','/api/collections/memberships/records',{'table':t1['id'],'character':CH['b'][0],'user':ib,'name':'b','last':dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d %H:%M:%S.000Z')},SU)
+table('one player at each of two tables: 0', 0, {'x1':M}); req('DELETE','/api/collections/tables/records/'+t1['id'],tok=SU)
+s,o = req('GET','/api/admin/overview',tok=TO); check('…and staff get the number alone, no table, name or id', set(o)=={'counts','charts'} and type(o['counts']['tablesPlayed7d']) is int, list(o))
+s,o = req('GET','/api/admin/overview',tok=tx); check('…a player gets no number', s in (401,403,404) and 'tablesPlayed7d' not in str(o), s)
 s,o = req('GET','/api/admin/feedback',tok=TO); check('the feedback inbox lists it (the workbench itself: feedbacktest.py)', s==200 and any(f['text']=='A test idea for the inbox' for f in o['items']))
 fid = next(f['id'] for f in o['items'] if f['text']=='A test idea for the inbox')
 s,_ = req('DELETE','/api/admin/feedback/'+fid,tok=TO); check('Delete removes a feedback note', s==200)
