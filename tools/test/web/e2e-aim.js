@@ -68,12 +68,16 @@ const B = watch.B;
     await a.waitForSelector('#dock .dmgl .aimrow [data-act="aim"]', { timeout: 15000 }).catch(() => {});
     ok('damage rolled before aiming: the damage card offers "Aim at", and nothing has landed', await a.evaluate(() => !!document.querySelector('#dock .dmgl [data-act="aim"]')) && was === 300 && await hp() === was, { was });
     await a.screenshot({ path: watch.shot('aim-after-damage-390.png') });
-    await a.evaluate(() => { const x = document.querySelector('#dock [data-act="aim"]'); if (x) { x.click(); aimAt('cp01'); } });   // (two taps count once)
-    await a.waitForSelector('#dock .dmgl .aimres.hit', { timeout: 10000 }).catch(() => {});
+    // (a rider rolled before the aim counts too, here still on its way when the enemy is tapped: Sneak Attack, a smite)
+    await a.evaluate(() => { applyRider({ key: 'rid1', label: 'Test rider', dice: '2d6' }, false, 'dmg'); aimAt('cp01'); aimAt('cp01'); });   // (two taps count once)
+    await a.waitForSelector('#dock .dmgl .aimres.hit', { timeout: 10000 }).catch(() => {}); await a.waitForTimeout(1500);
     const l = await a.evaluate(() => ({ txt: (document.querySelector('#dock .dmgl .aimres') || {}).innerText || '', dmg: curDmg() }));
     ok('…aimed now, it lands on the goblin boss, exactly once', l.txt.includes(l.dmg + ' damage lands on Goblin boss') && await hp() === was - l.dmg, { l, was, now: await hp() });
     await a.evaluate(() => { rollView('hit'); rollView('dmg'); }); await a.waitForTimeout(1200);
     ok('…also after a look back at the hit roll', await hp() === was - l.dmg, await hp());
+    await a.evaluate(() => applyRider({ key: 'rid2', label: 'Second rider', dice: '1d8' }, false, 'dmg')); await a.waitForTimeout(3000);
+    const l2 = await a.evaluate(() => ({ dmg: curDmg(), err: cur.aim.lerr || '' }));
+    ok('…and a rider rolled after the aim adds only itself', l2.dmg > l.dmg && !l2.err && await hp() === was - l2.dmg, { l, l2, now: await hp() });
     await a.screenshot({ path: watch.shot('aim-after-damage-landed-390.png') });
     // a miss, aimed after the damage: the damage card says MISS and nothing lands (AC 99, and not a natural 20)
     await api('/api/foes/fight', { table: T, fight: { types: { gob1: Object.assign({}, gob, { ac: 99, u: 2000 }) }, copies: [{ id: 'cp01', t: 'gob1', name: 'Goblin boss', max: 300, hp: 300 }], num: {}, init: {} } }, dm);

@@ -68,7 +68,7 @@ function inspDmg(){
   const lo = all.reduce((a,b)=> b[2] < a[2] ? b : a), me = cur;
   S.insp = false; save(); paintRes(); paintUse();
   const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = '{{plain:rolls.boosts.noneYet}}'; }
-  withRoll({ dice: [{n:1, s: lo[3]}], label: 'Heroic Inspiration', kind: 'damage', of: d.srv && d.srv.id }, null, res => {
+  withRoll({ dice: [{n:1, s: lo[3]}], label: 'Heroic Inspiration', kind: 'damage', of: dmgOf(me).id }, null, res => {
     const nv = res.vals[0][0]; lo[0][lo[1]] = nv; d.insp = lo[2]+'→'+nv; if (cur !== me) return;
     flipKeys.add(lo[4]); fx('insp', () => paintCur(['dmg']), [{s:lo[3], v:nv}]); });
 }

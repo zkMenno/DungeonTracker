@@ -248,15 +248,19 @@ function aimAt(id){
   const c = cur, a = c && c.aim; if (!a || a.busy || a.tn || !aimOk(c) || c.veil) return;
   const t = (a.list || []).find(x => x.id === id); if (!t) return;
   a.busy = true; a.err = ''; paintCur([]);
-  window.SHEET.aim('target', SR.table.id, c.srv.id, { target: id }).then(r => { a.tn = String(r.tn || t.n); a.hit = !!r.hit; },
+  // (a rider still on its way to the table goes first, or its damage wouldn't count)
+  const landed = () => SR.flying ? new Promise(z => setTimeout(z, 100)).then(landed) : 0;
+  Promise.resolve(landed()).then(() => window.SHEET.aim('target', SR.table.id, c.srv.id, { target: id })).then(r => { a.tn = String(r.tn || t.n); a.hit = !!r.hit; },
     e => { a.err = (e && e.response && e.response.message) || '{{plain:rolls.aim.failed}}'; })
     .then(() => { a.busy = false; if (cur === c) paintCur([]); });
 }
+// the roll that more damage belongs to: the attack itself, which the server counts by when it is aimed late, else the damage
+const dmgOf = c => (c.srv && c.srv.shared ? c.srv : c.dmg && c.dmg.srv) || c.srv || {};
 // the hit card's line, and the damage card's until an enemy is aimed at: the result once aimed, else the enemies to aim at
 function aimHtml(c){
   const a = c.aim; if (!a || c.veil) return '';
   if (a.tn) return '<div class="srmark aimres '+(a.hit ? 'hit' : 'miss')+'" role="status">🎯 '+esc(a.tn)+': <b>'+(a.hit ? '{{rolls.aim.hit}}' : '{{rolls.aim.miss}}')+'</b></div>';
-  if (!a.list || !a.list.length) return a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '';
+  if (!a.list || !a.list.length || (c.dmg && !(c.dmg.srv && c.dmg.srv.shared))) return a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '';
   return '<div class="ln aimrow"><span class="lb">🎯 {{rolls.aim.aimAt}}</span><span class="aimbtns">'
     + a.list.map(t => '<button type="button" class="btn small" data-act="aim" data-id="'+esc(t.id)+'"'+(a.busy ? ' disabled' : '')+'>'+esc(t.n)+'</button>').join(' ')
     + '</span></div>' + (a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '');
@@ -542,11 +546,11 @@ function applyRider(x, quiet, kind){
   const me = cur, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
   // a flat rider tapped after a shared attack (Sacred Weapon, Rage, Empowered Evocation): a roll of no dice "of" it, so the
   // server's total (and the hit or the damage that may land on an aimed enemy, map mode #248) matches the card
-  const of = (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {});
+  const of = kind === 'hit' ? cur.srv || {} : dmgOf(cur);
   if (!vals.length) return x.flat && of.id && of.shared && srActive()
     ? withRoll({ dice: [], mod: x.flat, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' }, { vals: [] }, () => go()) : go();
   // a rider with dice (Sneak Attack, Divine Smite…) is its own shared roll, after the attack or damage it adds to
-  withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {}).id, again: kind === 'hit' ? 'add' : '' },
+  withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' },
     { vals: [vals] }, res => { rec.vals = res.vals[0]; go(); });
 }
 // take a rider off the current roll and give its cost back
