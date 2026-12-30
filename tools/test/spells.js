@@ -14,7 +14,12 @@ withBrowser(async browser => {
     // button while concentrating; no picking while raging.
     await shot(p, 'conc-off-'+width);
     check(at+'not concentrating: list folded away', await p.evaluate(() => !document.querySelector('.concopt')));
+    { const h = await p.evaluate(() => { const b = document.querySelector('.concbox'), k = b.querySelector('.concopen').getBoundingClientRect(); return { box: Math.round(b.getBoundingClientRect().height), btn: Math.round(k.height), help: /Holding one/.test(b.innerText) }; });
+      check(at+'… and the box is one line with a 44 px button, its help only in the open list (#1216)', h.box <= 62 && h.btn >= 44 && !h.help, h); }
+    const btn = () => p.evaluate(() => { const r = document.querySelector('.concopen').getBoundingClientRect(); return [Math.round(r.top + scrollY), Math.round(r.right)]; }), b0 = await btn();
     await p.click('[data-act="concopen"]'); await p.waitForTimeout(200);
+    const b1 = await btn();
+    check(at+'the open list says how it works, and its button stays under the finger', b0.every((v, i) => Math.abs(v - b1[i]) <= 2) && await p.evaluate(() => /Holding one/.test(document.querySelector('.concbox').innerText)), { b0, b1 });
     await p.click('.concopt[data-k="Bless"]'); await p.waitForTimeout(300);
     check(at+'pick Bless as concentration (no slot spent)', await p.evaluate(() => S.conc === 'Bless' && S.sl1 === 2 && !!document.querySelector('.spell.concon')));
     check(at+'CON save button while concentrating', await p.evaluate(() => !!document.querySelector('.concbox [data-save="con"]')));
