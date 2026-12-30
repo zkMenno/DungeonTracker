@@ -319,6 +319,11 @@ withBrowser(async browser => {
   check('throw it yourself: silent while the dice wait', !waiting.log.length, waiting);
   check('…the knocks start when they leave the hand (timed to their bounces)', thrown.log.length === 1 && thrown.log[0].what === 'dice' && thrown.log[0].mode === 'throw' && thrown.log[0].hits > 0, thrown);
   check('…and nothing more for a plain check', h.log.length === 1, h);
+  // #1216: a tap ends the throw, and the knocks still to come with it
+  await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 5, 'norm'); }); await p.waitForSelector('.throwfx:not(.thrown)'); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  const cut = await p.evaluate(() => { const o = SND.thrown; let n = 0; if (o) { const d = o.disconnect.bind(o); o.disconnect = () => { n++; d(); }; } window.__cut = () => n; return !!o; });
+  await p.keyboard.press('Enter'); await p.waitForFunction(() => !document.querySelector('.throwfx'));
+  check('…a tap that ends the throw silences the rest of its knocks', cut && await p.evaluate(() => __cut() === 1 && !SND.thrown), cut);
   await p.evaluate(() => { closeRoll(); FEATURES.throwDice = false; }); await p.waitForTimeout(400);
   // the others' dice (§23): only with "Show the others' dice" on, quieter, their set's profile, silenced by your roll
   const theirs = { id: 'x1', c: 'someone', by: 'Pip', kind: 'attack', at: Date.now(), g: [{ n: 1, s: 20, v: [20] }], set: 'kraken' };
