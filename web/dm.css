@@ -6,7 +6,7 @@
 /* ── DM screen (/dm, web/dm.js) ──────────────────────────────────────────────────────────────────────────
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
 .dmintro,.dmlistmsg{margin:0}
-#dm:has(>.dmload){min-height:100dvh}   /* while it loads the footer waits below the screen, so nothing in sight jumps (#1213) */
+#dm:has(>.dmload){min-height:100dvh;align-content:start}   /* while it loads the footer waits below the screen, so nothing in sight jumps (#1213) */
 /* the first screen (#1213): a card per campaign. Its picture has the same room as the icon under it, so nothing moves when
    it comes in: beside the words on a phone, a banner over them from 720 px. The link covers the whole card. */
 .dmlisth{margin:0;font-family:var(--f-display);font-size:1.375rem;line-height:1.2}
@@ -17,7 +17,7 @@
 .dmcban>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .dmcampt{flex:1 1 9rem;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;min-width:0}
 .dmcampt :is(h3,p){margin:0;overflow-wrap:anywhere;text-wrap:pretty}
-.dmcampt h3{font-size:1.25rem;line-height:1.25}
+.dmcampt h3{font-size:1.25rem;line-height:1.25;text-wrap:balance}
 .dmcfight{color:var(--brass);font-weight:700}
 .dmcamp>.saverow{flex:1 0 100%;margin:0}
 .dmcamp .btn{min-height:44px;box-sizing:border-box}
