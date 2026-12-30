@@ -115,7 +115,7 @@ function concBox(sp){
 // raging, or without a spell to concentrate on) the word itself, for its explanation.
 const concHead = sp => S.conc || !sp.some(x => x.conc) || RES.some(r => r.toggle && r.toggle.noSpells && S.active[r.key])
   ? '<button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button>'
-  : '<button type="button" class="btn small concopen'+(concOpen ? ' open' : '')+'" style="min-height:var(--tap);margin-block:-4px" data-act="concopen" aria-expanded="'+concOpen+'">{{spells.concentration.notConcentrating}} <span class="cchev" aria-hidden="true">▾</span></button>';
+  : '<button type="button" class="btn small concopen'+(concOpen ? ' open' : '')+'" style="min-height:var(--tap);margin:-4px 0 -4px auto" data-act="concopen" aria-expanded="'+concOpen+'">{{spells.concentration.notConcentrating}} <span class="cchev" aria-hidden="true">▾</span></button>';
 // ── The concentration check (#346, map mode extras) ──
 // Damage to a caster who's concentrating and still above 0 HP asks for the Constitution save, DC half the damage
 // (rounded down), 10 at least, 30 at most. S.cc keeps the open checks [{dc, sp, at}] (newest last, at most 4); the
