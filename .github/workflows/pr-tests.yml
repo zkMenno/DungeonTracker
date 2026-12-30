@@ -32,6 +32,10 @@ jobs:
         with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
+      - id: module
+        run: echo "id=0123456789abcdef0123456789abcdef01234567" >> "$GITHUB_OUTPUT"
+      - name: Private module ${{ steps.module.outputs.id }}
+        run: echo "try-out of the step name"
       - name: Architecture
         run: uname -m && node -p 'process.version + " " + process.arch'
       - run: npm ci --ignore-scripts   # no package's install script runs on the runner (#391)
