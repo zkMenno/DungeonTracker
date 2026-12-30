@@ -6,7 +6,7 @@
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), gifts between party members (#801: giftCards,
-   giftsSettle, giftsLoad, giftsLook, giftNews, giftCardPaint, giftAsk, giftAct, giftMax, giftAskMenu), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
+   giftsSettle, giftsLoad, giftsHold, giftsLook, giftNews, giftCardPaint, giftAsk, giftAct, giftMax, giftAskMenu), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
    gearAskAt with its 3-item picker), USE_ALIAS / useKey (older item names), carrying capacity and container fold-outs
    (carryCap, unitLb, boxMult, contents, qtyLeft, contentsLb, contFold, carriedLb, carryHTML, paintCarry), traitBody,
    classIc / classRows / whoCard (the class icons and rows, also on Grow), traitsPanel / filterTraits / bindTraits.
@@ -964,20 +964,34 @@ function giftsSettle(just){
 }
 // Fetch the rows again (on load, when Gear opens, after each change) and redraw when they changed. Offline or refused:
 // the device copy stays. One at a time; resolves when done.
+// look: the sheet asked by itself (giftsLook), so nothing the player has in hand may go (giftsHold).
 let giftsBusy = null, giftsAt = 0;
-function giftsLoad(){
+function giftsLoad(look){
   const api = giftApi(); if (!api) return Promise.resolve();
   const as = () => (api.as || []).length > 0, was = as();
   giftsAt = Date.now();
-  return giftsBusy || (giftsBusy = api.load().then(l => giftsTake(l, as() !== was), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
+  return giftsBusy || (giftsBusy = api.load().then(l => look === true ? giftsHold(l, as() !== was) : giftsTake(l, as() !== was), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
 }
 // may: whether you can ask here just changed (a party member's sheet opened for the first time on this device: Ask for it…
 // and Party stayed away until a reload, #1160)
 function giftsTake(l, may){
+  clearInterval(giftsHold.tm);
   const next = l ? giftsClean(l) : GIFTS, diff = k => JSON.stringify(next[k]) !== JSON.stringify(GIFTS[k]), out = diff('out'), moved = out || diff('in') || diff('asks'); GIFTS = next;
   const n = giftsSettle(); if (n) save();
   if (out || n || may) addedChanged(); else if (moved) giftCardPaint();   // (only an offer or an ask came or went: the page isn't drawn again under the player's hands)
   giftNews();
+}
+// The same after a look the player didn't ask for. A gift given or taken over changes the counts, and that draws the whole page
+// again: while they type, have a note half written or a drawer open, only the offers and asks go in now, the rest once
+// their hands are free (a note being typed was gone when a party member accepted a gift and the turn moved).
+const handsFull = () => { const a = document.activeElement; return !!(a && a.matches('#app :is(input,textarea,select,[contenteditable])'))
+  || [...document.querySelectorAll('#app :is(textarea,input[type="text"],input:not([type]))')].some(x => x.value !== x.defaultValue)
+  || !!document.querySelector('#app .foldin > :not([hidden]),#app .gmenu:not([hidden]),#jumpmenu:not([hidden])'); };
+function giftsHold(l, may){
+  const next = giftsClean(l), late = r => r.state === 'accepted' && !GIFTS.in.some(x => x.id === r.id && x.state === 'accepted');
+  if (!(may || JSON.stringify(next.out) !== JSON.stringify(GIFTS.out) || next.in.some(late)) || !handsFull()) return giftsTake(l, may);
+  giftsTake({ in: next.in.filter(r => !late(r)), out: GIFTS.out, asks: next.asks });
+  giftsHold.tm = setInterval(() => { if (!handsFull()) giftsTake(l, may); }, 1000);   // (a newer answer takes its place)
 }
 // the cards at the top of Gear in place; scrolled past them, the list under them stays where it is
 function giftCardPaint(){
@@ -999,14 +1013,16 @@ function giftNews(){
   if (!fresh.length) return;
   delete tabY.gear;
   const c = document.querySelector('.panel.on .giftcard'), b = c && c.getBoundingClientRect();
-  if (!b || b.bottom < 0 || b.top > innerHeight) gearToast(fresh.length === 1 ? fresh[0][1] : '{{plain:gear.gift.title}}: ' + fresh.map(w => w[2]).join(', '));
+  const txt = fresh.length === 1 ? fresh[0][1] : '{{plain:gear.gift.title}}: ' + fresh.map(w => w[2]).join(', ');
+  const tell = () => document.querySelector('.geartoast.hasundo') ? setTimeout(tell, 1000) : gearToast(txt);   // (an Undo keeps its time)
+  if (!b || b.bottom < 0 || b.top > innerHeight) tell();
 }
 // Look again when the turn moves (§12b tmNudge) and when the player comes back to the page: only on their own sheet, on
 // screen and online, and at most every 10 seconds (a turn that moves sooner is looked at when those are over).
 let giftsTm = 0;
 function giftsLook(){
   if (VIEW || !giftApi() || giftsTm) return;
-  giftsTm = setTimeout(() => { giftsTm = 0; if (document.visibilityState === 'visible' && navigator.onLine) giftsLoad(); }, Math.max(0, giftsAt + 10000 - Date.now()));
+  giftsTm = setTimeout(() => { giftsTm = 0; if (document.visibilityState === 'visible' && navigator.onLine) giftsLoad(true); }, Math.max(0, giftsAt + 10000 - Date.now()));
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') giftsLook(); });
 // a request's failure in words: offline (no answer at all) or the server's own message
