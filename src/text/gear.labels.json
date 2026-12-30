@@ -548,15 +548,20 @@
   "party": {
     "_": [
       "Party view",
-      "The Party side of the Gear tab (#801): every verified, non-private character in the same D&D Beyond campaign, read-only."
+      "The Party side of the Gear tab (#1241): the items the campaign shares on D&D Beyond, read-only."
     ],
     "whose": "Gear tab: screen-reader name of the Character / Party switch at the top",
     "character": "Gear tab switch: this character's own gear",
-    "party": "Gear tab switch: the whole party's gear",
-    "intro": "Party view: one line above the party members' cards",
-    "loading": "Party view: while the party's gear loads",
-    "offline": "Party view: the party's gear could not be loaded (offline or refused)",
-    "nothing": "Party view: a party member's card with no items"
+    "party": "Gear tab switch: the party's shared items",
+    "title": "Party side: the heading of the shared items' card",
+    "intro": "Party side: the line under the shared items",
+    "loading": "Party side: while the shared items load",
+    "offline": "Party side: no connection",
+    "failed": "Party side: the shared items could not be read",
+    "nothing": "Party side: the campaign shares no items",
+    "equipped": "Party side: chip on an item someone has equipped",
+    "equippedBy": "Party side: chip on an item {name} has equipped",
+    "unnamed": "Party side: an item without a name"
   },
   "chest": {
     "_": [

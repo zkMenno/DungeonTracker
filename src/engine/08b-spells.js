@@ -631,7 +631,7 @@ function spellAreas(){
   return null;
 }
 function boardPlaceable(sp){
-  if (!sp || !boardTable()) return false;
+  if (!sp || !boardTable() || boardTable().map === false) return false;   // (map: a map the players see lies on the table, #1240; an answer without it: as before)
   if (sp.aoe && +sp.aoe[1] > 0) return true;
   const a = spellAreas(), e = a && a[sp.name];
   return !!(e && (e.area || e.summon));

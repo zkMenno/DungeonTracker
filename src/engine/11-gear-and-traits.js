@@ -1106,36 +1106,48 @@ async function giftMore(id){
   const d = document.querySelector('[data-panel="gear"] .item.gr[data-gk="a'+id+'"] details.use'); if (d) { d.open = true; const s = d.querySelector('summary'); if (s) s.focus({ preventScroll: true }); }
 }
 if (giftApi()) setTimeout(giftsLoad, 0);   // (after the first render: the device copy drew the counts, the server's follow)
-// ── The Party view (#801 D1b; spec: project doc claude/give-items-spec.md, "Party view") ──────────────────────────
-// Menno, 10 Dec: "make it able to see the party inventory. Maybe a subtab at the top of the gear tab where we can
-// switch from character and party inventory." Character / Party at the top of Gear, for a viewer with a verified
-// character in this sheet's campaign (window.SHEET.gifts: canGive on their own sheet, as on a party member's; both come
-// from the server's own lists, so an outsider, another campaign's player, a public-sheet visitor, a spectator or a
-// board tablet never gets it). Party shows, read-only and grouped by character, the gear of every verified character of
-// the campaign that the server lets this account read: the characters and play read rules' party part (verified, same
-// campaign, not Private; nothing new on the server). Each as its own sheet counts it (§1 partyGear: drops, gifts given
-// and items added in the app), so a given item shows once, on the receiver's side (D16a); this sheet's own from DATA.
-// Fetched each time Party opens: the campaign's list (ids and names), then each sheet by itself; it needs a
-// connection (no device copy of other players' sheets).
-let gearSide = 'char', PARTY_INV = null;   // PARTY_INV: null (not asked), 'busy', 'off' (failed), else [{id, name, items}]
+// ── The Party side (#1241; Menno, 30 Dec: "it should just list the shared party items, just like on D&D Beyond") ────
+// Character / Party at the top of Gear, for a viewer with a verified character in this sheet's campaign
+// (window.SHEET.gifts: canGive on their own sheet, as on a party member's; both come from the server's own lists, so an
+// outsider, another campaign's player, a public-sheet visitor, a spectator or a board tablet never gets it). Party shows
+// D&D Beyond's Party Inventory, read-only: the campaign's shared items and coins, a container's things under it, who has
+// one equipped. GET /api/ddb/party/<this character> (server/pb_hooks/ddb.pb.js) says who may read it and asks D&D Beyond.
+// Asked each time Party opens; it needs a connection. (Until 30 Dec it listed every member's own gear, #801 D1b.)
+let gearSide = 'char', PARTY_INV = null;   // PARTY_INV: null (not asked), 'busy', { err } (failed, in words), else { items, coins }
 const partyMay = () => { const a = giftApi(), c = window.SHEET.character || {};
   return !!(a && (a.canGive || (a.as || []).length) && c.campaign && window.SHEET.pb); };
 const partySeg = () => '<div class="seg gearside" role="group" aria-label="{{attr:gear.party.whose}}">'
   + '<button type="button" aria-pressed="'+(gearSide === 'char')+'" data-act="gift" data-g="side" data-id="char">{{gear.party.character}}</button>'
   + '<button type="button" aria-pressed="'+(gearSide === 'party')+'" data-act="gift" data-g="side" data-id="party">{{gear.party.party}}</button></div>';
-// one character's card: their items by name, with the count and "From Corwin" on a gift; no buttons
-const partyCard = p => '<section class="card partycard" data-ch="'+esc(p.id)+'"><h2><span class="emo" aria-hidden="true">🎒</span><span class="pcname">'+esc(p.name || '{{plain:gear.gift.someone}}')+'</span></h2>'
-  + (p.items.length ? '<div class="items">' + p.items.slice().sort((a, b) => a.name.localeCompare(b.name)).map(i => '<div class="item partyrow"><span class="n"><span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span>'
-      + '<span class="pci">'+esc(i.name)+(i.qty !== 1 ? ' <span class="muted num">×'+i.qty+'</span>' : '')+'</span>'
-      + (i.from ? ' <span class="chip gfrom">{{gear.gift.from name='+esc(i.from)+'}}</span>' : '') + '</span></div>').join('') + '</div>'
-    : '<p class="small muted">{{gear.party.nothing}}</p>') + '</section>';
-function partyPanel(){
-  const p = PARTY_INV;
-  if (p === null || p === 'busy') return '<p class="small muted partynote" role="status">{{gear.party.loading}}</p>';
-  if (p === 'off') return '<p class="small muted partynote" role="status">{{gear.party.offline}}</p>';
-  return '<p class="small muted partynote">{{gear.party.intro}}</p>' + p.map(partyCard).join('');
+// the answer → { items, coins }: the items read as a character's own (§1 compact cleans every text), with worn: '' (not
+// equipped), a name, or true (equipped by someone this account can't name)
+function partyRead(r){
+  const raw = (Array.isArray(r && r.items) ? r.items : []).filter(i => i && i.definition), camp = window.SHEET.character.campaign, by0 = r && r.by || {};
+  const by = new Map(raw.map(i => [String(i.id), i.equipped === true ? String(by0[i.id] || '') || true : '']));
+  const items = compact({ data: { id: +camp || 0, inventory: raw } }).inventory.map(i => Object.assign(i, { worn: by.get(String(i.id)) || '' }));
+  const c = r && r.coins || {}; return { items, coins: COINS.map(([k]) => [k, Math.max(0, Math.floor(+c[k]) || 0)]).filter(x => x[1]) };
 }
-// Character / Party pressed: draws the side (Party asks the server again), focus stays on the pressed button
+// one shared item: picture, name, count, who has it equipped, its description in the gear rows' fold
+function partyRow(i, all, deep){
+  const k = rarKey(i.rarity), t = i.desc || i.text, kids = i.isContainer && !deep ? all.filter(x => x.cont === i.id) : [];
+  const worn = i.worn ? '<span class="chip">'+(i.worn === true ? '{{gear.party.equipped}}' : '{{gear.party.equippedBy name='+esc(i.worn)+'}}')+'</span>' : '';
+  return '<div class="item partyrow"><span class="n"><span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span><b class="pci'+(k ? ' rar-'+k : '')+'">'+esc(i.name || '{{plain:gear.party.unnamed}}')+'</b>'
+    + (i.qty !== 1 ? ' <span class="qty">×'+esc(i.qty)+'</span>' : '')+(worn ? ' '+worn : '')+'</span>'
+    + (t ? foldBox('use', 'pi:'+i.id, esc(gearBlurb(i)) || '…', 'usetx', '', /\n|\*\*/.test(t) || t.length > 600 ? fmtTip(ftText(t)) : '') : '')   // (closed as a gear row's line, open as its tooltip)
+    + (kids.length ? '<div class="items partyin">'+kids.map(x => partyRow(x, all, true)).join('')+'</div>' : '')+'</div>';
+}
+function partyPanel(){
+  const p = PARTY_INV, note = t => '<p class="small muted partynote" role="status">'+t+'</p>';
+  if (p === null || p === 'busy') return note('{{gear.party.loading}}');
+  if (p.err) return note(esc(p.err));
+  const all = p.items.slice().sort((a, b) => a.name.localeCompare(b.name)), boxes = new Set(all.filter(i => i.isContainer).map(i => i.id));
+  const top = all.filter(i => !boxes.has(i.cont) || i.cont === i.id || i.isContainer);   // (one whose container isn't here stands on its own)
+  return '<section class="card partycard"><h2><span class="emo" aria-hidden="true">🎒</span>{{gear.party.title}}</h2>'
+    + (p.coins.length ? '<p class="partycoins">'+p.coins.map(([k, n]) => '<span class="nobr">'+coinSvg(k, 18)+' <b class="num">'+n+'</b> '+k+'</span>').join(' ')+'</p>' : '')
+    + (top.length ? '<div class="items">'+top.map(i => partyRow(i, all)).join('')+'</div>' : p.coins.length ? '' : '<p class="small muted">{{gear.party.nothing}}</p>')
+    + '<p class="small muted partynote">{{gear.party.intro}}</p></section>';
+}
+// Character / Party pressed: draws the side (Party asks again), focus stays on the pressed button
 function partySide(k){
   if (k !== 'char' && k !== 'party') return;
   gearSide = k; if (k === 'party') partyLoad(); else partyPaint();
@@ -1147,27 +1159,11 @@ function partyPaint(){
 let partyBusy = null;
 function partyLoad(){
   if (partyBusy) return partyBusy;
-  const pb = window.SHEET.pb, c = String(window.SHEET.character.campaign || ''), q = (f, v) => ({ filter: pb.filter(f, v), requestKey: null });
   PARTY_INV = 'busy'; partyPaint();
-  const mine = { id: CHAR_ID, name: DATA.name, items: DATA.inventory.map(i => ({ id: String(i.id), name: String(i.name || ''), qty: +i.qty || 0, filter: i.filter, type: i.type, isContainer: i.isContainer, from: i.from || '' })) };
-  return partyBusy = Promise.all([
-    pb.collection('characters').getFullList(Object.assign({ fields: 'id,name' }, q('campaign = {:c} && verified = true && id != {:id}', { c, id: CHAR_ID }))),
-    pb.collection('play').getFullList(Object.assign({ fields: 'character,state' }, q('character.campaign = {:c} && character.verified = true && character != {:id}', { c, id: CHAR_ID })))])
-  .then(async ([chars, plays]) => {
-    const st = Object.fromEntries(plays.map(r => [r.character, r.state]));
-    // each sheet opened on its own, one at a time: a list of more than one character carries no one else's sheet
-    // (server/pb_hooks/ddb.pb.js, #44), so the list above gives only ids and names; the same read rule decides here
-    // (one the server no longer shows, gone Private meanwhile: 404, is left out; offline: the whole view says so)
-    for (const ch of chars) ch.data = await pb.collection('characters').getOne(ch.id, { fields: 'id,data', requestKey: null }).then(r => r.data || {}, e => { if (e && e.status === 404) return null; throw e; });
-    // each one's gift rows (the route's party part: D16a); refused or gone: none
-    const outs = await Promise.all(chars.map(ch => pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).then(l => giftsClean(l).out, () => [])));
-    // (one whose stored items can't be read is left out: before, the whole view said offline for everyone; 26 Dec 2026)
-    const gear = (ch, k) => { try { return { id: ch.id, name: String(ch.name || ''), items: partyGear((ch.data || {}).inventory, st[ch.id], outs[k]) }; } catch (_) { return null; } };
-    const others = chars.map((ch, k) => ch.data && gear(ch, k))
-      .filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
-    PARTY_INV = [mine].concat(others);
-  }).catch(() => { PARTY_INV = 'off'; })
-  .finally(() => { partyBusy = null; if (gearSide === 'party') partyPaint(); });
+  const ask = () => window.SHEET.pb.send('/api/ddb/party/' + encodeURIComponent(CHAR_ID), { requestKey: null });
+  return partyBusy = Promise.resolve(window.busyRetry ? window.busyRetry(ask) : ask())   // (D&D Beyond busy: waits its turn, as Sync)
+    .then(r => { PARTY_INV = partyRead(r); }).catch(e => { PARTY_INV = { err: e && e.status ? String(e.message || '') || '{{plain:gear.party.failed}}' : '{{plain:gear.party.offline}}' }; })
+    .finally(() => { partyBusy = null; if (gearSide === 'party') partyPaint(); });
 }
 // Change one entry's record (fn(record, D&D Beyond's item)), save, and rebuild the sheet. The record keeps D&D
 // Beyond's quantity, equipped and attuned flags as they are now, so a later sync can tell whether D&D Beyond changed it.

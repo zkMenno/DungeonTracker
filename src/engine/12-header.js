@@ -427,8 +427,9 @@ function paintBoardBtn(){ const b = $('#boardbtn'); if (!b) return; const h = bo
 if (typeof window.SHEET.tables === 'function') {
   const askTables = window.SHEET.tables;
   // (and the Spells tab's 📍 Place on board buttons, §8b, which also need the table: drawn again once it's known)
-  let hadTable = !!boardTable();
-  const afterTables = () => { paintBoardBtn(); const now = !!boardTable(); if (now !== hadTable) { hadTable = now; if (typeof paintSpells === 'function') paintSpells(true); } };
+  const placeable = () => !!boardTable() && boardTable().map !== false;   // (…and a map on it, #1240)
+  let hadTable = placeable();
+  const afterTables = () => { paintBoardBtn(); const now = placeable(); if (now !== hadTable) { hadTable = now; if (typeof paintSpells === 'function') paintSpells(true); } };
   window.SHEET.tables = function(){ const p = askTables.apply(this, arguments); Promise.resolve(p).then(() => setTimeout(afterTables, 0), () => {}); return p; };
 }
 document.addEventListener('click', e => {
