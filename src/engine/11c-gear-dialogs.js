@@ -40,6 +40,8 @@ const IT_FILTERS = [
   { id: 'itatt', label: '{{gear.add.attunement}}', of: it => it.k !== 'magic' ? '' : it.att ? 'yes' : 'no',
     items: [['yes','{{gear.add.attYes}}'],['no','{{gear.add.attNo}}']] }];
 // generic magic items (Weapon +1, Flame Tongue…) need a base weapon or armour picked
+// a magic shield is a shield: its base, for its AC and its Equipped switch, however it's added (the list is loaded by then)
+const shieldBase = it => /^Shield \+\d/.test(it.n) && ITEMS ? ITEMS.items.find(x => x.k === 'armor' && x.arm === 4) || null : null;
 const needsBase = it => it.k === 'magic' && (it.gen === 'weapon' || it.gen === 'armor');
 // ── What weapons and armour do ─────────────────────────────────────────────────────────────────────────────
 // The SRD item list has no text for plain weapons, armour, ammunition and spellcasting foci, so the picker explains
@@ -235,20 +237,20 @@ async function openItemPicker(){
   // ＋: one at once (a bundle's usual count, Arrows come by 20) and the window stays open; more of the same go on the
   // same entry. Not equipped, as with 💰 Found something?. Its note sits in the window, so the keyboard reaches Undo.
   const added = {};   // name → the entry this window made
+  const say = (text, undo) => { gearToast(text, undo); const t = document.querySelector('.geartoast'); if (t) wrap.appendChild(t); };
   const plus = it => {
     if (needsBase(it)) return false;   // (it has a choice to make first: the details ask)
     const n = it.q || 1, old = ADDED.find(a => a.inv.id === added[it.n]);
     let undo;
     if (old) { const set = d => { const a = ADDED.find(x => x.inv.id === added[it.n]); if (a) addSet({ [a.inv.id]: Object.assign({}, a, { inv: Object.assign({}, a.inv, { qty: a.inv.qty + d }) }) }); }; set(n); undo = () => set(-n); }
     else {
-      const had = new Set(ADDED.map(a => a.inv.id)), r = stowItem(it, null, n, false);
-      if (r === null) { gearToast('{{plain:gear.add.full n='+ADD_MAX.ui+'}}'); return true; }
+      const had = new Set(ADDED.map(a => a.inv.id)), r = stowItem(it, shieldBase(it), n, false);
+      if (r === null) { say('{{plain:gear.add.full n='+ADD_MAX.ui+'}}'); return true; }
       if (r) undo = () => bumpCounter(it.n, -n);
-      else { const id = Object.keys(S.addm).find(k => S.addm[k] && S.addm[k].inv && S.addm[k].inv.name === it.n && !had.has(k)); added[it.n] = id; undo = () => { addSet({ [id]: null }); delete added[it.n]; }; }
+      else { const id = Object.keys(S.addm).find(k => S.addm[k] && S.addm[k].inv && !had.has(k)); added[it.n] = id; undo = () => { addSet({ [id]: null }); delete added[it.n]; }; }
     }
     const draw = () => { save(); addedChanged(); const c = box.querySelector('.ilist > .carry'); if (c) c.outerHTML = carryHTML(); };
-    draw(); gearToast('{{plain:gear.add.added name='+(n > 1 ? n+'× ' : '')+it.n+'}}', () => { undo(); draw(); });
-    const t = document.querySelector('.geartoast'); if (t) wrap.appendChild(t);
+    draw(); say('{{plain:gear.add.added name='+(n > 1 ? n+'× ' : '')+it.n+'}}', () => { undo(); draw(); });
     return true;
   };
   const paint = () => {
@@ -298,14 +300,14 @@ async function openItemPicker(){
       case 'own': { const name = lootName(q); close(); return openLoot(name); }
       case 'plus': if (plus(list.find(x => x.n === b.closest('.irow').dataset.n))) return;   // falls through: a choice to make first
       case 'pick': { scroll = box.querySelector('.ilist').scrollTop; pick = list.find(x => x.n === b.closest('.irow').dataset.n); qty = pick.q || 1;
-        base = /^Shield \+\d/.test(pick.n) ? list.find(x => x.k==='armor' && x.arm===4) || null : null;   // Shield +1: it's a shield
+        base = shieldBase(pick);
         eq = pick.k === 'weapon' || pick.k === 'armor' || pick.k === 'magic'; return paint(); }
       case 'back': pick = null; return paint();
       case 'qty': qty = Math.max(1, Math.min(999, qty + +b.dataset.d)); return paint();
       case 'add': {
-        close();
         const r = stowItem(pick, base, qty, eq);
-        if (r === null) return;   // (full: the picker said so when it opened)
+        if (r === null) return say('{{plain:gear.add.full n='+ADD_MAX.ui+'}}');   // (＋ can fill the sheet while the window is open)
+        close();
         save(); if (!r) return addedChanged();
         const y = window.scrollY; render(); window.scrollTo(0, y); return;
       }
@@ -381,7 +383,7 @@ async function openLoot(name){
     let rebuild = false;
     if (it !== undefined) {
       // (an item of your own: the same entry ➕ Add item makes, with only a name; it goes in the backpack)
-      const r = stowItem(it || { n: name, k: 'gear' }, null, qty, false);   // (null: full, only the coins go in)
+      const r = stowItem(it || { n: name, k: 'gear' }, it ? shieldBase(it) : null, qty, false);   // (null: full, only the coins go in)
       rebuild = r === false;
       if (r !== null) said.push(qty > 1 ? qty+'× '+(it ? it.n : name) : it ? it.n : name);
     }

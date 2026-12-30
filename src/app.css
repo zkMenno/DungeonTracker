@@ -2253,6 +2253,8 @@ button.chip.ic.term{text-decoration:none}
 .iplus{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:var(--brass);font-weight:700;font-size:min(1rem,22px);line-height:1;cursor:pointer;transition:transform var(--t-press) var(--ease-out)}
 .iplus > span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass)}
 .iplus:active{transform:scale(.94)}
+/* ＋'s note sits at the window's foot, never over its × */
+.itemmodal .geartoast{top:auto;bottom:calc(40px + env(safe-area-inset-bottom,0px))}
 .iown{margin:14px 8px 4px;text-align:right}
 .iown .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ilist > .carry{margin:6px 8px 10px}

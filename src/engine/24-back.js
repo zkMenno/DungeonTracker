@@ -13,7 +13,7 @@
 // Touch screens only: on a computer the browser's Back keeps leaving the sheet. Not in a frame (its history is the page's).
 const BACK_ON = matchMedia('(pointer:coarse)').matches && window === window.parent;
 // at: the entry we stand on (0: the sheet's own); trail: the tabs you came from, each at most once, the latest last
-const BACK = { at: BACK_ON && history.state && history.state.dtBack || 0, trail: [], tab: null };
+const BACK = { at: BACK_ON && history.state && history.state.dtBack || 0, trail: [], tab: null, going: false };
 // how many things are open on top of each other
 function backLayers(){
   const dk = $('#dock'), jm = $('#jumpmenu'), rb = $('#restbox');
@@ -24,7 +24,7 @@ function backLayers(){
 function backSync(shown){   // shown: showTab says so itself, also at the end of a slide
   if (!BACK_ON) return;
   if (BACK.tab === null) BACK.tab = ui.tab;
-  if ((shown || !animating) && ui.tab !== BACK.tab) { BACK.trail = BACK.trail.filter(t => t !== ui.tab && t !== BACK.tab).concat(BACK.tab); BACK.tab = ui.tab; }
+  if (!BACK.going && (shown || !animating) && ui.tab !== BACK.tab) { BACK.trail = BACK.trail.filter(t => t !== ui.tab && t !== BACK.tab).concat(BACK.tab); BACK.tab = ui.tab; }
   for (const need = BACK.trail.length + backLayers(); BACK.at < need;) history.pushState({ dtBack: ++BACK.at }, '');
 }
 // one step back; false: nothing was open and there is no tab to go back to
@@ -34,7 +34,8 @@ function backStep(){
   // (on the page, not on the field in focus: there Escape would only empty a search)
   if (backLayers()) { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true; }
   const t = BACK.trail.pop(); if (!t || !document.querySelector('.panel[data-panel="'+t+'"]')) return !!t && backStep();
-  BACK.tab = t; goTab(t); return true;
+  // (going: a slide that a second Back lands early shows its tab for a moment; that is no step of the player's)
+  BACK.going = true; try { goTab(t); } finally { BACK.going = false; } BACK.tab = t; return true;
 }
 if (BACK_ON) {
   addEventListener('popstate', e => {
