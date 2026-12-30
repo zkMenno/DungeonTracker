@@ -238,31 +238,32 @@ function aimLoad(c){
   c.aim = { list: null };
   if (c.srv.tn) { c.aim.tn = c.srv.tn; c.aim.hit = c.srv.hit; return; }   // aimed with the roll itself (the board)
   window.SHEET.aim('targets', SR.table.id).then(r => { c.aim.list = (r && Array.isArray(r.targets) ? r.targets : []).slice(0, 12); },
-    () => { c.aim.list = []; }).then(() => { if (cur === c && !c.veil && !c.dmg && c.aim.list.length) paintCur([]); });
+    () => { c.aim.list = []; }).then(() => { if (cur === c && !c.veil && c.aim.list.length) paintCur([]); });
 }
 // the server's answer to a later roll of the open attack: its hit as it is now
 function aimNote(of, hit){ if (cur && cur.aim && cur.aim.tn && cur.srv && cur.srv.id === of && typeof hit === 'boolean') cur.aim.hit = hit; }
-// 🎯 tapped on an enemy: aims this attack at it (once)
+// 🎯 tapped on an enemy: aims this attack at it (once), before the damage roll or after it (#1216: a player who rolled
+// both at once had no way to aim any more). Not while dice are on their way: the server counts the damage rolled so far
 function aimAt(id){
-  const c = cur, a = c && c.aim; if (!a || a.busy || a.tn || !aimOk(c) || c.dmg) return;
+  const c = cur, a = c && c.aim; if (!a || a.busy || a.tn || !aimOk(c) || c.veil) return;
   const t = (a.list || []).find(x => x.id === id); if (!t) return;
   a.busy = true; a.err = ''; paintCur([]);
   window.SHEET.aim('target', SR.table.id, c.srv.id, { target: id }).then(r => { a.tn = String(r.tn || t.n); a.hit = !!r.hit; },
     e => { a.err = (e && e.response && e.response.message) || '{{plain:rolls.aim.failed}}'; })
     .then(() => { a.busy = false; if (cur === c) paintCur([]); });
 }
-// the hit card's line: the result once aimed, else the enemies to aim at (before damage is rolled)
+// the hit card's line, and the damage card's until an enemy is aimed at: the result once aimed, else the enemies to aim at
 function aimHtml(c){
-  const a = c.aim; if (!a) return '';
+  const a = c.aim; if (!a || c.veil) return '';
   if (a.tn) return '<div class="srmark aimres '+(a.hit ? 'hit' : 'miss')+'" role="status">🎯 '+esc(a.tn)+': <b>'+(a.hit ? '{{rolls.aim.hit}}' : '{{rolls.aim.miss}}')+'</b></div>';
-  if (c.dmg || !a.list || !a.list.length) return a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '';
+  if (!a.list || !a.list.length) return a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '';
   return '<div class="ln aimrow"><span class="lb">🎯 {{rolls.aim.aimAt}}</span><span class="aimbtns">'
     + a.list.map(t => '<button type="button" class="btn small" data-act="aim" data-id="'+esc(t.id)+'"'+(a.busy ? ' disabled' : '')+'>'+esc(t.n)+'</button>').join(' ')
     + '</span></div>' + (a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '');
 }
-// the damage card's line: what landed on the enemy (or why it didn't)
+// the damage card's line: what landed on the enemy (or why it didn't); not aimed yet, or a miss: the hit card's line
 function aimDmgHtml(c){
-  const a = c.aim; if (!a || !a.tn || !a.hit) return '';
+  const a = c.aim; if (!a || !a.tn || !a.hit) return aimHtml(c);
   if (a.lerr) return '<div class="srmark">'+esc(a.lerr)+'</div>';
   return a.landed != null ? '<div class="srmark aimres hit" role="status">💥 {{rolls.aim.landed n='+(+a.landed)+' name='+esc(a.tn)+'}}</div>' : '';
 }

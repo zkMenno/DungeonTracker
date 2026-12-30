@@ -57,6 +57,37 @@ const B = watch.B;
   }
   await a.evaluate(() => closeRoll());
 
+  // Damage first, then the aim (#1216): the damage card still offers the enemies, and the damage lands once
+  { const hp = async () => (await api('/api/foes/fight?table=' + T, null, dm)).fight.copies.find(c => c.id === 'cp01').hp;
+    await api('/api/foes/fight', { table: T, fight: { types: { gob1: gob }, copies: [{ id: 'cp01', t: 'gob1', name: 'Goblin boss', max: 300, hp: 300 }], num: {}, init: {} } }, dm);
+    let pick = 1; for (let i = 0; i < 4 && pick === 1; i++) {   // (a natural 1 misses: roll again)
+      await a.evaluate(() => { closeRoll(); document.querySelector('[data-hit]').click(); });
+      await a.waitForSelector('#dock [data-act="rolldmg"]'); pick = await a.evaluate(() => cur.t.pick); }
+    const was = await hp();
+    await a.evaluate(() => document.querySelector('#dock [data-act="rolldmg"]').click());
+    await a.waitForSelector('#dock .dmgl .aimrow [data-act="aim"]', { timeout: 15000 }).catch(() => {});
+    ok('damage rolled before aiming: the damage card offers "Aim at", and nothing has landed', await a.evaluate(() => !!document.querySelector('#dock .dmgl [data-act="aim"]')) && was === 300 && await hp() === was, { was });
+    await a.screenshot({ path: watch.shot('aim-after-damage-390.png') });
+    await a.evaluate(() => { const x = document.querySelector('#dock [data-act="aim"]'); if (x) { x.click(); aimAt('cp01'); } });   // (two taps count once)
+    await a.waitForSelector('#dock .dmgl .aimres.hit', { timeout: 10000 }).catch(() => {});
+    const l = await a.evaluate(() => ({ txt: (document.querySelector('#dock .dmgl .aimres') || {}).innerText || '', dmg: curDmg() }));
+    ok('…aimed now, it lands on the goblin boss, exactly once', l.txt.includes(l.dmg + ' damage lands on Goblin boss') && await hp() === was - l.dmg, { l, was, now: await hp() });
+    await a.evaluate(() => { rollView('hit'); rollView('dmg'); }); await a.waitForTimeout(1200);
+    ok('…also after a look back at the hit roll', await hp() === was - l.dmg, await hp());
+    await a.screenshot({ path: watch.shot('aim-after-damage-landed-390.png') });
+    // a miss, aimed after the damage: the damage card says MISS and nothing lands (AC 99, and not a natural 20)
+    await api('/api/foes/fight', { table: T, fight: { types: { gob1: Object.assign({}, gob, { ac: 99, u: 2000 }) }, copies: [{ id: 'cp01', t: 'gob1', name: 'Goblin boss', max: 300, hp: 300 }], num: {}, init: {} } }, dm);
+    pick = 20; for (let i = 0; i < 4 && pick === 20; i++) {
+      await a.evaluate(() => { closeRoll(); document.querySelector('[data-hit]').click(); });
+      await a.waitForSelector('#dock [data-act="rolldmg"]'); pick = await a.evaluate(() => cur.t.pick); }
+    await a.evaluate(() => document.querySelector('#dock [data-act="rolldmg"]').click());
+    await a.waitForSelector('#dock .dmgl [data-act="aim"]', { timeout: 15000 }).catch(() => {});
+    await a.evaluate(() => { const x = document.querySelector('#dock [data-act="aim"]'); if (x) x.click(); });
+    await a.waitForSelector('#dock .dmgl .aimres.miss', { timeout: 10000 }).catch(() => {});
+    const m = await a.evaluate(() => (document.querySelector('#dock .dmgl') || {}).innerText || '');
+    ok('…a miss says MISS on the damage card, without the AC, and nothing lands', /Goblin boss: MISS/.test(m) && !/99/.test(m) && await hp() === 300, { m, now: await hp() });
+    await a.evaluate(() => closeRoll()); }
+
   // Pip rolls a check from real dice: typed 17 goes to the table
   await a.evaluate(() => { ui.rolling = 'own'; rollCheckMode('Athletics', 2, 'norm'); });
   await a.waitForSelector('.ownask input'); await a.fill('.ownask input', '17'); await a.click('.ownask [data-own="ok"]');
