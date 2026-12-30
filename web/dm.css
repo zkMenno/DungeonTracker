@@ -522,7 +522,7 @@ details.dmbecome:not([open]){gap:0}
 .npcask>span{flex:1 1 100%;text-align:right;text-wrap:pretty}
 /* a phone: the question reads from the left, over answers that share the row, or stack at one width (#1159) */
 .dmbecome .dmfield{margin-top:12px}   /* the label belongs to its box, not to the text above it */
-details.dmbecome>:not(summary){margin-top:12px} details.dmbecome>.dmfield{margin-top:24px}   /* (a fold's parts get no gap from its grid) */
+details.dmbecome>:not(summary){margin-top:12px} details.dmbecome>.dmfield{margin-top:24px} details.dmbecome>.saverow{margin-top:20px} details.dmbecome>summary{border-radius:var(--r-box)}   /* (a fold's parts get no gap from its grid) */
 .dmbecome>p{text-wrap:pretty}
 @media (max-width:32.5em){ .npcask>span{text-align:left} .npcask .btn{flex:1 1 auto} }
 .npcshowhint{margin:-4px 0 0;text-wrap:pretty}
