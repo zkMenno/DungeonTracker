@@ -2961,7 +2961,7 @@
       if (!m || st.maps.length < 2) { fit(); toast('{{plain:board.maps.added}}', '', t); return j.id; }
       setFollow(false); fitRect(rectOf(m), true); drawGrid();   // the new map, where it landed
       // the others stay on the map they were looking at: one tap brings them along (#1216)
-      undoToast('{{plain:board.maps.addedBeside}}', async () => { if (await bringHere(m)) toast('{{plain:board.menu.brought name=' + mapName(m) + '}}'); }, '{{plain:board.menu.bringHere}}', t);
+      undoToast('{{plain:board.maps.addedBeside}}', async () => { if (!(await bringHere({ id: j.id }))) return; const now = st.maps.find(x => x.id === j.id); if (now) toast('{{plain:board.menu.brought name=' + mapName(now) + '}}'); }, '{{plain:board.menu.bringHere}}', t);
       return j.id;
     } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad', t); }
   }

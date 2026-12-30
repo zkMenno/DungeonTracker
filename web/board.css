@@ -241,6 +241,7 @@ body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
    on phones, #861), then the round line, never under ~7 words' room; up to 1200 px Undo, Redo and Back show their
    icons only (their names stay) */
 body:has(#bturnbar:not([hidden])) .bcl{flex:0 1 auto;min-width:0}
+body.editmap .btitle h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* Done and Editing the map take the room: a long name wrapped and the bar grew (#1216) */
 body:has(#bturnbar:not([hidden])) .btitle{min-width:80px;flex-shrink:4}
 body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:641px){ .btbround{min-width:7.5em} }

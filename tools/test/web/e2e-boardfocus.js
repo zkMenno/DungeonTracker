@@ -184,6 +184,8 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     ok('…the message whole on screen at ' + w, await db.evaluate(() => { const r = document.querySelector('#btoasts .btoast').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })); }
   await db.setViewportSize({ width: 1280, height: 800 });
   ok('…until then the tablet stays on map 1', !(await showing(tab)).includes(map4) || await fitted(tab, map1, 500), await showing(tab));
+  // (the maps are read again before the tap, as any change by the co-DM does: the message still knows the map's name)
+  { const again = db.waitForResponse(r => /board_maps\/records/.test(r.url())); await call(d, '/api/board/layout', { table: tid, maps: [{ id: map1, hidden: false }] }); await again; await db.waitForTimeout(150); }
   await db.click('#btoasts .btoast button');
   ok('…one tap: the tablet and Pip\'s phone fit the new map within 2 s', (await Promise.all([fitted(tab, map4), fitted(ap, map4)])).every(Boolean), [await showing(tab), await showing(ap)]);
   ok('…and the DM reads that it happened', await toastSays(db, 'The table gathers at Map 4\\.'), await newMsg());
