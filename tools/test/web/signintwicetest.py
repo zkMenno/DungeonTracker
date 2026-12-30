@@ -7,7 +7,7 @@
 #   A2b profile saves, and a sign-in with a code, at the same moment as "Sign out everywhere": the old session is over
 #   A3 one code, two passwords: one is set. A refused save gives the code back; three wrong tries still end it
 #   A4 one "your email moved" mail. A5 the first emailed code of a new account, twice: both sessions live
-#   A6 a staff invite, a staff code mail and a staff code, twice: once each
+#   A6 a staff invite, a staff code mail and a staff code, twice: once each (the code's own exact test: ../staff-code-once.js)
 # Run against a fresh local server only: bash tools/verify.sh signintwicetest, or python3 tools/test/web/signintwicetest.py
 # [server URL]. Reads the mail sink ($MAILSINK) and the test database ($PB_WORK/pb_data/data.db). N=20 for the long run; the
 # normal one stays under half a minute, because GitHub stops the server tests after 18 (today's code before #1207 fails both).
