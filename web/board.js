@@ -2091,7 +2091,7 @@
       const mine = st.dragging, pid = e.pointerId, touch = e.pointerType === 'touch';
       mine.hold = setTimeout(() => { if (st.dragging !== mine || mine.moved) return; mine.held = true;
         if (touch) { const q = ptrs.get(pid); cancelDrag(); if (q) menuAt(q.x, q.y, tokEl, true); return; }
-        selToggle(t.id); if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, touch ? HOLD_MS : 450);
+        const was = st.sel.has(t.id); selToggle(t.id); mine.picked = st.sel.has(t.id) !== was; if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, touch ? HOLD_MS : 450);
       capture(tokEl, e.pointerId); return;
     }
     if (!st.mode && st.live && (st.selBox || (e.shiftKey && e.pointerType === 'mouse'))) {   // #347: the box
@@ -2154,7 +2154,7 @@
       const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
       if (!d.moved && Math.hypot(dx, dy) < 6) return;
       if (!d.may) return;   // not allowed to move it: a drag does nothing (a tap still opens the pop)
-      if (!d.moved) { d.moved = true; clearTimeout(d.hold); if (d.held) selToggle(d.id);   // a hold that turns into a drag is a drag: its pick goes back, or the next tap would only unpick (#1223)
+      if (!d.moved) { d.moved = true; clearTimeout(d.hold); if (d.picked) selToggle(d.id);   // a hold that turns into a drag is a drag: its pick goes back, or the next tap would only unpick (#1223)
         d.els = (d.group || [{ id: d.id, wx: d.wx + (tinyOff(d.id)), wy: d.wy + (tinyOff(d.id)) }]).map(g => ({ g, el: document.querySelector('.btok[data-id="' + g.id + '"]') })).filter(x => x.el);
         for (const x of d.els) x.el.classList.add('lift'); }
       const { x: ox, y: oy } = wd(dx, dy);

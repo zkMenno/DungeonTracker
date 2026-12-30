@@ -118,7 +118,8 @@
         Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on, lb: it.weight, wAs: wSent }); if (S.F === F) { S.was = sent; if (snap() === sent) S.leave = null; } S.bad = false;
         if (body.updated || !F.on) S.msg = '{{plain:home.dm.items.saved}}'; else { S.gmsg = '{{plain:home.dm.items.saved}}'; S.gbad = false; made = S.F === F; }   // a new one: said beside Hand out, which comes into view
       } catch (e) { S.msg = fail(e); }
-      S.busy = false; paint(); if (made) toForm();
+      S.busy = false; paint();
+      if (made && !(document.activeElement && document.activeElement.matches('#hbform input, #hbform textarea, #hbform select'))) toForm();   // (never away from a field someone went on typing in)
     }
     async function del(){
       const F = S.F; if (!F || S.busy) return;

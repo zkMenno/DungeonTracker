@@ -73,6 +73,11 @@ const OUT = process.env.OUT || '/tmp/verify';
       await d.click('#hbdel'); await d.click('#hbdelyes'); await d.waitForSelector('#hbform', { state: 'detached' });
     }
     await d.setViewportSize({ width: 1280, height: 900 });
+    // a slow first Inscribe while the DM goes on typing: no letter lost (the review of #1216)
+    await d.click('#hbnew'); await d.fill('#hbname', 'Slow lamp'); const slow = async r => { await new Promise(z => setTimeout(z, 1200)); await r.continue(); };
+    await d.route('**/api/homebrew', slow); await d.click('#hbsave'); await d.click('#hbtext'); await d.keyboard.type('Burns for six hours, then it goes out.', { delay: 60 }); await d.waitForSelector('#hbgive'); await d.unroute('**/api/homebrew', slow);
+    const typed = await d.inputValue('#hbtext'); ok('…typed on during a slow first Inscribe: every letter is there', typed === 'Burns for six hours, then it goes out.', typed);
+    await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test((document.querySelector('#hbmsg') || {}).textContent)); await d.click('#hbdel'); await d.click('#hbdelyes'); await d.waitForSelector('#hbform', { state: 'detached' });
 
     // ── 2a. a metric DM who changes only the text keeps the stored pounds (#1068: 1 lb came back as 1.11, 0.1 lb as 0) ──
     for (const lb of [1, 0.1]) {
