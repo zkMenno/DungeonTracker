@@ -74,7 +74,20 @@ function fieldErr(box, text) {
 // the server's message for a failed request, or a general one
 const apiErr = e => netErr(e) || (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';
 // POST to an account route (server/pb_hooks/account.pb.js) as the signed-in user
-const account = (path, body) => pb.send('/api/account/' + path, { method: 'POST', body: body || {} });
+// These four end every session and answer with a new one. No answer, or a 401: this device may hold an ended session, so
+// it asks the server, and only a clear no there signs it out (unsent changes stay, as for any forced sign-out; #1207)
+const NEW_SESSION = ['confirm', 'first-password', 'signout-all', 'remove-password'];
+const account = async (path, body) => {
+  try { return await pb.send('/api/account/' + path, { method: 'POST', body: body || {} }); }
+  catch (e) {
+    if (NEW_SESSION.includes(path) && e && (!e.status || e.status === 401) && navigator.onLine !== false) {
+      let over = false; try { await window.loginCheck(pb, { requestKey: null }); } catch (x) { over = !!x && x.status === 401 && window.loginGone(x); }
+      if (over) { stopLinking(); window.forcedOut(pb); await renderLogin('signin'); scrollTo(0, 0); msg('{{plain:server.account.sessionOver}}', true);
+        return new Promise(() => {}); }   // (the card that asked is gone: nothing is left to say there)
+    }
+    throw e;
+  }
+};
 // A code typed for one thing: each account has one pending code, so a code asked for something else in another tab is
 // taken too, and changes nothing here. Then this says the code isn't right, never "saved" (review of #1083).
 const confirmCode = async (purpose, body) => { const r = await account('confirm', body); if (r.purpose !== purpose) throw new Error('{{plain:server.account.thatCodeIsnT}}'); return r; };

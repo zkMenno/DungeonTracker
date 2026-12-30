@@ -374,12 +374,19 @@ onRecordAuthWithOTPRequest((e) => {
   // (and any Google/Apple/Discord/Twitch sign-in linked to it before the proof goes too: someone who signed up with your
   // address could otherwise keep a way in through their own linked account; security review 29 Oct 2026)
   if (e.record && !e.record.verified()) {
-    e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
-    try { for (const x of $app.findAllExternalAuthsByRecord(e.record)) $app.delete(x); } catch (err) { $app.logger().warn("oauth links not cleared", "error", String(err)); }
+    // read again in the transaction: the same code sent twice at once does this once, and both sign in with the account
+    // as it is stored then (a session made from the older copy was dead on arrival; #1207)
+    e.record.setRandomPassword(); const hashed = e.record.getRaw("password"), id = e.record.id; let r = null, first = false;
+    $app.runInTransaction(tx => { r = tx.findRecordById("users", id);
+      if (r.email() !== e.record.email()) throw new BadRequestError("{{plain:server.account.sessionOver}}");   // moved to another address meanwhile: this code proved the old one
+      if (r.verified()) return;
+      first = true; r.setRaw("password", hashed); r.set("pw_set", false); r.setVerified(true); r.refreshTokenKey(); tx.save(r); });
+    e.record = r;
+    if (first) try { for (const x of $app.findAllExternalAuthsByRecord(r)) $app.delete(x); } catch (err) { $app.logger().warn("oauth links not cleared", "error", String(err)); }
   }
   e.next();
   // remember when: lets /api/account/first-password skip a second email (a database field, so a restart doesn't lose it)
-  if (e.record) { const r = $app.findRecordById("users", e.record.id); r.set("otp_at", new DateTime()); $app.saveNoValidate(r); }
+  if (e.record) $app.runInTransaction(tx => { const r = tx.findRecordById("users", e.record.id); r.set("otp_at", new DateTime()); tx.saveNoValidate(r); });
 }, "users");
 
 // (Sign-in with Google, Apple, Discord or Twitch does the same: account.pb.js, in its one OAuth2 hook.)
