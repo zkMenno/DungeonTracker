@@ -1480,8 +1480,11 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .sech + .artspot::before,#mine > .artspot::before{margin-top:calc(-1*var(--cp,16px) - var(--up,3.25rem));height:auto;min-height:220px}
 .artspot:last-child{margin-bottom:calc(-1*var(--cp,16px))} .artspot:last-child > .dmcol{padding-bottom:var(--cp,16px)}
 .sech + .artspot:last-child::before,.artspot:first-child:last-child::before{border-radius:0 var(--r,14px) var(--r,14px) 0}
-.artspot:last-child::before{border-radius:0 0 var(--r,14px);-webkit-mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%);mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%)}
+.sech + .artspot:last-child::before,#mine > .artspot:last-child::before{min-height:220px}   /* (the card's last part grows with its text and still reaches the bottom; under a title it starts at 220) */
+.artspot:last-child::before{height:auto;min-height:180px;border-radius:0 0 var(--r,14px);-webkit-mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%);mask-image:linear-gradient(90deg,light-dark(#000,transparent),#000 45%)}
 }
+/* Settings is a working form: its picture only beside the fields, from 820 px, never above them (#1215, the judge) */
+@media (max-width:51.24em){ .as-settings{grid-template-columns:minmax(0,1fr);margin-right:0} .as-settings::before{display:none} }
 .as-settings{--art:url(/media/places/account-settings.webp)}
 .as-data{--art:url(/media/places/account-data.webp)}
 .as-party{--art:url(/media/places/empty-party.webp)}

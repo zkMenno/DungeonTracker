@@ -46,6 +46,8 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     await p.waitForSelector('#dmoparty .artspot'); await arrived(p);
     ok(at + ' DM Tools: only the open tab\'s pictures load', !['empty-npcs', 'empty-items'].some(x => p.art.has(x)) && ['empty-party', 'empty-combat', 'empty-rolls'].every(x => p.art.has(x) === w > 358), [...p.art]);
     ok(at + ' DM Tools: a one-shot has its banner' + (w < 600 ? ', not on a phone' : ''), await seen(p, '.dmban.ab-oneshot') === (w >= 600));
+    if (w >= 600) ok(at + ' Overview: each picture runs to its card\'s bottom edge', await p.evaluate(() => ['#dmoparty', '#dmoturns'].every(id => { const n = document.querySelector(id + ' .artspot:last-child'); if (!n) return true; const c = n.closest('.card'), b = getComputedStyle(n, '::before');
+      const bottom = n.getBoundingClientRect().top + parseFloat(b.marginTop) + parseFloat(b.height), cb = c.getBoundingClientRect().bottom - parseFloat(getComputedStyle(c).borderBottomWidth); return Math.abs(bottom - cb) <= 1; })));
     const cls = await p.evaluate(() => window.__cls); ok(at + ' DM Tools: the pictures move nothing (CLS under 0.1)', cls < .1, cls);
     await shot(p, 'dm-overview-' + at);
     for (const k of ['party', 'combat', 'npcs', 'items', 'rolls']) { await dmTab(p, k); await p.waitForSelector('#dmp-' + k + ' .artspot'); ok(at + ' ' + k + ': an empty place has its picture' + (w > 358 ? '' : ', not on a small phone'), await p.evaluate(k => getComputedStyle(document.querySelector('#dmp-' + k + ' .artspot'), '::before').display !== 'none', k) === w > 358);
@@ -57,7 +59,8 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     for (const k of ['chars', 'party', 'account', 'data']) { await p.click('[data-hometab=' + k + ']'); await arrived(p);
       if (k === 'chars') ok(at + ' My characters with a character: no painting', !p.art.size, [...p.art]);
       if (k === 'party') ok(at + ' a campaign without a picture has a painting', await seen(p, '.campcard .artban[class*="ab-"]'));
-      if (k === 'account' || k === 'data') ok(at + ' ' + k + ' has its painting', await seen(p, '.htab:not([hidden]) .artspot'));
+      if (k === 'data') ok(at + ' data has its painting', await seen(p, '.htab:not([hidden]) .artspot'));
+      if (k === 'account') ok(at + ' account: the Settings painting ' + (w >= 820 ? 'beside the fields' : 'stays off, the form comes first'), await p.evaluate(() => getComputedStyle(document.querySelector('.as-settings'), '::before').display !== 'none') === (w >= 820) && (w >= 820 || !p.art.has('account-settings')), [...p.art]);
       await shot(p, 'home-' + k + '-' + at); }
     ok(at + ' account: no sideways scroll, no errors', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.errs.length && !p.bad.length, [p.errs, p.bad]); await p.context().close();
     p = await page(arch, { width: w, height: h }, sch); await p.goto(B + '/');
