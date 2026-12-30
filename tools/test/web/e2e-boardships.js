@@ -56,6 +56,11 @@ const { B, ok, call, until } = watch;
   const moved = async (x, y) => { for (let i = 0; i < 40; i++) { const k = await pip(); if (k.x === x && k.y === y) return true; await db.waitForTimeout(150); } return pip(); };
   await at(db, 12, 10, 0.4); await drag(db, '.btok[data-id="' + a.cid + '"]', 40, 0); let mv = await moved(15, 9); ok('a hero on the deck is dragged with the panel open, the ship stays', mv === true && (await list()).find(x => x.id === g.id).x === g.x, mv);
   await db.screenshot({ path: watch.shot('boardships-1280-light.png') });
+  // the token bar's Box, drawn over a picked ship: it picks tokens, the ship stays (the review of #1230)
+  await click(db, 18.5, 12.5); await until(db, id => (document.querySelector('.bstk.sel') || { dataset: {} }).dataset.id === id, g.id); await db.click('.btok[data-id="' + a.cid + '"]', { modifiers: ['Shift'] }); await db.click('[data-act="selbox"]');
+  { const q = await db.evaluate(() => { const w = BOARD.geom.sqToWorld(17.5, 12.5); return BOARD.geom.toScreen(w.x, w.y); }), ship0 = async () => (({ x, y, w }) => [x, y, w].join())((await list()).find(x => x.id === g.id)), was = await ship0(); await db.mouse.move(q.x, q.y); await db.mouse.down(); await db.mouse.move(q.x - 40, q.y + 40, { steps: 4 }); const box = await db.$('#bselbox:not([hidden])'); await db.mouse.move(q.x - 80, q.y + 80, { steps: 4 }); await db.mouse.up(); await db.waitForTimeout(500);
+    ok('the Box of the token bar over a picked ship draws its box, the ship stays', !!box && (await ship0()) === was, { box: !!box, was, now: await ship0() }); }
+  await db.keyboard.press('Escape'); if (!(await db.isVisible('#bdone'))) await watch.tool(db, '#bskbtn');
   await db.click('#bdone'); await drag(db, '.btok[data-id="' + a.cid + '"]', -40, 0); mv = await moved(14, 9); ok('…and with the panel closed', mv === true, mv);
   // ── The DM's phone, a ship over the whole screen ──
   const c2 = await b.newContext({ extraHTTPHeaders: watch.OWN, storageState: await d.ctx.storageState(), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark', locale: 'en-GB' });
@@ -76,9 +81,15 @@ const { B, ok, call, until } = watch;
   await touch('touchStart', [[180, 300]]); await touch('touchMove', [[190, 300]]); await touch('touchStart', [[190, 300], [250, 300]]); for (let i = 1; i <= 5; i++) await touch('touchMove', [[190 - i * 8, 300], [250 + i * 8, 300]]); await touch('touchEnd', []); await dp.waitForTimeout(500);
   v1 = await view(); ok('…two fingers on it zoom the map, and it stays where it was', v1[2] > v0[2] * 1.3 && (await ship()).join() === s1.join() && !(await dp.$('.bstk.drag')), { v0, v1, s1, now: await ship() });
   await poke(200, 300); ok('…a second tap puts it down', await until(dp, () => !document.querySelector('.bstk.sel')));
+  // the hero on the deck, on the phone: with the panel open, then closed
+  await at(dp, 14.5, 11.2, 1); await swipe(195, 252, 100, 0); mv = await moved(15, 9); ok('phone: a hero on the deck is dragged with the panel open', mv === true && (await ship()).join() === s1.join(), mv);
+  await dp.click('#bdone'); await at(dp, 15.5, 11.2, 1); await swipe(195, 252, -100, 0); mv = await moved(14, 9); ok('…and with the panel closed', mv === true && (await ship()).join() === s1.join(), mv);
+  await watch.tool(dp, '#bskbtn'); await dp.waitForSelector('#bskq');
   // Reveal here over the ship, with the panel open
   ok('(set-up) the map under fog', (await call(d, '/api/board/fog', { table: tid, fog: { [mapId]: '*' } })).s === 200); await at(dp, 18, 13, 1);
   const pb = await open(a.ctx, a); ok('a player gets no ship whose middle is under fog', (await call(a, '/api/board/open', { table: tid })).j.board.stickers.every(x => x.id !== g.id));
+  { const l = await add(dp, 'props/longship'); ok('a ship laid under fog is picked, as any other', l.s === 'a:props/longship' && await until(dp, id => (document.querySelector('.bstk.sel') || { dataset: {} }).dataset.id === id, l.id), l);
+    await call(d, '/api/board/sticker', { table: tid, op: 'del', id: l.id }); await until(dp, id => !document.querySelector('.bstk[data-id="' + id + '"]'), l.id); }
   await touch('touchStart', [[200, 300]]); await dp.waitForSelector('#bctx'); await touch('touchEnd', []);
   const items = await dp.$$eval('#bctx .bctxi', e => e.map(x => x.textContent)); ok('a long press on the ship: its own items, then Ping here and Reveal here', items[0] === 'Bigger' && items.includes('Ping here') && items.includes('Reveal here'), items);
   await dp.screenshot({ path: watch.shot('boardships-menu-390-dark.png') });
@@ -87,10 +98,17 @@ const { B, ok, call, until } = watch;
   ok('…Reveal here draws its rectangle over the ship, the ship stays', f1 !== f0 && (await ship()).join() === sh.join(), { sh, now: await ship() });
   await call(d, '/api/board/fog', { table: tid, fog: { [mapId]: '' } });
   ok('…and without fog the player sees it at 14 squares', await until(pb, id => { const e = document.querySelector('#bstickers .bstk[data-id="' + id + '"]'), k = document.querySelector('.btok'); return e && k && Math.abs(e.offsetWidth / k.offsetWidth - 14) < 0.3; }, g.id)); await watch.still(pb); await pb.screenshot({ path: watch.shot('boardships-player-390.png') });
+  // ── The table screen: a tablet that shows the map (a link the DM allows) ──
+  const link = await call(d, '/api/board/link', { table: tid }), tctx = await b.newContext({ extraHTTPHeaders: watch.OWN, viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
+  const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs); await tab.goto(B + '/tablet#' + link.j.code); await tab.waitForSelector('#tbback');
+  for (let i = 0; i < 100; i++) { const r = (await call(d, '/api/board/link/status', { table: tid })).j || {}, w = [].concat(...(r.links || []).map(l => l.waiting || []), r.waiting || []); if (w.length) { await call(d, '/api/board/link/allow', { table: tid, screen: w[0].id, ok: true }); break; } await tab.waitForTimeout(200); }
+  await tab.waitForURL(/\/board\//); await tab.waitForFunction(() => document.body.classList.contains('ready'));
+  ok('the table screen shows the ship at 14 squares', await until(tab, id => { const e = document.querySelector('#bstickers .bstk[data-id="' + id + '"]'), i = e && e.querySelector('img'), one = BOARD.geom.sqToWorld(1, 0).x - BOARD.geom.sqToWorld(0, 0).x; return i && i.naturalWidth && Math.abs(e.offsetWidth - 14 * one) <= 1; }, g.id));   // (by the grid: tokens grow on a small view)
+  await watch.still(tab); await tab.screenshot({ path: watch.shot('boardships-table-1024.png') });
   // ── A saved scene ──
   const sv = await call(d, '/api/board/scene', { table: tid, op: 'save', name: 'At sea' }), sc = ((await call(d, '/api/board/scene', { table: tid, op: 'list' })).j.items || [])[0] || {};
   await call(d, '/api/board/sticker', { table: tid, op: 'del', id: g.id }); const ld = await call(d, '/api/board/scene', { table: tid, op: 'load', id: sc.id }), back = (await list()).find(x => x.s === 'a:props/ship-galleon');
   ok('a saved scene brings the ship back at 14 squares, on its place', sv.s === 200 && ld.s === 200 && !!back && back.w === 14 && back.x === sh[0] && back.y === sh[1], { sv: sv.s, ld: ld.s, back, sh });
-  ok('no page errors', ![db, dp, pb].some(p => p.errs.length), [db, dp, pb].map(p => p.errs.slice(0, 2)));
+  ok('no page errors', ![db, dp, pb, tab].some(p => p.errs.length), [db, dp, pb, tab].map(p => p.errs.slice(0, 2)));
   await b.close();
 })().catch(e => { console.log('FAIL crashed: ' + (e && e.stack || e)); process.exit(1); });

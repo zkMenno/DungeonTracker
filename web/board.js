@@ -2096,7 +2096,7 @@
         selToggle(t.id); if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, touch ? HOLD_MS : 450);
       capture(tokEl, e.pointerId); return;
     }
-    const sk = sticker.down && st.live ? sticker.down(e) : null; if (sk === true) return;
+    const sk = sticker.down && st.live && !st.selBox ? sticker.down(e) : null; if (sk === true) return;
     if (!st.mode && st.live && (st.selBox || (e.shiftKey && e.pointerType === 'mouse'))) {   // #347: the box
       pan = { kind: 'box', sx: e.clientX, sy: e.clientY, moved: false }; capture(stage(), e.pointerId); return;
     }

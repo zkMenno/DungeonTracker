@@ -158,7 +158,7 @@
       const had = new Set((o.stickers() || []).map(s => s.id));
       const r = await send('/api/board/sticker', { op: 'put', st: { s: key, x, y, w, r: 0 } });
       o.take(r.board, r.fogged);
-      const n = (r.board.stickers || []).find(s => !had.has(s.id)); if (n) st.sel = n.id;
+      const n = (o.stickers() || []).find(s => !had.has(s.id)); if (n) st.sel = n.id;   // (one laid under fog too: o.stickers has those)
       st.sk.msg = '';
     } catch (e) { st.sk.msg = errText(e); }
     st.sk.busy = false; paintSk(); paint(true);
