@@ -2017,6 +2017,7 @@
   // the marks tools (#343, web/board-draw.js): while one is picked it gets one finger or the mouse (down, move, up,
   // cancel), a second finger still pinches; with no tool, a finger held still on the empty map pings (hold)
   let tool = null, toolPid = null;
+  let sticker = {};   // {down, stop}: the Stickers panel's own press (web/board-scenes.js onDown; #1230)
   // #860 (the #857 audit: drawing walls on Pip's turn moved Pip): what was open when this press began. A build or mark
   // tool, a panel, the rail's flyout or the menu: a tap on the map is then for that, or closes it, never reachTap's move.
   // On window, so it runs before web/board-bar.js closes its flyout and the menu (on document).
@@ -2052,6 +2053,7 @@
     const tokEl = e.target.closest('.btok'), mapEl = e.target.closest('.bmap');
     if (ptrs.size === 2) {   // a second finger: pinch; a drag in progress goes back
       if (st.dragging) cancelDrag();
+      if (sticker.stop) sticker.stop();
       if (pan && pan.kind === 'fog') fogEnd(pan, false);   // so does a fog stroke: two fingers move the map
       if (toolPid !== null) { toolPid = null; if (tool && tool.cancel) tool.cancel(); }
       panAbort();
@@ -2094,6 +2096,7 @@
         selToggle(t.id); if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, touch ? HOLD_MS : 450);
       capture(tokEl, e.pointerId); return;
     }
+    const sk = sticker.down && st.live ? sticker.down(e) : null; if (sk === true) return;
     if (!st.mode && st.live && (st.selBox || (e.shiftKey && e.pointerType === 'mouse'))) {   // #347: the box
       pan = { kind: 'box', sx: e.clientX, sy: e.clientY, moved: false }; capture(stage(), e.pointerId); return;
     }
@@ -2121,7 +2124,7 @@
     }
     if (st.mode === 'grid') { const g = G(); pan = { kind: 'grid', sx: e.clientX, sy: e.clientY, ox: g.ox, oy: g.oy }; capture(stage(), e.pointerId); return; }
     pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false, cover: cv ? cv.id : '',
-      lock: coverBoss() && !st.panel && !!(cv || stickerAt(e.clientX, e.clientY)) };   // a drag on the locked map layer: the hint once (#538 job 3)
+      tap: sk, lock: coverBoss() && !st.panel && !sk && !!(cv || stickerAt(e.clientX, e.clientY)) };   // a drag on the locked map layer: the hint once (#538 job 3)
     if ((!cv || !coverDrag()) && tool && tool.hold && !/^(grid|fog)$/.test(st.mode)) {   // a finger (or the mouse) held still on the map: a ping (#343)
       const mine = pan, pid = e.pointerId, dmTouch = e.pointerType === 'touch' && st.isDm, at = e.target;   // the DM's finger: the menu, Ping here first (#538 job 2)
       mine.hold = setTimeout(() => { const q = ptrs.get(pid); if (pan !== mine || mine.moved || !q || ptrs.size !== 1) return;
@@ -2236,6 +2239,7 @@
     if (was.kind === 'mapSize') { const m = st.maps.find(x => x.id === was.id); if (m && m.scale !== was.s0) layout({ maps: [{ id: m.id, scale: m.scale }] }).then(() => paintPanel()); return; }
     if (was.kind === 'grid') { paintPanel(); return; }   // the Grid panel's Save sends it
     if (was.held && was.kind === 'view') return;   // the hold pinged (#343): not a tap too
+    if (was.tap && !was.moved) { if (e.type === 'pointerup') was.tap(); return; }
     if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (st.sel.size) { selClear(); return; } if (!st.pop && reachTap(e)) return; closePop();
       if (coverBoss() && was.cover) selectCover(was.cover); else if (st.coverSel) { st.coverSel = ''; drawCovers(); paintPanel(); }
       return; }
@@ -2333,10 +2337,10 @@
     if (t) return tokenMenu(t);
     const cvEl = el && el.closest && el.closest('.bcover'), cv = cvEl && (st.board.covers || []).find(c => c.id === cvEl.dataset.id);
     if (cv && coverBoss() && st.live) return withEdit(coverMenu(cv));
-    const also = [];   // a part's items for the map itself (web/board-cards.js: Add a note here), after the map's own
-    for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.also) also.push(...r.also); else if (r && r.items && r.items.length) return withEdit(r); }
     const ping = st.isDm && st.live && tool && tool.hold ? [{ t: '{{plain:board.menu.ping}}', run: () => tool.hold(sx, sy) }] : [];
     const m = st.isDm && st.live && visibleMaps().slice().sort((a, b) => b.order - a.order).find(x => w.x >= x.x && w.y >= x.y && w.x <= x.x + x.w * x.scale && w.y <= x.y + x.h * x.scale);
+    const also = [];   // a part's items for the map itself (web/board-cards.js: Add a note here), after the map's own
+    for (const f of menuParts) { let r = null; try { r = f(hit); } catch (_) { /* one part's menu fails alone */ } if (r && r.also) also.push(...r.also); else if (r && r.items && r.items.length) { if (r.room) r.items.push(...ping, ...(m ? roomItems(m) : [])); return withEdit(r); } }   // room: a sticker can cover the whole room (#1230)
     if (m) { const r = withEdit({ title: mapName(m), items: mapItems(m), edit: () => { openTool('bmapsbtn'); st.mapSel = m.id; paintPanel(); drawMaps(); } }); r.items = ping.concat(roomItems(m), r.items, also); return r; }
     return { title: '{{plain:board.menu.theMap}}', items: ping.concat(st.isDm && st.live ? [{ t: '{{plain:board.menu.editGrid}}', run: () => openPanel('grid') }] : [], also, mapReport(el, w)) };
   }
@@ -3440,6 +3444,7 @@
 
   // ── The public surface (#253): the only way animations (#239) and phase 2's effects reach the board ─────────
   window.BOARD = Object.freeze({
+    stickerPress: (down, stop) => { sticker = { down, stop }; },   // web/board-scenes.js (#1230)
     geom: Object.freeze({ sqToWorld: (x, y) => sqToWorld(+x || 0, +y || 0), toWorld: (sx, sy) => toWorld(+sx || 0, +sy || 0),
       snap: (wx, wy, sz) => snap(+wx || 0, +wy || 0, +sz || 1), get sq() { return G().sq; }, get type() { return gType(); },
       toScreen: (wx, wy) => toScreen(+wx || 0, +wy || 0), delta: (dx, dy) => wd(+dx || 0, +dy || 0) }),

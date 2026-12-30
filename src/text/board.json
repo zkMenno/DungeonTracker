@@ -471,7 +471,7 @@
   "stickers": {
     "button": "Stickers",
     "title": "Stickers",
-    "hint": "Tap a sticker below to lay it in the middle of the view. Drag one on the map to move it; tap it to make it bigger, smaller or turn it.",
+    "hint": "Tap a sticker below to lay it in the middle of the view. Drag one on the map to move it (tap a ship first); tap it to make it bigger, smaller or turn it.",
     "selected": "The picked sticker",
     "smaller": "Smaller",
     "bigger": "Bigger",

@@ -68,8 +68,7 @@
   function layer() {
     let l = $('#bstickers');
     if (!l) { const w = $('#bworld'), t = $('#bfog') || $('#btokens'); if (!w || !t) return null;   // under the fog layer (one under fog reaches only the DM's board, #352)
-      l = document.createElement('div'); l.id = 'bstickers'; l.className = 'bstickers'; l.setAttribute('aria-hidden', 'true'); w.insertBefore(l, t);
-      l.addEventListener('pointerdown', onDown); }
+      l = document.createElement('div'); l.id = 'bstickers'; l.className = 'bstickers'; l.setAttribute('aria-hidden', 'true'); w.insertBefore(l, t); }
     return l;
   }
   async function paint(force) {
@@ -103,18 +102,29 @@
     el.style.setProperty('--fs', (w * 0.78) + 'px');
   }
 
-  // dragging a sticker (the DM, with the Stickers panel open): it follows the finger 1:1, lands on release
+  // dragging a sticker (the DM, with the Stickers panel open): it follows the finger 1:1, lands on release. web/board.js
+  // asks here at each press on the map that nothing above it took (a token, Reveal here, a second finger): true: it is
+  // ours; a function: the map pans under a drag, and a tap runs it. So a ship over the whole screen (over BIG squares)
+  // moves only once it is picked (#1230)
+  const BIG = 8, MAX_W = 14;   // (MAX_W: scenes_utils.js has the same)
   function onDown(e) {
-    if (!o.isDm() || !st.sk.open || e.button > 0) return;   // (the right button: the board's menu, #538)
-    const el = e.target.closest('.bstk'); if (!el) return;
-    e.stopPropagation(); e.preventDefault();
-    const s = (o.stickers() || []).find(x => x.id === el.dataset.id); if (!s) return;
+    if (!o.isDm() || !st.sk.open || e.button > 0) return null;   // (the right button: the board's menu, #538)
+    const el = e.target.closest('.bstk'), s = el && (o.stickers() || []).find(x => x.id === el.dataset.id); if (!s) return null;
+    if (s.w > BIG && st.sel !== s.id) return () => pick(s.id);
+    e.preventDefault();
     const d = st.drag = { id: s.id, el, sx: e.clientX, sy: e.clientY, x: s.x, y: s.y, moved: false, pid: e.pointerId };
     // a finger held still: its menu (#538 job 2; web/board.js's long press doesn't reach here while the panel is open)
     if (e.pointerType === 'touch' && window.BOARD && window.BOARD.menu) d.hold = setTimeout(() => { if (st.drag === d && !d.moved) { d.held = true; window.BOARD.menu.at(d.sx, d.sy, el, true); } }, 500);
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
     el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('pointercancel', onUp);
+    return true;
   }
+  function pick(id) { st.sel = id; paint(true); paintSk(); }
+  function dragEnd(d) {
+    d.el.removeEventListener('pointermove', onMove); d.el.removeEventListener('pointerup', onUp); d.el.removeEventListener('pointercancel', onUp);
+    d.el.classList.remove('drag'); clearTimeout(d.hold); st.drag = null;
+  }
+  function dragStop() { if (st.drag) { dragEnd(st.drag); paint(true); } }   // a second finger: the map zooms, the sticker goes back
   function onMove(e) {
     const d = st.drag; if (!d || e.pointerId !== d.pid) return;
     const sq = window.BOARD.geom.sq, w = window.BOARD.geom.delta(e.clientX - d.sx, e.clientY - d.sy), dx = w.x / sq, dy = w.y / sq;   // (a turned map in minis mode, #478)
@@ -126,12 +136,10 @@
   }
   function onUp(e) {
     const d = st.drag; if (!d || e.pointerId !== d.pid) return;
-    d.el.removeEventListener('pointermove', onMove); d.el.removeEventListener('pointerup', onUp); d.el.removeEventListener('pointercancel', onUp);
-    d.el.classList.remove('drag'); clearTimeout(d.hold);
-    st.drag = null;
+    dragEnd(d);
     const s = (o.stickers() || []).find(x => x.id === d.id); if (!s) return;
     if (d.moved && e.type === 'pointerup') queue(c => put(Object.assign({}, cur(d.id) || s, { x: d.nx, y: d.ny }), c));   // after any queued tap (#936)
-    else if (!d.moved) { if (!d.held) { st.sel = s.id; paint(true); paintSk(); } }   // a picked sticker stays picked (#538 job 2)
+    else if (!d.moved) { if (!d.held && e.type === 'pointerup') pick(s.w > BIG && st.sel === s.id ? '' : s.id); }   // a picked sticker stays picked (#538 job 2); a big one is put down, so the map can move again
     else paint(true);
   }
 
@@ -140,14 +148,15 @@
     try { const r = await send('/api/board/sticker', { op: 'put', st: Object.assign(s.id ? { id: s.id } : {}, { s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl === true }) }, signal); o.take(r.board, r.fogged); }
     catch (e) { if (!(signal && signal.aborted)) o.toast(errText(e), 'bad'); paint(true); }
   }
+  const on = v => Math.min(500, Math.max(-500, Math.round(v * 10) / 10));   // a place the server takes
   async function addSticker(key, w) {
     if (st.sk.busy) return;
     const g = window.BOARD.geom, z0 = g.sqToWorld(0, 0), c = g.toWorld(innerWidth / 2, innerHeight / 2);
-    const x = Math.round(((c.x - z0.x) / g.sq - 0.5) * 10) / 10, y = Math.round(((c.y - z0.y) / g.sq - 0.5) * 10) / 10;
+    w = w || 1; const x = on((c.x - z0.x) / g.sq - w / 2), y = on((c.y - z0.y) / g.sq - w / 2);   // its middle in the middle of the view
     st.sk.busy = true; paintSk();
     try {
       const had = new Set((o.stickers() || []).map(s => s.id));
-      const r = await send('/api/board/sticker', { op: 'put', st: { s: key, x, y, w: w || 1, r: 0 } });
+      const r = await send('/api/board/sticker', { op: 'put', st: { s: key, x, y, w, r: 0 } });
       o.take(r.board, r.fogged);
       const n = (r.board.stickers || []).find(s => !had.has(s.id)); if (n) st.sel = n.id;
       st.sk.msg = '';
@@ -182,8 +191,10 @@
     }
     if (what === 'duplicate') { await put({ s: s.s, x: s.x + 1, y: s.y + 1, w: s.w, r: s.r, fl: s.fl }, sig); return; }
     const n = Object.assign({}, s);
-    if (what === 'smaller') n.w = Math.max(0.5, Math.round((s.w - 0.5) * 10) / 10);
-    if (what === 'bigger') n.w = Math.min(8, Math.round((s.w + 0.5) * 10) / 10);
+    // half a square at a time; over BIG a whole one, around its middle, so a ship stays under the tokens on it (#1230)
+    if (what === 'smaller') n.w = s.w > BIG ? Math.max(BIG, s.w - 1) : Math.max(0.5, Math.round((s.w - 0.5) * 10) / 10);
+    if (what === 'bigger') n.w = s.w >= BIG ? Math.min(MAX_W, s.w + 1) : Math.min(BIG, Math.round((s.w + 0.5) * 10) / 10);
+    if (Math.max(n.w, s.w) > BIG) { n.x = on(s.x + (s.w - n.w) / 2); n.y = on(s.y + (s.w - n.w) / 2); }
     if (what === 'turn') n.r = (s.r + 1) % 4;
     if (what === 'flip') { if (s.fl === true) delete n.fl; else n.fl = true; }
     await put(n, sig); paintSk();
@@ -245,7 +256,7 @@
           : '<button type="button" class="btn small" data-sk="askforget" data-id="' + esc(k.id) + '">{{board.stickers.forget}}</button>') + '</li>').join('') + '</ul>';
     const tools = s ? '<div class="bsktools" role="group" aria-label="{{attr:board.stickers.selected}}"><p class="small"><span aria-hidden="true">' + esc(s.s.slice(0, 2) === 'b:' ? SET[s.s.slice(2)] : '🖼️') + '</span> ' + (s.s.slice(0, 2) === 'a:' ? esc(artName(s.s.slice(2))) : '{{board.stickers.selected}}') + '</p>'
       + '<div class="bskrow"><button type="button" class="btn small" data-sk="smaller"' + (s.w <= 0.5 ? ' disabled' : '') + '>{{board.stickers.smaller}}</button>'
-      + '<button type="button" class="btn small" data-sk="bigger"' + (s.w >= 8 ? ' disabled' : '') + '>{{board.stickers.bigger}}</button>'
+      + '<button type="button" class="btn small" data-sk="bigger"' + (s.w >= MAX_W ? ' disabled' : '') + '>{{board.stickers.bigger}}</button>'
       + '<button type="button" class="btn small" data-sk="turn">{{board.stickers.turn}}</button>'
       + '<button type="button" class="btn small" data-sk="flip" aria-pressed="' + (s.fl === true) + '">{{board.stickers.flip}}</button>'
       + '<button type="button" class="btn small danger" data-sk="remove">{{board.stickers.remove}}</button></div></div>'
@@ -380,6 +391,7 @@
     if (window.BOARD) window.BOARD.fx.on('draw', () => paint());
     paint();
     if (!o.isDm() || o.tablet) return;   // the tablet and players: the stickers only
+    if (window.BOARD) window.BOARD.stickerPress(onDown, dragStop);
     // the right-click and long-press menu (#538 job 2): the topmost sticker under the pointer
     if (window.BOARD && window.BOARD.menu) window.BOARD.menu.add(h => {
       const s = (o.stickers() || []).slice().reverse().find(x => h.q.x >= x.x && h.q.y >= x.y && h.q.x <= x.x + x.w && h.q.y <= x.y + x.w);
@@ -387,7 +399,7 @@
       const go = w => () => { act(w, s); };
       // Edit map (#538 job 3): the Stickers panel, this one picked
       const edit = () => { const btn = $('#bskbtn'); if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click(); st.sel = s.id; paint(true); paintSk(); };
-      return { title: nameOf(s), edit, items: [['bigger', '{{plain:board.menu.bigger}}'], ['smaller', '{{plain:board.menu.smaller}}'], ['turn', '{{plain:board.stickers.turn}}'],
+      return { title: nameOf(s), edit, room: true, items: [['bigger', '{{plain:board.menu.bigger}}'], ['smaller', '{{plain:board.menu.smaller}}'], ['turn', '{{plain:board.stickers.turn}}'],
         ['flip', '{{plain:board.stickers.flip}}'], ['duplicate', '{{plain:board.menu.duplicate}}'], ['remove', '{{plain:board.menu.remove}}']].map(([w, t]) => ({ t, run: go(w) })) };
     });
     const dm = $('#bbar .bdm'); if (!dm) return;
