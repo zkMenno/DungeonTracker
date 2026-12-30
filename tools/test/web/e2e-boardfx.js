@@ -72,7 +72,9 @@ const B = watch.B;
   // ── Fireball from Kestra's phone ──
   await k.evaluate(() => goTab('spells'));
   const placeBtn = sp => '.spell [data-act="boardplace"][data-spell="' + sp + '"]';
-  await k.waitForSelector(placeBtn('Fireball'), { timeout: 10000 });
+  // the spell's details open like a gear row's (#1240); once open they stay open, so the later placings find it at once
+  const unfold = async (sp, pg = k) => { const b = await pg.waitForSelector(placeBtn(sp), { state: 'attached', timeout: 10000 }); if (!await b.isVisible()) await pg.evaluate(x => document.querySelector(x).closest('details').querySelector('summary').click(), placeBtn(sp)); await pg.waitForSelector(placeBtn(sp)); };
+  await unfold('Fireball');
   ok('Fireball\'s row has 📍 Place on map (Kestra sits at a table)', /Place on map/.test(await k.textContent(placeBtn('Fireball'))));
   { const plain = await k.evaluate(() => (DATA.spells || []).filter(x => !x.aoe && !boardPlaceable(x)).map(x => x.name)[0]);
     ok('…a spell with no area and no summon (' + plain + ') doesn\'t', !!plain && !(await k.$(placeBtn(plain))) && !!(await k.$('.spell [data-act="cast"][data-spell="' + plain + '"]'))); }
@@ -112,7 +114,7 @@ const B = watch.B;
     ok('…Pip\'s board follows within a second', await pip.evaluate(x => BOARD.state().fx.find(y => y.sp === 'Fireball').x === x, f.x)); }
   // ── Burning Hands: a cone turned from Kestra's token ──
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals'); await k.evaluate(() => goTab('spells'));
-  await k.waitForSelector(placeBtn('Burning Hands')); await k.click(placeBtn('Burning Hands'));
+  await unfold('Burning Hands'); await k.click(placeBtn('Burning Hands'));
   await k.waitForURL(/#place=/); await ready(k); await aimbar(); await settled(k);
   ok('Burning Hands: "15 ft cone", turned by dragging', /Burning Hands, 15 ft cone/.test(await k.textContent('#bfxaimbar')) && /Drag to turn it/.test(await k.textContent('#bfxaimbar')));
   const kc = await centre(k, '.btok[data-id="' + k.cid + '"]');
@@ -172,7 +174,7 @@ const B = watch.B;
 
   // ── Summons (#258): Kestra's owl (HP on the board), Pip's Sphinx (HP on his sheet), Spiritual Weapon (concentration) ──
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals'); await k.evaluate(() => goTab('spells'));
-  await k.waitForSelector(placeBtn('Find Familiar'), { timeout: 10000 }); await k.click(placeBtn('Find Familiar'));
+  await unfold('Find Familiar'); await k.click(placeBtn('Find Familiar'));
   await k.waitForURL(/#place=/); await ready(k); await k.waitForSelector('#bfxaimbar .bfxforms');
   ok('Find Familiar: the forms to pick from, the Owl picked', /Which form\?/.test(await k.textContent('#bfxaimbar')) && /Owl/.test(await k.textContent('#bfxaimbar .chip.on')));
   const owlReq = k.waitForRequest(r => /\/api\/board\/fx$/.test(r.url()) && r.postDataJSON().op === 'place');
@@ -205,7 +207,7 @@ const B = watch.B;
     await k.unroute('**/api/board/fx'); await k.click('#bpop [data-act="dismiss"]'); await d.waitForFunction(s => !document.querySelector(s), owlSel); }
   // Pip's familiar: his Sphinx of Wonder from D&D Beyond, HP on his sheet
   await pip.goto(pip.sheetUrl); await pip.waitForSelector('#vitals'); await pip.evaluate(() => goTab('spells'));
-  await pip.waitForSelector(placeBtn('Find Familiar'), { timeout: 10000 }); await pip.click(placeBtn('Find Familiar'));
+  await unfold('Find Familiar', pip); await pip.click(placeBtn('Find Familiar'));
   await pip.waitForURL(/#place=/); await ready(pip); await pip.waitForSelector('#bfxaimbar .bfxforms');
   ok('Pip\'s forms start with his own "Sphinx of Wonder (yours)", picked', /Sphinx of Wonder \(yours\)/.test(await pip.textContent('#bfxaimbar .chip.on')));
   await pip.click('#bfxaimbar [data-fxact="place"]');

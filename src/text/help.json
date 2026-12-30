@@ -393,7 +393,7 @@
     "li47": "A natural 20 bursts in gold; a natural 1 makes the token shake.",
     "li48": "Rolled real dice and typed them in? They show as 🎲&nbsp;real dice. <b>☰ → Customise → Roll animations</b> sets the speed.",
     "h49": "Spell areas and saves",
-    "li50": "<b>📍 Place on map</b> on a spell with an area opens the map with the shape at real size (“Fireball, 20 ft radius”). Drag to place it, turn cones, lines and cubes, then <b>Place</b>.",
+    "li50": "<b>📍 Place on map</b>, in a spell’s details on the Spells tab and on its card after you cast it, opens the map with the shape at real size (“Fireball, 20 ft radius”). Drag to place it, turn cones, lines and cubes, then <b>Place</b>.",
     "li51": "Tokens inside get a ring and the save they need. Anyone may nudge an area by its handle; the caster or the DM removes it. It ends by itself when concentration ends.",
     "li52": "<b>🛡️ Ask for saves</b> (the caster or the DM) sends the save and DC to everyone inside, on their own phone. Each result comes in as it’s rolled; the DM rolls the enemies’ saves and applies the damage, halved on a success if they chose so.",
     "li53": "Summons are tokens too, ringed in their caster’s colour, with <b>Dismiss</b>.",

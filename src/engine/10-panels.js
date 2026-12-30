@@ -165,10 +165,12 @@ const tipIsOpen = k => !!(ui.tipOpen && ui.tipOpen[k]);
 // for screen readers only and the chevron stays at the top right (app.css). cls: the <details> classes, tx: the text's
 // class (tiptx, usetx), on both. html is HTML already escaped by its maker; the preview drops its tags.
 // pre: optional markup (chips) in front of the folded line, kept out of the open text (gear rows, Menno 9 Dec)
-function foldBox(cls, key, html, tx, pre){
+// body: what shows when open, where that is more than the line (a spell's details with 📍 Place on map, #1240): .more, so
+// it always opens, also when the line itself fits
+function foldBox(cls, key, html, tx, pre, body){
   const line = String(html || '').replace(/<(br|\/p|\/div|\/li)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-  return '<details class="'+cls+'" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary>'+(pre || '')+'<span class="'+tx+' foldln">'+line+'</span><span class="chev" aria-hidden="true"></span></summary>'   // esc-ok: html and line are escaped HTML (see above)
-    + '<div class="'+tx+' foldbd">'+html+'</div></details>';   // esc-ok: as above
+  return '<details class="'+cls+(body ? ' more' : '')+'" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary>'+(pre || '')+'<span class="'+tx+' foldln">'+line+'</span><span class="chev" aria-hidden="true"></span></summary>'   // esc-ok: html and line are escaped HTML (see above)
+    + '<div class="'+tx+' foldbd">'+(body || html)+'</div></details>';   // esc-ok: as above
 }
 function foldTips(k, html){
   let n = 0;
@@ -185,7 +187,7 @@ let foldFitQ = 0;
 function foldFit(){
   foldFitQ = 0;
   const todo = [];
-  document.querySelectorAll('details.use:not([open]), details.tip:not([open])').forEach(d => {
+  document.querySelectorAll('details.use:not([open]):not(.more), details.tip:not([open])').forEach(d => {
     const l = d.querySelector(':scope > summary .foldln'); if (!l || !l.offsetParent) return;
     const fits = l.scrollWidth <= l.clientWidth + 1;
     if (fits !== d.classList.contains('fits')) todo.push([d, fits]);

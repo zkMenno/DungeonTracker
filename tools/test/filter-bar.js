@@ -106,8 +106,25 @@ withBrowser(async browser => {
     await cat('magic'); await open('itkind'); await tick('itkind', 'Ring');
     const rings = await rows();
     check(at+'Add item: Magic has Kind; Ring shows the rings', await groups() === 'itkind,itrar,itatt' && rings.length > 10 && rings.every(x => x.k === 'magic') && rings.some(x => /^Ring of/.test(x.n)), rings.length);
-    await a.keyboard.press('Escape'); await cat('magic');
+    await a.keyboard.press('Escape'); await cat('magic'); await a.evaluate(() => { document.querySelector('.ilist').scrollTop = 0; });
     check(at+'Add item: Magic off again, Kind and its pick go too', (await rows()).length === full && !/itkind/.test(await groups()));
+    // ── ＋ adds one at once, with Undo; your own item; full height on a phone (#1242) ──
+    const has = n => a.evaluate(x => ADDED.filter(r => r.inv.name === x).map(r => r.inv.qty).join(), n), plus = n => a.click('.irow[data-n="'+n+'"] .iplus');
+    await a.fill('#itq', 'rope'); await plus('Rope');
+    check(at+'Add item: ＋ adds one and the window stays open', await has('Rope') === '1' && await a.evaluate(() => !!document.querySelector('.itemmodal .geartoast .gundo')));
+    await plus('Rope');
+    check(at+'Add item: ＋ again makes it 2, on one entry', await has('Rope') === '2', await has('Rope'));
+    await a.click('.geartoast .gundo');
+    check(at+'Add item: Undo takes the last one off', await has('Rope') === '1', await has('Rope'));
+    await plus('Rope'); await a.click('.geartoast .gundo'); await a.fill('#itq', 'arrows'); await plus('Arrows');
+    check(at+'Add item: Arrows come by 20', await a.evaluate(() => (ADDED.find(r => r.inv.name === 'Arrows') || { inv: {} }).inv.qty === 20 || (S.spent || {}).Arrows === -20));
+    await a.fill('#itq', 'weapon +1'); await plus('Weapon +1');
+    check(at+'Add item: ＋ on an item with a choice opens its details', await a.evaluate(() => !!document.querySelector('#itbase')) && !(await has('Weapon +1'))); await a.click('.itemmodal [data-i="back"]');
+    check(at+'Add item: a phone gets the whole height', width >= 600 || await a.evaluate(() => { const r = document.querySelector('.ibox').getBoundingClientRect(); return r.top === 16 && Math.round(innerHeight - r.bottom) === 16; }));
+    await a.fill('#itq', 'Zorp <b>egg'); await a.click('[data-i="own"]'); await a.waitForSelector('#lootname');
+    check(at+'Add item: your own item takes the typed name along, as text', await a.inputValue('#lootname') === 'Zorp ‹b>egg' && !(await a.$('.ibox')));
+    await a.click('[data-l="stow"]'); check(at+'…and it is on the sheet', await has('Zorp ‹b>egg') === '1');
+    await a.evaluate(() => openItemPicker()); await a.waitForSelector('.irow');
     check(at+'Add item: no sideways scroll, no page errors', await a.evaluate(() => { const l = document.querySelector('.itop'); return l.scrollWidth <= l.clientWidth && document.documentElement.scrollWidth <= innerWidth; }) && !a.errs.length, a.errs);
     await a.close2();
   }
