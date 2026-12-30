@@ -223,7 +223,7 @@ function giftMark(){
   put(t, on, 'top:3px;right:6px"><span class="vh">, {{gear.gift.title}}</span>');
   const m = on ? t.querySelector('.giftmark').getBoundingClientRect() : null, n = nav.getBoundingClientRect();
   ['l', 'r'].forEach(k => { const a = w.querySelector('.tabarrow.' + k); if (!a) return; const can = w.classList.contains('can-' + k);
-    put(a, on && can && (k === 'r' ? m.right > n.right - 34 : m.left < n.left + 34), 'top:-3px;right:-3px" aria-hidden="true">'); });
+    put(a, on && can && (k === 'r' ? m.left > n.right - 34 : m.right < n.left + 34), 'top:-3px;right:-3px" aria-hidden="true">'); });
 }
 function bindTabs(){
   const pn = $('#panes'); if (pn && TAB_MOVE) pn.addEventListener('touchmove', TAB_MOVE, {passive:false});   // the swipe (above)
