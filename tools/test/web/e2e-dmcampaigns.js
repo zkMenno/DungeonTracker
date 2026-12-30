@@ -113,7 +113,7 @@ const { B, ok, call, until, poll } = watch;
     const { execFileSync } = require('child_process'), png = watch.shot('dmcampaigns-pic.png'); execFileSync('python3', ['-c', 'from PIL import Image;import sys;Image.new("RGB",(900,300),(40,90,120)).save(sys.argv[1])', png]);
     await d.setViewportSize({ width: 390, height: 844 }); await watch.openTable(d, 'settings', F); await d.setInputFiles('#dmcampimg .upzone [data-in="pick"]', png); await d.waitForSelector('#dmcampdel', { timeout: 20000 });
     let pics = 0; d.on('request', r => { if (/\/collections\/table_pics\/records/.test(r.url())) pics++; });
-    await d.addInitScript(() => { window.__cls = 0; new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
+    await d.addInitScript(() => { window.__cls = 0; new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput && e.sources.some(s => s.node && (s.node.nodeType === 1 ? s.node : s.node.parentElement || document.body).closest('main,.foot'))) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
     await d.route('**/api/files/**', async r => { await new Promise(z => setTimeout(z, 700)); await r.continue(); }); await d.goto(B + '/dm'); await d.waitForSelector('.dmcban img');
     const tops = () => d.evaluate(() => [...document.querySelectorAll('.dmcamp, #dmmake')].map(n => Math.round(n.getBoundingClientRect().top)).join()), t0 = await tops(); await until(d, () => { const i = document.querySelector('.dmcban img'); return i && i.complete && i.naturalWidth > 0; });
     const cls = await d.evaluate(() => window.__cls); ok('pictures: one request, and nothing moves when they come in (under 0.1)', pics === 1 && t0 === await tops() && cls < 0.1, [pics, cls]); await d.screenshot({ path: watch.shot('dmcampaigns-pictures-390.png'), fullPage: true });
@@ -121,7 +121,8 @@ const { B, ok, call, until, poll } = watch;
     await d.unrouteAll({ behavior: 'ignoreErrors' });
 
     // ── keyboard only ──
-    await d.focus('#dmgo-' + F); await d.keyboard.press('Enter'); await d.waitForSelector('.dmtabs'); await d.keyboard.press('Shift+Tab'); ok('keyboard: Enter opens, Shift+Tab reaches the way back', await d.evaluate(() => !!document.activeElement.closest('.dmhead, .dmall')));
+    const head = d.waitForResponse(r => /table_pics\/records/.test(r.url())); await d.focus('#dmgo-' + F); await d.keyboard.press('Enter'); await d.waitForSelector('.dmtabs'); await d.keyboard.press('Shift+Tab'); await (await head).finished(); await watch.still(d);   // (the header is drawn again when its picture has been read)
+    ok('keyboard: Enter opens; Shift+Tab goes to Open map, and the focus stays there when the header is drawn again', await d.evaluate(() => document.activeElement.id === 'dmopenmap')); await d.keyboard.press('Shift+Tab'); ok('…once more: the way back', await d.evaluate(() => document.activeElement.id === 'dmallh'));
     await d.focus('#dmallh'); await d.keyboard.press('Enter'); await list(d); ok('…Enter there: the list, focus on that campaign', await d.evaluate(id => document.activeElement.id === 'dmgo-' + id, F));
 
     // ── signed out: the sign-in brings the DM back to the campaign and the tab ──

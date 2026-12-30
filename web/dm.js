@@ -953,7 +953,7 @@
     const t = st.cur;
     return '<section class="card dmhead" id="dmhead">' + campimg.banner() + '<div class="dmheadt">' + allLink('dmallh') + '<h2 class="sech"><span class="emo" aria-hidden="true">🛡️</span><span class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</span></h2>'
       + '<p class="small muted">' + (co() ? '{{home.dm.kindCodm}}' : kindText(t)) + '</p></div>'
-      + '<div class="row dmheadb"><a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
+      + '<div class="row dmheadb"><a class="btn" id="dmopenmap" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
       + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
   }
   // stuck at the top: the strip over the gap above the bar (home.css .hometabs.stuck; QA 27 Nov)
