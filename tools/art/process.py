@@ -19,6 +19,9 @@ LIB = json.load(open(os.path.join(ROOT, 'data/art/dm-library.json')))
 FOOT = {e['id']: (e.get('w', 1), e.get('h', 1)) for s in ('props', 'effects') for e in LIB[s]}
 EFFECTS = {e['id'] for e in LIB['effects']}
 SOLID_FX = {'fx-earthquake', 'fx-grease', 'fx-spike-growth', 'fx-entangle', 'fx-wall-of-stone', 'fx-wall-of-thorns'}
+# art with thin ropes or hair and no pale grey parts of its own: every neutral grey pocket is background, small and soft ones
+# too (the 4K ships kept white triangles between the rigging and the hull, #1217)
+OPEN = {'ship-galleon', 'airship', 'corpse-goblin'}
 PX, MAXSQ = 256, 8
 # dark effects vanish on a dark map: a faint coloured rim at the alpha edge keeps their outline readable (#852)
 RIM = {'fx-darkness': (150, 100, 230)}
@@ -42,18 +45,19 @@ def bg_noise(rgb):
     near = b[np.abs(b - bg).max(1) < 20]
     return np.median(near, 0), float(np.std(near - np.median(near, 0)))
 
-def flood_cut(rgb):
+def flood_cut(rgb, every=False):
     """Alpha by flood fill from the frame edge over background-coloured pixels."""
     bg, sd = bg_noise(rgb)
     d = np.abs(rgb.astype(np.float32) - bg).max(2)
-    t = max(7.0, 4 * sd)
+    t = max(14.0 if every else 7.0, 4 * sd)
     bgish = (d <= t).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats(bgish, connectivity=4)
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     out = np.isin(lab, list(edge))
     holes = []
     for k in range(1, n):   # a flat grey pocket fully inside: see-through (between legs, inside a ring)
-        if k in edge or st[k, 4] < 0.0006 * rgb.shape[0] * rgb.shape[1]: continue
+        if k in edge or st[k, 4] < (60 if every else 0.0006 * rgb.shape[0] * rgb.shape[1]): continue
+        if every: out |= lab == k; holes.append(int(st[k, 4])); continue
         p = d[lab == k]   # only the flat painted grey opens; textured pale glass, marble or snow stays
         ring = (cv2.dilate((lab == k).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & (lab != k)
         if np.median(d[ring]) < 40: continue   # framed by pale paint: a highlight inside glass, snow or marble, keep
@@ -143,7 +147,7 @@ def main(raw, out):
             way = f'unmultiply from {"#%02X%02X%02X" % tuple(int(v) for v in bg)}'
             if id_ in RIM: col, a = rim(col, a, RIM[id_]); way += ', violet rim'
         else:
-            a, bg, holes, t, d = flood_cut(rgb); col = defringe(rgb, a, bg); way = 'flood cut'
+            a, bg, holes, t, d = flood_cut(rgb, id_ in OPEN); col = defringe(rgb, a, bg); way = 'flood cut'
             if holes: notes.append(f'{len(holes)} flat grey pocket(s) opened as see-through, biggest {max(holes)} px')
             left = ((a > 0.9) & (d <= t)).astype(np.uint8)   # grey left inside the object
             n, _, st, _ = cv2.connectedComponentsWithStats(left, connectivity=4)
