@@ -9,7 +9,7 @@
 //   3. "Later" hides the card for that sheet (it stays hidden after a reload)
 //   4. the DM screen has its own entry above the home tabs, not inside the Campaigns tab
 //   5. a DM who plays in the same campaign gets one card with "Run as DM" (opens that table) and "Play as <name>"
-//   6. the DM screen of a running table has no "become the DM of a campaign" card; "Run another campaign" opens it,
+//   6. the DM screen of a running table has no "become the DM of a campaign" card; "All campaigns" shows it,
 //      "Back to your table" closes it
 //   7. that DM's own sheet never shows a roll a player sent to the DM only (its table feed carries a stub)
 //   8. a Hidden sheet in that campaign (#806) stays out of the DM's home list, though the DM may read it
@@ -141,17 +141,17 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     ok('5. Run as DM opens that campaign\'s table', /Saltreach Crossing/.test(await a.textContent('.dmname')));
     ok('6. the running table\'s screen has no "become the DM" or "make a table" card', !(await a.$('#dmbecome')) && !(await a.$('#dmmake')));
     {   // a Run as DM link to a table that's gone: a note, not a silent switch to another table (#455, break-it N3)
-      await a.goto(B + '/dm.html?table=nosuchtable0000'); await a.waitForSelector('.dmtable', { state: 'attached' });
+      await a.goto(B + '/dm.html?table=nosuchtable0000'); await a.waitForSelector('#dmlisth');
       await watch.until(a, () => [...document.querySelectorAll('.dmmsg')].some(e => /isn’t there/.test(e.textContent)));
       const note = await a.evaluate(() => [...document.querySelectorAll('.dmmsg')].map(e => e.textContent).join(' '));
-      ok('5. a ?table= link to a table that isn’t there says so, and the DM still gets their own table', /isn’t there any more/.test(note || '') && /Saltreach Crossing/.test(await a.textContent('.dmname')), note);
+      ok('5. a ?table= link to a table that isn’t there says so, over the list with the DM\'s own campaign', /isn’t there any more/.test(note || '') && /Saltreach Crossing/.test(await a.textContent('.dmcamps')) && new URL(a.url()).search === '', note);
       await a.goto(B + '/dm.html?table=' + tb.id); await a.waitForSelector('.dmtable', { state: 'attached' });
     }
-    await dmTab(a, 'settings'); await a.click('#dmanother'); await a.waitForSelector('#dmbecome');
-    ok('6. "Run another campaign" opens it, with the way back', /Run another campaign/.test(await a.textContent('#dmbecome .sech')) && !(await a.$('.dmtable')) && !!(await a.$('#dmbackto')));
-    await shot(a, 'dmanother-390');
-    await a.click('#dmbackto'); await a.waitForSelector('.dmtable', { state: 'attached' });
-    ok('6. "Back to your table"', !(await a.$('#dmbecome')));
+    await watch.toList(a); await a.waitForSelector('#dmbecome');
+    ok('6. "All campaigns" is the list, with "Missing a campaign?" folded under it (#1213)', /Missing a campaign/.test(await a.textContent('#dmbecome .sech')) && !(await a.$('#dmbecome[open]')) && !(await a.$('.dmtable')) && !!(await a.$('.dmcamp')));
+    await shot(a, 'dmlist-390');
+    await a.click('.dmcamp a'); await a.waitForSelector('.dmtable', { state: 'attached' });
+    ok('6. Open: back in the campaign', !(await a.$('#dmbecome')));
     // 7. Ann opens Pip; Hal rolls to the DM only
     const s = await a.context().newPage(); s.errs = []; watch(s, s.errs); pages.push(s);
     await s.goto(B + sheetOf(await rec(ann.chars[0]))); await s.waitForSelector('#vitals'); await s.evaluate(() => window.SHEET.saved);

@@ -196,7 +196,7 @@ const B = watch.B;
     await tab2.goto(B + '/tablet#' + link2.j.code); await tab2.waitForSelector('#tbback');
     ok('a second screen waits to be let in', /Waiting/.test(await tab2.innerText('body')));
     ok('the DM writes a journal entry', (await call(d, '/api/journal', { table: tid, op: 'add', text: 'The innkeeper lies.' })).s === 200);
-    await d.goto(B + '/dm.html#party'); await d.reload(); await d.waitForSelector('#dmjournal [data-jedit]', { timeout: 15000 });
+    await watch.openTable(d, 'party'); await d.reload(); await d.waitForSelector('#dmjournal [data-jedit]', { timeout: 15000 });
     await d.click('#dmjournal [data-jedit]'); await d.waitForSelector('#dmjedit');
     await d.focus('#dmjedit'); await d.keyboard.press('End'); await d.keyboard.type(' He works for the baron.');
     const polls = []; d.on('request', r => { if (r.url().includes('/api/board/link/status')) polls.push(1); });

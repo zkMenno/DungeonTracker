@@ -133,7 +133,7 @@ const B = watch.B;
     const P = EventSource.prototype, add = P.addEventListener, off = P.removeEventListener, made = new WeakMap(), wrap = f => { if (!made.has(f)) made.set(f, e => { if (!window.__deaf) f(e); }); return made.get(f); };
     P.addEventListener = function (k, f, o) { return add.call(this, k, wrap(f), o); }; P.removeEventListener = function (k, f, o) { return off.call(this, k, wrap(f), o); }; });
   const m = await c2.newPage(); m.setDefaultTimeout(30000); m.errs = []; watch(m, m.errs); track(m, 'phone');
-  await m.goto(B + '/dm.html'); await m.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(m, 'combat');
+  await watch.openTable(m); await m.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(m, 'combat');
   ok('#1058: a second DM screen opened later shows the typed 17', await shows(m, a.cid, 17), await num(m)(a.cid)); await calm();
   ok('…and sent no order without Pip', !sends.some(x => x.who === 'phone' && x.dm && !(x.dm.list || []).some(r => r.c === a.cid)), sends.filter(x => x.who === 'phone'));
   await m.click('#dmnext'); await calm();
@@ -165,7 +165,7 @@ const B = watch.B;
   // of its own, so no press is undone
   await room();
   const c3 = await b.newContext({ viewport: { width: 800, height: 900 }, colorScheme: 'light', reducedMotion: 'reduce', locale: 'en-US', storageState: await d.ctx.storageState() }), d2 = await c3.newPage(); d2.setDefaultTimeout(30000); d2.errs = []; watch(d2, d2.errs); track(d2, 'third');
-  await d2.goto(B + '/dm.html'); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat'); await shows(d2, a.cid, 11); await calm();
+  await watch.openTable(d2); await d2.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d2, 'combat'); await shows(d2, a.cid, 11); await calm();
   await d.bringToFront(); n0 = ats.length; const r0 = (await srv()).round; await put(d, a.cid, 13); await d.click('#dmnext'); await d.click('#dmnext'); await calm();
   ok('…typed, then Next turn twice at once, three screens open: both presses count', (await srv()).round === r0 + 1 && await all([[a.name, 13], [h.name, 8]]), [r0, await srv()]);
   ok('…the number shows on all three', await shows(d, a.cid, 13) && await shows(d2, a.cid, 13) && await shows(m, a.cid, 13));

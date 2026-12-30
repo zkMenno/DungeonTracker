@@ -71,7 +71,7 @@
     "phone4": "Add it to your home screen from the menu (☰ → Add to home screen) so it opens like an app, also offline.",
     "dmH": "See the party’s HP as the DM",
     "dm1": "Each player adds their character to Dungeon Tracker and verifies it (a code pasted into the character’s notes on D&D Beyond); it is then shared with the campaign (Campaign only) unless the player chose Private, and Public works too.",
-    "dm2": "You open the DM screen and paste your D&D Beyond campaign link to become its DM. No campaign? Make a code table and give your players the code.",
+    "dm2": "You open the DM screen and paste your D&D Beyond campaign link to become its DM. No campaign? Make a quick campaign and give your players the code.",
     "dm3": "The DM screen’s Overview shows every shared character’s HP, temporary HP, AC and concentration, and it changes as your players track damage on their phones."
   },
   "faq": {

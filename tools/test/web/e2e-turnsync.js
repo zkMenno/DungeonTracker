@@ -33,7 +33,7 @@ const B = watch.B;
     const copies = [['tsgob1', 'Goblin'], ['tswolf', 'Wolf']].map(([id, name]) => ({ id, t: 'tsty1', name, max: 10, hp: 10, cond: [], lu: 0, sp: [] }));
     ok('the DM\'s two enemies are on the account', (await call(m, '/api/foes/fight', { table: tid, fight: { types: { tsty1: ty }, num: { tsty1: 2 }, init: {}, lair: false, copies } })).s === 200);
     const l = await device(1280, await m.context().storageState());
-    const open = async p => { await p.goto(B + '/dm.html'); await p.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(p, 'combat'); await p.waitForFunction(() => document.querySelectorAll('.foerow').length === 2); };
+    const open = async p => { await watch.openTable(p); await p.waitForSelector('#dmfoes', { state: 'attached' }); await dmTab(p, 'combat'); await p.waitForFunction(() => document.querySelectorAll('.foerow').length === 2); };
     await open(m); await open(l);
 
     // ── the hands ─────────────────────────────────────────────────────────────────────────────────────────
@@ -136,7 +136,7 @@ const B = watch.B;
     await idle(m); await m.click('#dmend'); await until(async () => !await runs()); await idle(m);
     const m2 = await m.context().newPage(); m2.setDefaultTimeout(20000); watch(m2, errs); let go; const held = new Promise(r => { go = r; }); let got = false;
     await m2.route('**/api/tables', async r => { const a = await r.fetch(); got = true; await held; await r.fulfill({ response: a }); });
-    await m2.goto(B + '/dm.html', { waitUntil: 'commit' }); await until(() => got); f = await newFight(m); await until(async () => await runs() === f); await idle(m); go();
+    await m2.goto(B + '/dm.html?table=' + tid, { waitUntil: 'commit' }); await until(() => got); f = await newFight(m); await until(async () => await runs() === f); await idle(m); go();
     await m2.waitForSelector('#dmturns', { state: 'attached' });
     ok('18: a second tab\'s slow table list doesn\'t end the fight the first tab started', await stays(f) && (await here(m)).since === f && (await here(m)).on, [await rec(), await here(m)]);
     // 2 tabs: New fight in the tab that didn't press End
