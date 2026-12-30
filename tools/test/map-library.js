@@ -56,12 +56,14 @@ const webpSize = b => {   // width and height from a WebP header (VP8X, VP8L or 
   if (t === 'VP8L') { const v = b.readUInt32LE(21); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]; }
   return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
 };
-const big = [];
+const big = [], shape = [];
 for (const m of briefs) {
   const f = R('web/art/maps/' + m.id + '.webp'); if (!fs.existsSync(f)) continue;
   const b = fs.readFileSync(f), [w, h] = webpSize(b);
   if (w > 4096 || h > 4096 || w * h >= 8e6 || b.length > 10 * 1024 * 1024 - 64 * 1024) big.push([m.id, w + '×' + h, b.length]);
+  const e = by.get(m.id); if (e && e.h !== Math.max(1, Math.round(e.w * h / w))) shape.push([m.id, e.w + '×' + e.h, w + '×' + h]);
 }
+ok('every map\'s height in squares is its picture\'s shape (a replaced picture: run python3 tools/art/map_library.py, #1217)', !shape.length, shape.slice(0, 8));
 ok('every map fits a board upload without a redraw (≤ 4096 px a side, < 8 MP, < 10 MB)', !big.length, big.slice(0, 8));
 ok('classic encounters come first in the index', idx.maps.slice(0, 40).every(e => e.group === 'classic-encounters'));
 
