@@ -160,6 +160,15 @@ const B = watch.B, MAIL = watch.MAIL;
   ok('the password row now offers Set a password', /Set a password/.test(await f.textContent('#secpw')));
   await f.waitForSelector('#donepop', { state: 'detached' }).catch(() => {}); await f.click('#secpw');
   ok('no password: Set a password\'s fold holds no Remove password (#875)', await f.evaluate(() => !document.querySelector('#secpwbox').hidden && !document.querySelector('#secpwrm')));
+  // the answer to "Sign out everywhere else" gets lost: the server ended this session too, so the page says so and shows
+  // the sign-in card (#1207); offline from the start it keeps the login
+  const gone = async lose => { await f.goto(B + '/'); await f.click('[data-hometab=account]'); await f.waitForSelector('#secout'); await lose(); await f.click('#secout'); await f.click('.askpop [data-a="1"]'); };
+  await gone(() => f.context().setOffline(true)); await f.waitForFunction(() => /offline/i.test(document.body.innerText));
+  await f.context().setOffline(false); ok('sign out everywhere else, offline: still signed in here', await f.evaluate(() => pb.authStore.isValid && !!document.querySelector('#secout')));
+  await f.route('**/api/account/signout-all', async r => { await r.fetch(); await r.abort(); });
+  await gone(async () => {}); await f.waitForSelector('input[name=email]');
+  ok('its answer lost: the sign-in card, with a line that says so', await f.evaluate(() => !pb.authStore.token && /signed out\. Sign in again/.test(document.body.innerText)) && await f.evaluate(() => scrollY === 0));
+  await f.setViewportSize({ width: 390, height: 844 }); await f.screenshot({ path: (process.env.OUT || '/tmp') + '/signed-out-here.png' });
   ok('no script errors', !errs.length);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });
