@@ -59,14 +59,18 @@ routerAdd("POST", "/api/admin/login", (e) => {
 // account has no authenticator app yet. left: the seconds the code still works (its own 10 minutes, or less when the
 // password step's ticket runs out first), for the countdown
 routerAdd("POST", "/api/admin/login/email", (e) => {
-  const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""), t = u.ticketGet(id);
+  const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""); let t = u.ticketGet(id);
   if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
   if (Date.now() - t.codeAt < 60000) throw new BadRequestError("{{plain:server.account.aCodeIsOn}}");
   const s = $app.findRecordById("staff", t.staff), m = require(`${__hooks}/mail_utils.js`);
   if (t.key !== s.tokenKey()) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
   if (s.getString("totp_secret")) throw new BadRequestError("{{plain:server.admin.useTheApp}}");   // app set up: no emailed codes (verify)
   if (m.allowMail(s.email(), true)) throw new TooManyRequestsError("{{plain:server.admin.mailBusy}}");
-  t.code = $security.randomStringWithAlphabet(6, "0123456789"); t.codeAt = Date.now(); t.codeTries = 0; u.ticketSet(id, t);
+  // the minute is read and taken in one atomic step: two asks at once send one code (#1207)
+  const now = Date.now(); let busy = true;
+  $app.store().setFunc("stafft:" + id, old => { if (!old) return old; const x = JSON.parse(String(old)); if (now - x.codeAt < 60000) return old;
+    busy = false; x.code = $security.randomStringWithAlphabet(6, "0123456789"); x.codeAt = now; x.codeTries = 0; t = x; return JSON.stringify(x); });
+  if (busy) throw new BadRequestError("{{plain:server.account.aCodeIsOn}}");
   const meta = $app.settings().meta, c = m.codeMail(t.code, "{{plain:emails.codeFor.openAdmin}}", "{{emails.codes.adminNote}}");
   $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: s.email() }],
     subject: "{{plain:emails.codes.adminSubject code=" + t.code + "}}", html: c.html }));
@@ -103,6 +107,9 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   if (!ok) { u.failed(s, fails);
     if (tries >= 5) u.ticketDrop(id);
     throw new BadRequestError(tries >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
+  // the ticket is swapped for one session, in one atomic step: an emailed code sent twice at once signs in once (#1207)
+  let mine = false; $app.store().setFunc("stafft:" + id, old => { mine = !!old; return ""; });
+  if (!mine) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
   // a fresh sign-in (password + second step) proves it's the owner: their step-up lock (codeGate) ends too
   u.ticketDrop(id); u.failsClear(s.id); $app.store().remove("stepfail:" + s.id);
   u.log(u.who(s), "signin", "", method === "recovery" ? "recovery code (" + u.recoveryLeft(s) + " left)" : method);
@@ -154,7 +161,7 @@ routerAdd("POST", "/api/admin/totp/enable", (e) => {
   // shown but not kept)
   let f = null;
   $app.runInTransaction(tx => {
-    f = tx.findRecordById("staff", s.id);
+    f = require(`${__hooks}/session_utils.js`).live(tx, e);   // (and the session still counts, #1207)
     if (f.getString("totp_secret")) throw new BadRequestError("{{plain:server.admin.appAlreadySet}}");
     f.set("totp_secret", p.secret); f.set("totp_last", step); f.set("recovery", r.hashes); f.refreshTokenKey(); tx.save(f);
   });
@@ -195,7 +202,13 @@ routerAdd("POST", "/api/admin/invite", (e) => {
   const h = s && s.getString("invite_hash");
   if (!s || !h || s.getInt("invite_until") < Date.now() || !$security.equal($security.sha256(String(b.token || "")), h)) throw new BadRequestError("{{plain:server.admin.inviteGone}}");
   if (pw.length < 12 || Array.from(pw).length > 71 || utf8Len(pw) > 72) throw new BadRequestError("{{plain:server.admin.passwordShort}}");
-  s.setPassword(pw); s.set("invite_hash", ""); s.set("invite_until", 0); s.refreshTokenKey(); $app.save(s);
+  // read and used up in one transaction: the link opened twice at once sets one password (#1207)
+  let used = false;
+  $app.runInTransaction(tx => {
+    s = tx.findRecordById("staff", s.id); if (s.getString("invite_hash") !== h) { used = true; return; }
+    s.setPassword(pw); s.set("invite_hash", ""); s.set("invite_until", 0); s.refreshTokenKey(); tx.save(s);
+  });
+  if (used) throw new BadRequestError("{{plain:server.admin.inviteGone}}");
   require(`${__hooks}/admin_utils.js`).log(s.getString("name") || s.email(), "invite-used", "", "");
   return e.json(200, { email: s.email() });
 });
@@ -252,7 +265,8 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
     $app.runInTransaction(tx => keepAdmin(tx, f => { f.set("role", role); tx.save(f); }));
     u.log(u.who(me), "staff-role", who, was + " → " + role, "", u.acct(s));
   } else if (action === "reset-app") {
-    s.set("totp_secret", ""); s.set("totp_last", 0); s.set("recovery", []); s.refreshTokenKey(); $app.save(s);
+    // read again in the transaction: only changed fields are written, so an app turned on since s was read must be seen
+    $app.runInTransaction(tx => { const f = tx.findRecordById("staff", s.id); f.set("totp_secret", ""); f.set("totp_last", 0); f.set("recovery", []); f.refreshTokenKey(); tx.save(f); });
     // a helper locked out by wrong codes (lost phone, then guessing) can sign in again at once: the admin vouched for
     // them with a fresh app code of their own (stepUp above), and the reset ends every session and ticket anyway
     u.failsClear(s.id); $app.store().remove("stepfail:" + s.id);
@@ -468,7 +482,9 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
   }
   else if (action === "remove-password") {
     if (!r.getBool("pw_set")) throw new BadRequestError("{{plain:server.admin.noPassword}}");
-    r.setRandomPassword(); r.set("pw_set", false); r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "", r.id);
+    r.setRandomPassword(); const hashed = r.getRaw("password");
+    $app.runInTransaction(tx => { const f = tx.findRecordById("users", r.id); f.setRaw("password", hashed); f.set("pw_set", false); f.refreshTokenKey(); tx.save(f); });
+    u.log(by, action, name, "", r.id);
   }
   else if (action === "email") {
     const to = String(body.email || "").trim().toLowerCase();
@@ -480,7 +496,8 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
     // every device signed out (security review 30 Oct)
     try { $app.findAllExternalAuthsByRecord(r).forEach(a => $app.delete(a)); } catch (_) {}
     try { $app.deleteAllOTPsByRecord(r); } catch (_) {}
-    r.setEmail(to); r.setVerified(false); r.setRandomPassword(); r.set("pw_set", false); r.set("otp_at", ""); r.refreshTokenKey(); $app.save(r);
+    r.setRandomPassword(); const hashed = r.getRaw("password");
+    $app.runInTransaction(tx => { const f = tx.findRecordById("users", r.id); f.setEmail(to); f.setVerified(false); f.setRaw("password", hashed); f.set("pw_set", false); f.set("otp_at", ""); f.refreshTokenKey(); tx.save(f); });
     u.log(by, action, name, old + " → " + to, r.id);
     // a heads-up to the old address, so a real owner who didn't ask for this finds out (best effort)
     const s = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
