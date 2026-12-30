@@ -64,7 +64,12 @@ withBrowser(async browser => {
     check(at + 'the first enemy rolled: it stays, whose turn it is stands above it', (width === 320 ? /^round 1$/i : /^round 1\s*, goblin warrior\s+group’s turn$/i).test(r.small) && r.who === 'Roll Initiative!' && r.roll && !r.cut, r);
     check(at + '… said to screen readers too, and Roll is a full target inside the bar', /Goblin Warrior group’s turn\. Roll Initiative!$/.test(r.say) && r.size[1] >= 44 && r.size[0] >= 44 && r.inside, r);
     await shot(s, 'smooth-rollinit-' + width);
-    if (width === 390) { await s.evaluate(() => { FEATURES.throwDice = false; }); await s.click('.turnroll'); check(at + 'one tap rolls Initiative', await s.evaluate(() => checkRoll && checkRoll.label === 'Initiative' && !TR.open)); await s.waitForFunction(() => !checkRoll.veil); await shut(s);
+    if (width === 390) { await s.evaluate(() => { FEATURES.throwDice = false; });
+      // (the server: first out of reach, then it has the roll, 300 ms late)
+      await s.evaluate(() => { window.sent = 0; window.SHEET.roll = () => { sent++; return Promise.reject(new Error('no net')); }; });
+      await s.click('.turnroll'); await s.waitForFunction(() => checkRoll && !checkRoll.veil && !fxBusy); await shut(s); r = await bar(s); check(at + 'a roll that never reached the table: the bar still asks', r.roll && r.who === 'Roll Initiative!' && await s.evaluate(() => sent) === 1, r);
+      await s.evaluate(() => { sent = 0; window.SHEET.roll = b => { sent++; return new Promise(z => setTimeout(() => z({ id: 'abcdefghjkmn', vals: [[12]], d20: null, total: 14, at: Date.now(), shared: true, to: 'table' }), 300)); }; });
+      await s.evaluate(() => { const b = document.querySelector('.turnroll'); b.click(); b.click(); }); check(at + 'one tap rolls Initiative', await s.evaluate(() => checkRoll && checkRoll.label === 'Initiative' && !TR.open)); await s.waitForFunction(() => !checkRoll.veil); await shut(s); check(at + 'a double tap sends one roll', await s.evaluate(() => sent) === 1, await s.evaluate(() => sent));
       r = await bar(s); check(at + 'rolled, and not in the order (a Hidden character): the turn shows, Roll is gone for this fight', /Goblin Warrior\s+group’s turn/.test(r.who) && !r.roll && !/Roll Init/.test(r.say), r);
       await s.evaluate(() => { TR.turns.list = []; trPaint(); }); r = await bar(s); check(at + '… also while the order is still empty', r.who === 'Turn order' && !r.roll, r);
       await s.evaluate(() => { trSet(Object.assign({}, TR.turns, { since: 6, at: Date.now() }), true); }); r = await bar(s); check(at + '… and the next fight asks again', r.who === 'Roll Initiative!' && r.roll, r); }
@@ -101,6 +106,9 @@ withBrowser(async browser => {
     const back = await s.evaluate(async () => { const add = notesStore.add; notesStore.add = () => new Promise((_, r) => setTimeout(() => r(new Error('no')), 200));
       document.querySelector('#note-text').value = 'Refused'; const p = addNote(); addedChanged(); await p; notesStore.add = add; return document.querySelector('#note-text').value; });
     check('a note that could not be saved is back in the box, also after a redraw', back === 'Refused', back);
+    const other = await s.evaluate(async () => { const add = notesStore.add; notesStore.add = () => new Promise((_, r) => setTimeout(() => r(new Error('no')), 200)); const box = () => document.querySelector('#note-text').value;
+      document.querySelector('#note-text').value = 'My secret'; const p = addNote(); setNoteScope('party'); await p; const party = box(); notesStore.add = add; setNoteScope('own'); return [party, box()]; });
+    check('… and a private one never lands in the party log\'s box: it waits in My notes', other[0] === '' && other[1] === 'My secret', other);
     check('notes: no page errors', !s.errs.length, s.errs); await s.close2(); }
 
   // in a fight on a 390 × 844 phone a starred spell's Cast button is in view without a scroll (it was 952 px down)
