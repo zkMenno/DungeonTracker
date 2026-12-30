@@ -40,6 +40,15 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   await db.waitForTimeout(800);
   ok('the board loads no map art until the library opens', !art.length, art);
 
+  // ── An empty map's own button opens the library, on a phone too (#1216); Upload is behind its ← ──
+  for (const [w, h] of [[390, 844], [1280, 800]]) {
+    await db.setViewportSize({ width: w, height: h }); await db.click('#bempty [data-act="choosemap"]');
+    ok('"Choose a map" at ' + w + ': one tap to the painted maps', await watch.until(db, () => document.querySelectorAll('#bmlib [data-act="libpick"]').length === 216 && document.querySelector('#bmlib [data-act="libpick"]').getBoundingClientRect().top < innerHeight, null, 8000));
+    await db.waitForTimeout(300); await db.screenshot({ path: path.join(OUT, 'maplib-choose-' + w + '.png') });
+    await db.click('[data-act="maplibback"]'); ok('…its ← leads to Upload a map', await db.isVisible('#bpanel [data-act="pickmap"]'));
+    await db.keyboard.press('Escape'); await db.waitForSelector('#bempty:not([hidden])');
+  }
+
   // ── Maps › Battle map library ──
   await watch.tool(db, '#bmapsbtn'); await db.click('[data-act="maplib"]');
   await db.waitForSelector('#bmlib [data-act="libpick"]');

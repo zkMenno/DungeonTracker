@@ -331,7 +331,7 @@ body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token car
 .btoast.out{opacity:0}
 .btoast.bad{background:#8C1D18;color:#FFF6E6}
 /* "Reveal here" (#866): the hint with its ✕, and the Undo after it; their buttons take taps (the toasts' box doesn't) */
-.btoast:has(button){display:flex;align-items:center;justify-content:center;gap:10px;text-align:left}
+.btoast:has(button){display:flex;align-items:center;justify-content:center;gap:10px;text-align:left;text-wrap:balance}
 .btoast button{pointer-events:auto;flex:none}
 .btoast .btn{min-height:44px}
 .btoast .iconbtn{min-width:44px;min-height:44px}

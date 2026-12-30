@@ -531,6 +531,7 @@ details.dmbecome>:not(summary){margin-top:12px} details.dmbecome>.dmfield{margin
 @media (min-width:960px){ .dmcols-npcs{grid-template-columns:minmax(0,5fr) minmax(0,7fr)} }
 /* ── 🎁 Items (#766, web/dm-items.js): the NPCs tab's list and form layout (.dmcols-npcs, .npcrow, .npcprof), with the
    form in sections (D7: simple first, the rest folded in More), the seated characters to hand out to, and Waiting. */
+.hbform{scroll-margin-top:calc(88px + var(--stagebar,0px))} .hbform:focus{outline:none}   /* (focused by script only, for a screen reader) */
 .hbq0{margin:-8px 0 4px;text-wrap:pretty}
 .hbsec{margin:4px 0 0;font-size:1rem;font-family:var(--f-display);color:var(--ink)}
 details.hbmore>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px;user-select:none;-webkit-user-select:none}

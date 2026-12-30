@@ -844,6 +844,7 @@
       "fBase": "Based on (a weapon or armour, optional)",
       "fRarity": "Rarity",
       "rarityNone": "None",
+      "secItem": "The item",
       "secText": "Description",
       "fText": "What it does",
       "textCount": "{n} of 2,000 characters",

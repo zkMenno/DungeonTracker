@@ -66,10 +66,10 @@ const B = watch.B;
     await d.click('#bfs'); await d.waitForFunction(() => !document.fullscreenElement && document.querySelector('#bfs').getAttribute('aria-label') !== 'Leave full screen', null, { timeout: 5000 }).catch(() => {});
     const off = await d.evaluate(() => !document.fullscreenElement), lab2 = await d.getAttribute('#bfs', 'aria-label');
     ok('the top bar has a full-screen button: in, then out again', fs0 && on && off && lab0 === 'Full screen' && lab1 === 'Leave full screen' && lab2 === 'Full screen', { fs0, on, off, lab0, lab1, lab2 }); }
-  ok('no map yet: the DM is asked to drop or choose one', /Drop a map here/.test(await d.textContent('#bempty')) && await d.isVisible('#bempty [data-act="pickmap"]'));
+  ok('no map yet: the DM is asked to drop or choose one', /Drop a map here/.test(await d.textContent('#bempty')) && await d.isVisible('#bempty [data-act="choosemap"]'));
   ok('…and first reads what map mode is: a simple VTT for the table in the room (#477)', /^Map Mode: a simple VTT for your in-person table\./.test((await d.textContent('#bempty')).trim()));
   { const f = watch.shot('board-dm-nomap.png'); await d.screenshot({ path: f }); }
-  { const n = await d.evaluate(() => { const b = document.querySelector('#bempty [data-act="pickmap"]'), r = b.getBoundingClientRect(), p = document.querySelector('#bempty p').getBoundingClientRect();
+  { const n = await d.evaluate(() => { const b = document.querySelector('#bempty [data-act="choosemap"]'), r = b.getBoundingClientRect(), p = document.querySelector('#bempty p').getBoundingClientRect();
       return { button: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b, text: !!document.elementFromPoint(p.left + 4, p.top + p.height / 2).closest('#bempty') }; });
     ok('…its button takes the tap, its words don\'t (a tap there reaches the board, #267)', n.button && !n.text, n); }
   // #864 groups 2+ unplaced heroes into "Party ×2"; expand it to check each character's dot and place one by one
