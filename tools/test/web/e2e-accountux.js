@@ -183,7 +183,7 @@ const SPACING = ([sel, attr]) => new Promise(async done => {
   // #7 and #16: signed out
   const q = await (await b.newContext({ extraHTTPHeaders: watch.OWN })).newPage(), asked = [];
   q.on('request', r => { if (/\/api\/(foes|realtime)/.test(r.url())) asked.push(r.url()); });
-  await watch.openTable(q); await q.waitForURL(/next=/);
+  await q.goto(B + '/dm.html'); await q.waitForURL(/next=/);
   ok('#7 the DM screen, signed out, asks the server nothing about foes', !asked.length, asked);
   await q.goto(B + '/tablet.html');
   ok('#16 the tablet page links home and names ⚙️ Settings', await watch.until(q, () => !!document.querySelector('#tablet a[href="/"]') && /Settings/.test(document.querySelector('#tablet').textContent)));

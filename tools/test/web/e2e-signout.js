@@ -98,7 +98,7 @@ const B = watch.B;
 
   // 5. The DM screen's sign-out wipes too.
   await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.waitForTimeout(500);
-  await forge(p, false); await watch.openTable(p);
+  await forge(p, false); await p.goto(B + '/dm.html');
   await p.waitForFunction(() => location.pathname === '/', null, { timeout: 15000 }).catch(() => {});
   left = await data(p);
   ok('a refused login on the DM screen signs out and leaves nothing cached', left.length === 0, left);
