@@ -3,7 +3,8 @@
 // password and through a provider (stubbed: the SDK's OAuth call signs in with the password), and never on a reload; it
 // is gone within 700 ms with the ☰ button then under the finger, also on a slow line (#1132); the page is drawn behind it meanwhile; a tap and a key end
 // it at once; reduced motion gets a fade with nothing moving; a sign-in without the picture, on a computer, or on the way to
-// a pasted character has none. Screenshots in $OUT: gatein-<width>-<theme>[-reduced]-<ms>.png, stills at set moments.
+// a pasted character has none; a card that was scrolled down leads to a page at its top, for a new and a returning player, with a
+// password, an emailed code and a pasted character (#1205). Screenshots in $OUT: gatein-<width>-<theme>[-reduced]-<ms>.png, stills at set moments.
 // Run: node tools/test/web/e2e-gatein.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch');
 const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
@@ -26,6 +27,10 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
   // the sign-in card with a new account's email and password filled in
   const card = async (p, em = mail()) => { await p.goto(B + '/#signin'); await p.fill('input[name=email]', em); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
     await p.fill('input[name=password]', PW); await p.evaluate(watch.makeAccount); return em; };
+  // the card scrolled 98 px down, as a thumb leaves it, then the button pressed there; answers where the card stood (#1205)
+  const low = (p, sel) => p.evaluate(sel => { scrollTo(0, 98); const y = scrollY; document.querySelector(sel).click(); return y; }, sel);
+  const top = async (p, at, y) => { await p.waitForTimeout(300); const now = await p.evaluate(() => ({ y: scrollY, menu: (t => { const r = t.getBoundingClientRect(); return t.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })(document.querySelector('#tmbtn')) }));
+    ok(at + 'the card stood 98 px down, the next page is at its top with ☰ under the finger', y === 98 && now.y === 0 && now.menu, { y, now }); };
   const codeFor = async em => { for (let i = 0; i < 60; i++) { const t = fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '', m = t.split('=== TO ').filter(x => x.startsWith(em)).pop(), c = m && m.match(/Subject: (\d{6}) is your/); if (c) return c[1]; await new Promise(r => setTimeout(r, 250)); } };
 
   { // the picture comes once, before the welcome: never a second address of it that would load while it plays
@@ -35,11 +40,16 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
     await card(p); await ready(p); await p.click('#pwgo'); await gone(p); ok('the welcome uses the picture that came with the card, from one address', new Set(got).size === 1, got); await p.context().close(); }
   for (const width of [390, 320]) {
     const p = await phone({ viewport: { width, height: width === 320 ? 640 : 844 } }), at = width + ' px: ';
-    await card(p); await ready(p); await p.click('#pwgo'); await gone(p);
+    const em = await card(p); await ready(p); const y = await low(p, '#pwgo'); await gone(p);
     let g = await p.evaluate(() => gates);
     ok(at + 'a password sign-in: one welcome, gone within 700 ms, ☰ then under the finger', g.length === 1 && g[0].off - g[0].on <= 700 && g[0].menu, g);
+    await top(p, at, y);
     await p.reload(); await p.waitForSelector('#add'); await p.waitForTimeout(500);   // (a stretch in which nothing may come: no state to wait for)
     ok(at + 'none on a reload', await p.evaluate(() => gates.length === 0));
+    // the same player again, now with a character: home, at its top too
+    await p.evaluate(async () => { await pb.collection('characters').create({ ddb_id: 900000002, owner: pb.authStore.record.id, visibility: 'private', data: {} }); pb.authStore.clear(); });
+    await p.goto(B + '/?again#signin'); await p.fill('input[name=email]', em); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', PW); await ready(p);
+    const y2 = await low(p, '#pwgo'); await gone(p); await p.waitForSelector('#tmbtn'); await top(p, at + 'a returning player: ', y2);
     await p.context().close();
   }
   // a slow line, no list on this device yet: the page's one question takes longer than the welcome lasts, then is answered or fails (#1132)
@@ -55,7 +65,7 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
     ok(at + 'then one welcome, with the page: ☰ under the finger when it goes', g.gates.length === 1 && g.gates[0].menu && g.add && g.inn && !/^Signing in/.test(g.note || ''), g); await p.context().close(); }
   { // an emailed code
     const p = await phone(), em = mail(); await p.goto(B + '/#signin'); await p.fill('input[name=email]', em); await p.click('button[value=code]'); await p.waitForSelector('input[name=code]');
-    await p.fill('input[name=code]', await codeFor(em)); await ready(p); await p.click('button[value=otp]'); await gone(p);
+    await p.fill('input[name=code]', await codeFor(em)); await ready(p); const y = await low(p, 'button[value=otp]'); await gone(p); await top(p, 'an emailed code: ', y);
     ok('an emailed code: one welcome', await p.evaluate(() => gates.length === 1)); await p.context().close(); }
   { // a provider: its tab is in front when the sign-in lands, so the welcome waits for this one to show
     const p = await phone(); await p.route(/auth-methods/, async r => { const j = await (await r.fetch()).json(); j.oauth2 = { enabled: true, providers: [{ name: 'google', displayName: 'Google' }] }; r.fulfill({ json: j }); });
@@ -83,8 +93,8 @@ const { B, MAIL, PW, ok } = watch, OUT = process.env.OUT || '/tmp';
     await card(p); await p.click('#pwgo'); await p.waitForSelector('#add'); await p.waitForTimeout(300); ok('a computer: none, and its picture never loads', await p.evaluate(() => gates.length === 0) && !got); await p.context().close(); }
   { const p = await phone({ serviceWorkers: 'block' }); await p.route(/signin-gate-phone/, r => r.abort()); await card(p); await p.click('#pwgo'); await p.waitForSelector('#add'); await p.waitForTimeout(300);
     ok('the picture not here: straight in', await p.evaluate(() => gates.length === 0)); await p.context().close(); }
-  { const p = await phone(); await p.goto(B + '/'); await p.evaluate(() => sessionStorage.setItem(PENDING, '900000002')); await card(p); await ready(p); await p.click('#pwgo'); await p.waitForFunction(() => document.querySelector('#ustep') || /\/\d+$/.test(location.pathname));
-    ok('on the way to a pasted character: none', await p.evaluate(() => gates.length === 0)); await p.context().close(); }
+  { const p = await phone(); await p.goto(B + '/'); await p.evaluate(() => sessionStorage.setItem(PENDING, '900000002')); await card(p); await ready(p); const y = await low(p, '#pwgo'); await p.waitForFunction(() => document.querySelector('#ustep') || /\/\d+$/.test(location.pathname));
+    ok('on the way to a pasted character: none', await p.evaluate(() => gates.length === 0)); await p.waitForFunction(() => !document.querySelector('#importfx')); await top(p, 'a pasted character: ', y); await p.context().close(); }
 
   // stills: every animation stopped at the same moment. (Reduced motion: nothing but opacity moves.)
   for (const [w, h, theme, rm] of [[390, 844, 'dark'], [390, 844, 'light'], [320, 640, 'dark'], [320, 640, 'light'], [390, 844, 'dark', 1]]) {
