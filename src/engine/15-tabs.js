@@ -53,10 +53,11 @@ function placePeek(el){
   const hb = top ? top.getBoundingClientRect().bottom : 0, pt = panes.getBoundingClientRect().top;
   const kept = keptY(el.dataset.panel), off = kept === null ? Math.max(0, hb + 8 - pt) : window.scrollY - kept;
   el.classList.add('peek'); el.style.top = off + 'px'; el.style.transition = 'none';
+  if (off < 0) el.style.clipPath = 'inset('+(-off)+'px -20px 0 -20px)';   // left far down, seen from the page's top: what lies above the panels stays hidden
   return off;
 }
 // Undo placePeek: the panel goes back to normal flow with no inline position.
-function clearPeek(el){ if (!el) return; el.classList.remove('peek'); el.style.top = el.style.transform = el.style.transition = el.style.opacity = ''; }
+function clearPeek(el){ if (!el) return; el.classList.remove('peek'); el.style.top = el.style.transform = el.style.transition = el.style.opacity = el.style.clipPath = ''; }
 // Slide both panels to the end: cur from fromDx to -dir·(w+gap) (off screen), next from dir·(w+gap)+fromDx to 0.
 // dir 1 = forward (next comes from the right). fromDx is where a swipe left them. The duration scales with the
 // distance still to go (140–320 ms); done runs just after.

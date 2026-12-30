@@ -74,7 +74,7 @@ function tipsAside(menu){
   if (!box.dataset.replay) { tipWaiting.add(tipPart); tipAt[tipPart] = +box.dataset.step || 0; }
   tipPart = 0; box.remove(); document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null);
 }
-function tipsBack(){ const n = [...tipWaiting].filter(x => !tipsSeen().includes(String(x))).sort()[0]; if (n) setTimeout(() => tipsMeet(n), 900); }
+function tipsBack(){ const n = [...tipWaiting].filter(x => !tipsSeen().includes(String(x))).sort()[0]; if (n) setTimeout(() => { tipsMeet(n); document.body.classList.remove('tipsoon'); }, 900); }
 // Part n, step i (i past the last step ends the part). replay: from ☰ → Tips (no waiting part follows it).
 function showTips(n, i, replay){
   let box = $('#tips'); const [, steps] = TIP_PARTS[n];
@@ -134,6 +134,6 @@ function tipSpot(el){
 // part 1 on the first sheet this device opens; parts 2 and 3 come from tipsMeet calls (§15 a tab change, §23 a table)
 // (until then body.tipsoon holds back the card about joining a table: it showed for a second, then the tips took its place
 // under the player's thumb, #1216)
-if (tipsOk()) { document.body.classList.toggle('tipsoon', !tipsSeen().includes('1')); setTimeout(() => { tipsMeet(1); document.body.classList.remove('tipsoon'); }, 1500); }
+if (tipsOk()) { document.body.classList.toggle('tipsoon', !tipsSeen().includes('1')); setTimeout(() => { tipsMeet(1); if ($('#dock').hidden) document.body.classList.remove('tipsoon'); }, 1500); }   // (a roll card open: tipsBack drops it)
 // Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…): §16 textObs
 if (textObs) textObs.observe(document.body, {childList:true, subtree:true});

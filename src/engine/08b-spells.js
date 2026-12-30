@@ -110,9 +110,9 @@ function concBox(sp){
     + (concOpen ? picker : '')+'</div>';
   return '<div class="concbox">'
     + '<div class="concnow off"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><b class="cname">{{spells.concentration.notConcentrating}}</b>'
-    + (lock || concOpen ? '<span class="small muted">'+(lock ? '{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}' : '{{spells.concentration.castingASpellSets}}')+'</span>' : '')+'</div>'
+    + (lock ? '<span class="small muted">{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}</span>' : '')+'</div>'
     + (lock ? '' : toggle('{{spells.concentration.pickASpell}}'))+'</div>'
-    + (concOpen && !lock ? picker : '')+'</div>';
+    + (concOpen && !lock ? '<span class="small muted">{{spells.concentration.castingASpellSets}}</span>' + picker : '')+'</div>';
 }
 // ── The concentration check (#346, map mode extras) ──
 // Damage to a caster who's concentrating and still above 0 HP asks for the Constitution save, DC half the damage

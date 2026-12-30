@@ -165,6 +165,7 @@ function throwDiceIn(dice, done, opt, added){
   // state: 'wait' (resting), 'hold' (being dragged), 'fly' (thrown), 'gone' (cleaned up)
   let mode = 'wait', grab = null, t0 = 0, raf = 0, blendFrom = null;
   let pressed = false, hurry = false;   // a press that began in flight (not the one that threw them); show the result now
+  const land = () => { hurry = true; if (typeof sndThrownStop === 'function') sndThrownStop(); };
   const samples = [];   // recent pointer positions while dragging: {x, y, t}, for the release speed
   // leaves the overlay: stop listening, take the dice off the scene, remove the overlay
   const teardown = () => {
@@ -229,11 +230,11 @@ function throwDiceIn(dice, done, opt, added){
   wrap.addEventListener('pointercancel', () => { if (mode !== 'hold') return; grab = null; mode = 'wait'; objs.forEach(o => { o.die.position.x = o.hx; o.die.position.y = o.hy; }); });
   // clicks stay inside the overlay (the page's own click handlers never see them); "Roll for me" throws for the player,
   // and a tap while the dice fly shows the result
-  wrap.addEventListener('click', e => { e.stopPropagation(); if (pressed && mode === 'fly') hurry = true; else if (e.target.closest('.throwskip')) skip(); });
+  wrap.addEventListener('click', e => { e.stopPropagation(); if (pressed && mode === 'fly') land(); else if (e.target.closest('.throwskip')) skip(); });
   // ── Keyboard: Enter or Space throws gently; Escape, or Enter on the focused "Roll for me", is Roll for me ──
   function onKey(e){
     if (mode === 'gone' || e.key === 'Tab') return;
-    if (mode === 'fly') { if (e.key !== 'Shift') { e.stopPropagation(); e.preventDefault(); } if (!e.repeat && ['Enter', ' ', 'Escape'].includes(e.key)) hurry = true; return; }
+    if (mode === 'fly') { if (e.key !== 'Shift') { e.stopPropagation(); e.preventDefault(); } if (!e.repeat && ['Enter', ' ', 'Escape'].includes(e.key)) land(); return; }
     e.stopPropagation(); e.preventDefault(); if (e.repeat) return;
     if (e.key === 'Escape' || ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.classList.contains('throwskip'))) return skip();
     if (e.key === 'Enter' || e.key === ' ') launch({ x: 0, y: 0 });
