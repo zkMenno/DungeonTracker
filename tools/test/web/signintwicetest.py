@@ -160,9 +160,9 @@ login = lambda m: req('POST', '/api/admin/login', {'email': m, 'password': 'Staf
 row = lambda i, f: sql('SELECT %s FROM staff WHERE id = ?' % f, i)[0][0]
 i, m = staff(secret=''); t = imp(i); sec = req('GET', '/api/admin/totp/new', tok=t)[1]['secret']
 h = hold('POST', '/api/admin/totp/enable', {'code': totp(sec)}, t); time.sleep(0.3); req('POST', '/api/admin/logout', {}, t); s, r = end(h)
-check('A2 turning the app on, held open while the owner logs out: refused, no app, no session', s in (401, 404) and 'token' not in r and row(i, 'totp_secret') == '', [s, r])
+check('A2 turning the app on, held open while the owner logs out: refused, no app, no session', s == 401 and 'token' not in r and row(i, 'totp_secret') == '', [s, r])
 i, m = staff(); t = imp(i); p = person()[1]; h = hold('POST', '/api/admin/users/%s/logout' % p, {'x': 1}, t); k = key(p); time.sleep(0.3); req('POST', '/api/admin/logout', {}, t); s, r = end(h)
-check('A2 a staff action, held open: refused', s == 404 and key(p) == k, [s, r])
+check('A2 a staff action, held open: told to sign in', s == 401 and key(p) == k, [s, r])
 s, pk = req('POST', '/api/collections/art_packs/records', {'slug': 'st' + RUN, 'name': 'St', 'status': 'draft'}, SU)
 t = imp(i); raw, ct = form({'pack': pk.get('id', 'a' * 15), 'monster': 'goblin'}, [('file', jpeg(300, 300), 'image/jpeg')]); h = hold('POST', '/api/admin/art/candidate', None, t, raw, ct); time.sleep(0.3); req('POST', '/api/admin/logout', {}, t); s, r = end(h)
 check('A2 an art upload, held open: refused', s == 404 and sql('SELECT COUNT(*) FROM art_variants WHERE pack = ?', pk.get('id', ''))[0][0] == 0, [s, r, pk])
