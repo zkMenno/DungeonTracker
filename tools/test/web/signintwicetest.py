@@ -9,14 +9,15 @@
 #   A4 one "your email moved" mail. A5 the first emailed code of a new account, twice: both sessions live
 #   A6 a staff invite, a staff code mail and a staff code, twice: once each
 # Run against a fresh local server only: bash tools/verify.sh signintwicetest, or python3 tools/test/web/signintwicetest.py
-# [server URL]. Reads the mail sink ($MAILSINK) and the test database ($PB_WORK/pb_data/data.db). N=5 for a quick run.
+# [server URL]. Reads the mail sink ($MAILSINK) and the test database ($PB_WORK/pb_data/data.db). N=20 for the long run; the
+# normal one stays under half a minute, because GitHub stops the server tests after 18 (today's code before #1207 fails both).
 import base64, hashlib, hmac, json, os, random, re, socket, sqlite3, struct, sys, threading, time, urllib.parse, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _http import B, req, _su, check, all_ok, form, jpeg
 DB = os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data', 'data.db')
 SINK = os.environ.get('MAILSINK', '/tmp/mailsink.txt')
 U = urllib.parse.urlsplit(B); HOST, PORT = U.hostname, U.port or 80
-N, RUN, SU = int(os.environ.get('N', '20')), uuid.uuid4().hex[:5] + 'x', _su()   # (a letter last: code_to looks for six digits in a row)
+N, RUN, SU = int(os.environ.get('N', '3')), uuid.uuid4().hex[:5] + 'x', _su()   # (a letter last: code_to looks for six digits in a row)
 req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'senderAddress': 'sheets@example.test'},
     'smtp': {'enabled': True, 'host': '127.0.0.1', 'port': int(os.environ.get('MAILSINK_PORT', '2525'))}}, SU)
 P0 = 'Passw0rd-tw'
@@ -116,11 +117,11 @@ for what, do in (('a new password', lambda t, m: req('POST', '/api/account/confi
     t, i, m = person(); h = hold('POST', '/api/account/signout-all', {'x': 1}, t); time.sleep(0.3); s0, own = do(t, m); s, r = end(h)
     check('A2 a sign out everywhere, held open while the owner sets %s: refused' % what, s0 == 200 and s == 401 and alive(own['token']), [s0, s, r])
 bad = []   # A2b: three profile saves around a sign out everywhere
-for _ in range(10 * N):
+for _ in range(max(40, 10 * N)):
     t, i, m = person(); hs = [hold('PATCH', '/api/collections/users/records/' + i, {'units': 'metric' if k % 2 else 'imperial'}, t) for k in range(3)] + [hold('POST', '/api/account/signout-all', {'x': 1}, t)]
     time.sleep(0.02); r = together(hs, 0.004); o = r[3]
     if o[0] != 200 or alive(t) or not alive(o[1].get('token')): bad.append([x[0] for x in r])
-check('A2b profile saves can’t bring an ended session back (%d rounds)' % (10 * N), not bad, [len(bad), bad[:3]])
+check('A2b profile saves can’t bring an ended session back (%d rounds)' % max(40, 10 * N), not bad, [len(bad), bad[:3]])
 bad = []
 for _ in range(N):
     t, i, m = person(); k0 = len(mails(m)); o = req('POST', '/api/collections/users/request-otp', {'email': m})[1]['otpId']; c = code_to(m, k0 + 1)
