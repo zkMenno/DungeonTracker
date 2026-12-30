@@ -6,7 +6,8 @@
 // (~25 MB: #562 keeps it out of sw.js, the browser's own cache keeps what a board used); a Ground tile in Maps covers the
 // grid as an ordinary map, laid on the grid's corner at its square size. Props and effects as stickers (#562): the
 // Stickers panel finds "chest" and "barrel", the Effects chip lists the 42 effects, a tapped one lands on every board as
-// its picture, the server refuses an art key it doesn't list, and players never load the art list.
+// its picture, the server refuses an art key it doesn't list, and players never load the art list. The airship and its
+// open deck (#1224) are both found and lie exactly on each other.
 // Code: web/board.js (monsterArt in info, terrain, ground, the Maps panel), web/board-scenes.js (the Stickers panel),
 // server/pb_hooks/board_art.js and scenes_utils.js (stickerKey), web/art/tokens/.
 // The DM on a laptop (1280 × 800), Pip's player on a phone (390 × 844, dark). Screenshots: boardart-*.png in $OUT.
@@ -124,6 +125,24 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   const bad = await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'a:props/nope', x: 1, y: 1, w: 1, r: 0 } }),
     path2 = await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s: 'a:props/../../api/x', x: 1, y: 1, w: 1, r: 0 } });
   ok('the server refuses an art key it doesn\'t list, and a path', bad.s === 400 && path2.s === 400, [bad.s, path2.s]);
+  // the airship and its open deck (#1224): two stickers with one outline, so a DM lays one on the other and takes the top one off
+  await db.fill('#bskq', 'airship'); k = await keys();
+  ok('the search finds the airship and its deck', k.length === 2 && k.includes('a:props/airship') && k.includes('a:props/airship-deck'), k);
+  const ships = []; for (const s of ['a:props/airship-deck', 'a:props/airship']) ships.push((await call(d, '/api/board/sticker', { table: tid, op: 'put', st: { s, x: 14, y: 6, w: 8, r: 0 } })).s);
+  const seen = await pb.waitForFunction(() => { const q = n => document.querySelector('#bstickers .bstk[data-s="a:props/' + n + '"] img'), d = q('airship-deck'), a = q('airship');
+    if (![d, a].every(i => i && i.complete && i.naturalWidth)) return null;
+    const alpha = i => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+    const m = alpha(d), n = alpha(a), r = d.getBoundingClientRect(), s = a.getBoundingClientRect(); let ship = 0, off = 0;
+    for (let j = 3; j < m.length; j += 4) { const u = m[j] > 127, v = n[j] > 127; if (u) ship++; if (u !== v) off++; }
+    return { px: d.naturalWidth === a.naturalWidth && d.naturalHeight === a.naturalHeight, off: off / ship, box: Math.abs(r.left - s.left) + Math.abs(r.top - s.top) + Math.abs(r.width - s.width) + Math.abs(r.height - s.height) }; }, null, { timeout: 15000 }).then(h => h.jsonValue(), () => null);
+  ok('…and on a player\'s board the two lie exactly on each other', ships.join() === '200,200' && !!seen && seen.px && seen.off < 0.005 && seen.box < 0.5, { ships, seen });
+  const top = async () => { await db.keyboard.press('Escape').catch(() => {}); if (await db.$eval('#bskbtn', e => e.getAttribute('aria-pressed')) !== 'true') await watch.tool(db, '#bskbtn');
+    await db.evaluate(() => { const g = BOARD.geom.sqToWorld(14, 6); BOARD.view.set({ z: 0.5, cx: g.x, cy: g.y, sx: 350, sy: 300 }); }); await watch.still(db);
+    const r = await db.$eval('#bstickers .bstk[data-s="a:props/airship-deck"]', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }); await db.mouse.click(r.x, r.y);
+    return db.waitForFunction(() => { const e = document.querySelector('#bstickers .bstk.sel'); return e && e.dataset.s; }, null, { timeout: 5000 }).then(h => h.jsonValue(), () => null); };
+  const first = await top(); await db.click('[data-sk="remove"]');
+  const gone = await pb.waitForFunction(() => !document.querySelector('#bstickers .bstk[data-s="a:props/airship"]') && !!document.querySelector('#bstickers .bstk[data-s="a:props/airship-deck"]'), null, { timeout: 15000 }).then(() => true, () => false), next = await top();
+  ok('…the DM picks the airship on top and removes it: the deck stays and can be picked', first === 'a:props/airship' && gone && next === 'a:props/airship-deck', { first, gone, next });
   await db.setViewportSize({ width: 390, height: 844 }); await db.emulateMedia({ colorScheme: 'dark' }); await db.waitForTimeout(400);
   await db.screenshot({ path: path.join(OUT, 'boardart-stickers-390-dark.png') });
   await watch.tool(pb, '[data-act="fit"]'); await pb.waitForTimeout(400); await pb.screenshot({ path: path.join(OUT, 'boardart-sticker-player-390-dark.png') });
