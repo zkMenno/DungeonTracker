@@ -476,5 +476,13 @@
       "Storage line",
       "On the Account tab and in the upload dialogs. Maps, scenes, handouts, stickers, and enemy, NPC, campaign and item pictures count."
     ]
+  },
+  "once": {
+    "_": [
+      "No answer",
+      "When the connection drops while something is being sent. The app tries once more by itself; this shows when it still doesn’t know if it worked."
+    ],
+    "unsure": "Message on the sheet, the map and in DM Tools: HP, a gift, a chest pick or a scene may or may not have gone through",
+    "screen": "The same on the table screen, which never shows an enemy’s hit points"
   }
 }

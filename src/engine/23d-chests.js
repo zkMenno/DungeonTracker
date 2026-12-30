@@ -88,7 +88,7 @@ function chPaint(){
   if (d) { const n = [...el.querySelectorAll('[data-ch="' + d.ch + '"]')].find(x => x.dataset.id === d.id && x.dataset.i === d.i); if (n) n.focus({ preventScroll: true }); }
 }
 // a route's refusal in words: offline (no answer) or the server's own message
-const chErr = e => !e || !e.status ? '{{plain:gear.chest.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
+const chErr = e => e && e.unsure ? '{{plain:common.once.unsure}}' : !e || !e.status ? '{{plain:gear.chest.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
 async function chDo(b){
   const api = window.SHEET.chests, c = CH.list.find(x => x.id === b.dataset.id);
   if (!api || !c) return;

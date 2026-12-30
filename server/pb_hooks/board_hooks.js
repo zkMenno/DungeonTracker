@@ -871,6 +871,7 @@ function hpMaxOf(ch) {
 function dmHp(e) {
   const at = access(e, true), b = e.requestInfo().body || {}, cid = String(b.character || "");
   if (!/^[a-z0-9]{15}$/.test(cid)) throw new BadRequestError("board: bad character");
+  const O = require((typeof __hooks === "undefined" ? "." : __hooks) + "/once_utils.js");
   let out = null, why = "";
   try { $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
@@ -883,8 +884,11 @@ function dmHp(e) {
     if (!s.stamp || s.stamp !== f.sy) { why = "sheetFirst"; return; }
     const max = f.mx;
     if (!max) { why = "sheetFirst"; return; }
-    try { bu.applyHp(s, max, b, Date.now(), J(T, "turns")); } catch (err) { why = "bad:" + String(err.message || err); return; }
-    p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
+    if (!O.seen(tx, e, "hp")) {   // the same press again (#1202): only the answer below, from what is stored
+      try { bu.applyHp(s, max, b, Date.now(), J(T, "turns")); } catch (err) { why = "bad:" + String(err.message || err); return; }
+      p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
+      O.keep(tx, e, "hp");
+    }
     out = { hp: Math.min(Math.max(0, +s.hp || 0), max), max, temp: Math.max(0, +s.temp || 0), cond: bu.CONDS_OF(s.cond), conc: s.conc || null, ctm: bu.tmClean(s) };
   }); } catch (err) { if (!why) throw err; }
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");

@@ -243,5 +243,9 @@
     "full": "Your storage is full ({quota}). Delete a picture you no longer need, or ask for more space.",
     "failed": "That upload didn’t work. Try again.",
     "usage": "Storage: {used} of {quota} used"
+  },
+  "once": {
+    "unsure": "No answer from the server. It may have gone through: check before you try again.",
+    "screen": "No answer from the server. The hit may have landed: ask your DM."
   }
 }
