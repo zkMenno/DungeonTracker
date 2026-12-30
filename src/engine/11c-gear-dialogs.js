@@ -237,7 +237,7 @@ async function openItemPicker(){
   // ＋: one at once (a bundle's usual count, Arrows come by 20) and the window stays open; more of the same go on the
   // same entry. Not equipped, as with 💰 Found something?. Its note sits in the window, so the keyboard reaches Undo.
   const added = {};   // name → the entry this window made
-  const say = (text, undo) => { gearToast(text, undo); const t = document.querySelector('.geartoast'); if (t) wrap.appendChild(t); };
+  const say = (text, undo) => { gearToast(text, undo); const t = document.querySelector('.geartoast'); if (t) box.appendChild(t); };   // (a row of its own at the window's foot, so it covers nothing; opening an item's details ends it)
   const plus = it => {
     if (needsBase(it)) return false;   // (it has a choice to make first: the details ask)
     const n = it.q || 1, old = ADDED.find(a => a.inv.id === added[it.n]);

@@ -120,14 +120,18 @@ withBrowser(async browser => {
     check(at+'Add item: Arrows come by 20', await a.evaluate(() => (ADDED.find(r => r.inv.name === 'Arrows') || { inv: {} }).inv.qty === 20 || (S.spent || {}).Arrows === -20));
     // the note never covers ×, also with the longest name; a magic shield keeps its AC; a full sheet says so
     await a.fill('#itq', 'decanter'); await plus('Decanter of Endless Water'); await a.waitForTimeout(250);
-    check(at+'Add item: the note leaves × and the search free', await a.evaluate(() => { const t = document.querySelector('.geartoast').getBoundingClientRect(), h = document.querySelector('.itop').getBoundingClientRect(); return t.top >= h.bottom && t.left >= 0 && t.right <= innerWidth; })); await a.click('.geartoast .gundo');
+    const free = () => a.evaluate(() => { const t = document.querySelector('.geartoast'); if (!t) return 'no note'; const r = t.getBoundingClientRect(), w = document.querySelector('.ibox').getBoundingClientRect();
+      const bad = [...document.querySelectorAll('.ibox button')].filter(b => !t.contains(b) && b.offsetParent).filter(b => { const q = b.getBoundingClientRect(), l = b.closest('.ilist,.idet'), c = l ? l.getBoundingClientRect() : w, top = Math.max(q.top, c.top), bot = Math.min(q.bottom, c.bottom); return bot > top && r.top < bot - 1 && r.bottom > top + 1 && r.left < q.right && r.right > q.left; });
+      return bad.length ? bad.map(b => b.className + ' ' + b.textContent).join() : r.top >= w.top && r.bottom <= w.bottom && r.left >= w.left && r.right <= w.right; });
+    check(at+'Add item: the note covers no button and stays in the window', await free() === true, await free()); await a.click('.geartoast .gundo');
     await a.fill('#itq', 'shield +1'); await plus('Shield +1');
     check(at+'Add item: ＋ on Shield +1 is a shield with its AC', await a.evaluate(() => ADDED.some(r => r.inv.name === 'Shield +1' && r.inv.filter === 'Armor' && r.inv.ac === 2)), await a.evaluate(() => ADDED.map(r => r.inv).filter(i => /Shield/.test(i.name)))); await a.click('.geartoast .gundo');
     check(at+'…and Undo takes it off', !(await has('Shield +1')));
     await a.fill('#itq', 'lute'); await a.click('.irow .irpick'); await a.waitForSelector('[data-i="add"]');
     await a.evaluate(() => { window.adMax = ADD_MAX.ui; ADD_MAX.ui = 0; }); await a.click('[data-i="add"]');
-    check(at+'Add item: Add on a full sheet says so and keeps the window', await a.evaluate(() => { ADD_MAX.ui = window.adMax; return !!document.querySelector('.idet') && /already holds/.test(document.querySelector('.itemmodal .geartoast').textContent); })); await a.click('.itemmodal [data-i="back"]');
-    await a.fill('#itq', 'weapon +1'); await plus('Weapon +1');
+    check(at+'Add item: Add on a full sheet says so and keeps the window', await a.evaluate(() => { ADD_MAX.ui = window.adMax; return !!document.querySelector('.idet') && /already holds/.test(document.querySelector('.itemmodal .geartoast').textContent); }) && await free() === true, await free()); await a.click('.itemmodal [data-i="back"]');
+    await a.fill('#itq', 'rope'); await plus('Rope'); await a.fill('#itq', 'weapon +1'); await plus('Weapon +1');
+    check(at+'Add item: the details open without the last note: a tap on Add is Add', !(await a.$('.geartoast')) && await a.evaluate(() => { const r = document.querySelector('[data-i="add"]').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(e && e.closest('[data-i="add"]')); }));
     check(at+'Add item: ＋ on an item with a choice opens its details', await a.evaluate(() => !!document.querySelector('#itbase')) && !(await has('Weapon +1'))); await a.click('.itemmodal [data-i="back"]');
     check(at+'Add item: a phone gets the whole height', width >= 600 || await a.evaluate(() => { const r = document.querySelector('.ibox').getBoundingClientRect(); return r.top === 16 && Math.round(innerHeight - r.bottom) === 16; }));
     await a.fill('#itq', 'Zorp <b>egg'); await a.click('[data-i="own"]'); await a.waitForSelector('#lootname');
