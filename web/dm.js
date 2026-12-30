@@ -122,7 +122,7 @@
   // tab, or on the list to the campaign just left
   function go(url){ history.pushState(null, '', url); scrollTo(0, 0); arrive(); }
   function arrive(){
-    const was = st.cur && st.cur.id; st.listMsg = ''; route(); loadTables(true);
+    const was = st.cur && st.cur.id; st.listMsg = ''; st.offline = false; route(); loadTables(true);
     const n = st.cur ? $('#dmt-' + st.tab) : document.getElementById('dmgo-' + was) || $('#dmlisth'); if (n) n.focus({ preventScroll: true });
   }
   // the same, but an NPC, item or chest not inscribed asks first, in its own form (#1109, #1159)
@@ -131,7 +131,7 @@
     showTab(m.tab); m.askLeave(() => leaveTo(url));
   }
   addEventListener('popstate', () => {
-    if (!st.read || asked() === (st.cur ? st.cur.id : '')) return;   // (not read yet: route() follows; only the tab: hashchange)
+    if (!st.read || (!st.offline && asked() === (st.cur ? st.cur.id : ''))) return;   // (not read yet: route() follows; only the tab: hashchange)
     const m = st.cur && unsaved(); if (!m || !tabOk(m.tab)) return arrive();
     const url = location.href; history.pushState(null, '', addr(st.cur.id) + '#' + st.tab); leaveTo(url);   // Back is done already: this campaign's address again until the DM chose
   });
@@ -358,9 +358,8 @@
     await { party: journal, npcs, items }[k].again();
     if (document.activeElement === document.body) { const p = $('#dmp-' + k), n = p && (p.querySelector('[data-dmagain]') || p.querySelector({ party: '#dmjadd', npcs: '#npcnew', items: '#hbnew' }[k])); if (n) n.focus({ preventScroll: true }); } });   // (the button went with the redraw; never a text box: it opens a phone's keyboard)
   // the question before unsaved changes go, one for the NPC, the item and the chest form (px: their ids; #1071, #1109, #1159)
-  // q, yes: other words, where the way on does something of its own (Make the table)
-  const leaveQ = (px, q, yes) => '<div class="row saverow npcask" role="group" aria-labelledby="' + px + 'leaveq"><span class="small" id="' + px + 'leaveq">' + (q || '{{home.dm.items.leaveSure}}') + '</span>'
-    + '<button type="button" class="btn danger" id="' + px + 'leaveyes">' + (yes || '{{home.dm.items.leave}}') + '</button><button type="button" class="btn primary" id="' + px + 'leaveno">{{home.dm.items.stay}}</button></div>';
+  const leaveQ = px => '<div class="row saverow npcask" role="group" aria-labelledby="' + px + 'leaveq"><span class="small" id="' + px + 'leaveq">' + '{{home.dm.items.leaveSure}}' + '</span>'
+    + '<button type="button" class="btn danger" id="' + px + 'leaveyes">' + '{{home.dm.items.leave}}' + '</button><button type="button" class="btn primary" id="' + px + 'leaveno">{{home.dm.items.stay}}</button></div>';
   const standIn = (cls, id, emo, title, bad, fail, wait) => '<section class="card ' + cls + '" id="' + id + '">' + secH(emo, title) + (bad ? failed(fail) : '<p class="muted" role="status">' + wait + '</p>') + '</section>';
   // ── The DM journal and the party log (web/dm-journal.js; #339): the Party tab
   const journal = lazy({ file: 'dm-journal.js', name: 'DMJournal', tab: 'party', id: 'dmjournal', hooks: { api, failText, campaignOf: t => campaignOf(t) },
@@ -463,19 +462,20 @@
     st.working = true; st.makeMsg = ''; paint();
     try { const r = await api('/api/tables', { name: n, dm: true }); st.makeName = '';
       if (!st.cur) { history.pushState(null, '', addr(r.table.id)); scrollTo(0, 0); }   // (another campaign was opened meanwhile: that one stays)
-      await loadTables(); const b = $('#dmt-' + st.tab); if (b) b.focus({ preventScroll: true }); }
+      await loadTables(); const b = st.cur && st.cur.id === r.table.id && $('#dmt-' + st.tab); if (b) b.focus({ preventScroll: true }); }
     catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; }
     st.working = false; if (!st.cur) paint();
   }
   // Delete and Stop being the DM: back to the list
   async function endTable(path){
-    st.leaving = false;
-    try { await api(path, { table: st.cur.id }); st.tableMsg = ''; history.replaceState(null, '', '/dm'); } catch (e) { st.tableMsg = failText(e); }
-    await loadTables(); const n = !st.cur && $('#dmlisth'); if (n) n.focus({ preventScroll: true });
+    const id = st.cur.id, here = () => !!st.cur && st.cur.id === id; st.leaving = false;   // (a slow answer never closes the campaign opened meanwhile)
+    try { await api(path, { table: id }); if (here()) { st.tableMsg = ''; history.replaceState(null, '', '/dm'); } } catch (e) { if (here()) st.tableMsg = failText(e); }
+    const was = here(); await loadTables(); const n = was && !st.cur && $('#dmlisth'); if (n) n.focus({ preventScroll: true });
   }
   async function tableDo(path, body, msg){
     if (st.working) return; st.working = true; st.tableMsg = '';   // one table action at a time (a double tap); the last message goes
-    try { await api(path, Object.assign({ table: st.cur.id }, body)); st.tableMsg = msg; } catch (e) { st.tableMsg = failText(e); }
+    const id = st.cur.id, say = m => { if (st.cur && st.cur.id === id) st.tableMsg = m; };   // (never on the campaign opened meanwhile)
+    try { await api(path, Object.assign({ table: id }, body)); say(msg); } catch (e) { say(failText(e)); }
     await loadTables();   // the same table stays (the address names it), with its new code and seats
     st.working = false;
   }

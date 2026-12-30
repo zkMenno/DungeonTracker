@@ -464,7 +464,7 @@
     async function fightOpen(tid){
       const rd = reading(tid); if (!started) return;
       claim(tid); if (!holds(tid)) return;   // another tab holds this table: it reads and sends; this one follows it
-      let r; try { r = await H.api('/api/foes/fight?table=' + encodeURIComponent(tid)); } catch (e) { if (!gone(e)) later('fight', tid, () => fightOpen(tid)); return; }
+      let r; try { r = await H.api('/api/foes/fight?table=' + encodeURIComponent(tid)); } catch (e) { if (!gone(e)) later('fight', tid, () => { if (S.tid === tid) fightOpen(tid); }); return; }
       Promise.resolve().then(rd.ok);   // (once what follows, up to its own send, is done)
       const hadV = st.f[tid] ? st.f[tid].v : -1;   // before another tab's entry is adopted: this screen's fight goes with hadV
       const x = syncF(tid), mine = getJ('dm-foes-fight-' + tid);

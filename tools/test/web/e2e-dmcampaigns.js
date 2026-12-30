@@ -64,7 +64,7 @@ const { B, ok, call, until, poll } = watch;
     for (const [w, scheme] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark'], [320, 'light']]) { await d.setViewportSize({ width: w, height: 844 }); await d.emulateMedia({ colorScheme: scheme }); await watch.still(d);
       await d.screenshot({ path: watch.shot('dmcampaigns-list-' + w + '-' + scheme + '.png'), fullPage: true });
       ok('the list at ' + w + ' px, ' + scheme + ': nothing wider than the screen, buttons 44 px', await fits(d) && await d.evaluate(() => [...document.querySelectorAll('.dmcamp .btn, #dmmakego, #dmbecome summary')].every(n => n.getBoundingClientRect().height >= 44))); }
-    const cdp = await d.context().newCDPSession(d), size = n => cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * n, fixed: 13 * n } }); await cdp.send('Page.enable'); await size(2);   // the phone's own text size (#967) await watch.still(d); await d.screenshot({ path: watch.shot('dmcampaigns-list-320-200.png'), fullPage: true });
+    const cdp = await d.context().newCDPSession(d), size = n => cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 * n, fixed: 13 * n } }); await cdp.send('Page.enable'); await size(2);   /* the phone's own text size (#967) */ await watch.still(d); await d.screenshot({ path: watch.shot('dmcampaigns-list-320-200.png'), fullPage: true });
     { const wide = await d.evaluate(() => [...document.querySelectorAll('.dmcamp :is(h3,p,.btn)')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent + n.scrollWidth + '/' + n.clientWidth).join()); ok('…320 px with 200 % text too', await fits(d) && !wide, wide); } await size(1);
     await d.setViewportSize({ width: 390, height: 844 }); await d.emulateMedia({ colorScheme: 'light' });
     const ms = await d.evaluate(id => { const a = performance.now(); document.getElementById('dmgo-' + id).click(); return document.querySelector('#dmp-combat:not([hidden]) #dmturns') ? performance.now() - a : 9999; }, F);
@@ -128,6 +128,16 @@ const { B, ok, call, until, poll } = watch;
     const s = await (await b.newContext({ viewport: { width: 390, height: 844 }, ...O })).newPage(); s.errs = []; watch(s, s.errs); s.setDefaultTimeout(20000);
     await s.goto(B + '/dm?table=' + F + '#rolls'); await s.waitForURL(/next=/); await s.goto(s.url().split('#')[0] + '#signin'); await s.fill('input[name=email]', 'dmc' + t + '@example.test'); await s.evaluate(() => { document.querySelector('.pwbox').open = true; }); await s.fill('input[name=password]', watch.PW); await s.click('#pwgo');
     await s.waitForSelector('.dmtabs'); ok('signed out on a campaign\'s address: after the sign-in that campaign and tab', at(s) === F && await tab(s) === 'rolls', s.url());
+
+    // ── slow answers: they never touch the campaign opened meanwhile ──
+    const G = (await call(d, '/api/tables', { name: 'Slow night', dm: true })).j.table.id; let let1; const g1 = new Promise(r => { let1 = r; });
+    await watch.openTable(d, 'settings', G); await d.route('**/api/tables/delete', async r => { const a = await r.fetch(); await g1; await r.fulfill({ response: a }); }); await d.click('#dmleave'); await d.click('#dmdelyes');
+    await watch.toList(d); await d.click('#dmgo-' + F); await d.waitForSelector('.dmtabs'); await dmTab(d, 'items'); await d.click('#hbnew:not([disabled])'); await d.fill('#hbname', 'Half typed');
+    const seen = d.waitForResponse(r => /\/api\/tables$/.test(r.url())); let1(); await seen; await watch.still(d);
+    ok('a slow Delete of one campaign leaves the one opened meanwhile, with its unsaved text', at(d) === F && await d.inputValue('#hbname') === 'Half typed'); await d.unroute('**/api/tables/delete');
+    await d.click('#hbclose'); await d.click('#hbleaveyes'); await dmTab(d, 'settings');
+    await d.route('**/api/tables**', r => r.abort()); await d.click('#dmnewcode'); await d.click('#dmaskyes'); await d.waitForSelector('#dmretry'); await d.goBack(); ok('an action without a connection, then Back: the list that was read, not the offline card', await list(d)); await d.goForward();
+    ok('…and Forward: the campaign', await d.waitForSelector('.dmtabs').then(() => true, () => false) && at(d) === F); await d.unroute('**/api/tables**');
 
     // ── Delete: the list ──
     await watch.openTable(d, 'settings', F); await d.click('#dmleave'); await d.click('#dmdelyes'); ok('Delete: then the list, without it', await list(d) && !(await d.$('#dmgo-' + F)) && !at(d) && !(await d.$('.dmlistmsg')));
