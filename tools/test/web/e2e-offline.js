@@ -75,6 +75,23 @@ const B = watch.B;
     const order = (list.items||[]).map(n => n.text).filter(t => /^Queue order/.test(t));
     ok('a note written while the queue is being sent arrives after the queued one', JSON.stringify(order) === JSON.stringify(['Queue order: first', 'Queue order: second']), order); }
 
+  // Wifi that is connected but dead (#1216): the browser says "online" and nothing answers. After 10 s the sheet says it is
+  // offline, from the requests it makes anyway; a slow D&D Beyond read alone doesn't count; the first answer takes it back.
+  { const shown = () => p.evaluate(() => { const o = document.querySelector('.offline'); return o.hidden ? '' : o.textContent; });
+    const wait = []; let asked = 0;
+    await p.route('**/api/**', r => { asked++; wait.push(r); });
+    await p.evaluate(() => { window.SHEET.peek().catch(() => {}); }); await p.waitForTimeout(11000);
+    ok('a D&D Beyond read of over 10 s is not "offline"', (await shown()) === '' && asked === 1, { shown: await shown(), asked });
+    await p.evaluate(() => { S.hp = 6; save(); }); await p.waitForTimeout(6000);
+    ok('dead wifi: a change without an answer says nothing yet after 6 s', (await shown()) === '', await shown());
+    const before = asked; await p.waitForTimeout(6000);
+    ok('…after 10 s the sheet says it is off the map, while the browser says "online"', /wandered off the map/.test(await shown()) && await p.evaluate(() => navigator.onLine), await shown());
+    ok('…without asking anything extra', before > 1 && asked === before, { before, asked });
+    await p.screenshot({ path: watch.shot('offline-deadwifi-390.png') });
+    await p.unroute('**/api/**'); for (const r of wait) await r.continue().catch(() => {});
+    await p.waitForFunction(() => document.querySelector('.offline').hidden, null, { timeout: 15000 }).catch(() => {});
+    ok('…and the first answer takes it away', (await shown()) === '', await shown()); }
+
   // Offline copies of sheets (window.sheetCache, web/sw-register.js): only the 10 most recently opened are kept (with
   // the addresses pointing at them); a full device makes room by dropping the oldest.
   { const r = await p.evaluate(() => {
