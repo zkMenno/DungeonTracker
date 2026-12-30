@@ -1472,19 +1472,20 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .card:has(> .artspot){overflow:clip}   /* a picture never sticks out of its card, whatever the title's height */
 .card:has(> #mine > .artspot){clip-path:inset(0 -100vmax -100vmax)}   /* (only its top: a character's ⋯ menu may hang below) */
 .artspot > p{margin:0;max-width:44ch;text-wrap:pretty}
-/* from 600 px: the picture at the card's right edge; right under a title it starts at the card's top, and as the card's
-   last part it runs to the bottom */
+/* from 600 px: the picture at the card's right edge, as tall as the text beside it (96 px at least), so it never makes
+   the card taller or pulls a button away from its line; right under a title it starts at the card's top, and as the
+   card's last part it runs to the bottom */
 @media (min-width:37.5em){
 .artspot{grid-template-columns:minmax(0,1fr) min(50%,300px);margin-right:calc(-1*var(--cp,16px))}
-.artspot::before{order:1;height:180px;margin:0;
+.artspot::before{order:1;height:auto;min-height:96px;margin:0;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%),linear-gradient(transparent,#000 16%,#000 84%,transparent);-webkit-mask-composite:source-in;
   mask-image:linear-gradient(90deg,transparent,#000 45%),linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-composite:intersect}
 .sech + .artspot::before,.artspot:first-child::before{border-radius:0 var(--r,14px) 0 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%),linear-gradient(#000 84%,transparent);mask-image:linear-gradient(90deg,transparent,#000 45%),linear-gradient(#000 84%,transparent)}
-.sech + .artspot::before,#mine > .artspot::before{margin-top:calc(-1*var(--cp,16px) - var(--up,3.25rem));height:auto;min-height:220px}
+.sech + .artspot::before,#mine > .artspot::before{margin-top:calc(-1*var(--cp,16px) - var(--up,3.25rem));height:auto;min-height:calc(96px + var(--cp,16px) + var(--up,3.25rem))}
 .artspot:last-child{margin-bottom:calc(-1*var(--cp,16px))} .artspot:last-child > .dmcol{padding-bottom:var(--cp,16px)}
 .sech + .artspot:last-child::before,.artspot:first-child:last-child::before{border-radius:0 var(--r,14px) var(--r,14px) 0}
-.sech + .artspot:last-child::before,#mine > .artspot:last-child::before{min-height:220px}   /* (the card's last part grows with its text and still reaches the bottom; under a title it starts at 220) */
-.artspot:last-child::before{height:auto;min-height:180px;border-radius:0 0 var(--r,14px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
+.sech + .artspot:last-child::before,#mine > .artspot:last-child::before{min-height:calc(96px + 2*var(--cp,16px) + var(--up,3.25rem))}   /* (under a title it also runs up behind the title) */
+.artspot:last-child::before{min-height:calc(96px + var(--cp,16px));border-radius:0 0 var(--r,14px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
 }
 /* Settings is a working form: its picture only beside the fields, from 820 px, never above them (#1215, the judge) */
 @media (max-width:51.24em){ .as-settings{grid-template-columns:minmax(0,1fr);margin-right:0} .as-settings::before{display:none} }
