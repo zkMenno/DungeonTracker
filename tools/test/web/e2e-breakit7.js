@@ -33,7 +33,7 @@ const B = watch.B, { ok, call, until } = watch;
     await shot(d, 'home');
 
     // ── #1193.1: the DM's page is open, then a player joins ──
-    await d.goto(B + '/dm'); await d.waitForSelector('.dmtable', { state: 'attached' }); await dmTab(d, 'party');
+    await watch.openTable(d); await d.waitForSelector('.dmtable', { state: 'attached' }); await dmTab(d, 'party');
     const p = await watch.make(b, 'b7p' + t + '@example.test', { width: 390, height: 844 }, true, Object.assign({ reducedMotion: 'reduce' }, O)); await watch.addChar(p, 'https://www.dndbeyond.com/characters/900000002');
     const tid = await watch.joinCode(p, code), name = await p.evaluate(() => window.SHEET.character.name);
     ok('#1193 a newcomer shows under "At the table" by itself', await until(d, n => { const s = document.querySelector('#dmseated'); return !!s && s.textContent.includes(n); }, name), await d.evaluate(() => (document.querySelector('#dmseated') || {}).innerText));

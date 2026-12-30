@@ -359,7 +359,7 @@ const B = watch.B;
   await m.unroute('**/api/tables/turns', moved);
 
   const m2 = await page(1280); await signIn(m2, mEmail, false);
-  await m2.goto(B + '/dm.html#combat'); await m2.waitForSelector('.foerow'); await m2.waitForTimeout(800);
+  await watch.openTable(m2, 'combat'); await m2.waitForSelector('.foerow'); await m2.waitForTimeout(800);
   ok('phase 3: the DM\'s laptop has the list (moved from the phone) and the same fight', await m2.evaluate(() => /Old Rat/.test(document.querySelector('#dmlib').textContent)
     && [...document.querySelectorAll('.foerow .foename')].map(x => x.textContent).join() === 'Old Rat 1,Old Rat 2' && /5\s*\/\s*10/.test(document.querySelector('.foerow .foehp').textContent)));
   await m2.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click()); await m2.fill('#foeamt', '3'); await m2.click('[data-foehurt]');   // Old Rat 2: 7 / 10
@@ -415,13 +415,13 @@ const B = watch.B;
   const q = await page(390); await signIn(q, 'foet' + t + '@example.test', true);
   const topics = []; q.on('request', r => { if (r.method() === 'POST' && /\/api\/realtime$/.test(r.url())) { try { topics.push(JSON.parse(r.postData()).subscriptions || []); } catch (_) {} } });
   await q.goto(B + '/dm.html'); await q.waitForSelector('#dmmake');
-  const qTable = async n => { if (await q.$('.dmtabs')) await dmTab(q, 'settings'); if (await q.$('#dmanother')) { await q.click('#dmanother'); await q.waitForSelector('#dmmake'); }   // a second table: Run another campaign first (#322)
-    await q.evaluate(() => { const m = document.querySelector('#dmmake'); if (m) m.open = true; }); await q.fill('#dmname', n); await q.click('#dmmakego');
+  const qTable = async n => { if (await q.$('.dmtabs')) { await watch.toList(q); await q.waitForSelector('#dmmake'); }   // a second table: from the list (#1213)
+    await q.fill('#dmname', n); await q.click('#dmmakego');
     await q.waitForFunction(x => ((document.querySelector('.dmname') || {}).textContent || '').includes(x), n); await dmTab(q, 'combat'); };
   const qFoes = async () => { if (!await q.$('[data-foeadd]')) { await q.click('#foenew'); await q.fill('#foename', 'Goblin'); await q.fill('#foehp', '7'); await q.fill('#foean0', 'Scimitar'); await q.fill('#foeah0', '4'); await q.fill('#foead0', '1d6+2'); await q.click('#foesave'); await q.waitForSelector('[data-foeadd]'); }
     await q.click('[data-foeup]'); await q.click('[data-foeup]'); await q.click('[data-foeadd]'); await q.waitForSelector('.foerow'); await q.waitForTimeout(900); };   // 3 copies; the fight is sent
   await qTable('Keep A'); await qFoes(); await qTable('Keep B'); await qFoes();
-  const pickT = async n => { await dmTab(q, 'settings'); const id = await q.evaluate(x => [...document.querySelectorAll('#dmpick option')].find(o => o.textContent === x).value, n); await q.selectOption('#dmpick', id);
+  const pickT = async n => { await watch.toTable(q);   // (two tables: the other one)
     await q.waitForFunction(x => ((document.querySelector('.dmname') || {}).textContent || '').includes(x), n); await q.waitForTimeout(1500); await dmTab(q, 'combat'); };
   await pickT('Keep A'); await pickT('Keep B'); await pickT('Keep A');
   const last = topics[topics.length - 1] || [], ff = last.filter(x => /^foe_fights\//.test(x)), rf = last.filter(x => /^roll_feeds\//.test(x));

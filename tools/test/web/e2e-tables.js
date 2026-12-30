@@ -70,7 +70,7 @@ const B = watch.B;
   ok('DM screen: a table without a campaign, with its code', /^TBL-/.test(dcode) && /Friday one-shot/.test(await d.textContent('.dmname')), dcode);
   await k.fill('#srcode', dcode); await k.click('[data-act=srtjoin]'); await k.waitForFunction(() => SR.table && SR.table.name === 'Friday one-shot', null, { timeout: 10000 }).catch(() => {});
   ok('Kestra at two tables now, rolling to the one she just joined', await k.evaluate(() => SR.tables.length === 2 && SR.table.name === 'Friday one-shot' && SR.table.has_dm));
-  await d.goto(B + '/dm.html#rolls'); await d.waitForSelector('#dmfeed'); await d.waitForTimeout(800);
+  await watch.openTable(d, 'rolls'); await d.waitForSelector('#dmfeed'); await d.waitForTimeout(800);
   await k.evaluate(() => { srToSet('dm'); ui.freeRoll = { d: { 20: 1 }, m: 0 }; freeRoll(); });
   await d.waitForFunction(() => [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].some(r => /Kestra/.test(r.textContent)), null, { timeout: 8000 }).catch(() => {});
   ok('her roll "to the DM only" reaches the DM screen in full', await d.evaluate(() => [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].some(r => /Kestra/.test(r.textContent) && /to you only/.test(r.textContent))));

@@ -30,13 +30,13 @@ const B = watch.B;
   // header and tabs
   const head = await d.evaluate(() => ({ name: document.querySelector('.dmname').textContent, kind: document.querySelector('.dmhead p').textContent, board: !!document.querySelector('.dmhead a[href^="/board/"]'), dice: !!document.querySelector('#dmdicebtn').offsetParent,
     tabs: [...document.querySelectorAll('[data-dmtab] .dmtl')].map(b => b.textContent.trim()) }));
-  ok('header: the table\'s name, "Table with a code", Open board and (laptop) Your dice', head.name.replace(/\s+/g, ' ').trim().startsWith('Benachrichtigungseinstellungen of Saltreach') && /Table with a code/.test(head.kind) && head.board && head.dice, head);
+  ok('header: the table\'s name, "Quick campaign", Open board and (laptop) Your dice', head.name.replace(/\s+/g, ' ').trim().startsWith('Benachrichtigungseinstellungen of Saltreach') && /Quick campaign/.test(head.kind) && head.board && head.dice, head);
   ok('seven tabs: Overview, Party, Combat, NPCs, Items, Rolls, Settings', JSON.stringify(head.tabs) === JSON.stringify(['Overview', 'Party', 'Combat', 'NPCs', 'Items', 'Rolls', 'Settings']), head.tabs);
   let s = await sel();
   ok('no fight: it opens on the Overview, the only panel showing', s.tab === 'overview' && s.shown.join() === 'overview', s);
-  ok('every card of the old screen is still on the page (in its tab)', await d.evaluate(() => ['#dmseated', '#dmparty', '#dmjournal', '#dmturns', '#dmfoes', '#dmtray', '#dmfeed', '.dmtable', '#dmboard', '#dmanother'].every(q => document.querySelector(q))));
+  ok('every card of the old screen is still on the page (in its tab)', await d.evaluate(() => ['#dmseated', '#dmparty', '#dmjournal', '#dmturns', '#dmfoes', '#dmtray', '#dmfeed', '.dmtable', '#dmboard'].every(q => document.querySelector(q))));
   ok('cards sit in the plan\'s tabs', await d.evaluate(() => { const at = q => (document.querySelector(q).closest('[data-dmpanel]') || {}).dataset?.dmpanel;
-    return at('#dmparty') === 'party' && at('#dmjournal') === 'party' && at('#dmturns') === 'combat' && at('#dmfoes') === 'combat' && at('#dmtray') === 'rolls' && at('#dmfeed') === 'rolls' && at('.dmtable') === 'settings' && at('#dmboard') === 'settings' && at('#dmanother') === 'settings'; }));
+    return at('#dmparty') === 'party' && at('#dmjournal') === 'party' && at('#dmturns') === 'combat' && at('#dmfoes') === 'combat' && at('#dmtray') === 'rolls' && at('#dmfeed') === 'rolls' && at('.dmtable') === 'settings' && at('#dmboard') === 'settings'; }));
   const w = await d.evaluate(() => document.querySelector('main.dmmain').getBoundingClientRect().width);
   ok('laptop: the page widens to the unified site width (up to 1320 px)', w >= 1100 && w <= 1320, w);
 
@@ -53,8 +53,8 @@ const B = watch.B;
   // from 1100 px the tabs are the account page's side menu (Menno, 27 Dec): title, list at the left, table card and open tab at its right
   for (const w of [1100, 1280, 1440]) { await d.setViewportSize({ width: w, height: 900 });
     const m = await d.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), n = r('.dmtabs'), h = r('#dmhead'), p = r('#dmp-overview'), ys = [...document.querySelectorAll('[data-dmtab]')].map(b => b.getBoundingClientRect());
-      return { title: getComputedStyle(document.querySelector('.dmtabs'), '::before').content, list: ys.every((y, i) => y.height >= 44 && (!i || y.top >= ys[i - 1].bottom)), left: n.right <= h.left && n.right <= p.left, level: Math.abs(n.top - h.top) < 1, under: p.top >= h.bottom && p.left === h.left, h1: r('h1').height <= 1, wide: document.documentElement.scrollWidth <= innerWidth }; });
-    ok(w + ' px: the tabs are a side menu titled DM Tools, level with the table card, the open tab under that card', m.title === '"DM Tools"' && m.list && m.left && m.level && m.under && m.h1 && m.wide, m); }
+      return { title: document.querySelector('#dmallm').textContent, top: r('#dmallm').top >= n.top && r('#dmallm').bottom <= ys[0].top + 1 && r('#dmallm').height >= 44, list: ys.every((y, i) => y.height >= 44 && (!i || y.top >= ys[i - 1].bottom)), left: n.right <= h.left && n.right <= p.left, level: Math.abs(n.top - h.top) < 1, under: p.top >= h.bottom && p.left === h.left, h1: r('h1').height <= 1, wide: document.documentElement.scrollWidth <= innerWidth }; });
+    ok(w + ' px: the tabs are a side menu under the campaign\'s name and the way back to all campaigns (#1213), level with the table card, the open tab under that card', m.title.includes(NAME) && /All campaigns/.test(m.title) && m.top && m.list && m.left && m.level && m.under && m.h1 && m.wide, m); }
   await d.setViewportSize({ width: 1099, height: 900 });
   ok('1099 px: the bar across the page, as before', await d.evaluate(() => new Set([...document.querySelectorAll('[data-dmtab]')].map(b => Math.round(b.getBoundingClientRect().top))).size === 1));
   await d.setViewportSize({ width: 1280, height: 900 });
@@ -85,7 +85,7 @@ const B = watch.B;
   await dmTab(d, 'combat'); const c2 = await cb();
   ok('…and Combat\'s turn order shows the same turn', JSON.stringify(c2) === JSON.stringify(o2), { c2, o2 });
   ok('a long name wraps inside its row (nothing wider than the page)', await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await d.goto(B + '/dm.html'); await d.waitForSelector('.dmtabs'); s = await sel();
+  await watch.openTable(d); await d.waitForSelector('.dmtabs'); s = await sel();
   ok('a fight is on: the screen opens on Combat (no tab in the address)', s.tab === 'combat' && s.shown.join() === 'combat', s);
   await dmTab(d, 'overview'); await d.click('#dmallrolls'); s = await sel();
   ok('Overview → All rolls: the Rolls tab, focus on its tab', s.tab === 'rolls' && s.focus === 'rolls', s);

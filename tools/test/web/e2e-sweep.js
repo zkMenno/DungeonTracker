@@ -72,7 +72,7 @@ const ok = (n, c, d, known) => {
     };
     await pv.goto(B + '/900000003'); await pv.waitForSelector('#vitals'); await pv.waitForTimeout(2500);
     await clean(pv, 'the player\'s own sheet at that table', false);
-    await po.goto(B + '/dm.html'); await po.waitForTimeout(3000);
+    await watch.openTable(po); await po.waitForTimeout(3000);
     await clean(po, 'the DM screen', true);
     ok('no page errors or CSP blocks', !po.errs.length && !pv.errs.length, po.errs.concat(pv.errs));
   } finally { await b.close(); }

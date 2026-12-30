@@ -9,7 +9,7 @@
 //   3. "Later" hides the card for that sheet (it stays hidden after a reload)
 //   4. the DM screen has its own entry above the home tabs, not inside the Campaigns tab
 //   5. a DM who plays in the same campaign gets one card with "Run as DM" (opens that table) and "Play as <name>"
-//   6. the DM screen of a running table has no "become the DM of a campaign" card; "Run another campaign" opens it,
+//   6. the DM screen of a running table has no "become the DM of a campaign" card; "All campaigns" shows it,
 //      "Back to your table" closes it
 //   7. that DM's own sheet never shows a roll a player sent to the DM only (its table feed carries a stub)
 //   8. a Hidden sheet in that campaign (#806) stays out of the DM's home list, though the DM may read it
@@ -71,6 +71,25 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     await v.click('#verifynudge [data-vn=copy]');
     ok('1. Copy puts the code on the clipboard', await v.evaluate(() => navigator.clipboard.readText()).catch(() => '') === code);
     await shot(v, 'card-390');
+    // #1216: on a device that hasn't seen the tips, the card waits for them: it never shows first and then makes way under the
+    // player's thumb. And a tip that comes up while a roll card is open waits until that has gone.
+    { const f = await v.context().newPage(); f.setDefaultTimeout(20000); f.errs = []; watch(f, f.errs); pages.push(f);
+      await f.addInitScript(() => { if (!sessionStorage.getItem('t0') || sessionStorage.getItem('dock')) { localStorage.removeItem('dt-tips'); sessionStorage.setItem('t0', '1'); }
+        window.__seen = []; let held = sessionStorage.getItem('dock'); const look = () => { const dk = document.querySelector('#dock'); if (held && dk && typeof tipWaiting !== 'undefined') { dk.hidden = false; held = ''; } const on = s => { const e = document.querySelector(s); return !!e && e.checkVisibility({ visibilityProperty: true }); };
+          const now = on('#verifynudge') ? 'verify' : on('#tips') ? 'tips' : ''; if (now && now !== __seen[__seen.length - 1]) __seen.push(now); requestAnimationFrame(look); }; requestAnimationFrame(look); });
+      await f.goto(v.url()); await f.waitForSelector('#tips'); await f.waitForSelector('#verifynudge', { state: 'attached' });
+      await f.click('#tips [data-tip=end]'); await f.waitForSelector('#verifynudge');
+      ok('1. a new device: the tips first, then the card, never the other way round', JSON.stringify(await f.evaluate(() => __seen)) === '["tips","verify"]', await f.evaluate(() => __seen));
+      // … also when a roll card is open as the tips are due: the join card doesn't slip in between
+      await f.evaluate(() => sessionStorage.setItem('dock', '1')); await f.reload(); await f.waitForSelector('#verifynudge', { state: 'attached' });
+      for (let i = 0; i < 40 && !await f.evaluate(() => typeof tipWaiting !== 'undefined' && tipWaiting.has(1)); i++) await f.waitForTimeout(250);
+      ok('1. the tips wait while a roll card is open', await f.evaluate(() => tipWaiting.has(1) && !document.querySelector('#tips')), await f.evaluate(() => ({ w: [...tipWaiting], dock: $('#dock').hidden, seen: localStorage.getItem('dt-tips'), s: __seen })));
+      await f.evaluate(() => closeRoll()); await f.waitForSelector('#tips');
+      ok('1. … also with a roll card open when the tips are due', JSON.stringify(await f.evaluate(() => __seen)) === '["tips"]', await f.evaluate(() => __seen)); await f.click('#tips [data-tip=end]'); await f.waitForSelector('#verifynudge');
+      await f.evaluate(() => { ui.rolling = 'own'; $('#dock').hidden = false; tipsMeet(2); });
+      ok('1. a tip met under an open roll card waits', await f.evaluate(() => !document.querySelector('#tips') && tipWaiting.has(2)));
+      await f.evaluate(() => closeRoll()); await f.waitForSelector('#tips');
+      ok('1. … and comes when the card has gone', await f.evaluate(() => document.querySelector('#tips').dataset.part === '2')); await f.evaluate(() => localStorage.setItem('dt-tips', '123')); }
     // the check's own answers, for the FAIL line: a bare timeout here once hid that the check said "ask for a code"
     // (#371: the sheet's first save put the handed-out code back to empty; fixed on the server by keepStored, #362)
     const checks = []; v.on('response', r => { if (/\/api\/claim\/[^/]+\/check$/.test(r.url())) checks.push(r.text().then(b => r.status() + ' ' + b, () => String(r.status()))); });
@@ -141,17 +160,17 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
     ok('5. Run as DM opens that campaign\'s table', /Saltreach Crossing/.test(await a.textContent('.dmname')));
     ok('6. the running table\'s screen has no "become the DM" or "make a table" card', !(await a.$('#dmbecome')) && !(await a.$('#dmmake')));
     {   // a Run as DM link to a table that's gone: a note, not a silent switch to another table (#455, break-it N3)
-      await a.goto(B + '/dm.html?table=nosuchtable0000'); await a.waitForSelector('.dmtable', { state: 'attached' });
+      await a.goto(B + '/dm.html?table=nosuchtable0000'); await a.waitForSelector('#dmlisth');
       await watch.until(a, () => [...document.querySelectorAll('.dmmsg')].some(e => /isn’t there/.test(e.textContent)));
       const note = await a.evaluate(() => [...document.querySelectorAll('.dmmsg')].map(e => e.textContent).join(' '));
-      ok('5. a ?table= link to a table that isn’t there says so, and the DM still gets their own table', /isn’t there any more/.test(note || '') && /Saltreach Crossing/.test(await a.textContent('.dmname')), note);
+      ok('5. a ?table= link to a table that isn’t there says so, over the list with the DM\'s own campaign', /isn’t there any more/.test(note || '') && /Saltreach Crossing/.test(await a.textContent('.dmcamps')) && new URL(a.url()).search === '', note);
       await a.goto(B + '/dm.html?table=' + tb.id); await a.waitForSelector('.dmtable', { state: 'attached' });
     }
-    await dmTab(a, 'settings'); await a.click('#dmanother'); await a.waitForSelector('#dmbecome');
-    ok('6. "Run another campaign" opens it, with the way back', /Run another campaign/.test(await a.textContent('#dmbecome .sech')) && !(await a.$('.dmtable')) && !!(await a.$('#dmbackto')));
-    await shot(a, 'dmanother-390');
-    await a.click('#dmbackto'); await a.waitForSelector('.dmtable', { state: 'attached' });
-    ok('6. "Back to your table"', !(await a.$('#dmbecome')));
+    await watch.toList(a); await a.waitForSelector('#dmbecome');
+    ok('6. "All campaigns" is the list, with "Missing a campaign?" folded under it (#1213)', /Missing a campaign/.test(await a.textContent('#dmbecome .sech')) && !(await a.$('#dmbecome[open]')) && !(await a.$('.dmtable')) && !!(await a.$('.dmcamp')));
+    await shot(a, 'dmlist-390');
+    await a.click('.dmcamp a'); await a.waitForSelector('.dmtable', { state: 'attached' });
+    ok('6. Open: back in the campaign', !(await a.$('#dmbecome')));
     // 7. Ann opens Pip; Hal rolls to the DM only
     const s = await a.context().newPage(); s.errs = []; watch(s, s.errs); pages.push(s);
     await s.goto(B + sheetOf(await rec(ann.chars[0]))); await s.waitForSelector('#vitals'); await s.evaluate(() => window.SHEET.saved);

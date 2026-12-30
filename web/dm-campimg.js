@@ -12,7 +12,7 @@
 // o: {pb, esc, secH, failText, table() (the table showing), root, repaint()}. Texts: src/text/home.json "dm.campimg".
 (() => {
   window.DMCampImg = { init(o) {
-    const S = { tid: '', rec: null, at: 0, renew: false, big: '', small: '', busy: false, ask: false, msg: '', bad: false, use: '', focus: null };
+    const S = { tid: '', rec: null, at: 0, renew: false, big: '', small: '', busy: false, ask: false, msg: '', bad: false, use: '', focus: null, reads: 0 };
     const TOKEN_AGE = 120000;   // a file token lasts about 3 minutes: older than this, a new one before the picture is drawn again (as board.js fileTokenAt)
     const say = (t, bad) => { S.msg = t; S.bad = !!bad; o.repaint(); };
     // the upload itself: the server's error is thrown as it is (the uploader turns it into the player's message)
@@ -35,12 +35,12 @@
     const usage = () => window.Uploader.usage(o.pb).then(u => { S.use = u ? u.text : ''; o.repaint(); });
     // the picture of the table showing (the records API: table_pics' rule lets its DM and the seated co-DM read it)
     async function load(){
-      const t = o.table(); S.tid = t ? t.id : ''; S.rec = null; S.big = S.small = ''; S.ask = false; S.msg = '';
+      const t = o.table(), n = ++S.reads; S.tid = t ? t.id : ''; S.rec = null; S.big = S.small = ''; S.ask = false; S.msg = '';
       if (!t) return o.repaint();
       usage();
       try {
         const l = await o.pb.collection('table_pics').getList(1, 1, { filter: o.pb.filter('table = {:t}', { t: t.id }), fields: 'id,collectionId,collectionName,file,small', requestKey: null });
-        const r = l.items[0]; if (S.tid !== t.id) return;
+        const r = l.items[0]; if (n !== S.reads) return;   // only the newest read counts: a slow first one took a fresh upload's picture away again (#1213)
         S.rec = r || null; if (r) await urls();
       } catch (_) { /* no banner: the rest of the screen still works */ }
       o.repaint();
