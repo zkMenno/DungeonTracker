@@ -447,7 +447,7 @@
     function listen(tid, id){
       if (!id || !H.pb || tid !== S.tid || sub.id === id) return;
       if (sub.off) sub.off().catch(() => {});
-      const me = sub = { tid, id, off: null };
+      const me = sub = { tid, id, off: null }; late = null;   // (another fight's news, also a new DM's at the same table, never lands on this one)
       // (a refused subscribe isn't tried again: it goes live with the next connect, keepLive, #663)
       const s = window.liveSub(H.pb, () => H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;

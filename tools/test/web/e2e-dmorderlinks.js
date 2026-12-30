@@ -70,15 +70,20 @@ const B = watch.B, { ok, call, until } = watch;
   await begin('h', true, [30, 10, -10]);
   await d.addInitScript(() => { const on = EventSource.prototype.addEventListener; window.__fv = 0;   // the newest version of the fight this page heard live
     EventSource.prototype.addEventListener = function (t, f, o) { return on.call(this, t, /^foe_fights/.test(t) ? e => { f(e); window.__fv = Math.max(window.__fv, +((JSON.parse(e.data).record || {}).v) || 0); } : f, o); }; });
-  await d.reload(); await d.waitForSelector('.foerow'); await watch.still(d); let raced = 0;
-  await d.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST' || raced) return r.continue();
-    raced = 1; const a = await r.fetch(), j = await a.json(), f = j.fight; f.copies.find(c => c.id === 'assc1').hp = 4;
-    await call(m, '/api/foes/fight', { table: tid, v: j.v, fight: f }); raced = await until(d, v => window.__fv >= v, j.v + 1) ? 2 : 3; await r.fulfill({ response: a }); });
-  await d.click('[data-foe="gobc1"]'); await d.fill('#foeamt', '2'); await d.click('[data-foehurt="gobc1"]');
+  await d.reload(); await d.waitForSelector('.foerow'); await watch.still(d); await d.click('[data-foe="gobc1"]');
+  const hit = async n => { await d.fill('#foeamt', String(n)); await d.click('[data-foehurt="gobc1"]'); };
   const hps = x => x.evaluate(t => Object.fromEntries(JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).copies.map(c => [c.id, c.hp])), tid);
-  const both47 = x => until(x, t => { const c = JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).copies, hp = i => c.find(y => y.id === i).hp; return hp('gobc1') === 7 && hp('assc1') === 4; }, tid);
-  const saw = await both47(d); ok('a change that lands during this screen\'s own save shows here too, and its own hit stays', saw && raced === 2, [raced, await hps(d)]);
-  ok('…on the other screen as well', await both47(m), await hps(m)); await d.unroute('**/api/foes/fight');
+  const holds = (x, gob, ass) => until(x, ([t, g, a]) => { const c = JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).copies, hp = i => c.find(y => y.id === i).hp; return hp('gobc1') === g && hp('assc1') === a; }, [tid, gob, ass]);
+  // again: one more hit here before the answer is in, so this screen has something of its own to send when the news waits
+  for (const [again, ass, gob] of [[false, 6, 7], [true, 4, 4]]) {
+    let raced = 0;
+    await d.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST' || raced) return r.continue();
+      raced = 1; const a = await r.fetch(), j = await a.json(), f = j.fight; f.copies.find(c => c.id === 'assc1').hp = ass;
+      await call(m, '/api/foes/fight', { table: tid, v: j.v, fight: f }); raced = await until(d, v => window.__fv >= v, j.v + 1) ? 2 : 3; if (again) await hit(1); await r.fulfill({ response: a }); });
+    await hit(2); const say = again ? ', and a second hit here meanwhile' : '', saw = await holds(d, gob, ass);
+    ok('a change that lands during this screen\'s own save' + say + ': both show here, each once', saw && raced === 2, [raced, await hps(d)]);
+    ok('…on the other screen as well', await holds(m, gob, ass), await hps(m)); await d.unroute('**/api/foes/fight'); await settle();
+  }
 
   // ── two DM screens, one a row for each enemy and one a row per group, pressed together (26 Dec 2026) ──
   for (const slow of [0, 700]) {
