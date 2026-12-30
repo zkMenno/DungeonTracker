@@ -370,16 +370,40 @@ module.exports.rollGroups = function rollGroups(r, rnd) {
   return { vals, d20, total };
 };
 
+// Whose initiative a feed entry is, by the rows DM Tools makes of the feed (web/dm.js turnOrder, initName): "c:<character>",
+// "m:<label without the word>", or "" for any other roll and for a stub (its number is in the DM feed)
+const initOf = x => x.h || !(x.k === "init" || (!x.c && /^initiative\b/i.test(x.l || ""))) ? "" : x.c ? "c:" + x.c : "m:" + String(x.l || "").replace(/^initiative\b[\s:·-]*/i, "").trim().toLowerCase();
 // A feed's entries after adding one: older than 24 h dropped, the newest KEEP kept. Pure (now passed in).
-module.exports.trimFeed = function trimFeed(rolls, entry, now) {
-  const list = (Array.isArray(rolls) ? rolls : []).filter(x => x && Number(x.at) > now - DAY);
+// since (feedSince below): the fight whose turn order is still wanted, or 0. DM Tools builds that order from the initiative
+// rolls in the feeds, so each creature's newest one stays beside the KEEP others: the order fell apart after 30 rolls
+// (#1234). The one before it stays too while the newest can still be taken back (withdraw, two minutes). At most INITS, so
+// a DM who names hundreds of rows can't fill the feed. sits(c): is the character still at the table? One who left goes with
+// the 30, as before; asked only when something has to go.
+// Small enough for the feed's field (roll_feeds.rolls, 30 000 bytes): the oldest go first (review 30 Oct: 30 worst-case
+// entries, long names and labels, 40 dice and a dice set each, could pass it and stop the table's sharing), an initiative
+// roll of the fight only when nothing else is left, the new entry never. Counted as if every letter outside ASCII took 3 bytes.
+const INITS = 60, FEED_BYTES = 25000;
+module.exports.trimFeed = function trimFeed(rolls, entry, now, since, sits) {
+  let list = (Array.isArray(rolls) ? rolls : []).filter(x => x && Number(x.at) > now - DAY);
   if (entry) list.push(entry);
-  const out = list.slice(-KEEP);
-  // and small enough for the feed's field (roll_feeds.rolls, 30 000 bytes): the oldest go first (review 30 Oct: 30
-  // worst-case entries, long names and labels, 40 dice and a dice set each, could pass it and stop the table's sharing)
-  while (out.length > 1 && JSON.stringify(out).length > 25000) out.shift();
-  return out;
+  const size = x => { const j = JSON.stringify(x); return j.length + 1 + 2 * (j.match(/[^\x00-\x7f]/g) || []).length; };
+  const sizes = new Map(list.map(x => [x, size(x)]));
+  let bytes = list.reduce((n, x) => n + sizes.get(x), 1);
+  if (list.length <= KEEP && bytes <= FEED_BYTES) return list;
+  const held = new Set(), last = {};
+  if (since) for (const x of list.slice().reverse()) { const k = initOf(x);
+    if (!k || !(Number(x.at) > since) || held.size >= INITS || (last[k] && last[k] <= now - 120000) || (x.c && sits && !sits(x.c))) continue;
+    held.add(x); last[k] = Number(x.at); }
+  const rest = new Set(list.filter(x => !held.has(x)).slice(-KEEP));
+  list = list.filter(x => held.has(x) || rest.has(x)); bytes = list.reduce((n, x) => n + sizes.get(x), 1);
+  while (list.length > 1 && bytes > FEED_BYTES) bytes -= sizes.get(list.splice(Math.max(0, list.findIndex((x, i) => !held.has(x) && i < list.length - 1)), 1)[0]);
+  return list;
 };
+// the fight whose initiative rolls the feeds of table T keep: the one that runs, or the last one until New fight (End fight
+// can be taken back, #1023)
+module.exports.feedSince = T => { const v = module.exports.turnsOf(T), e = v ? null : module.exports.endOf(T); return v ? v.since : e ? e.of : 0; };
+// trimFeed's sits for table id, read once and only when asked. app: the transaction
+module.exports.sitsAt = (app, id) => { let set = null; return c => (set = set || new Set(app.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: id }).map(m => m.getString("character")))).has(c); };
 // What the table feed shows of a roll sent to the DM only: who and what kind, no label, no numbers.
 module.exports.stub = e => ({ id: e.id, at: e.at, by: e.by, c: e.c, k: e.k, h: true });
 module.exports.KEEP = KEEP; module.exports.TAG = TAG; module.exports.DAY = DAY;

@@ -80,6 +80,26 @@ check('trim: older than 24 h gone, the newest 30 kept, the new one last', t.leng
 check('trim without a new entry only drops old ones', u.trimFeed([{ at: now - u.DAY - 5 }, { at: now - 5 }], null, now).length === 1);
 { const big = Array.from({ length: 30 }, (_, k) => ({ id: 'b' + k, at: now - k, l: 'x'.repeat(1500) })), tb = u.trimFeed(big, { id: 'nb', at: now, l: 'y' }, now);
   check('trim keeps the feed under 25 000 bytes, dropping the oldest first', JSON.stringify(tb).length <= 25000 && tb[tb.length - 1].id === 'nb' && tb.length < 30); }
+// #1234: while a fight runs, each creature's newest initiative roll stays beside the newest 30 others
+{ const S = now - 9e6, T = i => S + i * 1000, I = (id, i, x) => Object.assign({ id, at: T(i), k: 'init' }, x), R = (n, from, l) => Array.from({ length: n }, (_, i) => ({ id: 'a' + i, at: T(from + i), k: 'attack', c: 'pip', l: l || 'Bow' })), ids = l => l.map(x => x.id).join();
+  const inits = [I('old', -5, { c: 'pip' }), I('p1', 1, { c: 'pip' }), I('g', 2, { l: 'Initiative Goblin' }), { id: 'typed', at: T(3), k: 'check', l: 'initiative: Boss' }, I('p2', 4, { c: 'pip' }), I('stub', 5, { c: 'cor', h: true })];
+  const add = (l, since, sits) => R(31, 200).reduce((a, x) => u.trimFeed(a, x, x.at, since, sits), l), kept = add(inits, S);
+  check('#1234 a fight: 31 rolls later the newest initiative of each creature is there, in time order, with the newest 30 others', kept.length === 33 && ids(kept).startsWith('g,typed,p2,a1,') && kept.every((x, i) => !i || x.at >= kept[i - 1].at), ids(kept));
+  check('…not one from before the fight, an older one of the same creature, or a stub', !/old|p1|stub/.test(ids(kept)));
+  check('…the same after the clean-up job; without a fight, or in the next one, 30 as before', u.trimFeed(kept, null, T(240), S).length === 33 && add(inits, 0).length === 30 && u.trimFeed(kept, null, T(240), T(9)).length === 30);
+  check('…never over 24 hours', u.trimFeed(kept, null, T(5) + u.DAY, S).every(x => x.at > T(5)));
+  check('…a character who left the table goes with the 30, the others stay', ids(add(inits, S, c => c !== 'pip')).startsWith('g,typed,a1,'));
+  const again = u.trimFeed(kept, I('p3', 240, { c: 'pip' }), T(240), S), back = again.filter(x => x.id !== 'p3');
+  check('…a new roll that is taken back within two minutes leaves the one before it; after that only the newest stays', /p2/.test(ids(again)) && /p2/.test(ids(u.trimFeed(back, { id: 'z', at: T(250), k: 'attack' }, T(250), S))) && !/p2/.test(ids(u.trimFeed(again, { id: 'z', at: T(400), k: 'attack' }, T(400), S))));
+  const utf8 = l => Buffer.byteLength(JSON.stringify(l)), big = R(30, 200, 'x'.repeat(1500)), tb = u.trimFeed(inits.concat(big), I('new', 240, { c: 'zed' }), T(240), S);
+  check('…long labels: the other rolls go first, all under 25 000 bytes', utf8(tb) <= 25000 && ids(tb).startsWith('g,typed,p2,a') && tb[tb.length - 1].id === 'new');
+  const many = Array.from({ length: 90 }, (_, i) => I('m' + i, i, { l: 'Initiative foe ' + i })), tm = many.reduce((a, x) => u.trimFeed(a, x, x.at, S), []);
+  check('…a DM who names 90 rows: at most 60 beside the 30', tm.length === 90 && u.trimFeed(tm, { id: 'n', at: T(95), k: 'attack' }, T(95), S).length <= 90);
+  for (const [what, l] of [['ASCII', 'y'.repeat(500)], ['Chinese', '龍'.repeat(150)], ['emoji', '🐉'.repeat(80)]]) {
+    const th = many.slice(0, 59).map(x => Object.assign({}, x, { l: x.l + l })).concat({ id: 'last', at: T(99), k: 'attack' }).reduce((a, x) => u.trimFeed(a, x, x.at, S), []);
+    check('…names in ' + what + ': under 25 000 bytes as the database counts them, and the new roll is never the one that goes', utf8(th) <= 25000 && th.length > 10 && th[th.length - 1].id === 'last', [utf8(th), th.length]); }
+  const rec = v => ({ getString: () => JSON.stringify(v) });
+  check('…which fight: the one that runs; after End fight the last one, so Undo finds its rolls; none before the first', u.feedSince(rec({ since: S, list: [] })) === S && u.feedSince(rec({ since: 0, of: S, at: 1, id: 1 })) === S && u.feedSince(rec(null)) === 0); }
 { const c = u.cleanCd({ col: ['#AABBCC', '#112233', '#ffffff'], finish: 'nope', font: 'mono', size: 9, base: 'bone', extra: '<x>' });
   check('a dice set travelling with a roll is cleaned (lower-case hex, known finish, size clamped, nothing extra)', c && c.col[0] === '#aabbcc' && c.finish === 'glossy' && c.size === 1.3 && c.base === 'bone' && !('extra' in c));
   check('…and dropped when its colours aren\'t hex', u.cleanCd({ col: ['red', '#000000', '#ffffff'] }) === undefined && u.cleanCd({ col: ['#000000'] }) === undefined); }
