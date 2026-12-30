@@ -277,6 +277,10 @@ routerAdd("GET", "/api/admin/overview", (e) => {
     users: n("users"), verified: n("users", "verified = 1"), newUsers7d: n("users", "created >= {:w}", { w: week }),
     characters: n("characters"), sharedParty: n("characters", "visibility = 'party'"), sharedAll: n("characters", "visibility = 'public'"),
     notes: n("notes"), feedback: n("feedback"),
+    // tables that played this week (#1220): a DM, and two different users whose last shared rolls lie in these 7 days, at
+    // most 6 hours apart (a is the earlier). A lower limit: a later roll overwrites `last`. Only the total leaves the server
+    tablesPlayed7d: n("tables", "dm != '' AND EXISTS (SELECT 1 FROM memberships a JOIN memberships b ON b.`table` = a.`table` AND b.user != a.user AND b.last >= a.last"
+      + " AND b.last <= strftime('%Y-%m-%d %H:%M:%fZ', a.last, '+6 hours') WHERE a.`table` = tables.id AND a.last >= {:w})", { w: week }),
   };
   try { const m = require(`${__hooks}/mail_utils.js`).mailToday(); counts.mailToday = m.sent + " / " + m.budget; } catch (_) {}
   // charts on the Overview tab (web/admin.js): new players and new characters per day for the last 30 days (oldest
