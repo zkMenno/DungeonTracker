@@ -91,9 +91,9 @@ const B = watch.B;
     await p.unroute('**/api/**'); for (const r of wait) await r.continue().catch(() => {});
     await p.waitForFunction(() => document.querySelector('.offline').hidden, null, { timeout: 15000 }).catch(() => {});
     ok('…and the first answer takes it away', (await shown()) === '', await shown());
-    // requests that fail at once (a router without internet): first "isn't saving", then the same words
+    // requests that fail at once (a router without internet): "isn't saving", and it stays that
     await p.route('**/api/**', r => r.abort()); await p.evaluate(() => { S.hp = 5; save(); }); await p.waitForTimeout(13000);
-    ok('…requests that fail at once end at the same words', /wandered off the map/.test(await shown()), await shown());
+    ok('…requests that fail at once say "isn’t saving"', /isn’t saving yet/.test(await shown()), await shown());
     await p.unroute('**/api/**'); await p.evaluate(() => { S.hp = 6; save(); });
     await p.waitForFunction(() => document.querySelector('.offline').hidden, null, { timeout: 70000 }).catch(() => {});
     ok('…which go with the next answer', (await shown()) === '', await shown()); }

@@ -771,7 +771,8 @@ function offlineBadge() {
 // requests it makes anyway: one that is 10 s without an answer, with no other answer since it left, counts as offline;
 // any answer at all, a refusal too, takes that back. It asks nothing extra. Not judged: requests that may take long by
 // themselves (a D&D Beyond sync, a picture going up), and ones the page was hidden
-// during or whose 10 s ended late (a locked phone, a laptop asleep). A failure or a time-out is no answer: the 10 s run on.
+// during or whose 10 s ended late (a locked phone, a laptop asleep). A request that fails
+// at once isn't judged either (the "isn't saving" words are for that); one the sheet gives up on is still unanswered.
 function hearAnswers(pb, badge) {
   let heard = 0, hid = 0;
   document.addEventListener('visibilitychange', () => { hid = Date.now(); });
@@ -779,7 +780,8 @@ function hearAnswers(pb, badge) {
     const go = options.fetch || window.fetch, at = Date.now();
     const long = /\/api\/(?:ddb|claim)\//.test(url) || options.body instanceof FormData;
     const timer = long ? 0 : setTimeout(() => { if (heard < at && hid < at && !document.hidden && Date.now() - at < 15000) badge.lost(true); }, 10000);
-    options.fetch = (u, o) => go.call(window, u, o).then(r => { clearTimeout(timer); heard = Date.now(); badge.lost(false); return r; });
+    options.fetch = (u, o) => go.call(window, u, o).then(r => { clearTimeout(timer); heard = Date.now(); badge.lost(false); return r; },
+      e => { if (!(e && (e.name === 'AbortError' || e.name === 'TimeoutError'))) clearTimeout(timer); throw e; });
     return { url, options };
   };
 }
