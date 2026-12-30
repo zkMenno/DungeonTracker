@@ -1,5 +1,5 @@
 // Writes server/pb_hooks/board_art.js: the art stickers on the map-mode board (#562; #538 job 5): the props
-// (web/art/tokens/props/, 473) and the effects (web/art/tokens/effects/, 42), each with its name, category and size in
+// (web/art/tokens/props/, 474) and the effects (web/art/tokens/effects/, 42), each with its name, category and size in
 // squares from data/art/dm-library.json. One list for both sides: the server's sticker check (scenes_utils.js
 // stickerKey) and the board's Stickers panel (tools/build.js copies the file to /board-art.js), so a sticker the
 // panel offers is one the server takes, and nothing outside /art/tokens/ can be named.
