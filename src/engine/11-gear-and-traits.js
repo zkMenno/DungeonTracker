@@ -964,13 +964,12 @@ function giftsSettle(just){
 }
 // Fetch the rows again (on load, when Gear opens, after each change) and redraw when they changed. Offline or refused:
 // the device copy stays. One at a time; resolves when done.
-// quick: without the campaign's names (giftsLook).
 let giftsBusy = null, giftsAt = 0;
-function giftsLoad(quick){
+function giftsLoad(){
   const api = giftApi(); if (!api) return Promise.resolve();
   const as = () => (api.as || []).length > 0, was = as();
   giftsAt = Date.now();
-  return giftsBusy || (giftsBusy = api.load(quick === true).then(l => giftsTake(l, as() !== was), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
+  return giftsBusy || (giftsBusy = api.load().then(l => giftsTake(l, as() !== was), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
 }
 // may: whether you can ask here just changed (a party member's sheet opened for the first time on this device: Ask for it…
 // and Party stayed away until a reload, #1160)
@@ -1007,7 +1006,7 @@ function giftNews(){
 let giftsTm = 0;
 function giftsLook(){
   if (VIEW || !giftApi() || giftsTm) return;
-  giftsTm = setTimeout(() => { giftsTm = 0; if (document.visibilityState === 'visible' && navigator.onLine) giftsLoad(true); }, Math.max(0, giftsAt + 10000 - Date.now()));
+  giftsTm = setTimeout(() => { giftsTm = 0; if (document.visibilityState === 'visible' && navigator.onLine) giftsLoad(); }, Math.max(0, giftsAt + 10000 - Date.now()));
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') giftsLook(); });
 // a request's failure in words: offline (no answer at all) or the server's own message

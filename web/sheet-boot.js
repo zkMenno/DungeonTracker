@@ -369,7 +369,6 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 //     character (dt-gifts-<account>-<character>; wiped with the account's other data, sw-register.js), so the
 //     giver's counts and the cards hold offline.
 //   load() → the fresh rows (a 404: nobody here may read them, none), the names, stored again; refused or offline: throws.
-//   load(true): the rows only, the names stay as they were (the look at each new turn, engine §11 giftsLook).
 //   give / take / accept / decline / cancel: the routes. The server decides who may (same campaign from its own record).
 //   On your own sheet load() also reads the DM's gifts (#766, /api/dmgifts/char): offers in `in`, marked dm.
 function giftsApi(pb, me, ch, mine){
@@ -380,11 +379,11 @@ function giftsApi(pb, me, ch, mine){
   let dmIds = new Set(((kept.list || {}).in || []).filter(r => r && r.dm).map(r => r.id));
   const dmSend = (id, what) => pb.send('/api/dmgifts/' + encodeURIComponent(id) + '/' + what, { method: 'POST', requestKey: null });
   const api = { list: kept.list || null, people: kept.people || {}, as: kept.as || [], canGive: !!(mine && camp),
-    async load(quick){
+    async load(){
       const [list, dm, chars] = await Promise.all([
         pb.send('/api/gifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).catch(e => { if (e && e.status === 404) return { in: [], out: [], asks: [] }; throw e; }),
         mine ? pb.send('/api/dmgifts/char/' + encodeURIComponent(ch.id), { requestKey: null }).catch(e => { if (e && e.status === 404) return null; throw e; }) : null,
-        camp && quick ? null : camp ? pb.collection('characters').getFullList({ filter: pb.filter('campaign = {:c} && verified = true && id != {:id}', { c: camp, id: ch.id }), fields: 'id,name,owner', requestKey: null }).catch(() => null) : []]);
+        camp ? pb.collection('characters').getFullList({ filter: pb.filter('campaign = {:c} && verified = true && id != {:id}', { c: camp, id: ch.id }), fields: 'id,name,owner', requestKey: null }).catch(() => null) : []]);
       // a DM's gifts (#766, server/pb_hooks/homebrew.pb.js) join the offers as rows like the party's: no source item
       // (src ''), all of it to take (left), dm marks them for the card's words and their own routes
       dmIds = new Set(((dm || {}).in || []).map(r => r.id));
