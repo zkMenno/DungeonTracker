@@ -9,7 +9,7 @@
     "visPrivateTip": "Only you.",
     "visHiddenTip": "Only you and your campaign’s DM. The party never sees it.",
     "visPartyTip": "Verified players in the same D&D Beyond campaign and its DM can look.",
-    "visPublicTip": "Anyone with the link can look, without signing in. They don’t see your notes.",
+    "visPublicTip": "Anyone with the link can look, no sign-in. Only your campaign sees notes.",
     "visPartyLocked": "Verify this character first: tap Verify on its row.",
     "characters": "Characters",
     "account2": "Settings",
