@@ -2295,6 +2295,14 @@
    "cat": "ship-and-vehicles"
   },
   {
+   "id": "airship-deck",
+   "name": "Airship deck",
+   "w": 6,
+   "h": 12,
+   "desc": "the airship without its balloon, open deck to walk on; same outline as airship, so one can lie on the other",
+   "cat": "ship-and-vehicles"
+  },
+  {
    "id": "carriage",
    "name": "Carriage",
    "w": 2,
