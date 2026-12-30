@@ -614,6 +614,26 @@ window.liveSub = (pb, start) => {
     if (un) un().catch(() => {}); else if (fn && rt.unsubscribeByTopicAndListener) rt.unsubscribeByTopicAndListener(key, fn).catch(() => {}); };
   return { ready, stop };
 };
+// onceSend(pb, path, body[, limit]) → the answer: a POST that counts once however often it arrives (#1202; server:
+// pb_hooks/once_utils.js). Each press gets its own key (body.once). No answer within limit ms (10 s), or a 502, 503 or
+// 504: that request is dropped and the same key goes once more, a second later. After a first try without an answer,
+// anything but a 200 on the second leaves open whether the press landed: the error then carries unsure: true, the caller
+// says so ({{plain:common.once.unsure}}), and a "dt-recheck" event asks every screen that shows such data to read it again: now, when
+// the connection is back, and after 25 s (a request can wait up to 20 s in the server's queue). A key is never kept
+// for a later press. Offline from the start: nothing was sent, the error as it is.
+window.onceKey = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join('');
+{ let timer = 0, waits = false;   // one timer and one "online" for all of them, however many presses had no answer
+  const look = () => dispatchEvent(new Event('dt-recheck'));
+  window.onceLook = () => { look(); clearTimeout(timer); timer = setTimeout(look, 25000);
+    if (!waits) { waits = true; addEventListener('online', () => { waits = false; look(); }, { once: true }); } }; }
+window.onceSend = async (pb, path, body, limit = 10000) => {
+  const sent = Object.assign({}, body, { once: window.onceKey(20) }), off = navigator.onLine === false;
+  const go = () => { const c = new AbortController(), t = setTimeout(() => c.abort(), limit);
+    return pb.send(path, { method: 'POST', body: sent, requestKey: null, signal: c.signal }).finally(() => clearTimeout(t)); };
+  try { return await go(); } catch (e) { if (off || (e && e.status && ![502, 503, 504].includes(e.status))) throw e; }
+  await new Promise(r => setTimeout(r, 1000));
+  try { return await go(); } catch (e) { window.onceLook(); e.unsure = true; throw e; }
+};
 // onReconnect(pb, fn, ready) → stop(): fn() on every connect but the first (the start, already read), and on the
 // first too when ready (a liveSub's) said the subscription was refused then.
 window.onReconnect = (pb, fn, ready) => {

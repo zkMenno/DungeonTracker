@@ -305,12 +305,14 @@ routerAdd("POST", "/api/board/join", (e) => require(`${__hooks}/board_hooks.js`)
 // or under fog is the same 400 as one that's gone, so a screen can't find hidden ones by trying ids. The answer
 // carries no numbers. The DM and co-DM change HP in the fight itself; anyone else: 404.
 routerAdd("POST", "/api/board/foehp", (e) => {
-  const B = require(`${__hooks}/board_hooks.js`), u = require(`${__hooks}/table_utils.js`);
+  const B = require(`${__hooks}/board_hooks.js`), u = require(`${__hooks}/table_utils.js`), O = require(`${__hooks}/once_utils.js`);
   const at = B.access(e), b = e.requestInfo().body || {}, d = Number(b.delta);
   if (!at.screen) throw new NotFoundError("{{plain:server.table.notThere}}");
   if (typeof b.id !== "string" || !/^[a-z0-9]{4,12}$/.test(b.id) || !Number.isInteger(d) || !d || Math.abs(d) > 999) throw new BadRequestError("board: bad hp change");
-  const rec = B.boardOf($app, at.t.id, false), foes = rec ? B.J(rec, "foes") || [] : [];
-  if (!foes.some(f => f && f.id === b.id) || !B.atTable($app, at.t.id, at) || !u.hurtFoe(at.t.id, b.id, d)) throw new BadRequestError(B.TEXT.noToken);
+  // checked in the transaction that changes the fight; the same press again (#1202) changes nothing
+  const before = tx => { const rec = B.boardOf(tx, at.t.id, false), foes = rec ? B.J(rec, "foes") || [] : [];
+    return !foes.some(f => f && f.id === b.id) || !B.atTable(tx, at.t.id, at) ? "no" : O.seen(tx, e, "foehp") ? "again" : ""; };
+  if (!u.hurtFoe(at.t.id, b.id, d, { before, after: tx => O.keep(tx, e, "foehp") })) throw new BadRequestError(B.TEXT.noToken);
   return e.json(200, { ok: true });
 }, $apis.requireAuth("board_guests"));
 routerAdd("POST", "/api/board/join/wait", (e) => require(`${__hooks}/board_hooks.js`).joinWait(e));

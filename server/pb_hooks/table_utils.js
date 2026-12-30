@@ -230,9 +230,19 @@ module.exports.atkLand = function atkLand(k, dmg) {
 // Damage landing on a copy (a player's hit): the DM's fight lowered by delta (negative puts HP back, never past max),
 // saved through the fight's own record (v + 1, so the DM's devices take it live as they take their own saves), and the
 // board's summary for players (bloodied, down) written from it. In one transaction; false when the copy has gone.
-module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta) {
-  let done = false;
-  $app.runInTransaction(tx => {
+// The hit is remembered for the DM's next save (keepHurts below: a DM device that hadn't seen this version yet would
+// otherwise save its older HP over it, review #248) as the transaction's last step: noted after it, a DM's save in
+// between found no note and the hit was gone (#1181). A transaction that failed takes its own note out again, unless the
+// hit is stored after all (PocketBase also throws when only a step after the commit failed).
+// o (the table screen, #1202): before(tx) → "no" (refused), "again" (this press landed already: true, nothing changes)
+// or ""; after(tx) runs once the hit is saved.
+module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta, o) {
+  let done = false, rid = "";
+  const key = "hurt:" + tableId, nid = $security.randomString(10);
+  const notes = fn => $app.store().setFunc(key, old => { let list = []; try { list = JSON.parse(String(old || "[]")); } catch (_) {} return JSON.stringify(fn(list)); });
+  try { $app.runInTransaction(tx => {
+    const first = o ? o.before(tx) : "";
+    if (first) { done = first === "again"; return; }
     const T = tx.findRecordById("tables", tableId), dm = T.getString("dm");
     if (!dm) return;
     let r; try { r = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: tableId, dm }); } catch (_) { return; }
@@ -245,15 +255,15 @@ module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta) {
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
     try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tableId, fight); } catch (err) { console.log("board foes: " + err); }
     try { module.exports.turnsAgain(tx, T, fight); } catch (err) { console.log("turns again: " + err); }   // the last one of a group in sight fell: its row goes
-    done = { v: r.getInt("v") };
-  });
-  // remembered for the DM's next save (foes.pb.js keepHurts): a DM device that hadn't seen this version yet would
-  // otherwise save its older HP over it (review #248)
-  if (done) $app.store().setFunc("hurt:" + tableId, old => {
-    let list = []; try { list = JSON.parse(String(old || "[]")); } catch (_) {}
+    if (o) o.after(tx);
+    done = { v: r.getInt("v") }; rid = r.id;
     const now = Date.now();
-    return JSON.stringify(list.filter(h => now - h.at < module.exports.ATK_MS).concat({ c: copyId, d: delta, v: done.v, at: now }).slice(-40));
-  });
+    notes(list => list.filter(h => now - h.at < module.exports.ATK_MS).concat({ c: copyId, d: delta, v: done.v, at: now, n: nid }).slice(-40));
+  }); } catch (err) {
+    let v = 0; try { v = $app.findRecordById("foe_fights", rid).getInt("v"); } catch (_) {}
+    if (rid && v < done.v) notes(list => list.filter(h => h.n !== nid));
+    throw err;
+  }
   return !!done;
 };
 // Players' damage (hurtFoe) a DM device's save didn't know of: base is the fight version that device last had. Each

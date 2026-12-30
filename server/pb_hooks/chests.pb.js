@@ -86,7 +86,7 @@ routerAdd("POST", "/api/chests/{id}/open", (e) => {
 }, $apis.requireAuth("users"));
 
 routerAdd("POST", "/api/chests/{id}/pick", (e) => {
-  const C = require(`${__hooks}/chests_utils.js`), me = e.auth.id, id = e.request.pathValue("id"), b = e.requestInfo().body || {};
+  const C = require(`${__hooks}/chests_utils.js`), O = require(`${__hooks}/once_utils.js`), me = e.auth.id, id = e.request.pathValue("id"), b = e.requestInfo().body || {};
   if (!/^[a-z0-9]{15}$/.test(String(b.char || "")) || !Number.isInteger(b.i) || b.i < 0 || b.i >= C.MAX.items || typeof b.on !== "boolean") throw new BadRequestError("chests: a pick is {char, i, on}");
   if (!require(`${__hooks}/table_utils.js`).allowSave("chests", me)) throw new TooManyRequestsError("{{plain:server.chest.slowDown}}");
   let T = null, no = "";
@@ -97,6 +97,7 @@ routerAdd("POST", "/api/chests/{id}/pick", (e) => {
     if (!T || st === "draft") { no = "404"; return; }
     const seats = C.seatsOf(tx, T);
     if (!(seats[b.char] && seats[b.char].user === me)) { no = "404"; return; }
+    if (O.seen(tx, e, "pick")) return;   // the same press again (#1202): the chest as it is
     if (st === "done") { no = "handedOut"; return; }
     if (st !== "open") { no = "notOpen"; return; }
     const picks = C.livePicks(r, seats);
@@ -110,7 +111,7 @@ routerAdd("POST", "/api/chests/{id}/pick", (e) => {
       if (k < 0) return;   // not picked: nothing to put back
       picks.splice(k, 1);
     }
-    r.set("picks", picks); tx.save(r);
+    r.set("picks", picks); tx.save(r); O.keep(tx, e, "pick");
   });
   if (no === "404") throw new NotFoundError("{{plain:server.chest.gone}}");
   if (no === "handedOut") throw new ApiError(409, "{{plain:server.chest.handedOut}}");

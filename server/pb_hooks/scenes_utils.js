@@ -207,7 +207,8 @@ function fileBytes(app, rec, name) {
 }
 
 // The board of table T as a scene's data and files: {data, files: [file objects], bytes}. fr: the fight record.
-function snapshot(tx, T, rec, fr) {
+// bare: without reading the map files (files and bytes stay empty), for asLoaded
+function snapshot(tx, T, rec, fr, bare) {
   const B = require(`${__hooks}/board_hooks.js`), FG = require(`${__hooks}/board_fog.js`);
   const ms = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", FG.MAX_MAPS, 0, { b: rec.id });
   const files = [], maps = [], fog = {}, reveal = {}, had = B.fogAll(rec, fr), fc = B.J(rec, "focus") || {};   // the hidden maps' fog too (#398: in the fight record)
@@ -216,11 +217,13 @@ function snapshot(tx, T, rec, fr) {
   const sn = B.seenAll(rec, fr), seen = {};   // and what the heroes saw there before (#939)
   let bytes = 0;
   ms.forEach((m, i) => {
-    const big = fileBytes(tx, m, m.getString("file")), small = fileBytes(tx, m, m.getString("small"));
-    bytes += big.length + small.length;
-    if (bytes > FILES_MAX) throw new BadRequestError("{{plain:server.board.sceneBig}}");   // (#698; rolls the save or load back)
+    if (!bare) {
+      const big = fileBytes(tx, m, m.getString("file")), small = fileBytes(tx, m, m.getString("small"));
+      bytes += big.length + small.length;
+      if (bytes > FILES_MAX) throw new BadRequestError("{{plain:server.board.sceneBig}}");   // (#698; rolls the save or load back)
+      files.push($filesystem.fileFromBytes(big, "map.jpg"), $filesystem.fileFromBytes(small, "map-small.jpg"));
+    }
     if (fc.map === m.id) focus = i;
-    files.push($filesystem.fileFromBytes(big, "map.jpg"), $filesystem.fileFromBytes(small, "map-small.jpg"));
     const dims = { w: m.getInt("w"), h: m.getInt("h") }, Wl = require(`${__hooks}/board_walls.js`);   // its walls, doors and lights too (#481)
     maps.push({ w: dims.w, h: dims.h, x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"), name: m.getString("name"),
       walls: Wl.wallsOf(B.J(m, "walls"), dims), lights: Wl.lightsOf(B.J(m, "lights"), dims) });
@@ -269,6 +272,17 @@ function keep(tx, r, snap) {
 // the enemies under the old board's fog, now Hidden}
 // over: the refusal text when the DM's uploads no longer fit after the board's maps were swapped (null: the caller
 // checks itself, as the Undo does once its own record is gone: independent review, #369)
+// A hash of the table's board as it lies there now, with the scene it came from: everything an Undo copy would hold,
+// and which maps (#1202). The same as right after the scene's load: nothing changed since, so another load of it must
+// keep the Undo copy it has (scenes.pb.js). Read from the database again, keys sorted: stored JSON comes back sorted.
+function asLoaded(tx, T, sc) {
+  const B = require(`${__hooks}/board_hooks.js`), rec = B.boardOf(tx, T.id, true);
+  const maps = tx.findRecordsByFilter("board_maps", "board = {:b}", "order", 0, 0, { b: rec.id }).map(m => m.id);
+  const sorted = (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, x) => { o[x] = v[x]; return o; }, {}) : v;
+  const text = o => JSON.stringify(JSON.parse(JSON.stringify(o)), sorted);
+  // (the scene by what it holds, not when it was changed: a new name or note is still the same scene)
+  return $security.sha256(["loaded", T.id, sc.id, text(B.J(sc, "data") || {}), sc.getStringSlice("maps").join(), maps.join(), text(snapshot(tx, T, rec, B.fightRec(tx, T.id), true).data)].join("|"));
+}
 function lay(tx, T, rec, sc, me, reuse, over) {
   const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`), FG = require(`${__hooks}/board_fog.js`);
   const f = require(`${__hooks}/foes_utils.js`), CV = require(`${__hooks}/board_cover.js`);
@@ -404,4 +418,4 @@ function forgetSticker(tx, dm, id) {
   tx.delete(tx.findRecordById("board_stickers", id));
 }
 
-Object.assign(module.exports, { forgetSticker, pic, quotaOf, storedBytes, fileBytes, snapshot, keep, lay, dropOldUndo, item });
+Object.assign(module.exports, { forgetSticker, pic, quotaOf, storedBytes, fileBytes, asLoaded, snapshot, keep, lay, dropOldUndo, item });
