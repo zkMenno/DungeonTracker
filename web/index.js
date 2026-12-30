@@ -353,7 +353,7 @@ async function signedIn(fresh) {
   if (next) { try { const u = new URL(next, location.origin);
     if (u.origin === location.origin) { location.href = u.href; return; } } catch (_) {} }
   const pend = ss.get(PENDING); ss.set(PENDING, null);
-  if (pend) return addById(+pend, true);
+  if (pend) { if (fresh) window.scrollTo(0, 0); return addById(+pend, true); }
   // has characters? This device's saved list says so at once; only without one the server is asked
   let count = 0;
   try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
@@ -368,6 +368,7 @@ async function signedIn(fresh) {
   if (card) msg('');
   // back from Patreon (#647): the Account tab finishes the link, also for an account with no character yet (a DM)
   const page = count || runs || new URLSearchParams(location.search).has('patreon') ? renderHome() : renderOnboarding();
+  if (fresh) window.scrollTo(0, 0);   // the sign-in card may have been scrolled down to its button: ☰ was then out of view (#1205)
   if (fresh) welcome();   // over the page just drawn, never before it: on a slow line the welcome was over first, and the sign-in card showed again, without ☰ (#1132)
   return page;
 }
