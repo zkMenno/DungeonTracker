@@ -4,7 +4,6 @@
 // Safe defaults: a changed file no rule matches, or a diff it can't work out (no base commit in a shallow clone),
 // gives ALL. Every affected run includes the smoke tests, and a test's "needs" (map.json) come with it.
 // usage: node tools/test/affected.js smoke
-//        node tools/test/affected.js modules            map.json "modules": tools/test.sh's short level for CI (#1231)
 //        node tools/test/affected.js affected [base]   base: AFFECTED_BASE or origin/staging; the diff is
 //                                                       merge-base(base, HEAD)..HEAD plus uncommitted changes
 //        node tools/test/affected.js names              every test name tools/test.sh knows, with its group
@@ -113,12 +112,11 @@ if (level === 'orphans') {
   console.log('PASS orphans: every file in tools/test/ is in a level or LINT_CHECKS, or listed in map.json "notTests"; every file in the repo has a map.json rule'); process.exit(0);
 }
 if (level === 'names') { for (const g of ['sheets', 'server', 'web']) for (const n of groups[g]) console.log(`${g}\t${n}`); process.exit(0); }
-if (level !== 'smoke' && level !== 'modules' && level !== 'affected') { console.error('usage: affected.js smoke|modules|affected [base]|names'); process.exit(2); }
+if (level !== 'smoke' && level !== 'affected') { console.error('usage: affected.js smoke|affected [base]|names'); process.exit(2); }
 const plain = map.rules.flatMap(r => r.tests).filter(t => t[0] !== '@' && !t.includes('*'));
-const unknown = [...map.smoke, ...map.modules, ...Object.keys(map.needs), ...Object.values(map.needs).flat(), ...plain].filter(n => !all.includes(n));
-if (!map.modules.length) { console.error('map.json "modules" is empty: the short level would test nothing'); process.exit(2); }
+const unknown = [...map.smoke, ...Object.keys(map.needs), ...Object.values(map.needs).flat(), ...plain].filter(n => !all.includes(n));
 if (unknown.length) { console.error('map.json names tests tools/test.sh doesn\'t have: ' + unknown.join(' ')); process.exit(2); }
-let set = new Set(level === 'modules' ? map.modules : map.smoke);
+let set = new Set(map.smoke);
 if (level === 'affected') {
   const a = affected(process.argv[3] || process.env.AFFECTED_BASE || 'origin/staging');
   if (!a) { console.log('ALL'); process.exit(0); }

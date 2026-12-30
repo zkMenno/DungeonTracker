@@ -5,9 +5,7 @@
 # Minutes (CI minutes diet, #34, 11 Nov 2026). Since the repo went public (29 Nov) its runs on GitHub's standard runners,
 # the Arm ones included, are free and don't touch the account's pool of 2,000 a month that GardenLayer and AppInfra share
 # (GitHub's billing docs, checked 8 Dec 2026). The diet stays: it keeps a push's wait short and costs nothing to keep. GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
-#   staging push: test (~15 min: build + lint + `tools/test.sh server`) → build-deploy (image + deploy, ~1.5 min). When a green
-#     pull request run tested exactly the same files, test runs only the short `modules` level (~2 min; #1231, 30 Dec 2026):
-#     tools/tree-tested.js holds the proof it needs; no proof, or any doubt: every server test, as before.
+#   staging push: test (build + lint + `tools/test.sh server`, ~13 min) → build-deploy (image + deploy, ~1.5 min).
 #   main push ("ship it" fast-forwards main to a tested staging commit): `prebuilt` finds that commit's image on GHCR
 #     and deploys it in the same job ≈ 1 billed min, but only if that commit's staging push run fully succeeded
 #     (tests, build, staging deploy, health check; deploy guard, #59): an image exists as soon as the build pushed it,
@@ -192,14 +190,11 @@ jobs:
       needs.browser-due.outputs.due != 'false'
     runs-on: ubuntu-24.04-arm
     env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
-    # Pushes 25 (14 until 17 Dec: they reached it, #963; 18 until 30 Dec, then the Go tests came, #1231). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
+    # Pushes 18 (14 until 17 Dec: they reached it, #963). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
     # plus 30 for one hung test (tools/test.sh stops it then), plus room for new tests. Other runs by hand 25.
-    timeout-minutes: ${{ github.event_name == 'push' && 25 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 18 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
     permissions:
       contents: read
-      actions: read      # tools/tree-tested.js looks up earlier runs (#1231)
-    outputs:
-      module: ${{ steps.module.outputs.id }}   # build-deploy ships this one
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
@@ -211,27 +206,6 @@ jobs:
         with: { repository: zkMenno/DungeonTracker-supporters, ssh-key: "${{ secrets.SUPPORTERS_DEPLOY_KEY }}", path: modules/supporters, persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
-      # Which private module this run tests, in a step's name, where the next run's tools/tree-tested.js can read it back:
-      # the module has its own repo, so it can change without a commit here (#1231). The id alone tells nobody anything.
-      - id: module
-        name: Look up the private module
-        run: |
-          id=none; if [ "$HAS_MODULES" = true ]; then id=$(git -C modules/supporters rev-parse HEAD) || exit 1; fi
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-      - name: Private module ${{ steps.module.outputs.id }}
-        run: echo "tested in this run"
-      # Did the pull request's run test exactly these files already? Then the short level is enough (#1231).
-      - id: tested
-        name: Were these files tested already?
-        if: github.event_name == 'push'
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODULE: ${{ steps.module.outputs.id }}
-        run: |
-          part=$(node tools/tree-tested.js "$MODULE" 2>why.txt) || part=server
-          cat why.txt; cat why.txt >> "$GITHUB_STEP_SUMMARY"; rm why.txt
-          [ "$part" = modules ] || part=server
-          echo "part=$part" >> "$GITHUB_OUTPUT"
       - name: Architecture
         run: uname -m && node -p 'process.version + " " + process.arch'
       - run: npm ci --ignore-scripts   # no package's install script runs on the runner (#391)
@@ -265,7 +239,6 @@ jobs:
       # Go with its downloaded packages, from the same `pb` stage: go.mod's version, which the runner doesn't have. Without it
       # the Go tests can't run, and tools/test.sh fails here (#1231).
       - name: Go for the Go tests (the Dockerfile's go-bin)
-        if: steps.tested.outputs.part != 'modules'
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
@@ -295,13 +268,12 @@ jobs:
           DDB_FIXTURES: ${{ github.workspace }}/tools/test/fixtures/ddb
           OUT: ${{ runner.temp }}/sheet-tests
           MAILSINK: ${{ runner.temp }}/mailsink.txt
-          PART: ${{ steps.tested.outputs.part || env.WEB_PART }}
           HTTPS_PROXY: http://127.0.0.1:9
           GOROOT: ${{ runner.temp }}/go/go
           GOMODCACHE: ${{ runner.temp }}/go/mod
           GOPROXY: "off"
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$PART"
+        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
       - name: Server log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true
@@ -324,19 +296,10 @@ jobs:
         with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
       # Optional private modules (#651, open core; README "Open core"): checked out into modules/ when the read-only
       # deploy key is set, so the tests and the image build them in. Without the secret this step is skipped.
-      # ref: the commit the tests ran with, also when the module changed since or only this job runs again (#1231).
       - name: Private modules
         if: env.HAS_MODULES == 'true'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { repository: zkMenno/DungeonTracker-supporters, ref: "${{ needs.test.outputs.module }}", ssh-key: "${{ secrets.SUPPORTERS_DEPLOY_KEY }}", path: modules/supporters, persist-credentials: false }
-      # Never an image with a module that wasn't tested, or without one that was (#1231): an empty `ref` above would take
-      # the module's newest commit.
-      - name: The module is the one the tests ran with
-        env:
-          TESTED: ${{ needs.test.outputs.module }}
-        run: |
-          id=none; if [ "$HAS_MODULES" = true ]; then id=$(git -C modules/supporters rev-parse HEAD) || exit 1; fi
-          [ -n "$TESTED" ] && [ "$id" = "$TESTED" ] || { echo "::error::The tests ran with module '$TESTED', this checkout has '$id'"; exit 1; }
+        with: { repository: zkMenno/DungeonTracker-supporters, ssh-key: "${{ secrets.SUPPORTERS_DEPLOY_KEY }}", path: modules/supporters, persist-credentials: false }
       - name: Image name (GHCR needs lower case)
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0

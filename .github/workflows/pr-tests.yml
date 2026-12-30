@@ -6,9 +6,6 @@
 # `test` job (build + lint, gitleaks, the server tests) without the private modules, which need a secret.
 # Keep the two in step: a change to deploy.yml's test steps belongs here too.
 name: PR tests
-# The commit this run tests (GitHub's merge of the pull request into its base): deploy.yml's tools/tree-tested.js looks for it
-# here, so a landing with the same files doesn't run the server tests again (#1231). Keep the form.
-run-name: PR tests of ${{ github.sha }}
 on:
   pull_request:
     branches: [staging, main]
@@ -24,7 +21,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25   # 18 until 30 Dec 2026; the Go tests came with #1231
+    timeout-minutes: 18
     permissions:
       contents: read
     steps:

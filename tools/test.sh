@@ -36,9 +36,6 @@
 #                               (about 8 minutes)
 #   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Sunday)
-#   bash tools/test.sh modules  build, lint and the few server tests in tools/test/map.json "modules" (about 2 minutes): what CI
-#                               runs on a staging push whose files a green pull request run already tested, because only
-#                               staging builds the private modules in (tools/tree-tested.js, #1231)
 #   bash tools/test.sh stress   build, lint, then server stress and edge tests on their own fresh server (opt-in, not in
 #                               "all"; about 2 minutes): tools/test/web/stress.py
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
@@ -54,7 +51,7 @@ resume=0; parallel=0; args=()
 for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; *) args+=("$a");; esac; done
 part=${args[0]:-all}
 level=all   # smoke and affected run the "all" path, with t() skipping the tests they didn't pick
-case $part in smoke|affected) level=$part; part=all;; modules) level=$part; part=server;; esac
+case $part in smoke|affected) level=$part; part=all;; esac
 fail=0
 # Prints a step heading.
 step(){ echo; echo "== $*"; }
@@ -165,11 +162,10 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   store-clean     the store clean-up drops every kind of counter (#313)
 #   hurt-note       a player's hit is noted before a DM's save can miss it (#1181)
 #   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
-#   tree-tested     when CI may skip a landing's server tests: the proof, and every case without it (tools/tree-tested.js, #1231)
 #   build-check     scoped ASSET_V in icons.js/feedback.js, sw.js exclusions, and warm incremental build reproducibility
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check gates-check tree-tested build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0

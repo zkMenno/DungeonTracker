@@ -41,7 +41,7 @@ const SENSITIVE = [
   // the gates and the rules that judge a change. Left out on purpose: tools/test.sh, tools/test/map.json, flaky.txt and
   // lib.js, which nearly every test job edits (they never reach players, and an edited test or a flaky.txt line already
   // goes through "Changes checks" and the review, CLAUDE.md "Verification"; review of 8 Dec, nit 4)
-  [/^(\.githooks\/|tools\/(release-eligible|coverage|gates|tree-tested)\.|tools\/coverage-baseline\.json$|tools\/verify\.sh$|tools\/test\/((gates-check|tree-tested)\.js|web\/secretscan\.sh)$|REVIEW\.md$|CLAUDE\.md$|PIPELINE\.md$|\.claude\/)/, 'the gates and rules themselves'],
+  [/^(\.githooks\/|tools\/(release-eligible|coverage|gates)\.|tools\/coverage-baseline\.json$|tools\/verify\.sh$|tools\/test\/(gates-check\.js|web\/secretscan\.sh)$|REVIEW\.md$|CLAUDE\.md$|PIPELINE\.md$|\.claude\/)/, 'the gates and rules themselves'],
 ];
 
 /** The reasons a list of changed files can't go live alone; empty means tier 1-2 only. */
