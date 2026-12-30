@@ -116,6 +116,7 @@ if (level === 'names') { for (const g of ['sheets', 'server', 'web']) for (const
 if (level !== 'smoke' && level !== 'modules' && level !== 'affected') { console.error('usage: affected.js smoke|modules|affected [base]|names'); process.exit(2); }
 const plain = map.rules.flatMap(r => r.tests).filter(t => t[0] !== '@' && !t.includes('*'));
 const unknown = [...map.smoke, ...map.modules, ...Object.keys(map.needs), ...Object.values(map.needs).flat(), ...plain].filter(n => !all.includes(n));
+if (!map.modules.length) { console.error('map.json "modules" is empty: the short level would test nothing'); process.exit(2); }
 if (unknown.length) { console.error('map.json names tests tools/test.sh doesn\'t have: ' + unknown.join(' ')); process.exit(2); }
 let set = new Set(level === 'modules' ? map.modules : map.smoke);
 if (level === 'affected') {

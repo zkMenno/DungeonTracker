@@ -27,6 +27,7 @@ const check = (name, ok, got) => { console.log((ok ? 'PASS ' : 'FAIL ') + name +
     staging: { id: 7, head_branch: 'staging', event: 'push', conclusion: 'success', head_sha: before },
     job: { name: 'test', conclusion: 'success', steps: [{ name: 'Private module ' + MOD, conclusion: 'success' }] },
   });
+  const event = path.join(dir, '.git', 'event.json');
   let now, answer;
   const srv = http.createServer((q, res) => {
     if (answer) return answer(res);
@@ -36,8 +37,9 @@ const check = (name, ok, got) => { console.log((ok ? 'PASS ' : 'FAIL ') + name +
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const run = (o = {}) => new Promise(r => {
+    fs.writeFileSync(event, JSON.stringify({ before: o.before || before }));
     execFile('node', [SCRIPT, o.module || MOD], { cwd: dir, env: { ...env0, GITHUB_API_URL: 'http://127.0.0.1:' + srv.address().port, GITHUB_REPOSITORY: REPO, GITHUB_SHA: o.sha || sha,
-      GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/staging', TOKEN: 'x', TREE_TESTED_MS: '1500', ...o.env } }, (e, stdout, stderr) => r(e ? 'error ' + e.message : stdout.trim() + ' (' + stderr.trim() + ')'));
+      GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/staging', GITHUB_EVENT_PATH: event, GITHUB_RUN_ATTEMPT: '1', TOKEN: 'x', TREE_TESTED_MS: '1500', ...o.env } }, (e, stdout, stderr) => r(e ? 'error ' + e.message : stdout.trim() + ' (' + stderr.trim() + ')'));
   });
   // `why` is part of the reason it must give: a case that fails for another reason proves nothing
   const says = async (name, want, why, change = () => {}, o) => { now = good(); change(now); const got = await run(o); check(name, got.startsWith(want + ' (') && got.includes(why), got); };
@@ -59,18 +61,28 @@ const check = (name, ok, got) => { console.log((ok ? 'PASS ' : 'FAIL ') + name +
   await says('no green staging run', 'server', 'no green staging run', n => { n.staging = null; });
   await says('no module id', 'server', 'no private module id', undefined, { module: 'x' });
   await says('a run by hand', 'server', 'not a push to staging', undefined, { env: { GITHUB_EVENT_NAME: 'workflow_dispatch' } });
+  await says('a re-run', 'server', 'a re-run', undefined, { env: { GITHUB_RUN_ATTEMPT: '2' } });
   await says('a push to main', 'server', 'not a push to staging', undefined, { env: { GITHUB_REF: 'refs/heads/main' } });
   await says('the last green staging commit is gone', 'server', 'can\'t be fetched', n => { n.staging.head_sha = 'e'.repeat(40); });
+  await says('no commit before this push', 'server', 'can\'t be fetched', undefined, { before: '0'.repeat(40) });
   await says('another commit checked out', 'server', 'another commit', undefined, { sha: before });
   for (const [name, why, a] of [['GitHub refuses (403)', '403', r => { r.statusCode = 403; r.end('{}'); }], ['an answer that isn\'t JSON', 'JSON', r => r.end('<html>')],
     ['an answer without the fields', 'every server test', r => r.end('{}')], ['GitHub doesn\'t answer in time', 'abort', () => {}]]) { answer = a; await says(name, 'server', why); }
   answer = null;
-  // each guarded file changed, that landing's staging run red or replaced, then a landing that changes something else
+  // three landings in a row: green, one that changes a file, and an unrelated one, whose own tree is proven
+  const row = (f, text) => {
+    const green = git('rev-parse', 'HEAD'); put(f, text); const middle = commit('changes ' + f); put('web/board.js', 'after ' + f + text);
+    const s = commit('an unrelated landing'), t = git('rev-parse', 'HEAD^{tree}');
+    return { at: c => n => { n.commit.tree.sha = t; n.staging.head_sha = c; }, green, middle, o: { sha: s, before: middle } };
+  };
+  let r = row('web/sheet.js', 'x');   // the middle one red, cancelled or replaced: GitHub's newest green run is the older one
+  await says('the landing before has no green staging run: everything runs', 'server', 'has no green staging run', r.at(r.green), r.o);
+  await says('…and once it has one: the short run', 'modules', 'tested the same files', r.at(r.middle), r.o);
+  r = row('docs/notes.txt', 'x'); await says('only docs/ landed since the green run: the short run', 'modules', 'tested the same files', r.at(r.green), r.o);
+  r = row('web/deep/NOTES.md', 'x'); await says('only an .md file landed since the green run: the short run', 'modules', 'tested the same files', r.at(r.green), r.o);
   for (const f of guarded) {
-    const green = git('rev-parse', 'HEAD'); put(f, f + ' two'); commit('changes ' + f); put('web/board.js', 'after ' + f);
-    const s = commit('an unrelated landing'), t = git('rev-parse', 'HEAD^{tree}'), same = n => { n.commit.tree.sha = t; };
-    await says(`${f} changed, its staging run not green, then an unrelated landing`, 'server', 'last green staging run: ' + f, n => { same(n); n.staging.head_sha = green; }, { sha: s });
-    await says(`…and once ${f} has a green staging run: the short run`, 'modules', 'tested the same files', n => { same(n); n.staging.head_sha = git('rev-parse', 'HEAD~1'); }, { sha: s });
+    const green = git('rev-parse', 'HEAD'); put(f, f + ' two'); const s = commit('changes ' + f), t = git('rev-parse', 'HEAD^{tree}');
+    await says(`${f} changed in this landing`, 'server', 'last green staging run: ' + f, n => { n.commit.tree.sha = t; n.staging.head_sha = green; }, { sha: s, before: green });
   }
   srv.closeAllConnections(); srv.close(); fs.rmSync(dir, { recursive: true, force: true });
   process.exit(fails ? 1 : 0);
