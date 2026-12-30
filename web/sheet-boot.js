@@ -761,7 +761,7 @@ function offlineBadge() {
   setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
   window.addEventListener('dt-signin', () => { signin = true; set(); });
-  window.addEventListener('dt-live', e => { paused = !(e.detail && e.detail.on); set(); });
+  window.addEventListener('dt-live', e => { paused = !(e.detail && e.detail.on); if (!paused) lost = false; set(); });
   window.addEventListener('dt-unsent', e => { const d = e.detail || {}, had = unsent.size; if (d.on) unsent.add(d.what); else unsent.delete(d.what); if (!had !== !unsent.size) set(); });
   window.addEventListener('online', () => { lost = false; set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
@@ -770,14 +770,15 @@ function offlineBadge() {
 // Wifi that is connected but dead (#1216): the browser still says "online", so no event comes. The sheet listens to the
 // requests it makes anyway: one that is 10 s without an answer, with no other answer since it left, counts as offline;
 // any answer at all, a refusal too, takes that back. It asks nothing extra. Not judged: requests that may take long by
-// themselves (a D&D Beyond sync, a picture going up), and ones the page was hidden during (a locked phone sleeps).
+// themselves (a D&D Beyond sync, a picture going up), and ones the page was hidden
+// during or whose 10 s ended late (a locked phone, a laptop asleep). A failure or a time-out is no answer: the 10 s run on.
 function hearAnswers(pb, badge) {
   let heard = 0, hid = 0;
   document.addEventListener('visibilitychange', () => { hid = Date.now(); });
   pb.beforeSend = (url, options) => {
     const go = options.fetch || window.fetch, at = Date.now();
     const long = /\/api\/(?:ddb|claim)\//.test(url) || options.body instanceof FormData;
-    const timer = long ? 0 : setTimeout(() => { if (heard < at && hid < at && !document.hidden) badge.lost(true); }, 10000);
+    const timer = long ? 0 : setTimeout(() => { if (heard < at && hid < at && !document.hidden && Date.now() - at < 15000) badge.lost(true); }, 10000);
     options.fetch = (u, o) => go.call(window, u, o).then(r => { clearTimeout(timer); heard = Date.now(); badge.lost(false); return r; });
     return { url, options };
   };

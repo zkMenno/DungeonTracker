@@ -90,7 +90,13 @@ const B = watch.B;
     await p.screenshot({ path: watch.shot('offline-deadwifi-390.png') });
     await p.unroute('**/api/**'); for (const r of wait) await r.continue().catch(() => {});
     await p.waitForFunction(() => document.querySelector('.offline').hidden, null, { timeout: 15000 }).catch(() => {});
-    ok('…and the first answer takes it away', (await shown()) === '', await shown()); }
+    ok('…and the first answer takes it away', (await shown()) === '', await shown());
+    // requests that fail at once (a router without internet): first "isn't saving", then the same words
+    await p.route('**/api/**', r => r.abort()); await p.evaluate(() => { S.hp = 5; save(); }); await p.waitForTimeout(13000);
+    ok('…requests that fail at once end at the same words', /wandered off the map/.test(await shown()), await shown());
+    await p.unroute('**/api/**'); await p.evaluate(() => { S.hp = 6; save(); });
+    await p.waitForFunction(() => document.querySelector('.offline').hidden, null, { timeout: 70000 }).catch(() => {});
+    ok('…which go with the next answer', (await shown()) === '', await shown()); }
 
   // Offline copies of sheets (window.sheetCache, web/sw-register.js): only the 10 most recently opened are kept (with
   // the addresses pointing at them); a full device makes room by dropping the oldest.
