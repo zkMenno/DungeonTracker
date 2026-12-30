@@ -9,6 +9,7 @@
 // Names (#1039): the tavern keeps its name in Maps, its menu, the delete question and the Fog panel; a second one is
 // "Village tavern (2)", an uploaded picture "Map 2"; players read it in Go to and the "table gathers" toast, never a hidden
 // map's; a 60-character name or markup in it breaks nothing at 320 px.
+// Replaced pictures (#1217): a board keeps its own copy, so an old map and the token on it stay put; a new pick gets the new shape.
 // Code: web/board.js (mapLib, libChips, libHits, libList, libPanel, libPick in the Maps panel), web/art/maps/ (tools/art/map_library.py).
 // The DM on a laptop (1280 × 800), then the same window at 375 × 812, then the DM's phone (375 × 812, touch, dark). Screenshots: maplib-*.png in $OUT.
 // Run: node tools/test/web/e2e-maplib.js [server URL], or through bash tools/verify.sh e2e-maplib.
@@ -216,6 +217,48 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
       await big(1); await db.setViewportSize({ width: 320, height: 640 }); await mapsPanel(); await settle(db); await db.evaluate(t => [...document.querySelectorAll('.bmpick')].find(e => e.textContent.trim() === t).scrollIntoView({ block: 'center' }), LONG); await db.screenshot({ path: path.join(OUT, 'mapnames-maps-320-long.png') }); }
     ok('(the page did get a name with markup in it)', raw > 0, raw);
     ok('no page errors for the player', !a.errs.length, a.errs.slice(0, 5)); }
+
+  // ── A library picture is replaced by one of another shape (#1217: 14 maps redrawn, most from 16:9 to 1:1 or 3:2) ──
+  // A board keeps its own copy of a picked map, so an old one and the token on it stay where they were; a new pick gets
+  // the new shape at the same width in squares.
+  { const OLD = 'baldurs-gate-outer-city', PIP = (await watch.call(a, '/api/collections/characters/records?perPage=5')).j.items[0].id, sp = await d.context().newPage(); sp.setDefaultTimeout(30000); sp.errs = []; watch(sp, sp.errs);
+    await sp.setViewportSize({ width: 1280, height: 800 });
+    const open = async () => { await sp.goto(B + '/board/' + tid); await sp.waitForFunction(() => document.body.classList.contains('ready')); await watch.tool(sp, '#bmapsbtn'); await sp.waitForSelector('[data-act="maplib"]'); };
+    const idx = await (await sp.request.get(B + '/art/maps/index.json')).json();
+    await open();
+    const wide = Buffer.from(await sp.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 900; const x = c.getContext('2d'); x.fillStyle = '#6b5a3a'; x.fillRect(0, 0, 1600, 900); return c.toDataURL('image/webp').split(',')[1]; }), 'base64');
+    const pick = async id => { const n = await sp.evaluate(() => BOARD.walls().maps.length);
+      const scaled = sp.waitForResponse(r => /\/api\/board\/layout$/.test(r.url()) && /"scale"/.test(r.request().postData() || ''));
+      await sp.click('[data-act="maplib"]'); await sp.click('[data-act="libpick"][data-id="' + id + '"]'); await scaled;
+      await sp.waitForFunction(n => BOARD.walls().maps.length === n + 1, n); await sp.waitForSelector('[data-act="maplib"]'); };
+    const state = () => sp.evaluate(async tid => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token, get = async u => (await fetch(u, { headers: { Authorization: tk } })).json();
+      const bd = (await get('/api/collections/boards/records?filter=' + encodeURIComponent('table="' + tid + '"'))).items[0], ms = (await get('/api/collections/board_maps/records?perPage=50&filter=' + encodeURIComponent('board="' + bd.id + '"'))).items;
+      const g = Object.assign({ sq: 100, ox: 0, oy: 0 }, bd.grid || {});
+      return { g, ms: ms.map(m => ({ id: m.id, name: m.name, file: m.file, w: m.w, h: m.h, x: m.x, y: m.y, scale: m.scale })) }; }, tid);
+    const newest = (now, was) => now.ms.find(m => !was.ms.some(o => o.id === m.id));
+    const squares = (m, g) => [m.w * m.scale / g.sq, m.h * m.scale / g.sq, (m.x - g.ox) / g.sq, (m.y - g.oy) / g.sq].map(n => Math.round(n * 100) / 100);
+    // the old picture and the old list
+    await sp.route('**/art/maps/index.json*', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(Object.assign({}, idx, { v: 'old0000000', maps: idx.maps.map(m => m.id === OLD ? Object.assign({}, m, { h: 11 }) : m) })) }));
+    await sp.route('**/art/maps/' + OLD + '.webp*', r => r.fulfill({ contentType: 'image/webp', body: wide }));
+    await open(); const s0 = await state(); await pick(OLD); const s1 = await state(), old = newest(s1, s0), oq = squares(old, s1.g);
+    ok('the old 16:9 picture lies 20 by 11¼ squares', oq[0] === 20 && oq[1] === 11.25, oq);
+    const spot = { x: Math.floor((old.x - s1.g.ox) / s1.g.sq) + 7, y: Math.floor((old.y - s1.g.oy) / s1.g.sq) + 4 };
+    const put = await watch.call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: PIP, x: spot.x, y: spot.y, sz: 1, sp: 6 }] });
+    const tok = () => sp.evaluate(([id, mid]) => { const t = document.querySelector('#btokens [data-id="' + id + '"]'), m = BOARD.walls().maps.find(x => x.id === mid); if (!t || !m) return null;
+      const r = t.getBoundingClientRect(), p = BOARD.geom.toScreen(m.x, m.y), q = BOARD.geom.toScreen(m.x + m.w * m.scale, m.y); const k = q.x - p.x;
+      return [(r.left + r.width / 2 - p.x) / k * 20, (r.top + r.height / 2 - p.y) / k * 20].map(n => Math.round(n * 10) / 10); }, [PIP, old.id]);
+    await watch.until(sp, id => !!document.querySelector('#btokens [data-id="' + id + '"]'), PIP); await watch.still(sp);
+    const t1 = await tok(); ok('a token stands on it', !!t1, [t1, put]);
+    // the new picture and the new list
+    await sp.unroute('**/art/maps/index.json*'); await sp.unroute('**/art/maps/' + OLD + '.webp*'); await open(); await watch.until(sp, id => !!document.querySelector('#btokens [data-id="' + id + '"]'), PIP); await watch.still(sp);
+    const s2 = await state(), t2 = await tok();
+    ok('after the swap the old map keeps its own picture, size and place', JSON.stringify(s2.ms.find(m => m.id === old.id)) === JSON.stringify(old), [old, s2.ms.find(m => m.id === old.id)]);
+    ok('…and the token stands on the same square of it', !!t2 && JSON.stringify(t1) === JSON.stringify(t2), [t1, t2]);
+    await pick(OLD); const s3 = await state(), sq = squares(newest(s3, s2), s3.g);
+    ok('a new pick is the new picture: 20 by 20 squares, on whole squares', Math.abs(sq[0] - 20) < 0.02 && Math.abs(sq[1] - 20) < 0.02 && sq[2] % 1 === 0 && sq[3] % 1 === 0, sq);
+    await pick('phandalin-town'); const s4 = await state(), wd = squares(newest(s4, s3), s4.g);
+    ok('a 3:2 one: 30 by 20 squares, on whole squares', Math.abs(wd[0] - 30) < 0.02 && Math.abs(wd[1] - 20) < 0.02 && wd[2] % 1 === 0 && wd[3] % 1 === 0, wd);
+    ok('no page errors with replaced maps', !sp.errs.length, sp.errs.slice(0, 5)); await sp.close(); }
 
   ok('no page errors', !db.errs.length && !d.errs.length, db.errs.concat(d.errs).slice(0, 5));
   await b.close();
