@@ -68,7 +68,7 @@
     }
     // the banner on the header: decorative (the table's name is right under it)
     const banner = () => (keepFresh(), S.big && S.tid === (o.table() || {}).id) ? '<div class="campban dmban"><img src="' + o.esc(S.big) + '" alt="" decoding="async"></div>'
-      : '<div class="campban dmban artban' + (S.known ? ' ' + window.artBanner(o.table()) : '') + '"></div>';   // no picture of their own: a painting (#1215); an empty strip while that isn't known yet, so nothing jumps
+      : '<div class="campban dmban artban' + (S.known && S.tid === (o.table() || {}).id ? ' ' + window.artBanner(o.table()) : '') + '"></div>';   // no picture of their own: a painting (#1215); an empty strip while that isn't known yet, so nothing jumps
     function card(){
       const has = !!S.big, b = S.busy ? ' disabled aria-busy="true"' : '';
       if (zone.contains(document.activeElement)) S.focus = document.activeElement;

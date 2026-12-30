@@ -46,7 +46,7 @@
 /* ← All campaigns (#1213): over the campaign's name in the header card; from 1100 px in the side menu, with the name */
 #dmallm{display:none}
 .dmall{color:var(--ink);text-decoration:none}
-#dmallh{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 -8px}
+#dmallh{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 -8px} #dmallh *{text-wrap:nowrap}   /* (two lines ran into the name at 320 px) */
 .dmall:active{opacity:.75}
 @media (hover:hover) and (pointer:fine){ .dmall:hover,.dmall:hover .muted{color:var(--brass)} }
 .dmhead .sech{align-items:flex-start}   /* a long name wraps beside its icon */

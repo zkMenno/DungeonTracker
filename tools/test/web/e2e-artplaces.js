@@ -26,7 +26,7 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
   const arrived = p => p.waitForFunction(() => { const got = performance.getEntriesByType('resource').filter(e => e.responseEnd).map(e => e.name);
     return [...document.querySelectorAll('.artban,.artspot,.lostart,.artcard')].filter(n => n.offsetParent).every(n => { const c = getComputedStyle(n, n.matches('.lostart,.artcard') ? null : '::before').backgroundImage, u = /url\("?([^")]+)/.exec(c);
       return !u || got.some(x => x === u[1]); }); }, null, { timeout: 10000 }).catch(() => {});
-  const shot = async (p, n) => { if (SHOTS) { await arrived(p); await p.screenshot({ path: watch.shot('artplaces-' + n + '.png'), fullPage: true }); } };
+  const shot = async (p, n) => { if (SHOTS) { await watch.still(p); await arrived(p); await p.screenshot({ path: watch.shot('artplaces-' + n + '.png'), fullPage: true }); } };
   const seen = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].some(n => n.offsetParent && n.getBoundingClientRect().height > 60), sel);
   const dm = await account('dm', []), pl = await account('pl', [900000001]), fresh = await account('new', []), arch = await account('ar', [900000002]);
   // a player whose only character is archived and in no campaign: both lists are empty
@@ -34,7 +34,7 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
   const tid = (await api('/api/tables', { name: 'New Year one-shot', dm: true }, dm.tok)).table.id;
   // the player's character is verified, as after the code on D&D Beyond (the seat follows from the save)
   await fetch(B + '/api/collections/characters/records/' + pl.chars[0].id, { method: 'PATCH', headers: Object.assign({ Authorization: su }, J), body: JSON.stringify({ verified: true }) });
-  const sizes = SHOTS ? [[390, 844, 'dark'], [390, 844, 'light'], [1280, 900, 'dark'], [1280, 900, 'light'], [820, 1180, 'dark'], [320, 700, 'dark']] : [[390, 844, 'dark'], [1280, 900, 'light']];
+  const sizes = SHOTS ? [[390, 844, 'dark'], [390, 844, 'light'], [1280, 900, 'dark'], [1280, 900, 'light'], [820, 1180, 'dark'], [820, 1180, 'light'], [320, 700, 'dark'], [320, 700, 'light']] : [[390, 844, 'dark'], [1280, 900, 'light']];
   for (const [w, h, sch] of sizes) {
     const at = w + '-' + sch, wide = w >= 1100;
     let p = await page(dm, { width: w, height: h }, sch);
@@ -44,11 +44,12 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     await p.goto(B + '/dm?table=' + tid); await p.waitForSelector('#dmhead');
     await p.evaluate(() => { window.__cls = 0; });   // (the first draw itself moves the footer, with or without paintings: 0.4 to 0.9 before #1215)
     await p.waitForSelector('#dmoparty .artspot'); await arrived(p);
-    ok(at + ' DM Tools: only the open tab\'s pictures load', !['empty-npcs', 'empty-items'].some(x => p.art.has(x)) && p.art.has('empty-party') && p.art.has('empty-combat') && p.art.has('empty-rolls'), [...p.art]);
+    ok(at + ' DM Tools: only the open tab\'s pictures load', !['empty-npcs', 'empty-items'].some(x => p.art.has(x)) && ['empty-party', 'empty-combat', 'empty-rolls'].every(x => p.art.has(x) === w > 358), [...p.art]);
     ok(at + ' DM Tools: a one-shot has its banner' + (w < 600 ? ', not on a phone' : ''), await seen(p, '.dmban.ab-oneshot') === (w >= 600));
     const cls = await p.evaluate(() => window.__cls); ok(at + ' DM Tools: the pictures move nothing (CLS under 0.1)', cls < .1, cls);
     await shot(p, 'dm-overview-' + at);
-    for (const k of ['party', 'combat', 'npcs', 'items', 'rolls']) { await dmTab(p, k); await p.waitForSelector('#dmp-' + k + ' .artspot'); ok(at + ' ' + k + ': an empty place has its picture', await seen(p, '#dmp-' + k + ' .artspot')); 
+    for (const k of ['party', 'combat', 'npcs', 'items', 'rolls']) { await dmTab(p, k); await p.waitForSelector('#dmp-' + k + ' .artspot'); ok(at + ' ' + k + ': an empty place has its picture' + (w > 358 ? '' : ', not on a small phone'), await p.evaluate(k => getComputedStyle(document.querySelector('#dmp-' + k + ' .artspot'), '::before').display !== 'none', k) === w > 358);
+      if (w <= 358) ok(at + ' the way back to the list keeps to one line, clear of the name', await p.evaluate(() => { const a = document.querySelector('#dmallh .muted') || document.querySelector('#dmallh'), n = document.querySelector('.dmname'); const r = document.createRange(); r.selectNodeContents(a); return r.getBoundingClientRect().bottom <= n.getBoundingClientRect().top + 1; })); 
       if (k === 'combat') ok(at + ' Combat: no banner beside the side menu', !wide || !await seen(p, '.dmban')); await shot(p, 'dm-' + k + '-' + at); }
     ok(at + ' DM Tools: no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     ok(at + ' DM Tools: no errors, every picture there', !p.errs.length && !p.bad.length, [p.errs, p.bad]); await p.context().close();
@@ -61,7 +62,7 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     ok(at + ' account: no sideways scroll, no errors', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.errs.length && !p.bad.length, [p.errs, p.bad]); await p.context().close();
     p = await page(arch, { width: w, height: h }, sch); await p.goto(B + '/');
     for (const k of ['chars', 'party']) { await p.waitForSelector('[data-hometab=' + k + ']'); await p.click('[data-hometab=' + k + ']'); await p.waitForSelector('.htab[data-tab=' + k + '] .artspot'); await arrived(p);
-      ok(at + ' ' + k + ': the picture stays inside its card', await p.evaluate(k => { const n = document.querySelector('.htab[data-tab=' + k + '] .artspot'), c = n.closest('.card'); if (getComputedStyle(c).overflowY === 'clip') return true;
+      ok(at + ' ' + k + ': the picture stays inside its card', await p.evaluate(k => { const n = document.querySelector('.htab[data-tab=' + k + '] .artspot'), c = n.closest('.card'); if (getComputedStyle(c).overflowY === 'clip' || /^inset\(0px? /.test(getComputedStyle(c).clipPath)) return true;
         const m = parseFloat(getComputedStyle(n, '::before').marginTop); return n.getBoundingClientRect().top + m >= c.getBoundingClientRect().top - .5; }, k));
       ok(at + ' an empty ' + k + ' list has its picture', await seen(p, '.htab[data-tab=' + k + '] .artspot')); await shot(p, 'empty-' + k + '-' + at); }
     ok(at + ' empty lists: no errors, every picture there', !p.errs.length && !p.bad.length, [p.errs, p.bad]); await p.context().close();
@@ -69,6 +70,15 @@ const B = watch.B, SHOTS = process.env.SHOTS !== '0';
     p = await page(null, { width: w, height: h }, sch); await p.goto(B + '/no-such-page'); await p.waitForSelector('.lostart'); await arrived(p);
     ok(at + ' 404: the painting is there', [...p.art].some(x => /^lost/.test(x)) && !p.bad.length, [...p.art]); await shot(p, '404-' + at); await p.context().close();
   }
+  // the tables can't be read (offline): the campaign cards stand without a banner, never with an empty strip
+  { const p = await page(pl, { width: 390, height: 844 }, 'dark'); await p.route('**/api/tables', r => r.abort()); await p.goto(B + '/'); await p.waitForSelector('[data-hometab=party]'); await p.click('[data-hometab=party]');
+    await p.waitForSelector('#shared[data-ready]'); ok('no answer about the tables: the campaign card has no empty strip', !!(await p.$('.campcard')) && !(await p.$('.campcard .campban')));
+    await p.unroute('**/api/tables'); await p.context().close(); }
+  // another campaign's painting never shows first over a DM's own picture: the strip waits for this campaign's answer
+  { const p = await page(dm, { width: 1280, height: 900 }, 'dark'), two = (await api('/api/tables', { name: 'Second', dm: true }, dm.tok)).table.id; await p.goto(B + '/dm?table=' + tid); await p.waitForSelector('.dmban[class*="ab-"]');
+    await p.click('#dmallm'); await p.waitForSelector('#dmgo-' + two); let go; const held = new Promise(r => { go = r; });
+    await p.route('**/table_pics/records**', async r => { await held; await r.continue(); }); await p.click('#dmgo-' + two); await p.waitForSelector('.dmban');
+    ok('opening another campaign: no painting before its own answer', !(await p.$('.dmban[class*="ab-"]'))); go(); ok('...then its painting', !!(await p.waitForSelector('.dmban.ab-oneshot'))); await p.context().close(); }
   // a fight on: the enemy list has no painting; the same campaign gets the same banner on both pages
   { const p = await page(dm, { width: 1280, height: 900 }, 'dark'); await p.goto(B + '/dm?table=' + tid); await p.waitForSelector('#dmoparty'); await dmTab(p, 'combat'); await p.waitForSelector('#dmfight'); await p.click('#dmfight'); await p.waitForSelector('#dmend');
     ok('a running fight has no painting on Combat', !await seen(p, '#dmp-combat .artspot'));

@@ -866,7 +866,9 @@ async function loadLists() {
   if (ftok !== null) loadLists.token = ftok;
   loadLists.drawn = true; loadLists.list = list;
   drawLists(list, me, failed);   // the Characters list doesn't wait for the tables
-  const tabs = await tablesP, pics = await picsP; if (tabs && still()) { loadLists.tables = tabs; loadLists.pics = pics || {}; drawLists(list, me, failed); }
+  const tabs = await tablesP, pics = await picsP;
+  if (!tabs && still() && !loadLists.pics) { loadLists.pics = false; drawLists(list, me, failed); }   // offline: cards without a banner, not with an empty strip (#1215)
+  if (tabs && still()) { loadLists.tables = tabs; loadLists.pics = pics || {}; drawLists(list, me, failed); }
   const sh = $('#shared'); if (sh) sh.setAttribute('data-ready', '');   // the server's answer is drawn (tests wait on it)
 }
 // this account's own offline sheet copies (web/sw-register.js keeps sheet-cache-<record id>; never another's)
@@ -1056,7 +1058,7 @@ function drawCampaigns(list, me, row) {
     const pic = t && (loadLists.pics || {})[t.id];   // the table's campaign picture (#536), decorative: the name is under it
     // 🚩 on the picture (#934): a player at the table reports it (web/feedback.js); not its DM or co-DM, whose upload it is
     const rep = pic && !t.dm && !t.codm && window.openFeedback ? `<button type="button" class="campreport" data-report="campimg:${esc(t.id)}" data-label="${esc(k.name)}" aria-label="{{attr:home.camps.report name=${esc(k.name)}}}" title="{{attr:home.camps.reportTip}}"><span aria-hidden="true">🚩</span></button>` : '';
-    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async">${rep}</div>` : `<div class="campban artban${loadLists.pics ? ' ' + window.artBanner(t || { campaign: k.id }) : ''}"></div>`}${secH('🏰', esc(k.name))}
+    return `<section class="card campcard" data-camp="${esc(k.id)}">${pic ? `<div class="campban"><img src="${esc(pic)}" alt="" decoding="async">${rep}</div>` : loadLists.pics === false ? '' : `<div class="campban artban${loadLists.pics ? ' ' + window.artBanner(t || { campaign: k.id }) : ''}"></div>`}${secH('🏰', esc(k.name))}
       ${t && t.dm ? `<p class="small campdm">{{home.camps.youDm}}</p><div class="row campacts">${k.mine.map(c => `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">🎲</span> ${'{{home.camps.playAs name=' + esc(c.name || '{{plain:home.list.character}}') + '}}'}</a>`).join('')}<a class="btn primary" href="/dm?table=${encodeURIComponent(t.id)}"><span aria-hidden="true">🛡️</span> {{home.camps.runDm}}</a></div>` : ''}
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}
