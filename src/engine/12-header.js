@@ -424,12 +424,13 @@ function boardBtn(){
   return '<a class="btn menubtn boardbtn" id="boardbtn" href="/board/'+t.id+'" aria-label="{{attr:board.sheet.openLabel}}" title="{{attr:board.sheet.open}}" style="text-decoration:none"><span aria-hidden="true">🗺️</span></a>';
 }
 function paintBoardBtn(){ const b = $('#boardbtn'); if (!b) return; const h = boardBtn(); if (b.outerHTML !== h) { b.outerHTML = h; fitHdr(true); } }
+// The Spells tab's 📍 Place on map (§8b) needs a table with a map on it (#1240): drawn again when that changes, also when the
+// player picks another table (§23 srSetTable)
+let mapHad = !!boardTable() && boardTable().map !== false;
+function mapPaint(){ const t = boardTable(), now = !!t && t.map !== false; if (now !== mapHad) { mapHad = now; paintSpells(true); } }
 if (typeof window.SHEET.tables === 'function') {
   const askTables = window.SHEET.tables;
-  // (and the Spells tab's 📍 Place on board buttons, §8b, which also need the table: drawn again once it's known)
-  const placeable = () => !!boardTable() && boardTable().map !== false;   // (…and a map on it, #1240)
-  let hadTable = placeable();
-  const afterTables = () => { paintBoardBtn(); const now = placeable(); if (now !== hadTable) { hadTable = now; if (typeof paintSpells === 'function') paintSpells(true); } };
+  const afterTables = () => { paintBoardBtn(); mapPaint(); };
   window.SHEET.tables = function(){ const p = askTables.apply(this, arguments); Promise.resolve(p).then(() => setTimeout(afterTables, 0), () => {}); return p; };
 }
 document.addEventListener('click', e => {

@@ -57,7 +57,7 @@ const B = watch.B;
   ok('the DM\'s fight is saved', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
   await call(d, '/api/board/open', { table: tid });
   // a map on the table: without one the sheets offer no "Place on map" (#1240)
-  { await k.reload(); await k.waitForSelector('#vitals'); await k.waitForFunction(() => SR.table); await k.evaluate(() => { spellAreas(); goTab('spells'); }); await k.waitForSelector('.spell [data-act="cast"]'); await k.waitForTimeout(600);
+  { await k.reload(); await k.waitForSelector('#vitals'); await k.waitForFunction(() => SR.table); await k.evaluate(() => { spellAreas(); goTab('spells'); }); await k.waitForSelector('.spell [data-act="cast"]'); await k.waitForFunction(() => SR.table.map === false && SPELL_AREAS && document.querySelector('a#boardbtn'));
     ok('no map on the table yet: no Place on map, the map button stays', await k.evaluate(() => !document.querySelector('[data-act="boardplace"]') && !!document.querySelector('a#boardbtn')));
     const up = await d.evaluate(async ([t, tk]) => { const c = Object.assign(document.createElement('canvas'), { width: 1400, height: 1400 }); c.getContext('2d').fillRect(0, 0, 1400, 1400);
       const fd = new FormData(); fd.append('file', await new Promise(r => c.toBlob(r, 'image/jpeg', .5)), 'm.jpg'); return (await fetch('/api/board/map/' + t, { method: 'POST', headers: { Authorization: tk }, body: fd })).status; }, [tid, await tok(d)]);

@@ -1129,7 +1129,7 @@ function partyRead(r){
 }
 // one shared item: picture, name, count, who has it equipped, its description in the gear rows' fold
 function partyRow(i, all, deep){
-  const k = rarKey(i.rarity), t = i.desc || i.text, kids = i.isContainer && !deep ? all.filter(x => x.cont === i.id) : [];
+  const k = rarKey(i.rarity), t = i.desc || i.text, kids = i.isContainer && !deep ? all.filter(x => x.cont === i.id && !x.isContainer) : [];
   const worn = i.worn ? '<span class="chip">'+(i.worn === true ? '{{gear.party.equipped}}' : '{{gear.party.equippedBy name='+esc(i.worn)+'}}')+'</span>' : '';
   return '<div class="item partyrow"><span class="n"><span class="iemo" aria-hidden="true">'+itemEmo(i)+'</span><b class="pci'+(k ? ' rar-'+k : '')+'">'+esc(i.name || '{{plain:gear.party.unnamed}}')+'</b>'
     + (i.qty !== 1 ? ' <span class="qty">×'+esc(i.qty)+'</span>' : '')+(worn ? ' '+worn : '')+'</span>'
@@ -1161,7 +1161,7 @@ function partyLoad(){
   if (partyBusy) return partyBusy;
   PARTY_INV = 'busy'; partyPaint();
   const ask = () => window.SHEET.pb.send('/api/ddb/party/' + encodeURIComponent(CHAR_ID), { requestKey: null });
-  return partyBusy = Promise.resolve(window.busyRetry ? window.busyRetry(ask) : ask())   // (D&D Beyond busy: waits its turn, as Sync)
+  return partyBusy = Promise.resolve(window.busyRetry ? window.busyRetry(ask, s => { const n = document.querySelector('.partynote'); if (n && partyBusy) n.textContent = '{{plain:common.sheetLoad.lotsOfPlayersAre s=' + s + '}}'; }) : ask())   // (D&D Beyond busy: waits its turn, as Sync)
     .then(r => { PARTY_INV = partyRead(r); }).catch(e => { PARTY_INV = { err: e && e.status ? String(e.message || '') || '{{plain:gear.party.failed}}' : '{{plain:gear.party.offline}}' }; })
     .finally(() => { partyBusy = null; if (gearSide === 'party') partyPaint(); });
 }

@@ -240,6 +240,7 @@ async function srBoot(pick){
 function srSetTable(id){
   const t = SR.tables.find(x => x.id === id); if (!t || t === SR.table) return;
   SR.table = t; SR.to = 'table'; SR.toUsed = false; ui.rollTable = id; saveUi(); SR.feed = []; srListen(); srRepaint();
+  paintBoardBtn(); mapPaint();   // (§12: the other table has a map, or none)
 }
 // The campaign picture the DM hung on a code table (#554, Menno 1 Dec): its players have no campaign card on the home
 // page, so it shows as a banner on the Rolls card, under the table's name (a D&D Beyond campaign's players see theirs on

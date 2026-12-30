@@ -74,6 +74,8 @@ withBrowser(async browser => {
     await says({ bad: 400, msg: 'D&D Beyond didn\u2019t <b>answer</b>' }, 'didn\u2019t <b>answer', 'a refusal: the server\'s own sentence, as text');
     await says({ r: null }, 'shares nothing yet', 'an odd answer: nothing shared, no crash');
     await says({ busy: 1, r: FULL }, 'Tidebound Lantern', 'D&D Beyond busy: it waits its turn and then shows');
+    { const n = { r: { items: FULL.items.filter(x => [20, 30].includes(x.id)).concat(it(70, 'Pouch', { containerEntityId: 20 }, { isContainer: true })), coins: {}, by: {} } };
+      await says(n, 'Pouch', 'a pouch in the bag shows'); check('…once, on its own', await p.evaluate(() => [...document.querySelectorAll('.partycard .pci')].filter(x => x.textContent === 'Pouch').length === 1)); }
     check('no page errors', !p.errs.length, p.errs);
     { await p.covDone(); await p.context().close(); }
   }
