@@ -8,7 +8,8 @@
 //	POST   /api/patreon/start     signed in: {url} to send the browser to Patreon (state made for this account, 15 min)
 //	GET    /api/patreon/callback  Patreon sends the browser back here; it passes code and state on to the Account card
 //	POST   /api/patreon/finish    signed in, {code, state}: the state must be this account's; the code is swapped for a
-//	                              token that reads the player's membership of our campaign once, then it's dropped
+//	                              token that reads the player's membership of our campaign once, then it's dropped.
+//	                              The same state again gets the first one's result; Patreon isn't asked twice (#1207)
 //	GET    /api/patreon/me        signed in: your own link, storage and badge (nobody reads another player's, R5)
 //	POST   /api/patreon/unlink    signed in: your link goes (perks end; uploads stay)
 //	POST   /api/patreon/webhook   Patreon: a pledge started, changed or ended (signed with PATREON_WEBHOOK_SECRET)
@@ -227,6 +228,9 @@ func patreonCallback(e *core.RequestEvent) error {
 
 // patreonFinish: POST {code, state}, signed in. → {result}: linked, taken (that Patreon account is linked to another
 // account), expired (an old or someone else's link), failed (Patreon refused or didn't answer).
+// A state works once (#1207): a page that sends this again, or two at the same moment, must not hear "failed" about a link
+// that worked, and Patreon takes a code only once. The first stores "started" in once_keys (once_id.go) before it asks
+// Patreon, and its result after; one with the same state that finds "started" waits for that result.
 func patreonFinish(e *core.RequestEvent) error {
 	var in struct{ Code, State string }
 	if err := e.BindBody(&in); err != nil || in.Code == "" || len(in.Code) > 512 {
@@ -237,14 +241,36 @@ func patreonFinish(e *core.RequestEvent) error {
 	if !stateOK(in.State, uid, time.Now()) {
 		return res("expired")
 	}
+	key := func(what string) string { return onceHash("users", uid, "patreon", in.State, what) }
+	again := false
+	if err := e.App.RunInTransaction(func(tx core.App) (err error) {
+		if again, err = onceHas(tx, key("started")); err != nil || again {
+			return err
+		}
+		return onceKeep(tx, key("started"))
+	}); err != nil {
+		e.App.Logger().Error("patreon link start", "err", err.Error())
+		return res("failed")
+	}
+	if again {
+		return res(patreonResult(e, key))
+	}
+	failed := func() error {
+		if err := onceKeep(e.App, key("failed")); err != nil { // (a repeat then says failed after its wait)
+			e.App.Logger().Error("patreon link result", "err", err.Error())
+		}
+		return res("failed")
+	}
 	pid, m, err := patreonIdentity(in.Code)
 	if err != nil {
 		e.App.Logger().Warn("patreon link", "err", err.Error())
-		return res("failed")
+		return failed()
 	}
+	out := "linked"
 	err = e.App.RunInTransaction(func(tx core.App) error {
 		if other, err := tx.FindFirstRecordByFilter(patreonColl, "patreon_id = {:p}", dbx.Params{"p": pid}); err == nil && other.GetString("user") != uid {
-			return errTaken
+			out = "taken"
+			return onceKeep(tx, key(out))
 		}
 		r, err := tx.FindFirstRecordByFilter(patreonColl, "user = {:u}", dbx.Params{"u": uid})
 		if err != nil {
@@ -257,19 +283,41 @@ func patreonFinish(e *core.RequestEvent) error {
 		}
 		r.Set("patreon_id", pid)
 		keep(r, judge(m, patreonTiers()))
-		return tx.Save(r)
+		if err := tx.Save(r); err != nil {
+			return err
+		}
+		return onceKeep(tx, key(out)) // with the link itself: never one without the other
 	})
-	switch {
-	case errors.Is(err, errTaken):
-		return res("taken")
-	case err != nil:
+	if err != nil {
 		e.App.Logger().Error("patreon link save", "err", err.Error())
-		return res("failed")
+		return failed()
 	}
-	return res("linked")
+	return res(out)
 }
 
-var errTaken = errors.New("patreon account linked to another account")
+// patreonWait: how long a repeat waits for the first one's result: longer than Patreon's two calls take at most
+// (patreonHTTP, 10 s each). A variable only for the tests.
+var patreonWait = 25 * time.Second
+
+// patreonResult: what the first finish with this state came to. None in time (a server restart in between): failed, and a
+// new press starts with a new state.
+func patreonResult(e *core.RequestEvent, key func(string) string) string {
+	for end := time.Now().Add(patreonWait); ; {
+		for _, r := range []string{"linked", "taken", "failed"} {
+			if ok, _ := onceHas(e.App, key(r)); ok {
+				return r
+			}
+		}
+		if time.Now().After(end) {
+			return "failed"
+		}
+		select {
+		case <-e.Request.Context().Done(): // nobody waits for the answer any more
+			return "failed"
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
 
 // patreonIdentity swaps the code for a token and reads, once, who the player is on Patreon and their membership of
 // our campaign (nil when not a member). The token is dropped after.
