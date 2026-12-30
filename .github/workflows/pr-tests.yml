@@ -6,6 +6,9 @@
 # `test` job (build + lint, gitleaks, the server tests) without the private modules, which need a secret.
 # Keep the two in step: a change to deploy.yml's test steps belongs here too.
 name: PR tests
+# The commit this run tests (GitHub's merge of the pull request into its base): deploy.yml's tools/tree-tested.js looks for it
+# here, so a landing with the same files doesn't run the server tests again (#1231). Keep the form.
+run-name: PR tests of ${{ github.sha }}
 on:
   pull_request:
     branches: [staging, main]
@@ -21,7 +24,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 18
+    timeout-minutes: 25   # 18 until 30 Dec 2026; the Go tests came with #1231
     permissions:
       contents: read
     steps:
@@ -59,6 +62,16 @@ jobs:
       # The image was built from this checkout's server/, so the binary is current by construction. Docker keeps old file
       # times though, and tools/devserver.sh rebuilds a binary that looks older than server/ (it has no Go or network here).
       - run: touch "$RUNNER_TEMP/pbout/pocketbase" && "$RUNNER_TEMP/pbout/pocketbase" --version
+      # Go with its downloaded packages, from the same `pb` stage: go.mod's version, which the runner doesn't have. Without it
+      # the Go tests can't run, and tools/test.sh fails here (#1231).
+      - name: Go for the Go tests (the Dockerfile's go-bin)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: go-bin
+          platforms: linux/arm64
+          outputs: type=local,dest=${{ runner.temp }}/go
+          cache-from: type=gha,scope=${{ env.APP }}
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
         if: env.WEB_PART == 'web'
@@ -82,8 +95,11 @@ jobs:
           OUT: ${{ runner.temp }}/sheet-tests
           MAILSINK: ${{ runner.temp }}/mailsink.txt
           HTTPS_PROXY: http://127.0.0.1:9
+          GOROOT: ${{ runner.temp }}/go/go
+          GOMODCACHE: ${{ runner.temp }}/go/mod
+          GOPROXY: "off"
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
+        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
       - name: Server log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true

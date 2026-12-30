@@ -36,6 +36,9 @@
 #                               (about 8 minutes)
 #   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Sunday)
+#   bash tools/test.sh modules  build, lint and the few server tests in tools/test/map.json "modules" (about 2 minutes): what CI
+#                               runs on a staging push whose files a green pull request run already tested, because only
+#                               staging builds the private modules in (tools/tree-tested.js, #1231)
 #   bash tools/test.sh stress   build, lint, then server stress and edge tests on their own fresh server (opt-in, not in
 #                               "all"; about 2 minutes): tools/test/web/stress.py
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
@@ -51,7 +54,7 @@ resume=0; parallel=0; args=()
 for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; *) args+=("$a");; esac; done
 part=${args[0]:-all}
 level=all   # smoke and affected run the "all" path, with t() skipping the tests they didn't pick
-case $part in smoke|affected) level=$part; part=all;; esac
+case $part in smoke|affected) level=$part; part=all;; modules) level=$part; part=server;; esac
 fail=0
 # Prints a step heading.
 step(){ echo; echo "== $*"; }
@@ -162,10 +165,11 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   store-clean     the store clean-up drops every kind of counter (#313)
 #   hurt-note       a player's hit is noted before a DM's save can miss it (#1181)
 #   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
+#   tree-tested     when CI may skip a landing's server tests: the proof, and every case without it (tools/tree-tested.js, #1231)
 #   build-check     scoped ASSET_V in icons.js/feedback.js, sw.js exclusions, and warm incremental build reproducibility
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check gates-check tree-tested build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -251,18 +255,19 @@ elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   t stress "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)" python3 tools/test/web/stress.py "$B"
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
-  # (GOTOOLCHAIN=local in CI only: never download a newer Go there. CI's runner Go is older than go.mod's and CI blocks
-  # downloads; the image build compiles with go.mod's Go, and portraittest.py below checks the pictures through the
-  # server. A Claude machine fetches go.mod's Go once, so go-portrait and the Go coverage part really run there.)
-  # (go-portrait: a function so t() can time it; "skipped" counts as a pass)
+  # (GOTOOLCHAIN=local in CI only: never download a newer Go there. CI gets go.mod's Go from the image build (the
+  # Dockerfile's go-bin), so there a Go test that can't run fails: until 30 Dec 2026 both were skipped on every CI run and
+  # counted as a pass (#1231). A Claude machine fetches go.mod's Go once; elsewhere "skipped" still counts as a pass.)
+  # (go-portrait: a function so t() can time it)
+  has_go(){ command -v go >/dev/null || [ -n "${CI:-}" ]; }
   go_portrait(){ GL="${OUT:-/tmp/sheet-tests}-gotest.log"
     if (cd server && GOTOOLCHAIN=${GOTOOLCHAIN:-$([ -n "${CI:-}" ] && echo local || echo auto)} go test -count=1 ${COVERAGE_DIR:+-coverprofile="$COVERAGE_DIR/go.out"} . >"$GL" 2>&1); then echo ok
-    elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"
-    elif grep -qE 'go: download(ing)? go[0-9.]+.*(error|not available|connection|timeout)|toolchain not available' "$GL"; then echo "skipped: go.mod's Go couldn't be downloaded here"
+    elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"; [ -z "${CI:-}" ]
+    elif grep -qE 'go: download(ing)? go[0-9.]+.*(error|not available|connection|timeout)|toolchain not available' "$GL"; then echo "skipped: go.mod's Go couldn't be downloaded here"; [ -z "${CI:-}" ]
     else tail -20 "$GL"; return 1; fi; }
-  command -v go >/dev/null && t moduletest "open core: an invented private module built in answers, the public build has none (#651)" bash tools/test/web/moduletest.sh
+  has_go && t moduletest "open core: an invented private module built in answers, the public build has none (#651)" bash tools/test/web/moduletest.sh
   t secretscan "secret scan (two planted keys stop a push, known test values pass, whole-tree mode, #644)" bash tools/test/web/secretscan.sh
-  command -v go >/dev/null && t go-portrait "own portraits: picture processing (go test, server/portrait_test.go)" go_portrait
+  has_go && t go-portrait "own portraits: picture processing (go test, server/portrait_test.go)" go_portrait
   # The server starts only when this run still has a server or web test to run (smoke and affected may have none).
   if needs_server; then
   # per-address limits off for the run (#365; refused, with a line in the log, without DDB_FIXTURES); LIMITS=on keeps them
