@@ -982,10 +982,9 @@ function giftsTake(l, may){
   giftNews();
 }
 // The same after a look the player didn't ask for. A gift given or taken over changes the counts, and that draws the whole page
-// again: while they type, have a note half written or a drawer open, only the offers and asks go in now, the rest once
+// again: while they type or have a drawer open, only the offers and asks go in now, the rest once
 // their hands are free (a note being typed was gone when a party member accepted a gift and the turn moved).
 const handsFull = () => { const a = document.activeElement; return !!(a && a.matches('#app :is(input,textarea,select,[contenteditable])'))
-  || [...document.querySelectorAll('#app :is(textarea,input[type="text"],input:not([type]))')].some(x => x.value !== x.defaultValue)
   || !!document.querySelector('#app .foldin > :not([hidden]),#app .gmenu:not([hidden]),#jumpmenu:not([hidden])'); };
 function giftsHold(l, may){
   const next = giftsClean(l), late = r => r.state === 'accepted' && !GIFTS.in.some(x => x.id === r.id && x.state === 'accepted');

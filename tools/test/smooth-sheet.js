@@ -2,6 +2,9 @@
 //   dice   Quick shows the number in about a second, as its menu line says (the tap that ends a throw: throw.js)
 //   caster "Not concentrating" is a button in the title line, and says how it works once the list is open; in a fight a
 //          starred spell's Cast button is in view on a phone without a scroll
+//   fight  "Roll Initiative!" stays until this character is in the order, and one tap from it throws the die
+//   aim    the "Aim at" buttons are 44 px high with 8 px between them
+//   note   a note half written, or one being edited, and the cursor in it stay when the page is drawn again (a gift, a sync)
 //   gift   an offer or an ask that comes in: a mark on Gear, a message once, no redraw of the page (e2e-gifts: two real players)
 // Run: node tools/test/smooth-sheet.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 const { check, withBrowser, openSheet, still, shot } = require('./lib');
@@ -47,6 +50,48 @@ withBrowser(async browser => {
     check(at + 'open: it says how it works, over the spells to pick', await s.evaluate(() => /Casting a/.test(document.querySelector('.concbox p').textContent)));
     await shot(s, 'smooth-conc-open-' + width); await s.close2();
   }
+
+  // ── Not in the order yet ──
+  const fight = (p, list, cur = 0) => p.evaluate(([list, cur]) => { SR.table = { id: 'x', name: 'T' }; window.SHEET.trial = false; window.SHEET.watchTable = () => () => {}; window.SHEET.character = window.SHEET.character || { id: 'me' };
+    TR.table = 'x'; trSet({ since: 5, round: 1, cur, at: Date.now(), list: list.map(([n, t, me]) => ({ n, t, c: me ? window.SHEET.character.id : '' })) }, true); }, [list, cur]);
+  const bar = p => p.evaluate(() => { const t = q => { const e = document.querySelector('.turnstrip ' + q); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, b = document.querySelector('.turnroll'), r = b && b.getBoundingClientRect(), s = document.querySelector('.turnstrip').getBoundingClientRect(), w = document.querySelector('.turnwho');
+    return { small: t('.turnround'), who: t('.turnwho'), cut: (() => { const g = document.createRange(); g.selectNodeContents(w); return g.getBoundingClientRect().width > w.getBoundingClientRect().width + .5; })(), roll: !!b, size: r && [Math.round(r.width), Math.round(r.height)], inside: !r || r.right <= s.right && s.right <= innerWidth, say: document.querySelector('.turnbar').getAttribute('aria-label') }; });
+  for (const [width, scheme] of [[320, 'dark'], [390, 'light'], [1280, 'light']]) {
+    const at = '@' + width + ' ', s = await openSheet(browser, 'trial-brute', width, scheme);
+    await fight(s, []); let r = await bar(s);
+    check(at + 'a fight starts: "Roll Initiative!" with a Roll button', /^round 1$/i.test(r.small) && r.who === 'Roll Initiative!' && r.roll, r);
+    await fight(s, [['Goblin Warrior ×11', 15], ['Bartholomew Longbottom the Third', 9]]); r = await bar(s);
+    check(at + 'the first enemy rolled: it stays, whose turn it is stands above it', (width === 320 ? /^round 1$/i : /^round 1\s*, goblin warrior\s+group’s turn$/i).test(r.small) && r.who === 'Roll Initiative!' && r.roll && !r.cut, r);
+    check(at + '… said to screen readers too, and Roll is a full target inside the bar', /Goblin Warrior group’s turn\. Roll Initiative!$/.test(r.say) && r.size[1] >= 44 && r.size[0] >= 44 && r.inside, r);
+    await shot(s, 'smooth-rollinit-' + width);
+    if (width === 390) { await s.evaluate(() => { FEATURES.throwDice = false; }); await s.click('.turnroll'); check(at + 'one tap rolls Initiative', await s.evaluate(() => checkRoll && checkRoll.label === 'Initiative' && !TR.open)); await s.waitForFunction(() => !checkRoll.veil); await shut(s); }
+    await fight(s, [['Goblin Warrior ×11', 15], ['Me', 12, true]]); r = await bar(s);
+    check(at + 'in the order: the turn as before, no Roll button', r.small.toLowerCase() === 'round 1' && /Goblin Warrior\s+group’s turn/.test(r.who) && !r.roll && !/Roll Init/.test(r.say), r);
+    await fight(s, [['Goblin', 15], ['Me', 12, true]], 1); r = await bar(s); check(at + '… and "Your turn!"', r.who === 'Your turn!' && !r.roll, r);
+    check(at + 'fight: no page errors', !s.errs.length, s.errs); await s.close2();
+  }
+
+  // ── Aim at ──
+  for (const width of [320, 390]) {
+    const s = await openSheet(browser, 'trial-mage', width); await s.evaluate(() => { FEATURES.throwDice = false; ui.rollSpeed = 'quick'; document.querySelector('[data-hit]').click(); }); await s.waitForFunction(() => cur && cur.t && !cur.veil && !fxBusy);
+    await s.evaluate(() => { cur.aim = { list: ['Goblin 1', 'Goblin 2', 'Goblin boss with a very long name indeed', 'Wolf', 'Bugbear'].map((n, i) => ({ id: 'c' + i, n })) }; paintCur([]); }); await still(s);
+    const g = await s.evaluate(() => { const R = [...document.querySelectorAll('.aimbtns .btn')].map(b => b.getBoundingClientRect()); let gap = 99;
+      R.forEach((a, i) => R.slice(i + 1).forEach(b => { gap = Math.min(gap, Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom)); })); return { n: R.length, h: Math.min(...R.map(r => r.height)), gap: Math.round(gap * 10) / 10, right: Math.max(...R.map(r => r.right)) }; });
+    check('@' + width + ' the enemies to aim at: 44 px high, 8 px apart, inside the screen', g.n === 5 && g.h >= 44 && g.gap >= 7.9 && g.right <= width, g);
+    await shot(s, 'smooth-aim-' + width); await s.close2();
+  }
+
+  // ── A note half written ──
+  { const s = await openSheet(browser, 'trial-brute', 390); await s.evaluate(() => { goTab('notes'); }); await s.waitForFunction(() => ui.tab === 'notes' && !animating && notesReady);
+    await s.fill('#sesstitle', 'The mine'); await s.click('#note-text'); await s.keyboard.type('The baron lied'); await s.keyboard.press('ArrowLeft'); await s.keyboard.press('ArrowLeft');
+    const at = () => s.evaluate(() => { const t = document.querySelector('#note-text'); return [t.value, document.activeElement === t, t.selectionStart, document.querySelector('#sesstitle').value]; }), n0 = await at();
+    await s.evaluate(() => addedChanged()); check('the page drawn again: the note, its title and the cursor stay', JSON.stringify(await at()) === JSON.stringify(n0) && n0[0] === 'The baron lied' && n0[1], { n0, n1: await at() });
+    await s.evaluate(() => { document.activeElement.blur(); goTab('gear'); }); await s.waitForFunction(() => !animating); await s.evaluate(() => { addedChanged(); goTab('notes'); }); await s.waitForFunction(() => !animating);
+    check('… also when the player looked at Gear meanwhile, and nothing takes the focus there', (await at())[0] === 'The baron lied' && !(await at())[1], await at());
+    await s.click('[data-act="addnote"]'); await s.waitForSelector('[data-act="noteedit"]'); await s.evaluate(() => addedChanged()); check('added: the box is empty and stays so', (await at())[0] === '');
+    await s.click('[data-act="noteedit"]'); await s.fill('#note-edit', 'The baron told the truth'); await s.evaluate(() => addedChanged());
+    check('a note being edited stays open with its new words', await s.evaluate(() => (document.querySelector('#note-edit') || {}).value) === 'The baron told the truth');
+    check('notes: no page errors', !s.errs.length, s.errs); await s.close2(); }
 
   // in a fight on a 390 × 844 phone a starred spell's Cast button is in view without a scroll (it was 952 px down)
   { const f = await openSheet(browser, 'trial-mage', 390, 'light', null); await f.setViewportSize({ width: 390, height: 844 });

@@ -91,6 +91,7 @@ function renderPage(msg){
   // an open roll card stays through a redraw (another device's save that adds or drops an item redraws the page:
   // the attack under way vanished between hit and damage; sync-edge test, 8 Nov). Its clicks are delegated (§20).
   const openDock = $('#dock') && !$('#dock').hidden ? $('#dock') : null;
+  const typed = keepTyped();   // a note half written stays too (#1216: opening Gear, or a sync, took it)
   const vh = vitalsHtml(), crh = condRow(), cbh = condBtn();   // (kept on their elements below: putHtml, §12)
   $('#app').innerHTML =
     '<header class="top"><div class="wrap"><div class="idrow"><button class="crest'+(AVATAR?' pic':'')+'" data-act="reload" title="{{attr:sheet.page.reload}}">'+crestHtml()+'<span class="vh">{{sheet.page.reloadTail}}</span></button><div class="who"><h1'+(String(DATA.name||'').length > 16 ? ' class="long"' : '')+'><button class="namebtn" data-act="reload" title="{{attr:sheet.page.tapToReload}}"><span class="nm">'+esc(DATA.name)+'</span></button></h1>'+whoShort('whodesk')+'</div>'
@@ -116,5 +117,6 @@ function renderPage(msg){
   [['#vitals', vh], ['#condrow', crh], ['#condbtn', cbh]].forEach(([q, h]) => { const e = $(q); if (e) e._html = h; });   // paintVitals skips what didn't change (§12 putHtml)
   bindCrest(); watchTiles(); fitHdr(); applyTabBar(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();
   markPage(...document.querySelectorAll('main .panel, main aside'));   // one walk of the page's text, the header's included (§16, #89)
+  typed();
   applyAllSecOrder(); paneSync();   // a box drawn open by this render (§4)
 }

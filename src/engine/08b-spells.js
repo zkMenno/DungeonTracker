@@ -108,14 +108,14 @@ function concBox(sp){
     + '<div class="concact">'+toggle('{{spells.concentration.change}}')+'<span class="concr">'
     + '<button class="btn small primary" data-save="con" data-conc="1">{{spells.concentration.conSave bonus='+sgn(con.bonus)+'}}</button><button class="btn small" data-act="concend">{{spells.concentration.end}}</button></span></div>'
     + (concOpen ? picker : '')+'</div>';
-  if (lock) return '<p class="concbox small muted">{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}</p>';
-  return concOpen ? '<div class="concbox"><p class="small muted" style="margin:0">{{spells.concentration.castingASpellSets}}</p>'+picker+'</div>' : '';
+  if (lock) return '<p class="concbox lock small muted">{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}</p>';
+  return concOpen ? '<div class="concbox"><p class="small muted">{{spells.concentration.castingASpellSets}}</p>'+picker+'</div>' : '';
 }
 // The right end of the Spellcasting title line: "Not concentrating ▾", which opens the spells to pick; while concentrating (or
 // raging, or without a spell to concentrate on) the word itself, for its explanation.
 const concHead = sp => S.conc || !sp.some(x => x.conc) || RES.some(r => r.toggle && r.toggle.noSpells && S.active[r.key])
   ? '<button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button>'
-  : '<button type="button" class="btn small concopen'+(concOpen ? ' open' : '')+'" style="min-height:var(--tap);margin:-4px 0 -4px auto" data-act="concopen" aria-expanded="'+concOpen+'">{{spells.concentration.notConcentrating}} <span class="cchev" aria-hidden="true">▾</span></button>';
+  : '<button type="button" class="btn small concopen off'+(concOpen ? ' open' : '')+'" data-act="concopen" aria-expanded="'+concOpen+'">{{spells.concentration.notConcentrating}} <span class="cchev" aria-hidden="true">▾</span></button>';
 // ── The concentration check (#346, map mode extras) ──
 // Damage to a caster who's concentrating and still above 0 HP asks for the Constitution save, DC half the damage
 // (rounded down), 10 at least, 30 at most. S.cc keeps the open checks [{dc, sp, at}] (newest last, at most 4); the

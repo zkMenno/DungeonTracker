@@ -85,6 +85,13 @@ function notesPanel(){
     + '<div class="mode"><div class="seg" role="group" aria-label="{{attr:sheet.notes.noteType}}" id="notekinds">'+k('story','{{sheet.notes.story2}}')+k('todo','{{sheet.notes.toDo}}')+'</div><button class="btn primary" data-act="addnote">{{sheet.notes.addNote}}</button><span class="small muted" id="notemsg"></span></div></div>') + '</section>'   // no composer on a shared sheet (#85: CSS alone hid it, and Ctrl+Enter still wrote)
     + '<section class="card"><div class="cardhead"><div class="chips" id="notefilters"></div></div><div class="notelist" id="notelist"><p class="muted" style="margin:0">{{sheet.notes.loadingNotes}}</p></div></section>';
 }
+// Before the page is drawn again (§13): what's typed on the Notes tab, and where the cursor is. Returns what puts it back.
+function keepTyped(){
+  const was = ['note-text', 'sesstitle', 'note-edit', 'note-sess', 'note-stitle'].map(id => document.getElementById(id)).filter(x => x && (x.value !== x.defaultValue || x === document.activeElement))
+    .map(x => ({ id: x.id, v: x.value, y: x.scrollTop, on: x === document.activeElement, a: x.selectionStart, b: x.selectionEnd }));   // (a number box has no selection: null)
+  return () => was.forEach(w => { const x = document.getElementById(w.id); if (!x) return; x.value = w.v; x.scrollTop = w.y;
+    if (w.on) { x.focus({ preventScroll: true }); if (w.a !== null) x.setSelectionRange(w.a, w.b); } });
+}
 // Repaints the note list, filters and the where-it's-saved line. Notes still saving show "saving…".
 // On the party log the DM's pinned entries come first, marked, and a DM's correction says so (#339). Notes by other
 // characters (mine === false) can't be edited or deleted here; on a shared read-only

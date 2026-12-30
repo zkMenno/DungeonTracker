@@ -3,7 +3,8 @@
    server/pb_hooks/table.pb.js, field tables.turns from migration 1763300000_turn_order.js; DM side: web/dm.js)
    Why: the DM keeps the turn order on the DM screen. Players used to have to ask "whose turn is it?". Now, while the DM
    runs a fight, the sheet of every player at that table shows a compact strip under the tiles:
-     "⚔️ ROUND 2 / Your turn!"   "⚔️ ROUND 2 / Gorrak's turn  [You're next]"   "⚔️ ROUND 1 / Roll Initiative!"
+     "⚔️ ROUND 2 / Your turn!"   "⚔️ ROUND 2 / Gorrak's turn  [You're next]"   "⚔️ ROUND 1 / Roll Initiative!  [Roll]"
+   The last one stays until this character is in the order, with whose turn it is in the small line; Roll throws the die.
    Tapping it opens the whole order (names and Initiative totals; a roll made behind the screen shows "?" for the
    number, and the DM's own as "A hidden figure": the DM's device never sends either). No fight → no strip.
    Live: the sheet listens to its table's record (window.SHEET.watchTable), so New fight, Next turn and End fight on
@@ -31,6 +32,8 @@ function trClean(v){
     .map(x => ({ n: x.n, t: Number.isInteger(x.t) ? x.t : null, c: typeof x.c === 'string' ? x.c : '', b: x.b === true, d: x.d === true }));   // b: an enemy at half HP or below (DM tools phase 3: a yes/no, never a number); d: a Name only enemy that's down (#290)
   return { since: +v.since, round: Math.max(1, Math.floor(+v.round) || 1), cur: list.length ? Math.min(list.length - 1, Math.max(0, Math.floor(+v.cur) || 0)) : 0, list };
 }
+// is this character in t's order (they rolled Initiative, or the DM put them in)?
+const trIn = t => t.list.some(x => x.c === window.SHEET.character.id);
 // is it this character's turn in t?
 const trMine = t => !!(t && t.list.length && t.list[t.cur].c === window.SHEET.character.id);
 
@@ -121,28 +124,32 @@ function trStrip(){
   // no word is ever left alone on a line at phone width; a very long name is cut with …, never the "’s turn" after it (#1030; the open list has it whole)
   const next = n > 1 && !mine && L[(T.cur + 1) % n].c === me;
   const whoH = n ? '<span class="turnnm">' + esc(trName(L[T.cur].n)[0]) + '</span>' + esc(trName(L[T.cur].n)[1]) : '';
-  const who = !n ? '{{sheet.turns.rollInit}}' : mine ? '<b>{{sheet.turns.yourTurn}}</b>' : '{{sheet.turns.theirTurn name=' + whoH + '}}';
+  // not in the order yet: "Roll Initiative!" stays, with whose turn it is in the small line above it, and a button that rolls
+  // (#1216: it went as soon as the first enemy had rolled, and the tap that looked like the roll opened a list)
+  const out = !trIn(T), their = '{{sheet.turns.theirTurn name=' + whoH + '}}';
+  const who = out ? '{{sheet.turns.rollInit}}' : mine ? '<b>{{sheet.turns.yourTurn}}</b>' : their;
   const list = TR.open ? '<ol class="turnlist" id="turnlist">' + L.map((x, i) => '<li class="' + (i === T.cur ? 'on' : '') + (x.c === me ? ' me' : '') + '"' + (i === T.cur ? ' aria-current="true"' : '') + '>'
       + '<span class="turnn">' + esc(x.n) + (x.c === me ? ' <span class="small muted">{{sheet.turns.you}}</span>' : '') + (x.b ? ' <span class="turnb small" title="{{attr:sheet.turns.bloodiedHelp}}">🩸&nbsp;{{sheet.turns.bloodied}}</span>' : '') + (x.d ? ' <span class="turnd small muted">{{sheet.turns.down}}</span>' : '') + '</span>'
       + (x.t === null ? '<b class="turnt hid" title="{{attr:sheet.turns.hiddenNum}}" aria-label="{{attr:sheet.turns.hiddenNum}}">?</b>' : '<b class="turnt">' + x.t + '</b>') + '</li>').join('') + '</ol>'
       + '<p class="small muted turnnote">{{sheet.turns.note}}</p>' : '';
-  return '<div class="turnstrip' + (mine ? ' mine' : '') + (TR.open ? ' open' : '') + '"><button type="button" class="turnbar" data-act="trtoggle" aria-expanded="' + TR.open + '"' + (TR.open ? ' aria-controls="turnlist"' : '') + ' aria-label="{{attr:sheet.turns.title}}: ' + esc(trSaid(T)) + '">'
-    + '<span class="emo" aria-hidden="true">⚔️</span><span class="turntxt"><span class="turnround">{{sheet.turns.round n=' + T.round + '}}</span><span class="turnwho">' + who + '</span></span>'
-    + (next ? '<span class="turnnext">{{sheet.turns.onDeck}}</span>' : '') + '<span class="turnchev" aria-hidden="true">' + (TR.open ? '▴' : '▾') + '</span></button>' + list + '</div>';
+  return '<div class="turnstrip' + (mine ? ' mine' : '') + (TR.open ? ' open' : '') + '"><div class="turnrow"><button type="button" class="turnbar" data-act="trtoggle" aria-expanded="' + TR.open + '"' + (TR.open ? ' aria-controls="turnlist"' : '') + ' aria-label="{{attr:sheet.turns.title}}: ' + esc(trSaid(T)) + '">'
+    + (out ? '' : '<span class="emo" aria-hidden="true">⚔️</span>') + '<span class="turntxt"><span class="turnround">{{sheet.turns.round n=' + T.round + '}}' + (out && n ? '<span class="turnby">, ' + their + '</span>' : '') + '</span><span class="turnwho">' + who + '</span></span>'
+    + (next ? '<span class="turnnext">{{sheet.turns.onDeck}}</span>' : '') + '<span class="turnchev" aria-hidden="true">' + (TR.open ? '▴' : '▾') + '</span></button>'
+    + (out ? '<button type="button" class="btn primary turnroll" data-act="rollinit" aria-label="{{attr:sheet.turns.rollInit}}">{{sheet.turns.roll}}</button>' : '') + '</div>' + list + '</div>';
 }
 // the strip's words as one plain line (its button's name for screen readers)
 function trSaid(T){
   const L = T.list, me = window.SHEET.character.id, n = L.length;
-  const what = !n ? '{{plain:sheet.turns.rollInit}}' : trMine(T) ? '{{plain:sheet.turns.yourTurn}}'
+  const what = !n ? '' : trMine(T) ? '{{plain:sheet.turns.yourTurn}}'
     : '{{plain:sheet.turns.theirTurn name=' + trName(L[T.cur].n).join('') + '}}' + (n > 1 && L[(T.cur + 1) % n].c === me ? '. {{plain:sheet.turns.onDeck}}' : '');
-  return '{{plain:sheet.turns.round n=' + T.round + '}}. ' + what;
+  return ['{{plain:sheet.turns.round n=' + T.round + '}}', what, trIn(T) ? '' : '{{plain:sheet.turns.rollInit}}'].filter(Boolean).join('. ');
 }
 // Redraws the strip in place (keeps the focus on it when it had it). pulse: it just became your turn.
 function trPaint(pulse){
   const el = $('#turnstrip'); if (!el) return;
-  const had = document.activeElement && el.contains(document.activeElement);
+  const had = document.activeElement && el.contains(document.activeElement), roll = had && document.activeElement.matches('.turnroll');
   el.innerHTML = trStrip();
-  if (had) { const b = el.querySelector('.turnbar'); if (b) b.focus({ preventScroll: true }); }
+  if (had) { const b = (roll && el.querySelector('.turnroll')) || el.querySelector('.turnbar'); if (b) b.focus({ preventScroll: true }); }
   if (pulse && !reduceMotion()) { const s = el.querySelector('.turnstrip'); if (s) { s.classList.add('pulse'); setTimeout(() => s.classList.remove('pulse'), 1600); } }
 }
 // a tap on the strip (§20): open or close the whole order

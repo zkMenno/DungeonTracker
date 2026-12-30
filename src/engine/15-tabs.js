@@ -218,12 +218,11 @@ function tabEdges(){
 function giftMark(){
   const nav = $('#tabs'), w = $('#tabwrap'), t = nav && nav.querySelector('.tab[data-tab="gear"]'); if (!t || !w) return;
   const on = !VIEW && giftOffers().length + giftAsks().length > 0;
-  const put = (el, yes, in_) => { const m = el.querySelector('.giftmark'); if (m && !yes) m.remove(); else if (yes && !m) el.insertAdjacentHTML('beforeend', '<span class="giftmark dot e" style="position:absolute;'+in_+'</span>'); };
-  if (on) t.style.position = 'relative';
-  put(t, on, 'top:3px;right:6px"><span class="vh">, {{gear.gift.title}}</span>');
+  const put = (el, yes, words) => { const m = el.querySelector('.giftmark'); if (m && !yes) m.remove(); else if (yes && !m) el.insertAdjacentHTML('beforeend', '<span class="giftmark dot e"'+(words ? '><span class="vh">, '+words+'</span>' : ' aria-hidden="true">')+'</span>'); };
+  put(t, on, '{{gear.gift.title}}');
   const m = on ? t.querySelector('.giftmark').getBoundingClientRect() : null, n = nav.getBoundingClientRect();
   ['l', 'r'].forEach(k => { const a = w.querySelector('.tabarrow.' + k); if (!a) return; const can = w.classList.contains('can-' + k);
-    put(a, on && can && ui.tab !== 'gear' && (k === 'r' ? m.left > n.right - 34 : m.right < n.left + 34), 'top:-3px;right:-3px" aria-hidden="true">'); });
+    put(a, on && can && ui.tab !== 'gear' && (k === 'r' ? m.left > n.right - 34 : m.right < n.left + 34)); });
 }
 function bindTabs(){
   const pn = $('#panes'); if (pn && TAB_MOVE) pn.addEventListener('touchmove', TAB_MOVE, {passive:false});   // the swipe (above)
