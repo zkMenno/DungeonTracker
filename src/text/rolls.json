@@ -88,6 +88,7 @@
     "close": "Close",
     "step1DidIt": "<b>🎯 Step 1: Did it hit?</b> Meet or beat the target’s AC.",
     "aNatural20Always": "A natural 20 always hits.",
+    "weaponToo": "On a hit, add your weapon’s damage.",
     "aNatural1Always": "A natural 1 always misses.",
     "toHitVsAc": "to hit vs AC",
     "natural20ACrit": "⚓ Natural 20: a crit!",

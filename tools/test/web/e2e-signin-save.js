@@ -72,6 +72,7 @@ const B = watch.B;
   ok('a tracker too big to send: the "isn\'t saving" bar shows', /isn’t saving/.test(await bar()), await bar());
   await p.evaluate(() => { delete S.bigTest; S.hp = 12; save(); });
   const t2 = Date.now(); while (Date.now() - t2 < 15000 && await hp() !== 12) await p.waitForTimeout(500);
+  await p.waitForFunction(() => { const o = document.querySelector('.offline'); return !o || o.hidden; }, null, { timeout: 5000 }).catch(() => {});   // (the server has it a moment before the page hears so, #1246)
   ok('…and once it fits again the next change goes and the bar goes', await hp() === 12 && !(await bar()), { hp: await hp(), bar: await bar() });
   ok('no page errors', !p.errs.length, p.errs);
   await b.close();

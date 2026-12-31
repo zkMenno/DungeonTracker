@@ -140,6 +140,7 @@
     "close": "Screen-reader label: Close",
     "step1DidIt": "Title: 🎯 Step 1 · Did it hit? Meet or beat the target’s AC.",
     "aNatural20Always": "Text: A natural 20 always hits.",
+    "weaponToo": "Text: a spell cast with a weapon (True Strike): the weapon's damage comes on top.",
     "aNatural1Always": "Text: A natural 1 always misses.",
     "toHitVsAc": "Small print: to hit vs AC",
     "natural20ACrit": "Text: ⚓ Natural 20: a crit!",

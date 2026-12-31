@@ -384,7 +384,7 @@ function curSheetHtml(anim){
   let h = '<span hidden data-flow></span><div class="head"><span class="title">'+esc((o.title||w.name)+modeTxt)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.attack.close}}">×</button></div>';
   const veil = c.veil === view;   // veil: the sheet is up, the dice aren't rolled yet
   if (view==='hit') {
-    h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+'</div>';
+    h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+(w.byWeapon ? '<br>{{rolls.attack.weaponToo}}' : '')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     if (o.why) h += o.why;   // rolled with advantage / disadvantage by itself (attackGo): the conditions or feature that say so
     h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>{{rolls.attack.toHitVsAc}}</small></span>'
@@ -402,6 +402,8 @@ function curSheetHtml(anim){
       h += castOfferRow(w);   // a spell attack just cast: its class's after-cast offer (Wild Magic Surge, §8c)
       h += boostBox([inspItem('inspre','d20'), !hasBoost(c,'bless') && blessItem(), !hasBoost(c,'bardic') && bardItem()]);
       const more = o.queue && o.queue.length;
+      // a spell with no damage of its own (True Strike below level 5: the weapon does it, #1261), and nothing that adds some
+      if (!more && w.spell && !parseDice(w.dice).n && !w.dmgMod && !ridersFor(w, c, 'dmg').length) return h + '<div class="nextrow navrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
       h += '<div class="nextrow navrow"><button class="btn" data-act="'+(more?'nextatk':'close')+'">'+(more?'{{rolls.attack.missedNext}}':'{{rolls.attack.missed}}')+'</button><span class="dmgbtns">'+(w.versatile ? nb('rolldmg','{{rolls.attack.oneHanded}}',' data-v="main"')+nb('rolldmg','{{rolls.attack.twoHanded}}',' data-v="two"') : nb('rolldmg','{{rolls.attack.rollDamage}}',' data-v="main"'))+'</span></div>';
     } else {
       h += '<div class="nextrow navrow"><span></span><button class="btn" data-act="rollview" data-v="dmg">'+navLabel('next','{{rolls.attack.damageRoll}}')+'</button></div>';
@@ -409,15 +411,17 @@ function curSheetHtml(anim){
   } else {
     // 2024 Potent Cantrip (SRD 5.2, School of Evocation): a cantrip's missed attack still does half its damage (#180)
     const ws = D.potent === 2024 && w.spell && spellBy(w.name), potent = !!ws && !ws.level && !!c.t;
-    h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> '+(potent ? (veil ? '{{rolls.attack.potentMiss}}' : '{{rolls.attack.potentMissHalf half='+Math.floor(curDmg()/2)+'}}') : '{{rolls.attack.onlyIfItHit}}')+'</div>';
+    h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> '+(potent ? (veil ? '{{rolls.attack.potentMiss}}' : '{{rolls.attack.potentMissHalf half='+Math.floor(curDmg()/2)+'}}') : w.byWeapon ? '{{rolls.attack.weaponToo}}' : '{{rolls.attack.onlyIfItHit}}')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
-    h += '<div class="nums"><span class="n dmgn'+(anim.includes('dmg')?'':' still')+'">'+(veil?'?':curDmg())+'<small>'+(dmgIcon(w.dmgType) ? dmgIcon(w.dmgType)+' ' : '')+'<button type="button" class="term dt" data-term="'+esc(dmgTerm(w.dmgType))+'">'+esc((w.dmgType||'{{plain:rolls.attack.unknownType}}').toLowerCase())+'</button>'+(Object.values(d.rid||{}).some(x => x.type && x.type.toLowerCase() !== String(w.dmgType||'').toLowerCase() && (x.vals.length || x.flat)) ? ' {{rolls.attack.more}}' : ' {{rolls.attack.afterType}}')+'</small></span>'
+    // a spell without damage dice has no line of its own: only what adds to it, and the total wears that type (#1261)
+    const own = !w.spell || d.wd.length || d.flat, type = own ? w.dmgType : (Object.values(d.rid||{})[0] || {}).type || w.dmgType;
+    h += '<div class="nums"><span class="n dmgn'+(anim.includes('dmg')?'':' still')+'">'+(veil?'?':curDmg())+'<small>'+(dmgIcon(type) ? dmgIcon(type)+' ' : '')+'<button type="button" class="term dt" data-term="'+esc(dmgTerm(type))+'">'+esc((type||'{{plain:rolls.attack.unknownType}}').toLowerCase())+'</button>'+(Object.values(d.rid||{}).some(x => x.type && x.type.toLowerCase() !== String(type||'').toLowerCase() && (x.vals.length || x.flat)) ? ' {{rolls.attack.more}}' : ' {{rolls.attack.afterType}}')+'</small></span>'
       + (curCrit() ? '<span class="flag">{{rolls.attack.critDiceDoubled}}</span>' : '') + '</div>';
     if (veil) {
-      h += '<div class="bd dmgl"><div class="ln"><span class="lb">'+esc(d.variant==='two'?'{{plain:rolls.attack.twoHanded2}}':w.name)+'</span><span class="dc">'+d.wdie+'</span> '+d.wd.map(()=>'<b class="die q">?</b>').join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>?</b></div></div>';
+      if (own) h += '<div class="bd dmgl"><div class="ln"><span class="lb">'+esc(d.variant==='two'?'{{plain:rolls.attack.twoHanded2}}':w.name)+'</span><span class="dc">'+d.wdie+'</span> '+d.wd.map(()=>'<b class="die q">?</b>').join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>?</b></div></div>';
       return h;
     }
-    let bd = '<div class="ln hang"><span class="lb">'+esc(d.variant==='two'?'{{plain:rolls.attack.twoHanded2}}':w.name)+'</span><span class="lnv"><span class="dc">'+d.wdie+'</span> '+d.wd.map(v=>dieF(v,'wd')).join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>'+(sum(d.wd)+d.flat)+'</b></span>'
+    let bd = !own ? '' : '<div class="ln hang"><span class="lb">'+esc(d.variant==='two'?'{{plain:rolls.attack.twoHanded2}}':w.name)+'</span><span class="lnv"><span class="dc">'+d.wdie+'</span> '+d.wd.map(v=>dieF(v,'wd')).join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>'+(sum(d.wd)+d.flat)+'</b></span>'
       + (d.alt ? '<span class="rn">{{rolls.attack.savageRerolled kept='+sum(d.wd)+' other='+sum(d.alt)+'}}</span>' : '') + '</div>';
     if (d.gwf && d.raw && d.raw.some(v => v < 3)) bd += '<div class="ln"><span class="rn lnote" style="padding-left:0;flex-basis:auto">{{rolls.attack.greatWeaponFightingRolled rolls='+d.raw.join(', ')+'}}</span></div>';
     bd += riderLines(d.rid) + srMark(d.srv) + (veil ? '' : aimDmgHtml(c));
