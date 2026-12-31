@@ -38,7 +38,7 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
   const page = async (vp) => { const ctx = await b.newContext({ viewport: vp || { width: 390, height: 844 }, colorScheme: 'dark', locale: 'en-GB' });
     const p = await ctx.newPage(); p.setDefaultTimeout(20000); p.errs = []; watch(p, p.errs); return p; };
   const signedIn = async (email, vp) => { const p = await page(vp); await p.goto(B + '/#signin'); await p.waitForSelector('#login'); await p.fill('input[name=email]', email);
-    await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', watch.PW); await p.click('#pwgo'); await p.waitForSelector('#add'); return p; };
+    await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', watch.PW); await p.click('#pwgo'); await p.waitForSelector('#add', { state: 'attached' }); return p; };
   // the Campaigns tab, once the server's answer is drawn (data-ready on the list)
   const camps = async p => { await p.click('[data-hometab=party]'); await p.waitForSelector('#shared[data-ready]'); };
   const card = (p, camp) => p.$('.campcard[data-camp="' + camp + '"]');
@@ -100,6 +100,8 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     const ren = await account('cren', [WREN]);
     const r = await signedIn(ren.email);
     await camps(r);
+    { await r.route('**/api/tables', x => x.abort()); await r.reload(); await r.waitForSelector('#add', { state: 'attached' }); await camps(r); ok('4. the campaigns can\'t be read: says so, not "No campaigns yet"', /wouldn’t load/.test(await r.textContent('#shared')) && !/No campaigns yet/.test(await r.textContent('#shared')), await r.textContent('#shared'));
+      await r.unroute('**/api/tables'); await r.reload(); await r.waitForSelector('#add', { state: 'attached' }); await camps(r); await r.waitForSelector('.campempty'); }
     ok('4. no campaign yet: an empty state that says what to do (not "No party yet")', !(await r.$('.campcard')) && !/No party yet/.test(await r.textContent('#shared')));
     await shot(r, 'empty-390');
     wren(CAMP);   // Wren joins Saltreach Crossing on D&D Beyond (within the server's 5-minute memory of the old answer)
@@ -129,6 +131,20 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     ok('5. a Dungeon Tracker table code: you sit down', /Thursday group/.test(m), m);
     { const s = (await api('/api/collections/memberships/records?perPage=50&filter=' + encodeURIComponent("table='" + T.table.id + "'"), null, su)).j.items.map(x => x.character);
       ok('5. …the server has the seat', s.includes(ann.chars[0].id), s); }
+    // #1236: the way on from "sat down", one tap to the sheet or the map, and the quick campaign gets a card
+    { const L = await a.$$eval('#campjoinmsg a', x => x.map(n => [n.textContent.trim(), n.getAttribute('href'), n.getBoundingClientRect().height >= 44, n.className.includes('primary')]));
+      ok('5b. …with Open character and Open map, the map first in line on the right', L.length === 2 && /Open character/.test(L[0][0]) && /\/900000002$/.test(L[0][1]) && /Open map/.test(L[1][0]) && L[1][1] === '/board/' + T.table.id && L.every(x => x[2]) && L[1][3] && !L[0][3], L);
+      for (const [w, cs] of [[390, 'dark'], [390, 'light'], [320, 'light'], [1280, 'light']]) { await a.setViewportSize({ width: w, height: 844 }); await a.emulateMedia({ colorScheme: cs }); await watch.still(a); await a.locator('#campjoinmsg').scrollIntoViewIfNeeded(); await a.screenshot({ path: watch.shot('campaigns-sat-' + w + '-' + cs + '.png') }); }
+      await a.setViewportSize({ width: 390, height: 844 }); await a.emulateMedia({ colorScheme: 'dark' });
+      const q = '.campcard[data-camp="' + T.table.id + '"]'; await a.waitForSelector(q);
+      ok('5b. the quick campaign has a card: its name, Pip at the table, nothing to verify', await a.$eval(q, el => /Thursday group/.test(el.textContent) && /Pip Mossbottom/.test(el.textContent) && !!el.querySelector('.joined') && !!el.querySelector('.campopen') && !el.querySelector('[data-claim]') && !/D&D Beyond campaign/.test(el.textContent)));
+      await a.reload(); await a.waitForSelector('#add', { state: 'attached' }); await camps(a); ok('5b. …also after a reload, beside the D&D Beyond campaign', !!(await a.$(q)) && !!(await card(a, CAMP)));
+      await a.locator(q).scrollIntoViewIfNeeded(); for (const w of [390, 320, 1280]) { await a.setViewportSize({ width: w, height: 844 }); await watch.still(a); await a.locator(q).screenshot({ path: watch.shot('campaigns-quick-' + w + '.png') }); } await a.setViewportSize({ width: 390, height: 844 });
+      const dp = await signedIn(dm.email); await camps(dp); ok('5b. …the DM\'s own Campaigns tab has it with Run as DM', await dp.$eval(q, el => el.querySelector('.campacts a').getAttribute('href')) === '/dm?table=' + T.table.id); await dp.context().close();
+      const un = await signedIn(una.email); await camps(un); ok('5b. …nobody else sees it', !(await un.$(q))); await un.context().close();
+      await a.evaluate(() => localStorage.removeItem('dt-board-back')); await join(a, T.code); ok('5b. sitting down alone leaves the map\'s ← as it was', await a.evaluate(() => !localStorage.getItem('dt-board-back'))); await a.click('#campjoinmsg a.primary'); await a.waitForURL('**/board/' + T.table.id);
+      const back = await a.waitForFunction(() => [...document.querySelectorAll('a')].find(x => /\/900000002$/.test(x.getAttribute('href') || '')), null, { timeout: 15000 }).then(() => true, () => false); ok('5b. Open map: one tap to the map, whose ← goes to the sheet', back);
+      await a.goto(B + '/'); await a.waitForSelector('#add', { state: 'attached' }); await camps(a); }
     m = await join(a, 'hello there');
     ok('5. anything else: says what it takes', /link|code/i.test(m), m);
     await shot(a, 'join-390');

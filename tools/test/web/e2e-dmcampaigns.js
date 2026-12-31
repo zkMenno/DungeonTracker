@@ -106,7 +106,11 @@ const { B, ok, call, until, poll } = watch;
     // ── a player joins with the code; the co-DM's list ──
     const p = await watch.make(b, 'dmcp' + t + '@example.test', { width: 390, height: 844 }, true, O); await watch.addChar(p, 'https://www.dndbeyond.com/characters/900000002');
     ok('(a player joins with the code)', await watch.joinCode(p, codeA) === A); await watch.openTable(d, 'overview', A);
-    ok('…then the code card on the Overview is gone', await until(d, () => document.querySelector('#dmoparty .dmopl') && !document.querySelector('#dmoparty .dmcode')));
+    ok('…then the code stays on the Overview, in one row under the party, with where to type it (#1236)', await until(d, c => { const n = document.querySelector('#dmoparty .dmopl + .dmcode.sm'); return !!n && n.querySelector('code').textContent === c && n.textContent.includes('type it at ' + location.host + '/map') && n.querySelector('[data-copy]').dataset.copy === c; }, codeA));
+    for (const [w, cs] of [[1280, 'light'], [390, 'dark'], [390, 'light'], [320, 'light']]) { await d.setViewportSize({ width: w, height: 844 }); await d.emulateMedia({ colorScheme: cs }); await watch.still(d); await d.locator('#dmoparty').scrollIntoViewIfNeeded(); await d.screenshot({ path: watch.shot('dmcode-' + w + '-' + cs + '.png') });
+      ok('…at ' + w + ' px, ' + cs + ': Copy is 44 px high, nothing wider than the page', await d.evaluate(() => document.querySelector('#dmoparty .dmcode [data-copy]').getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth), await d.evaluate(() => document.querySelector('#dmoparty .dmcode [data-copy]').getBoundingClientRect().height)); }
+    await d.emulateMedia({ colorScheme: 'light' });
+    ok('…a code on that page: the player lands on the map', await (async () => { const q = await p.context().newPage(); await q.goto(B + '/map'); await q.fill('#jcode', codeA); await q.click('#jgo'); return q.waitForURL('**/board/' + A).then(() => true, () => false).finally(() => q.close()); })());
     await call(d, '/api/tables/codm', { table: A, character: p.cid }); await p.goto(B + '/dm'); await list(p); const co = await p.textContent('.dmcamp');
     ok('the co-DM\'s list: the campaign they help run', (await p.$$('.dmcamp')).length === 1 && /co-DM/.test(co) && /1 character/.test(co), co);
     await p.click('.dmcamp a'); await p.waitForSelector('.dmtabs'); ok('…opens without the DM\'s own parts', !(await p.$('[data-dmtab="npcs"], .dmcode, #dmleave')) && !!(await p.$('.dmall')));

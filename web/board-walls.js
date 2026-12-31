@@ -253,9 +253,9 @@
     const dm = isDm(), door = at.i && it.k === 'd', s = it.s || 'c', items = [];
     if (!dm && (!door || s === 'l')) return null;   // (players: no locked door; the server sends them no door under fog, #770)
     if (door) for (const [v, t] of [['o', '{{plain:board.menu.open}}'], ['c', '{{plain:board.menu.close2}}'], ['l', '{{plain:board.menu.lock}}']]) if (v !== s && (dm || v !== 'l')) items.push({ t, run: () => doorTo(m, it, v) });
-    const title = at.l ? '{{plain:board.walls.light}}' : it.k === 'd' ? '{{plain:board.walls.door}}' : it.k === 'n' ? '{{plain:board.walls.window}}' : '{{plain:board.walls.wall}}';
+    const title = nameOf(at, it);
     if (dm) items.push({ t: '{{plain:board.menu.remove}}', run: () => { if (st.sel && st.sel.map === m.id && (st.sel.i === at.i || st.sel.l === at.l)) st.sel = null;
-      edit(m, at.i ? { walls: { rm: [at.i] } } : { lights: { rm: [at.l] } }, () => st.ctx.toast('{{plain:board.menu.removed what=' + title + '}}')); } });
+      removeOne(m, at); } });
     // Edit map (#538 job 3): the Walls tools, Edit, this one picked
     const editIt = () => { const btn = $('#bwallbtn'); if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click(); st.tool = 'edit'; st.chain = null; st.sel = at; draw(); paint(); };
     return { title, items, edit: dm ? editIt : null };
@@ -317,10 +317,15 @@
     if (e.key === 'Escape' && st.open) { close(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && st.open && st.sel) { e.preventDefault(); removeSel(); }
   }
+  const nameOf = (at, it) => at.l ? '{{plain:board.walls.light}}' : it.k === 'd' ? '{{plain:board.walls.door}}' : it.k === 'n' ? '{{plain:board.walls.window}}' : '{{plain:board.walls.wall}}';
+  // the toast's Undo lays the same line or light again, with its own id, on the map as it is then
+  function removeOne(m, at) {
+    const k = at.i ? 'walls' : 'lights', it = m[k].find(x => x.i === (at.i || at.l)); if (!it) return;
+    edit(m, { [k]: { rm: [it.i] } }, () => B.menu.gone(nameOf(at, it), () => { const now = st.maps.find(x => x.id === m.id); if (now && !now[k].some(x => x.i === it.i)) edit(now, { [k]: { add: [it] } }); }));
+  }
   function removeSel() {
     const m = st.sel && st.maps.find(x => x.id === st.sel.map); if (!m) return;
-    const body = st.sel.i ? { walls: { rm: [st.sel.i] } } : { lights: { rm: [st.sel.l] } };
-    st.sel = null; edit(m, body);
+    const at = st.sel; st.sel = null; removeOne(m, at);
   }
   const chip = (act, val, lab, on, extra) => '<button type="button" class="bb" data-wact="' + act + '" data-v="' + val + '" aria-pressed="' + !!on + '"' + (extra || '') + '>' + lab + '</button>';
   const lightOptions = cur => '<option value="">{{board.walls.off}}</option>' + PRESETS.map(([b, d, n]) => '<option value="' + b + '/' + d + '"' + (cur && cur.b === b && cur.d === d ? ' selected' : '') + '>' + n + ', ' + radiusText(b, d) + '</option>').join('')
@@ -421,7 +426,7 @@
     if (!isDm()) return;
     if (st.busy) { st.ctx.toast('{{plain:board.walls.vttBusy}}'); return; }
     if (file.size > VTT_MAX) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad'); return; }
-    st.busy = true; const t = st.ctx.toast('{{plain:board.walls.vttReading}}');   // one toast, changed in place as it goes (#538 job 4)
+    st.busy = true; const t = st.ctx.toast('{{plain:board.walls.vttReading}}', 'stay');   // one toast, changed in place as it goes (#538 job 4)
     try {
       let j; try { j = JSON.parse(await file.text()); } catch (_) { j = null; }
       if (!j || typeof j !== 'object' || typeof j.image !== 'string' || !j.resolution) { st.ctx.toast('{{plain:board.walls.vttBad}}', 'bad', t); return; }
@@ -435,7 +440,7 @@
       if (!pic) { st.ctx.toast('{{plain:board.walls.vttDevice}}', 'bad', t); return; }   // a picture this device can't open (too big for a phone), or none
       if (pic.size > room) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad', t); return; }
       const fd = new FormData(); fd.append('vtt', data); fd.append('file', pic);
-      st.ctx.toast('{{plain:board.maps.uploading}}', '', t);
+      st.ctx.toast('{{plain:board.maps.uploading}}', 'stay', t);
       const r = await window.onceSend(st.ctx.pb, '/api/board/map/' + st.ctx.tid, fd);
       // the grid: the file's squares, or the map scaled to the board's (a map is already there)
       const v = r.vtt || {}, ppg = +v.sq || 0, others = st.maps.filter(m => m.id !== r.id).length;

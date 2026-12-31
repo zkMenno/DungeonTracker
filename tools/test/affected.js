@@ -112,17 +112,23 @@ if (level === 'orphans') {
   if (u.length) { u.forEach(f => console.log('FAIL ' + f + ' matches no rule in tools/test/map.json, so every affected run would be ALL: give it a rule ("tests": [] when none apply)')); process.exit(1); }
   console.log('PASS orphans: every file in tools/test/ is in a level or LINT_CHECKS, or listed in map.json "notTests"; every file in the repo has a map.json rule'); process.exit(0);
 }
-if (level === 'names') { for (const g of ['sheets', 'server', 'web']) for (const n of groups[g]) console.log(`${g}\t${n}`); process.exit(0); }
-if (level !== 'smoke' && level !== 'affected') { console.error('usage: affected.js smoke|affected [base]|names'); process.exit(2); }
-const plain = map.rules.flatMap(r => r.tests).filter(t => t[0] !== '@' && !t.includes('*'));
-const unknown = [...map.smoke, ...Object.keys(map.needs), ...Object.values(map.needs).flat(), ...plain].filter(n => !all.includes(n));
-if (unknown.length) { console.error('map.json names tests tools/test.sh doesn\'t have: ' + unknown.join(' ')); process.exit(2); }
-let set = new Set(map.smoke);
-if (level === 'affected') {
-  const a = affected(process.argv[3] || process.env.AFFECTED_BASE || 'origin/staging');
-  if (!a) { console.log('ALL'); process.exit(0); }
-  a.forEach(n => set.add(n));
+// Written in one go and left only once it is out: with process.exit right after console.log, a script that reads this from node
+// (shards.js) got a list that was cut off, now and then, on a busy machine.
+if (level === 'names') {
+  process.stdout.write(['sheets', 'server', 'web'].flatMap(g => [...groups[g]].map(n => `${g}\t${n}\n`)).join(''), () => process.exit(0));
+} else pick();
+function pick() {
+  if (level !== 'smoke' && level !== 'affected') { console.error('usage: affected.js smoke|affected [base]|names'); process.exit(2); }
+  const plain = map.rules.flatMap(r => r.tests).filter(t => t[0] !== '@' && !t.includes('*'));
+  const unknown = [...map.smoke, ...Object.keys(map.needs), ...Object.values(map.needs).flat(), ...plain].filter(n => !all.includes(n));
+  if (unknown.length) { console.error('map.json names tests tools/test.sh doesn\'t have: ' + unknown.join(' ')); process.exit(2); }
+  let set = new Set(map.smoke);
+  if (level === 'affected') {
+    const a = affected(process.argv[3] || process.env.AFFECTED_BASE || 'origin/staging');
+    if (!a) { console.log('ALL'); process.exit(0); }
+    a.forEach(n => set.add(n));
+  }
+  for (const n of [...set]) for (const d of map.needs[n] || []) set.add(d);
+  // in tools/test.sh's order, so a reader sees the run as it will happen
+  console.log(all.filter(n => set.has(n)).join('\n'));
 }
-for (const n of [...set]) for (const d of map.needs[n] || []) set.add(d);
-// in tools/test.sh's order, so a reader sees the run as it will happen
-console.log(all.filter(n => set.has(n)).join('\n'));

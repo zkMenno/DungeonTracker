@@ -9,9 +9,10 @@
    character's as "Taken". Nothing reaches the sheet here: the DM's Hand out writes the items (accepted DM gifts and
    their added items) and the coins into the play record on the server, and the sheet picks them up through its normal
    load and sync (§21, §11 giftsLoad). After Hand out the card says so in one line until the page is left.
+   The card is above the tabs, so a player who has scrolled down gets a short message with Open, on every tab (#1236).
    Opening and picking need a connection (the server checks stock and the share mode in one transaction).
    Defines: CH, chListen, chCard, chPaint. Relies on: SR, srActive (§23), window.SHEET.chests, esc, $ (§2), gearToast,
-   giftsLoad (§11), reduceMotion (§4). Called from srListen (§23) whenever the table changes; drawn by render (§13).
+   giftsLoad (§11), reduceMotion (§4), backLayers (§24). Called from srListen (§23) whenever the table changes; drawn by render (§13).
    ============================================================================ */
 // var, not const: render() (§13) draws the card's box and may run before this section has
 var CH = { table: '', list: [], first: true, unsub: null, busy: false, anim: new Set(), done: new Set(), look: new Set() };
@@ -21,18 +22,40 @@ function chListen(){
   if (want === CH.table) return;
   if (CH.unsub) { try { CH.unsub(); } catch (_) {} CH.unsub = null; }
   CH.table = want; CH.list = []; CH.first = true; CH.anim.clear(); CH.done.clear(); chPaint();
-  if (want) CH.unsub = api.watch(want, list => { if (CH.table === want) chTake(list); });
+  if (want) CH.unsub = api.watch(want, list => { if (CH.table === want) chTake(list); }, () => srOff(want));
 }
 // a fresh list (or one chest from a route's answer): placed → open plays the opening, a chest handed out while this
 // page watched keeps its one line, and the gifts are read again (their added items come with the play record)
 function chTake(list){
   const was = new Map(CH.list.map(c => [c.id, c.state]));
   let handed = false;
+  // new to this page: just placed (a DM's or co-DM's own sheet knew it as a draft), or still closed when the page came back scrolled down
+  const fresh = list.filter(c => (was.get(c.id) || 'draft') === 'draft' && (c.state === 'placed' || (c.state === 'open' && !CH.first)));
   list.forEach(c => { const w = was.get(c.id); if (CH.first || !w) return;
     if (w === 'placed' && c.state === 'open' && !reduceMotion()) CH.anim.add(c.id);
     if (w !== 'done' && c.state === 'done') { CH.done.add(c.id); handed = true; } });
   CH.list = list; CH.first = false; chPaint();
   if (handed && typeof giftsLoad === 'function') giftsLoad();
+  fresh.forEach(c => chTell(c.id));
+}
+// ── A chest whose card is out of sight (#1236): "New chest: Bandit loot", with Open, on every tab ──
+// It waits for an open window (a tap there would open the chest behind it) and for another note's Undo.
+const chEl = id => [...document.querySelectorAll('#chestbox .chestcard')].find(x => x.dataset.chest === id);
+function chInSight(el){
+  const r = el.querySelector('.chhead').getBoundingClientRect();
+  return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));   // (not under the sticky header either)
+}
+function chTell(id){
+  const c = CH.list.find(x => x.id === id), el = chEl(id), dk = $('#dock');
+  if (!c || !el || (c.state !== 'placed' && c.state !== 'open')) return;   // handed out or gone while this waited
+  if (backLayers() > (dk && !dk.hidden ? 1 : 0) || document.querySelector('.geartoast.hasundo')) return setTimeout(chTell, 1000, id);
+  if (!chInSight(el)) gearToast('{{plain:gear.chest.news name='+c.name+'}}', () => chGo(id), '{{plain:gear.chest.open}}');
+}
+// its Open: to the card, and open it unless someone did already
+function chGo(id){
+  const el = chEl(id); if (!el) return;
+  el.querySelector('.chhead').scrollIntoView({ block: 'center' });   // (its name, not the card: twenty items are taller than a phone)
+  const b = el.querySelector('.chopen'); if (b) b.click();
 }
 const chOne = c => chTake(CH.list.map(x => x.id === c.id ? c : x));
 const chOnline = () => navigator.onLine;

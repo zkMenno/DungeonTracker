@@ -85,7 +85,7 @@ function restSummary(title, lines){
 function finishShortRest(){
   const hp = S.hp, spent = Object.entries(restSpent).filter(([,n]) => n), wasRestored = restRestored;
   restoreShort(true); restSpent = {}; restRestored = false; closeRest();
-  // no on state outlasts an hour's rest (Rage, Reckless Attack, Giant's Might, Sacred Weapon … last minutes, #1288), but Wild
+  // no on state outlasts an hour's rest (Rage, Reckless Attack, Giant's Might, Sacred Weapon, Divine Favor … last minutes, #1288), but Wild
   // Shape can; each ends as with its own off button: a 2014 Frenzy costs its exhaustion. A long rest clears them all
   const on = S.active || {}, over = Object.keys(on).filter(k => on[k] && k !== 'wild'), ends = [];
   if (over.length) {

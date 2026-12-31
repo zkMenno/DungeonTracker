@@ -15,6 +15,9 @@
 //   node tools/coverage.js check [part] [dir]   exit 1 when a measured part is below its baseline minus the slack, or
 //                                               when a part this run had to measure (COVERAGE_REQUIRE, set by
 //                                               tools/test.sh: "engine" or "engine go") has no data; other parts say so
+//   node tools/coverage.js pack 2/8 <folder> [dir]  one part of a split run (tools/test/shards.js): its engine numbers in one
+//                                               file (names of served files, byte ranges), for the job that joins the parts;
+//                                               check then fails when one of the 8 is missing
 //   node tools/coverage.js raise [dir]          store higher numbers: the merge chat only, on staging after a green full
 //                                               run, in its docs commit, so parallel branches never fight over the file
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
@@ -23,10 +26,13 @@ const BASELINE = path.join(__dirname, 'coverage-baseline.json');
 // statements. 0.3 points absorbs that; one untested 100-line engine section moves the engine number by about 0.5.
 const SLACK = 0.3;
 
-// Joins the engine files lib.js wrote (each {"/engine/main.js": {bytes, spans: [[start, end]…]}}) into one covered share.
-function engine(dir) {
+// Joins the engine files lib.js wrote (each {"/engine/main.js": {bytes, spans: [[start, end]…]}}): per file, which bytes ran.
+function joined(dir) {
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^engine-.*\.json$/.test(f)) : [];
   if (!files.length) return null;
+  // the packed parts of a split run: all of them, or it isn't the whole run
+  const parts = files.map(f => /^engine-part-(\d+)-of-(\d+)\.json$/.exec(f)).filter(Boolean);
+  if (parts.length && new Set(parts.map(m => m[1])).size !== +parts[0][2]) { console.log(`coverage: ${parts.length} of ${parts[0][2]} parts are here`); return null; }
   const all = {};
   // every built engine file counts, so one no test loads reads 0 % instead of dropping out of the total (review, 8 Dec)
   const built = path.join(__dirname, '..', 'dist', 'web', 'engine');
@@ -38,11 +44,17 @@ function engine(dir) {
     if (a.bytes !== v.bytes) continue;   // a different build of the same file (a rebuild mid-run): ignore it
     for (const [s, e] of v.spans) a.ran.fill(1, s, e);
   }
+  return { all, runs: files.length };
+}
+// The covered share of the engine, whole and per file.
+function engine(dir) {
+  const j = joined(dir); if (!j) return null;
+  const { all } = j;
   let bytes = 0, ran = 0; const per = {};
   for (const [k, a] of Object.entries(all)) {
     const r = a.ran.reduce((n, x) => n + x, 0); bytes += a.bytes; ran += r; per[k] = pct(r, a.bytes);
   }
-  return { pct: pct(ran, bytes), per, runs: files.length };
+  return { pct: pct(ran, bytes), per, runs: j.runs };
 }
 // Go's cover profile: "file:l.c,l.c statements count" per block; a block counts once even if listed twice.
 function go(dir) {
@@ -70,7 +82,17 @@ function judge(now, base, only, required = []) {
 }
 
 if (require.main === module) {
-  const [mode = 'report', a1, a2] = process.argv.slice(2);
+  const [mode = 'report', a1, a2, a3] = process.argv.slice(2);
+  if (mode === 'pack') {
+    const [, k, n] = /^(\d+)\/(\d+)$/.exec(a1), j = joined(a3 || process.env.COVERAGE_DIR), out = {};
+    if (!j) { console.log('FAIL coverage: this part measured no sheet page'); process.exit(1); }
+    for (const [f, { bytes, ran }] of Object.entries(j.all)) {
+      const spans = []; for (let i = 0; i < bytes; i++) if (ran[i]) { const s = i; while (i < bytes && ran[i]) i++; spans.push([s, i]); }
+      out[f] = { bytes, spans };
+    }
+    fs.mkdirSync(a2, { recursive: true }); fs.writeFileSync(path.join(a2, `engine-part-${k}-of-${n}.json`), JSON.stringify(out));
+    console.log(`PASS coverage: part ${a1} packed from ${j.runs} pages`); process.exit(0);
+  }
   const only = mode === 'check' && (a1 === 'engine' || a1 === 'go') ? a1 : null;
   const dir = (only ? a2 : a1) || process.env.COVERAGE_DIR || '/tmp/sheet-tests-coverage';
   const now = measure(dir), base = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
