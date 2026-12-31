@@ -70,7 +70,7 @@ function rollSrv(spec){
   const asked = window.SHEET.roll(b.body).then(res => {
     if (late) { if (res && res.shared && window.SHEET.unroll) window.SHEET.unroll(b.body.table, res.id).catch(() => {}); return own(); }
     const vals = spec.dice.map(() => []); res.vals.forEach((v, j) => vals[b.back[j]].push(...v));
-    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, res.hit);   // a reroll of an aimed attack (§8)
+    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, res.hit, res.tg);   // a reroll of an aimed attack (§8)
     return { vals, d20: res.d20 || null, srv: Object.assign({ id: res.id, shared: !!res.shared, table: SR.table.name || '', to: res.to || 'table' }, srAim(res)) };
   }).catch(() => own());   // an error, or an answer that can't be read: the device rolls
   return srFly(Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(own()); }, SR_WAIT))]));
@@ -80,7 +80,7 @@ function rollSrv(spec){
 // roll) is handed on; the animation that may follow before the card opens is covered by fxBusy (srTo).
 function srFly(pr){ SR.flying++; const down = () => { SR.flying = Math.max(0, SR.flying - 1); }; return pr.then(x => { down(); return x; }, e => { down(); throw e; }); }
 // map mode (#248): what the server answered about an attack's target (its name, and hit or miss), for the card (§8)
-const srAim = r => Object.assign({}, r && typeof r.hit === 'boolean' ? { hit: r.hit } : {}, r && r.tn ? { tn: String(r.tn) } : {});
+const srAim = r => Object.assign({}, r && typeof r.hit === 'boolean' ? { hit: r.hit } : {}, r && r.tn ? { tn: String(r.tn), tg: String(r.tg || '') } : {});
 // My own dice at a table (§6c; map mode decision 5): the typed numbers go to the table as own, marked 🎲 there. The
 // server checks each number against its die and adds them up; the card keeps the typed numbers either way. No answer in
 // 4 s, offline or refused: the card says the table didn't get them (srv.own without an id), as before. An answer that
@@ -94,7 +94,7 @@ function ownSend(spec, res){
   let late = false;
   const asked = window.SHEET.roll(b.body).then(r => {
     if (late) { if (r && r.shared && window.SHEET.unroll) window.SHEET.unroll(b.body.table, r.id).catch(() => {}); return res; }
-    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, r.hit);
+    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, r.hit, r.tg);
     return Object.assign({}, res, { srv: Object.assign({}, res.srv, { id: r.id, shared: !!r.shared, to: r.to || 'table' }, srAim(r)) });
   }).catch(() => res);
   return srFly(Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(res); }, SR_WAIT))]));

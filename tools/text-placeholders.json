@@ -63,6 +63,7 @@
   "max": "a maximum, a number",
   "mod": "a modifier, like +2",
   "n": "a number",
+  "r": "a result, like HIT or MISS",
   "done": "how many are done so far, a number",
   "t": "a title the player typed, like a session's name",
   "name": "a name (of a character, spell, item…)",

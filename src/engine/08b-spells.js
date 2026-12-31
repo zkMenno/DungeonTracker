@@ -64,7 +64,7 @@ function spellGroups(sp, lvl){
   const agon = sp.name === 'Eldritch Blast' && (DATA.classOpts || (DATA.maneuvers||[]).map(m => m.name)).some(n => /^Agonizing Blast/.test(n)) ? st.mod : 0;
   const evo = empEvo(sp) && !(sp.attack && spellCount(sp, lvl) > 1) ? D.mod.int : 0;
   return parts.map((g, i) => { const x = spellDice(g, sp, lvl); if (x && times > 1) { x.n *= times; x.flat *= times; }
-    return {x, mod: i === 0 ? agon + evo : 0, type: g.type}; }).filter(g => g.x);
+    return {x, mod: i === 0 ? agon + evo : 0, type: g.type}; }).filter(g => g.x && (g.x.n || g.x.flat || g.mod));   // (True Strike below level 5: no dice of its own yet, #1261)
 }
 // A spell's damage parts as rolls (#392: Flame Strike's 4d6 fire + 4d6 radiant rolled 4d6 once). A part compact()
 // marked as a choice (ch: D&D Beyond's "Choose …") is one roll naming its types. Parts with the same dice and no
@@ -560,17 +560,19 @@ function castAt(name, lvl, key){
   castOffer(sp, r);   // what the class offers right after this cast (Wild Magic Surge), shown on its card (§8c)
   const ended = sp.conc && S.conc && S.conc !== sp.name ? S.conc : null;
   if (sp.conc) S.conc = sp.name;
+  const favor = sp.name === 'Divine Favor' && !sp.conc;   // (2024: a state, not concentration; src/classes.js, #1250)
+  if (favor) { S.active = Object.assign({}, S.active, { favor: true }); paintCombat(); }
   save(); paintRes();
   lvl = lvl || sp.level;
   const st = spellStats(sp);
   if (sp.attack) {
     const g = spellGroups(sp, lvl)[0], n = spellCount(sp, lvl);
     SPELL_W[sp.name] = { name: sp.name, spell: true, ranged: sp.attack === 2, finesse: false, a: st.ab, hit: st.atk,
-      dice: g ? diceTxt(g.x) : '0d4', dmgMod: (g ? g.x.flat + g.mod : 0), dmgType: g ? (g.type||'').replace(/^./, c => c.toUpperCase()) : '', props: [], versatile: null, beams: n, beamWord: spellWord(sp).replace(/s$/,'') };
+      dice: g ? diceTxt(g.x) : '0d4', dmgMod: (g ? g.x.flat + g.mod : 0), dmgType: ((g || (sp.dmg||[])[0] || {}).type||'').replace(/^./, c => c.toUpperCase()), byWeapon: /weapon used in the spell/i.test(sp.text||''), props: [], versatile: null, beams: n, beamWord: spellWord(sp).replace(/s$/,'') };
     return attackGo(sp.name);
   }
-  const rider = sp.conc && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
-  if (!rider && (sp.heal || (sp.dmg||[]).length)) return spellEffect(sp, lvl, ended, r);
+  const rider = (sp.conc || favor) && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
+  if (!rider && (sp.heal || spellGroups(sp, lvl).length)) return spellEffect(sp, lvl, ended, r);
   // no roll: a short confirmation, with a soft arcane shimmer (§6d)
   if (typeof sndAction === 'function') sndAction('arcane');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
