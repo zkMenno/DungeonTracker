@@ -3,6 +3,7 @@
 //   • End fight that the server didn't take, then the list: the phone's fight goes, and the card says so;
 //   • Next turn twice on a slow line, then the list or the other campaign: both count, in the campaign they were pressed in;
 //   • a turn moved elsewhere meanwhile stays; nothing pressed: nothing goes out; a second tab's Undo or New fight stays;
+//   • a look back while presses are on their way never turns the turn back; a press kept for hours revives no cleared fight;
 //   • a server that is away for longer, with a look back in the campaign meanwhile;
 //   • a half-written journal note stays in its campaign, also when Inscribe answers late; a reload asks;
 //   • "Roll each" left halfway: every enemy still rolls once, a Hidden one too.
@@ -19,6 +20,7 @@ const { ok, call, until } = watch;
     const list = () => d.waitForSelector('#dmlisth'), home = async () => { await watch.toList(d); await list(); };
     const open = async (id, tab = 'combat') => { await d.click('#dmgo-' + id); await d.waitForSelector('.dmtabs'); await dmTab(d, tab); };
     const onServer = async (id, test, ms = 15000) => { const end = Date.now() + ms; let v; do { v = await srv(id); if (test(v)) return true; await d.waitForTimeout(300); } while (Date.now() < end); return false; };
+    const poll = async f => { for (let i = 0; i < 30; i++) { if (await f()) return true; await d.waitForTimeout(300); } return false; };
     const sent = []; d.on('request', r => { if (r.method() === 'POST' && /\/api\/tables\/turns$/.test(r.url())) sent.push(r.postDataJSON()); });
     const rest = async () => { await until(d, () => !/Not sent yet/.test(document.querySelector('#dmturns').textContent)); await d.waitForTimeout(1500); };   // (the enemies' save and the order after it are out)
 
@@ -53,6 +55,20 @@ const { ok, call, until } = watch;
     ok('…and nothing lands in the other one', !(await srv(Z)).since && sent.slice(n).every(x => x.table === A), sent.slice(n).map(x => x.table)); await d.unroute('**/api/tables/turns');
     await home(); await open(A); await rest(); ok('…back in it: the same turn on the DM\'s screen', steps(await srv(A)) === was + 2 && await until(d, ([i, r]) => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(l => l.classList.contains('on')) === i && document.querySelector('#dmturns').textContent.includes('Round ' + r), [(was + 2) % 3, Math.floor((was + 2) / 3) + 1]));
 
+    // ── a look back in the campaign while the presses are on their way: the turn never jumps back ──
+    for (const [ms, back] of [[1500, 1700], [1500, 2300], [4000, 4700]]) {
+      was = steps(await srv(A)); await d.route('**/api/tables/turns', async r => { await new Promise(z => setTimeout(z, ms)); await r.continue(); });
+      await d.click('#dmnext'); await d.click('#dmnext'); await home(); await d.waitForTimeout(back); await open(A); await d.waitForTimeout(ms * 3 + 2000); const end = steps(await srv(A)), lit = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(l => l.classList.contains('on')));
+      ok('Next turn twice, the list, and back after ' + back + ' ms (' + ms + ' ms an answer): two turns on, on the server and here', end === was + 2 && lit === (was + 2) % 3, [was, end, lit]); await d.unroute('**/api/tables/turns'); await rest();
+    }
+
+    // ── a laptop that slept on the list: the fight the server cleared meanwhile doesn't come back ──
+    await d.route('**/api/tables/turns', r => r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"busy"}' })); await d.click('#dmnext'); await until(d, () => /Not sent yet/.test(document.querySelector('#dmturns').textContent)); await home();
+    await d.evaluate(() => { const now = Date.now; window.__now = now; Date.now = () => now() + 7 * 3600000; }); const T0 = await srv(A);
+    await fetch(watch.B + '/api/collections/tables/records/' + A, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: await watch.su(watch.B) }, body: JSON.stringify({ turns: null }) });
+    await d.unroute('**/api/tables/turns'); await d.waitForTimeout(12000); ok('a press kept for hours doesn\'t bring back a fight that the server cleared', !!T0.since && !(await srv(A)).since, await srv(A)); await d.evaluate(() => { Date.now = window.__now; });
+    await open(A); await until(d, () => !!document.querySelector('#dmfight,#dmend')); if (await d.$('#dmend')) { await d.click('#dmend'); await rest(); } await d.click('#dmfight'); await rest(); await d.click('#foeinit'); await until(d, () => document.querySelectorAll('#dmturns .dmturnl li').length === 3); await rest();
+
     // ── the server is busy, and the turn is moved elsewhere meanwhile ──
     const busy = () => d.route('**/api/tables/turns', r => r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"busy"}' }));
     await busy(); await d.click('#dmnext'); await until(d, () => /Not sent yet/.test(document.querySelector('#dmturns').textContent)); await home();
@@ -78,6 +94,13 @@ const { ok, call, until } = watch;
     const kept = (await srv(A)).since; await d.unroute('**/api/tables/turns'); await d.waitForTimeout(12000); ok('…and the first tab\'s, sent later, ends nothing', (await srv(A)).since === kept, await srv(A)); await d2.close();
     await open(A); await until(d, () => !!document.querySelector('#dmend')); await rest();
 
+    // ── a second tab hits an enemy while the first one's roll is on its way: the hit counts once ──
+    await d.click('#dmend'); await rest(); await d.click('#dmfight'); await rest(); rolls = []; let let2; const held = new Promise(z => { let2 = z; }), hp = async () => (await call(d, '/api/foes/fight?table=' + A)).j.fight.copies.map(c => c.hp).join();
+    await d.route('**/api/roll', async r => { await held; await r.continue(); }); await d.click('#foeinit'); for (let i = 0; i < 250 && !rolls.length; i++) await d.waitForTimeout(20); await home();
+    const d3 = await d.context().newPage(); d3.errs = []; watch(d3, d3.errs); d3.setDefaultTimeout(20000); await watch.openTable(d3, 'combat', A); await d3.click('.foerow .foehead'); await d3.fill('#foeamt', '5'); await d3.click('[data-foehurt]');
+    ok('(a second tab hits one goblin for 5)', await poll(async () => await hp() === '15,20,20'), await hp()); await d3.close(); let2(); await d.waitForTimeout(4000); await d.unroute('**/api/roll');
+    ok('…the first tab\'s late roll doesn\'t count it again', await hp() === '15,20,20', await hp()); await open(A); await until(d, () => document.querySelectorAll('.foerow').length === 3); await rest();
+
     // ── a Hidden enemy: linked to its row before its die is rolled, so a roll that never came must let go of it ──
     await d.click('#dmend'); await rest(); await d.click('#dmfight'); await rest();
     const foes = () => call(d, '/api/foes/fight?table=' + A).then(r => r.j), F0 = await foes(); await home();
@@ -96,6 +119,10 @@ const { ok, call, until } = watch;
     await d.click('#dmjadd'); await home(); await open(Z, 'party'); await d.waitForSelector('#dmjnew'); const got = d.waitForResponse(r => /\/api\/journal$/.test(r.url()) && r.request().postDataJSON().op === 'add'); let1(); await got; await d.waitForTimeout(300);
     ok('Inscribe that answers late: the other campaign\'s journal and text stay as they are', await d.inputValue('#dmjnew') === 'A note for here' && !/The mayor lies|Inscribed/.test(await d.textContent('#dmjournal')), await d.textContent('#dmjournal')); await d.unroute('**/api/journal');
     await home(); await open(A, 'party'); ok('…the note is in its own, the box empty', await until(d, () => /The mayor lies/.test((document.querySelector('#dmjournal .dmjlist') || {}).textContent || '')) && await d.inputValue('#dmjnew') === '');
+    let adds = 0; await d.route('**/api/journal', async r => { if (r.request().postDataJSON().op === 'add' && r.request().postDataJSON().table === A) { adds++; await new Promise(z => setTimeout(z, 3000)); } await r.continue(); });
+    await d.fill('#dmjnew', '\nOnly once'); await home(); await open(A, 'party'); await d.click('#dmjadd'); await home(); await open(Z, 'party'); await d.waitForSelector('#dmjnew'); await d.click('#dmjadd'); await until(d, () => /A note for here/.test((document.querySelector('#dmjournal .dmjlist') || {}).textContent || '')); await d.fill('#dmjnew', 'A note for here'); await home(); await open(A, 'party');
+    ok('Inscribe is on its way in both campaigns: back in the first one it can\'t go twice', await d.$eval('#dmjadd', x => x.disabled) && adds === 1); await d.waitForTimeout(3500);
+    ok('…a note that starts with an empty line: inscribed, the box empty', await d.inputValue('#dmjnew') === '' && (await call(d, '/api/journal', { table: A, op: 'list' })).j.items.filter(x => /Only once/.test(x.text)).length === 1); await d.unroute('**/api/journal');
     let asked = 0; d.on('dialog', x => { if (x.type() === 'beforeunload') asked++; x.accept().catch(() => {}); });
     await d.reload(); ok('a reload with a half-written note asks', asked === 1, asked); await d.waitForSelector('.dmtabs'); await d.reload(); await d.waitForSelector('.dmtabs'); ok('…and without one it doesn\'t', asked === 1, asked);
 

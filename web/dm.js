@@ -156,14 +156,15 @@
     // unsubscribe took the new one with it; UX review, 8 Nov)
     if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
     if (!t && !st.cur) return paint();
-    if (st.cur) turnsLeave(); if (t && left.has(t.id)) clearTimeout(left.get(t.id).t);
+    if (st.cur) turnsLeave();
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     const first = !!fresh && !st.cur;   // the page just opened
     // what was open in the campaign left stays behind (a "Delete?" asked there must not show for the next one)
     Object.assign(st, { tab: '', dice: false, leaving: false, ask: null, tableMsg: '', joinQr: false, initEdit: null, initDraft: {}, initBad: false });
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
     if (!t) { foes.look(); return paint(); }   // the list: nothing to follow, and another tab may have the fight
-    store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first);
+    store.set('dm-table', t.id); if (!left.has(t.id)) turnsAdopt(t.turns); else if (st.sending !== t.id) leftSend(t.id);   // (what was pressed here before goes first)
+    listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first);
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load(); items.load();
   }
@@ -198,7 +199,7 @@
       // this device's clock, which may be minutes off); heard while this screen sends: looked at once the send is done
       if (+v.at <= (st.srvAt[id] || 0) && !force) { if (fresh) start(); return; }   // (shown again because the other table was left or deleted: the list is the read)
       confirmed(+v.since);
-      if (st.sending) { st.later = v; if (fresh) start(); return; }
+      if (st.sending || leftBusy.has(id)) { st.later = v; if (fresh) start(); return; }
       adoptRead(id, v, force);
     };
     st.unsub.push(window.follow(pb, 'tables', id, { have: !!fresh, fields: 'id,turns', on: e => got(e.record),
@@ -731,29 +732,34 @@
   // left: campaign id → { sig, T, body, dm; base: the server's time as heard before the press (a send of this screen's that
   // was taken since moves it, a refusal never: the newer turn stays); going: the turn of the send on its way, so an answer
   // lost on the way isn't taken for somebody else's step; wait, t: the next try; held: tries that waited for the enemies }
-  // Open again: the kept one waits there until that screen sends for itself (turnsSend), and goes on if it is left before.
-  const left = new Map(), stepOf = v => v ? [v.since, v.round, v.cur].join() : '';
+  // leftBusy: the campaigns with a kept order on its way. Open again: the kept order goes first, and what the server says
+  // meanwhile waits for its answer (st.later): an older turn read in between would undo the press. Not kept for longer than
+  // an hour: the server clears a fight nobody touched for 6 hours, and a laptop that wakes must not bring it back.
+  const left = new Map(), leftBusy = new Set(), stepOf = v => v ? [v.since, v.round, v.cur].join() : '';
   function turnsLeave(){
-    const tid = st.cur.id, T = turnsGet(); if (!st.loaded.table || !st.loaded.dm || st.readFor !== tid) return leftSend(tid);
-    const on = st.sending === tid; if ((!on && !st.unsent) || (!T.on && (!T.at || T.p === null))) return;   // (only what was tried: a campaign just looked at owes nothing, and its fight may be gone on the server)
-    const body = turnsPublic(), dm = turnsDm(), sig = tid + JSON.stringify([body, dm]); if (sig === st.sent || sig === st.refused) return;
-    left.set(tid, { sig, T, body, dm, base: st.srvAt[tid], going: on ? st.going : '', wait: 0, held: 0, t: 0 }); if (!on) leftSend(tid);
+    const tid = st.cur.id, T = turnsGet(), B = left.get(tid), busy = leftBusy.has(tid); if (!st.loaded.table || !st.loaded.dm || st.readFor !== tid) return leftSend(tid);
+    const on = st.sending === tid; if ((!on && !busy && !st.unsent) || (!T.on && (!T.at || T.p === null))) return;   // (only what was tried: a campaign just looked at owes nothing, and its fight may be gone on the server)
+    const body = turnsPublic(), dm = turnsDm(), sig = tid + JSON.stringify([body, dm]); if (sig === st.refused || (!on && sig === st.sent) || (busy && B && B.sig === sig)) return;
+    left.set(tid, { sig, T, body, dm, base: st.srvAt[tid], going: on ? st.going : busy && B ? stepOf(B.body) : '', wait: 0, held: 0, t: 0 }); if (!on) leftSend(tid);
   }
   async function leftSend(tid){
-    const L = left.get(tid); if (!L || L.busy) return; clearTimeout(L.t);
-    const N = turnsGet(tid); if (N.at !== L.T.at || N.since !== L.T.since) return left.delete(tid);   // pressed in another tab since: that one sends
-    if (foes.unsaved(tid) && L.held++ < 10) { L.t = setTimeout(leftSend, 500, tid); return; }   // the server builds the players' rows from the saved enemies
-    L.busy = true; let wait = -1;   // -1: answered
-    try { const r = await api('/api/tables/turns', turnsReq(tid, L.T, L.body, L.dm, L.base)), e = (r && (r.turns || r.ended)) || {}; heard(tid, e.at, e.since || e.of); pressTaken(tid, L.T); }
+    const L = left.get(tid), here = () => !!st.cur && st.cur.id === tid; if (!L || leftBusy.has(tid)) return; clearTimeout(L.t);
+    const N = turnsGet(tid); if (N.at !== L.T.at || N.since !== L.T.since || Date.now() - L.T.at > 3600000) { left.delete(tid); return; }   // pressed in another tab since: that one sends
+    if (!here() && foes.unsaved(tid) && L.held++ < 10) { L.t = setTimeout(leftSend, 500, tid); return; }   // the server builds the players' rows from the saved enemies
+    leftBusy.add(tid); let wait = -1, took = false;   // -1: answered
+    try { const r = await api('/api/tables/turns', turnsReq(tid, L.T, L.body, L.dm, L.base)), e = (r && (r.turns || r.ended)) || {}; heard(tid, e.at, e.since || e.of); pressTaken(tid, L.T); took = true; }
     catch (e) { const v = e && e.status === 409 && e.response && e.response.turns;
       if (mayPass(e)) wait = L.wait = Math.min(10000, L.wait * 2 || 5000);
       else if (v && L.going && stepOf(v) === L.going) { L.going = ''; L.base = +v.at; wait = 0; } }   // this screen's own step before it
-    L.busy = false; if (wait < 0) left.delete(tid);
-    if (st.cur && st.cur.id === tid) return turnsSend();   // open again: its own send goes now
+    leftBusy.delete(tid); const M = left.get(tid);
+    if (M && M !== L) { if (took) { M.base = st.srvAt[tid]; M.going = ''; } }   // pressed and left again meanwhile: that one is next
+    else if (wait < 0) left.delete(tid);
+    if (here()) { const l = st.later; st.later = null; return l && +l.at > (st.srvAt[tid] || 0) ? adoptRead(tid, l) : turnsSend(); }   // open again: its own reading and sending go on
+    if (M && M !== L) return leftSend(tid);
     if (wait >= 0) L.t = setTimeout(leftSend, wait, tid); else if (!st.cur) loadTables(true);   // (the list's card says what this send changed)
   }
   async function turnsSend(){
-    if (!st.cur || !st.loaded.table || !st.loaded.dm || st.sending || st.readFor !== st.cur.id || (left.get(st.cur.id) || {}).busy) return;   // the server's turn read first (adoptRead)
+    if (!st.cur || !st.loaded.table || !st.loaded.dm || st.sending || st.readFor !== st.cur.id || leftBusy.has(st.cur.id)) return;   // the server's turn read first (adoptRead)
     left.delete(st.cur.id);   // (kept when this campaign was left: this screen sends for itself again)
     const T = turnsGet(), body = turnsPublic(), dm = turnsDm(), was = st.unsent;
     if (!T.on && (!T.at || T.p === null)) return;   // (no fight here, and no End fight waiting: nothing to say, #1041)
@@ -783,7 +789,7 @@
       else if (!s || s === 429 || s >= 500) { if (again) st.again = true; st.sent = ''; st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
       else if (st.cur && st.cur.id === tid) { st.unsent = false; st.refused = sig; }
     }
-    st.sending = false; if (left.has(tid) && !(st.cur && st.cur.id === tid)) leftSend(tid);
+    st.sending = false; if (left.has(tid)) leftSend(tid); if (st.cur && st.cur.id === tid && leftBusy.has(tid)) return;   // (left and opened again meanwhile: leftSend goes on from here)
     if (!st.cur) return loadTables(true);   // (the list shows now: its card says what this send changed)
     if (st.cur.id !== tid) { const l = st.later, t2 = st.cur.id; st.later = null; return l && +l.at > (st.srvAt[t2] || 0) ? adoptRead(t2, l) : turnsSend(); }   // the table showing now was heard meanwhile, or has something to send
     const later = moved[0] || st.later; st.later = null;
