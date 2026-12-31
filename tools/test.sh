@@ -425,9 +425,13 @@ else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 if [ -n "$sheet_pid" ]; then wait "$sheet_pid"; step "the sheet tests (ran beside the web tests)"; grep -v '^$' "$SHEET_LOG"
   [ "$(cat "$SHEET_FAIL" 2>/dev/null)" = 0 ] || fail=1; fi
 # the coverage ratchet, after every test that feeds it (tools/coverage.js; a sheets run checks the engine part only)
-# (in a split: part 1 has the Go tests, part 2 all sheet tests; each checks its own half and must have measured it)
-covs=$([ "$part" = sheets ] && echo engine); case $shard in "") ;; 1/*) covs=go;; 2/*) covs=engine;; *) cov=0;; esac
-[ -n "$shard" ] && [ $cov = 1 ] && PART[coverage]=${shard%/*}
+# In a split, part 1 checks the Go half (it has the Go tests). The engine half needs the sheet tests of every part: each
+# packs its numbers into COVERAGE_PACK, and the workflow's last job joins them and runs the same check.
+covs=$([ "$part" = sheets ] && echo engine)
+if [ -n "$shard" ] && [ $cov = 1 ]; then
+  node tools/coverage.js pack "$shard" "${COVERAGE_PACK:-$COVERAGE_DIR-pack}" || fail=1
+  if [ "${shard%/*}" = 1 ]; then covs=go; PART[coverage]=1; else cov=0; fi
+fi
 [ $cov = 1 ] && COVERAGE_REQUIRE="${covs:-engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')}" \
   t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $covs
 # a part must come to every test the split gives it: one it never reached (renamed, behind a condition) fails here
