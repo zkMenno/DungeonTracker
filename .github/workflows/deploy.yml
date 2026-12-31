@@ -14,7 +14,7 @@
 #     exists and everything changed since is docs only; else refused, nothing deploys (#91). Only a staging push or a
 #     staging run by hand builds an image; on main a run by hand only tests (#91, Menno 12 Nov).
 #   Every deploy waits until the site serves the deployed commit at /version (Dockerfile, GIT_SHA), not just /health.
-#   Sunday 03:17 UTC: the browser tests (`tools/test.sh web`, ~95 min), test only, never deploys; `browser-due` skips
+#   Sunday 03:17 UTC: the complete suite (`tools/test.sh all`, on eight machines), test only, never deploys; `browser-due` skips
 #     them (≈1 min) when main's commit already passed a scheduled browser run. Also by hand: Run workflow → browser.
 #   Docs-only pushes (*.md, docs/) don't run at all.
 # Before #34: staging 7, main 2, browser runs 16 (Wed + Sun). Never add a pull_request trigger (README, Shipping).
@@ -38,7 +38,7 @@ on:
     paths-ignore: ['**.md', 'docs/**']      # notes and docs: nothing to test or deploy
   workflow_dispatch:
     inputs:
-      browser: { description: "Also run the browser tests", type: boolean, default: false }
+      browser: { description: "Run the complete suite, browser and sheet tests too (tests only, never deploys)", type: boolean, default: false }
   schedule:
     - cron: "17 3 * * 0"                    # Sunday 03:17 UTC: the browser tests on main (test only)
 env:
@@ -48,11 +48,11 @@ env:
   # half-finished branch can never reach live (security review L6, 28 Oct 2026).
   SERVICE: ${{ github.ref_name == 'staging' && 'dnd-staging' || 'dnd' }}
   IMAGE_NAME: dnd-tracker                   # image name compose.yml expects
-  # which part of tools/test.sh: the browser tests ("web") on the schedule or when asked, else the fast "server" part
-  WEB_PART: ${{ (github.event_name == 'schedule' || inputs.browser) && 'web' || 'server' }}
+  # which part of tools/test.sh: the complete suite ("all") on the schedule or when asked, else the fast "server" part
+  WEB_PART: ${{ (github.event_name == 'schedule' || inputs.browser) && 'all' || 'server' }}
   PUBLIC_URL: ${{ github.ref_name == 'staging' && 'https://staging.dungeontracker.com' || 'https://dungeontracker.com' }}
 # One queue per kind of run (#739). GitHub keeps only ONE waiting run per group, so with one shared `deploy` group each
-# staging push cancelled the waiting live run. Now: browser runs (schedule, or by hand with "browser") in `browser`;
+# staging push cancelled the waiting live run. Now: browser runs (schedule, or by hand with "browser") in `browser-<branch>`, so two branches don't wait for each other;
 # staging (push or by hand: both deploy) in `deploy-staging`; main pushes (live) in `deploy-main`; any other run by hand
 # (tests only) in `test-<branch>`. A newer staging push still replaces a WAITING older one; a running one always finishes
 # (cancel-in-progress false: no half-done deploy). Live and staging runs now overlap, but their two deploying jobs
@@ -61,7 +61,7 @@ env:
 # go at a time, so at most one live and one staging job ever want it (#739 spec).
 concurrency:
   group: >-
-    ${{ (github.event_name == 'schedule' || inputs.browser) && 'browser' ||
+    ${{ (github.event_name == 'schedule' || inputs.browser) && format('browser-{0}', github.ref_name) ||
     github.ref_name == 'staging' && 'deploy-staging' ||
     (github.event_name == 'push' && github.ref_name == 'main') && 'deploy-main' ||
     format('test-{0}', github.ref_name) }}
@@ -189,16 +189,16 @@ jobs:
       !cancelled() && needs.prebuilt.result != 'failure' && needs.prebuilt.outputs.exists != 'true' &&
       needs.browser-due.outputs.due != 'false'
     # The server tests in four parts on four machines at once (tools/test/shards.js); the job is green only when all four are.
-    # Browser runs stay one job.
+    # The complete suite (schedule, or by hand with "browser"): eight parts, with all sheet tests in part 2.
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON((github.event_name == 'schedule' || inputs.browser) && '[1]' || '[1, 2, 3, 4]') }}
+        part: ${{ fromJSON((github.event_name == 'schedule' || inputs.browser) && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1, 2, 3, 4]') }}
     runs-on: ubuntu-24.04-arm
     env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
     # Pushes 10: a part takes about 5 (18 until #1254, as one job). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
     # plus 30 for one hung test (tools/test.sh stops it then), plus room for new tests. Other runs by hand 25.
-    timeout-minutes: ${{ github.event_name == 'push' && 10 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 10 || (github.event_name == 'schedule' || inputs.browser) && 60 || 25 }}
     permissions:
       contents: read
     steps:
@@ -259,7 +259,7 @@ jobs:
         run: mkdir "$RUNNER_TEMP/go" && tar -xf "$RUNNER_TEMP/go.tar" -C "$RUNNER_TEMP/go"
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
-        if: env.WEB_PART == 'web'
+        if: env.WEB_PART == 'all'
         run: |
           npx playwright install --with-deps chromium
           echo "CHROMIUM=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
@@ -268,9 +268,9 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install --no-deps --require-hashes -r tools/test/mailsink-requirements.txt   # pinned with hashes (#91)
       # tools/test.sh starts with build + lint (what `npm run check` runs), then the server tests; browser e2e too when
-      # WEB_PART is web. HTTPS_PROXY points nowhere, so a fetch from the server that skipped the saved D&D Beyond
+      # WEB_PART is all. HTTPS_PROXY points nowhere, so a fetch from the server that skipped the saved D&D Beyond
       # answers fails the tests instead of calling dndbeyond.com (the tests only talk plain http to 127.0.0.1).
-      - name: Tests (build + lint, server rules, headers + limits; browser e2e when WEB_PART is web)
+      - name: Tests (build + lint, server rules, headers + limits; browser and sheet tests when WEB_PART is all)
         env:
           PB_BIN: ${{ runner.temp }}/pbout/pocketbase
           PB_WORK: ${{ runner.temp }}/pb
@@ -280,12 +280,12 @@ jobs:
           OUT: ${{ runner.temp }}/sheet-tests
           MAILSINK: ${{ runner.temp }}/mailsink.txt
           HTTPS_PROXY: http://127.0.0.1:9
-          SHARD: ${{ env.WEB_PART == 'server' && format('{0}/{1}', matrix.part, strategy.job-total) || '' }}
+          SHARD: ${{ matrix.part }}/${{ strategy.job-total }}
           GOROOT: ${{ runner.temp }}/go/go
           GOMODCACHE: ${{ runner.temp }}/go/mod
           GOPROXY: "off"
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART" ${SHARD:+"--shard=$SHARD"}
+        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART" "--shard=$SHARD"
       - name: Server log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true

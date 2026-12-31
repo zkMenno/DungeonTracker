@@ -36,8 +36,8 @@
 #                               (about 8 minutes)
 #   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Sunday)
-#   --shard=2/4 (server only)   the second of four parts of the server tests (tools/test/shards.js): GitHub runs the parts
-#                               on four machines at once. The parts together are the whole level; lint runs in part 1
+#   --shard=2/4 (server or all) the second of four parts of the level (tools/test/shards.js): GitHub runs the parts
+#                               on as many machines at once. The parts together are the whole level; lint runs in part 1
 #   bash tools/test.sh stress   build, lint, then server stress and edge tests on their own fresh server (opt-in, not in
 #                               "all"; about 2 minutes): tools/test/web/stress.py
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
@@ -54,8 +54,8 @@ for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; --sha
 part=${args[0]:-all}
 level=all   # smoke and affected run the "all" path, with t() skipping the tests they didn't pick
 case $part in smoke|affected) level=$part; part=all;; esac
-if [ -n "$shard" ] && ! { [ "$part" = server ] && [ $resume = 0 ] && [[ $shard =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; }; then
-  echo "FAIL --shard=$shard: use it as bash tools/test.sh server --shard=2/4, without --resume"; exit 2; fi
+if [ -n "$shard" ] && ! { { [ "$part" = server ] || [ "$part" = all ]; } && [ "$level" = all ] && [ $resume$parallel = 00 ] && [[ $shard =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; }; then
+  echo "FAIL --shard=$shard: use it as bash tools/test.sh server --shard=2/4 (or all --shard=2/8), without --resume or --parallel"; exit 2; fi
 fail=0
 # Prints a step heading.
 step(){ echo; echo "== $*"; }
@@ -87,10 +87,10 @@ if [ $resume = 1 ]; then
   while IFS=$'\t' read -r c n _ r _; do [ "$c" = "$commit" ] && [ "$r" = pass ] && PASSED[$n]=1; done < "$TIMINGS"
   echo "(resume: ${#PASSED[@]} tests already passed on $commit)"
 fi
-# --shard: which part each server test is in (tools/test/shards.js), and the tests this run came to
+# --shard: which part each test is in (tools/test/shards.js), and the tests this run came to
 declare -A PART=() SEEN=()
 if [ -n "$shard" ]; then
-  parts=$(node tools/test/shards.js "${shard#*/}") || { echo "FAIL tools/test/shards.js"; exit 1; }
+  parts=$(node tools/test/shards.js "${shard#*/}" "$part") || { echo "FAIL tools/test/shards.js"; exit 1; }
   while IFS=$'\t' read -r k n; do PART[$n]=$k; done <<< "$parts"
 fi
 picked_test(){ if [ -n "$shard" ]; then [ "${PART[$1]:-}" = "${shard%/*}" ]; else [ "$level" = all ] || [ -n "${SEL[$1]:-}" ]; fi; }
@@ -159,7 +159,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   art-prompts     the art library's base pack prompts: one per monster, lengths, no banned words (#279)
 #   monster-icons   every SRD monster resolves to its icon or its type icon, drawings clean and small (#289)
 #   npc-item-icons  NPC role and item icons: every role and drawn item family clean and small, every item listed (#331)
-#   shards          each server test is in exactly one part of the split GitHub runs, and the workflows run every part
+#   shards          each test is in exactly one part of the split GitHub runs, and the workflows run every part
 #   map-check       the test map's guard: affected.js orphans fails on a file no map.json rule matches (#785)
 #   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
 #   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
@@ -425,8 +425,11 @@ else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 if [ -n "$sheet_pid" ]; then wait "$sheet_pid"; step "the sheet tests (ran beside the web tests)"; grep -v '^$' "$SHEET_LOG"
   [ "$(cat "$SHEET_FAIL" 2>/dev/null)" = 0 ] || fail=1; fi
 # the coverage ratchet, after every test that feeds it (tools/coverage.js; a sheets run checks the engine part only)
-[ $cov = 1 ] && COVERAGE_REQUIRE="engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')" \
-  t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $([ "$part" = sheets ] && echo engine)
+# (in a split: part 1 has the Go tests, part 2 all sheet tests; each checks its own half and must have measured it)
+covs=$([ "$part" = sheets ] && echo engine); case $shard in "") ;; 1/*) covs=go;; 2/*) covs=engine;; *) cov=0;; esac
+[ -n "$shard" ] && [ $cov = 1 ] && PART[coverage]=${shard%/*}
+[ $cov = 1 ] && COVERAGE_REQUIRE="${covs:-engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')}" \
+  t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $covs
 # a part must come to every test the split gives it: one it never reached (renamed, behind a condition) fails here
 for n in "${!PART[@]}"; do [ -n "${SEEN[$n]:-}" ] || { echo "FAIL $n is in the split, but tools/test.sh never came to it"; fail=1; }; done
 summary

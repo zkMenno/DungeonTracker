@@ -1,68 +1,72 @@
-// Splits the server tests (tools/test.sh server) over several machines, so a GitHub run waits for the slowest part and
-// not for the whole row. Every part works out the same split from tools/test.sh itself: nothing is passed between machines.
-// usage: node tools/test/shards.js 4    "<part><tab><test>" for every server test, split over 4 parts
-//        node tools/test/shards.js      the lint step's check (LINT_CHECKS): each server test is in exactly one part
-// No test can drop out: a test nobody listed in SLOW still gets a part, and tools/test.sh --shard fails on a server test
-// that isn't in the split, and on a test in its own split that it never came to. A wrong number in SLOW only costs time.
+// Splits the tests of tools/test.sh over several machines, so a GitHub run waits for the slowest part and not for the
+// whole row. Every part works out the same split from tools/test.sh itself: nothing is passed between machines.
+// usage: node tools/test/shards.js 4 server   "<part><tab><test>" for every test of a level (server, or all), over 4 parts
+//        node tools/test/shards.js            the lint step's check (LINT_CHECKS): each test is in exactly one part
+// No test can drop out: a test without a time in shard-seconds.json still gets a part, and tools/test.sh --shard fails on
+// a test that isn't in the split, and on a test in its own split that it never came to. A wrong time only costs time.
+// shard-seconds.json: seconds on GitHub's Arm machine, 8 and up; any other test counts as 3. Every run prints them
+// ("(rolltest: 41 checks passed, 14 s)").
+// Pinned: lint and the Go tests in part 1 (the workflows set up Go there only). In "all" the sheet tests have part 2 to
+// themselves, because the coverage check needs all of them in one place.
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const dir = __dirname;
-// Seconds on GitHub's Arm machine (run 52873140999, 31 Dec 2026), 10 and up; any other test counts as 3.
-const SLOW = { lint: 20, boardfxtest: 50, 'go-portrait': 48, oncetest: 41, moduletest: 36, boardjointest: 39, boardlinktest: 36, recheck: 33,
-  staffnotifybudgettest: 29, staffnotifytest: 28, staffnotifymovetest: 26, livepingtest: 26, signintwicetest: 25, dmprooftest: 22, readpathstest: 21,
-  secretscan: 20, admintest: 19, limits: 19, realtimeguardtest: 17, ddbbusytest: 17, autopartyracetest: 17, slowbodytest: 16, rolltest: 14,
-  boardhardentest: 13, signuptest: 12, emailcasetest: 11, boardonesavetest: 10 };
+const SLOW = JSON.parse(fs.readFileSync(path.join(dir, 'shard-seconds.json'), 'utf8'));
 const secs = n => SLOW[n] || 3;
 const GO = ['go-portrait', 'moduletest'];   // in part 1, with lint: the workflows set up Go there only
 
-/** The server level's tests: affected.js's server group, minus those tools/test.sh keeps out of `server`. */
-function serverTests() {
+/** [group, test] of a level. server: affected.js's server group, minus those tools/test.sh keeps out of that level. */
+function levelTests(level) {
   const sh = fs.readFileSync(path.join(dir, '..', 'test.sh'), 'utf8');
   const out = new Set([...sh.matchAll(/^\s*\[ "\$part" = server \] \|\| t ([a-z0-9-]+) /gm)].map(m => m[1]));
-  return execFileSync('node', [path.join(dir, 'affected.js'), 'names'], { encoding: 'utf8' }).trim().split('\n')
-    .map(l => l.split('\t')).filter(([g, n]) => g === 'server' && n !== 'coverage' && !out.has(n)).map(([, n]) => n);
+  return execFileSync('node', [path.join(dir, 'affected.js'), 'names'], { encoding: 'utf8' }).trim().split('\n').map(l => l.split('\t'))
+    .filter(([g, n]) => n !== 'coverage' && (level === 'all' || (g === 'server' && !out.has(n))));
 }
 /** [part (1..n), test] for every test: the longest first, each to the part with the least work. A test stays with its "needs". */
-function split(tests, n) {
+function split(rows, n) {
   const needs = JSON.parse(fs.readFileSync(path.join(dir, 'map.json'), 'utf8')).needs;
+  const tests = rows.map(r => r[1]), sheets = rows.filter(r => r[0] === 'sheets').map(r => r[1]);
   const root = t => { const d = (needs[t] || []).find(x => tests.includes(x)); return d ? root(d) : t; };
-  const units = {};
-  for (const t of tests) (units[root(t)] ||= []).push(t);
-  const load = Array(n).fill(0), out = [];
-  const sum = u => u.reduce((s, t) => s + secs(t), 0);
-  load[0] = secs('lint') + sum(GO);
-  for (const u of Object.values(units).sort((a, b) => sum(b) - sum(a))) {
-    const go = GO.includes(u[0]), k = go ? 0 : load.indexOf(Math.min(...load));
-    if (!go) load[k] += sum(u); u.forEach(t => out.push([k + 1, t]));
-  }
+  const units = {}, load = Array(n).fill(0), out = [];
+  const sum = u => u.reduce((s, t) => s + secs(t), 0), put = (k, u) => { load[k] += sum(u); u.forEach(t => out.push([k + 1, t])); };
+  load[0] = secs('lint'); put(0, GO);
+  if (sheets.length) { put(1, sheets); load[1] = Infinity; }
+  for (const t of tests) if (!GO.includes(t) && !sheets.includes(t)) (units[root(t)] ||= []).push(t);
+  for (const u of Object.values(units).sort((a, b) => sum(b) - sum(a))) put(load.indexOf(Math.min(...load)), u);
   return out;
 }
 
-const tests = serverTests();
-if (process.argv[2]) {
-  const n = +process.argv[2];
-  if (!Number.isInteger(n) || n < 1 || n > 20) { console.error('usage: shards.js [1-20]'); process.exit(2); }
-  for (const [k, t] of split(tests, n)) console.log(`${k}\t${t}`);
+const [, , parts, level = 'server'] = process.argv;
+if (parts) {
+  const n = +parts, min = level === 'all' ? 3 : 1;
+  if (!Number.isInteger(n) || n < min || n > 20 || !['server', 'all'].includes(level)) { console.error('usage: shards.js [1-20] [server|all], all from 3 parts'); process.exit(2); }
+  for (const [k, t] of split(levelTests(level), n)) console.log(`${k}\t${t}`);
 } else {
   let bad = 0; const ok = (what, pass, got) => { if (!pass) bad = 1; console.log((pass ? 'PASS ' : 'FAIL ') + what + (pass ? '' : ': ' + JSON.stringify(got))); };
-  for (const n of [1, 2, 4, 7]) {
-    const names = split(tests, n).map(x => x[1]);
-    ok(`shards: ${n} parts hold every server test once`, names.length === tests.length && tests.every(t => names.includes(t)), names.length + ' of ' + tests.length);
+  const byPart = (rows, n) => Object.fromEntries(split(rows, n).map(([k, t]) => [t, k]));
+  for (const [level, counts] of [['server', [1, 2, 4, 7]], ['all', [3, 8, 12]]]) {
+    const rows = levelTests(level), tests = rows.map(r => r[1]);
+    for (const n of counts) {
+      const names = split(rows, n).map(x => x[1]);
+      ok(`shards: ${n} parts hold every test of ${level} once`, names.length === tests.length && tests.every(t => names.includes(t)), names.length + ' of ' + tests.length);
+    }
+    const part = byPart(rows, counts[1]), needs = JSON.parse(fs.readFileSync(path.join(dir, 'map.json'), 'utf8')).needs;
+    ok(`shards: ${level}: a test is in one part with what it needs`, tests.every(t => (needs[t] || []).every(d => !part[d] || part[d] === part[t])), part);
+    ok(`shards: ${level}: the Go tests are in part 1`, GO.every(t => part[t] === 1), part);
+    if (level === 'all') ok('shards: all: the sheet tests, and only they, are in part 2', rows.every(([g, t]) => (g === 'sheets') === (part[t] === 2)), part);
+    const old = Object.keys(SLOW).filter(t => t !== 'lint' && !tests.includes(t));
+    if (level === 'all') ok('shards: shard-seconds.json names only tests that exist', !old.length, old);
   }
-  const part = Object.fromEntries(split(tests, 4).map(([k, t]) => [t, k]));
-  ok('shards: a test is in one part with what it needs', part.rolltest === part.apitest, part);
-  const old = Object.keys(SLOW).filter(t => t !== 'lint' && !tests.includes(t));
-  ok('shards: SLOW names only server tests', !old.length, old);
-  ok('shards: the Go tests are in part 1', GO.every(t => part[t] === 1), part);
   // the workflows ask for all parts, 1 to N, and nothing takes one out: with one missing its tests would run nowhere
   const yaml = require('js-yaml'), job = f => yaml.load(fs.readFileSync(path.join(dir, '../../.github/workflows', f), 'utf8')).jobs.test;
+  const seq = p => p.length > 2 && p.every((x, i) => x === i + 1);
   for (const f of ['pr-tests.yml', 'deploy.yml']) {
     const j = job(f), { strategy, steps } = j, m = strategy.matrix;
-    const p = Array.isArray(m.part) ? m.part : JSON.parse((String(m.part).match(/&& '\[1\]' \|\| '(\[[\d, ]+\])'\) \}\}$/) || [, '[]'])[1]);
+    const two = String(m.part).match(/^\$\{\{ fromJSON\(\(github\.event_name == 'schedule' \|\| inputs\.browser\) && '(\[[\d, ]+\])' \|\| '(\[[\d, ]+\])'\) \}\}$/);
+    const p = Array.isArray(m.part) ? [m.part] : two ? [JSON.parse(two[1]), JSON.parse(two[2])] : [[]];
     const run = steps.filter(s => /tools\/test\.sh/.test(s.run || ''));
-    const want = f === 'deploy.yml' ? "${{ env.WEB_PART == 'server' && format('{0}/{1}', matrix.part, strategy.job-total) || '' }}" : '${{ matrix.part }}/${{ strategy.job-total }}';
-    ok(`shards: ${f} runs every part once`, Object.keys(m).join() === 'part' && p.length > 1 && p.every((x, i) => x === i + 1)
-      && run.length === 1 && run[0].env.SHARD === want && run[0].run.trim().endsWith(' bash tools/test.sh "$WEB_PART" ${SHARD:+"--shard=$SHARD"}')
+    ok(`shards: ${f} runs every part once`, Object.keys(m).join() === 'part' && p.every(seq)
+      && run.length === 1 && run[0].env.SHARD === '${{ matrix.part }}/${{ strategy.job-total }}' && run[0].run.trim().endsWith(' bash tools/test.sh "$WEB_PART" "--shard=$SHARD"')
       && [j, run[0]].every(x => !('continue-on-error' in x)) && !run[0].if, { p, matrix: Object.keys(m) });
   }
   process.exit(bad);
