@@ -35,7 +35,7 @@
 .bsktools p{margin:0}
 .bsktools .bskrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .bsktools .btn.small{padding:6px 4px}
-.bskquota{margin:10px 0 0;text-wrap:balance;font-variant-numeric:tabular-nums}
+.bskquota{margin:10px 0 0;font-size:var(--fs-mini);font-variant-numeric:tabular-nums}
 .bskmsg{margin:8px 0 0}
 .bskmsg:empty{display:none}
 .bskmsg.bad{color:var(--hp)}
