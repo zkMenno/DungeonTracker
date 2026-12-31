@@ -26,7 +26,8 @@ function autoCombos(){
   if (AUTO_COMBOS) return AUTO_COMBOS;
   const out = [];
   try {
-    const sp = (DATA.spells||[]).filter(x => (x.prepared || x.always || !x.level) && (x.from !== 'item' || itemSpellOn(x)));
+    // (Divine Favor adds to weapon hits only, so it makes no combo with a spell; both editions, #1288)
+    const sp = (DATA.spells||[]).filter(x => (x.prepared || x.always || !x.level) && (x.from !== 'item' || itemSpellOn(x)) && x.name !== 'Divine Favor');
     // helpers: 🪄 Cast button, favourites first, a spell's damage dice and average size, action / bonus casting
     const castBtn = n => '<button class="btn small primary rollbtn" data-act="cast" data-spell="'+esc(n)+'">{{rolls.combos.cast}}</button>';
     const fav = n => spIsFav(n) ? 1 : 0;

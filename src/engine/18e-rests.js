@@ -85,12 +85,18 @@ function restSummary(title, lines){
 function finishShortRest(){
   const hp = S.hp, spent = Object.entries(restSpent).filter(([,n]) => n), wasRestored = restRestored;
   restoreShort(true); restSpent = {}; restRestored = false; closeRest();
-  // a turn-long state (Reckless Attack, §classes) can't outlast an hour's rest; a long rest clears every on state
-  if (S.active && S.active.reckless) { const a = Object.assign({}, S.active); delete a.reckless; S.active = a; save(); paintCombat(); }
+  // no on state outlasts an hour's rest (Rage, Reckless Attack, Giant's Might, Sacred Weapon … last minutes, #1288), but Wild
+  // Shape can; each ends as with its own off button: a 2014 Frenzy costs its exhaustion. A long rest clears them all
+  const on = S.active || {}, over = Object.keys(on).filter(k => on[k] && k !== 'wild'), ends = [];
+  if (over.length) {
+    RES.filter(r => over.includes(r.key) && r.toggle && r.toggle.end).forEach(r => { const msg = r.toggle.end(); if (msg) ends.push([esc(r.name), msg]); });
+    S.active = on.wild ? { wild: true } : {}; save(); paintRes(); paintCombat(); paintSpells(); paintVitals();
+  }
   fx('shortrest', () => restSummary('{{menu.rest.shortRestDone}}', [
     ['{{menu.rest.hitPoints}}', '<b>'+hp+'</b> / '+D.hpMax],
     ['{{menu.rest.hitDice}}', spent.length ? '{{menu.rest.diceSpent list='+spent.map(([c,n]) => n+' '+esc(c)).join(', ')+'}}' : '{{menu.rest.noneSpent}}'],
-    restBackList().length && ['{{menu.rest.abilities}}', wasRestored ? 'restored' : '{{menu.rest.featuresBack list='+esc(restBackList().join(', '))+'}}']
+    restBackList().length && ['{{menu.rest.abilities}}', wasRestored ? 'restored' : '{{menu.rest.featuresBack list='+esc(restBackList().join(', '))+'}}'],
+    ...ends
   ].filter(Boolean)));
 }
 // Hit dice a long rest gives back, per class: {cls: n}. 2024 rules: all of them. 2014 rules: up to half the
