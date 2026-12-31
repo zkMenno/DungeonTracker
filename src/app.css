@@ -2385,9 +2385,9 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 /* Treasure chests on the sheet (#297, engine §23d): a card above the page's columns while a chest is placed or open.
    The opening is a one-shot flourish (rare: once a chest), under 300 ms with the motion tokens; none with reduced motion. */
 /* the co-DM's line (#1236) */
-.coline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px}
+.coline{display:flex;align-items:center;gap:12px;margin:0 0 14px}
 .coline span:first-child{min-width:0;overflow-wrap:anywhere}
-.coline .btn{margin-left:auto;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.coline .btn{flex:none;margin-left:auto;color:var(--ink);min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .chestwrap{display:grid;gap:14px;margin-bottom:14px;min-width:0} .chestwrap:empty{display:none}
 .chestcard{border-color:var(--brass)}
 .chhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
