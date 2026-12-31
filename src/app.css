@@ -465,6 +465,7 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .fxform{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .fxform .btn{margin-left:auto;min-height:44px}
 .fxlist,.fxnotes{margin:6px 0;padding-left:20px}
+.fxlist + .fxnotes{margin-top:0}
 .fxlist li{min-height:28px;overflow-wrap:anywhere}
 .fxlist .fxdel{vertical-align:middle;margin-left:6px}
 .fxownh{margin:10px 0 4px}
@@ -2111,6 +2112,9 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .spell .spplace{display:flex;justify-content:flex-end;margin:8px -22px 2px 0} .spplace .btn{min-height:var(--tap)}   /* (at the row's right edge: the text beside the chevron keeps its room) */
 .spell .spn{font-weight:700;display:flex;gap:18px 6px;align-items:center;flex-wrap:wrap}   /* 18 px between wrapped lines: a chip under another keeps both 44 px tap areas apart (phone-fit, #245 casting-time tag) */
 .spell .spr{font-size:1rem;margin-top:5px}   /* (clear of the name line's 44 px tap areas: a roll line can start with dice to tap) */
+.spell .spr .spdt{white-space:nowrap}   /* (dice and their type stay together: no "force" alone on a line) */
+@media (max-width:15em){ .spell .spr .spdt{white-space:normal} }   /* (very large text on a small phone: wrap, or the word is cut) */
+.spell:not(:has(> .spr)) > .spn{align-self:center} .spell:not(:has(> .spr)) > .spbtn{grid-row:1}   /* (no roll line: the name beside the middle of its button, no empty band under it) */
 .spell .spfree{display:flex;align-items:center;gap:8px}
 .spell.concon .spn .term{color:var(--brass)}
 .spfind .qrsearch{width:100%;transition:border-color .15s,box-shadow .15s}
