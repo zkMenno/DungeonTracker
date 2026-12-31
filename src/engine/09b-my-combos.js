@@ -9,7 +9,10 @@
    Stored in S.cmb (§3: keepCmb, CMB_MAX, merged per combo, kept by a sync). The pickers never offer a DM's gift item
    (addm dm, shown to the party or not), so a gift's name never reaches S.cmb (D9). A shared sheet shows the cards
    read-only (no New, Edit or Delete: VIEW).
-   Defines: cmbPicks(), myCombos(), cbDialog().
+   A combo's 🎲 Roll is one throw per attack, with every extra that is on in it (§8 riders: Sneak Attack from Steady Aim's
+   advantage, Giant's Might…), and the card shows that throw (Menno, 31 Dec: "the dice should be all in one, that's the
+   idea of a combo"). An automatic or pack combo has Edit too: its name (ui.cbName, §3), or a copy to change (cbAutoDialog).
+   Defines: cmbPicks(), myCombos(), cbDialog(), cbTitle(), cbAutoDialog().
    Relies on: DATA, D, S, VIEW, save (§3), CMB_MAX, CMB_X, keepCmbEntry, cmbLive (§3), itemSpellOn (§2), findW (§8),
    esc, sgn, modalKeys, confirmBox (§17), deskFine, paintCombos (§10).
    ============================================================================ */
@@ -43,13 +46,23 @@ function cmbHas([k, n]){
 }
 // the automatic name: the picks' names joined (D3: made when the card draws, never stored)
 const cmbAutoName = e => ['a', 'b', 'r'].filter(s => e[s]).map(s => e[s][0] === 'x' ? CMB_BASIC[e[s][1]] || e[s][1] : e[s][1]).join(' + ');
+// the damage one hit of weapon w does now: [[source, dice], …], the weapon first, then every extra that adds itself
+// (first: the first attack of the turn, which gets the once-per-turn ones)
+function cmbDice(w, mode, first){
+  const on = ridersFor(w, { o: {}, t: {}, hrid: {}, mode }, 'dmg').filter(x => x.auto && (first || x.once !== 'turn'));
+  const flat = on.filter(x => !x.dice).reduce((t, x) => t + (x.flat || 0), 0);
+  return [[w.name, w.dice + (w.dmgMod + flat ? sgn(w.dmgMod + flat) : '')]].concat(on.filter(x => x.dice).map(x => [x.label, x.dice + (x.flat ? sgn(x.flat) : '')]));
+}
+// one feature under two spellings (Giant's / Giant’s; D&D Beyond's "Rage (Enter)" is the tracker Rage)
+const plainName = n => String(n).replace(/[’']/g, '').replace(/ \([^)]*\)$/, '').toLowerCase(), sameName = (a, b) => plainName(a) === plainName(b);
 // the player's live combos as combo cards (§10 comboCard): { id, title, when, steps, formula, roll, mode, my: true }
 function myCombos(){
   let m; try { m = S && S.cmb; } catch (_) { m = null; }   // (S doesn't exist yet while the page first builds)
   if (!m) return [];
   const n = Math.max(1, D.attacksPerAction || 1);
   return cmbLive(m).map(([id, e]) => {
-    const steps = [], roll = [], dmg = [];
+    const steps = [], roll = [], dmg = []; let hit = null;
+    const aim = ['a', 'b'].some(s => e[s] && e[s][0] === 'a' && e[s][1] === 'Steady Aim' && cmbHas(e[s]));   // (advantage on the next attack)
     [['a', 'A'], ['b', 'B'], ['r', 'R']].forEach(([s, tag]) => { const p = e[s]; if (!p) return;
       if (!cmbHas(p)) return steps.push([tag, '{{plain:sheet.combos.my.gone what='+cmbWords(s, p)+'}}']);
       const w = p[0] === 'w' && findW(p[1]);
@@ -57,10 +70,16 @@ function myCombos(){
       if (w && s === 'r') return steps.push([tag, '{{plain:sheet.combos.my.oppStep weapon='+w.name+'}}', '<button class="btn small rollbtn" data-hit="'+esc(w.name)+'">{{sheet.combos.my.attackBtn}}</button>']);
       if (w) { const k = s === 'a' ? n : 1;   // Extra Attack counts for the Action only (D5)
         steps.push([tag, k > 1 ? '{{plain:sheet.combos.my.attackStepN weapon='+w.name+' n='+k+'}}' : '{{plain:sheet.combos.my.attackStep weapon='+w.name+'}}']);
-        for (let i = 0; i < k; i++) { roll.push({ w, label: s === 'b' ? '{{plain:sheet.combos.my.bonusLabel}}' : i ? 'Extra Attack' : '{{plain:rolls.combos.firstAttack}}', mode: 'norm' }); dmg.push(w.dice + sgn(w.dmgMod)); }
+        for (let i = 0; i < k; i++) { const first = !roll.length, now = knownMode(w).mode || 'norm', mode = !(aim && first) ? now : now === 'dis' ? 'norm' : 'adv', d = cmbDice(w, mode, first);
+          roll.push({ w, label: s === 'b' ? '{{plain:sheet.combos.my.bonusLabel}}' : k > 1 ? (i ? 'Extra Attack' : '{{plain:rolls.combos.firstAttack}}') : '', mode }); dmg.push(...d.map(x => x[1])); if (first && d.length > 1) hit = d; }
         return; }
+      const tg = p[0] === 'a' && RES.find(r => r.toggle && sameName(r.name, p[1]));   // (an effect you switch on: Giant's Might)
+      if (tg) return steps.push(S.active && S.active[tg.key] ? [tag, '{{plain:sheet.combos.my.isOn what='+cmbWords(s, p)+'}}']
+        : [tag, cmbWords(s, p) + '.', '<button class="btn small rollbtn" data-act="reson" data-k="'+esc(tg.key)+'"'+(S[tg.key] >= tg.max ? ' disabled' : '')+'>'+esc(tg.toggle.on)+'</button>']);
       steps.push([tag, cmbWords(s, p) + '.']); });
-    return { id, title: e.t || cmbAutoName(e), when: '', steps, formula: dmg.filter(Boolean).join(' + '), roll: roll.length ? roll : undefined, mode: 'norm', my: true };
+    if (hit) { const t = hit[0][1] + hit.slice(1).map(([n, d]) => ' + ' + n + ' ' + d).join(''), at = steps.findIndex(x => x[0] === 'R');   // (what the first hit throws, as on the automatic combos)
+      steps.splice(at < 0 ? steps.length : at, 0, ['F', roll.length > 1 ? '{{plain:sheet.combos.my.onFirstHit dice='+t+'}}' : '{{plain:sheet.combos.my.onHit dice='+t+'}}']); }
+    return { id, title: e.t || cmbAutoName(e), when: '', steps, formula: dmg.filter(Boolean).join(' + '), roll: roll.length ? roll : undefined, mode: roll.length ? roll[0].mode : 'norm', my: true };
   });
 }
 // a new id: "my-" and 6 letters or digits not used yet
@@ -117,4 +136,37 @@ function cbDialog(id, draft){
     }
   });
   if (deskFine()) wrap.querySelector('select').focus({ preventScroll: true });
+}
+
+// ── Edit on an automatic or pack combo (Menno, 31 Dec) ──
+// a combo's name on the card and on its rolls: the player's own for an automatic one, if they gave it one
+const cbTitle = cb => (!cb.my && !VIEW && (ui.cbName || {})[cb.id]) || cb.title;
+// an automatic combo's steps as picks for ＋ New combo: its weapon, the spells it casts, the actions its steps name
+function cbAsPicks(cb){
+  const picks = cmbPicks(), out = { a: null, b: null, r: null, t: '' }, w = cb.roll && (cb.roll[0].w || SIG_W);
+  [['a', 'A'], ['b', 'B'], ['r', 'R']].forEach(([s, tag]) => { const st = cb.steps.filter(x => x[0] === tag); if (!st.length) return;
+    const box = document.createElement('div'); box.innerHTML = st.map(x => x[2] || '').join('');   // esc-ok: the engine's own buttons
+    const cast = box.querySelector('[data-spell]'), text = plainName(st.map(x => x[1]).join(' '));
+    out[s] = (s === 'a' && w && picks.a.find(p => p[0] === 'w' && p[1] === w.name)) || (cast && picks[s].find(p => p[0] === 's' && p[1] === cast.dataset.spell))
+      || picks[s].filter(p => text.includes(plainName(p[0] === 'x' ? cmbWords(s, p) : p[1]))).sort((a, b) => b[1].length - a[1].length)[0] || null; });
+  return out;
+}
+function cbAutoDialog(id){
+  const cb = combos().find(x => x.id === id); if (VIEW || cbBox || !cb) return;
+  const room = cmbRoom(), wrap = document.createElement('div'); wrap.className = 'modal cbmodal'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-labelledby', 'cbtitle');
+  wrap.innerHTML = '<div class="mbox lootbox cbbox"><div class="cardhead"><h3 id="cbtitle">{{sheet.combos.my.editTitle}}</h3><button class="x2" data-i="close" aria-label="{{attr:sheet.combos.my.close}}">×</button></div>'
+    + '<label class="ifield"><span class="eyebrow">{{sheet.combos.my.nameAuto}}</span><input id="cbname" class="qrsearch" type="text" maxlength="'+CMB_MAX.t+'" autocomplete="off" enterkeyhint="done" placeholder="'+esc(cb.title)+'" value="'+esc((ui.cbName || {})[id] || '')+'"></label>'
+    + '<p class="small muted">'+(room ? '{{sheet.combos.my.copyNote}}' : '{{sheet.combos.my.full n='+CMB_MAX.n+'}}')+'</p>'
+    + (room ? '<button class="btn cbcopy" data-i="copy">{{sheet.combos.my.copy}}</button>' : '')
+    + '<div class="mbtns"><button class="btn" data-i="close">{{sheet.words.cancel}}</button><button class="btn primary" data-i="save">{{sheet.combos.my.save}}</button></div></div>';
+  const close = () => { release(); wrap.remove(); cbBox = null; }, release = modalKeys(wrap, () => close());
+  document.body.appendChild(wrap); cbBox = wrap;
+  wrap.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-i]'), i = ev.target === wrap ? 'close' : b && b.dataset.i; if (!i) return;
+    const t = cmbTitle(wrap.querySelector('#cbname').value); close();
+    if (i === 'copy') return cbDialog(null, Object.assign(cbAsPicks(cb), { t: t || cb.title.slice(0, CMB_MAX.t) }));
+    if (i !== 'save') return;
+    const m = Object.assign({}, ui.cbName); if (t && t !== cb.title) m[id] = t; else delete m[id];
+    ui.cbName = m; saveUi(); paintCombos(); });
+  if (deskFine()) wrap.querySelector('#cbname').focus({ preventScroll: true });
 }

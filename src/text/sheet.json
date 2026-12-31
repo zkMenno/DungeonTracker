@@ -73,6 +73,12 @@
       "castStep": "Cast {name}.",
       "gone": "{what} (not on your sheet now)",
       "attackBtn": "🎲 Attack",
+      "isOn": "{what} is on.",
+      "onHit": "On a hit: {dice}.",
+      "onFirstHit": "On your first hit: {dice}.",
+      "nameAuto": "Name",
+      "copyNote": "To change the steps, make your own version of it.",
+      "copy": "Make my own version",
       "bonusLabel": "Bonus action attack",
       "noneYet": "No combos yet."
     }

@@ -228,6 +228,7 @@ function gearReorder(order, list){
   const all = [...list.children].filter(r => r.dataset && r.dataset.gk != null).map(r => r.dataset.gk);
   if (all.length > order.length) { const vis = new Set(order); let i = 0; order = all.map(k => vis.has(k) ? order[i++] : k); }
   if (n === 'f') ui.gearFav = order.concat((ui.gearFav || []).filter(k => !order.includes(k)));
+  else if (n === 'cbf') ui.cbFav = order.concat(cbFavs().filter(k => !order.includes(k)));   // (favourite combos: the order of their stars)
   else if (n === 'atk') ui.wOrder = order;   // (the attacks keep their own order, also set in ↕ Sections → Reorder)
   else ui.gearOrd = Object.assign({}, ui.gearOrd, {[n]: order});
   saveUi(); const y = window.scrollY; render(); window.scrollTo(0, y);
@@ -700,26 +701,29 @@ function fxFold(i){
   const k = i.defId != null ? String(i.defId) : ''; if (!/^\d{1,12}$/.test(k)) return '';   // (digits only, as keepIfx: R4)
   const e = fxIfx()[k] || {}, def = fxDef(i.name); if (!def && !e.c && !FX_OPEN.has(k)) return '';
   const o = def && e.o && (def.options || []).find(x => x.id === e.o), on = !!(def && (e.on || o)), ddb = def && fxDdb(i);
-  const ctl = !VIEW, lines = [], notes = [];
+  const ctl = !VIEW, lines = [], own = [], notes = [];
   if (def && on && !ddb) { (def.always || []).concat(o ? o.mods || [] : []).forEach(m => lines.push(fxWords(m)));
     if (o) (o.form || []).forEach(m => lines.push('{{plain:gear.fx.inForm form='+o.formName+' what='+fxWords(m)+'}}'));
     if (o) notes.push(...(o.notes || [])); if (o && e.f) notes.push(...(def.formNotes || [])); }
-  (e.c || []).forEach(([t, n], x) => lines.push(fxWords(['bonus', fxSub(t), n]) + (ctl ? ' <button type="button" class="x2 fxdel" data-act="ifxdel" data-k="'+k+'" data-x="'+x+'" aria-label="{{attr:gear.fx.remove}}">×</button>' : '')));
+  (e.c || []).forEach(([t, n], x) => own.push(fxWords(['bonus', fxSub(t), n]) + (ctl ? ' <button type="button" class="x2 fxdel" data-act="ifxdel" data-k="'+k+'" data-x="'+x+'" aria-label="{{attr:gear.fx.remove}}">×</button>' : '')));
   const state = o ? o.name + (e.f ? ', ' + o.formName : '') : on ? '{{plain:gear.fx.on}}' : (e.c || []).length ? '{{plain:gear.fx.own}}' : '{{plain:gear.fx.off}}';
   const pick = def && def.options ? '<div class="fxpick" role="group" aria-label="'+esc(def.pick || '')+'"><span class="eyebrow">'+esc(def.pick || '')+'</span>'
       + def.options.map(x => '<button type="button" class="chip toggle'+(o === x ? ' on' : '')+'" data-act="ifxopt" data-k="'+k+'" data-o="'+esc(x.id)+'" aria-pressed="'+(o === x)+'"'+(ctl ? '' : ' disabled')+'>'+esc(x.name)+'</button>').join('')
       + (o && ctl ? '<button type="button" class="chip toggle" data-act="ifxopt" data-k="'+k+'" data-o="">{{gear.fx.none}}</button>' : '') + '</div>'
     : def && ctl ? '<p><button type="button" class="btn small" data-act="ifxon" data-k="'+k+'" aria-pressed="'+on+'">'+(on ? '{{gear.fx.turnOff}}' : '{{gear.fx.turnOn}}')+'</button></p>' : '';
-  const form = o && o.formName && ctl ? '<p class="fxform"><button type="button" class="btn small'+(e.f ? ' on' : '')+'" data-act="ifxform" data-k="'+k+'" aria-pressed="'+!!e.f+'">'+(e.f ? '{{gear.fx.formOff form='+esc(o.formName)+'}}' : '{{gear.fx.formOn form='+esc(o.formName)+'}}')+'</button> <span class="small muted">{{gear.fx.alsoInConditions}}</span></p>' : '';
+  // the picked option's own panel, under the chips (Menno, 31 Dec: "doesn't feel like a submenu"): its name, the form's switch on
+  // the right, what it gives
+  const form = o && o.formName && ctl ? '<button type="button" class="btn'+(e.f ? ' on' : ' primary')+'" data-act="ifxform" data-k="'+k+'" aria-pressed="'+!!e.f+'">'+(e.f ? '{{gear.fx.formOff form='+esc(o.formName)+'}}' : '{{gear.fx.formOn form='+esc(o.formName)+'}}')+'</button>' : '', also = form ? '<p class="small muted">{{gear.fx.alsoInConditions}}</p>' : '';
+  const list = l => l.length ? '<ul class="fxlist">'+l.map(l => '<li>'+l.replace(/^([^<]*)/, m => esc(m))+'</li>').join('')+'</ul>' : '';
+  const gives = (ddb ? '<p class="small muted">{{gear.fx.ddbHasThem}}</p>' : '') + list(lines)
+    + (notes.length ? '<ul class="fxnotes small">'+notes.map(n => '<li>'+esc(n)+'</li>').join('')+'</ul>' : '');
   const add = ctl && (e.c || []).length < IFX_MAX.c ? '<div class="fxadd"><select class="fxt" aria-label="{{attr:gear.fx.addTo}}">'+IFX_T.map(t => '<option value="'+t+'">'+FX_T_NAME[t]+'</option>').join('')+'</select>'
     + '<select class="fxn" aria-label="{{attr:gear.fx.howMuch}}">'+[1, 2, 3, 4, 5, -1, -2, -3, -4, -5].map(n => '<option value="'+n+'">'+sgn(n)+'</option>').join('')+'</select>'
     + '<button type="button" class="btn small primary" data-act="ifxadd" data-k="'+k+'">{{gear.fx.add}}</button></div>' : '';
   const use = i.equipped && (!i.attune || i.attuned) ? '' : '<p class="small muted">{{gear.fx.onlyInUse}}</p>';
   return '<details class="ifx" data-fx="'+k+'"'+(FX_OPEN.has(k) ? ' open' : '')+'><summary><span class="fxs">{{gear.fx.effects}}</span> <span class="small muted">'+esc(state)+'</span><span class="chev" aria-hidden="true"></span></summary>'
-    + pick + form + (ddb ? '<p class="small muted">{{gear.fx.ddbHasThem}}</p>' : '')
-    + (lines.length ? '<ul class="fxlist">'+lines.map(l => '<li>'+l.replace(/^([^<]*)/, m => esc(m))+'</li>').join('')+'</ul>' : '')
-    + (notes.length ? '<ul class="fxnotes small">'+notes.map(n => '<li>'+esc(n)+'</li>').join('')+'</ul>' : '')
-    + use + (ctl ? '<p class="eyebrow fxownh">{{gear.fx.yourOwn}}</p>' + add : '') + '</details>';
+    + pick + (o ? '<div class="fxsub"><div class="fxform"><b>'+esc(o.name)+'</b>'+form+'</div>' + also + gives + '</div>' : gives)
+    + use + (ctl || own.length ? '<p class="eyebrow fxownh">{{gear.fx.yourOwn}}</p>' : '') + list(own) + (ctl ? add : '') + '</details>';
 }
 const FX_T_NAME = { ac: '{{plain:gear.fx.tAc}}', saves: '{{plain:gear.fx.tSaves}}', checks: '{{plain:gear.fx.tChecks}}', str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 if (typeof document !== 'undefined') document.addEventListener('toggle', e => { const t = e.target; if (t && t.classList && t.classList.contains('ifx')) { if (t.open) FX_OPEN.add(t.dataset.fx); else FX_OPEN.delete(t.dataset.fx); } }, true);

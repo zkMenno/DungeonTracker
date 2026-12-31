@@ -26,7 +26,7 @@ function toggleCbFav(id){ const f = cbFavs().slice(), i = f.indexOf(id); if (i <
 function combosPanel(){
   const mine = myCombos(), all = combos(), favs = cbFavs().map(id => all.find(c => c.id === id) || mine.find(c => c.id === id)).filter(Boolean);
   const favSec = favs.length ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">⭐</span>{{sheet.combos.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{sheet.combos.dragToReorder}}' : '{{sheet.combos.holdAndDragTo}}')+'</span>' : '')+'</h2></section>'
-    + '<div class="combos cbfavlist">'+favs.map(comboCard).join('')+'</div>' : '';
+    + '<div class="combos cbfavlist" data-gl="cbf">'+favs.map(comboCard).join('')+'</div>' : '';
   // with favourites on top, the plain list gets its own heading so both read as sections (a pack layout brings its own)
   const full = !VIEW && !cmbRoom();
   // (a shared sheet with no combos at all: one line, not an empty tab; review nit)
@@ -34,12 +34,17 @@ function combosPanel(){
   const mySec = VIEW && !mine.length ? '' : '<section class="card sechead"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛠️</span>{{sheet.combos.my.title}}</h2>'
     + (VIEW ? '' : '<button type="button" class="btn small" data-act="cbnew"'+(full ? ' disabled aria-describedby="cbfull"' : '')+'>{{sheet.combos.my.new}}</button>')+'</div>'
     + (full ? '<p class="small muted" id="cbfull">{{sheet.combos.my.full n='+CMB_MAX.n+'}}</p>' : !mine.length ? '<p class="small muted">{{sheet.combos.my.empty}}</p>' : '')+'</section>'
-    + (mine.length ? '<div class="combos mycombos">'+mine.map(comboCard).join('')+'</div>' : '');
+    + (mine.length ? '<div class="combos mycombos" data-gl="cb:my">'+listSort(mine, 'cb:my', c => c.id).map(comboCard).join('')+'</div>' : '');
   const allHead = all.length && (favs.length || mySec) ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">💥</span>{{sheet.combos.allCombos}}</h2></section>' : '';
-  return favSec + mySec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos">'+all.map(comboCard).join('')+'</div>');
+  return favSec + mySec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos" data-gl="cb:all">'+listSort(all, 'cb:all', c => c.id).map(comboCard).join('')+'</div>');
+}
+// a pack's own sections (Ranged, Melee…) get their saved order too: each .combos box is a list of its own ('cb:p0', 'cb:p1'…)
+function cbPackOrder(el){
+  [...el.querySelectorAll('.combos:not([data-gl])')].forEach((box, i) => { const n = box.dataset.gl = 'cb:p'+i, rows = [...box.children].filter(r => r.dataset.gk);
+    listSort(rows, n, r => r.dataset.gk).forEach(r => box.appendChild(r)); });
 }
 // repaint the Combos tab in place, keeping the scroll position
-function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY; el.innerHTML = combosPanel(); markText(el); window.scrollTo(0, y); }
+function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY; el.innerHTML = combosPanel(); cbPackOrder(el); markText(el); window.scrollTo(0, y); }
 // ── Stats tab ──────────────────────────────────────────────────────────────────────────────────────────────
 // an emoji per ability (the same set as CHECK_ABIL_EMOJI, §7)
 const ABIL_EMO = {str:'💪', dex:'🤸', con:'❤️', int:'🧠', wis:'🦉', cha:'🎭'};
@@ -244,8 +249,8 @@ function bindListDrags(){
   bindDragList(document.querySelector('[data-panel="spells"]'), 'splv', '[data-gl^="sp:"] > .spell', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
   bindDragList(document.querySelector('[data-panel="traits"]'), 'tr', '[data-gl^="tr:"] > .trdrag', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true, summary: true });
   document.documentElement.classList.toggle('grips', gripsOn());   // the grips show only when ↕ Sections → Reorder says so (§14, Menno 9 Dec)
-  bindDragList(document.querySelector('[data-panel="combos"]'), 'cbfav', '.cbfavlist > .combo', r => r.dataset.cb, order => {
-    ui.cbFav = order.concat(cbFavs().filter(n => !order.includes(n))); saveUi(); paintCombos(); });
+  const cbs = document.querySelector('[data-panel="combos"]'); if (cbs) cbPackOrder(cbs);
+  bindDragList(cbs, 'cb', '[data-gl^="cb"] > .combo', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true, tall: true });   // (every combo list; Menno, 31 Dec)
   bindDragList(document.querySelector('[data-panel="spells"]'), 'spfav', '.spfavlist > .spell', r => r.querySelector('.spstar').dataset.k, order => {
     ui.spFav = order.concat((ui.spFav||[]).filter(n => !order.includes(n))); saveUi(); paintSpells(); });
   // the Gear tab's item lists (#622, §11 gearReorder): the mouse or a finger's hold on the row, or the grip at once
@@ -638,18 +643,20 @@ function doRecover(){ if (!effectSheet) return; const rr = resBy(effectSheet.k),
   autoCloseRoll(); }
 // The usual repaint after S changes: Action Resources, the change list, the vitals row, ammo and the Spells tab.
 // (Trackers in open bubbles repaint with paintUse().)
-function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); markText(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }
+let cbOn = '';   // (a combo card shows the extras that are on: drawn again when an effect or the concentration changes)
+function paintRes(){ const k = JSON.stringify([S.active, S.conc]); if (k !== cbOn) { cbOn = k; paintCombos(); }
+  const el = $('#res'); if (el) { el.innerHTML = resHtml(); markText(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }
 
 // ── Combo cards ────────────────────────────────────────────────────────────────────────────────────────────
-// one combo card: star, title, 🎲 Roll (when it has attacks to roll), when to use it, steps tagged A/B/F/M/R (each tag
+// one combo card: star, title and 🎲 Roll at the top (when it has attacks to roll), Edit at the bottom right (Menno, 31 Dec), when to use it, steps tagged A/B/F/M/R (each tag
 // a glossary term), and the damage throw
 function comboCard(cb){
   const fav = cbFavs().includes(cb.id);
-  // (the player's own combos, §9b: an Edit button beside 🎲 Roll, not on a shared sheet; no "when" line)
-  const edit = cb.my && !VIEW ? '<button class="btn small" data-act="cbedit" data-k="'+esc(cb.id)+'">{{sheet.combos.my.edit}}</button>' : '';
+  // (Edit, §9b, not on a shared sheet: the player's own combo's picks and name, an automatic one's name or a copy)
+  const edit = !VIEW ? '<button class="btn small" data-act="cbedit" data-k="'+esc(cb.id)+'">{{sheet.combos.my.edit}}</button>' : '';
   const roll = cb.roll ? '<button class="btn primary" data-combo="'+esc(cb.id)+'">{{sheet.combos.roll}}</button>' : '';
-  return '<section class="card combo'+(fav?' fav':'')+(cb.my?' my':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(edit ? '<span class="cbbtns">'+edit+roll+'</span>' : roll)+'</div>'
+  return '<section class="card combo dgr'+(fav?' fav':'')+(cb.my?' my':'')+'" data-cb="'+esc(cb.id)+'" data-gk="'+esc(cb.id)+'"><div class="cardhead" style="margin:0">'+dragGrip(esc(cb.id), esc(cbTitle(cb)))+'<h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cbTitle(cb))+'</h3>'+roll+'</div>'
     + (cb.when ? '<div class="why">'+esc(cb.when)+'</div>' : '')+'<ol class="steps">'+cb.steps.map(([k,t,btn])=>'<li'+(btn?' class="hasbtn"':'')+'><button class="tag term '+k+'" data-term="'+({A:'Action',B:'Bonus action',F:G['Free']?'Free':'Free / once per turn',M:'Move',R:'Reaction'})[k]+'">'+({A:'Action',B:'Bonus',F:'Free',M:'Move',R:'Reaction'})[k]+'</button><span>'+esc(t)+'</span>'+(btn||'')+'</li>').join('')+'</ol>'
-    + (cb.formula ? '<div class="dmg"><span class="dmgthrow">'+throwHtml(cb.formula)+'</span></div>' : '')+'</section>';
+    + (cb.formula || edit ? '<div class="dmg cbfoot">'+(cb.formula ? '<span class="dmgthrow">'+throwHtml(cb.formula)+'</span>' : '')+edit+'</div>' : '')+'</section>';
 }
 

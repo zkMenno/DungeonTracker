@@ -12,6 +12,8 @@
 // - a shared (read-only) sheet shows the cards with no New, Edit or Delete;
 // - worst case: 12 combos with 40-character titles and 60-character spell names fit at 320 px with no sideways scroll;
 //   the 13th can't be made (New disabled, a line says delete one);
+// - with Steady Aim the attack has advantage, and one damage roll holds every extra that is on (Sneak Attack, Giant's Might);
+// - Edit on an automatic combo: its name, or a copy to change; Roll top right, Edit bottom right; hold and drag reorders any list;
 // - ⭐ on a custom combo puts it in Favourites; a DM's gift weapon (shown to the party or not) is in no picker;
 // - every sheet has the Combos tab, also one with no automatic combos; a shared one with no combos says "No combos yet".
 // Screenshots: combos-custom-{320,390,1280}-{light,dark}.png and combos-custom-dialog-{light,dark}.png.
@@ -56,6 +58,53 @@ withBrowser(async browser => {
   await click(p, '.mycombos [data-act="cast"]');
   q = await p.evaluate(() => window.__q.splice(0));
   check('🪄 Cast casts the spell', q.length === 1 && q[0].cast === 'Divine Smite', q);
+
+  // ── everything that is on, in one throw (Menno, 31 Dec: "the dice should be all in one, that's the idea of a combo") ──
+  {
+    const act = (name, o) => Object.assign({ src:'class', name, max:null, used:0, reset:null, act:3, statUses:null, pbUses:false, pbOp:null, text:'' }, o);
+    const f = fixtureSheet('rogue-fighter', d => { d.classes.forEach(k => { if (k.name === 'Fighter') k.sub = 'Rune Knight (TCoE)'; });
+      d.actions = d.actions.filter(a => !/^Superiority|^Maneuver:|^Steady Aim$/.test(a.name)).concat([act('Giant’s Might', { max:3, reset:2 }), act('Steady Aim')]); d.maneuvers = []; }, 'combos-extras');
+    const k = await openSheet(browser, f, 390, 'dark'); await tab(k);
+    await k.evaluate(() => { const w = D.weapons.find(x => x.finesse && !x.ranged).name; S.cmb = { 'my-aimaim': { t: '', a: ['w', w], b: ['a', 'Steady Aim'], r: null, c: 1 }, 'my-giants': { t: '', a: ['w', w], b: ['a', 'Giant’s Might'], r: null, c: 2 } }; save(); paintCombos(); });
+    const see = () => k.evaluate(() => { const c = document.querySelector('.combo[data-cb="my-aimaim"]'); return { dice: c.querySelector('.cbfoot .dmgthrow').textContent, steps: c.querySelector('.steps').textContent, grow: !!document.querySelector('.combo[data-cb="my-giants"] [data-act="reson"]') }; });
+    let e = await see();
+    check('Weapon + Steady Aim: the card shows the weapon and Sneak Attack dice', /^1d6\+3\+2d6$/.test(e.dice) && /On a hit: 1d6\+3 \+ Sneak Attack 2d6\./.test(e.steps) && e.grow, e);
+    await k.evaluate(() => document.querySelector('.combo[data-cb="my-giants"] [data-act="reson"]').click()); await k.waitForTimeout(400); await k.evaluate(() => closeRoll());
+    e = await see();
+    check('Giant’s Might switched on from its combo: its die is on the cards too', /^1d6\+3\+2d6\+1d6$/.test(e.dice) && !e.grow, e);
+    const r = await k.evaluate(() => { rollCombo('my-aimaim'); rollDamage(); const c = { mode: cur.mode, rid: Object.keys(cur.dmg.rid).sort().join(), n: cur.o.n }; closeRoll(); return c; });
+    check('🎲 Roll: advantage, and one damage roll with Sneak Attack and Giant’s Might in it', r.mode === 'adv' && r.rid === 'giant,sneak' && r.n === 1, r);
+    check('extras: no page errors', !k.errs.length, k.errs); await k.close2();
+  }
+
+  // ── Edit on an automatic combo: a name of your own, or a copy; any list can be reordered ──
+  {
+    const k = await openSheet(browser, 'trial-brute', 390, 'light'); await tab(k);
+    const title = () => k.evaluate(() => document.querySelector('.combo[data-cb="auto-smite"] h3').textContent.replace(/^[☆★]\s*/, ''));
+    const old = await title(); await click(k, '.combo[data-cb="auto-smite"] [data-act="cbedit"]');
+    await k.evaluate(() => { document.querySelector('#cbname').value = ' Holy <i>hammer '; }); await click(k, '.cbmodal [data-i="save"]');
+    check('an automatic combo takes a name of your own, as plain text, kept with the sheet’s settings', await title() === 'Holy ‹i>hammer' && await k.evaluate(() => keepPref(S.pref).cbName['auto-smite'] === 'Holy ‹i>hammer'), [old, await title()]);
+    check('…and its rolls carry it', await k.evaluate(() => { rollCombo('auto-smite'); const t = cur.o.title; closeRoll(); return t === 'Holy ‹i>hammer'; }));
+    await click(k, '.combo[data-cb="auto-smite"] [data-act="cbedit"]'); await k.evaluate(() => { document.querySelector('#cbname').value = ''; }); await click(k, '.cbmodal [data-i="save"]');
+    check('an empty name brings the old one back', await title() === old);
+    await click(k, '.combo[data-cb="auto-smite"] [data-act="cbedit"]'); await click(k, '.cbmodal [data-i="copy"]');
+    check('Make my own version opens New combo with its steps', await k.evaluate(() => [...document.querySelectorAll('.cbmodal select')].map(s => s.value).join()) === 'w|Greataxe,s|Divine Smite,');
+    await click(k, '.cbmodal [data-i="save"]'); check('…and saves it beside the automatic one', (await cards(k)).length === 1 && !!await title());
+    const lay = await k.evaluate(() => [...document.querySelectorAll('[data-panel="combos"] .combo')].map(c => { const q = s => { const e = c.querySelector(s); return e && e.getBoundingClientRect(); }, b = c.getBoundingClientRect(), r = q('[data-combo]'), e = q('[data-act="cbedit"]'), h = q('h3');
+      return (!r || (b.right - r.right < 30 && r.top < h.bottom)) && e && b.right - e.right < 30 && e.width < 120 && b.bottom - e.bottom < 30; }));
+    check('on every card 🎲 Roll is top right and Edit bottom right', lay.length >= 3 && lay.every(Boolean), lay);
+    // hold and drag the first automatic combo below the second
+    const ids = () => k.evaluate(() => [...document.querySelectorAll('[data-gl="cb:all"] > .combo')].map(c => c.dataset.cb)), before = await ids();
+    const box = await k.evaluate(() => { const l = document.querySelectorAll('[data-gl="cb:all"] > .combo'); l[0].scrollIntoView({ block: 'center' }); const a = l[0].querySelector('.steps').getBoundingClientRect(), b = l[1].getBoundingClientRect(); return { x: a.left + 60, y: a.top + 40, dy: Math.round(b.height / 2) + 40 }; });
+    await k.evaluate(async ({ x, y, dy }) => { const el = document.elementFromPoint(x, y), ev = (t, yy, to) => to.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: yy, button: 0 }));
+      ev('pointerdown', y, el); await new Promise(r => setTimeout(r, 500)); for (let i = 1; i <= 10; i++) { ev('pointermove', y + dy * i / 10, el); await new Promise(r => setTimeout(r, 16)); } ev('pointerup', y + dy, el); }, box); await still(k);
+    const after = await ids();
+    check('hold and drag moves an automatic combo, and the order is kept', after[1] === before[0] && after[0] === before[1] && await k.evaluate(() => JSON.stringify(keepPref(S.pref).gearOrd['cb:all'])) === JSON.stringify(after), { before, after });
+    // a pack's own sections are lists too
+    check('a pack’s own section keeps an order as well', await k.evaluate(() => { const p = PACK.panels; PACK.panels = Object.assign({}, p, { combos: () => '<div class="combos">' + combos().map(comboCard).join('') + '</div>' }); ui.gearOrd = Object.assign({}, ui.gearOrd, { 'cb:p0': ['auto-smite'] }); paintCombos();
+      const box = document.querySelector('[data-gl="cb:p0"]'), ok = !!box && box.firstElementChild.dataset.cb === 'auto-smite'; PACK.panels = p; paintCombos(); return ok; }));
+    check('automatic combos: no page errors', !k.errs.length, k.errs); await k.close2();
+  }
 
   // ── Action + Reaction only, renamed ──
   await click(p, '[data-act="cbnew"]'); await fill(p, 's|Bless', '', 'w|Greataxe', '  Bless   and   guard  ');
