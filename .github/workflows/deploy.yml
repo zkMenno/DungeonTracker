@@ -293,7 +293,7 @@ jobs:
       # which bytes of the served engine files ran in this part's sheet tests: numbers only, for the `coverage` job
       - if: env.WEB_PART == 'all'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with: { name: "coverage-${{ matrix.part }}", path: "${{ runner.temp }}/coverage-pack/", if-no-files-found: error, retention-days: 1 }
+        with: { name: "coverage-${{ matrix.part }}", path: "${{ runner.temp }}/coverage-pack/engine-part-*.json", if-no-files-found: error, retention-days: 1 }
   # The complete suite only: the engine's coverage over all parts together (tools/coverage.js; a missing part fails it).
   coverage:
     needs: test
