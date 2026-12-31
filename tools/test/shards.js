@@ -57,12 +57,13 @@ if (process.argv[2]) {
   // the workflows ask for all parts, 1 to N, and nothing takes one out: with one missing its tests would run nowhere
   const yaml = require('js-yaml'), job = f => yaml.load(fs.readFileSync(path.join(dir, '../../.github/workflows', f), 'utf8')).jobs.test;
   for (const f of ['pr-tests.yml', 'deploy.yml']) {
-    const { strategy, steps } = job(f), m = strategy.matrix;
+    const j = job(f), { strategy, steps } = j, m = strategy.matrix;
     const p = Array.isArray(m.part) ? m.part : JSON.parse((String(m.part).match(/&& '\[1\]' \|\| '(\[[\d, ]+\])'\) \}\}$/) || [, '[]'])[1]);
     const run = steps.filter(s => /tools\/test\.sh/.test(s.run || ''));
     const want = f === 'deploy.yml' ? "${{ env.WEB_PART == 'server' && format('{0}/{1}', matrix.part, strategy.job-total) || '' }}" : '${{ matrix.part }}/${{ strategy.job-total }}';
     ok(`shards: ${f} runs every part once`, Object.keys(m).join() === 'part' && p.length > 1 && p.every((x, i) => x === i + 1)
-      && run.length === 1 && run[0].env.SHARD === want && run[0].run.includes('${SHARD:+"--shard=$SHARD"}') && !run[0].if && !run[0]['continue-on-error'], { p, matrix: Object.keys(m) });
+      && run.length === 1 && run[0].env.SHARD === want && run[0].run.trim().endsWith(' bash tools/test.sh "$WEB_PART" ${SHARD:+"--shard=$SHARD"}')
+      && [j, run[0]].every(x => !('continue-on-error' in x)) && !run[0].if, { p, matrix: Object.keys(m) });
   }
   process.exit(bad);
 }

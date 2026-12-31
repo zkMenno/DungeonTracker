@@ -54,8 +54,8 @@ for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; --sha
 part=${args[0]:-all}
 level=all   # smoke and affected run the "all" path, with t() skipping the tests they didn't pick
 case $part in smoke|affected) level=$part; part=all;; esac
-if [ -n "$shard" ] && ! { [ "$part" = server ] && [[ $shard =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; }; then
-  echo "FAIL --shard=$shard: use it as bash tools/test.sh server --shard=2/4"; exit 2; fi
+if [ -n "$shard" ] && ! { [ "$part" = server ] && [ $resume = 0 ] && [[ $shard =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; }; then
+  echo "FAIL --shard=$shard: use it as bash tools/test.sh server --shard=2/4, without --resume"; exit 2; fi
 fail=0
 # Prints a step heading.
 step(){ echo; echo "== $*"; }
