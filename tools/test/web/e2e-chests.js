@@ -150,6 +150,45 @@ const { ok, call, until } = watch;
   const seen = await own(); await a1.click('#chestbox .chestcard[data-chest="' + two + '"] .chitem >> nth=1');
   ok('two characters of one player: the first one\'s pick isn\'t the second\'s, which takes its own', JSON.stringify(seen) === '[[true,"false"],[false,"false"]]'
     && await until(a1, id => document.querySelectorAll('#chestbox .chestcard[data-chest="' + id + '"] .chitem')[1].getAttribute('aria-pressed') === 'true', two), [seen, await own()]);
+  // ── A chest placed while the sheet is scrolled down (#1236): a short message with Open, on every tab ──
+  { const place = async name => { const id = (await call(d, '/api/chests', { table: tid, op: 'save', name, mode: 'party', items: [item('Potion of Healing', 3)] })).j.chest.id; await call(d, '/api/chests', { table: tid, op: 'place', id }); return id; };
+    const clear = async () => { for (const x of (await call(d, '/api/chests?table=' + tid)).j.chests) { if (x.state === 'open') await call(d, '/api/chests', { table: tid, op: 'handout', id: x.id }); await call(d, '/api/chests', { table: tid, op: 'remove', id: x.id }); } };
+    const note = p => p.evaluate(() => (document.querySelector('.geartoast') || {}).textContent || ''), noted = (p, n, ms) => until(p, n => ((document.querySelector('.geartoast') || {}).textContent || '').includes(n), n, ms || 1000);
+    const inView = (p, id) => p.evaluate(id => { const h = document.querySelector('#chestbox [data-chest="' + id + '"] .chhead'), r = h.getBoundingClientRect(); return h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }, id);
+    await clear(); await a1.setViewportSize(PHONE); await a1.emulateMedia({ colorScheme: 'light' }); await a1.reload(); await a1.waitForSelector('#vitals'); await until(a1, () => CH.table && !CH.first);
+    const tabs = await a1.evaluate(() => [...document.querySelectorAll('.panel[data-panel]')].map(x => x.dataset.panel).filter(k => document.querySelector('[data-tab="' + k + '"]')));
+    const slow = [], did = [];
+    for (const k of tabs) {
+      await a1.evaluate(k => { goTab(k); }, k); await until(a1, k => ui.tab === k && !animating, k); await a1.evaluate(() => scrollTo(0, 500)); if (await a1.evaluate(() => scrollY) < 230) continue; did.push(k);
+      const t1 = Date.now(), id = await place('Bandit loot'); if (!await noted(a1, 'New chest: Bandit loot')) slow.push([k, Date.now() - t1, await note(a1)]);
+      if (k === tabs[0]) await a1.screenshot({ path: watch.shot('chest-news-390.png') });
+      if (did.length === 1) { const r = await a1.evaluate(() => { const x = document.querySelector('.geartoast button').getBoundingClientRect(); return x.height; });
+        await a1.click('.geartoast button'); ok('Open in the message (44 px) opens the chest and brings its card in sight', r >= 44 && await until(a1, id => document.querySelectorAll('#chestbox [data-chest="' + id + '"] .chitem').length === 1, id, 5000) && await inView(a1, id) && !(await note(a1))); }
+      await clear(); await until(a1, () => !document.querySelector('#chestbox .chopen')); await a1.evaluate(() => document.querySelectorAll('.geartoast').forEach(x => x.remove())); }
+    ok('a chest placed on a scrolled sheet: the message within 1 s, on every tab that scrolls (' + did.join(', ') + ')', did.length > 3 && !slow.length, slow);
+    await a1.evaluate(() => scrollTo(0, 0)); const top = await place('In sight'); await until(a1, id => !!document.querySelector('#chestbox [data-chest="' + id + '"]'), top); await a1.waitForTimeout(400);
+    ok('…at the top the card itself shows it: no message', await inView(a1, top) && !(await note(a1)), await note(a1)); await clear(); await until(a1, () => !document.querySelector('#chestbox .chopen'));
+    await a1.evaluate(() => { scrollTo(0, 500); gearToast('Rope dropped', () => { window.__undone = 1; }); }); await place('Behind an Undo'); await until(a1, () => !!document.querySelector('#chestbox .chopen'));
+    ok('…an Undo keeps its place, the chest is said after it', /Rope dropped/.test(await note(a1)) && await noted(a1, 'Behind an Undo', 9000)); await clear(); await until(a1, () => !document.querySelector('#chestbox .chopen')); await a1.evaluate(() => document.querySelectorAll('.geartoast').forEach(x => x.remove()));
+    await a1.evaluate(() => { scrollTo(0, 500); menuOpen = true; paintMenu(); }); const w = await place('Behind the menu'); await until(a1, () => !!document.querySelector('#chestbox .chopen')); await a1.waitForTimeout(1300);
+    const during = await note(a1); await a1.keyboard.press('Escape'); ok('…an open window isn\'t covered: the message comes when it closes', !during && await noted(a1, 'Behind the menu', 3000), [during, await note(a1)]);
+    await a1.evaluate(() => document.querySelectorAll('.geartoast').forEach(x => x.remove()));
+    await call(c, '/api/chests/' + w + '/open', {}); await call(d, '/api/chests/' + w + '/open', {}); await until(a1, id => !document.querySelector('#chestbox [data-chest="' + id + '"] .chopen'), w);
+    await a1.evaluate(() => scrollTo(0, 500)); await a1.evaluate(id => chGo(id), w); ok('…somebody opened it meanwhile: Open only brings it in sight', await inView(a1, w)); await clear();
+    // the co-DM's own sheet has the draft already, two chests at once, and Open on a tall one that someone opened
+    await call(d, '/api/tables/codm', { table: tid, character: a1.cid }); await a1.evaluate(() => { document.querySelectorAll('.geartoast').forEach(x => x.remove()); scrollTo(0, 500); });
+    const tall = (await call(d, '/api/chests', { table: tid, op: 'save', name: 'Tall one', mode: 'party', items: Array.from({ length: 14 }, () => item('Potion of Healing', 1)) })).j.chest;
+    const draft = await until(a1, id => CH.list.some(x => x.id === id && x.state === 'draft'), tall.id, 5000); await call(d, '/api/chests', { table: tid, op: 'place', id: tall.id });
+    ok('co-DM: a chest their sheet knew as a draft is said too once it is placed', draft && await noted(a1, 'Tall one'), [draft, await note(a1)]);
+    await call(d, '/api/chests/' + tall.id + '/open', {}); await until(a1, id => document.querySelectorAll('#chestbox [data-chest="' + id + '"] .chitem').length === 14, tall.id); await a1.click('.geartoast button');
+    ok('…Open on a card taller than the phone shows its name', await inView(a1, tall.id)); await clear(); await until(a1, () => !document.querySelector('#chestbox .chestcard:not(.done)'), null, 3000);
+    // (invented chests from here: no real list may come in between)
+    await a1.evaluate(() => goTab('combat')); await until(a1, () => ui.tab === 'combat' && !animating);   // (a long tab: both cards out of sight)
+    await a1.evaluate(() => { CH.unsub(); CH.unsub = null; scrollTo(0, 900); chTake(CH.list.concat([1, 2].map(i => ({ id: 'two' + i, name: 'Twin ' + i, mode: 'party', n: 1, state: 'placed', picks: [] })))); });
+    const one = await noted(a1, 'Twin 1'); ok('two chests at once: the second is said after the first', one && await noted(a1, 'Twin 2', 9000), await note(a1)); await a1.evaluate(() => { CH.list = CH.list.filter(x => !/^two/.test(x.id)); chPaint(); });
+    for (const [vw, dark] of [[320, false], [390, true], [1280, false]]) { await a1.setViewportSize({ width: vw, height: 844 }); await a1.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await a1.evaluate(() => { scrollTo(0, 500); });
+      await a1.evaluate(() => gearToast('New chest: The Sunken Reliquary of Saint Aldric Vne', () => {}, 'Open')); await watch.still(a1); const f = watch.shot('chest-news-' + vw + (dark ? '-dark' : '') + '-long.png'); await a1.screenshot({ path: f }); shots.push(f);
+      ok('…a 40-character name fits at ' + vw + ' px', await a1.evaluate(() => { const r = document.querySelector('.geartoast').getBoundingClientRect(), b = document.querySelector('.geartoast button').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && b.right <= r.right && b.height >= 44 && r.height <= 60; })); } }
   const errs = [a1, a2, c, d].flatMap(p => p.errs).filter(e => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch|ERR_NETWORK|offline/i.test(e));
   ok('no page errors', !errs.length, errs.slice(0, 5));
   console.log('shots: ' + shots.join(' '));

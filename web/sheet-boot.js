@@ -62,7 +62,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 
   // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
   // offline or slow, fall back to the copy this address showed last
-  const me = pb.authStore.record && pb.authStore.record.id;
+  const me = pb.authStore.record && pb.authStore.record.id, isCo = r => !!(r && me && r.codm === me);
   // another account's copies on this device are wiped before any is used (#47); its unsent changes wait for the home
   // page's question (#405 item 7), so the sheet goes there first
   if (!window.claimLocal(me)) { location.replace('/'); return; }
@@ -185,6 +185,10 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   // GET /api/tables for this character (#777): the open's two asks (the engine's first table read and the Private-sheet
   // card) share one request; every later read (after a join, a leave, a refresh) asks again
+  // seated from the open sheet: the sharing card now, not after a reload (#1236). The setting is read first: it may have been
+  // changed on the home page since this sheet opened, and "Campaign only" on a Public one would share less
+  const seatedHere = () => pb.collection('characters').getOne(ch.id, { fields: 'visibility', requestKey: null })
+    .then(r => { ch.visibility = r.visibility; if ((r.visibility || 'private') === 'private') privateSeatNudge(pb, ch, askTables); }, () => {});
   const askTables = () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null });
   let openTables = null, engineAsked = false;
   const tablesOnOpen = () => openTables || (openTables = askTables());
@@ -224,7 +228,8 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // 'leave', 'kick', 'code', 'delete'; this character goes along where a route takes one
     // (a new table and a new code: a press without an answer counts once, #1207)
     tableDo: mine ? (what, body) => { const b = Object.assign({ character: ch.id }, body), path = '/api/tables' + (what ? '/' + what : '');
-      return !what || what === 'code' ? window.onceSend(pb, path, b) : pb.send(path, { method: 'POST', body: b, requestKey: null }); } : null,
+      return (!what || what === 'code' ? window.onceSend(pb, path, b) : pb.send(path, { method: 'POST', body: b, requestKey: null }))
+        .then(r => { if (what === 'join' && !fromCopy) seatedHere(); return r; }); } : null,
     // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (follow(), web/sw-register.js).
     // Returns a function that stops it.
     feed: (id, cb) => window.follow(pb, 'roll_feeds', id, {
@@ -236,10 +241,11 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // A table that's deleted (or that this player was removed from) gives null: no fight to show.
     // have: the order came with the table list (GET /api/tables) a moment ago, so it isn't read again on open (one
     // request less per sheet); a reconnect still reads it.
-    // fields: the event carries only the order (#525), not the whole table record on every turn change
-    watchTable: (id, cb, have) => window.follow(pb, 'tables', id, { have, fields: 'id,turns',
-      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) cb(r.turns || null); }, e => { const gone = !!(e && e.status === 404); if (gone && alive()) cb(null); return gone; }),
-      on: e => cb(e.action === 'delete' || !e.record ? null : e.record.turns || null) }),
+    // fields: the event carries only the order (#525), not the whole table record on every turn change, and who is co-DM:
+    // cb's second value, is it this player (#1236: the sheet's line comes and goes when the DM names someone)
+    watchTable: (id, cb, have) => window.follow(pb, 'tables', id, { have, fields: 'id,turns,codm',
+      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns,codm', requestKey: null }).then(r => { if (alive()) cb(r.turns || null, isCo(r)); }, e => { const gone = !!(e && e.status === 404); if (gone && alive()) cb(null); return gone; }),
+      on: e => { const r = e.action === 'delete' || !e.record ? null : e.record; cb(r && r.turns || null, isCo(r)); } }),
     // Handouts (#339): the table's handouts, newest shown first: cb(list) now, on every ping on dt/handouts/<table>
     // (server/live_pings.go: a show, Show again or remove; the ping carries nothing) and after a reconnect. The read rule
     // lets only the table's DM, its seated players and its tablet read them. Returns a function that stops it.
@@ -475,7 +481,7 @@ function privateSeatNudge(pb, ch, tables) {
   let later = []; try { later = JSON.parse(localStorage.getItem(LATER)) || []; } catch (_) {}
   if (!Array.isArray(later) || later.includes(ch.id) || !navigator.onLine) return;
   tables().then(r => {
-    if (!r || !Array.isArray(r.tables) || !r.tables.length || (ch.visibility || 'private') !== 'private') return;
+    if (!r || !Array.isArray(r.tables) || !r.tables.length || (ch.visibility || 'private') !== 'private' || document.getElementById('privnudge')) return;
     const el = document.createElement('section'); el.id = 'privnudge'; el.className = 'syncnudge verifynudge'; el.setAttribute('aria-label', '{{attr:sheet.privSeat.label}}');
     el.innerHTML = '<div class="snbody"><p><b>{{sheet.privSeat.title}}</b></p><p class="small">{{sheet.privSeat.why}}</p></div>'
       + '<div class="snrow"><button type="button" class="btn" data-pv="later">{{sheet.privSeat.later}}</button>'

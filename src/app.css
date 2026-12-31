@@ -1890,6 +1890,7 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
   box-sizing:border-box;padding:10px 16px;border-radius:24px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:1rem;line-height:1.4;text-align:center}   /* (24px: a pill on one line; the corners stay off the words on two or more) */
 /* a gear toast with Undo (H13-1): the note and its button on one line, the button on the right, 44 px to tap */
 .toast.hasundo{display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;text-align:left}
+.toast .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}   /* a chest's name (#1236): two lines at most, so the numbers under it stay readable on a small phone */
 .toast .gundo{flex:none;min-height:44px;margin:0 -2px 0 0;padding:0 16px;border:1px solid color-mix(in srgb,var(--bg) 45%,transparent);border-radius:999px;background:transparent;color:var(--bg);font:inherit;font-weight:700;cursor:pointer;transition:background-color .15s}
 .toast .gundo:active{background:color-mix(in srgb,var(--bg) 18%,transparent)}
 .toast .gundo:focus-visible{outline:2px solid var(--bg);outline-offset:-2px}
@@ -2385,6 +2386,11 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .giftrow .n{flex:1 1 12em;text-wrap:pretty;overflow-wrap:anywhere}
 /* Treasure chests on the sheet (#297, engine §23d): a card above the page's columns while a chest is placed or open.
    The opening is a one-shot flourish (rare: once a chest), under 300 ms with the motion tokens; none with reduced motion. */
+/* the co-DM's line (#1236) */
+.coline{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.coline span:first-child{min-width:0;overflow-wrap:anywhere}
+.coline .nounits{display:inline-block;max-width:100%}   /* the campaign's name moves to the next line whole; a long one still wraps */
+.coline .btn{flex:none;margin-left:auto;color:var(--ink);min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .chestwrap{display:grid;gap:14px;margin-bottom:14px;min-width:0} .chestwrap:empty{display:none}
 .chestcard{border-color:var(--brass)}
 .chhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -3218,8 +3224,8 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 .verifynudge .vncode code{font-size:1.125rem;letter-spacing:.04em;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);user-select:all}
 .verifynudge .btn{min-height:44px;box-sizing:border-box}
 .verifynudge .vnstate{color:var(--muted)}
-body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body.tipsoon #privnudge{display:none}   /* #369: one card at a time, the verify card first */
-body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge,body.tipsoon #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
+body:has(#syncnudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body.tipsoon #privnudge{display:none}   /* #369: one card at a time */
+body:has(#syncnudge) #verifynudge,body:has(#privnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge,body.tipsoon #verifynudge{display:none}   /* the sharing card goes first: it only comes at a table, where the DM waits for the HP, and Verify is about D&D Beyond (#1236); and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
 
 /* combos (§9b, #932): the throw and Edit in the card's last row, Edit on the right; the dialog's message line */
 .combo > .cardhead{flex-wrap:nowrap;align-items:flex-start}

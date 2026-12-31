@@ -3,6 +3,8 @@
 // table see. The DM (laptop) makes a code table; Corwin's player (phone) and Pip's player (phone) join; the DM names
 // Corwin's player co-DM.
 // Checked:
+//   • The DM names the co-DM in Settings; one line with a link shows on that player's open sheet and leaves it live when
+//     somebody else, or nobody, is named (#1236).
 //   • The co-DM's /dm.html opens the table: Overview, Combat, Rolls and Table tabs (no Party: its journal and the
 //     party sheets are the DM's), "You're the co-DM here" under the name, the Table tab without the code, seats or
 //     Delete; the journal is never asked for (no 403 in the page's requests).
@@ -48,8 +50,38 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     const tid = await seat(c, 900000003, code);
     const p = await make('csp' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip's player
     const tid2 = await seat(p, 900000002, code);
+    ok('a player who sits down from the open sheet gets the sharing card at once (#1236)', await p.waitForSelector('#privnudge', { state: 'attached', timeout: 5000 }).then(() => true, () => false) && (await p.$$('#privnudge')).length === 1);
     ok('both players are at the DM\'s table', !!tid && tid === tid2, [tid, tid2]);
-    ok('the DM names Corwin\'s player co-DM', (await call(d, '/api/tables/codm', { table: tid, character: c.cid })).s === 200);
+    // #1236: named in DM Tools › Settings; the co-DM's open sheet says it, live, with a link, and only theirs
+    const line = x => x.evaluate(() => (document.querySelector('#cobox') || {}).textContent || ''), named = (x, on) => x.waitForFunction(on => /co-DM/.test((document.querySelector('#cobox') || {}).textContent || '') === on, on, { timeout: 5000 }).then(() => true, () => false);
+    await d.waitForFunction(() => document.querySelectorAll('#dmcodmsel option').length === 3, null, { timeout: 15000 }).catch(() => {});
+    ok('DM Tools › Settings has the co-DM choice: Nobody and both players', await d.evaluate(() => [...document.querySelectorAll('#dmcodmsel option')].map(o => o.value).length === 3 && document.querySelector('#dmcodmsel').value === ''), await d.textContent('#dmp-settings'));
+    ok('…no line on either sheet yet', !/co-DM/.test(await line(c)) && !/co-DM/.test(await line(p)));
+    await d.selectOption('#dmcodmsel', p.cid); ok('…the choice takes no second one while it is sent', await d.evaluate(() => document.querySelector('#dmcodmsel').disabled || /co-DM named/i.test(document.querySelector('#dmcodm').textContent))); ok('the DM names Pip\'s player: the line is on their open sheet, without a reload, and not on Corwin\'s', await named(p, true) && !/co-DM/.test(await line(c)));
+    await d.waitForFunction(() => !document.querySelector('#dmcodmsel').disabled && /co-DM named/i.test(document.querySelector('#dmcodm').textContent)); for (const w of [1280, 390, 320]) { await d.setViewportSize({ width: w, height: 844 }); await d.evaluate(() => document.querySelector('#dmcodm').scrollIntoView({ block: 'center' })); await watch.still(d); await d.screenshot({ path: OUT + '/codm-pick-' + w + '.png' }); ok('…the choice at ' + w + ' px: 44 px high, nothing wider than the page', await d.evaluate(() => document.querySelector('#dmcodmsel').getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth)); } await d.setViewportSize({ width: 1280, height: 800 });
+    await d.selectOption('#dmcodmsel', c.cid); ok('…then Corwin\'s player instead: the line leaves Pip\'s sheet and comes on Corwin\'s', await named(p, false) && await named(c, true), [await line(p), await line(c)]);
+    // Pip's player at a second table, where the DM names them while the sheet follows the first one: right after switching
+    const two = (await call(d, '/api/tables', { name: 'Second table', dm: true })).j; await call(p, '/api/tables/join', { code: two.code, character: p.cid }); await p.evaluate(id => srBoot(id), tid);
+    await call(d, '/api/tables/codm', { table: two.table.id, character: p.cid }); await p.evaluate(id => srSetTable(id), two.table.id); ok('…at another table the line is right after switching to it', await named(p, true) && /Second table/.test(await line(p)), await line(p));
+    // a turn there: said once, not again after a look at the other table
+    const putTurn = cur => call(d, '/api/tables/turns', { table: two.table.id, turns: { since: SINCE, round: 1, cur, list: [{ n: 'Goblin', t: 15, c: '' }, { n: 'Pip', t: 10, c: p.cid }] } }), SINCE = Date.now();
+    const o1 = await putTurn(0); await watch.until(p, () => TR.turns && TR.turns.cur === 0, null, 5000); await putTurn(1); const came = await watch.until(p, () => TR.turns && TR.turns.cur === 1, null, 5000);
+    const shown = await p.evaluate(([a, b]) => { const got = []; srSetTable(a); srSetTable(b); got.push(TR.turns && TR.turns.cur); return got; }, [tid, two.table.id]);
+    ok('…back at a table whose turn moved meanwhile: the strip has the newest turn at once', o1.s === 200 && came && shown[0] === 1, [o1.s, came, shown]);
+    await p.evaluate(id => srSetTable(id), tid); ok('…and gone when switching back', await named(p, false)); await call(d, '/api/tables/delete', { table: two.table.id }); await p.evaluate(id => srBoot(id), tid);
+    // the sheet reads its tables again (as after Verify or a new code) and keeps its listener: the line must still follow
+    await p.evaluate(() => srBoot('')); await d.waitForFunction(() => !document.querySelector('#dmcodmsel').disabled); await d.selectOption('#dmcodmsel', p.cid);
+    ok('…after the sheet read its tables again, a naming still comes in live', await named(p, true) && await named(c, false), [await line(p), await line(c)]);
+    await d.waitForFunction(() => !document.querySelector('#dmcodmsel').disabled); await d.selectOption('#dmcodmsel', c.cid); await named(c, true); await named(p, false);
+    // a new code redraws the page while it is being made: the choice may not stay grey after it
+    await d.click('#dmnewcode'); await d.click('#dmaskyes'); await watch.until(d, c => { const n = document.querySelector('.dmtable code'); return !!n && n.textContent !== c; }, code); await watch.still(d);
+    ok('…after New code the choice still works', await watch.until(d, () => !document.querySelector('#dmcodmsel').disabled, null, 5000));
+    ok('…it opens DM Tools at that campaign', await c.evaluate(() => document.querySelector('#cobox a').getAttribute('href')) === '/dm?table=' + tid);
+    for (const [w, cs] of [[390, 'light'], [390, 'dark'], [320, 'light'], [1280, 'light']]) { await c.setViewportSize({ width: w, height: 844 }); await c.emulateMedia({ colorScheme: cs }); await c.evaluate(() => scrollTo(0, 0)); await watch.still(c); await c.screenshot({ path: OUT + '/codm-line-' + w + '-' + cs + '.png' }); ok('…at ' + w + ' px, ' + cs + ': the link is 44 px high, nothing wider than the page', await c.evaluate(() => document.querySelector('#cobox a').getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth)); }
+    await c.setViewportSize({ width: 390, height: 844 }); await c.emulateMedia({ colorScheme: 'light' });
+    await d.selectOption('#dmcodmsel', ''); ok('…and Nobody: no line on any sheet', await named(c, false) && !/co-DM/.test(await line(p)));
+    await d.waitForFunction(() => !document.querySelector('#dmcodmsel').disabled); await d.selectOption('#dmcodmsel', c.cid);
+    ok('the DM names Corwin\'s player co-DM', await named(c, true) && (await call(d, '/api/tables')).j.tables.find(x => x.id === tid).members.find(m => m.co).character === c.cid);
 
     // ── The co-DM's DM screen ───────────────────────────────────────────────────────────────────────────────
     await watch.openTable(c); await c.waitForSelector('.dmtabs', { timeout: 15000 });

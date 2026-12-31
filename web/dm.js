@@ -154,13 +154,17 @@
     // the same table again (after New code, ✕ or a reload of the list): keep its feeds and listeners. Listening
     // afresh to the same feeds dropped the live rolls until the page was reloaded (the old listener's late
     // unsubscribe took the new one with it; UX review, 8 Nov)
-    if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
+    if (t && st.cur && t.id === st.cur.id && st.unsub.length) {
+      // the same object, with the new values: what listens to the board (HP, a fight the co-DM started) checks that it is
+      // still this one, and went deaf after a new code, a removed player or a named co-DM (#1236)
+      const i = st.tables.indexOf(t); Object.assign(st.cur, t); if (i >= 0) st.tables[i] = st.cur;
+      turnsAdopt(t.turns); return paint(); }
     if (!t && !st.cur) return paint();
-    st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
+    st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = []; st.ov.tid = st.ov.board = '';   // (the board's listener went too: opened again from the list, it is followed again, #1297)
     const first = !!fresh && !st.cur;   // the page just opened
     // what was open in the campaign left stays behind (a "Delete?" asked there must not show for the next one)
     Object.assign(st, { tab: '', dice: false, leaving: false, ask: null, tableMsg: '', joinQr: false, initEdit: null, initDraft: {}, initBad: false });
-    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
+    st.cur = t; st.codmMsg = ''; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
     if (!t) { foes.look(); return paint(); }   // the list: nothing to follow, and another tab may have the fight
     store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first);
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
@@ -228,6 +232,7 @@
     try { const n = ((await api('/api/tables')).tables || []).find(x => x.id === t.id); if (n && st.cur && st.cur.id === t.id) st.cur.members = n.members; } catch (_) { return; }
     if (!st.cur || st.cur.id !== t.id) return;
     loadSeats(); if (!co()) loadParty(); paintSeats(); paintTurns();
+    const n = $('#dmcodm'); if (n) keepFocus(() => { n.outerHTML = codmCard(); });   // (the co-DM choice, #1236)
   }
   // the board record, live; read again after a reconnect (follow()). Only the party is used here.
   function ovListen(t, id){
@@ -427,6 +432,20 @@
   }
   // the co-DM's Table tab (#419): what they share with the DM
   const coCard = () => '<section class="card dmtable dmco" id="dmco">' + secH('🔑', '{{home.dm.tableTitle}}') + '<p class="small">{{home.dm.codmText}}</p></section>';
+  // the DM names a co-DM here too, not only on the map (#1236; web/board-roles.js codmHtml has the map's words)
+  function codmCard(){
+    const list = (st.cur.members || []).filter(m => m.character), cur = list.find(m => m.co);
+    return '<section class="card dmcodm" id="dmcodm">' + secH('🤝', '{{board.roles.codmTitle}}') + '<p class="small muted">{{home.dm.codmPick}}</p>'
+      + (list.length ? '<label class="dmfield"><span class="small muted">{{board.roles.codmLabel}}</span><select id="dmcodmsel"' + (st.naming ? ' disabled' : '') + '><option value="">{{board.roles.codmNone}}</option>'
+        + list.map(m => '<option value="' + esc(m.character) + '"' + (m === cur ? ' selected' : '') + '>' + esc(m.name || '?') + '</option>').join('') + '</select></label>' : '<p class="small">{{home.dm.nobody}}</p>')
+      + (st.codmMsg ? '<p class="small dmmsg" role="status">' + esc(st.codmMsg) + '</p>' : '') + '</section>';
+  }
+  async function setCodm(character){
+    if (st.naming || !st.cur) return; st.naming = true; st.codmMsg = ''; const id = st.cur.id, was = $('#dmcodmsel'); if (was) was.disabled = true;   // (a second choice waits for this one)
+    let m; try { await api('/api/tables/codm', { table: id, character }); m = character ? '{{plain:home.dm.codmSet}}' : '{{plain:board.roles.codmCleared}}'; } catch (e) { m = failText(e); }
+    await loadTables(); st.naming = false; if (st.cur) paint();   // (its own flag: a new code or a removed player would leave the choice grey)
+    if (st.cur && st.cur.id === id) { st.codmMsg = m; paint(); const n = $('#dmcodmsel'); if (n) n.focus({ preventScroll: true }); }
+  }
   function tableCard(){
     const t = st.cur;
     // a code table you made is deleted, not stepped down from (the server refuses that: nobody would run it)
@@ -995,10 +1014,12 @@
         + (cond.length || x.conc || !hp ? '<span class="small dmopc">' + (hp ? '' : '<b>{{home.dm.foes.down}}</b>' + (cond.length || x.conc ? '. ' : '')) + (cond.length ? esc(cond.join(', ')) : '') + (cond.length && x.conc ? '. ' : '') + (x.conc ? esc('{{plain:home.dm.ovConc spell=' + x.conc + '}}') : '') + '</span>' : '');
       return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';
     }).join('');
-    // a quick campaign nobody is at yet: its code is the next thing to do (#1213)
-    const code = !rows && st.cur.kind === 'code' && st.cur.code && !co() && !(st.cur.members || []).length ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div></div>' : '';
+    // a quick campaign nobody is at yet: its code is the next thing to do (#1213); with players at it, the code stays in one
+    // row for who comes next (#1236). Both say where a player types it (/map, web/map.js). The DM only, never the co-DM.
+    const none = !rows && !(st.cur.members || []).length, code = st.cur.kind === 'code' && st.cur.code && !co() ? '<div class="dmcode' + (none ? '' : ' sm') + '"><b>' + (none ? '{{home.dm.codeShare}}' : '{{home.dm.codeStill}}') + '</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div>'
+      + '<p class="small muted">' + esc('{{plain:home.dm.codeWhere url=' + (location.host + '/map') + '}}') + '</p></div>' : '';
     return '<section class="card dmoparty" id="dmoparty">' + secH('🍻', '{{home.dm.ovParty}}')
-      + (rows ? '<ul class="dmopl">' + rows + '</ul>' : O.read && !O.err ? '<div class="artspot as-party"><div class="dmcol"><p class="muted">{{home.dm.nobody}}</p>' + code + '</div></div>'
+      + (rows ? '<ul class="dmopl">' + rows + '</ul>' + code : O.read && !O.err ? '<div class="artspot as-party"><div class="dmcol"><p class="muted">{{home.dm.nobody}}</p>' + code + '</div></div>'
         : (O.err ? '<p class="small dmmsg bad" role="status">{{home.dm.ovFailed}}</p>' : '<p class="muted" role="status">{{home.dm.partyLoading}}</p>') + code) + '</section>';
   }
   // Overview: the turn order read-only, with Next turn (the full one, with typed numbers and New fight, is in Combat)
@@ -1026,7 +1047,7 @@
       case 'items': return items.card();
       case 'rolls': return '<div class="dmcols dmcols-rolls"><div class="dmcol">' + (diceOver() ? '' : trayCard()) + '</div><div class="dmcol">' + feedCard() + '</div></div>';
       case 'settings': return co() ? '<div class="dmcols dmcols-set"><div class="dmcol">' + coCard() + (st.cur.kind === 'campaign' ? seatedCard() : '') + campimg.card() + '</div></div>'
-        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + campimg.card() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
+        : '<div class="dmcols dmcols-set"><div class="dmcol">' + tableCard() + codmCard() + campimg.card() + '</div><div class="dmcol">' + boardCard() + '</div></div>';
     }
     return '';
   }
@@ -1188,7 +1209,7 @@
     }
   });
   box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; if (e.target.id === 'dmname') st.makeName = e.target.value; if (e.target.id === 'dmlink') st.campLink = e.target.value; if (e.target.dataset.initc) st.initDraft[e.target.dataset.initc] = e.target.value; });
-  box.addEventListener('change', e => { if (e.target.dataset.initc && !st.painting) initCommit(e.target.dataset.initc, e.target.value); });
+  box.addEventListener('change', e => { if (e.target.id === 'dmcodmsel') return setCodm(e.target.value); if (e.target.dataset.initc && !st.painting) initCommit(e.target.dataset.initc, e.target.value); });
   // Escape closes the innermost thing open (DESIGN.md §3.3; #107): a question here (✕, New code, Stop being
   // the DM or Delete), else the enemy tracker's (a question, the Monster book, an open row), and the focus goes back to
   // the button that opened it. Not while the focus is somewhere else on the page (the feedback box has its own).

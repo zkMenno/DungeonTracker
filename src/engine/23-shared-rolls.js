@@ -331,7 +331,15 @@ async function srShare(on){
 // Redraws what shows shared-roll state. feedOnly (a new roll): just the Rolls list, and not while its "Rolling to"
 // picker has the focus (redrawing would close it). Otherwise (table found, switch flipped) also an open menu, and the
 // Notes tab once, to add its 🎲 Rolls sub-tab, unless a note is being typed there.
+// One line above the cards for the table's co-DM (#1236): the DM names them elsewhere, and nothing here said so. It
+// follows the live table record (§23b trWatch), so it goes when the DM names someone else.
+function coLine(){
+  if (!srActive() || !SR.table.codm) return '';
+  return '<p class="coline"><span>{{sheet.shared.coLine table='+escName(SR.table.name || '{{plain:sheet.shared.yourTable}}')+'}}</span> <a class="btn" href="/dm?table='+encodeURIComponent(SR.table.id)+'"><span aria-hidden="true">🛡️</span> {{sheet.shared.coOpen}}</a></p>';
+}
+function coPaint(){ const el = $('#cobox'), h = coLine(); if (el && el._h !== h) { el._h = h; el.innerHTML = h; } }
 function srRepaint(feedOnly){
+  if (!feedOnly) coPaint();
   const p = $('#srpanel'); if (p && !(document.activeElement && p.contains(document.activeElement))) p.outerHTML = srPanel();
   if (feedOnly) return;
   if (typeof menuOpen !== 'undefined' && menuOpen && !document.querySelector('.dmaker')) paintMenu();
