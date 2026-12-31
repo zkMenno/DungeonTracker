@@ -32,6 +32,9 @@ tools/test/fixtures/ddb/90000005[1-5].json
 tools/test/fixtures/ddb/90000080[1-7].json
 # tools/test/web/e2e-hidden.js (#806 slice 4)
 tools/test/fixtures/ddb/90000005[6-8].json
+tools/test/fixtures/ddb/90000081[1-7].json
+tools/test/fixtures/ddb/party-*.json
+!tools/test/fixtures/ddb/party-900200001.json
 
 # optional private modules, checked out at build (#651, tools/modules.js)
 modules/*

@@ -58,7 +58,8 @@ function affected(base) {
   for (const f of files) {
     const own = f.match(/^tools\/test\/(?:web\/)?([a-z0-9-]+)\.(?:js|py)$/);
     if (own && all.includes(own[1])) { picked.add(own[1]); console.error(`affected: ${f} → itself`); continue; }
-    let hits = map.rules.filter(r => !r.fallback && r.files.some(g => rx(g).test(f)));
+    for (const r of map.rules) if (r.also && r.files.some(g => rx(g).test(f))) r.tests.forEach(t => picked.add(t));   // on top of whatever the rules below pick
+    let hits = map.rules.filter(r => !r.fallback && !r.also && r.files.some(g => rx(g).test(f)));
     if (!hits.length) hits = map.rules.filter(r => r.fallback && r.files.some(g => rx(g).test(f)));
     if (!hits.length) { console.error(`affected: ${f} matches no rule in tools/test/map.json, so: ALL`); return null; }
     const names = [];

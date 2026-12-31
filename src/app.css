@@ -307,7 +307,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* resources (more in "Resources" further down): one row each, text left, controls right, quiet separators */
 .res{display:grid;gap:10px}
 .resrow{justify-content:space-between;flex-wrap:wrap;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;
-  padding-bottom:10px;border-bottom:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
+  padding-bottom:10px;border-bottom:1px dashed var(--divider)}
 .resrow:last-of-type{border-bottom:0}
 .pips{display:flex;gap:6px}
 /* resource pips wrap after five so long counters (Sorcery Points, many hit dice) don't squeeze the text */
@@ -316,7 +316,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .stepper output{font-family:var(--f-num);min-width:2.2em;text-align:center}
 .rest{display:flex;gap:8px;flex-wrap:wrap}
 /* combos: numbered steps with action tags */
-.combo{display:grid;gap:10px}
+.combo{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .combo .why{color:var(--muted);font-size:1rem}
 .steps{display:grid;gap:6px;margin:0;padding:0;list-style:none;counter-reset:n}
 .steps li{display:flex;gap:10px;align-items:flex-start;font-size:1rem;counter-increment:n}
@@ -343,22 +343,22 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* gear list, callout notes, feature list; treasure-map dashes between the rows */
 .items{display:grid}
 .item{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line);font-size:1rem;
-  border-bottom-color:color-mix(in srgb,var(--rope) 55%,transparent);padding:9px 0;border-bottom-style:dashed}
+  border-bottom-color:var(--divider);padding:9px 0;border-bottom-style:dashed}
 .item:last-child{border-bottom:0}
 .item .n{flex:1;min-width:0}
 .item .use{display:block;color:var(--muted);font-size:1rem;margin-top:2px;line-height:1.4}
 .resrow .use{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
 .item:has(details.use){min-width:0}   /* (a grid row: the one-line text must not widen the .items column past the card) */
-:is(.item,.resrow) details.use{margin-top:2px;display:flow-root}   /* (flow-root: its summary's margins stay inside it, so the open and folded text start at one spot, H13-7) */   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
-:is(.item,.resrow) .use > summary{list-style:none;display:flex;align-items:flex-start;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:10px 6px 4px;box-sizing:border-box;cursor:pointer;border-radius:6px;
+:is(.item,.resrow,.spell) details.use{margin-top:2px;display:flow-root}   /* (flow-root: its summary's margins stay inside it, so the open and folded text start at one spot, H13-7) */   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
+:is(.item,.resrow,.spell) .use > summary{list-style:none;display:flex;align-items:flex-start;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:10px 6px 4px;box-sizing:border-box;cursor:pointer;border-radius:6px;
   transition:transform var(--t-press) var(--ease-out)}
-:is(.item,.resrow) .use > summary::-webkit-details-marker{display:none}
-:is(.item,.resrow) .use > summary:active{transform:scale(.98)}
-:is(.item,.resrow) .use .usetx{flex:1;min-width:0}
-:is(.item,.resrow) .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:is(.item,.resrow) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:3px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+:is(.item,.resrow,.spell) .use > summary::-webkit-details-marker{display:none}
+:is(.item,.resrow,.spell) .use > summary:active{transform:scale(.98)}
+:is(.item,.resrow,.spell) .use .usetx{flex:1;min-width:0}
+:is(.item,.resrow,.spell) .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.item,.resrow,.spell) .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:3px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
   transform:translateY(0) rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
-:is(.item,.resrow) .use[open] .chev{transform:translateY(4px) rotate(225deg)}
+:is(.item,.resrow,.spell) .use[open] .chev{transform:translateY(4px) rotate(225deg)}
 /* open folded texts (foldBox, §10; QA 26 Nov #3): the text sits under <summary>, which keeps only the chevron, at the
    same top-right spot as when folded; the preview line stays for screen readers only */
 details:is(.tip,.use){position:relative}
@@ -367,12 +367,20 @@ details.fits > summary:active{transform:none}
 details.fits .chev{display:none}   /* (the whole text fits its line: nothing to open, H13-7) */
 @media (hover:hover) and (pointer:fine){ details.fits > summary:hover{background:none} }
 details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-:is(.item,.resrow) .use[open] > summary{position:absolute;top:-6px;right:-6px;margin:0;min-width:44px;justify-content:flex-end;z-index:1}
-:is(.item,.resrow) .use .foldbd{padding:4px 22px 4px 0}   /* (its first line where the folded line was: no jump on opening, H13-7) */
+:is(.item,.resrow,.spell) .use[open] > summary{position:absolute;top:-6px;right:-6px;margin:0;min-width:44px;justify-content:flex-end;z-index:1}
+:is(.item,.resrow,.spell) .use .foldbd{padding:4px 22px 4px 0}   /* (its first line where the folded line was: no jump on opening, H13-7) */
 .resrow:has(details.use){align-items:start}   /* (a row with a fold stays put at its top when the fold opens, H13-7) */
-@media (hover:hover) and (pointer:fine){ :is(.item,.resrow) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow) .use > summary:hover .chev{border-color:var(--ink)} }
-.resrow .use > summary{margin-top:0;margin-bottom:-4px}
-.resrow .use .foldbd{padding-top:10px}   /* (no reach up here, so the open text starts 10 px down like the folded line, H13-7) */   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
+/* an action's text (Menno, 31 Dec): folded two lines beside its buttons, open the whole row's width under them */
+.resrow:has(> .use){row-gap:0;grid-template-rows:auto 1fr}
+.resrow:not(.wide) > .use{grid-column:1} .resrow:not(.wide):has(> .use) > .rctl{grid-column:2;grid-row:1 / span 2}
+.resrow:not(.wide) > .use[open]{grid-column:1 / -1;grid-row:2;margin-top:4px} .resrow:not(.wide):has(> .use[open]) > .rctl{grid-row:1}
+.resrow.wide > .use + .rctl{margin-top:12px}
+.resrow > .use .foldbd > p{margin:0 0 8px} .resrow > .use .foldbd > p:last-child{margin-bottom:0}
+.resmore{min-height:var(--tap);padding:0 8px 0 0}
+.resrow > .use:not([open]) .usetx{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+@media (hover:hover) and (pointer:fine){ :is(.item,.resrow,.spell) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow,.spell) .use > summary:hover .chev{border-color:var(--ink)} }
+:is(.resrow,.spell) .use > summary{margin-top:0;margin-bottom:-4px}
+:is(.resrow,.spell) .use .foldbd{padding-top:10px}   /* (no reach up here, so the open text starts 10 px down like the folded line, H13-7) */   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
@@ -451,7 +459,11 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 @media (hover:hover) and (pointer:fine){ details.ifx > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} }
 .fxpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
 .fxpick .eyebrow{flex:0 0 100%}
-.fxform{margin:4px 0 8px}
+.fxsub{margin:2px 0 14px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--raised)}
+.fxsub p,.fxsub ul{margin-bottom:0}
+.fxsub > .fxform + p{margin-top:4px}
+.fxform{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.fxform .btn{margin-left:auto;min-height:44px}
 .fxlist,.fxnotes{margin:6px 0;padding-left:20px}
 .fxlist li{min-height:28px;overflow-wrap:anywhere}
 .fxlist .fxdel{vertical-align:middle;margin-left:6px}
@@ -561,7 +573,7 @@ h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:i
 .growlines{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}
 /* #198 item 19: each level step and each plan reads as its own block (a rope-coloured divider), and what a level adds
    carries a small brass "+ new" (the detail view) or "+" (the one-line steps) */
-.growlines > li + li{border-top:1px dashed color-mix(in srgb,var(--rope) 60%,transparent);padding-top:6px;margin-top:2px}
+.growlines > li + li{border-top:1px dashed var(--divider);padding-top:6px;margin-top:2px}
 .growpath:not(.mine){border-top-color:color-mix(in srgb,var(--rope) 75%,var(--line))}
 .growstep + .growstep{border-top-color:color-mix(in srgb,var(--rope) 75%,var(--line))}
 .newmk{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:.72rem;font-weight:700;line-height:1.5;color:var(--brass);border:1px solid color-mix(in srgb,var(--brass) 60%,transparent);white-space:nowrap}
@@ -574,7 +586,7 @@ h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:i
 @media (hover:hover) and (pointer:fine){ .growedit > summary:hover{filter:brightness(1.15)} .growfield input:hover{border-color:var(--brass)} .growpath:not(.mine):hover{background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:10px} }
 .two{display:grid;gap:14px}
 /* "Yer turn at a glance": category rows (.ecr), each with a list of options (.ecl) */
-.ecr{padding:12px 0;border-bottom:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
+.ecr{padding:12px 0;border-bottom:1px dashed var(--divider)}
 .ecr:first-child{padding-top:4px}
 .ecr:last-child{border-bottom:0;padding-bottom:0}
 .ecl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
@@ -794,9 +806,6 @@ details.tip{padding:0}
 .changes.ok{display:flex;gap:8px;align-items:center;border-color:var(--line);background:transparent;font-size:1rem;color:var(--muted)}
 /* change list rows */
 .chbtns{display:flex;gap:6px;flex-shrink:0}
-.changes ul.chlist{list-style:none;padding:0;display:grid;gap:8px}
-.chlist li{display:grid;gap:2px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--brass) 40%,var(--line));border-radius:8px}
-.chlist .chw{font-size:1rem;color:var(--muted)}
 
 /* ── Notes tab ─────────────────────────────────────────────────────────────────────────────────────────── */
 .composer{display:grid;gap:8px}
@@ -1205,9 +1214,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .mbox.lootbox.shint{--shb:14px;--sht:18px;--shl:18px;--shr:18px;--shbg:var(--raised)}
 .syncwin.shint{--shl:4px;--shr:4px;--shbg:var(--raised)}
 .snlist.shint{--shl:18px;--shbg:var(--raised)}
-.mbox .chlist.shint{--shl:18px;--shbg:var(--raised)}
 .owncard.shint{--shb:14px;--sht:14px;--shl:16px;--shr:16px}
-.snlist.shint::before,.snlist.shint::after,.mbox .chlist.shint::before,.mbox .chlist.shint::after{list-style:none}
+.snlist.shint::before,.snlist.shint::after{list-style:none}
 /* one column that never grows past the drawer (a row wider than a phone wraps instead of pushing the edge out) */
 .hpm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .hpq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -1369,8 +1377,6 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .modal{position:fixed;inset:0;z-index:100;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px;animation:mfade .14s var(--ease-out);overscroll-behavior:contain}
 .mbox{background:var(--raised);color:var(--ink);border:1px solid var(--rope);border-radius:var(--r);padding:18px 18px 14px;max-width:360px;width:100%;box-shadow:var(--shadow-window);animation:mpop .16s var(--ease-out)}
 .mbox h3{margin:0 0 6px}
-.mbox .chlist{max-height:38vh;overflow:auto;overscroll-behavior:contain;margin:0 0 12px;padding-left:18px;font-size:1rem}
-.mbox .chlist .chw{display:block;color:var(--muted);font-size:1rem}
 .mbox p{margin:0 0 14px;color:var(--muted);font-size:1rem;overflow-wrap:anywhere}
 /* in-text links in dialogs and drawers (the Sync window's "What a sync changes" …): in the look's own colours, never the
    browser's blue and purple, in every look, light and dark (Menno, 4 Nov). Ink text with a brass underline; brass on
@@ -2089,14 +2095,16 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .castgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .caster{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raised)}
 .splist{display:grid}
-.spell{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:2px;padding:10px 0;border-top:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
+.spell{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:2px;padding:10px 0;border-top:1px dashed var(--divider)}
 .spell:first-child{border-top:0;padding-top:2px}
-.spell > :not(.spbtn){grid-column:1}
-.spell .spbtn{grid-column:2;grid-row:1 / span 4;align-self:start}   /* beside the name on every row, the details wrap beside it (#198 item 17) */
-.spell:has(.spplace) .rollbtn.spbtn{grid-row:1 / span 2}   /* 📍 Place on board under 🪄 Cast, same column (map mode phase 2, #257) */
-.spell .spplace{grid-row:3 / span 2;margin-top:6px;font-size:.9rem;white-space:nowrap}
+.spell > :not(.spbtn,.use){grid-column:1}
+.spell .spbtn{grid-column:2;grid-row:1 / span 3;align-self:start}   /* beside the name on every row, the details wrap beside it (#198 item 17) */
+.spell > details.use{grid-column:1 / -1;min-width:0;color:var(--muted);font-size:1rem;line-height:1.4}   /* the details, one line over the whole row, as in Gear (#1240) */
+.spell > .spn + details.use{margin-top:10px}   /* (clear of the rule chips' 44 px tap areas when they wrap) */
+.spell > details.use[open] .usetx.foldbd > :first-child{padding-right:22px}
+.spell .spplace{display:flex;justify-content:flex-end;margin:8px -22px 2px 0} .spplace .btn{min-height:var(--tap)}   /* (at the row's right edge: the text beside the chevron keeps its room) */
 .spell .spn{font-weight:700;display:flex;gap:18px 6px;align-items:center;flex-wrap:wrap}   /* 18 px between wrapped lines: a chip under another keeps both 44 px tap areas apart (phone-fit, #245 casting-time tag) */
-.spell .spr{font-size:1rem}
+.spell .spr{font-size:1rem;margin-top:5px}   /* (clear of the name line's 44 px tap areas: a roll line can start with dice to tap) */
 .spell .spfree{display:flex;align-items:center;gap:8px}
 .spell.concon .spn .term{color:var(--brass)}
 .spfind .qrsearch{width:100%;transition:border-color .15s,box-shadow .15s}
@@ -2135,7 +2143,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .combo.fav{border-color:var(--brass);background:linear-gradient(90deg,var(--brass-soft),var(--surface) 70%)}
 /* the Gear tab's first card (Key items, #803) stands out like the favourites (Menno, 9 Dec) */
 .card.gearcustom{border-color:var(--brass);background:linear-gradient(160deg,var(--brass-soft),var(--surface) 55%)}
-.cbfavlist > .combo{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.combos > .combo{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .dragmode .combo.dragging{border-color:var(--sea);background:linear-gradient(90deg,var(--brass-soft),var(--surface) 70%),var(--surface)}
 .combo h3 .spstar{vertical-align:1px;margin-right:2px}
 .dragmode .spell.dragging{background:linear-gradient(90deg,var(--brass-soft),transparent 90%),var(--surface)}
@@ -2154,13 +2162,13 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .slotcol{display:grid;gap:10px}
 .slotcols.two .resrow{gap:8px}
 /* a dashed line between the two columns; each level label sits level with its first row of pips */
-.slotcols.two .slotcol + .slotcol{border-left:1px dashed color-mix(in srgb,var(--rope) 55%,transparent);padding-left:22px}
+.slotcols.two .slotcol + .slotcol{border-left:1px dashed var(--divider);padding-left:22px}
 .slotcols .resrow{align-items:start}
 .slotcols .resrow > div:first-child{min-height:30px;display:flex;flex-direction:column;justify-content:center}
 /* one column on the narrowest phones: two left the level label a letter per line ("1 / s / t", #106) */
 @media (max-width:379px){
   .slotcols.two{grid-template-columns:minmax(0,1fr);row-gap:10px}
-  .slotcols.two .slotcol + .slotcol{border-left:0;padding-left:0;border-top:1px dashed color-mix(in srgb,var(--rope) 55%,transparent);padding-top:10px}
+  .slotcols.two .slotcol + .slotcol{border-left:0;padding-left:0;border-top:1px dashed var(--divider);padding-top:10px}
 }
 @media (max-width:600px){
   .slotcols.two .slotcol + .slotcol{padding-left:14px}
@@ -2224,14 +2232,19 @@ button.chip.ic.term{text-decoration:none}
 .seg.notescope,.seg.gearside{display:flex;width:100%;margin-bottom:12px}
 .seg.notescope button,.seg.gearside button{flex:1;padding:10px 12px;font-size:.95rem}
 .seg.gearside button{min-height:44px}
-/* the Gear tab's Party view (#801 D1b, engine §11 partyPanel): long names wrap, never push the count off */
-.partycard .pcname,.partyrow .pci{min-width:0;overflow-wrap:anywhere}
-.partynote{margin:0 0 12px;text-wrap:pretty}
+/* the Gear tab's Party side (#1241, engine §11 partyPanel): the campaign's shared items; long names wrap */
+.partyrow > .n{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:1 1 100%}
+.partyrow .pci{max-width:calc(100% - 2.6rem);overflow-wrap:anywhere}   /* (a long name stays beside its picture) */
+.partyrow > .use,.partyin{flex:1 1 100%;min-width:0}
+.partyin{margin-left:12px;padding-left:12px;border-left:1px dashed var(--divider)}
+.partycoins{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 8px}
+.partynote{margin:12px 0 0;text-wrap:pretty}
 .nby{font-weight:700;color:var(--brass);margin-left:6px}
 
 /* ── ➕ Add item window (Gear tab, §11) ─────────────────────────────────────────────────────────────────── */
 .itemmodal{align-items:flex-start;padding-top:max(16px,env(safe-area-inset-top))}
 .mbox.ibox{max-width:560px;height:min(720px,calc(100dvh - 32px));display:flex;flex-direction:column;padding:0;overflow:hidden}
+@media (max-width:599.98px){ .mbox.ibox{height:calc(100dvh - 32px)} }   /* a phone: the whole screen (#1242) */
 @media (min-width:600px){ .ibox .spfilters{flex-wrap:nowrap} .ibox .spfilters .chip{white-space:nowrap} }
 /* the item picker's category chips: one line on wider screens */
 @media (min-width:600px){ .mbox.ibox{max-width:620px} }
@@ -2240,13 +2253,20 @@ button.chip.ic.term{text-decoration:none}
 .itop .cardhead{margin-bottom:8px}
 .itop .spfilters{margin-top:8px}
 .ilist{flex:1;overflow:auto;padding:6px 10px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--brass) 70%,transparent) transparent}
-.irow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;padding:9px 8px;border-radius:10px;cursor:pointer}
+.irow{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
 .irow:last-of-type{border-bottom:0}
-@media (hover:hover) and (pointer:fine){ .irow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
-.irow:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}
+.irpick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:9px 8px;border-radius:10px;cursor:pointer}
+@media (hover:hover) and (pointer:fine){ .irpick:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} .iplus:hover > span{background:color-mix(in srgb,var(--brass) 16%,transparent)} }
+.irpick:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}
 .irn{display:grid;gap:1px;min-width:0}
 .irn .small{overflow-wrap:anywhere}
-.iplus{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-weight:700;font-size:min(1rem,22px);line-height:1}
+.iplus{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:var(--brass);font-weight:700;font-size:min(1rem,22px);line-height:1;cursor:pointer;transition:transform var(--t-press) var(--ease-out)}
+.iplus > span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass)}
+.iplus:active{transform:scale(.94)}
+/* ＋'s note is a row of its own at the window's foot, never over a button */
+.ibox > .geartoast{position:static;flex:0 1 auto;min-height:52px;overflow:auto;transform:none;width:auto;max-width:none;margin:8px 12px 12px;box-shadow:none}
+.iown{margin:14px 8px 4px;text-align:right}
+.iown .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ilist > .carry{margin:6px 8px 10px}
 .ilist p.isrc{margin:8px 0 4px;padding:10px 8px 4px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 /* a category with nothing that matches the search hides (Menno, 9 Dec) */
@@ -2349,7 +2369,7 @@ button.chip.ic.term{text-decoration:none}
 .item .atlink:active{transform:scale(.97)}
 @media (hover:hover) and (pointer:fine){ .item .atlink:hover{color:var(--ink)} }
 /* chips in front of the folded line (homebrew, equipped…) instead of a line of their own */
-:is(.item,.resrow) .use > summary > .chip{flex:none;margin:0 -4px 0 0;align-self:center}
+:is(.item,.resrow,.spell) .use > summary > .chip{flex:none;margin:0 -4px 0 0;align-self:center}
 details.use[open] > summary > .chip{display:none}   /* (open: the summary is just the chevron in the corner, the text runs under it) */
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
@@ -2651,7 +2671,6 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .mbox:has(.syncwin) > .syncwin{flex:1 1 0;min-height:120px}
 .mbox:has(.syncwin) .mbtns{margin-top:auto}
 .syncwin{overflow:auto;overscroll-behavior:contain;margin:0 -4px 12px;padding:0 4px}
-.syncwin .chlist{max-height:none;overflow:visible}
 .syncwin p{margin:0 0 10px;line-height:1.5}
 /* the two parts stand apart (a divider and room above each, .syncpart below), the heading sits on its own line */
 .syncwin .synclast{margin:-2px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
@@ -2704,6 +2723,15 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .pkt b{display:block;overflow-wrap:anywhere}
 .pkt .chw{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
 .pkt .pkinc{display:block;margin-top:2px;color:var(--muted);font-style:italic}
+/* what you changed in play, on top: here now, after the sync, and what stays (#1235) */
+.pkplay{margin:0 0 14px}
+.pkplay h4{margin:0 0 8px;font-size:1.1rem}
+.mbox .pkplay .pkkey{margin:0 0 6px;color:var(--muted)}
+.pkto{list-style:none;margin:0 0 10px;padding:0;border:1px solid var(--line);border-radius:12px}
+.pkto li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;padding:8px 12px;overflow-wrap:anywhere}
+.pkto li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.pkv{margin-left:auto;text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.pkv b{color:var(--brass)}
 .mbox p.pknote{margin:6px 0 12px;color:var(--ink);line-height:1.45;text-wrap:pretty}
 /* the Sync window's three sections (#95, §21 syncPickBox): a header (a fold button with the name and a one-line
    summary, and a switch for the whole section), then the section's rows in a fold, shut when the window opens */
@@ -3191,8 +3219,17 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body.tipsoon #privnudge{display:none}   /* #369: one card at a time, the verify card first */
 body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge,body.tipsoon #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
 
-/* the player's own combos (§9b, #932): Edit beside 🎲 Roll; the dialog's message line */
-.combo .cbbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+/* combos (§9b, #932): the throw and Edit in the card's last row, Edit on the right; the dialog's message line */
+.combo > .cardhead{flex-wrap:nowrap;align-items:flex-start}
+.combo > .cardhead h3{padding-top:8px}
+.combo > .cardhead > .btn{flex:none;margin-left:auto}
+/* 200 % text on a phone: the name first, Roll under it; a step's button under its text */
+@media (max-width:14em){ .combo > .cardhead{flex-wrap:wrap}
+  .combo .steps li.hasbtn{grid-template-areas:"n tag . ." "txt txt txt txt" "btn btn btn btn"} }
+.combo .cbfoot{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.combo .cbfoot > .dmgthrow{flex:0 1 auto;width:auto;min-width:0}
+.combo .cbfoot > .btn{flex:none;width:auto;margin-left:auto;min-height:44px}
+.cbbox .cbcopy{margin:0 0 14px;min-height:44px}
 .sechead .cardhead .btn[data-act="cbnew"]{min-height:44px;margin-left:auto}
 .mbox p.cbmsg{margin:-4px 0 10px;color:var(--hp)}
 .mbox p.cbmsg:empty{display:none}

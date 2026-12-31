@@ -48,6 +48,7 @@
     if (again) { again = false; load(); }
   }
   const soon = () => { clearTimeout(timer); timer = setTimeout(load, 120); };
+  addEventListener('dt-recheck', () => { if (o) load(); });   // a handout without an answer (sw-register.js onceSend)
   // a handout that opens by itself waits while a finger (or the mouse) is still moving something on the board
   // (o.busy: a token, the map, a pinch, a line being drawn), then opens as it's let go (#394: it opened over the drag
   // and the token stayed lifted under it). Only the newest waits.
@@ -152,10 +153,11 @@
   }
 
   // ── The DM's controls ──────────────────────────────────────────────────────────────
-  const api = body => o.pb.send('/api/board/handout', { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
+  // a new note or library picture: a press without an answer makes one (#1207)
+  const api = body => { const b = Object.assign({ table: o.tid }, body); return body.op === 'note' || body.op === 'art' ? window.onceSend(o.pb, '/api/board/handout', b) : o.pb.send('/api/board/handout', { method: 'POST', body: b, requestKey: null }); };
   // the server's reason in our words: too big (413, or a cut-off upload: no status) and too many (429, PocketBase's own
   // English "Too Many Requests.") get our texts (#457, break-it B finding 4); else its message, else "didn't go through"
-  const errText = e => e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
+  const errText = e => e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}'
     : (e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
   async function info() { try { const r = await api({ op: 'info' }); st.info = r; if (st.open) paintPanel(); } catch (_) {} }
   async function act(body, done) {
@@ -182,7 +184,7 @@
       f = await o.shrink(f);   // over 10 MB or 8 MP: shrunk here first (#538 job 4, web/board.js shrinkPic)
       if (!f || f.size > 10 * 1024 * 1024) throw { status: 413 };
       const fd = new FormData(); fd.append('title', title); fd.append('file', f);   // the title first: the server reads it before the picture
-      await o.pb.send('/api/board/handout-pic/' + encodeURIComponent(o.tid), { method: 'POST', body: fd, requestKey: null });
+      await window.onceSend(o.pb, '/api/board/handout-pic/' + encodeURIComponent(o.tid), fd);
       st.msg = ''; st.title = ''; o.toast('{{plain:board.handouts.shown}}');
     } catch (e) { st.msg = errText(e); }
     st.busy = false; paintPanel(); info(); load();

@@ -75,6 +75,7 @@
       "Text: Couldn’t reach Dungeon Tracker. Check your connection…",
       "When the message can’t get through (weak or no signal) although the device says it is online."
     ],
+    "unsure": "Feedback window: the connection dropped while sending, twice, so the app doesn’t know if the message arrived. A second copy does no harm",
     "serverHiccup": [
       "Text: Dungeon Tracker’s server is having a moment…",
       "When the server answers with an error of its own (a 5xx, e.g. while it restarts), so the player knows it isn’t their mistake."
@@ -482,7 +483,7 @@
       "No answer",
       "When the connection drops while something is being sent. The app tries once more by itself; this shows when it still doesn’t know if it worked."
     ],
-    "unsure": "Message on the sheet, the map and in DM Tools: HP, a gift, a chest pick or a scene may or may not have gone through",
+    "unsure": "Message on the sheet, the map and in DM Tools: a change or something new (HP, a gift, a scene, an item, a note, a map…) may or may not have gone through",
     "screen": "The same on the table screen, which never shows an enemy’s hit points"
   }
 }

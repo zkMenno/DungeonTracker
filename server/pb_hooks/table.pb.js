@@ -141,10 +141,11 @@ routerAdd("POST", "/api/roll", (e) => {
       const T = tx.findRecordById("tables", table.id), dmMoved = T.getString("dm") !== table.getString("dm");   // read once (#524)
       if (dmMoved && !ch) { lost = true; return; }
       if (!ch && !codmOrDm(T, e.auth.id)) { lost = true; return; }   // a co-DM removed meanwhile
+      const since = u.feedSince(T), sits = u.sitsAt(tx, table.id);   // a fight's initiative rolls stay in the feeds (#1234)
       const push = (audience, item) => {
         const f = tx.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: table.id, a: audience });
         let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
-        list = u.trimFeed(list, item, at);
+        list = u.trimFeed(list, item, at, since, sits);
         f.set("rolls", list); f.set("oldest", list.length ? list[0].at : 0); tx.save(f);
       };
       if (hid && dmMoved) { lost = true; return; }   // meant for the last DM only: nobody gets it
@@ -335,24 +336,26 @@ routerAdd("POST", "/api/dm/leave", (e) => {
 // characters seated straight away and/or as its DM ("I'm running this"). Its code lets others join with a character
 // of theirs (verified or not). Its maker and its DM can remove a character (the code changes with it, so a removed
 // player can't come back with the old one), make a new code, or delete the table.
-// POST /api/tables {name, character?, dm?} → {table: {id, name}, code}
+// POST /api/tables {name, character?, dm?, once?} → {table: {id, name}, code}. The same press again (#1207): the table it
+// made, looked up before the limits; its character is seated then too, in case the first try stopped before that.
 routerAdd("POST", "/api/tables", (e) => {
-  const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
+  const u = require(`${__hooks}/table_utils.js`), O = require(`${__hooks}/once_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
   const name = String(b.name || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
   if (!name || name.length > 60 || u.TAG.test(name)) throw new BadRequestError("{{plain:server.table.tableName}}");
   const ch = b.character ? u.ownCharacter(b.character, me) : null;
   if (!ch && !b.dm) throw new BadRequestError("{{plain:server.table.pickCharacter}}");
-  if ($app.countRecords("tables", $dbx.hashExp({ kind: "code", creator: me })) >= 20) throw new BadRequestError("{{plain:server.table.tooManyTables}}");
-  if (!u.allowMake(me)) throw new BadRequestError("{{plain:server.table.tooManyToday}}");
   let t;
   $app.runInTransaction(tx => {
-    t = new Record(tx.findCollectionByNameOrId("tables"));
+    t = O.made(tx, e, "tables", "tables"); if (t) return;
+    if (tx.countRecords("tables", $dbx.hashExp({ kind: "code", creator: me })) >= 20) throw new BadRequestError("{{plain:server.table.tooManyTables}}");
+    if (!u.allowMake(me)) throw new BadRequestError("{{plain:server.table.tooManyToday}}");
+    t = new Record(tx.findCollectionByNameOrId("tables")); t.set("id", O.idOf(e, "tables"));
     t.set("kind", "code"); t.set("name", name); t.set("code", u.newTableCode()); t.set("creator", me); if (b.dm) t.set("dm", me); t.set("used", new DateTime());
     tx.save(t);
     for (const a of ["table", "dm"]) { const F = new Record(tx.findCollectionByNameOrId("roll_feeds")); F.set("table", t.id); F.set("audience", a); F.set("rolls", []); F.set("oldest", 0); tx.save(F); }
   });
   if (ch) u.seat(t, ch);
-  return e.json(200, { table: { id: t.id, name }, code: t.getString("code") });
+  return e.json(200, { table: { id: t.id, name: t.getString("name") }, code: t.getString("code") });
 }, $apis.requireAuth("users"));
 // POST /api/tables/join {code, character?}: joining a table by its code, from a sheet (code + character) or from the
 // Join QR and /map (#287; web/map.js). code: the table's join code ("TBL-7KQ3MX2A", typed any way cleanCode takes). A
@@ -433,11 +436,17 @@ routerAdd("POST", "/api/tables/kick", (e) => {
   $app.runInTransaction(tx => { tx.delete(tx.findRecordById("memberships", m.id)); const T = tx.findRecordById("tables", t.id); T.set("code", u.newTableCode()); tx.save(T); code = T.getString("code"); });
   return e.json(200, { code });
 }, $apis.requireAuth("users"));
-// POST /api/tables/code {table} → {code}: a new code (the old one stops working); a campaign table's DM too (#287)
+// POST /api/tables/code {table, once?} → {code}: a new code (the old one stops working); a campaign table's DM too (#287).
+// The same press again (#1207): the code as it is now
 routerAdd("POST", "/api/tables/code", (e) => {
-  const u = require(`${__hooks}/table_utils.js`), t = u.manageTable((e.requestInfo().body || {}).table, e.auth.id);
-  t.set("code", u.newTableCode()); $app.save(t);
-  return e.json(200, { code: t.getString("code") });
+  const u = require(`${__hooks}/table_utils.js`), O = require(`${__hooks}/once_utils.js`);
+  let code = "";
+  $app.runInTransaction(tx => {
+    const t = u.manageTable((e.requestInfo().body || {}).table, e.auth.id, tx);
+    if (!O.seen(tx, e, "tablecode")) { t.set("code", u.newTableCode()); tx.save(t); O.keep(tx, e, "tablecode"); }
+    code = t.getString("code");
+  });
+  return e.json(200, { code });
 }, $apis.requireAuth("users"));
 // POST /api/tables/codm {table, character} → {ok, codm}: the table's DM names its co-DM (#292, Menno 19 Nov: "the DM names
 // one; everything except removing the DM"): the player whose character is seated here (character: its id), or nobody
@@ -648,6 +657,7 @@ routerAdd("GET", "/api/tables/turns/dm", (e) => {
 // ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
 // your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only
 // for its DM and its seated co-DM, #419), campaign (a campaign table's D&D Beyond id, for the home page's Campaigns tab, #321), last (your last roll there), members: [{character, name}], character (yours, at that table),
+// map (a map lies on its board, not counting hidden ones, #1240),
 // turns (the DM's turn order as the players see it, or null: everyone at the table reads it anyway, see /turns)}.
 routerAdd("GET", "/api/tables", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, cid = String(e.request.url.query().get("character") || "");
@@ -679,6 +689,12 @@ routerAdd("GET", "/api/tables", (e) => {
   // campaign tables' seats whose character isn't verified (taken with the Join QR, #287): the DM screen offers Remove
   const unv = new Set(), cs = [].concat(...Object.keys(seats).filter(k => tabs[k] && tabs[k].getString("kind") === "campaign").map(k => seats[k].map(m => m.getString("character"))));
   if (cs.length) { const l = cs.slice(0, 200), [, pc] = any("id", l); for (const c of ids$("SELECT id FROM characters WHERE verified = false AND id IN (" + l.map((_, i) => "{:x" + i + "}").join(", ") + ")", pc)) unv.add(c); }
+  // map: is there a map on its board that the players see (#1240: the sheets offer "Place on map" only then)? A hidden one
+  // counts as none, so nobody learns of it here
+  const mapped = new Set();
+  if (ids.length) { const [, pm] = any("id", ids), rows = arrayOf(new DynamicModel({ id: "" }));
+    $app.db().newQuery("SELECT DISTINCT b.`table` AS id FROM boards b JOIN board_maps m ON m.board = b.id WHERE m.hidden = 0 AND b.`table` IN (" + ids.map((_, i) => "{:x" + i + "}").join(", ") + ")").bind(pm).all(rows);
+    for (const r of rows) mapped.add(r.id); }
   const out = [];
   for (const tid of ids) {
     const t = tabs[tid]; if (!t) continue;
@@ -690,7 +706,7 @@ routerAdd("GET", "/api/tables", (e) => {
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
     // a campaign table's join code too, for its Join QR (#287): everyone at it, like a code table's
     out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), campaign: t.getString("campaign"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm || coOf(t, tid) ? feed("dm") : "",
-      last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
+      last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t), map: mapped.has(tid),
       ended: u.endOf(t),   // the last fight's end note (#1041), for DM Tools' first look
       codm: !!me && t.getString("codm") === me && !!t.getString("dm"),   // the asker is this table's co-DM (#292)
       // a Hidden seat (#806): only its own player, the DM and the seated co-DM see it (D11: a code table's DM, its name only)
@@ -722,7 +738,7 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
       // trimmed in a transaction that reads the feed again: a roll that came in since the query above is kept
       // (before, this save could overwrite it; race test, 3 Nov 2026)
       $app.runInTransaction(tx => { const F = tx.findRecordById("roll_feeds", f.id); let l = []; try { l = JSON.parse(F.getString("rolls") || "[]"); } catch (_) {}
-        l = u.trimFeed(l, null, now); F.set("rolls", l); F.set("oldest", l.length ? l[0].at : 0); tx.save(F); });
+        const T = tx.findRecordById("tables", F.getString("table")); l = u.trimFeed(l, null, now, u.feedSince(T), u.sitsAt(tx, T.id)); F.set("rolls", l); F.set("oldest", l.length ? l[0].at : 0); tx.save(F); });
     }
   } catch (err) { console.log("roll cleanup feeds: " + err); }
   try {

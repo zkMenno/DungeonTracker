@@ -246,5 +246,20 @@ check('one player shares at most 15 a minute at a table (the rest still roll, un
 s,f = feed(T['feed'], te); check('the feed keeps the last 30', s==200 and len(f['rolls'])<=30 and f['oldest']==f['rolls'][0]['at'])
 s,_ = req('POST','/api/crons/roll-cleanup',{},SU); check('the clean-up runs', s==204); time.sleep(1.5)   # it runs in the background
 s,f = feed(T['feed'], te); check('…and leaves today\'s rolls alone', s==200 and len(f['rolls'])>=10)
+# #1234: while a fight runs, both feeds keep each creature's newest initiative roll beside the 30 others, the clean-up job too
+# (it looks only at a feed with a roll over 24 hours old); without a fight, 30 as before
+def cleaned(fight):
+    now = int(time.time()*1000); at = lambda i: now - 3600000 + i*1000
+    req('PATCH','/api/collections/tables/records/'+T['id'],{'turns':{'since':at(-10),'round':1,'cur':0,'at':now,'list':[]} if fight else None},SU); out = []
+    for aud in ('table','dm'):
+        F = req('GET','/api/collections/roll_feeds/records?filter='+urllib.parse.quote('table="%s" && audience="%s"' % (T['id'], aud)),tok=SU)[1]['items'][0]['id']
+        rolls = [{'id':'dayold','at':now-25*3600000,'k':'check'},{'id':'last','at':at(-20),'k':'init','c':corwin['id']},{'id':'mine','at':at(1),'k':'init','c':corwin['id']},{'id':'foe','at':at(2),'k':'init','c':'','l':'Initiative Ogre'},
+                 {'id':'left','at':at(3),'k':'init','c':'nobodyhere12345'}] + [{'id':'r%d' % i,'at':at(10+i),'k':'attack','c':corwin['id'],'l':'Bow'} for i in range(32)]
+        req('PATCH','/api/collections/roll_feeds/records/'+F,{'rolls':rolls,'oldest':rolls[0]['at']},SU); out.append(F)
+    req('POST','/api/crons/roll-cleanup',{},SU); end = time.time()+15; ids = lambda F: [x['id'] for x in req('GET','/api/collections/roll_feeds/records/'+F,tok=SU)[1]['rolls']]
+    while time.time() < end and any('dayold' in ids(F) for F in out): time.sleep(0.3)
+    return [ids(F) for F in out]
+got = cleaned(True); check('#1234 a fight runs: the clean-up keeps its initiative rolls in both feeds, with 30 others; not the last fight\'s, nor of someone who left', all(g[:3]==['mine','foe','r2'] and len(g)==32 for g in got), [g[:5] for g in got])
+got = cleaned(False); check('…no fight: the newest 30, as before', all(g[0]=='r2' and len(g)==30 for g in got), [g[:5] for g in got])
 print('ALL PASS' if all_ok() else 'SOME FAILED')
 sys.exit(0 if all_ok() else 1)

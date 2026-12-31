@@ -23,7 +23,7 @@ routerAdd("GET", "/api/npcs", (e) => {
 }, $apis.requireAuth("users"));
 
 routerAdd("POST", "/api/npcs", (e) => {
-  const N = require(`${__hooks}/npcs_utils.js`), u = require(`${__hooks}/table_utils.js`);
+  const N = require(`${__hooks}/npcs_utils.js`), u = require(`${__hooks}/table_utils.js`), O = require(`${__hooks}/once_utils.js`);
   const me = e.auth.id, b = e.requestInfo().body || {};
   if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooManyDmSaves}}");
   let o; try { o = N.checkNpc(b); } catch (err) { throw new BadRequestError(String(err.message || err)); }
@@ -36,8 +36,9 @@ routerAdd("POST", "/api/npcs", (e) => {
       try { r = tx.findFirstRecordByFilter("npcs", "id = {:id} && owner = {:me}", { id, me }); } catch (_) { no = "gone"; return; }
       if (r.getString("updated") !== b.updated) { no = "changed"; return; }
     } else {
+      out = O.made(tx, e, "npc", "npcs"); if (out) return;   // the same press again (#1207)
       if (tx.findRecordsByFilter("npcs", "owner = {:me}", "", N.MAX_NPCS, 0, { me }).length >= N.MAX_NPCS) { no = "full"; return; }
-      r = new Record(tx.findCollectionByNameOrId("npcs")); r.set("owner", me);
+      r = new Record(tx.findCollectionByNameOrId("npcs")); r.set("id", O.idOf(e, "npc")); r.set("owner", me);
     }
     if (N.foeKind(o.foe) === "eid") {
       let mine = true; try { tx.findFirstRecordByFilter("foe_types", "owner = {:me} && eid = {:e}", { me, e: o.foe }); } catch (_) { mine = false; }

@@ -8,6 +8,8 @@
 //	                                           with its screenshots → {id, shots}. Signed-in players only (Menno, 14
 //	                                           Nov): signed out gets 401. A note without screenshots still goes
 //	                                           through the records API, as before (signed out too).
+//	                                           First of all "once", the press's key: sent again it is the same note
+//	                                           and one mail (#1207, once_id.go).
 //	GET  /api/admin/feedback/{id}/shots/{name} one screenshot, for staff who finished setting up the authenticator app
 //	                                           (as admin_utils.js requireStaff); anyone else gets 404
 //	GET  /api/account/feedback/{id}/shots/{name} one of the signed-in player's OWN screenshots, for "Download my data"
@@ -215,6 +217,10 @@ func sendShots(e *core.RequestEvent) error {
 		released = true
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
+	id, err := onceForm(e, "shot", "shots", "") // the press's key (#1207, once_id.go)
+	if err != nil {
+		return err
+	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(shotReadBy))
 	fields, shots, err := readShotForm(e.Request)
@@ -273,13 +279,21 @@ func sendShots(e *core.RequestEvent) error {
 		return e.InternalServerError("", err)
 	}
 	rec := core.NewRecord(col)
+	rec.Set("id", id)
 	for k := range shotFields {
 		rec.Set(k, strings.TrimSpace(fields[k]))
 	}
 	rec.Set("author", e.Auth.Id)
 	rec.Set("status", "new")
 	rec.Set(shotField, files)
-	if err := e.App.Save(rec); err != nil {
+	err = e.App.RunInTransaction(func(tx core.App) error {
+		if r := onceMade(tx, "feedback", id); r != nil { // the same press again: its note, and no second mail
+			rec = r
+			return nil
+		}
+		return tx.Save(rec)
+	})
+	if err != nil {
 		return e.BadRequestError("", err) // the collection's own field checks (kind, text length, email)
 	}
 	return e.JSON(http.StatusOK, map[string]any{"id": rec.Id, "shots": len(rec.GetStringSlice(shotField))})

@@ -33,6 +33,9 @@ const ddbSide = d => {
 const dataRe = /(<script id="trial-brute-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
 const writeData = (f, data) => { const src = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, src.replace(dataRe, (m, a, b, c) => a + JSON.stringify(data).replace(/</g, '\\u003c') + c)); };
 
+// the box on top of the pick window: what happens to the values played here ("Gold|54 gp|42 gp" per row)
+const playBox = p => p.evaluate(() => { const w = document.querySelector('.pkplay'); return { rows: w ? [...w.querySelectorAll('.pkto li')].map(t => [...t.querySelectorAll(':scope > b, .pkv > *')].map(c => c.textContent).join('|')) : [], text: w ? w.textContent.replace(/\s+/g, ' ') : '' }; });
+
 withBrowser(async browser => {
   const F = fixtureSheet('rogue-fighter', null, 'partial-sync');
   const p = await openSheet(browser, F, 390, 'dark');
@@ -72,12 +75,12 @@ withBrowser(async browser => {
       sums: [...document.querySelectorAll('.pkbox .pksum')].map(x => x.textContent),
       okRight: ok.getBoundingClientRect().left > document.querySelector('.pkbox [data-m="0"]').getBoundingClientRect().left, cancel: document.querySelector('.pkbox [data-m="0"]').textContent.trim() }; });
   let u = await ui();
-  check('window: three sections, Skills and Usage shut, Items open (it has a new item, H4-12), Skills and Items on, Usage off (#95), "Bring in 4 of 6" on the right, Cancel on the left', u.n === 6 && u.on === 4 && u.label === 'Bring in 4 of 6'
-    && u.secs === 'skills:true:shut,items:true:open,usage:false:shut' && u.okRight && u.cancel === 'Cancel', u);
+  check('window: three sections, all open (a short list shows its differences at once, #1235), Skills and Items on, Usage off (#95), "Bring in 4 of 6" on the right, Cancel on the left', u.n === 6 && u.on === 4 && u.label === 'Bring in 4 of 6'
+    && u.secs === 'skills:true:open,items:true:open,usage:false:open' && u.okRight && u.cancel === 'Cancel', u);
   check('window: each section says what changed in one line (a new item by its name, H4-12)', u.sums[0] === 'Level and spells' && u.sums[1] === 'New: Infernal Puzzle Box of endless snackage and 1 item removed' && u.sums[2] === 'Coins and 1 item count', u.sums);
   check('window: the line under it says Usage and counters is left out', /^Left out: Usage and counters \(you can bring them in later\)\./.test(u.note), u.note);
   await pkNone(p); u = await ui();
-  check('every switch off: nothing ticked, the main button can\'t be pressed and says "Bring in 0 of 6"', u.on === 0 && u.off && u.label === 'Bring in 0 of 6' && /Nothing is ticked/.test(u.note) && u.secs === 'skills:false:shut,items:false:open,usage:false:shut', u);
+  check('every switch off: nothing ticked, the main button can\'t be pressed and says "Bring in 0 of 6"', u.on === 0 && u.off && u.label === 'Bring in 0 of 6' && /Nothing is ticked/.test(u.note) && u.secs === 'skills:false:open,items:false:open,usage:false:open', u);
   await pkTick(p, 'i:' + BOX); u = await ui();
   check('ticking the new item: "Bring in 1 of 6", Items opened and on with "(1 of 2 picked)", the line names what\'s left out (whole sections by name)', u.on === 1 && !u.off && u.label === 'Bring in 1 of 6'
     && /^items:true:open$/.test(u.secs.split(',')[1]) && / \(1 of 2 picked\)$/.test(u.sums[1])
@@ -150,8 +153,10 @@ withBrowser(async browser => {
   const choose = (b = B4) => r4.evaluate(b => { window.__real = window.__real || compact; compact = () => JSON.parse(JSON.stringify(b)); window.__res = 'open';
     syncChoose({ data: { id: DATA.id } }).then(v => { window.__res = v; compact = window.__real; }); }, b);
   await choose(); await r4.waitForSelector('.pkbox');
-  check('play changes: the window says they stay unless picked', /Your play changes stay unless you pick something they belong to/.test(await r4.textContent('.pkintro')));
-  await pkNone(r4); await pkTick(r4, 'i:' + RATIONS); await r4.click('.pkbox [data-m="1"]');
+    await pkNone(r4); await pkTick(r4, 'i:' + RATIONS);
+  const safe = await playBox(r4);
+  check('picking only the rations: "Nothing you changed in play is lost", HP and the potion under Stays', !safe.rows.length && /Nothing you changed in play is lost/.test(safe.text) && /Stays: Hit points \(\d+\) and Potion of Healing/.test(safe.text), safe);
+  await r4.click('.pkbox [data-m="1"]');
   await r4.waitForFunction(() => window.__res !== 'open');
   const q4 = await r4.evaluate(() => { const v = window.__res; return { keys: v && v.keys ? [...v.keys] : null, modal: !!document.querySelector('.modal') }; });
   check('picking only the rations (4 → 3): no "will be lost" question, straight through', q4.keys && q4.keys.join() === 'i:' + RATIONS && !q4.modal, q4);
@@ -162,20 +167,73 @@ withBrowser(async browser => {
   // coins changed here too, then Coins picked: the question lists only the coin line; Go back returns to the window
   await r4.evaluate(() => { S.coins.gp -= 2; save(); });
   const B5 = Object.assign(JSON.parse(JSON.stringify(B4)), { inventory: B4.inventory.filter(i => String(i.id) !== ROPE) });   // and the rope gone there
-  await choose(B5); await r4.waitForSelector('.pkbox'); await pkNone(r4); await pkTick(r4, 'coins'); await r4.click('.pkbox [data-m="1"]');
-  await r4.waitForSelector('.modal .chlist');
-  const lost = await r4.evaluate(() => ({ title: document.querySelector('.modal h3').textContent, lines: [...document.querySelectorAll('.modal .chlist li')].map(l => l.firstChild.textContent) }));
-  check('picking Coins with coins spent here: "Replace 1 value?" listing only the coins, not HP or the potion', /Replace 1 value/.test(lost.title) && lost.lines.length === 1 && /gp|coin|Gold/i.test(lost.lines[0]), lost);
+  await choose(B5); await r4.waitForSelector('.pkbox'); await pkNone(r4); await pkTick(r4, 'coins');
+  const lost = await playBox(r4);
+  check('picking Coins with coins spent here: only the coins change, by name with both values; HP and the potion stay', lost.rows.join() === 'Gold|' + (p4.gp - 2) + ' gp|' + (p4.gp + 10) + ' gp' && /Stays: Hit points/.test(lost.text), lost);
   await r4.mouse.move(0, 0); await r4.waitForTimeout(300); await shot(r4, 'sync-pick-lost-390-dark');
-  await r4.click('.modal [data-m="0"]'); await r4.waitForSelector('.pkbox');
-  check('Go back: the pick window again, Coins still the only tick', await r4.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]:checked')].map(x => x.dataset.pk).join() === 'coins'));
-  // everything: the full sync still warns about all the play changes, as before
-  await pkAll(r4); await r4.click('.pkbox [data-m="1"]'); await r4.waitForSelector('.modal h3');
-  const full = await r4.evaluate(() => ({ title: document.querySelector('.modal h3').textContent, n: changes().length }));
-  check('Bring in all: the "Replace N values?" for every play change, as before', new RegExp('Replace ' + full.n + ' values').test(full.title) && full.n >= 3, full);
-  await r4.click('.modal [data-m="1"]'); await r4.waitForFunction(() => window.__res !== 'open');
-  check('…Replace: a full sync (everything, the tracker starts over)', await r4.evaluate(() => window.__res && window.__res.all === true));
+  // every line: the stats are D&D Beyond's too, the potion drunk here stays drunk; one window
+  await pkAll(r4); const full = await playBox(r4);
+  check('Bring in all: HP and coins change, named with both values, the potion stays', full.rows.length === 2 && /^Hit points\|/.test(full.rows[0]) && /^Gold\|/.test(full.rows[1]) && /Stays: Potion of Healing/.test(full.text), full);
+  await r4.click('.pkbox [data-m="1"]'); await r4.waitForFunction(() => window.__res !== 'open');
+  check('…one window: straight through, every line', await r4.evaluate(() => window.__res && window.__res.every === true && !window.__res.all && !document.querySelector('.modal')));
   check('play changes: no page errors', !r4.errs.length, r4.errs); await r4.close2();
+
+  // ── #1235: a new level, "Bring in all" ── HP 28 of 48, 12 gp and a potion from the DM, a ration eaten, Poisoned
+  const F8 = fixtureSheet('rogue-fighter', d => { d.inventory.find(i => String(i.id) === RATIONS).name = 'Rations (1 day)'; }, 'partial-sync-level'), g8 = await openSheet(browser, F8, 390, 'dark');
+  await g8.evaluate(() => { S.hp -= 20; S.temp = 4; S.coins.gp += 12; S.spent = Object.assign({}, S.spent, { Rations: 1, 'Potion of Healing': 1 }); S.cond = { Poisoned: true }; S.exh = 1; S.hd = Object.assign({}, S.hd, { Fighter: 1 });
+    S.addm = { 'add-j1': { inv: { id: 'add-j1', name: 'Potion of Climbing', qty: 1, filter: 'Potion', weight: 0.5 }, had: 0, at: Date.now(), t: Date.now() } }; S.added = addRows(S.addm, true); ADDED = addRows(S.addm); mergeAdded(); save(); S.base = snapshotBase(); S.baseAt = Date.now(); save(); });   // (and Clear pressed: it must still be named)
+  const st8 = p => p.evaluate(() => ({ hp: S.hp, max: D.hpMax, temp: S.temp, gp: S.coins.gp, spent: S.spent, cond: Object.keys(S.cond).join(), exh: S.exh, hd: S.hd.Fighter, lvl: D.totalLevel, add: ADDED.map(x => x.inv.name).join(), n: changes().map(c => c.what) }));
+  const b8 = await st8(g8);
+  const B8 = await g8.evaluate(() => { const b = syncStored(); b.v = 99; b.hp.base += 7; b.classes[1].level += 1; b.classes[1].next = [{ probe: 1 }]; b.syncedAt = new Date().toISOString(); b.ddbModified = '2026-12-30T10:00:00.000Z'; return b; });
+  const go8 = async (pg, B) => { await pg.evaluate(b => { window.__real = window.__real || compact; compact = () => JSON.parse(JSON.stringify(b)); window.__res = 'open'; syncChoose({ data: { id: DATA.id } }).then(v => { window.__res = v; }); }, B); await pg.waitForSelector('.modal .syncwin'); };
+  const save8 = async (pg, F) => { await pg.waitForFunction(() => window.__res !== 'open'); const m = await pg.evaluate(() => { const v = window.__res; return v && syncMerge({ data: { id: DATA.id } }, v); }); writeData(F, m); return m; };
+  await go8(g8, B8); const w8 = await playBox(g8);
+  check('new level, every line: HP, temporary HP, hit dice, conditions and exhaustion are named with both values, also after Clear', ['Hit points|28|57', 'Temporary HP|4|0', 'Conditions|Poisoned|None', 'Exhaustion|1|0'].every(x => w8.rows.includes(x)) && w8.rows.some(x => /^Fighter hit dice/.test(x)) && w8.rows.length === 5, w8);
+  check('…gold, the ration, the potions are under Stays', ['Gold (54 gp)', 'Rations', 'Potion of Healing', 'Potion of Climbing'].every(x => w8.text.split('Stays:')[1].includes(x)), w8.text);
+  await shot(g8, 'sync-level-390-dark');
+  await g8.click('.pkbox [data-m="1"]'); const m8 = await save8(g8, F8);
+  check('…stored: D&D Beyond\'s whole version (its look-ahead and format too), the sync time kept, fullAt set', m8.v === 99 && !!m8.classes[1].next && m8.syncedAt < m8.fullAt && m8.fullAt === m8.partAt && m8.ddbModified === B8.ddbModified, [m8.v, m8.syncedAt, m8.fullAt]);
+  await g8.reload(); await g8.waitForTimeout(900); const a8 = await st8(g8);
+  check('after: level 7, HP 57 of 57, no conditions, exhaustion, temporary HP or spent hit dice', a8.lvl === b8.lvl + 1 && a8.hp === 57 && a8.max === 57 && !a8.temp && !a8.cond && !a8.exh && !a8.hd, a8);
+  check('after: 54 gp, the ration and the potion used, the DM\'s potion still there', a8.gp === 54 && a8.spent.Rations === 1 && a8.spent['Potion of Healing'] === 1 && a8.add === 'Potion of Climbing', a8);
+  check('after: "Last synced" is this sync, not "partly"', await g8.evaluate(() => syncLast() === DATA.partAt));
+  // the ration entered on D&D Beyond (its count one lower): never taken off twice
+  const left8 = await g8.evaluate(() => itemLeft('Rations'));
+  const C8 = await g8.evaluate(id => { const b = syncStored(); b.inventory.find(i => String(i.id) === id).qty -= 1; return b; }, RATIONS);
+  await go8(g8, C8); check('a used item entered on D&D Beyond: the window doesn\'t list it as a change', !(await playBox(g8)).rows.some(x => /Rations/.test(x)), await playBox(g8)); await pkAll(g8); await g8.click('.pkbox [data-m="1"]'); await save8(g8, F8);
+  await g8.reload(); await g8.waitForTimeout(900);
+  check('…and after the sync it counts once ("Rations (1 day)", used as Rations)', await g8.evaluate(() => itemLeft('Rations')) === left8, [left8, await g8.evaluate(() => itemLeft('Rations'))]);
+  // no room for the note: nothing is saved
+  const full8 = await g8.evaluate(b => { const real = compact, set = ls.set; compact = () => JSON.parse(JSON.stringify(b)); ls.set = k => !/-part$/.test(k); try { syncMerge({ data: { id: DATA.id } }, { keys: new Set(['level']), every: true, partAt: new Date().toISOString() }); return ''; } catch (e) { return e.message; } finally { compact = real; ls.set = set; } }, B8);
+  check('a full device: the sync stops with a message instead of losing the reset', /no storage space left/.test(full8), full8);
+  // nothing new on D&D Beyond: starting over is the way back to its numbers, gold too, each value named
+  await go8(g8, await g8.evaluate(() => syncStored())); const o8 = await playBox(g8);
+  check('nothing new there: "Start this sheet over?" names the gold and the used potion', /Start this sheet over/.test(await g8.textContent('.modal h3')) && o8.rows.includes('Gold|54 gp|42 gp') && o8.rows.some(x => /^Potion of Healing\|/.test(x)) && /Stays: Potion of Climbing/.test(o8.text), o8);
+  await shot(g8, 'sync-startover-390-dark');
+  await g8.click('.modal [data-m="0"]'); await g8.waitForFunction(() => window.__res !== 'open'); check('…Go back changes nothing', await g8.evaluate(() => window.__res === null));
+  await go8(g8, await g8.evaluate(() => syncStored())); await g8.click('.modal [data-m="1"]'); await g8.waitForFunction(() => window.__res !== 'open'); check('…Start over: the full sync', await g8.evaluate(() => window.__res.all === true));
+  check('new level: no page errors', !g8.errs.length, g8.errs); await g8.close2();
+
+  // ── #1235, security review of 30 Dec: the reload that opens the offline copy, and values the window must name ──
+  const F9 = fixtureSheet('rogue-fighter', d => { d.conditions = [11]; d.exhaustion = 2; d.creatures = [{ id: 77, name: 'Biscuit', hpMax: 11, removed: 4, temp: 0, stats: [10, 10, 10, 10, 10, 10], actions: '' }]; }, 'partial-sync-review'), g9 = await openSheet(browser, F9, 390, 'dark');
+  const cond9 = await g9.evaluate(() => Object.keys(S.cond).join());
+  await g9.evaluate(() => { S.hp = 0; S.dsS = 1; S.dsF = 2; S.cond = {}; S.exh = 0; S.pet = { 77: { hp: 11, temp: 0 } }; S.conc = 'Bless';
+    S.addm = { 'add-j1': { inv: { id: 'add-j1', name: 'Potion of Climbing', qty: 3, filter: 'Potion', weight: 0.5 }, had: 0, at: Date.now(), t: Date.now() } }; S.added = addRows(S.addm, true); ADDED = addRows(S.addm); mergeAdded(); S.spent = Object.assign({}, S.spent, { 'Potion of Climbing': 1 }); save(); });
+  const B9 = await g9.evaluate(() => { const b = syncStored(); b.hp.base += 7; b.classes[1].level += 1; b.inventory.push(Object.assign({}, b.inventory.find(i => i.name === 'Potion of Healing'), { id: 900100077, defId: 900200077, name: 'Potion of Climbing', qty: 3 })); return b; });
+  await go8(g9, B9); await pkAll(g9); const w9 = await playBox(g9);
+  check('cured here, still on D&D Beyond: conditions and exhaustion are named as coming back; death saves too', cond9 && ['Conditions|None|' + cond9, 'Exhaustion|0|2', 'Death saves|1 / 2|0 / 0'].every(x => w9.rows.includes(x)), [cond9, w9]);
+  check('a gift, 1 of 3 used, now on D&D Beyond: it changes from 2 to 3, not under Stays', w9.rows.includes('Potion of Climbing|2|3') && !/Stays:.*Climbing.*Now/.test(w9.text), w9);
+  check('the companion stays as played here, and so it says', /Biscuit \(11 HP\)/.test(w9.text), w9.text);
+  await g9.click('.pkbox [data-m="1"]'); await g9.waitForFunction(() => window.__res !== 'open');
+  const m9 = await g9.evaluate(() => syncMerge({ data: { id: DATA.id } }, window.__res));   // saved, but the page that opens is the old copy
+  await g9.reload(); await g9.waitForTimeout(900);
+  check('the reload opens the offline copy: nothing reset yet, the note waits', await g9.evaluate(() => S.hp === 0 && D.totalLevel === 6 && !!ls.get(SKEY + '-part')));
+  writeData(F9, m9); await g9.reload(); await g9.waitForTimeout(900);
+  const a9 = await g9.evaluate(() => ({ hp: S.hp, cur: D.hpCur, lvl: D.totalLevel, exh: S.exh, ds: S.dsS + S.dsF, conc: S.conc, pet: petState(petBy(77)).hp, climb: itemLeft('Potion of Climbing'), note: ls.get(SKEY + '-part') }));
+  check('…and with the new version the stats come in; concentration and the companion stay; each value as the window said', a9.lvl === 7 && a9.hp === a9.cur && a9.hp > 0 && a9.exh === 2 && !a9.ds && a9.conc === 'Bless' && a9.pet === 11 && a9.climb === 3 && !a9.note, a9);
+  await go8(g9, await g9.evaluate(() => syncStored())); const o9 = await playBox(g9);
+  check('starting over: concentration and the companion (to its 7 of 11 on D&D Beyond) are named', o9.rows.includes('Concentration|Bless|None') && o9.rows.includes('Biscuit|11 HP|7 HP'), o9);
+  check('review cases: no page errors', !g9.errs.length, g9.errs); await g9.close2();
 
   // ── after Clear on the change list (review M2): what comes in never shows as a change to type into D&D Beyond ──
   const F6 = fixtureSheet('rogue-fighter', null, 'partial-sync-clear');

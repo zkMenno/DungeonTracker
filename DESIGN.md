@@ -266,6 +266,7 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
 | Button, tab, chip | a pill, 44 px at the least | `--r-pill`, `--tap` |
 | Focus ring | brass on every page, 2 px, 2 px away | `--focus-ring` |
 | Room between cards | the same on every page | `--space-section` |
+| Line between rows | dashed, 1 px, seen in every look (2 to 1 or more against the card) | `--divider` |
 
 - **What a filled button means.** Sea (blue) acts here: Attack, Check, Save, Share. Brass (gold) takes you on: Roll in, Add
   my character, Open my sheet, Continue. Green is only the sheet's "Aye" (done). Red outline is a way to lose something;
@@ -278,6 +279,8 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
   word; in a list down the side, as on the account page and in DM Tools from 1100 px, the open one is brass text on a brass tint); the sheet's tabs keep their own colour. A switch (one of
   two or three, a setting) fills with ink, as the sheet's `.seg`. A chip (any number can be on) fills with sea, as
   the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
+- **A choice with a description** (the sharing menu): the name bold at 1rem, the description under it in `--small`, three lines at the
+  most on a 320 px phone. More to say goes to Help.
 - **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 16 px text. Checkboxes, radios and sliders are
   brass by themselves (`accent-color` in `src/theme.css`).
 - **Panels over play** (the sheet's drawers, Map Mode's panels, the ☰ window on the sheet and the account page): the title in `--f-pirate`, 400, 1.35rem, brass, no icon; a
@@ -287,6 +290,10 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
 - **Something went wrong.** A mistake in a form shows in the form, under the field or button it is about, and stays until
   the next try (`role="alert"`). It says what is wrong and what to do. A toast is only for things with no place on the
   page (offline, saved, copied). Never the browser's own bubble.
+- **A row's details.** One line with a chevron over the whole row, opened with a tap, in Gear and Spells alike (`foldBox`, §10 of
+  the engine). An action needed now and then (Place on map) waits inside; the main one stays beside the name.
+- **The phone's Back** undoes the last step inside the sheet: the top open thing, then the tab before (§24 of the engine). A new
+  window that answers Escape is covered by itself.
 - **Nothing here yet.** One sentence that says what will be here, and the one button that starts it. Never a bare "none".
 - **Loading.** Keep the room the content will take; a short "…" line in muted text. Nothing on the screen jumps when it
   arrives (R3).

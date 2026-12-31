@@ -127,7 +127,9 @@
   function saving(p) { sending++; st.saveSeen = true; paintSave(); const done = () => { sending--; paintSave(); }; p.then(done, done); return p; }
   { const send = pb.send.bind(pb); pb.send = (path, o) => { const p = send(path, o); return o && o.method && o.method !== 'GET' && !/^\/api\/(realtime|collections)\b/.test(path) ? saving(p) : p; }; }   // (not realtime subscribing nor sign-in refreshes)
   { const once = window.onceSend; window.onceSend = (...a) => saving(once(...a)); }   // still "Saving…" in the second before it tries again (#1202)
-  const errText = e => (e && e.unsure ? isTablet() ? '{{plain:common.once.screen}}' : '{{plain:common.once.unsure}}' : e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  // a cover, a spell area or a summon placed: a press without an answer makes one (#1207); the other changes go as they are
+  const newOnce = (path, body) => { const b = Object.assign({ table: TID }, body); return body.op === 'place' ? window.onceSend(pb, path, b) : api(path, b); };
+  const errText = e => (e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
 
   // ── Toasts ──────────────────────────────────────────────────────────────────────────────────────────────
   // toast(text, kind[, el]): el, a toast it made before, is changed in place ("Sending the map…" becomes "Map added",
@@ -140,10 +142,10 @@
     return el;
   }
 
-  // a toast with an Undo button, up for 8 s (#866; the tray's placings too, #1026)
-  function undoToast(text, run) {
-    const el = toast(text); if (!el) return null;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = '{{plain:board.fog.undo}}';
+  // a toast with a button (Undo, or the label given), up for 8 s (#866; the tray's placings too, #1026; a new map's Bring the table here, #1216)
+  function undoToast(text, run, label, was) {
+    const el = toast(text, '', was); if (!el) return null;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = label || '{{plain:board.fog.undo}}';
     b.addEventListener('click', () => { el.remove(); run(); }); el.appendChild(b);
     clearTimeout(el.tm); el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 8000);
     return el;
@@ -637,7 +639,7 @@
   }
   async function bringHere(m) {
     bringing = true;
-    try { const r = await api('/api/board/focus', { table: TID, map: m.id }); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged }); }
+    try { const r = await api('/api/board/focus', { table: TID, map: m.id }); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged }); return true; }
     catch (e) { toast(errText(e), 'bad'); }
     finally { bringing = false; }
   }
@@ -809,7 +811,7 @@
   }
   async function coverSend(body) {
     if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); return null; }
-    try { const r = await api('/api/board/cover', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
+    try { const r = await newOnce('/api/board/cover', body); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
     catch (e) { toast(errText(e), 'bad'); readBoard().catch(() => {}); return null; }
   }
   // the DM's two taps: Cover (the panel), then a shape. It lands in the middle of the screen, a room's size, selected.
@@ -1502,7 +1504,7 @@
     e.hidden = !none || !st.board || !!st.panel;
     e.classList.toggle('aside', !!(st.board && (st.board.tokens || []).length));   // tokens on the bare grid: out of their way, under the top bar (#1076)
     if (!e.hidden) e.innerHTML = st.isDm
-      ? '<p><strong>{{board.empty.dmIntro}}</strong></p><p>{{board.empty.dmDrop}}</p><p><button type="button" class="btn primary" data-act="pickmap">{{board.empty.choose}}</button></p>'
+      ? '<p><strong>{{board.empty.dmIntro}}</strong></p><p>{{board.empty.dmDrop}}</p><p><button type="button" class="btn primary" data-act="choosemap">{{board.empty.choose}}</button></p>'
       : '<p>{{board.empty.noMap}}</p>';
   }
   // a tray dot's picture: the sheet this board read (its portrait), else the D&D Beyond avatar in the party summary;
@@ -1688,14 +1690,14 @@
   const sheetTried = new Set();
   async function readSheet(id) {
     sheetTried.add(id);
-    let rec; try { rec = await pb.collection('characters').getOne(id, { fields: 'id,name,owner,data,portrait,collectionId,collectionName', requestKey: null }); }
+    let rec; try { rec = await pb.collection('characters').getOne(id, { fields: 'id,name,owner,data,portrait,collectionId,collectionName' + (id === st.mine ? ',handle,ddb_id' : ''), requestKey: null }); }
     catch (_) { delete st.chars[id]; return; }   // not shared with this board: the party summary shows it
     const c = st.chars[id] || {};
     c.rec = rec; try { c.D = window.BOARD_MODEL.derive(rec.data); } catch (_) { c.D = null; }
     if (rec.portrait) c.pic = '';   // its address is built when drawn (info), with a fresh file token (#394)
     else if (rec.data && rec.data.avatar) c.pic = ddbImg(rec.data.avatar);
     try { const p = await pb.collection('play').getFirstListItem(pb.filter('character = {:c}', { c: id }), { requestKey: null }); c.play = p.state; c.playId = p.id; c.rev = typeof p.rev === 'number' ? p.rev : null; } catch (_) { c.play = null; }
-    st.chars[id] = c;
+    st.chars[id] = c; if (id === st.mine) paintBack();
     watchPlay(id);
   }
   const petCasters = () => [...new Set(((st.board && st.board.tokens) || []).filter(t => t.k === 's' && t.pet != null && t.of && t.of !== 'dm').map(t => t.of))];
@@ -2091,7 +2093,7 @@
       const mine = st.dragging, pid = e.pointerId, touch = e.pointerType === 'touch';
       mine.hold = setTimeout(() => { if (st.dragging !== mine || mine.moved) return; mine.held = true;
         if (touch) { const q = ptrs.get(pid); cancelDrag(); if (q) menuAt(q.x, q.y, tokEl, true); return; }
-        selToggle(t.id); if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, touch ? HOLD_MS : 450);
+        const was = st.sel.has(t.id); selToggle(t.id); mine.picked = st.sel.has(t.id) !== was; if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, touch ? HOLD_MS : 450);
       capture(tokEl, e.pointerId); return;
     }
     if (!st.mode && st.live && (st.selBox || (e.shiftKey && e.pointerType === 'mouse'))) {   // #347: the box
@@ -2154,7 +2156,7 @@
       const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
       if (!d.moved && Math.hypot(dx, dy) < 6) return;
       if (!d.may) return;   // not allowed to move it: a drag does nothing (a tap still opens the pop)
-      if (!d.moved) { d.moved = true; clearTimeout(d.hold); if (d.held) { d.group = null; }   // a hold that picked it, then a drag: just this one
+      if (!d.moved) { d.moved = true; clearTimeout(d.hold); if (d.picked) selToggle(d.id);   // a hold that turns into a drag is a drag: its pick goes back, or the next tap would only unpick (#1223)
         d.els = (d.group || [{ id: d.id, wx: d.wx + (tinyOff(d.id)), wy: d.wy + (tinyOff(d.id)) }]).map(g => ({ g, el: document.querySelector('.btok[data-id="' + g.id + '"]') })).filter(x => x.el);
         for (const x of d.els) x.el.classList.add('lift'); }
       const { x: ox, y: oy } = wd(dx, dy);
@@ -2655,7 +2657,7 @@
     if (act === 'scrhp') {   // the central screen on an enemy (#292): the server changes the DM's fight; the board's summary shows it
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
-      window.onceSend(pb, '/api/board/foehp', { table: TID, id: t.id, delta: -d * amt }).then(() => { toast(d < 0 ? '{{plain:board.roles.hurt}}' : '{{plain:board.roles.healed}}'); paintPop(); }, e => toast(errText(e), 'bad'));
+      window.onceSend(pb, '/api/board/foehp', { table: TID, id: t.id, delta: -d * amt }).then(() => { toast(d < 0 ? '{{plain:board.roles.hurt}}' : '{{plain:board.roles.healed}}'); paintPop(); }, e => toast(e && e.unsure ? '{{plain:common.once.screen}}' : errText(e), 'bad'));
       return;
     }
     if (act === 'vis') {   // Hidden: the token leaves every board (the DM's too; it waits in the tray, marked)
@@ -2740,7 +2742,7 @@
   // the spell-area route (POST /api/board/fx, #256): every board takes the answer in, this one at once
   async function fxSend(body) {
     if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); return null; }
-    try { const r = await api('/api/board/fx', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
+    try { const r = await newOnce('/api/board/fx', body); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
     catch (e) { toast(errText(e), 'bad'); return null; }
   }
 
@@ -2833,7 +2835,7 @@
   async function linkDo(path) {
     if (L.busy) return; L.busy = true; L.msg = ''; paintPanel();
     try {
-      const r = await api(path, path === '/api/board/link' ? { table: TID, kind: st.isDm ? L.kind : '' } : { table: TID });
+      const r = await (path === '/api/board/link' ? window.onceSend(pb, path, { table: TID, kind: st.isDm ? L.kind : '' }) : api(path, { table: TID }));
       if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); const w = rolesWatch(); if (w) w.kick(); }
       else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; linkStatus(); }
     } catch (e) { L.msg = errText(e); }
@@ -2942,24 +2944,26 @@
     Object.assign(m, place); drawAll(); paintPanel();
     layout({ maps: [place] }).then(ok => { if (ok) toast('{{plain:board.maps.linedUp}}'); });
   }
-  async function upload(file, spot, name) {   // name: a library map's or a ground's (#1039); an upload stays "Map 2", its file's name can be a spoiler
+  // name: a library map's or a ground's (#1039); an upload stays "Map 2", its file's name can be a spoiler. across: their width in squares
+  async function upload(file, spot, name, across) {
     if (!file) return;
     const t = toast('{{plain:board.maps.uploading}}'), at = spot || newSpot();
     const pic = await shrinkPic(file);
     if (!pic || pic.size > PIC_ROOM) { toast('{{plain:board.maps.tooBig}}', 'bad', t); return; }
     const fd = new FormData(); if (name) fd.append('name', name); fd.append('file', pic);   // (name first: the server stops reading at the file)
     try {
-      const res = await saving(fetch('/api/board/map/' + TID, { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }));
-      const j = await res.json().catch(() => ({}));
-      // the upload limit (429) and too big (413) in our own words, not the server's English (#457)
-      if (!res.ok) { toast(res.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : res.status === 413 ? '{{plain:board.maps.tooBig}}' : j.message || '{{plain:board.msg.notSent}}', 'bad', t); return; }
+      const j = await window.onceSend(pb, '/api/board/map/' + TID, fd);
       // touches the board, so every open board reads the maps again; beside the others, not on top of them (#691)
       await layout(at ? { maps: [Object.assign({ id: j.id }, at)] } : {}, true);
-      await readMaps(); if (!st.maps.some(m => m.id !== j.id)) fit();
-      else { const m = st.maps.find(x => x.id === j.id); if (m) { setFollow(false); fitRect(rectOf(m), true); drawGrid(); } }   // the new map, where it landed
-      toast('{{plain:board.maps.added}}', '', t);
+      await readMaps(); let m = st.maps.find(x => x.id === j.id);
+      if (m && across) { await layout({ maps: [Object.assign({ id: j.id, scale: Math.min(20, Math.max(0.05, across * G().sq / m.w)) }, at)] }, true); await readMaps(); m = st.maps.find(x => x.id === j.id); }
+      if (!m || st.maps.length < 2) { fit(); toast('{{plain:board.maps.added}}', '', t); return j.id; }
+      setFollow(false); fitRect(rectOf(m), true); drawGrid();   // the new map, where it landed
+      // the others stay on the map they were looking at: one tap brings them along (#1216)
+      undoToast('{{plain:board.maps.addedBeside}}', async () => { if (!(await bringHere({ id: j.id }))) return; const now = st.maps.find(x => x.id === j.id); if (now) toast('{{plain:board.menu.brought name=' + mapName(now) + '}}'); }, '{{plain:board.menu.bringHere}}', t);
       return j.id;
-    } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad', t); }
+    } catch (e) {   // the upload limit (429) and too big (413) in our own words, not the server's English (#457); its own line for busy (503)
+      toast(e && e.unsure ? errText(e) : e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}' : e && e.status && e.response && e.response.message || '{{plain:board.msg.notSent}}', 'bad', t); }
   }
   // ── Ground (#538 job 5, Menno 1 Dec): no map yet? The DM covers the grid with a seamless tile ─────────────────────
   // web/art/tokens/terrain/ (512 px tiles from the art/terrain-tokens-webp branch). A tap paints the tile over 24 × 16
@@ -2981,10 +2985,8 @@
     for (let ty = 0; ty < c.height; ty += 4 * SQ) for (let tx = 0; tx < c.width; tx += 4 * SQ) x.drawImage(img, tx, ty, 4 * SQ, 4 * SQ);
     const b = await new Promise(res => c.toBlob(res, 'image/webp', 0.85)); c.width = c.height = 0;
     if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
-    const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: b.type }), at, tileName(id));
-    if (!mid) return;
-    await layout({ maps: [Object.assign({ id: mid, scale: Math.min(20, Math.max(0.05, G().sq / SQ)) }, at)] }, true);
-    await readMaps(); fit();
+    const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: b.type }), at, tileName(id), 24);
+    if (mid) fit();
   }
   // ── The battle map library (#662, Menno 3 Dec): 216 painted maps, web/art/maps/<id>.webp (up to 4096 px a side and under 8 MP, tools/art/upscale_maps.py;
   // no grid in the picture), 320 px thumbs in thumbs/, the list in index.json (tools/art/map_library.py; never in the
@@ -3063,10 +3065,8 @@
     try {
       const r = await fetch(libSrc(id)).catch(() => null), b = r && r.ok ? await r.blob() : null;
       if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
-      const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: 'image/webp' }), at, e.name);   // beside the others (#691)
-      const m = mid && st.maps.find(x => x.id === mid); if (!m) return;
-      await layout({ maps: [Object.assign({ id: mid, scale: Math.min(20, Math.max(0.05, e.w * G().sq / m.w)) }, at)] }, true);
-      await readMaps(); fit(); st.mapLib = false;
+      const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: 'image/webp' }), at, e.name, +e.w);   // beside the others (#691)
+      if (mid) { fit(); st.mapLib = false; }
     } finally { st.libBusy = false; if (st.panel === 'maps') paintPanel(); }
   }
   async function dropMap(id) {
@@ -3240,6 +3240,8 @@
       case 'maphide': { const m = st.maps.find(x => x.id === b.dataset.id); if (m) layout({ maps: [{ id: m.id, hidden: !m.hidden }] }); break; }
       case 'mapdel': dropMap(b.dataset.id); break;
       case 'ground': ground(b.dataset.id); break;
+      case 'choosemap': openPanel('maps');   // an empty map's button: straight to the library, Upload is behind its ← (#1216)
+      // falls through
       case 'maplib': st.mapLib = true; mapLib(); paintPanel(); { const n = $('#bmlq'); if (n && !matchMedia('(pointer: coarse)').matches) n.focus({ preventScroll: true }); } break;
       case 'maplibback': st.mapLib = false; paintPanel(); break;
       case 'libpick': libPick(b.dataset.id); break;
@@ -3292,12 +3294,14 @@
   document.addEventListener('fullscreenchange', fsChange);
   document.addEventListener('webkitfullscreenchange', fsChange);
   // Where ← goes: the sheet that opened this board (dt-board-back on this device), else the DM screen for this
-  // table's DM, else the home page. paintBack() names it on the button (QA 26 Nov, #17: a DM who opened the board
+  // table's DM, else the sheet of your character here (the Join QR scanned again by a seated player, #1216), else the home page. paintBack() names it on the button (QA 26 Nov, #17: a DM who opened the board
   // from the DM screen saw "← Sheet").
   function backTo() {
     const back = ls.get('dt-board-back');
     if (back && back.t === TID && typeof back.u === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(back.u)) return { u: back.u, t: '{{plain:board.top.sheet}}' };   // never "//host": another site (#391)
-    return st.isDm ? { u: '/dm?table=' + encodeURIComponent(TID), t: '{{plain:board.top.dmScreen}}' } : { u: '/', t: '{{plain:board.top.home}}' };
+    if (st.isDm) return { u: '/dm?table=' + encodeURIComponent(TID), t: '{{plain:board.top.dmScreen}}' };
+    const r = st.mine && st.chars[st.mine] && st.chars[st.mine].rec;
+    return r && r.ddb_id ? { u: (r.handle ? '/' + encodeURIComponent(r.handle) : '') + '/' + r.ddb_id, t: '{{plain:board.top.sheet}}' } : { u: '/', t: '{{plain:board.top.home}}' };
   }
   function goBack() { location.href = backTo().u; }
   function paintBack() { const a = $('.bback'), b = backTo(); if (!a) return; a.href = b.u;
@@ -3511,7 +3515,7 @@
     focusSeen = f0.at || 0;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
-    addEventListener('dt-recheck', async () => { try { await readBoard(); await readMaps(); await readChars(); await readFight(); drawAll(); paintPop(); } catch (_) {} });   // a press without an answer (sw-register.js onceSend)
+    addEventListener('dt-recheck', async () => { try { await readBoard(); await readMaps(); await readChars(); await readFight(); drawAll(); paintPop(); if (st.panel === 'tablet') linkStatus(); } catch (_) {} });   // a press without an answer (sw-register.js onceSend)
     if (isTablet()) { setInterval(screenLook, 6000); document.addEventListener('visibilitychange', screenLook); }
     const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
     if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,

@@ -89,7 +89,7 @@
     "li21": "Tap one for a short explanation. Many also show their uses, or a button to act on them.",
     "h22": "Sections, order and favourites",
     "li23": "<b>↕ Sections</b> shows on a tab with two or more sections, beside the tabs on a phone (just <b>↕</b>) and at the bottom on a computer: jump to one, or tap <b>↕ Reorder</b> to move sections (and, on Combat, attacks) up and down.",
-    "li24": "<b>☆ Favourites:</b> tap it on an attack, spell, combo or Quick roll. Favourite spells and combos get their own list at the top; hold and drag to reorder them.",
+    "li24": "<b>☆ Favourites:</b> tap it on an attack, spell, combo or Quick roll. Favourite spells and combos get their own list at the top; hold and drag to reorder them, and any other combo.",
     "li25": "Order and favourites are saved on this device.",
     "h26": "On a computer",
     "li27": "Abilities, saves and skills sit in columns beside the tabs.",
@@ -133,7 +133,7 @@
     "li29": "Your own sets are kept on this device for all your characters, up to 10.",
     "h30": "Combos",
     "li31": "The <b>💥 Combos</b> tab suggests turns that work well together, like Rage and swing, Hunter’s Mark and shoot, or hit then Smite.",
-    "li32": "Tap <b>🎲 Roll</b> to roll a combo’s attacks one after another."
+    "li32": "Tap <b>🎲 Roll</b> to roll a combo’s attacks one after another, each with every extra that is on. <b>Edit</b> gives a combo your own name."
   },
   "tracking": {
     "title": "Tracking as you play",
@@ -214,11 +214,11 @@
     "p03": "Open <b>☰ → Sync with D&D Beyond</b>:",
     "li04": "<b>Sync the values in this sheet with D&D Beyond</b> shows what differs. Dungeon Tracker can’t write to D&D Beyond, so change these there if you want to keep them.",
     "li05": "<b>⬇️ Sync now</b> gets your latest version and lists what differs, each with a tick box: new items, levels, spells, coins…",
-    "li06": "Tap <b>Bring in all</b>, or untick what should stay as it is here (to bring in just a new item, say).",
-    "li07": "If something you changed would be lost, you’re asked first: <b>Replace</b> or <b>Go back</b>.",
+    "li06": "At the top you see which of your play values change and which stay. Tap <b>Bring in all</b>, or untick what should stay as it is here (to bring in just a new item, say).",
+    "li07": "<b>Want a completely fresh start?</b> Sync again when D&D Beyond has nothing new: <b>Start over</b> puts everything back to D&D Beyond’s numbers, coins too.",
     "h08": "What resets after a sync",
-    "li09": "<b>After Bring in all</b>, your tracker starts over from D&D Beyond’s numbers: HP, uses, slots, hit dice, coins, conditions and companion HP.",
-    "li10": "<b>What stays:</b> your notes, favourites and settings, and items you added until D&D Beyond has them.",
+    "li09": "<b>After Bring in all</b>, your stats are D&D Beyond’s: HP, uses, spell slots, hit dice, conditions and exhaustion.",
+    "li10": "<b>What stays:</b> your coins and used-up items (unless they changed on D&D Beyond too), items you added or got until D&D Beyond has them, and your notes, favourites and settings.",
     "li11": "<b>Brought in only some of it?</b> The tracker keeps its values, except for what came in, and what you left out is listed again the next time you sync.",
     "h12": "The update nudge",
     "li13": "When your character changed on D&D Beyond since your last sync, a card asks <b>Sync this sheet?</b> Tap <b>Sync</b> or <b>Not now</b>.",
@@ -264,7 +264,7 @@
     "liGiftCards": "<b>Gifts and asks</b>, at the top of <b>🎒 Gear</b>, holds what waits for your answer, gifts from your DM too. Your own asks are there as well, with <b>Take back</b>.",
     "liGiftDm": "<b>A homebrew item from your DM</b> stays private until you tap <b>Edit</b>, then <b>Show to party</b>. After that you can give it away too.",
     "liGiftDdb": "Gifts stay in Dungeon Tracker: they don’t change your D&D Beyond sheet.",
-    "liPartyGear": "<b>What the party carries:</b> at the top of <b>🎒 Gear</b>, switch from <b>Character</b> to <b>Party</b>. Other players’ Private and Hidden sheets stay out of it."
+    "liPartyGear": "<b>Your party’s shared items:</b> at the top of <b>🎒 Gear</b>, switch from <b>Character</b> to <b>Party</b>. It shows the Party Inventory of your D&D Beyond campaign; you add and move things there."
   },
   "table": {
     "title": "Rolling with your table",
@@ -393,7 +393,7 @@
     "li47": "A natural 20 bursts in gold; a natural 1 makes the token shake.",
     "li48": "Rolled real dice and typed them in? They show as 🎲&nbsp;real dice. <b>☰ → Customise → Roll animations</b> sets the speed.",
     "h49": "Spell areas and saves",
-    "li50": "<b>📍 Place on map</b> on a spell with an area opens the map with the shape at real size (“Fireball, 20 ft radius”). Drag to place it, turn cones, lines and cubes, then <b>Place</b>.",
+    "li50": "<b>📍 Place on map</b>, in a spell’s details on the Spells tab and on its card after you cast it, opens the map with the shape at real size (“Fireball, 20 ft radius”). Drag to place it, turn cones, lines and cubes, then <b>Place</b>.",
     "li51": "Tokens inside get a ring and the save they need. Anyone may nudge an area by its handle; the caster or the DM removes it. It ends by itself when concentration ends.",
     "li52": "<b>🛡️ Ask for saves</b> (the caster or the DM) sends the save and DC to everyone inside, on their own phone. Each result comes in as it’s rolled; the DM rolls the enemies’ saves and applies the damage, halved on a success if they chose so.",
     "li53": "Summons are tokens too, ringed in their caster’s colour, with <b>Dismiss</b>.",

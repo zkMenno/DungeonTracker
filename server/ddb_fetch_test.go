@@ -199,6 +199,15 @@ func TestDdbPathsAndFixtures(t *testing.T) {
 	if r, _ := ddbGet("/character/v5/character/56", "56", capBytes, false); r["tooBig"] != true {
 		t.Fatalf("10 MB fixture not cut: %v", r["tooBig"])
 	}
+	_ = os.WriteFile(filepath.Join(dir, "party-7.json"), []byte(`{"success":true,"data":{"partyItems":[]}}`), 0o644)
+	if r, err := ddbGet("/character/v5/party/inventory/7", "party-7", capBytes, false); err != nil || r["statusCode"] != 200 {
+		t.Fatalf("party fixture: %v %v", r, err)
+	}
+	for _, n := range []string{"party-", "party-7-1", "party-7x", "party-../55", "always-prepared/party-7"} {
+		if _, err := ddbGet("/character/v5/party/inventory/7", n, capBytes, false); err == nil {
+			t.Fatalf("fixture name %q allowed", n)
+		}
+	}
 	if _, err := ddbGet("/character/v5/character/1", "../55", capBytes, false); err == nil {
 		t.Fatal("fixture name with .. allowed")
 	}

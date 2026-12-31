@@ -96,6 +96,7 @@ Start with [`CLAUDE.md`](CLAUDE.md) (or [`AGENTS.md`](AGENTS.md) for non-Claude 
   - `live_pings.go`, `realtime_guard.go` — live "changed" pings and topic subscription guard.
   - `public_read.go`, `rules_text.go` — public sheets without sign-in; owner-only rules text.
   - `char_keep.go`, `portrait.go`, `campaign_image.go`, `foe_pics.go`, `art_library.go` — character retention and media routes.
+  - `once_id.go` — a picture upload or a Patreon finish that arrives twice counts once (`once_utils.js` in Go).
   - `board_*.go` — map pictures, fog masks, pings and drawings, handouts, stickers, VTT files.
   - `feedback_shots.go`, `link_previews.go`, `account_export.go`, `client_errors.go`, `email_case.go` — support, exports, and account utilities.
   - `limits_switch.go` — test-server-only rate-limit switch.

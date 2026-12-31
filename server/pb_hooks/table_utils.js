@@ -370,16 +370,43 @@ module.exports.rollGroups = function rollGroups(r, rnd) {
   return { vals, d20, total };
 };
 
+// Whose initiative a feed entry is, by the rows DM Tools makes of the feed (web/dm.js turnOrder, initName): "c:<character>",
+// "m:<label without the word>", or "" for any other roll and for a stub (its number is in the DM feed)
+const initOf = x => x.h || !(x.k === "init" || (!x.c && /^initiative\b/i.test(x.l || ""))) ? "" : x.c ? "c:" + x.c : "m:" + String(x.l || "").replace(/^initiative\b[\s:·-]*/i, "").trim().toLowerCase();
 // A feed's entries after adding one: older than 24 h dropped, the newest KEEP kept. Pure (now passed in).
-module.exports.trimFeed = function trimFeed(rolls, entry, now) {
-  const list = (Array.isArray(rolls) ? rolls : []).filter(x => x && Number(x.at) > now - DAY);
+// since (feedSince below): the fight whose turn order is still wanted, or 0. DM Tools builds that order from the initiative
+// rolls in the feeds, so each creature's newest one stays beside the KEEP others: the order fell apart after 30 rolls
+// (#1234). The one before it stays too while the newest can still be taken back (withdraw, two minutes): two at most, so
+// a player who rolls initiative again and again pushes nobody out. At most INITS creatures, so a DM who names hundreds of
+// rows can't fill the feed. sits(c): is the character still at the table? One who left goes with
+// the 30, as before; asked only when something has to go.
+// Small enough for the feed's field (roll_feeds.rolls, 30 000 bytes): the oldest go first (review 30 Oct: 30 worst-case
+// entries, long names and labels, 40 dice and a dice set each, could pass it and stop the table's sharing), then the
+// spare initiative rolls, a creature's newest only when nothing else is left, the new entry never. Counted as if every letter outside ASCII took 3 bytes.
+const INITS = 60, FEED_BYTES = 25000;
+module.exports.trimFeed = function trimFeed(rolls, entry, now, since, sits) {
+  let list = (Array.isArray(rolls) ? rolls : []).filter(x => x && Number(x.at) > now - DAY);
   if (entry) list.push(entry);
-  const out = list.slice(-KEEP);
-  // and small enough for the feed's field (roll_feeds.rolls, 30 000 bytes): the oldest go first (review 30 Oct: 30
-  // worst-case entries, long names and labels, 40 dice and a dice set each, could pass it and stop the table's sharing)
-  while (out.length > 1 && JSON.stringify(out).length > 25000) out.shift();
-  return out;
+  const size = x => { const j = JSON.stringify(x); return j.length + 1 + 2 * (j.match(/[^\x00-\x7f]/g) || []).length; };
+  const sizes = new Map(list.map(x => [x, size(x)]));
+  let bytes = list.reduce((n, x) => n + sizes.get(x), 1);
+  if (list.length <= KEEP && bytes <= FEED_BYTES) return list;
+  const first = new Map(), spare = new Map();   // a creature's newest roll, and the one before it
+  if (since) for (const x of list.slice().reverse()) { const k = initOf(x), f = first.get(k);
+    if (!k || !(Number(x.at) > since) || (x.c && sits && !sits(x.c))) continue;
+    if (!f) { if (first.size < INITS) first.set(k, x); } else if (!spare.has(k) && Number(f.at) > now - 120000) spare.set(k, x); }
+  const held = new Set(first.values()), extra = new Set(spare.values()), free = x => !held.has(x) && !extra.has(x);
+  const rest = new Set(list.filter(free).slice(-KEEP));
+  list = list.filter(x => !free(x) || rest.has(x)); bytes = list.reduce((n, x) => n + sizes.get(x), 1);
+  const drop = ok => { const i = list.findIndex((x, i) => i < list.length - 1 && ok(x)); if (i >= 0) bytes -= sizes.get(list.splice(i, 1)[0]); return i >= 0; };
+  while (bytes > FEED_BYTES && (drop(free) || drop(x => extra.has(x)) || drop(() => true)));
+  return list;
 };
+// the fight whose initiative rolls the feeds of table T keep: the one that runs, or the last one until New fight (End fight
+// can be taken back, #1023)
+module.exports.feedSince = T => { const v = module.exports.turnsOf(T), e = v ? null : module.exports.endOf(T); return v ? v.since : e ? e.of : 0; };
+// trimFeed's sits for table id, read once and only when asked. app: the transaction
+module.exports.sitsAt = (app, id) => { let set = null; return c => (set = set || new Set(app.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: id }).map(m => m.getString("character")))).has(c); };
 // What the table feed shows of a roll sent to the DM only: who and what kind, no label, no numbers.
 module.exports.stub = e => ({ id: e.id, at: e.at, by: e.by, c: e.c, k: e.k, h: true });
 module.exports.KEEP = KEEP; module.exports.TAG = TAG; module.exports.DAY = DAY;
@@ -705,8 +732,8 @@ module.exports.dropIfEmpty = function dropIfEmpty(t, app) {
 };
 // a table whose seats and code you may manage, else 404: a code table's maker or DM, or a campaign table's DM (its
 // join code and the seats taken by the Join QR, #287; Menno 19 Nov: the DM removes seats, a co-DM is its own job)
-module.exports.manageTable = function manageTable(id, me) {
-  let t; try { t = $app.findRecordById("tables", String(id || "")); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
+module.exports.manageTable = function manageTable(id, me, app) {
+  let t; try { t = (app || $app).findRecordById("tables", String(id || "")); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
   const k = t.getString("kind"), ok = k === "code" ? (t.getString("creator") === me || t.getString("dm") === me) : k === "campaign" && !!me && t.getString("dm") === me;
   if (!ok) throw new NotFoundError("{{plain:server.table.notThere}}");
   return t;
@@ -1121,7 +1148,7 @@ module.exports.STORE_SWEEP = [
   ["mail-to:", swList(SW_H)], ["mail-new", swList(SW_H)],                    // mail_utils.js allowMail
   ["otp-try:", swPart(1, 15 * SW_M)], ["pw-try:", swPart(1, 15 * SW_M)],     // a code lives 10 minutes; password tries 15
   ["acct-ask:", swPart(0, SW_M)], ["del-ok:", swPart(0, 10 * SW_M)], ["link-ok:", swPart(0, 10 * SW_M)], ["acct:", swAt(10 * SW_M)],   // account.pb.js (#453)
-  ["ddbf:", swPart(0, 5 * SW_M)], ["ddbap:", swPart(0, 0)],                  // D&D Beyond facts; always-prepared spells: their own end
+  ["ddb-party-rl:", swList(10 * SW_M)], ["ddbf:", swPart(0, 5 * SW_M)], ["ddbap:", swPart(0, 0)],                  // D&D Beyond facts; always-prepared spells: their own end
   ["seat-facts:", swAt(6 * SW_H)],                                           // board_hooks.js sheetFacts: worked out again on a read
   ...["stafflock", "stafft", "totpnew"].map(p => [p + ":", swStaff(15 * SW_M)]), ["stafffail:", swStaff(SW_H)], ["stepfail:", swStaff(SW_H)],
   ["atk:", swAtk], ["dof:", (v, k, get) => swAtk(get("atk:" + v))],          // targeted attacks (#248); a link goes with its attack
