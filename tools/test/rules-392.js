@@ -106,6 +106,21 @@ withBrowser(async browser => {
   check('Blowgun: no "0d0" on the damage card', !/0d0/.test(await p.evaluate(() => document.querySelector('#dock').innerText)), bg);
   check('blowgun: no page errors', !p.errs.length, p.errs); await p.close2();
 
+  // ── a cantrip without dice of its own yet (True Strike below level 5, #1261) ─────────────────────────────────
+  p = await openSheet(browser, 'trial-mage');
+  const rows = await p.evaluate(() => { const was = D.totalLevel, bad = []; for (const l of [1, 4, 5, 11, 17]) { D.totalLevel = l; for (const s of DATA.spells) { const t = spellRollLine(s); if (/(^|\D)0d\d/.test(t)) bad.push([l, s.name, t]); } }
+    D.totalLevel = 4; const ts = spellRollLine(spellBy('True Strike')); D.totalLevel = 5; const t5 = spellRollLine(spellBy('True Strike')); D.totalLevel = was; return { bad, ts, t5 }; });
+  check('no spell row says 0 dice, at any level', !rows.bad.length, rows.bad);
+  check('True Strike: only its attack at level 4, 1d6 radiant from level 5', !/radiant|, *$/.test(rows.ts) && /d20/.test(rows.ts) && /1d6 .*radiant/.test(rows.t5), rows);
+  const strike = async conc => { await p.evaluate(c => { closeRoll(); FEATURES.throwDice = false; ui.rollSpeed = 'quick'; S.conc = c; D.totalLevel = 4; castAt('True Strike', 0, ''); }, conc); await p.waitForFunction(() => cur && cur.t && !cur.veil && !fxBusy);
+    return p.evaluate(() => ({ dmg: !!document.querySelector('#dock [data-act="rolldmg"]'), done: !!document.querySelector('#dock .btn.done') })); };
+  const alone = await strike(null); check('True Strike at level 4 hits: Done, no damage roll of nothing', !alone.dmg && alone.done, alone);
+  const hexed = await strike('Hex'); check('… with Hex on there is damage to roll', hexed.dmg && !hexed.done, hexed);
+  await p.click('#dock [data-act="rolldmg"]'); await p.waitForFunction(() => cur.dmg && !cur.veil && !fxBusy);
+  const card = await p.evaluate(() => [document.querySelector('#dock .dmgn').innerText, document.querySelector('#dock .dmgl').innerText]);
+  check('… the card lists Hex alone, no line of 0 dice, and the total is necrotic', /Hex/.test(card[1]) && !/True Strike|0d\d|\+0/.test(card[1]) && /necrotic/i.test(card[0]) && !/radiant|more/i.test(card[0]), card);
+  check('True Strike: no page errors', !p.errs.length, p.errs); await p.close2();
+
   // ── Monk with a shield or armour ────────────────────────────────────────────────────────────────────────────
   // legacy-2014: Barbarian 5 (UD: CON) / Paladin 3 / Monk 4 (UD: WIS); DEX 18, CON 14, WIS 18
   const monk = (shield, armor) => fixtureSheet('legacy-2014', d => {
