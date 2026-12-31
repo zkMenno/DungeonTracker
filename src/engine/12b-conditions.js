@@ -230,8 +230,10 @@ function condTm(name, d){
 }
 // On each new turn (§23b trSet): the chips redraw with the new counts, and a condition with one round left is said once
 // ("Poisoned ends next round"): returned as HTML for §23b's banner (on its own, or under "Your turn!"). '' otherwise.
-let tmSaid = {};
+let tmSaid = {}, tmTurn = '';
 function tmNudge(quiet){
+  // the turn moved, or the fight began or ended: the DM may have handed something out (§11 giftsLook, #1216)
+  const turn = TR.turns ? TR.turns.since + ':' + TR.turns.round + ':' + TR.turns.cur : ''; if (turn !== tmTurn && !quiet) giftsLook(); tmTurn = turn;
   if (VIEW || !S || !S.ctm) return;
   const T = TR.turns, soon = Object.keys(S.ctm).filter(n => condOn(n) && tmLeft(S.ctm[n], T) === 1);
   const fresh = soon.filter(n => tmSaid[n] !== S.ctm[n].s + ':' + S.ctm[n].r);

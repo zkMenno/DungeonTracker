@@ -87,8 +87,8 @@ let concOpen = false;   // the fold-out list of concentration spells is open
 // War Caster (feat, both editions): advantage on the CON saves that keep concentration (the banner's save, §20)
 const warCaster = () => (DATA.feats || []).some(f => f && f.name === 'War Caster');
 // Concentration on the Spells tab (sp = the prepared spells). Concentrating: a banner with the spell, how long it
-// lasts, a CON save button for when you take damage, End and Change. Not concentrating is one line, so your spells start
-// sooner (#1216); its button (or Change) opens your
+// lasts, a CON save button for when you take damage, End and Change. Not concentrating is no box, only
+// the button in the card's title line (concHead), so your spells start sooner (#1216); it (or Change) opens your
 // concentration spells as cards in a fold-out list, for a spell cast earlier or tracked at the table; casting one
 // sets it too. Rage (or anything with noSpells) locks it. S.conc holds the spell's name.
 function concBox(sp){
@@ -108,12 +108,14 @@ function concBox(sp){
     + '<div class="concact">'+toggle('{{spells.concentration.change}}')+'<span class="concr">'
     + '<button class="btn small primary" data-save="con" data-conc="1">{{spells.concentration.conSave bonus='+sgn(con.bonus)+'}}</button><button class="btn small" data-act="concend">{{spells.concentration.end}}</button></span></div>'
     + (concOpen ? picker : '')+'</div>';
-  return '<div class="concbox">'
-    + '<div class="concnow off"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><b class="cname">{{spells.concentration.notConcentrating}}</b>'
-    + (lock ? '<span class="small muted">{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}</span>' : '')+'</div>'
-    + (lock ? '' : toggle('{{spells.concentration.pickASpell}}'))+'</div>'
-    + (concOpen && !lock ? '<span class="small muted">{{spells.concentration.castingASpellSets}}</span>' + picker : '')+'</div>';
+  if (lock) return '<p class="concbox lock small muted">{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}</p>';
+  return concOpen ? '<div class="concbox"><p class="small muted">{{spells.concentration.castingASpellSets}}</p>'+picker+'</div>' : '';
 }
+// The right end of the Spellcasting title line: "Not concentrating ▾", which opens the spells to pick; while concentrating (or
+// raging, or without a spell to concentrate on) the word itself, for its explanation.
+const concHead = sp => S.conc || !sp.some(x => x.conc) || RES.some(r => r.toggle && r.toggle.noSpells && S.active[r.key])
+  ? '<button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button>'
+  : '<button type="button" class="btn small concopen off'+(concOpen ? ' open' : '')+'" data-act="concopen" aria-expanded="'+concOpen+'">{{spells.concentration.notConcentrating}} <span class="cchev" aria-hidden="true">▾</span></button>';
 // ── The concentration check (#346, map mode extras) ──
 // Damage to a caster who's concentrating and still above 0 HP asks for the Constitution save, DC half the damage
 // (rounded down), 10 at least, 30 at most. S.cc keeps the open checks [{dc, sp, at}] (newest last, at most 4); the
@@ -242,7 +244,7 @@ function slotCardHtml(){
 function spellsPanel(){
   const sp = (DATA.spells||[]).filter(x => spellReady(x) || bookRitual(x));   // (an item's spells only while it's in use, §2; a Wizard's unprepared rituals too, #158)
   if (!sp.length) return '<section class="card"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spells}}</h2><p class="small muted">{{spells.tab.noSpellsOnThe}}</p></section>';
-  const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spellcasting}}</h2><button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button></div>' + concBox(sp)
+  const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spellcasting}}</h2>'+concHead(sp)+'</div>' + concBox(sp)
     + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(', ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
   const slotCard = slotCardHtml();
   const levels = [...new Set(sp.map(x => x.level))].sort((a,b) => a-b);
