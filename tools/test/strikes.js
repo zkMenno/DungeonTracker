@@ -102,5 +102,9 @@ withBrowser(async browser => {
     await p.evaluate(() => rollDamage('main')); await p.waitForFunction(() => cur.dmg && !cur.veil && !fxBusy); await still(p);
     const g = await p.evaluate(() => ({ keys: Object.keys(cur.dmg.rid), side: document.documentElement.scrollWidth <= innerWidth, out: [...document.querySelectorAll('#dock .dmgl *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth || b.left < 0); }).length }));
     check('@' + w + ' ' + sch + ' the damage card holds them all inside the screen', ['rage', 'fury', 'radiant', 'favor'].every(k => g.keys.includes(k)) && g.side && !g.out, g);
+    // #1289: a long name keeps its line (the breakdown and the list), "← Hit roll" on every screen, ✕ Remove is an outline
+    const look = await p.evaluate(() => { const lines = e => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); }, rm = [...document.querySelectorAll('#dock [data-act="rider"]')].find(e => /Remove/.test(e.textContent));
+      return { names: [...document.querySelectorAll('#dock .dmgl .ln.rid .lb, #dock .opt.orow .onm')].map(e => [e.textContent.trim(), lines(e)]).filter(x => x[1] > 1), back: document.querySelector('#dock [data-act="rollview"][data-v="hit"]').textContent, fill: getComputedStyle(rm).backgroundColor }; });
+    check('@' + w + ' ' + sch + ' long names on one line, ← before Hit roll, a quiet ✕ Remove', !look.names.length && /^← /.test(look.back) && look.fill === 'rgba(0, 0, 0, 0)', look);
     await p.screenshot({ path: path.join(OUT, 'strikes-' + w + '-' + sch + '.png') }); await p.close2(); }
 });
