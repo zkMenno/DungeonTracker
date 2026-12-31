@@ -184,6 +184,7 @@ const B = watch.B, CAMP = '900200001';
       await anon.evaluate(r => window.openFeedback('report', { ref: r, label: 'Corwin' }), 'portrait:' + co.cid); await anon.waitForSelector('#fbpop.show');
       dg = await dialog(anon);
       ok('3. signed out: the report dialog asks for an email', dg && dg.mail && !dg.kinds, dg);
+      ok('3. …and nobody in it yet: the cursor goes to the message', await watch.until(anon, () => document.activeElement === document.querySelector('#fbtext'), null, 3000), await anon.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
       await anon.keyboard.press('Escape'); await anon.waitForSelector('#fbpop', { state: 'detached' });
       await anon.evaluate(r => { window.openFeedback('report', { ref: r, label: 'Corwin' }); document.querySelector('#fbmail').focus(); }, 'portrait:' + co.cid);
       await anon.keyboard.type('visitor' + t + '@example.test', { delay: 10 });   // (over 200 ms: the dialog's own focus comes at 50)
