@@ -40,7 +40,7 @@
     // 🧰 Chests under the library (#297, web/dm-chests.js): it shares this tab's hooks and the library loaded here
     const chests = window.DMChests ? window.DMChests.init(Object.assign({}, o, { lib: () => S.list, repaint: () => paint() })) : null;
 
-    addEventListener('dt-recheck', () => load());   // a give without an answer (sw-register.js onceSend)
+    addEventListener('dt-recheck', () => load());   // a give, a new item or a new chest without an answer (sw-register.js onceSend)
     async function load(){
       const t = o.table(); if (!t) return;
       if (S.tid !== t.id) { S.tid = t.id; S.F = null; S.list = null; S.err = false; }   // another table: its own library and seats
@@ -112,7 +112,7 @@
         charges: Math.floor(+F.charges) || 0, weight: F.weight === F.wAs ? F.lb : wRead(F.weight), cost: +F.cost || 0 };
       if (F.id) Object.assign(body, { updated: F.updated }, isDm() ? { on: F.on } : {});
       try {
-        const it = (await api('/api/homebrew' + (F.id ? '/' + encodeURIComponent(F.id) : ''), F.id ? 'PATCH' : 'POST', body)).item;
+        const it = (await (F.id ? api('/api/homebrew/' + encodeURIComponent(F.id), 'PATCH', body) : window.onceSend(o.pb, '/api/homebrew', body))).item;
         if (S.tid !== t.id) { S.busy = false; return paint(); }
         S.list = S.list.filter(x => x.id !== it.id).concat(it).sort((a, b) => a.name.localeCompare(b.name));
         Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on, lb: it.weight, wAs: wSent }); if (S.F === F) { S.was = sent; if (snap() === sent) S.leave = null; } S.msg = '{{plain:home.dm.items.saved}}'; S.bad = false;

@@ -102,24 +102,28 @@
         device: dev ? (navigator.userAgent.slice(0, 220) + ', ' + innerWidth + '×' + innerHeight + ', ' + (document.documentElement.getAttribute('data-skin') || 'pirate')).slice(0, 300) : '',
         author: me ? me.record.id : '' };
       const send = p.querySelector('.fbsend'); send.disabled = true; err('');
+      // One press, one note (#1207, sw-register.js onceSend). There is no PocketBase client here, so its sender is fetch, a
+      // refusal thrown with its status and answer. Without screenshots the page makes the note's id: the records API then
+      // refuses the page's own second send of it, which means the first one is in.
+      const pics = !!(me && shots.length), to = { send: async (path, o) => { const form = o.body instanceof FormData;
+        const r = await fetch(path, { method: o.method, signal: o.signal, headers: Object.assign(form ? {} : { 'content-type': 'application/json' }, me ? { Authorization: me.token } : {}), body: form ? o.body : JSON.stringify(o.body) });
+        if (!r.ok) throw Object.assign(new Error(), { status: r.status, response: await r.json().catch(() => ({})) }); } };
       try {
-        let r;
-        if (me && shots.length) {   // with screenshots: one multipart post to the Go route, which sets the author itself
+        if (pics) {   // with screenshots: one multipart post to the Go route, which sets the author itself
           const fd = new FormData(); for (const k of ['kind', 'text', 'page', 'device']) fd.append(k, body[k]);
           shots.forEach((x, i) => fd.append('shot', x.blob, 'screenshot-' + (i + 1) + '.jpg'));
-          r = await fetch('/api/feedback/shots', { method: 'POST', headers: { Authorization: me.token }, body: fd });
-          if (!r.ok && r.status !== 500) { const d = await r.json().catch(() => null); throw new Error(r.status === 401 ? '{{common.feedback.signInAgain}}' : (d && d.message) || '{{common.feedback.couldnTSendThat}}'); }
-        } else r = await fetch('/api/collections/feedback/records', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, me ? { Authorization: me.token } : {}), body: JSON.stringify(body) });
-        if (r.status === 429) throw new Error('{{common.feedback.thatSALot}}');
-        if (r.status === 401 && me) throw new Error('{{common.feedback.signInAgain}}');   // an expired login: as on the screenshot path (QA 26 Nov, #19)
-        if (!r.ok) throw new Error(navigator.onLine ? '{{common.feedback.couldnTSendThat}}' : '{{common.feedback.youReOfflineTry}}');
+          await window.onceSend(to, '/api/feedback/shots', fd);
+        } else await window.onceSend(to, '/api/collections/feedback/records', Object.assign(body, { id: window.onceKey(15) }))
+          .catch(x => { if (!(x.unsure && x.status === 400 && ((x.response || {}).data || {}).id)) throw x; });
         p.querySelector('.fbcard').innerHTML = '<span class="fbtick-big" aria-hidden="true">✓</span><h2>{{common.feedback.thankYou}}</h2><p class="fbsub">{{common.feedback.yourMessageIsIn}} ' + (body.contact || me ? '{{common.feedback.ifAReplyHelps}}' : '') + '</p><div class="fbrow"><button type="button" class="btn primary fbx2">{{common.feedback.close2}}</button></div>';
         p.querySelector('.fbx2').addEventListener('click', close); p.querySelector('.fbx2').focus();
       } catch (x) {
-        // fetch() itself failing (TypeError: "Failed to fetch", "Load failed"…) means the message never got through:
-        // say that in words instead of the browser's own error text
+        // no status: offline, so the message never got through; said in words instead of the browser's own error text. An
+        // expired login says so (QA 26 Nov, #19); the screenshot route's own reasons are shown as they are
         send.disabled = false;
-        err(x instanceof TypeError ? (navigator.onLine ? '{{plain:common.feedback.cantReach}}' : '{{plain:common.feedback.youReOfflineTry}}') : x.message);
+        err(x.unsure ? '{{plain:common.feedback.unsure}}' : !x.status ? (navigator.onLine ? '{{plain:common.feedback.cantReach}}' : '{{plain:common.feedback.youReOfflineTry}}')
+          : x.status === 401 && me ? '{{plain:common.feedback.signInAgain}}' : pics && x.status !== 500 && x.response.message || (x.status === 429 ? '{{plain:common.feedback.thatSALot}}'
+          : navigator.onLine ? '{{plain:common.feedback.couldnTSendThat}}' : '{{plain:common.feedback.youReOfflineTry}}'));
       }
     });
     setTimeout(() => p.querySelector('#fbtext').focus(), 50);

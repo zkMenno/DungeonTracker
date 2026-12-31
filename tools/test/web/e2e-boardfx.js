@@ -198,7 +198,8 @@ const B = watch.B;
   // quick −1 taps on a slow connection (#1076): each save counts from the one before it, so none is lost
   const slowTaps = async (p, url, n) => { await p.route(url, async r => { await new Promise(z => setTimeout(z, 300)); await r.continue(); });
     for (let i = 0; i < n; i++) await p.click('#bpop [data-n="1"][data-d="-1"]'); };
-  { owlBody.summons[0].hp = { max: 20 }; const r = await call(k, '/api/board/fx', owlBody); ok('(set-up) an owl with 20 HP', r.s === 200, r);
+  { delete owlBody.once; owlBody.summons[0].hp = { max: 20 };   // (a press of its own: with the page's key it would be the first one again, #1207)
+    const r = await call(k, '/api/board/fx', owlBody); ok('(set-up) an owl with 20 HP', r.s === 200, r);
     await k.waitForSelector(owlSel); await k.focus(owlSel); await k.keyboard.press('Enter'); await k.waitForSelector('#bpop:not([hidden]) #bpamt');
     await slowTaps(k, '**/api/board/fx', 5);
     ok('five quick taps on −1 with slow saves: the owl goes from 20 to 15', await watch.until(d, s => /15 of 20 HP/.test(document.querySelector(s).getAttribute('aria-label')), owlSel), await d.$eval(owlSel, e => e.getAttribute('aria-label')));
