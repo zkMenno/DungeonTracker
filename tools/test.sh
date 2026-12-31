@@ -294,7 +294,7 @@ elif [ -x "$PB_BIN" ]; then
   t rollowntest "map mode dice (server: typed real-dice rolls checked per die, aimed attacks answer hit or miss only, damage lands in the DM's fight, #248)" python3 tools/test/web/rollowntest.py "$B"
   t boardhardentest "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)" python3 tools/test/web/boardhardentest.py "$B"
   t serverracetest "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)" python3 tools/test/web/serverracetest.py "$B"
-  # not on every push (76 and 133 s, #1231; twicetest 6 minutes, #1207): they run on Sunday (web), in all, and when their code changes (map.json)
+  # not on every push (76 and 133 s, #1231; twicetest 8 minutes, #1207): they run on Sunday (web), in all, and when their code changes (map.json)
   [ "$part" = server ] || t twicetest "every write, webhook and job twice at the same moment, and once more after (server: nothing made twice, no answer that isn't true; one press makes one record, also 3 seconds later, #1207; a new write route needs a case)" python3 tools/test/web/twicetest.py "$B"
   [ "$part" = server ] || t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
   t staffnotifytest "staff notification emails (its own server on 8098: staff-only routes, own settings, security mails to every admin and the actor, own actions, removed and demoted staff, the hourly cap, the daily summary, migration down; #160)" python3 tools/test/web/staffnotifytest.py
