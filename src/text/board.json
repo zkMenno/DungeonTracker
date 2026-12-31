@@ -189,6 +189,7 @@
     "upload": "Upload a map",
     "uploading": "Sending the map…",
     "added": "Map added. Everyone at the table sees it.",
+    "addedBeside": "Map added beside the others.",
     "tooBig": "This device couldn’t open that picture to shrink it. Try a smaller copy."
   },
   "msg": {

@@ -5,6 +5,8 @@
 //
 //	POST /api/board/handout-pic/{table}   multipart: "title" (optional, up to 80 characters) and one file "file" (JPEG,
 //	                                  PNG or WebP, at most 10 MB): a new handout, shown straight away. The table's DM only.
+//	                                  First of all "once", the press's key, so it counts once (#1207, once_id.go);
+//	                                  the NPC route below takes it too.
 //	POST /api/board/handout-npc           JSON {table, npc} (#695, "Show the table"): a copy of the DM's own NPC with an
 //	                                  uploaded picture, as a picture handout: its picture, its name as the title, its
 //	                                  shown line as the note. Never its notes. NPCs without one go through the JS route
@@ -147,13 +149,17 @@ func baseQuota(app core.App, uid string) int64 {
 }
 
 // addHandout stores the new handout in a transaction that checks the DM, the count and the quota again. kind is
-// "image", "art" or "note" (pb_migrations/1764700200_handouts_journal.js); big and small nil: no files.
-func addHandout(e *core.RequestEvent, tableId, kind, title, art, note string, big, small []byte, w, h int) (*core.Record, error) {
+// "image", "art" or "note" (pb_migrations/1764700200_handouts_journal.js); big and small nil: no files. id: the press's
+// (once_id.go): the handout it already made is the answer.
+func addHandout(e *core.RequestEvent, id, tableId, kind, title, art, note string, big, small []byte, w, h int) (*core.Record, error) {
 	var out *core.Record
 	err := e.App.RunInTransaction(func(tx core.App) error {
 		t, err := tx.FindRecordById("tables", tableId)
 		if err != nil || t.GetString("dm") != e.Auth.Id {
 			return errNotYours
+		}
+		if out = onceMade(tx, "board_handouts", id); out != nil {
+			return nil
 		}
 		n, err := tx.CountRecords("board_handouts", dbx.HashExp{"table": tableId})
 		if err != nil {
@@ -174,6 +180,7 @@ func addHandout(e *core.RequestEvent, tableId, kind, title, art, note string, bi
 			return err
 		}
 		m := core.NewRecord(col)
+		m.Set("id", id)
 		if big != nil {
 			fb, err := filesystem.NewFileFromBytes(big, "handout.jpg")
 			if err != nil {
@@ -237,6 +244,10 @@ func uploadHandout(e *core.RequestEvent) error {
 	default:
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
+	id, err := onceForm(e, "file", "handout-pic", tableId) // the press's key (#1207, once_id.go)
+	if err != nil {
+		return err
+	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy))
 	title, src, err := readHandoutUpload(e.Request)
@@ -276,7 +287,7 @@ func uploadHandout(e *core.RequestEvent) error {
 	case err != nil:
 		return e.InternalServerError("", err)
 	}
-	m, err := addHandout(e, tableId, "image", handoutTitleOf(title), "", "", big, small, w, h)
+	m, err := addHandout(e, id, tableId, "image", handoutTitleOf(title), "", "", big, small, w, h)
 	switch {
 	case errors.Is(err, errNotYours):
 		return e.NotFoundError("", nil)
@@ -335,11 +346,16 @@ func showNpc(e *core.RequestEvent) error {
 	var b struct {
 		Table string `json:"table"`
 		Npc   string `json:"npc"`
+		Once  any    `json:"once"`
 	}
 	if err := e.BindBody(&b); err != nil {
 		return e.BadRequestError("", nil)
 	}
 	if _, err := dmTable(e, b.Table); err != nil { // the DM's own table; its co-DM, anyone else: 404
+		return err
+	}
+	id, err := onceId(e, "handout-npc", b.Table, b.Once)
+	if err != nil {
 		return err
 	}
 	n := ownNpc(e.App, e.Auth.Id, b.Npc)
@@ -385,7 +401,7 @@ func showNpc(e *core.RequestEvent) error {
 	if err != nil {
 		return e.InternalServerError("", err)
 	}
-	m, err := addHandout(e, b.Table, "image", title, "", note, big, small, w, h)
+	m, err := addHandout(e, id, b.Table, "image", title, "", note, big, small, w, h)
 	switch {
 	case errors.Is(err, errNotYours):
 		return e.NotFoundError("", nil)

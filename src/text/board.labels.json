@@ -124,7 +124,7 @@
     ],
     "dmIntro": "To the DM, first line on an empty map: what map mode is (#477)",
     "dmDrop": "To the DM",
-    "choose": "DM button: pick a map file",
+    "choose": "DM button: opens the battle map library (its ← leads to Upload)",
     "noMap": "To the players"
   },
   "tray": {
@@ -244,7 +244,8 @@
     "libraryFull": "Library: the board already has 12 maps",
     "upload": "Button: upload",
     "uploading": "While sending",
-    "added": "After a map is added",
+    "added": "After the first map is added",
+    "addedBeside": "After a map is added while there is one already, with the button \"Bring the table here\" (menu.bringHere) behind it",
     "tooBig": "Picture too big to shrink or open"
   },
   "msg": {

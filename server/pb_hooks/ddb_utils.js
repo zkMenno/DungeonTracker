@@ -84,7 +84,7 @@ const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE =
 // $dtDdb.get through the same cap (404 for a missing file), so the checks below run unchanged. DDB_URL (load tests only)
 // points the fetch at another server instead, e.g. tools/test/load-sync.py's stand-in. Neither is ever set in
 // production (the Dockerfile and AppInfra don't set them). The fixture name is digits only (checked by ddbGet), or
-// always-prepared/<digits>-<digits> (checked by alwaysPrepared); server/ddb_fetch.go checks both shapes again.
+// always-prepared/<digits>-<digits> (checked by alwaysPrepared) or party-<digits> (partyStash); server/ddb_fetch.go checks both shapes again.
 // The name, campaign id and campaign name from a D&D Beyond answer. The campaign name (its DM's, on D&D Beyond) names
 // a new campaign table (table_utils.js syncMembership), never the name in a player's stored sheet (audit 11 Nov, #46):
 // control characters become spaces, it's cut to 60 characters, and one that looks like markup is left out.
@@ -220,6 +220,47 @@ module.exports.alwaysPrepared = function alwaysPrepared(classId, level, userId) 
     if (drop) st.remove(drop);
   }
   return text;
+};
+
+// ── The party's shared items (#1241) ────────────────────────────────────────────────────────────────────────
+// D&D Beyond's Party Inventory: one stash per campaign, read from /character/v5/party/inventory/<campaign id>. The
+// caller (GET /api/ddb/party/{character}, ddb.pb.js) has checked who may read it; campaign is the server's own
+// characters.campaign, never something from a request. → {items, coins, worn}: items as D&D Beyond sends them, cut to the
+// fields the sheet's reader uses (src/engine/01-model.js compact), at most PARTY_ITEMS; worn: {item id: the D&D Beyond
+// id of the character that has it equipped}, for the route to turn into names (never sent on as an id). The guards of every fetch (ddbFetch; a 503 pauses nobody), an answer over
+// PARTY_MAX refused, one without a list of items is "didn't answer", never an empty stash. Kept PARTY_MS, so a table
+// that opens Party together makes one read, at most PARTY_KEPT campaigns at once. Only a real fetch counts, against an
+// allowance of its own (20 in 10 minutes an account), so opening Party can never use up a player's syncs. Kept as
+// "<until>|<answer>" under ddbap:party-<campaign>, so the memory clean-up (table_utils.js sweepStore) drops it.
+const PARTY_MAX = 1000000, PARTY_KEEP = 200000, PARTY_MS = 15000, PARTY_ITEMS = 300, PARTY_KEPT = 50;
+const PARTY_FIELDS = ["id", "quantity", "isAttuned", "equipped", "containerEntityId", "limitedUse"];
+const PARTY_DEF = ["id", "canAttune", "isHomebrew", "name", "type", "filterType", "subType", "isContainer", "magic", "rarity", "weightMultiplier", "capacityWeight",
+  "weight", "bundleSize", "damage", "damageType", "properties", "range", "longRange", "attackType", "categoryId", "armorClass", "armorTypeId", "stealthCheck", "snippet", "description", "isCustomItem"];
+const pickOf = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined && o[k] !== null) r[k] = o[k]; return r; };
+module.exports.partyStash = function partyStash(campaign, userId) {
+  campaign = String(campaign);
+  if (!/^[1-9]\d{0,11}$/.test(campaign)) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
+  const st = $app.store(), key = "ddbap:party-" + campaign, hit = String(st.get(key) || ""), cut = hit.indexOf("|");
+  if (cut > 0 && Date.now() < Number(hit.slice(0, cut))) return JSON.parse(hit.slice(cut + 1));
+  if (!recent("ddb-party-rl:" + userId, 20, 600000)) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 60 s.");
+  const out = ddbFetch("/character/v5/party/inventory/" + campaign, "party-" + campaign, PARTY_MAX, res => {
+    const d = res.statusCode === 200 && !res.tooBig && res.json && res.json.success === true && res.json.data;
+    if (!d || !Array.isArray(d.partyItems)) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
+    const list = d.partyItems.filter(i => i && typeof i === "object" && i.definition && typeof i.definition === "object").slice(0, PARTY_ITEMS), worn = {};
+    for (const i of list) if (i.equipped === true && Number.isSafeInteger(Number(i.equippedEntityId))) worn[String(i.id)] = Number(i.equippedEntityId);
+    const items = list.map(i => Object.assign(pickOf(i, PARTY_FIELDS), { definition: pickOf(i.definition, PARTY_DEF) }));
+    const c = d.currency && typeof d.currency === "object" ? d.currency : {}, coins = {};
+    for (const k of ["cp", "sp", "ep", "gp", "pp"]) coins[k] = Math.min(1e9, Math.max(0, Math.floor(Number(c[k])) || 0));
+    return { items, coins, worn };
+  }, true);
+  const text = JSON.stringify(out);
+  if (text.length <= PARTY_KEEP) {
+    st.set(key, (Date.now() + PARTY_MS) + "|" + text);
+    let drop = "";   // (past PARTY_KEPT the oldest goes, as for the always-prepared spells above)
+    st.setFunc("ddbap-party-keys", old => { const k = String(old || "").split(",").filter(x => x && x !== key); k.push(key); if (k.length > PARTY_KEPT) drop = k.shift(); return k.join(","); });
+    if (drop) st.remove(drop);
+  }
+  return out;
 };
 
 // D&D Beyond reads asked for by one account: 40 in 10 minutes (syncs, the update check, verify checks). Plenty for a

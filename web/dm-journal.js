@@ -30,10 +30,13 @@
       }
       if (S.tid === t.id) { S.loading = false; o.repaint(); }
     }
+    // a new note without an answer (sw-register.js onceSend): the notes again, whatever is being typed stays
+    addEventListener('dt-recheck', () => { const t = o.table(); if (t && S.tid === t.id) o.api('/api/journal', { table: t.id, op: 'list' }).then(r => { if (S.tid === t.id) { S.items = r.items || []; S.failed = false; o.repaint(); } }, () => {}); });
     async function call(path, body, done){
       const t = o.table(); if (!t || S.busy) return;
       S.busy = true; S.msg = ''; S.bad = false; o.repaint();
-      try { const r = await o.api(path, Object.assign({ table: t.id }, body)); if (done) done(r); }
+      const b = Object.assign({ table: t.id }, body);
+      try { const r = await (body.op === 'add' ? window.onceSend(o.pb, path, b) : o.api(path, b)); if (done) done(r); }
       catch (e) { S.msg = o.failText(e); S.bad = true; }
       S.busy = false; o.repaint();
     }

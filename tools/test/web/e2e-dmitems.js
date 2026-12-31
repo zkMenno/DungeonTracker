@@ -59,11 +59,31 @@ const OUT = process.env.OUT || '/tmp/verify';
     const it = (sheet.j.items || [])[0] || {};
     ok('…stored in lb (4.44), with the Shortsword\'s damage as its sheet fields', it.weight === 4.44 && it.sheet && it.sheet.damage === '1d6', it);
 
+    // ── 2d. Hand out comes first in a saved item, and nothing opens a phone's keyboard (#1216) ──
+    const seen = () => d.evaluate(() => { const v = s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(), x = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && !!x && (x === e || e.contains(x)); };
+      return { give: v('#hbgive'), who: v('[data-hbto]'), focus: document.activeElement.id, first: document.querySelector('#hbgive').compareDocumentPosition(document.querySelector('#hbname')) === 4, said: [...document.querySelectorAll('#hbform .dmmsg')].filter(e => { const r = e.getBoundingClientRect(); return e.textContent && r.top >= 0 && r.bottom <= innerHeight; }).map(e => e.textContent).join() }; });
+    for (const [w, h] of [[390, 844], [1280, 800]]) {
+      await d.setViewportSize({ width: w, height: h }); await d.reload(); await d.waitForSelector('#dmitems .hbrow'); await d.click('#dmitems .hbrow');
+      const o = await seen(); ok(w + ': a saved item opens with Hand out and To whom in view, above Name; Name has no focus', o.give && o.who && o.first && o.focus !== 'hbname', o); await shots('saved-' + w);
+      await d.click('#hbclose'); await d.click('#hbnew'); ok(w + ': …a new item still starts at Name', await d.evaluate(() => document.activeElement.id === 'hbname'));
+      await d.fill('#hbname', 'Lantern of the long, long night ' + w); await d.click('#hbsave'); await d.waitForSelector('#hbgive:not([disabled])');
+      const n = await seen(); ok(w + ': …after its first Inscribe, "Inscribed." and Hand out are in view', n.give && n.who && n.said === 'Inscribed.', n); await d.screenshot({ path: OUT + '/dmitems-new-' + w + '.png' });
+      await d.fill('#hbtext', 'Oil for a night'); await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test(document.querySelector('#hbmsg').textContent));
+      const s2 = await seen(); ok(w + ': …a later Inscribe says so where you are', /Inscribed/.test(s2.said), s2);
+      await d.click('#hbdel'); await d.click('#hbdelyes'); await d.waitForSelector('#hbform', { state: 'detached' });
+    }
+    await d.setViewportSize({ width: 1280, height: 900 });
+    // a slow first Inscribe while the DM goes on typing: no letter lost (the review of #1216)
+    await d.click('#hbnew'); await d.fill('#hbname', 'Slow lamp'); const slow = async r => { await new Promise(z => setTimeout(z, 1200)); await r.continue(); };
+    await d.route('**/api/homebrew', slow); await d.click('#hbsave'); await d.click('#hbtext'); await d.keyboard.type('Burns for six hours, then it goes out.', { delay: 60 }); await d.waitForSelector('#hbgive'); await d.unroute('**/api/homebrew', slow);
+    const typed = await d.inputValue('#hbtext'); ok('…typed on during a slow first Inscribe: every letter is there', typed === 'Burns for six hours, then it goes out.', typed);
+    await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test((document.querySelector('#hbmsg') || {}).textContent)); await d.click('#hbdel'); await d.click('#hbdelyes'); await d.waitForSelector('#hbform', { state: 'detached' });
+
     // ── 2a. a metric DM who changes only the text keeps the stored pounds (#1068: 1 lb came back as 1.11, 0.1 lb as 0) ──
     for (const lb of [1, 0.1]) {
       const w = (await watch.call(d, '/api/homebrew', { table: tid, name: 'Weighed ' + lb, weight: lb })).j.item;
       await d.reload(); await d.waitForSelector('[data-hb="' + w.id + '"]'); await d.click('[data-hb="' + w.id + '"]');
-      const save = async () => { await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test((document.querySelector('#hbform .dmmsg:not(.bad)') || {}).textContent || '')); return (await watch.call(d, '/api/homebrew?table=' + tid)).j.items.find(x => x.id === w.id).weight; };
+      const save = async () => { await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test((document.querySelector('#hbmsg:not(.bad)') || {}).textContent || '')); return (await watch.call(d, '/api/homebrew?table=' + tid)).j.items.find(x => x.id === w.id).weight; };
       await d.fill('#hbtext', 'Only the text'); const one = await save();
       await d.fill('#hbtext', 'And again'); const two = await save();
       await d.click('#hbmore summary'); const shown = await d.inputValue('#hbw'); ok('…' + lb + ' lb shows in kg, never as 0 (#1112)', +shown === (lb === 1 ? 0.45 : 0.05), shown); await d.fill('#hbw', '9'); const typed = await save(); await d.fill('#hbw', shown); const back = await save();
@@ -95,10 +115,10 @@ const OUT = process.env.OUT || '/tmp/verify';
     const sel = await d.evaluate(() => [...document.querySelectorAll('.dmfield select')].map(s => { const c = getComputedStyle(s); return [s.id, c.backgroundImage !== 'none' && c.backgroundRepeat.startsWith('no-repeat'), parseFloat(c.paddingRight)]; }));
     ok('every list box in DM Tools has its arrow, with room for it (#1128)', sel.length >= 4 && sel.every(x => x[1] && x[2] >= 32), sel);
     await d.click('#hbmore summary'); let sent = 0; const cnt = r => { if (r.method() === 'PATCH') sent++; }; d.on('request', cnt);
-    for (const v of ['-3', '901']) { await d.fill('#hbw', v); await d.click('#hbsave'); const m = await d.textContent('#hbform > .dmmsg');
+    for (const v of ['-3', '901']) { await d.fill('#hbw', v); await d.click('#hbsave'); const m = await d.textContent('#hbmsg');
       ok('a weight of ' + v + ' kg: refused in kg, still in the box, nothing sent', /0 to 900 kg/.test(m) && await d.inputValue('#hbw') === v && !sent, [m, sent]); }
-    await d.fill('#hbw', '900'); await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test(document.querySelector('#hbform > .dmmsg').textContent)); ok('…900 kg is taken', sent === 1, sent); d.off('request', cnt);
-    await d.fill('#hbw', '2'); await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test(document.querySelector('#hbform > .dmmsg').textContent) && !document.querySelector('#hbsave[disabled]'));
+    await d.fill('#hbw', '900'); await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test(document.querySelector('#hbmsg').textContent)); ok('…900 kg is taken', sent === 1, sent); d.off('request', cnt);
+    await d.fill('#hbw', '2'); await d.click('#hbsave'); await d.waitForFunction(() => /Inscribed/.test(document.querySelector('#hbmsg').textContent) && !document.querySelector('#hbsave[disabled]'));
 
     // ── 3. hand out and take back ──
     await d.check('[data-hbto]'); await d.click('#hbgive');

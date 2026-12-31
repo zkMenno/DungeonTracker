@@ -123,6 +123,6 @@ function rollCombo(id){
   // Step 1 uses the combo's mode (default advantage); later steps use their own `mode`, else advantage.
   const specs = cb.roll.map((o,i) => ({ w:o.w || SIG_W, mode: o.mode || (i===0 ? mode : 'adv'), sneak:o.sneak, savage:o.savage, noMod:o.noMod, label:o.label }));
   const [first, ...rest] = specs, n = specs.length;
-  startAttack(first.w, {...first, title:cb.title, queue:rest, n, step: n>1 ? '{{rolls.attack.stepFirst total='+n+'}}' : ''});
+  startAttack(first.w, {...first, title:cbTitle(cb), queue:rest, n, step: n>1 ? '{{rolls.attack.stepFirst total='+n+'}}' : ''});
 }
 

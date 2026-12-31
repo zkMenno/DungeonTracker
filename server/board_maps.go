@@ -4,6 +4,7 @@
 //	POST   /api/board/map/{table}   multipart, one file "file" (JPEG, PNG or WebP, at most 10 MB): a new map, the table's DM only;
 //	                                 a "vtt" part before it: a Universal VTT file's walls, doors and lights (#482, board_vtt.go)
 //	                                 a "name" part before it: the map's name (#1039; none: the board says "Map n")
+//	                                 a "once" part before them all: the press's key, so it counts once (#1207, once_id.go)
 //	DELETE /api/board/map/{id}      the DM removes one (PocketBase deletes both files)
 //
 // Built on the own-portrait route (server/portrait.go) and its hardening (#83, #111, #170, #216), so a map can't do
@@ -224,13 +225,17 @@ func readMapUpload(r *http.Request) ([]byte, error) {
 	}
 }
 
-// addMap stores a new map on the table's board (made if there's none yet), in a transaction that checks the DM again.
-func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int, vtt *vttOut, name string) (*core.Record, error) {
+// addMap stores a new map on the table's board (made if there's none yet), in a transaction that checks the DM again. id:
+// the press's (once_id.go): the map it already made is the answer.
+func addMap(e *core.RequestEvent, id, tableId string, big, small []byte, w, h int, vtt *vttOut, name string) (*core.Record, error) {
 	var out *core.Record
 	err := e.App.RunInTransaction(func(tx core.App) error {
 		t, err := tx.FindRecordById("tables", tableId)
 		if err != nil || !dmLike(tx, t, e.Auth.Id) {
 			return errNotYours
+		}
+		if out = onceMade(tx, "board_maps", id); out != nil {
+			return nil
 		}
 		board, err := tx.FindFirstRecordByFilter("boards", "table = {:t}", map[string]any{"t": tableId})
 		if err != nil {
@@ -278,6 +283,7 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int, v
 			return err
 		}
 		m := core.NewRecord(col)
+		m.Set("id", id)
 		m.Set("board", board.Id)
 		m.Set("file", fb)
 		m.Set("small", fs)
@@ -333,6 +339,10 @@ func uploadMap(e *core.RequestEvent) error {
 	default:
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
+	id, err := onceForm(e, "file", "map", tableId) // the press's key (#1207, once_id.go)
+	if err != nil {
+		return err
+	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy))
 	vttSrc, src, name, err := readMapUploadVtt(e.Request) // a map file's walls come as "vtt" before the picture (#482)
@@ -386,7 +396,7 @@ func uploadMap(e *core.RequestEvent) error {
 	case err != nil:
 		return e.InternalServerError("", err)
 	}
-	m, err := addMap(e, tableId, big, small, w, h, vtt, name)
+	m, err := addMap(e, id, tableId, big, small, w, h, vtt, name)
 	switch {
 	case errors.Is(err, errNotYours):
 		return e.NotFoundError("", nil)

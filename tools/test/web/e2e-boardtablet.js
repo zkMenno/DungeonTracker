@@ -100,6 +100,14 @@ const B = watch.B, { ok, call } = watch;
     await d.waitForTimeout(1500);
     const at = (await call(d, '/api/board/open', { table: tid })).j.board.tokens.find(x => x.id === 'gobc1'); at.hit = hit;
     ok('a grown goblin (' + Math.round(r.w) + ' px on ' + Math.round(step) + ' px squares) dragged one square right lands on (5, 2)', at && at.x === 5 && at.y === 2, at);
+    // #1223: a press held past the pick time (450 ms) and then dragged is a drag; the next tap opens the menu
+    const g2 = await d.evaluate(() => { const e = document.querySelector('.btok[data-id=gobc2]').getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; });
+    await d.mouse.move(g2.x, g2.y); await d.mouse.down(); await d.waitForSelector('.btok[data-id=gobc2].sel');
+    await d.mouse.move(g2.x + step * 0.5, g2.y, { steps: 4 }); await d.mouse.move(g2.x + step, g2.y, { steps: 4 }); await d.mouse.up();
+    ok('a token held still, then dragged, moves and isn\'t left picked', await watch.until(d, () => { const e = document.querySelector('.btok[data-id=gobc2]'); return !e.matches('.sel, .lift') && document.querySelector('#bsel').hidden; }));
+    await d.click('.btok[data-id=gobc2]');
+    ok('…and one tap opens its menu', await watch.until(d, () => { const p = document.querySelector('#bpop'); return !p.hidden && !p.classList.contains('shut'); }));
+    await d.keyboard.press('Escape');
     // a grown token resized by its handle keeps its growth while the handle moves (#865's review nit: it drew at plain size until let go)
     await d.click('.btok[data-id=gobc1]'); await d.waitForSelector('#bpop:not([hidden])');
     const rh = await d.evaluate(() => { const t = document.querySelector('.btok[data-id=gobc1]'), h = t.querySelector('.bsz').getBoundingClientRect(); return { x: h.x + h.width / 2, y: h.y + h.height / 2, w: t.getBoundingClientRect().width }; });

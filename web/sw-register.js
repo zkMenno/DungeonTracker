@@ -614,23 +614,27 @@ window.liveSub = (pb, start) => {
     if (un) un().catch(() => {}); else if (fn && rt.unsubscribeByTopicAndListener) rt.unsubscribeByTopicAndListener(key, fn).catch(() => {}); };
   return { ready, stop };
 };
-// onceSend(pb, path, body[, limit]) → the answer: a POST that counts once however often it arrives (#1202; server:
-// pb_hooks/once_utils.js). Each press gets its own key (body.once). No answer within limit ms (10 s), or a 502, 503 or
-// 504: that request is dropped and the same key goes once more, a second later. After a first try without an answer,
+// onceSend(pb, path, body[, limit, pic]) → the answer: a POST that counts once however often it arrives (#1202, #1207;
+// server: pb_hooks/once_utils.js). Each press gets its own key (body.once). No answer within limit ms (10 s), or a 502, 503
+// or 504: that request is dropped and the same key goes once more, a second later. After a first try without an answer,
 // anything but a 200 on the second leaves open whether the press landed: the error then carries unsure: true, the caller
 // says so ({{plain:common.once.unsure}}), and a "dt-recheck" event asks every screen that shows such data to read it again: now, when
 // the connection is back, and after 25 s (a request can wait up to 20 s in the server's queue). A key is never kept
 // for a later press. Offline from the start: nothing was sent, the error as it is.
+// A form (a picture, #1207) goes with the key as its first field, because the server stops reading at the file, and gets
+// 120 s. For a picture route (pic) a 503 is an answer: the server says it is busy and saved nothing, so it isn't sent again.
+// pb: a PocketBase client, or anything with its send() (web/feedback.js has plain fetch).
 window.onceKey = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join('');
 { let timer = 0, waits = false;   // one timer and one "online" for all of them, however many presses had no answer
   const look = () => dispatchEvent(new Event('dt-recheck'));
   window.onceLook = () => { look(); clearTimeout(timer); timer = setTimeout(look, 25000);
     if (!waits) { waits = true; addEventListener('online', () => { waits = false; look(); }, { once: true }); } }; }
-window.onceSend = async (pb, path, body, limit = 10000) => {
-  const sent = Object.assign({}, body, { once: window.onceKey(20) }), off = navigator.onLine === false;
-  const go = () => { const c = new AbortController(), t = setTimeout(() => c.abort(), limit);
+window.onceSend = async (pb, path, body, limit, pic = body instanceof FormData) => {
+  const form = body instanceof FormData, once = window.onceKey(20), sent = form ? new FormData() : Object.assign({}, body, { once }), off = navigator.onLine === false;
+  if (form) { sent.append('once', once); for (const [k, v] of body) sent.append(k, v); }
+  const go = () => { const c = new AbortController(), t = setTimeout(() => c.abort(), limit || (form ? 120000 : 10000));
     return pb.send(path, { method: 'POST', body: sent, requestKey: null, signal: c.signal }).finally(() => clearTimeout(t)); };
-  try { return await go(); } catch (e) { if (off || (e && e.status && ![502, 503, 504].includes(e.status))) throw e; }
+  try { return await go(); } catch (e) { if (off || (e && e.status && !(pic ? [502, 504] : [502, 503, 504]).includes(e.status))) throw e; }
   await new Promise(r => setTimeout(r, 1000));
   try { return await go(); } catch (e) { window.onceLook(); e.unsure = true; throw e; }
 };
