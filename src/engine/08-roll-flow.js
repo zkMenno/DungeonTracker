@@ -246,33 +246,43 @@ const aimList = c => aimAsk(c, 'targets').then(r => { c.aim.list = (r && Array.i
 function aimLoad(c){
   if (c.aim || c.veil || !c.t || !aimOk(c)) return;
   c.aim = { t: SR.table.id, list: null }; AIMED.push(c); if (AIMED.length > 8) AIMED.shift();
-  if (c.srv.tn) { c.aim.tn = c.srv.tn; c.aim.hit = c.srv.hit; return; }   // aimed with the roll itself (the board)
-  aimList(c).catch(() => { c.aim.list = []; }).then(() => { if (cur === c && !c.veil && c.aim.list.length) paintCur([]); });
+  if (c.srv.tn) { c.aim.id = c.srv.tg; c.aim.tn = c.srv.tn; c.aim.hit = c.srv.hit; return; }   // aimed with the roll itself (the board)
+  aimList(c).catch(() => { c.aim.list = []; }).then(() => { if (c.aim.list.length) aimShow(c); });
 }
-// the server's answer to a later roll of an attack: its hit as it is now
-function aimNote(of, hit){ const c = AIMED.find(x => x.srv.id === of); if (c && c.aim.tn && typeof hit === 'boolean') { c.aim.hit = hit; aimWatch(c); } }
+// the server's answer to a later roll of an attack: its hit as it is now, against the enemy tg. A slow answer from before a
+// change of target isn't about this enemy; one from after a change that is still on its way waits for it (note)
+function aimNote(of, hit, tg){
+  const c = AIMED.find(x => x.srv.id === of), a = c && c.aim; if (!a || !a.tn || typeof hit !== 'boolean') return;
+  if (tg && a.id && tg !== a.id) { a.note = { tg, hit }; return; }
+  a.hit = hit; aimWatch(c);
+}
+// draws its card again when it's the one on screen (never opens a closed one; after a running animation); else a message, if there is one, as a toast
+function aimShow(c, msg, view){
+  if (cur === c && !$('#dock').hidden) { if (fxBusy) setTimeout(() => aimShow(c, msg, view), 300); else if (!c.veil && (!view || c.view === view)) paintCur([]); }
+  else if (msg) playToast(msg, 'status', 6000);
+}
 // its target can still change: not changed before, and no damage on it (a hit's damage lands as soon as it's rolled; damage the
 // table never got can't land anywhere)
 const dmgShared = c => !!(c.dmg && c.dmg.srv && c.dmg.srv.shared);
 const aimMay = c => { const a = c.aim; return !!a.tn && !a.moved && a.landed == null && !a.landing && !(c.dmg && (a.hit || !dmgShared(c))); };
 // 🎯 tapped on an enemy: aims this attack at it, or changes a wrong target
 function aimAt(id){
-  const c = cur, a = c && c.aim; if (!a || a.busy || c.veil || !aimOk(c) || (a.tn && !(a.pick && aimMay(c)))) return;
+  const c = cur, a = c && c.aim; if (!a || a.busy || c.veil || !aimOk(c) || (a.tn && !(a.pick && aimMay(c) && Date.now() - a.pick > 400))) return;   // (400 ms: the second tap of a double tap on "Wrong target?")
   const t = (a.list || []).find(x => x.id === id); if (!t) return;
   a.busy = true; a.err = ''; paintCur([]);
   // (no answer: asked once more, the server gives the same one; it says which enemy it has, in case an earlier tap did arrive)
   const ask = () => aimAsk(c, 'target', { target: id, change: !!a.tn });
-  ask().catch(e => e && e.status >= 400 && e.status < 500 ? Promise.reject(e) : ask()).then(r => { a.id = String(r.tg || id); a.tn = String(r.tn || t.n); a.hit = !!r.hit; a.moved = !!r.moved; a.pick = false; a.tried = null; a.lerr = ''; },
+  ask().catch(e => e && e.status >= 400 && e.status < 500 ? Promise.reject(e) : ask()).then(r => { a.id = String(r.tg || id); a.tn = String(r.tn || t.n); a.hit = a.note && a.note.tg === a.id ? a.note.hit : !!r.hit; a.moved = !!r.moved; a.pick = false; a.tried = null; a.lerr = ''; },
     e => { a.err = (e && e.response && e.response.message) || '{{plain:rolls.aim.failed}}'; a.pick = false; })
-    .then(() => { a.busy = false; if (cur === c) paintCur([]); else if (a.err) playToast(a.err, 'status', 6000); aimWatch(c); });
+    .then(() => { a.busy = false; aimShow(c, a.err); aimWatch(c); });
 }
 // "Wrong target?" (on: the enemies as they are now, without this one) and its Cancel
 function aimPick(on){
   const c = cur, a = c && c.aim; if (!a || a.busy || !aimMay(c)) return;
   a.err = ''; a.pick = false; if (!on) return paintCur([]);
   a.busy = true; paintCur([]);
-  aimList(c).then(() => { a.list = a.list.filter(t => a.id ? t.id !== a.id : t.n !== a.tn); a.pick = !!a.list.length; if (!a.pick) a.err = '{{plain:rolls.aim.nobodyElse}}'; }, () => { a.err = '{{plain:rolls.aim.failed}}'; })
-    .then(() => { a.busy = false; if (cur === c) paintCur([]); });
+  aimList(c).then(() => { a.list = a.list.filter(t => a.id ? t.id !== a.id : t.n !== a.tn); a.pick = a.list.length ? Date.now() : 0; if (!a.pick) a.err = '{{plain:rolls.aim.nobodyElse}}'; }, () => { a.err = '{{plain:rolls.aim.failed}}'; })
+    .then(() => { a.busy = false; aimShow(c); });
 }
 // the hit card's line, and the damage card's until damage lands: the result once aimed, else the enemies to aim at
 function aimHtml(c){
@@ -314,7 +324,7 @@ function aimWatch(c){
 // again; without an answer it is, after 3 s (a total, not an addition: sent twice it counts once)
 function aimLand(c){
   const a = c.aim, d = c.dmg; if (!a || !a.tn || !a.hit || a.busy || a.landing || !d || !d.srv || a.wait > Date.now() || !aimOk(c)) return;
-  const show = () => { if (cur === c) { if (c.view === 'dmg' && !c.veil && !fxBusy) paintCur([]); } else if (a.lerr) playToast(a.lerr, 'status', 6000); };
+  const show = () => aimShow(c, a.lerr, 'dmg');
   if (!dmgShared(c)) { if (!a.lerr) { a.lerr = '{{plain:rolls.aim.landFailed}}'; show(); } return; }
   const n = aimSum(c); if (n === a.landed || n === a.tried) return;
   a.landing = true;

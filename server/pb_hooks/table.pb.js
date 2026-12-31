@@ -163,9 +163,9 @@ routerAdd("POST", "/api/roll", (e) => {
   // only a shared roll is remembered: the table (or DM) saw it, so its hit is no secret
   const out = { id, vals: res.vals, d20: res.d20, total: res.total, at, shared: shared && !lost, to: r.to };
   if (r.own) out.own = true;
-  if (shared && !lost && atk) { u.atkPut(id, atk); out.hit = atk.hit; out.tn = atk.tn; }
+  if (shared && !lost && atk) { u.atkPut(id, atk); out.hit = atk.hit; out.tn = atk.tn; out.tg = atk.tg; }
   else if (r.target) out.target = "unshared";   // the table's 60 a minute, or the DM changed: no hit answer this time
-  if (shared && !lost && follow && follow.a) { out.tn = follow.a.tn; if (follow.f.again) out.hit = follow.a.hit; }
+  if (shared && !lost && follow && follow.a) { out.tn = follow.a.tn; out.tg = follow.a.tg; if (follow.f.again) out.hit = follow.a.hit; }
   return e.json(200, out);
   } finally { gate(); }
 }, $apis.requireAuth("users"));
@@ -255,7 +255,11 @@ routerAdd("POST", "/api/roll/{id}/target", (e) => {
     else if (u.atkMove(k, to)) back = () => u.atkPut(id, was);
     else { why = "{{plain:server.roll.already}}"; throw new Error("landed first"); }
     out = { hit: to.hit, tn: to.tn, tg: to.tg }; if (was) out.moved = true;
-  }); } catch (err) { if (back) { back(); throw err; } }
+  }); } catch (err) { if (back) {
+    // saved after all (only a step after the commit failed)? Then the answer stands; else it's undone and the sheet asks again
+    const row = $app.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: s.table.id }).some(f => { try { return JSON.parse(f.getString("rolls") || "[]").some(x => x && x.id === id && x.tg === want); } catch (_) { return false; } });
+    if (!row) { back(); console.log("aim: " + err); throw new ApiError(503, "{{plain:server.roll.notSaved}}"); }
+  } }
   if (!out) throw new BadRequestError(why);
   return e.json(200, out);
 }, $apis.requireAuth("users"));
@@ -279,7 +283,9 @@ routerAdd("POST", "/api/roll/{id}/land", (e) => {
   if (r.why === "more") throw new BadRequestError("{{plain:server.roll.tooMuch}}");
   if (r.why) throw new BadRequestError("{{plain:server.roll.noAttack}}");
   // didn't reach the fight (the enemy has gone, or an error): taken back, so the sheet's next try lands it in full
-  let ok = false; try { ok = !r.delta || u.hurtFoe(s.table.id, r.a.tg, r.delta, { stored: true }); } finally { if (!ok) u.atkUnland(k, r); }
+  let ok = false, err = null; try { ok = !r.delta || u.hurtFoe(s.table.id, r.a.tg, r.delta, { stored: true }); } catch (x) { err = x; }
+  if (!ok) u.atkUnland(k, r);
+  if (err) { console.log("land: " + err); throw new ApiError(503, "{{plain:server.roll.notSaved}}"); }   // (not a 400: the sheet tries again)
   if (!ok) throw new BadRequestError("{{plain:server.roll.noTarget}}");
   return e.json(200, { dealt: dmg, tn: r.a.tn });
 }, $apis.requireAuth("users"));

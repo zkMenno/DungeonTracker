@@ -80,24 +80,32 @@ const B = watch.B;
   // ── Wrong target? ──
   { const p = next(); await attack(p); await aim(p, 'cp01'); await p.waitForTimeout(600); await p.screenshot({ path: watch.shot('wrong-hit-390.png') });
     ok('aimed: HIT, with "Wrong target?" beside it', /Goblin 1: HIT\s*Wrong target\?/.test(await p.evaluate(() => document.querySelector('#dock .aimres').innerText.replace(/\u00a0/g, ' '))));
-    await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await p.waitForTimeout(400); await p.screenshot({ path: watch.shot('wrong-pick-390.png') });
+    await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await p.waitForTimeout(450); await p.waitForTimeout(400); await p.screenshot({ path: watch.shot('wrong-pick-390.png') });
     await p.setViewportSize({ width: 320, height: 700 }); await p.waitForTimeout(500); await p.screenshot({ path: watch.shot('wrong-pick-320.png') });
     const box = await p.evaluate(() => ({ ids: [...document.querySelectorAll('#dock [data-act="aim"]')].map(x => x.dataset.id).join(), small: [...document.querySelectorAll('#dock .aimbtns button')].filter(x => { const r = x.getBoundingClientRect(); return r.height < 44 || r.right > innerWidth; }).length }));
     ok('it shows the other enemies, each 44 px high and inside a 320 px screen', box.ids === 'cp02,cp03' && !box.small, box);
     await p.setViewportSize({ width: 390, height: 844 }); await tap(p, '[data-act="aimkeep"]'); ok('Cancel keeps Goblin 1, and the choice stays open', await p.evaluate(() => /Goblin.1: HIT/.test(document.querySelector('#dock .aimres').innerText) && !!document.querySelector('#dock [data-act="aimpick"]')));
-    await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await aim(p, 'cp03');
+    await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await p.waitForTimeout(450); await aim(p, 'cp03');
     ok('changed to Goblin 3: HIT, and no second change', await p.evaluate(() => /Goblin.3: HIT/.test(document.querySelector('#dock .aimres').innerText) && !document.querySelector('#dock [data-act="aimpick"]')));
     const n0 = await lost(); await damage(p); const got = await landed(p, n0); ok('…the damage lands on Goblin 3 only', only(got, 'cp03', await total(p)), got);
     const other = three[turn % 3]; ok('…and the others read what it was first aimed at', await other.waitForFunction(() => /first aimed at Goblin 1: HIT/.test((SR.feed.find(e => /first aimed/.test(e.l)) || {}).l || ''), null, { timeout: 8000 }).then(() => true, () => false)); }
   { const p = next(); await attack(p); await damage(p); await aim(p, 'cp02'); await p.waitForTimeout(600); await p.screenshot({ path: watch.shot('wrong-miss-390.png') });
     ok('damage rolled, then a MISS: the damage card offers the change', await p.evaluate(() => /MISS/.test(document.querySelector('#dock .dmgl .aimres').innerText) && !!document.querySelector('#dock .dmgl [data-act="aimpick"]')));
-    const n0 = await lost(); await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await aim(p, 'cp01'); const got = await landed(p, n0);
+    const n0 = await lost(); await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await p.waitForTimeout(450); await aim(p, 'cp01'); const got = await landed(p, n0);
     ok('…changed to Goblin 1: a HIT, and the damage rolled before lands there', only(got, 'cp01', await total(p)) && await p.evaluate(() => /lands on Goblin 1/.test(document.querySelector('#dock .dmgl').innerText.replace(/\u00a0/g, ' ')) && !document.querySelector('#dock [data-act="aimpick"]')), got);
     await p.screenshot({ path: watch.shot('wrong-landed-390.png') }); }
   { const p = next(); await attack(p); await aim(p, 'cp01'); const n0 = await lost(); let n = 0;   // the change arrives, both its answers get lost
-    await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]');
+    await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await p.waitForTimeout(450);
     await p.route('**/api/roll/*/target', async r => { n++; await r.fetch().catch(() => {}); await r.abort(); }); await aim(p, 'cp03'); await p.unroute('**/api/roll/*/target');
     await damage(p); const got = await landed(p, n0); ok('a change whose answer got lost: asked twice, and the card names the enemy that took the damage', n === 2 && only(got, 'cp03', await total(p)) && await p.evaluate(() => /lands on Goblin 3/.test(document.querySelector('#dock').innerText.replace(/\u00a0/g, ' '))), { n, got }); }
+  for (const [from, to, hit] of [['cp02', 'cp01', true], ['cp01', 'cp02', false]]) { const p = next(); await attack(p); await aim(p, from);   // a boost's answer comes in after the change
+    await p.route('**/api/roll', async r => { const x = await r.fetch(); await new Promise(z => setTimeout(z, 2500)); await r.fulfill({ response: x }); });
+    await p.evaluate(() => { withRoll({ dice: [{ n: 1, s: 4 }], label: 'Bless', kind: 'attack', of: cur.srv.id, again: 'add' }, null, () => {}); }); await p.waitForTimeout(600);
+    await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await p.waitForTimeout(450); await aim(p, to); await p.waitForTimeout(3000); await p.unroute('**/api/roll');
+    ok('a boost answered after the change to ' + to + ': the card keeps ' + (hit ? 'HIT' : 'MISS'), await p.evaluate(h => cur.aim.hit === h && cur.aim.moved, hit)); }
+  { const p = next(); await attack(p); await aim(p, 'cp01'); const n0 = await lost(); await p.route('**/api/roll/*/land', r => r.abort()); await damage(p); const n = await total(p); await p.waitForTimeout(800);
+    await p.evaluate(() => closeRoll()); await p.waitForTimeout(800); await p.unroute('**/api/roll/*/land'); const got = await landed(p, n0, 6000);
+    ok('a dead line, the card closed, the line back: the damage lands and the card stays closed', only(got, 'cp01', n) && await p.evaluate(() => document.querySelector('#dock').hidden), got); }
   { const p = next(); await fight([['cp01', 'soft', 'Goblin 1']]); await attack(p); await aim(p, 'cp01'); await tap(p, '[data-act="aimpick"]'); await p.waitForTimeout(1500);
     ok('nobody else in the fight: it says so, the target stays', await p.evaluate(() => /nobody else/.test(document.querySelector('#dock').innerText) && /Goblin.1: HIT/.test(document.querySelector('#dock .aimres').innerText))); }
   { const errs = three.flatMap(p => p.errs).filter(e => !/Failed to load resource|Failed to fetch|net::|503/.test(e)); ok('no page errors' + (errs.length ? ': ' + JSON.stringify(errs) : ''), !errs.length); }

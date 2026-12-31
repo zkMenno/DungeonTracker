@@ -259,6 +259,7 @@
     "noTarget": "That enemy isn’t in the fight any more, or it’s already down.",
     "noAttack": "That attack is too old, or it isn’t yours. Roll it again to aim it.",
     "already": "That attack’s target can’t change any more. Tell the DM.",
+    "notSaved": "The server couldn’t save that. Trying again in a moment.",
     "firstAim": "{l} (first aimed at {n}: {r})",
     "missed": "That attack missed, so its damage doesn’t land.",
     "tooMuch": "That’s more damage than was rolled for this attack."
