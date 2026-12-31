@@ -261,11 +261,12 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // nothing) and after a reconnect, as handouts() above; returns a function that stops it. open and pick send this
     // character; each answers {chest}. A refusal keeps the last list (the next ping or reconnect reads again).
     chests: mine && !visitor ? {
-      watch(id, cb) {
+      // off: this character doesn't sit at the table any more (a 404; a seat that goes pings too, #1265)
+      watch(id, cb, off) {
         let live = true, timer = null, busy = false, again = false;
         const read = () => { if (busy) { again = true; return; } busy = true;
           pb.send('/api/chests?table=' + encodeURIComponent(id) + '&char=' + encodeURIComponent(ch.id), { requestKey: null })
-            .then(r => { if (live) cb((r && r.chests) || []); }, () => {})
+            .then(r => { if (live) cb((r && r.chests) || []); }, e => { if (live && e && e.status === 404 && off) off(); })
             .finally(() => { busy = false; if (again && live) { again = false; read(); } }); };
         const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };
         read();

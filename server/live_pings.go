@@ -12,7 +12,9 @@
 //	dt/handouts/<table id>    a table's handouts (board_handouts, #339): the boards, the tablet and the seated sheets
 //	dt/cards/<board id>       a board's cards (board_cards, #697): the board pages
 //	dt/prefs/<account id>     a player's settings on the account (user_prefs, #699): only that account's own pages
-//	dt/chests/<table id>      a table's treasure chests (table_chests, #297): the DM screen and the seated sheets
+//	dt/chests/<table id>      a table's treasure chests (table_chests, #297): the DM screen and the seated sheets; also a
+//	                          seat of that table that was deleted (memberships, #1265), so a turn order drops the character
+//	                          and its own sheet stops saying "Your turn!"
 //
 // The ping carries no content: {"ping":"<topic>"}. The page then reloads its list through the normal list rule
 // (web/sheet-boot.js liveNotes, web/dm-foes.js), so who can read which note is decided exactly where it was. A client
@@ -87,20 +89,21 @@ func registerLivePings(app core.App) {
 		pendingDeletes.Delete("u/" + e.Record.Collection().Name + "/" + e.Record.Id)
 		return e.Next()
 	})
-	app.OnRecordDelete(cols...).BindFunc(func(e *core.RecordEvent) error {
+	gone := append([]string{"memberships"}, cols...) // a seat pings when it is deleted only: every shared roll saves its "last"
+	app.OnRecordDelete(gone...).BindFunc(func(e *core.RecordEvent) error {
 		// the row still exists here; checked with the app outside the transaction (read only), as PocketBase does
 		if t := pingTargets(app, e.Record); len(t) > 0 {
 			pendingDeletes.Store(e.Record.Collection().Name+"/"+e.Record.Id, t)
 		}
 		return e.Next()
 	})
-	app.OnRecordAfterDeleteSuccess(cols...).BindFunc(func(e *core.RecordEvent) error {
+	app.OnRecordAfterDeleteSuccess(gone...).BindFunc(func(e *core.RecordEvent) error {
 		if t, ok := pendingDeletes.LoadAndDelete(e.Record.Collection().Name + "/" + e.Record.Id); ok {
 			sendPings(t.([]pingTarget))
 		}
 		return e.Next()
 	})
-	app.OnRecordAfterDeleteError(cols...).BindFunc(func(e *core.RecordErrorEvent) error {
+	app.OnRecordAfterDeleteError(gone...).BindFunc(func(e *core.RecordErrorEvent) error {
 		pendingDeletes.Delete(e.Record.Collection().Name + "/" + e.Record.Id)
 		return e.Next()
 	})
@@ -135,7 +138,7 @@ func pingTopic(r *core.Record) string {
 		if b := r.GetString("board"); b != "" {
 			return "dt/cards/" + b
 		}
-	case "table_chests":
+	case "table_chests", "memberships":
 		if t := r.GetString("table"); t != "" {
 			return "dt/chests/" + t
 		}

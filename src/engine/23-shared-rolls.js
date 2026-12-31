@@ -222,7 +222,7 @@ async function srBoot(pick){
   if ((SR.booted && pick === undefined) || !srPossible()) return; SR.booted = true;   // pick (a table id, or ''): read again (§23 code tables)
   SR.share = !window.SHEET.character.hide_rolls;
   let list = [];
-  try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return; }
+  try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return false; }
   SR.tables = list;
   if (pick) { ui.rollTable = pick; saveUi(); }
   const was = SR.table && SR.table.id;
@@ -234,6 +234,13 @@ async function srBoot(pick){
   SR.feed = []; srListen(); srRepaint();
   // the first sheet at a table brings the "At the table" tips (§99, #82)
   if (srActive() && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(3), 1200);
+}
+// This character was taken off table id, or left it on another device (#1265): the tables are read again, until an answer
+// comes, so the turn strip, the chests and the handouts of that table go. The next fight there may ask for Initiative again
+async function srOff(id){
+  for (let ms = 5000; SR.table && SR.table.id === id; ms = Math.min(60000, ms * 2)) {
+    if (await srBoot('') !== false) { if (!(SR.table && SR.table.id === id)) { ui.initFor = 0; saveUi(); } return; }
+    await new Promise(r => setTimeout(r, ms)); }
 }
 // Switches the table rolls go to (the "Rolling to" picker), remembered for this character (ui.rollTable, which follows it
 // to every device through S.pref since #699 slice B, §3)
