@@ -103,6 +103,15 @@ const B = watch.B;
     await p.evaluate(() => { withRoll({ dice: [{ n: 1, s: 4 }], label: 'Bless', kind: 'attack', of: cur.srv.id, again: 'add' }, null, () => {}); }); await p.waitForTimeout(600);
     await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await p.waitForTimeout(450); await aim(p, to); await p.waitForTimeout(3000); await p.unroute('**/api/roll');
     ok('a boost answered after the change to ' + to + ': the card keeps ' + (hit ? 'HIT' : 'MISS'), await p.evaluate(h => cur.aim.hit === h && cur.aim.moved, hit)); }
+  { const p = next(); await attack(p); let n = 0;   // the first aim's answer (MISS) comes in after the boost that made it a HIT: here the boost's answer says so
+    await p.route('**/api/roll/*/target', async r => { const x = await r.fetch(); await new Promise(z => setTimeout(z, 2500)); await r.fulfill({ response: x }); });
+    await p.route('**/api/roll', async r => { if (n++) return r.continue(); const x = await r.fetch(), j = await x.json(); await r.fulfill({ json: Object.assign(j, { hit: true }) }); });
+    await tap(p, '[data-act="aim"][data-id="cp02"]'); await p.waitForTimeout(600); await p.evaluate(() => { withRoll({ dice: [{ n: 1, s: 4 }], label: 'Bless', kind: 'attack', of: cur.srv.id, again: 'add' }, null, () => {}); });
+    await p.waitForFunction(() => cur.aim.tn, null, { timeout: 8000 }); await p.unroute('**/api/roll'); await p.unroute('**/api/roll/*/target');
+    ok('a boost answered before the first aim it came after: its HIT counts', await p.evaluate(() => cur.aim.hit === true)); }
+  { const p = next(); await attack(p); await aim(p, 'cp01'); const n0 = await lost(); await p.route('**/api/roll/*/land', async r => { await new Promise(z => setTimeout(z, 2500)); await r.continue(); }); await damage(p); const n = await total(p);
+    await p.evaluate(() => { showRoll('<div class="head"><span class="title">Second Wind</span></div>'); }); const got = await landed(p, n0, 5000); await p.unroute('**/api/roll/*/land');
+    ok('another card on screen when the damage lands: it stays', only(got, 'cp01', n) && await p.evaluate(() => /Second Wind/.test(document.querySelector('#dock .roll').innerText)), got); }
   { const p = next(); await attack(p); await aim(p, 'cp01'); const n0 = await lost(); await p.route('**/api/roll/*/land', r => r.abort()); await damage(p); const n = await total(p); await p.waitForTimeout(800);
     await p.evaluate(() => closeRoll()); await p.waitForTimeout(800); await p.unroute('**/api/roll/*/land'); const got = await landed(p, n0, 6000);
     ok('a dead line, the card closed, the line back: the damage lands and the card stays closed', only(got, 'cp01', n) && await p.evaluate(() => document.querySelector('#dock').hidden), got); }

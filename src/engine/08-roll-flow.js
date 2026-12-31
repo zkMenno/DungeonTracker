@@ -250,15 +250,15 @@ function aimLoad(c){
   aimList(c).catch(() => { c.aim.list = []; }).then(() => { if (c.aim.list.length) aimShow(c); });
 }
 // the server's answer to a later roll of an attack: its hit as it is now, against the enemy tg. A slow answer from before a
-// change of target isn't about this enemy; one from after a change that is still on its way waits for it (note)
+// change of target isn't about this enemy; one from after an aim or a change whose own answer is still on its way waits for that (note)
 function aimNote(of, hit, tg){
-  const c = AIMED.find(x => x.srv.id === of), a = c && c.aim; if (!a || !a.tn || typeof hit !== 'boolean') return;
-  if (tg && a.id && tg !== a.id) { a.note = { tg, hit }; return; }
+  const c = AIMED.find(x => x.srv.id === of), a = c && c.aim; if (!a || typeof hit !== 'boolean') return;
+  if (!a.tn || (tg && a.id && tg !== a.id)) { a.note = { tg, hit }; return; }
   a.hit = hit; aimWatch(c);
 }
-// draws its card again when it's the one on screen (never opens a closed one; after a running animation); else a message, if there is one, as a toast
+// draws its card again when it's the one on screen (never opens a closed one, or takes the place of another roll's card; after a running animation); else a message, if there is one, as a toast
 function aimShow(c, msg, view){
-  if (cur === c && !$('#dock').hidden) { if (fxBusy) setTimeout(() => aimShow(c, msg, view), 300); else if (!c.veil && (!view || c.view === view)) paintCur([]); }
+  if (cur === c && !$('#dock').hidden && $('#dock .roll [data-flow]')) { if (fxBusy) setTimeout(() => aimShow(c, msg, view), 300); else if (!c.veil && (!view || c.view === view)) paintCur([]); }
   else if (msg) playToast(msg, 'status', 6000);
 }
 // its target can still change: not changed before, and no damage on it (a hit's damage lands as soon as it's rolled; damage the
@@ -328,7 +328,7 @@ function aimLand(c){
   if (!dmgShared(c)) { if (!a.lerr) { a.lerr = '{{plain:rolls.aim.landFailed}}'; show(); } return; }
   const n = aimSum(c); if (n === a.landed || n === a.tried) return;
   a.landing = true;
-  aimAsk(c, 'land', { dmg: n, n: a.n = (a.n || 0) + 1 }).then(r => { a.landed = +r.dealt; if (r.tn) a.tn = String(r.tn); a.tried = null; a.lerr = ''; }, e => {
+  aimAsk(c, 'land', { dmg: n, n: a.n = (a.n || 0) + 1 }).then(r => { a.landed = +r.dealt; if (r.tn) a.tn = String(r.tn); a.tried = a.landed === n ? null : n; a.lerr = ''; }, e => {
     const no = e && (e.status === 400 || e.status === 404), was = a.lerr;
     a.lerr = (no && e.response && e.response.message) || '{{plain:rolls.aim.landFailed}}'; if (no) a.tried = n; else a.wait = Date.now() + 3000;
     return was === a.lerr; }).then(same => { a.landing = false; if (same !== true) show(); });

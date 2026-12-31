@@ -217,7 +217,7 @@ routerAdd("POST", "/api/roll/{id}/target", (e) => {
   const s = u.rollSeat(e.auth.id, String(b.table || ""), String(b.character || "")), k = "atk:" + id;
   if (!u.allowLand(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
   if (!/^[a-z0-9]{10,15}$/.test(id) || !/^[a-z0-9]{4,12}$/.test(want)) throw new BadRequestError("{{plain:server.roll.noAttack}}");
-  let out = null, why = "{{plain:server.roll.noAttack}}", back = null;
+  let out = null, why = "{{plain:server.roll.noAttack}}", back = null, raced = false;
   try { $app.runInTransaction(tx => {
     const was = u.atkGet(k);
     if (was && (was.t !== s.table.id || was.c !== s.ch.id)) return;
@@ -253,18 +253,19 @@ routerAdd("POST", "/api/roll/{id}/target", (e) => {
     // the last step, after every save. A landing at this moment came first: then nothing here is saved either
     if (!was) { u.atkPut(id, Object.assign(a, to)); for (const x of dmgs) $app.store().set("dof:" + x, id); back = () => $app.store().remove(k); }
     else if (u.atkMove(k, to)) back = () => u.atkPut(id, was);
-    else { why = "{{plain:server.roll.already}}"; throw new Error("landed first"); }
+    else { why = "{{plain:server.roll.already}}"; raced = true; throw new Error("landed first"); }
     out = { hit: to.hit, tn: to.tn, tg: to.tg }; if (was) out.moved = true;
-  }); } catch (err) { if (back) {
+  }); } catch (err) { if (!raced) {
     // saved after all (only a step after the commit failed)? Then the answer stands; else it's undone and the sheet asks again
-    const row = $app.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: s.table.id }).some(f => { try { return JSON.parse(f.getString("rolls") || "[]").some(x => x && x.id === id && x.tg === want); } catch (_) { return false; } });
-    if (!row) { back(); console.log("aim: " + err); throw new ApiError(503, "{{plain:server.roll.notSaved}}"); }
+    const row = back && $app.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: s.table.id }).some(f => { try { return JSON.parse(f.getString("rolls") || "[]").some(x => x && x.id === id && x.tg === want); } catch (_) { return false; } });
+    if (!row) { if (back) back(); console.log("aim: " + err); throw new ApiError(503, "{{plain:server.roll.notSaved}}"); }
   } }
   if (!out) throw new BadRequestError(why);
   return e.json(200, out);
 }, $apis.requireAuth("users"));
 
-// POST /api/roll/{id}/land {table, character, dmg, n?} → {dealt, tn} (tn: the enemy it landed on; n: atkLand's q): the damage total the attack card now shows lands on the
+// POST /api/roll/{id}/land {table, character, dmg, n?} → {dealt, tn} (tn: the enemy it landed on; n: atkLand's q; with it, a
+// total over what was rolled lands up to that, as after more damage rolls than count): the damage total the attack card now shows lands on the
 // target (only after a hit; what changed since the last land, so a rider or a reroll added later counts once). At most
 // what was rolled for this attack. Through the DM's fight record, so the DM sees the HP drop live and can put it back.
 routerAdd("POST", "/api/roll/{id}/land", (e) => {
@@ -287,7 +288,7 @@ routerAdd("POST", "/api/roll/{id}/land", (e) => {
   if (!ok) u.atkUnland(k, r);
   if (err) { console.log("land: " + err); throw new ApiError(503, "{{plain:server.roll.notSaved}}"); }   // (not a 400: the sheet tries again)
   if (!ok) throw new BadRequestError("{{plain:server.roll.noTarget}}");
-  return e.json(200, { dealt: dmg, tn: r.a.tn });
+  return e.json(200, { dealt: r.d, tn: r.a.tn });
 }, $apis.requireAuth("users"));
 
 // ── The DM (phase 1c; migration 1762200000_dm.js) ───────────────────────────────────────────────────────────

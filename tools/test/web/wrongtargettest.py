@@ -81,6 +81,10 @@ a = A.roll(12)['id']; A.aim(a, 'cp03'); A.dmg(a, 5); A.dmg(a, 4); b4 = A.lost()[
 s, r = A.land(a, 9, 2); check('landing number 2 (9): it lands, and says on whom', s == 200 and r == {'dealt': 9, 'tn': 'Goblin 3'} and A.lost()['cp03'] == b4 + 9, r)
 s, r = A.land(a, 5, 1); check('…number 1 (5) comes in later: nothing is undone', s == 200 and r == {'dealt': 9, 'tn': 'Goblin 3'} and A.lost()['cp03'] == b4 + 9, [r, A.lost()])
 
+a = P[4].roll(12)['id']; [P[4].dmg(a, 2) for _ in range(7)]; P[4].aim(a, 'cp03'); b4 = P[4].lost()['cp03']
+s, r = P[4].land(a, 14, 1); check('seven damage rolls of 2: the six that count land, and it says 12', s == 200 and r['dealt'] == 12 and P[4].lost()['cp03'] == b4 + 12, r)
+P[4].fight()
+
 # ── The hidden and the fogged landing; a roll to the DM; old rows; riders of a damage roll ──────────────
 a = H.roll(12)['id']; H.aim(a, 'cp01'); H.dmg(a, 6); H.fight(cp01={'vis': 'h'}); s, r = H.land(a, 6)
 s2, r2 = H.aim(a, 'cp03'); s3, r3 = H.land(a, 6); check('a landing refused because the enemy is hidden doesn\'t count: the target can change, and the 6 land there', s in (400, 404) and s2 == 200 and s3 == 200 and H.lost() == {'cp01': 0, 'cp02': 0, 'cp03': 6}, [r, r2, r3, H.lost()])
@@ -93,6 +97,7 @@ for f in H.feeds: req('PATCH', '/api/collections/roll_feeds/records/' + f, {'rol
 s, r = H.aim(a, 'cp02'); check('the feed no longer has the row: no change (it couldn\'t say so)', s == 400, r)
 
 # ── At the same moment ─────────────────────────────────────────────────────────────────────────────────
+P[4] = Seat(8)   # (P[4] has used its rolls of this minute)
 for q in P[2:]: q.fight()
 bad = []
 for i in range(18):   # aim and damage: the whole total can land

@@ -227,15 +227,15 @@ module.exports.atkMove = function atkMove(k, m) {
 // What lands for a damage total the sheet now shows (dmg): the change from what has landed, within what was rolled for
 // this attack (a total can't be more than its damage rolls added up: a sheet can't land damage nobody rolled). Atomic.
 // l: something landed (0 damage too). q: the sheet's number of its landing, counting up: one that comes in after a newer one
-// (a slow line, sent again meanwhile) changes nothing. → {delta, a (as it was)} or {why: "gone" | "miss" | "more" | "old", a}.
+// (a slow line, sent again meanwhile) changes nothing. → {delta, d: the total landed now, a (as it was)} or {why: "gone" | "miss" | "more" | "old", a}.
 module.exports.atkLand = function atkLand(k, dmg, q) {
   let out = { why: "gone" };
   $app.store().setFunc(k, old => {
     const a = atkRead(old); if (!a) return old;
     if (q && q <= (a.q || 0)) { out = { why: "old", a }; return old; }
     if (!a.hit) { out = { why: "miss" }; return old; }
-    if (dmg > (a.rs || 0)) { out = { why: "more" }; return old; }
-    out = { delta: dmg - (a.d || 0), a }; return JSON.stringify(Object.assign({}, a, { d: dmg, l: 1 }, q ? { q } : {}));
+    if (dmg > (a.rs || 0)) { if (!q) { out = { why: "more" }; return old; } dmg = a.rs || 0; }
+    out = { delta: dmg - (a.d || 0), d: dmg, a }; return JSON.stringify(Object.assign({}, a, { d: dmg, l: 1 }, q ? { q } : {}));
   });
   return out;
 };
