@@ -199,7 +199,7 @@ function sndRoll(kind, dice, after){
 // "Throw it yourself" (§6b) let go of the dice: their worked-out paths (o.path, one step every TH.dt seconds) say when
 // each one comes down on the table or bounces off an edge; a knock plays at each, as loud as the hit (at most 6 per
 // die, 16 in all). The roll waiting for them is SND.cur.
-function sndThrown(objs){
+function sndThrown(objs, rate){   // rate: how fast the paths play (§6b)
   const r = SND.cur; if (!r || r.diced) return;
   r.diced = true; r.mode = 'throw';
   if (r.real && SND.up.every && sndUp('every', 'every', {})) { r.every = true; return; }
@@ -212,7 +212,7 @@ function sndThrown(objs){
       if ((vx0 * vx1 < 0 && Math.abs(vx0) > 1.5) || (vy0 * vy1 < 0 && Math.abs(vy0) > 1.5)) { hits.push([k * dt, Math.min(.8, .2 + Math.max(Math.abs(vx0), Math.abs(vy0)) / 15)]); k2++; }   // an edge or another die
     } });
   hits.sort((x, y) => x[0] - y[0]); const list = hits.slice(0, 16), p = sndDiceP(r.pk);
-  sndGo('dice', (o, t) => { SND.thrown = o.out; list.forEach(([at, s]) => sndHit(o, t + at, p.mat, s, p)); }, { p, info: { src: 'set', pk: r.pk, n: (objs || []).length, mode: 'throw', hits: list.length } });
+  sndGo('dice', (o, t) => { SND.thrown = o.out; list.forEach(([at, s]) => sndHit(o, t + at / (rate || 1), p.mat, s, p)); }, { p, info: { src: 'set', pk: r.pk, n: (objs || []).length, mode: 'throw', hits: list.length } });
 }
 // The player tapped the throw to its end (§6b): the knocks still to come stay silent
 function sndThrownStop(){ try { if (SND.thrown) SND.thrown.disconnect(); } catch (_) {} SND.thrown = null; }
