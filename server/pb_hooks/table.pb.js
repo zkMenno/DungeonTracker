@@ -141,10 +141,11 @@ routerAdd("POST", "/api/roll", (e) => {
       const T = tx.findRecordById("tables", table.id), dmMoved = T.getString("dm") !== table.getString("dm");   // read once (#524)
       if (dmMoved && !ch) { lost = true; return; }
       if (!ch && !codmOrDm(T, e.auth.id)) { lost = true; return; }   // a co-DM removed meanwhile
+      const since = u.feedSince(T), sits = u.sitsAt(tx, table.id);   // a fight's initiative rolls stay in the feeds (#1234)
       const push = (audience, item) => {
         const f = tx.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: table.id, a: audience });
         let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
-        list = u.trimFeed(list, item, at);
+        list = u.trimFeed(list, item, at, since, sits);
         f.set("rolls", list); f.set("oldest", list.length ? list[0].at : 0); tx.save(f);
       };
       if (hid && dmMoved) { lost = true; return; }   // meant for the last DM only: nobody gets it
@@ -722,7 +723,7 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
       // trimmed in a transaction that reads the feed again: a roll that came in since the query above is kept
       // (before, this save could overwrite it; race test, 3 Nov 2026)
       $app.runInTransaction(tx => { const F = tx.findRecordById("roll_feeds", f.id); let l = []; try { l = JSON.parse(F.getString("rolls") || "[]"); } catch (_) {}
-        l = u.trimFeed(l, null, now); F.set("rolls", l); F.set("oldest", l.length ? l[0].at : 0); tx.save(F); });
+        const T = tx.findRecordById("tables", F.getString("table")); l = u.trimFeed(l, null, now, u.feedSince(T), u.sitsAt(tx, T.id)); F.set("rolls", l); F.set("oldest", l.length ? l[0].at : 0); tx.save(F); });
     }
   } catch (err) { console.log("roll cleanup feeds: " + err); }
   try {
