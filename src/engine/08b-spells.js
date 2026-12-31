@@ -308,7 +308,7 @@ var spellsDirty = false;
 // the free-cast pips are redrawn: rebuilding a long spell list on every tap was the slowest repaint on old phones.
 let spellsShape = '';
 const spellsShapeNow = () => JSON.stringify([S.conc || '', concOpen, S.active || null, ui.spFav || null, ui.spF || null, ui.spE || null, Object.keys(ui.gearOrd || {}).filter(k => /^sp:/.test(k)).map(k => ui.gearOrd[k]), (DATA.spells || []).length]);
-function paintSpells(force){ const el = document.querySelector('.panel[data-panel="spells"]'); if (!el) return; combosFresh();
+function paintSpells(force){ const el = document.querySelector('.panel[data-panel="spells"]'); if (!el) return;
   // (a class check, not offsetParent: that would force the browser to lay out the page on every tap)
   if (!force && !el.classList.contains('on') && !el.classList.contains('peek') && el.innerHTML) { spellsDirty = true; return; }
   spellsDirty = false;

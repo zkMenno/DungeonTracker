@@ -46,7 +46,8 @@ function cbPackOrder(el){
 // repaint the Combos tab in place, keeping the scroll position
 // (the keyboard's place too: the same button, or the card's first one when that button is gone, Giant's Might's Grow)
 function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY, a = document.activeElement, card = el.contains(a) && a.closest('.combo'), key = el.contains(a) && ctlKey(a); el.innerHTML = combosPanel(); cbPackOrder(el); markText(el);
-  if (key) refocus(key, el); if (card) refocus('.combo[data-cb="'+CSS.escape(card.dataset.cb)+'"] .btn', el); window.scrollTo(0, y); }
+  const same = card && [...el.querySelectorAll('.combo')].find(c => c.dataset.cb === card.dataset.cb);
+  if (key) refocus(key, same || el); if (same) refocus('.btn', same); window.scrollTo(0, y); }
 // ── Stats tab ──────────────────────────────────────────────────────────────────────────────────────────────
 // an emoji per ability (the same set as CHECK_ABIL_EMOJI, §7)
 const ABIL_EMO = {str:'💪', dex:'🤸', con:'❤️', int:'🧠', wis:'🦉', cha:'🎭'};
@@ -645,10 +646,14 @@ function doRecover(){ if (!effectSheet) return; const rr = resBy(effectSheet.k),
   autoCloseRoll(); }
 // The usual repaint after S changes: Action Resources, the change list, the vitals row, ammo and the Spells tab.
 // (Trackers in open bubbles repaint with paintUse().)
-// A combo card shows what its throw is now, so it's drawn again when an effect, the concentration or a condition changed
-// (asked by paintRes, paintSpells, condPaint and showTab)
+// A combo card shows what its throw is now, so it's drawn again when an effect, its uses, the concentration or a condition
+// changed. Every change passes save() (§3), which asks here; paintRes too, for a change from another device. A hidden tab
+// waits until it's opened (showTab, now).
 let cbOn = '';
-function combosFresh(){ const k = JSON.stringify([S.active, S.conc, S.cond, S.exh]); if (k !== cbOn) { cbOn = k; paintCombos(); } }
+function combosFresh(now){
+  const el = document.querySelector('[data-panel="combos"]'); if (!el || (!now && !el.classList.contains('on') && !el.classList.contains('peek'))) return;
+  const k = JSON.stringify([S.active, S.conc, S.cond, S.exh, RES.filter(r => r.toggle).map(r => S[r.key] >= r.max)]); if (k !== cbOn) { cbOn = k; paintCombos(); }
+}
 function paintRes(){ combosFresh();
   const el = $('#res'); if (el) { el.innerHTML = resHtml(); markText(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }
 

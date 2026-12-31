@@ -192,7 +192,7 @@ function condExh(d){
   say(COND_FX[1]); fx(S.exh > was ? 'condon' : 'condoff');
 }
 // redraws the row, the speed tile (paintVitals) and an open conditions drawer
-function condPaint(){ combosFresh();
+function condPaint(){
   paintVitals();
   const box = $('#hpedit'); if (box && drawerKind === 'cond') { const b = box.querySelector('.condm'); if (b) b.outerHTML = condDrawer(); }
 }

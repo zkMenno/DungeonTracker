@@ -717,7 +717,7 @@ const save = () => {
   if (VIEW) { try { paintChanges(); } catch(_){} return; }
   if (S.hp > 0 && (S.dsS || S.dsF)) { S.dsS = 0; S.dsF = 0; }   // back on your feet: the death saves start over
   stampChanges();
-  keepLocal(); try { paintChanges(); } catch(_){}
+  keepLocal(); try { paintChanges(); combosFresh(); } catch(_){}   // (combosFresh, §10: the combo cards show what is on now)
   if (DB) { clearTimeout(remoteTimer); remoteTimer = setTimeout(pushPlay, 800); }
 };
 // Stores S and the dirty mark on this device. A full device: the web app first drops its older offline copies of

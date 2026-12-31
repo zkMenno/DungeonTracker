@@ -81,8 +81,13 @@ withBrowser(async browser => {
     check('Poisoned and Invisible cancel out: Steady Aim doesn’t make it advantage', await k.evaluate(() => myCombos()[0].mode === 'norm'));
     await k.evaluate(() => { condToggle('Poisoned'); condToggle('Invisible'); S.conc = 'Hex'; save(); paintSpells(); showTab('combos'); });
     q = (await see()); check('Hex on: its die is on the card', /Hex 1d6/.test(q.steps), q);
-    const at = await k.evaluate(async () => { const key = Object.keys(S.active)[0]; S.active = {}; paintRes(); const g = document.querySelector('.combo[data-cb="my-giants"] [data-act="reson"]'); g.focus(); g.click(); await new Promise(r => setTimeout(r, 300));
-      const inside = document.activeElement !== document.body; closeRoll(); const e = document.querySelector('.combo[data-cb="my-aimaim"] [data-act="cbfav"]'); e.focus(); e.click(); return { inside, fav: document.activeElement.dataset.act, key }; });
+    q = await k.evaluate(() => { const dice = () => document.querySelector('.combo[data-cb="my-aimaim"] .steps').textContent, btn = () => document.querySelector('.combo[data-cb="my-giants"] [data-act="reson"]'), g = RES.find(r => r.toggle && /Giant/.test(r.name));
+      const hex = /Hex/.test(dice()); hurt(999); save(); const down = /Hex/.test(dice()); S.hp = D.hpMax; S.active = {}; S[g.key] = g.max; save(); const spent = btn().disabled; S[g.key] = 0; save(); return { hex, down, spent, back: !btn().disabled }; });
+    check('0 HP ends the concentration on the card at once; spent uses grey the button out, and a rest brings it back', q.hex && !q.down && q.spent && q.back, q);
+    q = await k.evaluate(() => { const t = document.querySelector('.combo[data-cb="my-giants"] .steps .tag'); t.focus(); condToggle('Prone'); const c = document.activeElement.closest('.combo'); condToggle('Prone'); return c && c.dataset.cb; });
+    check('a repaint keeps the focus on the same card', q === 'my-giants', q);
+    const at = await k.evaluate(async () => { const g = document.querySelector('.combo[data-cb="my-giants"] [data-act="reson"]'); g.focus(); g.click(); await new Promise(r => setTimeout(r, 300));
+      const inside = document.activeElement !== document.body; closeRoll(); const e = document.querySelector('.combo[data-cb="my-aimaim"] [data-act="cbfav"]'); e.focus(); e.click(); return { inside, fav: document.activeElement.dataset.act }; });
     check('Grow and ☆ keep the keyboard focus', at.inside && at.fav === 'cbfav', at);
     check('extras: no page errors', !k.errs.length, k.errs); await k.close2();
   }
