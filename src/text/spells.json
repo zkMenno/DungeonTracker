@@ -60,8 +60,7 @@
     "end": "End",
     "notConcentrating": "Not concentrating",
     "isOnNoConcentration": "{name} is on: no concentration until it ends.",
-    "castingASpellSets": "Casting a 🧠 spell sets it. Holding one from earlier? Pick it.",
-    "pickASpell": "🧠 Pick a spell"
+    "castingASpellSets": "Casting a 🧠 spell sets it. Holding one from earlier? Pick it."
   },
   "tip": {
     "cantripUpgrade": "## 📈 Cantrip upgrade",

@@ -325,7 +325,8 @@ document.addEventListener('click', e => {
     case 'coinspend': { const n = coinAmt(); if (!n) return; return spendCoins(coinKind, n); }
     case 'coinchange': { if (!coinNeed) return; const {k, n} = coinNeed; if (!makeChange(k, n)) return paintCoins('{{plain:sheet.messages.notEnoughMoney}}'); coinLog('{{sheet.messages.paidWithChange n='+n+' coin='+k+'}}'); coinNeed = null; save(); paintRes(); const i = $('#coin-amt'); if (i) i.value=''; return paintCoins('{{plain:sheet.messages.paidAndCountedOut n='+n+' coin='+k+'}}'); }
     case 'tipclose': { const t = tipFor; closeTip(); if (t && t.isConnected) t.focus({preventScroll:true}); return; }
-    case 'rollinit': closeTip(); closeDrawer(); return rollCheck('Initiative', D.initiative);
+    case 'rollinit': if (checkRoll && checkRoll.label === 'Initiative' && checkRoll.veil) return;   // (its roll is on its way: a double tap)
+      closeTip(); closeDrawer(); return rollCheck('Initiative', D.initiative);
     case 'tabl': case 'tabr': { const nav = $('#tabs'); if (nav) nav.scrollBy({left: (ds.act==='tabr'?1:-1) * nav.clientWidth * 0.7, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return; }
     // notes (§17)
     case 'addnote': return addNote();
