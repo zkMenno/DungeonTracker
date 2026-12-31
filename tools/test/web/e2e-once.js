@@ -15,7 +15,7 @@
 //     A picture the server is too busy for (503) isn't sent again; two real presses on a cover and a spell area make two
 // Run: bash tools/verify.sh e2e-once. Screenshots: once-*.png in $OUT.
 const { chromium } = require('playwright'), watch = require('./watch'), B = watch.B, { ok, call, until } = watch;
-const UNSURE = /No answer from the server\. It may have gone through/, GO = process.env.ONCE_GO !== '0', DAGGER = '1081762489', BOW = '1081762491';
+const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = '1081762489', BOW = '1081762491';
 (async () => {
   const su = await watch.su(B), b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const adm = async (path, method, body) => { const r = await fetch(B + path, { method: method || 'GET', headers: { 'content-type': 'application/json', Authorization: su }, body: body && JSON.stringify(body) }); return r.json().catch(() => ({})); };
@@ -212,7 +212,7 @@ const UNSURE = /No answer from the server\. It may have gone through/, GO = proc
     { const id = (await rows('npcs', 'name="An NPC one ' + t + '"'))[0]; await d.evaluate(async ([id, up]) => { const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').fillRect(0, 0, 90, 90); const f = new FormData(); f.append('file', await new Promise(r => c.toBlob(r)), 'token');
         await fetch('/api/board/map/npcpic/' + id + '?updated=' + encodeURIComponent(up), { method: 'POST', body: f, headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } }); }, [id.id, id.updated]);
       await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'npcs'); await d.click('.npcrow:has-text("An NPC one")'); await d.waitForSelector('#npcshow:not([disabled])');
-      if (GO) await npcShow('an NPC with a picture', '/api/board/handout-npc'); else console.log('NOT RUN: an NPC with a picture (its route takes no key here yet)'); }
+      await npcShow('an NPC with a picture', '/api/board/handout-npc'); }
     await dmTab(d, 'party');
     await twice({ n: 'A journal note', p: d, path: '/api/journal', said: '#dmjournal .dmmsg', count: named('dm_journal', 'text'), shown: name => has(d, '.dmjbody', name),
       press: async name => { await d.fill('#dmjnew', name); await d.click('#dmjadd'); } });
@@ -236,19 +236,17 @@ const UNSURE = /No answer from the server\. It may have gone through/, GO = proc
     await d.keyboard.press('Escape'); await watch.tool(d, '#bhobtn'); await d.waitForSelector('#bhonote');
     await twice({ n: 'A handout', p: d, path: '/api/board/handout', said: '#bhopanel .dmmsg', shot: 'handout', count: named('board_handouts', 'note'), shown: name => has(d, '#bhopanel .bhoname', name),
       press: async name => { await d.fill('#bhotitle', ''); await d.fill('#bhonote', name); await d.click('#bhopanel [data-ho="note"]'); } });
-    const pics = k => GO ? twice(k) : (async () => {   // the route takes no key yet: only what the page sends is checked
-      const w = await dropForm(d, k.path, 1); await k.press(k.n); await until(d, () => window.__keys.length > 1, null, 15000); await idle(d); await w.off(); ok('5 ' + k.n + ', its answer lost: sent again, the same key as the form\'s first field', same(w.keys), w.keys); console.log('NOT RUN: ' + k.n + ' makes one (its route takes no key here yet)'); })();
-    await pics({ n: 'A handout picture', p: d, form: true, path: '/api/board/handout-pic/' + tid, said: '#bhopanel .dmmsg', count: named('board_handouts', 'title'), shown: name => has(d, '#bhopanel .bhoname', name),
+    await twice({ n: 'A handout picture', p: d, form: true, path: '/api/board/handout-pic/' + tid, said: '#bhopanel .dmmsg', count: named('board_handouts', 'title'), shown: name => has(d, '#bhopanel .bhoname', name),
       press: async name => { await d.fill('#bhotitle', name); await d.setInputFiles('#bhofile', file(name)); } });
     await watch.tool(d, '#bskbtn'); await d.waitForSelector('#bskpanel [data-key="b:door"]:not([disabled])');
     await more('A sticker', '/api/board/sticker', () => d.click('#bskpanel [data-key="b:door"]:not([disabled])'), stickers, '#bskpanel .bskmsg', async () => { const n = await stickers(); return until(d, n => document.querySelectorAll('#bstickers .bstk').length === n, n); });
-    await pics({ n: 'An own sticker', p: d, form: true, path: '/api/board/map/sticker', said: '#bskpanel .bskmsg', count: named('board_stickers'), shown: name => has(d, '#bskpanel .bskown', name), press: name => d.setInputFiles('#bskfile', file(name)) });
+    await twice({ n: 'An own sticker', p: d, form: true, path: '/api/board/map/sticker', said: '#bskpanel .bskmsg', count: named('board_stickers'), shown: name => has(d, '#bskpanel .bskown', name), press: name => d.setInputFiles('#bskfile', file(name)) });
     await watch.tool(d, '#bscbtn'); await d.waitForSelector('#bscname');
     await twice({ n: 'A scene', p: d, path: '/api/board/scene', said: '#bscpanel .bskmsg', shot: 'scene', count: named('board_scenes'), shown: name => has(d, '#bscpanel .bscn', name),
       press: async name => { await d.fill('#bscname', name); await d.click('#bscpanel [data-sc="save"]'); } });
     await d.click('#bscpanel [data-sc="close"]'); await watch.tool(d, '#bmapsbtn');
     { let was = 0; const maps = async () => (await rows('board_maps', 'board="' + bid + '"')).length;
-      await pics({ n: 'A map', p: d, form: true, path: '/api/board/map/' + tid, said: '#btoasts', count: async () => await maps() - was, press: async name => { was = await maps(); await d.setInputFiles('#bfile', file(name)); }, shown: async () => { const n = await maps(); return until(d, n => document.querySelectorAll('#bpanel .bmrow').length === n, n); } });
+      await twice({ n: 'A map', p: d, form: true, path: '/api/board/map/' + tid, said: '#btoasts', count: async () => await maps() - was, press: async name => { was = await maps(); await d.setInputFiles('#bfile', file(name)); }, shown: async () => { const n = await maps(); return until(d, n => document.querySelectorAll('#bpanel .bmrow').length === n, n); } });
       // the server is busy: nothing was saved, so it says so and the picture isn't sent again; after a lost first try it isn't sure
       const busy = async n => { const at = await maps(), w = await dropForm(d, '/api/board/map/' + tid, n, { then: 503 }); await d.setInputFiles('#bfile', file('Busy')); const told = await said(d, '#btoasts', n ? UNSURE : /Busy, says the test/, 20000); await until(d, () => false, null, 1500); await w.off(); return { told, sent: w.keys.length, made: await maps() - at }; };
       let r = await busy(0); ok('5 a map while the server is busy (503): its own line, sent once', r.told && r.sent === 1 && r.made === 0, r);
@@ -262,7 +260,7 @@ const UNSURE = /No answer from the server\. It may have gone through/, GO = proc
       const told = n === 1 ? await thanks(name) : await said(d, '#fbpop .fberr', MSG, 20000); await w.off(); d.off('request', see); const c = await named('feedback', 'text')(name);
       ok('5 feedback, ' + (n === 1 ? 'its answer lost: the thank-you, one note stored' : 'both answers lost: it may have gone through, one note stored'), told && c === 1 && ids.length === 2 && !!ids[0] && ids[0] === ids[1], { told, c, ids, says: await d.textContent('#fbpop') });
       if (n === 2) for (const v of [PHONE, { width: 1280, height: 900 }]) { await d.setViewportSize(v); await watch.still(d); await d.$eval('#fbpop .fberr', e => e.scrollIntoView({ block: 'nearest' })); await d.screenshot({ path: watch.shot('once-new-feedback-' + v.width + '.png') }); } }
-    await pics({ n: 'Feedback with a picture', p: d, form: true, path: '/api/feedback/shots', said: '#fbpop .fberr', line: MSG, count: named('feedback', 'text'), shown: thanks, press: name => fb(name, true) });
+    await twice({ n: 'Feedback with a picture', p: d, form: true, path: '/api/feedback/shots', said: '#fbpop .fberr', line: MSG, count: named('feedback', 'text'), shown: thanks, press: name => fb(name, true) });
     await d.evaluate(() => { const c = document.querySelector('#fbpop .fbx, #fbpop .fbx2'); if (c) c.click(); });
 
     // a sheet: a table made there, and its new code

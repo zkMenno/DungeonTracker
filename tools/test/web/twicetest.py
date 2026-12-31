@@ -14,7 +14,11 @@
 # down) send it, SAME pairs at the same moment and LATER pairs 3 seconds apart (one shared pause), and check that two real
 # presses still make two, that another account's same key is its own, that the last free place answers a repeat, and that
 # someone who lost the right gets a new press's refusal. #1202's routes (gifts, HP, chest picks) send it here too.
-# Pictures and feedback don't take the key yet: their cases wait in SLICE_2_AND_3.
+# A picture carries the key as its form's first field (server/once_id.go); of two at one moment the server refuses one (429:
+# one upload at a time for an account), so one record there too. Feedback without pictures has no key: the page gives the
+# record its id, and the second is refused.
+# Left out by #1207's spec: a staff action sent twice at one moment does its work once but may write two lines in the staff
+# log, and the test mail may go twice (OUT_OF_SCOPE, each one named); a picture for the art review counts each time.
 # Not every twin is a mistake: a roll, one more damage, Undo, a mirror tap count each press ("each" below), and for
 # those the check is that both presses count, exactly once each.
 # The routes come from the source (routerAdd, r.POST…, cronAdd, MustAdd) and the records API's open rules: one without a
@@ -39,10 +43,12 @@ req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'sender
 # ── Two at once ──────────────────────────────────────────────────────────────────────────────────────────────
 GAPS = []   # microseconds between the two last bytes, every pair
 def R(method, path, body=None, tok=None, raw=None, ctype=None): return dict(method=method, path=path, body=body, tok=tok, raw=raw, ctype=ctype)
+def F(path, fields, files, tok): raw, ct = form(fields, files); return dict(R('POST', path, None, tok, raw, ct), form=(fields, files), xff='10.%d.%d.%d' % tuple(random.randrange(1, 250) for _ in range(3)))   # an upload, kept so that a key can go in front; from an address of its own (20 notes with pictures in 10 minutes)
 def wire(r):
     data = r['raw'] if r['raw'] is not None else json.dumps(r['body'] if r['body'] is not None else {}).encode()
     h = ['%s %s HTTP/1.1' % (r['method'], r['path']), 'Host: %s:%d' % (HOST, PORT), 'Connection: close', 'Content-Type: ' + (r['ctype'] or 'application/json'), 'Content-Length: %d' % len(data)]
     if r['tok']: h.append('Authorization: ' + r['tok'])
+    if r.get('xff'): h.append('X-Forwarded-For: ' + r['xff'])
     return ('\r\n'.join(h) + '\r\n\r\n').encode() + data
 def read(s):
     b = b''
@@ -169,12 +175,12 @@ def flush():   # the staff mail queue emptied, so its mails don't count toward a
     while n != len(sink()): n = len(sink()); req('POST', '/api/crons/staff-notify-flush', {}, SU); settle(1.5)   # (30 mails a run, 1 s apart)
 
 # ── The cases ────────────────────────────────────────────────────────────────────────────────────────────────
-SLICE_2_AND_3 = []   # pictures, feedback: not run until their routes take the key (#1207, slice 2 the Go routes, 3 the pages)
 CASES = []   # (route, name, set-up, rows, mails, each, rounds, notices, once)
-def case(route, name=None, rows=None, mails=0, each=False, rounds=1, notices=False, once=False, key=False, wait=False):
-    """key: the request carries a press's key, so it counts once. wait: into SLICE_2_AND_3. The set-up under it returns the request (or a list of two), then what must be true after: a function of the two
+def case(route, name=None, rows=None, mails=0, each=False, rounds=1, notices=False, once=False, key=False, per_ok=None):
+    """key: the request carries a press's key, so it counts once. per_ok: a table with one more
+    row for each answer that worked. The set-up under it returns the request (or a list of two), then what must be true after: a function of the two
     answers that returns what's wrong, or nothing."""
-    def keep(f): (SLICE_2_AND_3 if wait else CASES).append((route, name or route, f, rows or {}, mails, each, rounds, notices, once, key)); return f
+    def keep(f): CASES.append((route, name or route, f, rows or {}, mails, each, rounds, notices, once, key, per_ok)); return f
     return keep
 def newkey(): return ''.join(random.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(20))
 def alive(tok, col='users'): return req('POST', '/api/collections/%s/auth-refresh' % col, {}, tok)[0] == 200 if col == 'users' else req('GET', '/api/admin/me', tok=tok)[0] == 200
@@ -296,7 +302,7 @@ def art_do(a):
     @case('POST /api/admin/art/variant/{pack}/{monster}/{action}', 'POST /api/admin/art/variant/{pack}/{monster}/' + a, rows={'admin_log': 1}, once=True)
     def _(): p = pack(); return R('POST', '/api/admin/art/variant/%s/goblin/%s' % (p, a), {'name': art(p)['name']}, ADM()), None
 art_do('approve'); art_do('reject')
-@case('POST /api/admin/art/candidate', rows={'art_variants': 1, 'admin_log': 1})
+@case('POST /api/admin/art/candidate', rows={'art_variants': 1, 'admin_log': 1}, once=True)   # (again: a second candidate, out of #1207's scope)
 def _():
     p = pack(); raw, ct = form({'pack': p, 'monster': 'goblin'}, [('file', png(), 'image/png')])
     return R('POST', '/api/admin/art/candidate', None, ADM(), raw, ct), lambda ans: '' if len(json.loads(sql('SELECT candidates FROM art_variants WHERE pack = ?', p)[0][0])) == 1 else 'the same picture is in the list twice'
@@ -509,15 +515,8 @@ def _(): w = World(True); w.post('/api/board/scene', {'op': 'load', 'id': scene(
 bd('sticker', skm(lambda w: {'op': 'del', 'id': w.post('/api/board/sticker', {'op': 'put', 'st': {'s': 'b:chest', 'x': 6, 'y': 4, 'w': 1}})[1]['board']['stickers'][-1]['id']}), 'del', after=skm1)
 bd('live', {'k': 'ping', 'x': 2, 'y': 2}, each=True)
 
-# uploads
-def up(route, name, path, make, want, tok='dm', fields=None, field='file', kind='image/jpeg', board=True, after=None, **kw):
-    @case(route, name, rows=want, **kw)
-    def _():
-        w = W(board, 6); raw, ct = form(fields or {}, [(field, make(), kind)]); return R('POST', path(w), None, getattr(w, tok), raw, ct), (lambda ans: after(w)) if after else None
+# uploads (a map, a handout, a sticker, an NPC shown, feedback with pictures: the presses below)
 pic = lambda: jpeg(400, 300)
-up('POST /api/board/map/{table}', None, lambda w: '/api/board/map/' + w.t, pic, {'board_maps': 1}, wait=True)
-up('POST /api/board/handout-pic/{table}', None, lambda w: '/api/board/handout-pic/' + w.t, pic, {'board_handouts': 1}, fields={'title': 'A letter'}, wait=True)
-up('POST /api/board/map/sticker', None, lambda w: '/api/board/map/sticker', png, {'board_stickers': 1}, fields={'name': 'Cart'}, kind='image/png', wait=True)
 @case('DELETE /api/board/map/{id}', rows={'board_maps': -1})
 def _(): w = World(True); return R('DELETE', '/api/board/map/' + w.map, None, w.dm), None
 def fresh_pic(route, path, make, want, tok='dm', kind='image/jpeg'):   # an upload on a world of its own, and its removal
@@ -536,14 +535,6 @@ fresh_pic('/api/board/map/itempic/{char}/{item}', custom, pic, {'item_pics': 1},
 def npcpic(w): n = npc(w.dm); return '/api/board/map/npcpic/%s?updated=%s' % (n['id'], q(n['updated']))
 fresh_pic('/api/board/map/npcpic/{id}', npcpic, png, {}, kind='image/png')
 fresh_pic('/api/portrait/{id}', lambda w: '/api/portrait/' + w.ca, pic, {}, tok='a')
-@case('POST /api/board/handout-npc', rows={'board_handouts': 1}, wait=True)
-def _():
-    w = World(True); p = npcpic(w); assert req('POST', p, None, w.dm, *form({}, [('file', png(), 'image/png')]))[0] == 200
-    return R('POST', '/api/board/handout-npc', {'table': w.t, 'npc': p.split('/')[5].split('?')[0]}, w.dm), None
-@case('POST /api/feedback/shots', rows={'feedback': 1}, mails=1, wait=True)
-def _():
-    t = person()[0]; raw, ct = form({'kind': 'bug', 'text': 'Screen is torn ' + uuid.uuid4().hex, 'page': '/x'}, [('shot', pic(), 'image/jpeg')])
-    return R('POST', '/api/feedback/shots', None, t, raw, ct), None
 @case('POST /api/client-error', each=True)
 def _(): return R('POST', '/api/client-error', {'m': 'TypeError: x is undefined', 'w': 'board.js:1:2'}), None
 
@@ -578,8 +569,8 @@ def jotted(w): return req('POST', rec('notes'), NOTE(w), w.a)[1]['id']
 def _(): w = W(); return R('PATCH', rec('notes', jotted(w)), {'text': 'We met again'}, w.a), None
 @case('delete notes', rows={'notes': -1})
 def _(): w = W(); return R('DELETE', rec('notes', jotted(w)), None, w.a), None
-@case('create feedback', rows={'feedback': 1}, mails=1, wait=True)
-def _(): t, i, m = person(); return R('POST', rec('feedback'), {'kind': 'idea', 'text': 'More dragons ' + uuid.uuid4().hex, 'page': '/x', 'author': i}, t), None
+@case('create feedback', rows={'feedback': 1}, mails=1, rounds=8)   # with the id the page gives it (#1207), so a retry is refused: one note, one mail
+def _(): t, i, m = person(); return R('POST', rec('feedback'), {'id': uuid.uuid4().hex[:15], 'kind': 'idea', 'text': 'More dragons ' + uuid.uuid4().hex, 'page': '/x', 'author': i}, t), one
 @case('update users')
 def _(): t, i, m = person(); return R('PATCH', rec('users', i), {'username': 'tw' + uuid.uuid4().hex[:8]}, t), None
 @case('delete users', rows={'users': -1})
@@ -588,7 +579,7 @@ def _():
 @case('users request-otp', rows={'users': 1, '_otps': 1}, mails=1, once=True)
 def _():
     m = 'fresh%s@example.test' % uuid.uuid4().hex[:8]; return R('POST', '/api/collections/users/request-otp', {'email': m}), None
-@case('users auth-with-otp', rows={'_otps': -1, 'signins': 1})
+@case('users auth-with-otp', rows={'_otps': -1}, per_ok='signins')   # both may sign in, each with a session that lives (signintwicetest A5): a log line each
 def _():
     t, i, m = person(); o = req('POST', '/api/collections/users/request-otp', {'email': m})[1]['otpId']
     return R('POST', '/api/collections/users/auth-with-otp', {'otpId': o, 'password': codes(m)[0]}), tokens_true
@@ -634,8 +625,9 @@ PRESSES = []   # (route, name, the world a press needs, the request, the rows on
 def press(route, name, world, body, want, ident, tok='dm', **opt):
     """world: makes or shares a World. body(w): the request's body, the table added. opt: gain (w → a number that goes up by 1 with one
     press, for what lies inside the board), other (w → another account that may press this at the same table), out(w): takes the
-    right to press this away, true(w, answers): what's wrong with what the answers say, twice=False: a second real press is refused."""
-    PRESSES.append((route, 'press ' + route + (' (%s)' % name if name else ''), world, lambda w: R('POST', route.split(' ')[1], dict(body(w), table=w.t), getattr(w, tok)), want, ident, opt))
+    right to press this away, true(w, answers): what's wrong with what the answers say, twice=False: a second real press is refused,
+    line=True: one at a time for an account, so of two at one moment one may be told "busy" (429). whole=True: body(w) gives the whole request (F)."""
+    PRESSES.append((route, 'press ' + route + (' (%s)' % name if name else ''), world, lambda w: body(w) if opt.get('whole') else R('POST', route.split(' ')[1], dict(body(w), table=w.t), getattr(w, tok)), want, ident, opt))
 class Solo:   # someone without a table yet
     def __init__(w): w.dm, w.dmid, w.dmmail = person(); w.t = ''; w.ca = char(w.dm, w.dmid, 900000003)
 _solo = []
@@ -685,6 +677,20 @@ def link_true(w, ans):   # the code lets a screen in; the asker's other links ar
     bad = [d['code'] for d in oks(ans) if req('POST', '/api/board/join', {'code': d['code']})[0] != 200]
     return 'the DM was shown a screen code that already stopped working' if bad else ''
 press('POST /api/board/link', '', linked, lambda w: {}, {'board_links': 1}, lambda d: (d['id'], d['code']), other=lambda w: w.a, out=undm, true=link_true)
+def picture(route, name, body, want, ident=lambda d: d['id'], **opt):   # body(w): (path, fields, files); a file before the key is refused too, below
+    press(route, name, MAPPED, lambda w: F(*body(w), w.dm), want, ident, line=True, whole=True, **opt)
+other_dm = lambda w: person()[0]
+picture('POST /api/board/map/{table}', '', lambda w: ('/api/board/map/' + w.t, {'name': 'Crypt'}, [('file', pic(), 'image/jpeg')]), {'board_maps': 1}, other=codm, out=undm)
+VTT = json.dumps({'format': 0.3, 'resolution': {'map_origin': {'x': 0, 'y': 0}, 'map_size': {'x': 4, 'y': 3}, 'pixels_per_grid': 100}, 'line_of_sight': [[{'x': 1, 'y': 0}, {'x': 1, 'y': 2}]], 'portals': [], 'lights': []})
+picture('POST /api/board/map/{table}', 'with walls', lambda w: ('/api/board/map/' + w.t, {'vtt': VTT}, [('file', pic(), 'image/jpeg')]), {'board_maps': 1}, ident=lambda d: (d['id'], json.dumps(d['vtt'], sort_keys=True)))
+picture('POST /api/board/handout-pic/{table}', '', lambda w: ('/api/board/handout-pic/' + w.t, {'title': 'A letter'}, [('file', pic(), 'image/jpeg')]), {'board_handouts': 1}, out=undm)
+picture('POST /api/board/map/sticker', '', lambda w: ('/api/board/map/sticker', {'name': 'Cart'}, [('file', png(), 'image/png')]), {'board_stickers': 1}, other=other_dm)
+picture('POST /api/feedback/shots', '', lambda w: ('/api/feedback/shots', {'kind': 'bug', 'text': 'Screen is torn', 'page': '/x'}, [('shot', pic(), 'image/jpeg')]), {'feedback': 1}, gain=lambda w: len(mails()), other=other_dm)   # (gain: one mail)
+def drawn(w):   # the DM's NPC with a picture
+    if not getattr(w, 'npc', ''):
+        p = npcpic(w); assert req('POST', p, None, w.dm, *form({}, [('file', png(), 'image/png')]))[0] == 200; w.npc = p.split('/')[5].split('?')[0]
+    return {'npc': w.npc}
+press('POST /api/board/handout-npc', '', MAPPED, drawn, {'board_handouts': 1}, lambda d: d['id'], line=True, out=undm)
 def try_ident(f, d):
     try: return f(d)
     except (KeyError, TypeError, IndexError): return None
@@ -706,8 +712,7 @@ for c in req('GET', '/api/collections?perPage=200', tok=SU)[1]['items']:
     if c['name'].startswith('_'): continue
     for k in ('create', 'update', 'delete'):
         if c.get(k + 'Rule') is not None and not (c['name'] == 'users' and k == 'create'): found.add('%s %s' % (k, c['name']))   # (nobody signs up with a create: ddb.pb.js refuses it)
-have = {c[0] for c in CASES + SLICE_2_AND_3 + PRESSES} | set(NOT)
-if SLICE_2_AND_3: print('(not run yet, slice 2 and 3: %s)' % '; '.join(c[1] for c in SLICE_2_AND_3))
+have = {c[0] for c in CASES + PRESSES} | set(NOT)
 check('every write route, job and open collection in the source (%d) has a case here' % len(found), found <= have and len(found) > 120, sorted(found - have))
 check('…and no case is for a route that is gone', have - found <= {'users request-otp', 'users auth-with-otp'}, sorted(have - found))
 
@@ -722,8 +727,13 @@ def clear_of_jobs():
     elif sec < 3 and m in MINUTES: time.sleep(3 - sec)
 
 # ── Run ──────────────────────────────────────────────────────────────────────────────────────────────────────
-bad = []
-for route, name, setup, want, sent, each, rounds, notices, once, key in CASES:
+# Known, and left as it is: "repeated staff log lines" and "the test mail for staff" are out of #1207's scope (its spec,
+# "Scope"). The action itself happens once; only these cases, only at one moment, only one line or mail more.
+OUT_OF_SCOPE = dict({'POST /api/admin/' + x: 'log' for x in ('feedback/{id}', 'users/{id}/logout', 'users/{id}/limits', 'users/{id}/remove-password', 'users/{id}/storage',
+    'characters/{id}/unshare', 'notify', 'art/packs/{id}', 'art/variant/{pack}/{monster}/approve', 'art/variant/{pack}/{monster}/reject')},
+    **{'DELETE /api/admin/feedback/{id}': 'log', 'DELETE /api/admin/previews/{page}': 'log', 'POST /api/admin/notify/test': 'mail'})
+bad, two_lines = [], []
+for route, name, setup, want, sent, each, rounds, notices, once, key, per_ok in CASES:
     if ONLY and not any(o in name for o in ONLY): continue
     for how, send in (('at once', at_once), ('again', again))[:1 if once else 2]:
         why, ans = [], []
@@ -736,27 +746,35 @@ for route, name, setup, want, sent, each, rounds, notices, once, key in CASES:
             if any(not 0 < s < 500 for s, _ in ans): why.append('a server error')
             if not oks(ans): why.append('neither worked')
             r1 = rows(); got = {t: r1[t] - r0[t] for t in TABLES if r1[t] != r0[t]}
-            if got != want: why.append('rows changed %s, one request makes %s' % (got, want))
+            if per_ok: want = dict(want, **{per_ok: len(oks(ans))})
+            more = OUT_OF_SCOPE.get(name) if how == 'at once' else None
+            if more == 'log' and got == dict(want, admin_log=2): two_lines.append(name)
+            elif got != want: why.append('rows changed %s, one request makes %s' % (got, want))
             w = after(ans) if after else ''
             if w: why.append(w)
             settle(); n = len(mails(notices)) - m0
-            if n != sent: why.append('%d mails, one request sends %d' % (n, sent))
+            if more == 'mail' and n == sent + 1: two_lines.append(name)
+            elif n != sent: why.append('%d mails, one request sends %d' % (n, sent))
             if why: break
         if why: bad.append((name, how))
         while STAFF[1:]: req('DELETE', '/api/collections/staff/records/' + STAFF.pop(), tok=SU)   # (each admin gets every notice)
         check('%s, %s%s' % (name, how, ': each press counts once' if each else ''), not why, {'why': why, 'answers': [[s, (d if s != 200 else '')] for s, d in ans]})
+if two_lines: print('(known, out of scope of #1207: one staff log line or test mail too many: %s)' % '; '.join(two_lines))
 # ── Run: the presses ─────────────────────────────────────────────────────────────────────────────────────────
-def with_key(r, k): return dict(r, body=dict(r['body'], once=k))
+def with_key(r, k):
+    if not r.get('form'): return dict(r, body=dict(r['body'], once=k))
+    return F(r['path'], dict({'once': k}, **r['form'][0]), r['form'][1], r['tok'])   # the first field
 def go(w, gain, f):   # sends f() → (its answers, the rows that changed, how much the count on the board went up)
     settle(); r0, g0 = rows(), gain(w) if gain else 0
     ans = f(); settle(); r1 = rows()
     return ans, {t: r1[t] - r0[t] for t in TABLES if r1[t] != r0[t]}, (gain(w) if gain else 0) - g0
 def told(ident, ans, w, opt):   # what's wrong with two answers to one press
     ids = [try_ident(ident, d) if s == 200 else None for s, d in ans]
+    if opt.get('line') and [s for s, _ in ans].count(200) == 1 and any(s == 429 for s, _ in ans): return opt['true'](w, ans) if 'true' in opt else ''
     if [s for s, _ in ans] != [200, 200]: return 'answers %s' % [[s, '' if s == 200 else d] for s, d in ans]
     if None in ids or ids[0] != ids[1]: return 'two different answers: %s' % ids
     return opt['true'](w, ans) if 'true' in opt else ''
-one1 = lambda r: req('POST', r['path'], r['body'], r['tok'])
+one1 = lambda r: req('POST', r['path'], r['body'], r['tok'], r['raw'], r['ctype'], r.get('xff'))
 fresh = lambda world: {MAPPED: lambda: World(True), W: World, solo: Solo}.get(world, world)()   # one that no other press shares
 later, times = [], lambda want, n: {k: v * n for k, v in want.items()}
 MINE = [p for p in PRESSES if not ONLY or any(o in p[1] for o in ONLY)]
@@ -770,17 +788,23 @@ for route, name, world, body, want, ident, opt in MINE:
     for _ in range(LATER):   # the second one goes out below, 3 seconds later
         w = fresh(world); r = with_key(body(w), newkey()); ans, got, up = go(w, gain, lambda: [one1(r)]); later.append((name, w, r, ans, (got, up) == (want, up1), time.time()))
     if opt.get('twice', True):
-        w = world(); r = body(w); ans, got, up = go(w, gain, lambda: at_once(with_key(r, newkey()), with_key(r, newkey())))
+        w = world(); r = body(w); two = [with_key(r, newkey()), with_key(r, newkey())]
+        ans, got, up = go(w, gain, lambda: [one1(x) for x in two] if opt.get('line') else at_once(*two))
         n = [try_ident(ident, d) for _, d in ans]
         check('%s: (guard) two real presses make two' % name, [s for s, _ in ans] == [200, 200] and (got, up) == (times(want, 2), 2 * up1) and n[0] != n[1], [got, up, ans])
         w = world(); r = body(w); ans, got, up = go(w, gain, lambda: [one1(r), one1(r)])
         check('%s: (guard) without a key each counts, as before' % name, [s for s, _ in ans] == [200, 200] and (got, up) == (times(nokey, 2), 2 * up1), [got, up, ans])
         k = newkey(); w = world(); r = with_key(body(w), k); a = one1(r); w2 = w if opt.get('other') else fresh(world)
-        r2 = dict(r, tok=opt['other'](w)) if opt.get('other') else with_key(body(w2), k)
+        r2 = with_key(dict(r, tok=opt['other'](w)), k) if opt.get('other') else with_key(body(w2), k)
         ans, got, up = go(w2, gain, lambda: [one1(r2)])
         check('%s: (guard) another account with the same key makes its own' % name, a[0] == ans[0][0] == 200 and (got, up) == (want, up1) and try_ident(ident, a[1]) != try_ident(ident, ans[0][1]), [got, up, a[0], ans])
     w = world(); r = body(w); ans, got, up = go(w, gain, lambda: [one1(with_key(r, x)) for x in ('short', 'A' * 20, 5, '')])
     check('%s: a key of another shape is refused, nothing saved' % name, [s for s, _ in ans] == [400] * 4 and not got and not up, [ans, got, up])
+    if r.get('form'):
+        w = world(); r = body(w); line = b'--' + r['ctype'].split('=')[1].encode(); cut = r['raw'].rindex(line)
+        late = dict(r, raw=r['raw'][:cut] + line + b'\r\nContent-Disposition: form-data; name="once"\r\n\r\n' + newkey().encode() + b'\r\n' + r['raw'][cut:])
+        ans, got, up = go(w, gain, lambda: [one1(late)])
+        check('%s: a file before the key is refused, nothing saved' % name, ans[0][0] == 400 and 'nce' in ans[0][1]['message'] and not got and not up, [ans, got, up])
     if opt.get('out'):
         w = fresh(world); r = with_key(body(w), newkey()); a = one1(r); opt['out'](w); b, c = one1(r), one1(with_key(r, newkey()))
         check('%s: (guard) who lost the right gets the refusal of a new press' % name, a[0] == 200 and b == c and b[0] in (403, 404), [a[0], b, c])

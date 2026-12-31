@@ -8,7 +8,7 @@
 // A press that makes a record of its own (#1207) stores no key: idOf() makes the record's id from the press (sender, route,
 // table and key), and made() finds that record on a repeat, also after more than an hour. The route asks made() inside its
 // transaction, after its own checks on who may do this and before its limits; the primary key is the last guard. Without
-// `once` the id is "", and PocketBase makes one as always.
+// `once` the id is "", and PocketBase makes one as always. The same in Go: server/once_id.go (keep the two the same).
 const SHAPE = /^[a-z0-9]{20}$/;
 function hash(e, route, ...more) {
   const k = (e.requestInfo().body || {}).once;
