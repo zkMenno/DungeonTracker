@@ -49,7 +49,7 @@ env:
   SERVICE: ${{ github.ref_name == 'staging' && 'dnd-staging' || 'dnd' }}
   IMAGE_NAME: dnd-tracker                   # image name compose.yml expects
   # which part of tools/test.sh: the browser tests ("web") on the schedule or when asked, else the fast "server" part
-  WEB_PART: ${{ (github.event_name == 'schedule' || inputs.browser) && 'web' || 'server' }}
+  WEB_PART: ${{ (github.event_name == 'schedule' || inputs.browser) && 'all' || 'server' }}
   PUBLIC_URL: ${{ github.ref_name == 'staging' && 'https://staging.dungeontracker.com' || 'https://dungeontracker.com' }}
 # One queue per kind of run (#739). GitHub keeps only ONE waiting run per group, so with one shared `deploy` group each
 # staging push cancelled the waiting live run. Now: browser runs (schedule, or by hand with "browser") in `browser`;
@@ -61,7 +61,7 @@ env:
 # go at a time, so at most one live and one staging job ever want it (#739 spec).
 concurrency:
   group: >-
-    ${{ (github.event_name == 'schedule' || inputs.browser) && 'browser' ||
+    ${{ (github.event_name == 'schedule' || inputs.browser) && format('browser-{0}', github.ref_name) ||
     github.ref_name == 'staging' && 'deploy-staging' ||
     (github.event_name == 'push' && github.ref_name == 'main') && 'deploy-main' ||
     format('test-{0}', github.ref_name) }}
@@ -198,7 +198,7 @@ jobs:
     env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
     # Pushes 10: a part takes about 5 (18 until #1254, as one job). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
     # plus 30 for one hung test (tools/test.sh stops it then), plus room for new tests. Other runs by hand 25.
-    timeout-minutes: ${{ github.event_name == 'push' && 10 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 10 || (github.event_name == 'schedule' || inputs.browser) && 240 || 25 }}
     permissions:
       contents: read
     steps:
@@ -259,7 +259,7 @@ jobs:
         run: mkdir "$RUNNER_TEMP/go" && tar -xf "$RUNNER_TEMP/go.tar" -C "$RUNNER_TEMP/go"
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
-        if: env.WEB_PART == 'web'
+        if: env.WEB_PART == 'all'
         run: |
           npx playwright install --with-deps chromium
           echo "CHROMIUM=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
