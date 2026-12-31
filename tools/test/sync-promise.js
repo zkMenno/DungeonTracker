@@ -85,12 +85,13 @@ withBrowser(async browser => {
     check('an item effect (+4 Constitution), full HP here, low on D&D Beyond, ' + (every ? 'a new level too' : 'HP only') + ': the sheet has the HP the window said, not 0', r.max > r.base && r.hp && String(after.hp) === r.hp.n && after.hp > 0 && after.hp < r.max, { r: [r.max, r.base, r.hp], after });
     check('no page errors (item effect)', !q.errs.length, q.errs); await q.close2(); }
   // a new level without HP, full here with the effect on: full after it (#1275: +4 Constitution makes a level worth 2 HP more)
-  { const G = fixtureSheet('rogue-fighter', d => { d.inventory.push(Object.assign({}, d.inventory[0], { id: 900100066, defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, attune: false, attuned: false })); }, 'sync-promise-fxlevel'), q = await openSheet(browser, G, 390);
-    const r = await q.evaluate(() => { ifxSet('900200066', e => { e.c = [['con', 4]]; }); S.hp = D.hpMax; save(); const b = syncStored(); b.classes[1].level += 1; b.hp.base += 7;
+  for (const added of [false, true]) { const G = fixtureSheet('rogue-fighter', d => { if (!added) d.inventory.push(Object.assign({}, d.inventory[0], { id: 900100066, defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, attune: false, attuned: false })); }, 'sync-promise-fxlevel' + added), q = await openSheet(browser, G, 390);
+    const r = await q.evaluate(added => { if (added) { addSet({ 'add-stone': { inv: { id: 'add-stone', defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, filter: 'Wondrous item', props: [], added: true }, had: 0, at: Date.now() } }); save(); addedChanged(); }
+      ifxSet('900200066', e => { e.c = [['con', 4]]; }); S.hp = D.hpMax; save(); const b = syncStored(); b.classes[1].level += 1; b.hp.base += 7;
       const a = syncStored(), keys = new Set(['level']), real = compact; compact = () => JSON.parse(JSON.stringify(b));
-      try { const x = syncPlay(keys, false, a, b); return { was: D.hpMax, hp: x.to.concat(x.stay).find(x => x.k === 'hp'), data: syncMerge({ data: { id: DATA.id } }, { keys, every: false, partAt: new Date().toISOString() }) }; } finally { compact = real; } });
+      try { const x = syncPlay(keys, false, a, b); return { was: D.hpMax, hp: x.to.concat(x.stay).find(x => x.k === 'hp'), data: syncMerge({ data: { id: DATA.id } }, { keys, every: false, partAt: new Date().toISOString() }) }; } finally { compact = real; } }, added);
     writeData(G, r.data); await q.reload(); await q.waitForTimeout(700); const after = await q.evaluate(() => ({ hp: S.hp, max: D.hpMax }));
-    check('a new level without HP, an effect on and full HP: full after it, as the window says', after.max > r.was && after.hp === after.max && (!r.hp || r.hp.n === String(after.hp)), { was: r.was, said: r.hp, after });
+    check('a new level without HP, an effect on' + (added ? ' an item added here' : '') + ' and full HP: full after it, as the window says', after.max > r.was && after.hp === after.max && (!r.hp || r.hp.n === String(after.hp)), { was: r.was, said: r.hp, after });
     check('no page errors (level with an effect)', !q.errs.length, q.errs); await q.close2(); }
   // the item with the effect dropped here, then HP brought in: the sync brings the item back, and its effect (#1275)
   { const G = fixtureSheet('rogue-fighter', d => { d.inventory.push(Object.assign({}, d.inventory[0], { id: 900100066, defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, attune: false, attuned: false })); }, 'sync-promise-fxgone'), q = await openSheet(browser, G, 390);

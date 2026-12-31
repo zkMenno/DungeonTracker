@@ -982,7 +982,7 @@ function giftsLoad(look){
 function giftsTake(l, may){
   clearInterval(giftsHold.tm);
   const next = l ? giftsClean(l) : GIFTS, diff = k => JSON.stringify(next[k]) !== JSON.stringify(GIFTS[k]), out = diff('out'), moved = out || diff('in') || diff('asks'); GIFTS = next;
-  const n = giftsSettle(); if (n) save();
+  const n = giftsSettle(); if (n || out) save();   // (out: an item given away can lower the HP maximum, §3 save, #1275)
   if (out || n || may) addedChanged(); else if (moved) giftCardPaint();   // (only an offer or an ask came or went: the page isn't drawn again under the player's hands)
   giftNews();
 }
