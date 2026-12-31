@@ -102,7 +102,7 @@ const B = watch.B;
   ok('#554: the DM hangs a campaign picture on the code table', hang === 200, hang);
   const pic = p => p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); })
     .then(() => p.waitForFunction(() => { const i = document.querySelector('#srpanel .srpic'); return !!i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 })).then(() => true, () => false);
-  for (const p of [a, h]) if (await p.$('#verifynudge [data-vn=later]')) await p.click('#verifynudge [data-vn=later]');   // the Verify card would cover the shots
+  for (const p of [a, h]) for (const s of ['#privnudge [data-pv=later]', '#verifynudge [data-vn=later]']) if (await p.$(s)) await p.click(s);   // the two cards would cover the shots (sharing first, then Verify: #1236)
   ok('#554: Pip\'s sheet (390 px) shows it under the table\'s name on the Rolls card', await pic(a));
   await a.locator('#srpanel').screenshot({ path: watch.shot('tablepic-sheet-390-dark.png') });
   await h.emulateMedia({ colorScheme: 'light' });

@@ -224,7 +224,8 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // 'leave', 'kick', 'code', 'delete'; this character goes along where a route takes one
     // (a new table and a new code: a press without an answer counts once, #1207)
     tableDo: mine ? (what, body) => { const b = Object.assign({ character: ch.id }, body), path = '/api/tables' + (what ? '/' + what : '');
-      return !what || what === 'code' ? window.onceSend(pb, path, b) : pb.send(path, { method: 'POST', body: b, requestKey: null }); } : null,
+      return (!what || what === 'code' ? window.onceSend(pb, path, b) : pb.send(path, { method: 'POST', body: b, requestKey: null }))
+        .then(r => { if (what === 'join' && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch, askTables); return r; }); } : null,   // (seated from the open sheet: the sharing card now, not after a reload, #1236)
     // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (follow(), web/sw-register.js).
     // Returns a function that stops it.
     feed: (id, cb) => window.follow(pb, 'roll_feeds', id, {
@@ -476,7 +477,7 @@ function privateSeatNudge(pb, ch, tables) {
   let later = []; try { later = JSON.parse(localStorage.getItem(LATER)) || []; } catch (_) {}
   if (!Array.isArray(later) || later.includes(ch.id) || !navigator.onLine) return;
   tables().then(r => {
-    if (!r || !Array.isArray(r.tables) || !r.tables.length || (ch.visibility || 'private') !== 'private') return;
+    if (!r || !Array.isArray(r.tables) || !r.tables.length || (ch.visibility || 'private') !== 'private' || document.getElementById('privnudge')) return;
     const el = document.createElement('section'); el.id = 'privnudge'; el.className = 'syncnudge verifynudge'; el.setAttribute('aria-label', '{{attr:sheet.privSeat.label}}');
     el.innerHTML = '<div class="snbody"><p><b>{{sheet.privSeat.title}}</b></p><p class="small">{{sheet.privSeat.why}}</p></div>'
       + '<div class="snrow"><button type="button" class="btn" data-pv="later">{{sheet.privSeat.later}}</button>'

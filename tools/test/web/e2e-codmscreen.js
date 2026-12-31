@@ -50,6 +50,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     const tid = await seat(c, 900000003, code);
     const p = await make('csp' + t + '@example.test', { width: 390, height: 844 }, true);   // Pip's player
     const tid2 = await seat(p, 900000002, code);
+    ok('a player who sits down from the open sheet gets the sharing card at once (#1236)', await p.waitForSelector('#privnudge', { state: 'attached', timeout: 5000 }).then(() => true, () => false) && (await p.$$('#privnudge')).length === 1);
     ok('both players are at the DM\'s table', !!tid && tid === tid2, [tid, tid2]);
     // #1236: named in DM Tools › Settings; the co-DM's open sheet says it, live, with a link, and only theirs
     const line = x => x.evaluate(() => (document.querySelector('#cobox') || {}).textContent || ''), named = (x, on) => x.waitForFunction(on => /co-DM/.test((document.querySelector('#cobox') || {}).textContent || '') === on, on, { timeout: 5000 }).then(() => true, () => false);
@@ -59,6 +60,10 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     await d.selectOption('#dmcodmsel', p.cid); ok('the DM names Pip\'s player: the line is on their open sheet, without a reload, and not on Corwin\'s', await named(p, true) && !/co-DM/.test(await line(c)));
     await d.waitForFunction(() => !document.querySelector('#dmcodmsel').disabled && /co-DM named/i.test(document.querySelector('#dmcodm').textContent)); for (const w of [1280, 390, 320]) { await d.setViewportSize({ width: w, height: 844 }); await d.evaluate(() => document.querySelector('#dmcodm').scrollIntoView({ block: 'center' })); await watch.still(d); await d.screenshot({ path: OUT + '/codm-pick-' + w + '.png' }); ok('…the choice at ' + w + ' px: 44 px high, nothing wider than the page', await d.evaluate(() => document.querySelector('#dmcodmsel').getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth)); } await d.setViewportSize({ width: 1280, height: 800 });
     await d.selectOption('#dmcodmsel', c.cid); ok('…then Corwin\'s player instead: the line leaves Pip\'s sheet and comes on Corwin\'s', await named(p, false) && await named(c, true), [await line(p), await line(c)]);
+    // the sheet reads its tables again (as after Verify or a new code) and keeps its listener: the line must still follow
+    await p.evaluate(() => srBoot('')); await d.waitForFunction(() => !document.querySelector('#dmcodmsel').disabled); await d.selectOption('#dmcodmsel', p.cid);
+    ok('…after the sheet read its tables again, a naming still comes in live', await named(p, true) && await named(c, false), [await line(p), await line(c)]);
+    await d.waitForFunction(() => !document.querySelector('#dmcodmsel').disabled); await d.selectOption('#dmcodmsel', c.cid); await named(c, true); await named(p, false);
     ok('…it opens DM Tools at that campaign', await c.evaluate(() => document.querySelector('#cobox a').getAttribute('href')) === '/dm?table=' + tid);
     for (const [w, cs] of [[390, 'light'], [390, 'dark'], [320, 'light'], [1280, 'light']]) { await c.setViewportSize({ width: w, height: 844 }); await c.emulateMedia({ colorScheme: cs }); await c.evaluate(() => scrollTo(0, 0)); await watch.still(c); await c.screenshot({ path: OUT + '/codm-line-' + w + '-' + cs + '.png' }); ok('…at ' + w + ' px, ' + cs + ': the link is 44 px high, nothing wider than the page', await c.evaluate(() => document.querySelector('#cobox a').getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth)); }
     await c.setViewportSize({ width: 390, height: 844 }); await c.emulateMedia({ colorScheme: 'light' });
