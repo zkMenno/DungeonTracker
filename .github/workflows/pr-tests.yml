@@ -20,6 +20,11 @@ env:
   WEB_PART: server
 jobs:
   test:
+    # The server tests in four parts on four machines at once (tools/test/shards.js); the job is green only when all four are.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 18
     permissions:
@@ -92,11 +97,12 @@ jobs:
           OUT: ${{ runner.temp }}/sheet-tests
           MAILSINK: ${{ runner.temp }}/mailsink.txt
           HTTPS_PROXY: http://127.0.0.1:9
+          SHARD: ${{ matrix.part }}/${{ strategy.job-total }}
           GOROOT: ${{ runner.temp }}/go/go
           GOMODCACHE: ${{ runner.temp }}/go/mod
           GOPROXY: "off"
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
+        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART" ${SHARD:+"--shard=$SHARD"}
       - name: Server log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true
