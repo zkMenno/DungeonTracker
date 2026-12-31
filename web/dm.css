@@ -135,6 +135,21 @@ main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while th
 @media (prefers-reduced-motion:reduce){
 .dmsheet{transition:opacity 150ms ease}
 }
+/* Find (Ctrl+K, web/dm-find.js): its button where there is a keyboard and room; the box opens on a key, so nothing moves */
+.dmfindbtn{display:none}
+@media (min-width:1100px) and (hover:hover) and (pointer:fine){ .dmfindbtn{display:inline-flex;gap:.35em} }
+.dmfindbtn kbd{font:inherit;font-size:.85em;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.dmfind{position:fixed;inset:0;z-index:1000;display:flex;justify-content:center;align-items:flex-start;padding:min(12vh,96px) 16px 16px;background:var(--scrim)}
+.dmfindbox{box-sizing:border-box;width:min(560px,100%);max-height:min(70dvh,560px);display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));border-radius:var(--r);box-shadow:var(--shadow-window);padding:12px}
+.dmfindbox input{box-sizing:border-box;width:100%;min-height:var(--tap);font:inherit;font-size:18px;color:var(--ink);background:var(--raised);border:1.5px solid var(--line);border-radius:var(--r-field);padding:8px 12px}
+.dmfindbox ul{list-style:none;margin:8px 0 0;padding:0;overflow:auto;overscroll-behavior:contain}
+.dmfindbox ul:empty,.dmfindbox p:empty{display:none}
+.dmfindbox p{margin:12px 4px 4px}
+.dmfindbox li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:var(--tap);box-sizing:border-box;padding:6px 12px;border-radius:var(--r-box);cursor:pointer}
+.dmfindbox li > :first-child{min-width:0;overflow-wrap:anywhere} .dmfindbox li > :last-child{flex:none}
+.dmfindbox li[aria-selected="true"]{background:color-mix(in srgb,var(--brass) 22%,var(--surface))}
+@media (hover:hover) and (pointer:fine){ .dmfindbox li:hover{background:color-mix(in srgb,var(--brass) 14%,var(--surface))} }
+.dmfindbox li:active{background:color-mix(in srgb,var(--brass) 32%,var(--surface))}
 /* the round 🎲: phones only (a laptop has the header button). It sits on a dock along the bottom edge (#867, D1): the
    page scrolls up behind the dock, so no field ever sits under the button (it used to float over initiative boxes and
    AC numbers). The dock steps away while a text field has focus (the keyboard is up; typing doesn't need the dice). */

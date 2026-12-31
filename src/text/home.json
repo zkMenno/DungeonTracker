@@ -734,6 +734,18 @@
     "codmPick": "A player who runs the fight, the map and the chests with you. The journal, the party sheets and these settings stay yours.",
     "codmSet": "Co-DM named. Their sheet has a link to DM Tools now.",
     "codmText": "You run the fight, the turn order and the dice with the DM: what you change, the DM sees at once. The DM journal, the party sheets and the table’s settings stay the DM’s.",
+    "find": {
+      "open": "Find",
+      "title": "Find in DM Tools",
+      "hint": "A tab, an NPC, an item, a campaign",
+      "results": "What you can go to",
+      "none": "Nothing by that name here. NPCs and items show once you have opened their tab.",
+      "tab": "Tab",
+      "act": "Action",
+      "npc": "NPC",
+      "item": "Item",
+      "camp": "Campaign"
+    },
     "tabs": "DM Tools sections",
     "tabOverview": "Overview",
     "tabParty": "Party",
