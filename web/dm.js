@@ -91,7 +91,10 @@
   const errText = e => (e && e.response && e.response.message) || (e && e.message) || '';
   // a table action that failed (Delete, Stop being the DM, ✕, New code): the server's reason, or a plain "didn't go
   // through" when there's none or the connection is gone (the list is read again, so the table stays; sweep #70)
-  const failText = e => (navigator.onLine && e && e.status ? errText(e) : '') || '{{plain:home.dm.actionFailed}}';
+  const failText = e => e && e.unsure ? '{{plain:common.once.unsure}}' : (navigator.onLine && e && e.status ? errText(e) : '') || '{{plain:home.dm.actionFailed}}';
+
+  // a press without an answer (sw-register.js onceSend): what it may have made shows here (a new campaign, its code, a screen link)
+  addEventListener('dt-recheck', () => { if (!st.read) return; loadTables(true); if (st.cur && !co()) loadLink(); });
 
   // quiet: a second look in the background (back on the list, a campaign just opened from it): one that fails changes
   // nothing. Only the newest answer counts: an older one doesn't know a campaign made since
@@ -459,10 +462,10 @@
     const n = (st.makeName = ($('#dmname') || {}).value || '').trim();
     if (!n) { st.makeMsg = '{{plain:home.dm.makeNoName}}'; paint(); $('#dmname').focus(); return; }
     st.working = true; st.makeMsg = ''; paint();
-    try { const r = await api('/api/tables', { name: n, dm: true }); st.makeName = '';
+    try { const r = await window.onceSend(pb, '/api/tables', { name: n, dm: true }); st.makeName = '';
       if (!st.cur) { history.pushState(null, '', addr(r.table.id)); scrollTo(0, 0); }   // (another campaign was opened meanwhile: that one stays)
       await loadTables(); const b = st.cur && st.cur.id === r.table.id && $('#dmt-' + st.tab); if (b) b.focus({ preventScroll: true }); }
-    catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; }
+    catch (e) { st.makeMsg = e.unsure ? '{{plain:common.once.unsure}}' : errText(e) || '{{plain:home.dm.rollFailed}}'; }
     st.working = false; if (!st.cur) paint();
   }
   // Delete and Stop being the DM: back to the list
@@ -474,7 +477,7 @@
   async function tableDo(path, body, msg){
     if (st.working) return; st.working = true; st.tableMsg = '';   // one table action at a time (a double tap); the last message goes
     const id = st.cur.id, say = m => { if (st.cur && st.cur.id === id) st.tableMsg = m; };   // (never on the campaign opened meanwhile)
-    try { await api(path, Object.assign({ table: id }, body)); say(msg); } catch (e) { say(failText(e)); }
+    try { await (path === '/api/tables/code' ? window.onceSend(pb, path, { table: id }) : api(path, Object.assign({ table: id }, body))); say(msg); } catch (e) { say(failText(e)); }
     await loadTables();   // the same table stays (the address names it), with its new code and seats
     st.working = false;
   }
@@ -500,7 +503,7 @@
   async function linkDo(path){
     const t = st.cur, L = st.link; if (!t || L.busy) return; L.busy = true; L.msg = ''; paint();
     try {
-      const r = await api(path, { table: t.id });
+      const r = await (path === '/api/board/link' ? window.onceSend(pb, path, { table: t.id }) : api(path, { table: t.id }));
       if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); const w = rolesWatch(); if (w) w.kick(); }
       else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; }
     } catch (e) { L.msg = failText(e); }

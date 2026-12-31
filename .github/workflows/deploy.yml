@@ -5,7 +5,7 @@
 # Minutes (CI minutes diet, #34, 11 Nov 2026). Since the repo went public (29 Nov) its runs on GitHub's standard runners,
 # the Arm ones included, are free and don't touch the account's pool of 2,000 a month that GardenLayer and AppInfra share
 # (GitHub's billing docs, checked 8 Dec 2026). The diet stays: it keeps a push's wait short and costs nothing to keep. GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
-#   staging push: test (build + lint + `tools/test.sh server`, ~13 min) → build-deploy (image + deploy, ~1.5 min).
+#   staging push: test (build + lint + `tools/test.sh server`, split over four machines, ~5 min) → build-deploy (image + deploy, ~1.5 min).
 #   main push ("ship it" fast-forwards main to a tested staging commit): `prebuilt` finds that commit's image on GHCR
 #     and deploys it in the same job ≈ 1 billed min, but only if that commit's staging push run fully succeeded
 #     (tests, build, staging deploy, health check; deploy guard, #59): an image exists as soon as the build pushed it,
@@ -188,11 +188,17 @@ jobs:
     if: >-
       !cancelled() && needs.prebuilt.result != 'failure' && needs.prebuilt.outputs.exists != 'true' &&
       needs.browser-due.outputs.due != 'false'
+    # The server tests in four parts on four machines at once (tools/test/shards.js); the job is green only when all four are.
+    # Browser runs stay one job.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((github.event_name == 'schedule' || inputs.browser) && '[1]' || '[1, 2, 3, 4]') }}
     runs-on: ubuntu-24.04-arm
     env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
-    # Pushes 18 (14 until 17 Dec: they reached it, #963). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
+    # Pushes 10: a part takes about 5 (18 until #1254, as one job). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
     # plus 30 for one hung test (tools/test.sh stops it then), plus room for new tests. Other runs by hand 25.
-    timeout-minutes: ${{ github.event_name == 'push' && 18 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 10 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
     permissions:
       contents: read
     steps:
@@ -226,6 +232,7 @@ jobs:
       # saved cache (CACHE, above); only read from.
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: PocketBase (the Dockerfile's pb stage)
+        timeout-minutes: 4   # at most a minute until now; the Go step below once hung (#1254): stop early, re-run the failed part
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
@@ -239,13 +246,17 @@ jobs:
       # Go with its downloaded packages, from the same `pb` stage: go.mod's version, which the runner doesn't have. Without it
       # the Go tests can't run, and tools/test.sh fails here (#1231).
       - name: Go for the Go tests (the Dockerfile's go-bin)
+        if: matrix.part == 1   # tools/test/shards.js keeps the Go tests in part 1; in another part they fail for lack of Go
+        timeout-minutes: 4
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           target: go-bin
           platforms: linux/arm64
-          outputs: type=local,dest=${{ runner.temp }}/go
+          outputs: type=tar,dest=${{ runner.temp }}/go.tar   # as a folder (29,000 files) the export hung in 4 of 4 repeat jobs; as one file in 0 of 80 tries (#1254)
           cache-from: type=gha,scope=${{ env.CACHE }}
+      - if: matrix.part == 1
+        run: mkdir "$RUNNER_TEMP/go" && tar -xf "$RUNNER_TEMP/go.tar" -C "$RUNNER_TEMP/go"
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
         if: env.WEB_PART == 'web'
@@ -269,11 +280,12 @@ jobs:
           OUT: ${{ runner.temp }}/sheet-tests
           MAILSINK: ${{ runner.temp }}/mailsink.txt
           HTTPS_PROXY: http://127.0.0.1:9
+          SHARD: ${{ env.WEB_PART == 'server' && format('{0}/{1}', matrix.part, strategy.job-total) || '' }}
           GOROOT: ${{ runner.temp }}/go/go
           GOMODCACHE: ${{ runner.temp }}/go/mod
           GOPROXY: "off"
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
+        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART" ${SHARD:+"--shard=$SHARD"}
       - name: Server log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true

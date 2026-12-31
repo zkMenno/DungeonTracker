@@ -1,10 +1,10 @@
 /* ============================================================================
    §11c GEAR DIALOGS — ➕ Add item picker and 💰 Found something? quick loot at the table (split out of
    11-gear-and-traits.js, #139).
-   Defines: CAN_ADD, ITEMS, loadItems, IT_CATS, itCat, needsBase, PROP_TXT, ARMOR_TXT, GEAR_TXT, FOCUS_TXT,
+   Defines: CAN_ADD, ITEMS, loadItems, IT_CATS, itCat, itGp, IT_FILTERS, needsBase, PROP_TXT, ARMOR_TXT, GEAR_TXT, FOCUS_TXT,
    itemExplain, itemFacts, invFrom, itemUses, addedCtl, addedChanged, addSet, bumpCounter, stowItem,
    openItemPicker, openLoot.
-   Relies on: DATA, D, RES, ADDED, GEAR, S, ui, save, mergeAdded, ADD_MAX, ADD_ID, addClean, addRows,
+   Relies on: filterBar, fbOpen, fbToggle, fbRefocus (§8b), rarKey (§11), DATA, D, RES, ADDED, GEAR, S, ui, save, mergeAdded, ADD_MAX, ADD_ID, addClean, addRows,
    itemCharges, USE_RES, SIG_W, AUTO_COMBOS, PACK, sigWeapon, HAS_ARROWS, esc, fillTpl, $, deskFine,
    derive (§1), ftToM, lbToKg (§3b), carryHTML, paintCarry, traitBody, addPotionUses, refreshCharges,
    itemTips, itemIconOf, gearToast (§11), render (§13), glossRefresh (§16), coinUse, coinLog (§19).
@@ -25,7 +25,23 @@ async function loadItems(){
 const IT_CATS = [['weapon','{{gear.add.weapons}}'],['armor','{{gear.add.armour}}'],['gear','{{gear.add.gear2}}'],['tool','{{gear.add.tools}}'],['potion','{{gear.add.potions}}'],['magic','{{gear.add.magic2}}']];
 // picker category of a catalogue item (packs and ammunition count as gear)
 const itCat = it => it.k === 'pack' || it.k === 'ammo' ? 'gear' : it.k;
+// the picker's filters (Menno, 30 Dec): one group each for rarity, price and attunement. of(item) is the option an item
+// falls under ('' = none: plain gear has no rarity, magic items have no price in the free rules)
+const GP = { cp: .01, sp: .1, ep: .5, gp: 1, pp: 10 };
+const itGp = it => { const m = /^([\d.,]+) (cp|sp|ep|gp|pp)$/.exec(it.c || ''); return m ? +m[1].replace(/,/g, '') * GP[m[2]] : null; };
+const IT_FILTERS = [
+  // (only while Magic is picked: rings, wands and the like, as D&D Beyond's own list splits them)
+  { id: 'itkind', only: 'magic', label: '{{gear.add.kind}}', of: it => it.k === 'magic' ? it.mk || '' : '',
+    items: [['Wondrous item','{{gear.add.wondrous}}'],['Weapon','{{gear.add.weapon}}'],['Armor','{{gear.add.armour2}}'],['Ring','{{gear.add.ring}}'],['Wand','{{gear.add.wand}}'],['Staff','{{gear.add.staff}}']] },
+  { id: 'itrar', label: '{{gear.add.rarity}}', of: it => rarKey(it.rar) || (!it.rar ? '' : /^common/i.test(it.rar) ? 'common' : 'varies'),
+    items: [['common','{{gear.add.common}}'],['uncommon','{{gear.add.uncommon}}'],['rare','{{gear.add.rare}}'],['very-rare','{{gear.add.veryRare}}'],['legendary','{{gear.add.legendary}}'],['artifact','{{gear.add.artifact}}'],['varies','{{gear.add.varies}}']] },
+  { id: 'itgp', label: '{{gear.add.price}}', of: it => { const g = itGp(it); return g === null ? '' : g <= 1 ? '1' : g <= 10 ? '10' : g <= 50 ? '50' : 'more'; },
+    items: [['1','{{gear.add.priceTo1}}'],['10','{{gear.add.priceTo10}}'],['50','{{gear.add.priceTo50}}'],['more','{{gear.add.priceOver50}}']] },
+  { id: 'itatt', label: '{{gear.add.attunement}}', of: it => it.k !== 'magic' ? '' : it.att ? 'yes' : 'no',
+    items: [['yes','{{gear.add.attYes}}'],['no','{{gear.add.attNo}}']] }];
 // generic magic items (Weapon +1, Flame Tongue…) need a base weapon or armour picked
+// a magic shield is a shield: its base, for its AC and its Equipped switch, however it's added (the list is loaded by then)
+const shieldBase = it => /^Shield \+\d/.test(it.n) && ITEMS ? ITEMS.items.find(x => x.k === 'armor' && x.arm === 4) || null : null;
 const needsBase = it => it.k === 'magic' && (it.gen === 'weapon' || it.gen === 'armor');
 // ── What weapons and armour do ─────────────────────────────────────────────────────────────────────────────
 // The SRD item list has no text for plain weapons, armour, ammunition and spellcasting foci, so the picker explains
@@ -183,9 +199,13 @@ async function openItemPicker(){
   wrap.innerHTML = '<div class="mbox ibox"><p class="muted">{{gear.add.openingTheItemList}}</p></div>';
   // the picker's state, declared before the Escape handler reads it (Escape pressed while the list loads: no pick yet)
   let cat = 'all', q = '', pick = null, qty = 1, eq = true, base = null, scroll = 0;
-  const release = modalKeys(wrap, () => { if (pick) { pick = null; paint(); } else close(); });   // Escape: back from the details, then close
+  const picks = { itkind: [], itrar: [], itgp: [], itatt: [] };   // the ticked filter options, gone when the window closes
+  fbOpen = '';
+  const release = modalKeys(wrap, () => { if (window.event && window.event.defaultPrevented) return;   // (this Escape shut an open filter, §8b)
+    if (pick) { pick = null; paint(); } else close(); });   // Escape: back from the details, then close
   document.body.appendChild(wrap); itemBox = wrap;
-  const close = () => { release(); wrap.remove(); itemBox = null; };
+  const close = () => { const t = wrap.querySelector('.geartoast'); if (t) document.body.appendChild(t);   // (＋'s note keeps its Undo)
+    release(); wrap.remove(); itemBox = null; };
   // the tracker holds as many added items as it keeps (ADD_MAX, §2: the server's size limit): enter some in D&D Beyond
   // and sync first (Menno, 10 Nov)
   if (addFull()) { wrap.querySelector('.ibox').innerHTML = '<p class="addfull">{{gear.add.full n='+ADD_MAX.ui+'}}</p><div class="mbtns"><button class="btn" data-i="close">{{gear.add.close}}</button></div>';
@@ -196,22 +216,49 @@ async function openItemPicker(){
   const bases = { weapon: list.filter(i => i.k==='weapon'), armor: list.filter(i => i.k==='armor' && i.arm !== 4) };
   const box = wrap.querySelector('.ibox');
   const hit = (it, t) => !t || (it.n+' '+(it.mk||'')+' '+(it.rar||'')+' '+(it.dt||'')).toLowerCase().includes(t);
-  const matches = () => { const t = q.trim().toLowerCase();
-    return list.filter(it => (cat==='all' || itCat(it)===cat) && hit(it, t)); };
+  // the search, the category and the filters together; skip: a filter's id or 'cat', left out, for what that one can still offer
+  const matches = skip => { const t = q.trim().toLowerCase();
+    return list.filter(it => (skip === 'cat' || cat==='all' || itCat(it)===cat) && hit(it, t) && IT_FILTERS.every(f => f.id === skip || !picks[f.id].length || picks[f.id].includes(f.of(it)))); };
   // the filters follow the search: a category with nothing that matches it hides (the chosen one stays; Menno, 9 Dec)
-  const fitChips = () => { const t = q.trim().toLowerCase(), has = new Set(list.filter(it => hit(it, t)).map(itCat));
-    box.querySelectorAll('[data-i="cat"]').forEach(c => { c.hidden = c.dataset.k !== cat && !has.has(c.dataset.k); }); };
+  // and so do the filters' options, so no pick leads to an empty list
+  const fitChips = () => { const has = new Set(matches('cat').map(itCat));
+    box.querySelectorAll('[data-i="cat"]').forEach(c => { c.hidden = c.dataset.k !== cat && !has.has(c.dataset.k); });
+    box.querySelector('.itflt').innerHTML = filterBar('itfall', IT_FILTERS.filter(f => !f.only || f.only === cat).map(f => { const can = new Set(matches(f.id).map(f.of));
+      return { id: f.id, label: f.label, act: f.id, attr: 'data-k', sel: picks[f.id], items: f.items.filter(([k]) => can.has(k) || picks[f.id].includes(k)) }; })); };
+  // an open filter's options stay inside this window, not only inside the screen (§8b fbPlace)
+  const fitPop = () => { const pop = box.querySelector('.fltgrp.open .fltpop'); if (!pop) return;
+    const over = pop.parentElement.getBoundingClientRect().left + (parseFloat(pop.style.left) || 0) + pop.offsetWidth - (box.getBoundingClientRect().right - 12);
+    if (over > 0) pop.style.left = (parseFloat(pop.style.left) || 0) - over + 'px'; };
   const paintList = () => { const m = matches(), l = box.querySelector('.ilist'); if (!l) return; fitChips();
     // Carrying and the items' source scroll with the list, so the rows get the window's height on a phone (Menno, 9 Dec)
-    l.innerHTML = carryHTML() + (m.length ? m.map(it => { const k = rarKey(it.rar); return '<button class="irow" data-i="pick" data-n="'+esc(it.n)+'">'+itemIcHolder(it.n, k)+'<span class="irn"><b'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span><span class="iplus" aria-hidden="true">＋</span></button>'; }).join('')
-      : '<p class="small muted">{{gear.add.nothingCalledThatIn}}</p>') + '<p class="small muted isrc">{{gear.add.itemsFromTheDnd}}</p>';
+    l.innerHTML = carryHTML() + (m.length ? m.map(it => { const k = rarKey(it.rar); return '<div class="irow" data-i="pick" data-n="'+esc(it.n)+'"><button type="button" class="irpick" data-i="pick">'+itemIcHolder(it.n, k)+'<span class="irn"><b'+(k ? ' class="rar-'+k+'"' : '')+'>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span></button><button type="button" class="iplus" data-i="plus" aria-label="{{attr:gear.add.addOne name='+esc(it.n)+'}}"><span aria-hidden="true">＋</span></button></div>'; }).join('')
+      : '<p class="small muted">'+(IT_FILTERS.some(f => picks[f.id].length) ? '{{gear.add.noneWithFilters}}' : '{{gear.add.nothingCalledThatIn}}')+'</p>') + '<p class="iown"><button type="button" class="btn" data-i="own">'+(q.trim() ? '{{gear.add.ownNamed name='+esc(lootName(q))+'}}' : '{{gear.add.own}}')+'</button></p><p class="small muted isrc">{{gear.add.itemsFromTheDnd}}</p>';
     Promise.resolve(loadItemIcons()).then(() => { if (l.isConnected) paintItemIcons(l); }); };   // (their pictures, #621)
+  // ＋: one at once (a bundle's usual count, Arrows come by 20) and the window stays open; more of the same go on the
+  // same entry. Not equipped, as with 💰 Found something?. Its note sits in the window, so the keyboard reaches Undo.
+  const added = {};   // name → the entry this window made
+  const say = (text, undo) => { gearToast(text, undo); const t = document.querySelector('.geartoast'); if (t) box.appendChild(t); };   // (a row of its own at the window's foot, so it covers nothing; opening an item's details ends it)
+  const plus = it => {
+    if (needsBase(it)) return false;   // (it has a choice to make first: the details ask)
+    const n = it.q || 1, old = ADDED.find(a => a.inv.id === added[it.n]);
+    let undo;
+    if (old) { const set = d => { const a = ADDED.find(x => x.inv.id === added[it.n]); if (a) addSet({ [a.inv.id]: Object.assign({}, a, { inv: Object.assign({}, a.inv, { qty: a.inv.qty + d }) }) }); }; set(n); undo = () => set(-n); }
+    else {
+      const had = new Set(ADDED.map(a => a.inv.id)), r = stowItem(it, shieldBase(it), n, false);
+      if (r === null) { say('{{plain:gear.add.full n='+ADD_MAX.ui+'}}'); return true; }
+      if (r) undo = () => bumpCounter(it.n, -n);
+      else { const id = Object.keys(S.addm).find(k => S.addm[k] && S.addm[k].inv && !had.has(k)); added[it.n] = id; undo = () => { addSet({ [id]: null }); delete added[it.n]; }; }
+    }
+    const draw = () => { save(); addedChanged(); const c = box.querySelector('.ilist > .carry'); if (c) c.outerHTML = carryHTML(); };
+    draw(); say('{{plain:gear.add.added name='+(n > 1 ? n+'× ' : '')+it.n+'}}', () => { undo(); draw(); });
+    return true;
+  };
   const paint = () => {
     if (!pick) {
       box.innerHTML = '<div class="itop"><div class="cardhead"><h3>{{gear.add.addItem}}</h3><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div>'
         + '<input id="itq" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:gear.add.searchRopeLongswordHealing}}" autocomplete="off" value="'+esc(q)+'">'
         + '<div class="spfilters">'+IT_CATS.map(([k,t]) => { const i = t.indexOf(' '), name = esc(i > 0 ? t.slice(i + 1) : t);   // "⚔️ Weapons": the icon, then the name (hidden on phones unless chosen)
-          return '<button class="chip toggle'+(cat===k?' on':'')+'" data-i="cat" data-k="'+k+'" aria-pressed="'+(cat===k)+'" aria-label="'+name+'" title="'+name+'">'+(i > 0 ? t.slice(0, i) : '')+'<span class="cn">'+(i > 0 ? ' ' : '')+name+'</span></button>'; }).join('')+'</div></div>'
+          return '<button class="chip toggle'+(cat===k?' on':'')+'" data-i="cat" data-k="'+k+'" aria-pressed="'+(cat===k)+'" aria-label="'+name+'" title="'+name+'">'+(i > 0 ? t.slice(0, i) : '')+'<span class="cn">'+(i > 0 ? ' ' : '')+name+'</span></button>'; }).join('')+'</div><div class="itflt"></div></div>'
         + '<div class="ilist"></div>';
       paintList(); box.querySelector('.ilist').scrollTop = scroll;
       const inp = box.querySelector('#itq'); inp.addEventListener('input', () => { q = inp.value; paintList(); });
@@ -239,19 +286,28 @@ async function openItemPicker(){
   };
   wrap.addEventListener('click', e => {
     if (e.target === wrap) return close();
+    const f = e.target.closest('.itflt [data-act]'), a = f && f.dataset.act;
+    if (a === 'fbopen') { e.stopPropagation(); fbToggle(f.dataset.g); return fitPop(); }
+    if (a === 'itfall' || picks[a]) {
+      if (a === 'itfall') IT_FILTERS.forEach(x => { picks[x.id] = []; });
+      else picks[a] = picks[a].includes(f.dataset.k) ? picks[a].filter(k => k !== f.dataset.k) : picks[a].concat(f.dataset.k);
+      const k = f.dataset.k || null; paintList(); box.querySelector('.ilist').scrollTop = 0; fbRefocus(a, 'data-k', k); return fitPop();
+    }
     const b = e.target.closest('[data-i]'); if (!b) return;
     switch (b.dataset.i) {
       case 'close': return close();
-      case 'cat': cat = cat === b.dataset.k ? 'all' : b.dataset.k; box.querySelectorAll('[data-i="cat"]').forEach(c => { const on = c.dataset.k === cat; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }); return paintList();
-      case 'pick': { scroll = box.querySelector('.ilist').scrollTop; pick = list.find(x => x.n === b.dataset.n); qty = pick.q || 1;
-        base = /^Shield \+\d/.test(pick.n) ? list.find(x => x.k==='armor' && x.arm===4) || null : null;   // Shield +1: it's a shield
+      case 'cat': cat = cat === b.dataset.k ? 'all' : b.dataset.k; IT_FILTERS.forEach(x => { if (x.only && x.only !== cat) picks[x.id] = []; }); box.querySelectorAll('[data-i="cat"]').forEach(c => { const on = c.dataset.k === cat; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }); return paintList();
+      case 'own': { const name = lootName(q); close(); return openLoot(name); }
+      case 'plus': if (plus(list.find(x => x.n === b.closest('.irow').dataset.n))) return;   // falls through: a choice to make first
+      case 'pick': { scroll = box.querySelector('.ilist').scrollTop; pick = list.find(x => x.n === b.closest('.irow').dataset.n); qty = pick.q || 1;
+        base = shieldBase(pick);
         eq = pick.k === 'weapon' || pick.k === 'armor' || pick.k === 'magic'; return paint(); }
       case 'back': pick = null; return paint();
       case 'qty': qty = Math.max(1, Math.min(999, qty + +b.dataset.d)); return paint();
       case 'add': {
-        close();
         const r = stowItem(pick, base, qty, eq);
-        if (r === null) return;   // (full: the picker said so when it opened)
+        if (r === null) return say('{{plain:gear.add.full n='+ADD_MAX.ui+'}}');   // (＋ can fill the sheet while the window is open)
+        close();
         save(); if (!r) return addedChanged();
         const y = window.scrollY; render(); window.scrollTo(0, y); return;
       }
@@ -275,7 +331,7 @@ let lootBox = null;   // the open window, if any
 // a name typed by the player → a safe item name: one line, at most 80 characters, no markup (like D&D Beyond's custom
 // items, §1)
 const lootName = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/</g, '‹');
-async function openLoot(){
+async function openLoot(name){
   if (lootBox || itemBox) return;
   const wrap = document.createElement('div'); wrap.className = 'modal itemmodal lootmodal'; wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-labelledby','loottitle');
   wrap.innerHTML = '<div class="mbox lootbox"><p class="muted">{{gear.add.openingTheItemList}}</p></div>';
@@ -327,7 +383,7 @@ async function openLoot(){
     let rebuild = false;
     if (it !== undefined) {
       // (an item of your own: the same entry ➕ Add item makes, with only a name; it goes in the backpack)
-      const r = stowItem(it || { n: name, k: 'gear' }, null, qty, false);   // (null: full, only the coins go in)
+      const r = stowItem(it || { n: name, k: 'gear' }, it ? shieldBase(it) : null, qty, false);   // (null: full, only the coins go in)
       rebuild = r === false;
       if (r !== null) said.push(qty > 1 ? qty+'× '+(it ? it.n : name) : it ? it.n : name);
     }
@@ -350,6 +406,7 @@ async function openLoot(){
       case 'sug': { const it = list.find(x => x.n === b.dataset.n); if (!it) return; inp.value = it.n; qty = it.q || 1; paint(); return inp.focus({preventScroll:true}); }
     }
   });
+  if (name) inp.value = name;
   paint();
   if (deskFine()) inp.focus({preventScroll:true});
 }

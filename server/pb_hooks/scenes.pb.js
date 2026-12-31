@@ -53,17 +53,18 @@ routerAdd("POST", "/api/board/scene", (e) => {
   if (op === "delete") { $app.delete(mine($app, b.id)); return e.json(200, info()); }
 
   if (op === "save") {
-    const n = name(), nt = b.notes === undefined ? null : notes();
+    const n = name(), nt = b.notes === undefined ? null : notes(), O = require(`${__hooks}/once_utils.js`);
     let r = null;
     $app.runInTransaction(tx => {
       const T = tx.findRecordById("tables", at.t.id);
       if (T.getString("dm") !== me) throw new NotFoundError("{{plain:server.table.notThere}}");
+      if (b.id == null) { r = O.made(tx, e, "scene", "board_scenes"); if (r) return; }   // the same press again (#1207)
       S.dropOldUndo(tx, me);
       const rec = B.boardOf(tx, T.id, true), snap = S.snapshot(tx, T, rec, B.fightRec(tx, T.id));
       if (b.id != null) r = mine(tx, b.id);
       else {
         if (tx.countRecords("board_scenes", $dbx.hashExp({ dm: me, kind: "scene" })) >= S.MAX_SCENES) throw new BadRequestError("{{plain:server.board.sceneFull}}");
-        r = new Record(tx.findCollectionByNameOrId("board_scenes")); r.set("dm", me); r.set("kind", "scene");
+        r = new Record(tx.findCollectionByNameOrId("board_scenes")); r.set("id", O.idOf(e, "scene")); r.set("dm", me); r.set("kind", "scene");
       }
       // the 200 MB a DM: every upload together (#369) (a scene saved over counts only its new size)
       const was = r.id && !r.isNew() ? r.getInt("bytes") : 0;
@@ -131,6 +132,7 @@ routerAdd("POST", "/api/board/sticker", (e) => {
     return e.json(200, ownList());
   }
   if (op !== "put" && op !== "del") throw new BadRequestError("board: bad sticker op");
+  const O = require(`${__hooks}/once_utils.js`), fresh = op === "put" && (b.st || {}).id == null;   // a new sticker: a press counts once (#1207)
   let rec = null, err = "", fr = null;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
@@ -138,6 +140,7 @@ routerAdd("POST", "/api/board/sticker", (e) => {
     rec = B.boardOf(tx, T.id, true);
     // the DM's board has the stickers under fog too (#352: kept in the fight record, never on the board players read)
     fr = B.fightRec(tx, T.id);
+    if (fresh && O.seen(tx, e, "sticker")) return;
     const g = B.fogOf(fr);
     let list = (B.J(rec, "stickers") || []).concat(g.s.filter(x => !(B.J(rec, "stickers") || []).some(k => k && k.id === x.id)));
     if (op === "del") list = S.delSticker(list, String(b.id || ""));
@@ -159,7 +162,7 @@ routerAdd("POST", "/api/board/sticker", (e) => {
     // fogStep compares with the list cleared above, so when the last sticker under fog was removed or moved out it
     // sees no change and the stored record would keep it (batch l review): save it whenever it held some
     if (fr && g.s.length) tx.save(fr);
-    tx.save(rec);
+    tx.save(rec); if (fresh) O.keep(tx, e, "sticker");
   });
   const TX = { stickerGone: "{{plain:server.board.stickerGone}}", stickerFull: "{{plain:server.board.stickerFull}}", stickerBad: "{{plain:server.board.stickerBad}}" };
   if (err) throw new BadRequestError(TX[err] || TX.stickerBad);

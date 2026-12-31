@@ -96,6 +96,7 @@ Start with [`CLAUDE.md`](CLAUDE.md) (or [`AGENTS.md`](AGENTS.md) for non-Claude 
   - `live_pings.go`, `realtime_guard.go` — live "changed" pings and topic subscription guard.
   - `public_read.go`, `rules_text.go` — public sheets without sign-in; owner-only rules text.
   - `char_keep.go`, `portrait.go`, `campaign_image.go`, `foe_pics.go`, `art_library.go` — character retention and media routes.
+  - `once_id.go` — a picture upload or a Patreon finish that arrives twice counts once (`once_utils.js` in Go).
   - `board_*.go` — map pictures, fog masks, pings and drawings, handouts, stickers, VTT files.
   - `feedback_shots.go`, `link_previews.go`, `account_export.go`, `client_errors.go`, `email_case.go` — support, exports, and account utilities.
   - `limits_switch.go` — test-server-only rate-limit switch.
@@ -136,7 +137,7 @@ Paths and ports are configurable via environment variables (`PB_BIN`, `APP_DIR`,
 | `bash tools/test.sh all --parallel` | Runs sheet tests beside web tests (82 → 51 min, 25 Nov). Under load a timing check can flake; re-run a failure alone once. |
 | `bash tools/test.sh sheets` | Lint + all browser tests on test sheets (web app sheet, no server) and fixture sheets. |
 | `bash tools/test.sh web` | Fresh local server: rules, web e2e (including CSP watch), headers, and rate limits. |
-| `bash tools/test.sh server` | Same as `web` without browser tests (~13 min; what CI runs on every pull request and staging push). Without `slowuploadtest` and `limitswitchtest`: those run in `web`, in `all`, and in `affected` when their code changes (#1231). |
+| `bash tools/test.sh server` | Same as `web` without browser tests (~13 min; CI runs it on every pull request and staging push, split over four machines with `--shard=1/4` to `4/4`: `tools/test/shards.js`). Without `slowuploadtest` and `limitswitchtest`: those run in `web`, in `all`, and in `affected` when their code changes (#1231). |
 | `DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web` | Exact command CI's Sunday browser run uses. |
 | `node tools/test/engine-diff.js origin/staging` | Zero-behaviour-change check (~30 s): builds ref in `/tmp` worktree and compares model, derived numbers, and every tab's text across all fixture characters and 300 play states. Approved diffs live in `tools/test/engine-diff-approved.json` (`--new <ref>` compares two refs; `-v` lists approved diffs). |
 | `bash tools/test.sh perf` | Page speed on a slowed-down phone with budgets (`tools/perf.js`; opt-in, not in `all`, ~8 min). Its KB budgets alone run as `e2e-weight` in every `smoke`, `affected` and `all`: a page over budget turns the run red. |
@@ -283,7 +284,7 @@ The live app runs at **dungeontracker.com** (`www.dungeontracker.com` and `dnd.m
 
 This repo is public, so its runs on GitHub's standard runners are free; the 2,000 minutes a month are shared by the private `zkMenno` repos (GardenLayer, AppInfra). Batch pushes anyway: each one means a wait.
 
-- A staging push takes about 15 minutes. Docs-only pushes (`*.md`, `docs/`) skip CI. Never run CI "just to check": run the tests locally.
+- A staging push takes about 7 minutes: the server tests run in four parts at once (a new test gets a part by itself; the lint fails if one has none). Docs-only pushes (`*.md`, `docs/`) skip CI. Never run CI "just to check": run the tests locally.
 - **"Ship it"** fast-forwards `main` to the tested `staging` commit: CI reuses that commit's image and only deploys (~1 min). If the `staging` head is docs-only, CI deploys the nearest earlier commit's image when only docs changed since; otherwise it refuses. Pushing something else to `main` never builds an image. Every deploy waits until `/version` serves the deployed commit (#91).
 - The Sunday browser run costs ~95 min (~1 min when `main` hasn't changed). Superseded runs are not cancelled on purpose: that could interrupt a deploy.
 

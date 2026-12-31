@@ -56,6 +56,14 @@ const B = watch.B;
   const fight = { types: { gob1: { id: 'gob1', name: 'Goblin', ac: 15, hp: 7, kind: 'Small humanoid (goblinoid)', atk: [] } }, copies: [{ id: 'gobc1', t: 'gob1', name: 'Goblin 1', max: 7, hp: 7, cond: [] }], num: { gob1: 1 }, init: {}, lair: false };
   ok('the DM\'s fight is saved', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
   await call(d, '/api/board/open', { table: tid });
+  // a map on the table: without one the sheets offer no "Place on map" (#1240)
+  { await k.reload(); await k.waitForSelector('#vitals'); await k.waitForFunction(() => SR.table); await k.evaluate(() => { spellAreas(); goTab('spells'); }); await k.waitForSelector('.spell [data-act="cast"]'); await k.waitForFunction(() => SR.table.map === false && SPELL_AREAS && document.querySelector('a#boardbtn'));
+    ok('no map on the table yet: no Place on map, the map button stays', await k.evaluate(() => !document.querySelector('[data-act="boardplace"]') && !!document.querySelector('a#boardbtn')));
+    const up = await d.evaluate(async ([t, tk]) => { const c = Object.assign(document.createElement('canvas'), { width: 1400, height: 1400 }); c.getContext('2d').fillRect(0, 0, 1400, 1400);
+      const fd = new FormData(); fd.append('file', await new Promise(r => c.toBlob(r, 'image/jpeg', .5)), 'm.jpg'); return (await fetch('/api/board/map/' + t, { method: 'POST', headers: { Authorization: tk }, body: fd })).status; }, [tid, await tok(d)]);
+    ok('(set-up: the DM adds a map)', up === 200, up);
+    await k.evaluate(() => { srMapAt = 0; return srMapLook(); });
+    ok('the sheet looks again: Place on map is there, without a reload', await k.waitForFunction(() => !!document.querySelector('.spell [data-act="boardplace"]'), null, { timeout: 5000 }).then(() => true, () => false)); }
   // Kestra at (4, 4), Pip at (4, 9), the goblin 6 squares east of Kestra (Fireball reaches it, Burning Hands' 3 squares don't)
   ok('the DM seats Kestra, Pip and the goblin', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: k.cid, x: 4, y: 4 }, { k: 'c', id: pip.cid, x: 4, y: 9 }, { k: 'f', id: 'gobc1', x: 10, y: 4 }] })).s === 200);
   const fxOf = async p => (await call(p, '/api/board/open', { table: tid })).j.board.fx || [];
@@ -72,7 +80,9 @@ const B = watch.B;
   // ── Fireball from Kestra's phone ──
   await k.evaluate(() => goTab('spells'));
   const placeBtn = sp => '.spell [data-act="boardplace"][data-spell="' + sp + '"]';
-  await k.waitForSelector(placeBtn('Fireball'), { timeout: 10000 });
+  // the spell's details open like a gear row's (#1240); once open they stay open, so the later placings find it at once
+  const unfold = async (sp, pg = k) => { const b = await pg.waitForSelector(placeBtn(sp), { state: 'attached', timeout: 10000 }); if (!await b.isVisible()) await pg.evaluate(x => document.querySelector(x).closest('details').querySelector('summary').click(), placeBtn(sp)); await pg.waitForSelector(placeBtn(sp)); };
+  await unfold('Fireball');
   ok('Fireball\'s row has 📍 Place on map (Kestra sits at a table)', /Place on map/.test(await k.textContent(placeBtn('Fireball'))));
   { const plain = await k.evaluate(() => (DATA.spells || []).filter(x => !x.aoe && !boardPlaceable(x)).map(x => x.name)[0]);
     ok('…a spell with no area and no summon (' + plain + ') doesn\'t', !!plain && !(await k.$(placeBtn(plain))) && !!(await k.$('.spell [data-act="cast"][data-spell="' + plain + '"]'))); }
@@ -112,7 +122,7 @@ const B = watch.B;
     ok('…Pip\'s board follows within a second', await pip.evaluate(x => BOARD.state().fx.find(y => y.sp === 'Fireball').x === x, f.x)); }
   // ── Burning Hands: a cone turned from Kestra's token ──
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals'); await k.evaluate(() => goTab('spells'));
-  await k.waitForSelector(placeBtn('Burning Hands')); await k.click(placeBtn('Burning Hands'));
+  await unfold('Burning Hands'); await k.click(placeBtn('Burning Hands'));
   await k.waitForURL(/#place=/); await ready(k); await aimbar(); await settled(k);
   ok('Burning Hands: "15 ft cone", turned by dragging', /Burning Hands, 15 ft cone/.test(await k.textContent('#bfxaimbar')) && /Drag to turn it/.test(await k.textContent('#bfxaimbar')));
   const kc = await centre(k, '.btok[data-id="' + k.cid + '"]');
@@ -172,7 +182,7 @@ const B = watch.B;
 
   // ── Summons (#258): Kestra's owl (HP on the board), Pip's Sphinx (HP on his sheet), Spiritual Weapon (concentration) ──
   await k.goto(k.sheetUrl); await k.waitForSelector('#vitals'); await k.evaluate(() => goTab('spells'));
-  await k.waitForSelector(placeBtn('Find Familiar'), { timeout: 10000 }); await k.click(placeBtn('Find Familiar'));
+  await unfold('Find Familiar'); await k.click(placeBtn('Find Familiar'));
   await k.waitForURL(/#place=/); await ready(k); await k.waitForSelector('#bfxaimbar .bfxforms');
   ok('Find Familiar: the forms to pick from, the Owl picked', /Which form\?/.test(await k.textContent('#bfxaimbar')) && /Owl/.test(await k.textContent('#bfxaimbar .chip.on')));
   const owlReq = k.waitForRequest(r => /\/api\/board\/fx$/.test(r.url()) && r.postDataJSON().op === 'place');
@@ -198,14 +208,15 @@ const B = watch.B;
   // quick −1 taps on a slow connection (#1076): each save counts from the one before it, so none is lost
   const slowTaps = async (p, url, n) => { await p.route(url, async r => { await new Promise(z => setTimeout(z, 300)); await r.continue(); });
     for (let i = 0; i < n; i++) await p.click('#bpop [data-n="1"][data-d="-1"]'); };
-  { owlBody.summons[0].hp = { max: 20 }; const r = await call(k, '/api/board/fx', owlBody); ok('(set-up) an owl with 20 HP', r.s === 200, r);
+  { delete owlBody.once; owlBody.summons[0].hp = { max: 20 };   // (a press of its own: with the page's key it would be the first one again, #1207)
+    const r = await call(k, '/api/board/fx', owlBody); ok('(set-up) an owl with 20 HP', r.s === 200, r);
     await k.waitForSelector(owlSel); await k.focus(owlSel); await k.keyboard.press('Enter'); await k.waitForSelector('#bpop:not([hidden]) #bpamt');
     await slowTaps(k, '**/api/board/fx', 5);
     ok('five quick taps on −1 with slow saves: the owl goes from 20 to 15', await watch.until(d, s => /15 of 20 HP/.test(document.querySelector(s).getAttribute('aria-label')), owlSel), await d.$eval(owlSel, e => e.getAttribute('aria-label')));
     await k.unroute('**/api/board/fx'); await k.click('#bpop [data-act="dismiss"]'); await d.waitForFunction(s => !document.querySelector(s), owlSel); }
   // Pip's familiar: his Sphinx of Wonder from D&D Beyond, HP on his sheet
   await pip.goto(pip.sheetUrl); await pip.waitForSelector('#vitals'); await pip.evaluate(() => goTab('spells'));
-  await pip.waitForSelector(placeBtn('Find Familiar'), { timeout: 10000 }); await pip.click(placeBtn('Find Familiar'));
+  await unfold('Find Familiar', pip); await pip.click(placeBtn('Find Familiar'));
   await pip.waitForURL(/#place=/); await ready(pip); await pip.waitForSelector('#bfxaimbar .bfxforms');
   ok('Pip\'s forms start with his own "Sphinx of Wonder (yours)", picked', /Sphinx of Wonder \(yours\)/.test(await pip.textContent('#bfxaimbar .chip.on')));
   await pip.click('#bfxaimbar [data-fxact="place"]');

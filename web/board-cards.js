@@ -53,6 +53,7 @@
     if (again) { again = false; load(); }
   }
   const soon = () => { clearTimeout(timer); timer = setTimeout(load, 300); };
+  addEventListener('dt-recheck', () => { if (o) load(); });   // a card without an answer
 
   // the chests after a read: the open viewer follows its own; one just opened comes up by itself (not on the DM's boards)
   function chests() {
@@ -192,7 +193,8 @@
   }
 
   // ── The DM's controls ──────────────────────────────────────────────────────────────
-  const api = body => o.pb.send('/api/board/cards', { method: 'POST', body: Object.assign({ table: o.tid }, body), requestKey: null });
+  // a new card: a press without an answer makes one (#1207, sw-register.js onceSend)
+  const api = body => { const b = Object.assign({ table: o.tid }, body); return body.op === 'add' ? window.onceSend(o.pb, '/api/board/cards', b) : o.pb.send('/api/board/cards', { method: 'POST', body: b, requestKey: null }); };
   const fail = e => B().toast(B().errText(e), 'bad');
   async function act(body) { try { const r = await api(body); load(); return r; } catch (e) { fail(e); return null; } }
   const width = n => Math.round(Math.min(2000, Math.max(60, n * (B().geom.sq || 70))));

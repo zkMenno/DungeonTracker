@@ -177,6 +177,10 @@
     "tipKind": "On this roll",
     "leftOf": "{n} {what} left",
     "oncePerStatus": "once per {once}",
+    "usedThisTurn": "used this turn",
+    "concTarget": "Added: you’re concentrating on it. Only against the creature you picked: remove it for another.",
+    "concWeapon": "Added: you’re concentrating on it. On weapon hits.",
+    "concArrows": "Added: you’re concentrating on it. On shots with the ammunition you cast it on.",
     "removeName": "Remove {name}"
   },
   "check": {
