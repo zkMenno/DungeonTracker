@@ -56,11 +56,21 @@ const { ok, call, until } = watch;
     await home(); await open(A); await rest(); ok('…back in it: the same turn on the DM\'s screen', steps(await srv(A)) === was + 2 && await until(d, ([i, r]) => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(l => l.classList.contains('on')) === i && document.querySelector('#dmturns').textContent.includes('Round ' + r), [(was + 2) % 3, Math.floor((was + 2) / 3) + 1]));
 
     // ── a look back in the campaign while the presses are on their way: the turn never jumps back ──
+    // (the server names a seat's fields in any order: turned round at every other read here)
+    let flip = 0; await d.route('**/api/tables', async r => { const a = await r.fetch(), j = await a.json(); if (flip++ % 2) j.tables.forEach(x => { x.members = (x.members || []).map(m => Object.fromEntries(Object.entries(m).reverse())); }); await r.fulfill({ response: a, json: j }); });
     for (const [ms, back] of [[1500, 1700], [1500, 2300], [4000, 4700]]) {
       was = steps(await srv(A)); await d.route('**/api/tables/turns', async r => { await new Promise(z => setTimeout(z, ms)); await r.continue(); });
       await d.click('#dmnext'); await d.click('#dmnext'); await home(); await d.waitForTimeout(back); await open(A); await d.waitForTimeout(ms * 3 + 2000); const end = steps(await srv(A)), lit = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(l => l.classList.contains('on')));
       ok('Next turn twice, the list, and back after ' + back + ' ms (' + ms + ' ms an answer): two turns on, on the server and here', end === was + 2 && lit === (was + 2) % 3, [was, end, lit]); await d.unroute('**/api/tables/turns'); await rest();
     }
+
+    await d.unroute('**/api/tables');
+
+    // ── a press in the second campaign while the first one's is still on its way ──
+    was = steps(await srv(A)); await d.route('**/api/tables/turns', async r => { if (r.request().postDataJSON().table === A) await new Promise(z => setTimeout(z, 7000)); await r.continue(); });
+    await d.click('#dmnext'); await watch.toTable(d, Z); await d.waitForSelector('.dmtabs'); await dmTab(d, 'combat'); await d.waitForTimeout(1500); await d.click('#dmfight'); await home();
+    ok('New fight in the second campaign while the first one\'s turn is still on its way, then the list: both go out', await onServer(Z, v => v.since > 0) && await onServer(A, v => steps(v) === was + 1), [await srv(Z), was, await srv(A)]); await d.unroute('**/api/tables/turns');
+    await open(A); await rest();
 
     // ── a laptop that slept on the list: the fight the server cleared meanwhile doesn't come back ──
     await d.route('**/api/tables/turns', r => r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"busy"}' })); await d.click('#dmnext'); await until(d, () => /Not sent yet/.test(document.querySelector('#dmturns').textContent)); await home();

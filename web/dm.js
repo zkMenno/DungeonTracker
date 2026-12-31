@@ -70,7 +70,7 @@
     initEdit: null, initDraft: {}, initBad: false,   // #274 A: the player whose number is being changed, typed boxes' text, a refused entry
     ask: null,                             // a yes/no waiting in place: {k: 'kick', character, name} or {k: 'code'} (table card); focus goes to Cancel, so a second Enter never confirms
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
-    sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
+    sent: '', sending: false, unsent: false, pressed: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
     off: {}, offAsk: {}, offT: 0, keys: null, slid: '',   // characters that left the table (offTable), the order's rows as last drawn (curIdx)
     srvAt: {}, readFor: '', rows: '', later: null,   // #863: the newest server time heard per table, the table whose order was read at load, the rows last sent, a change heard while sending
@@ -155,14 +155,14 @@
     // the same table again (after New code, ✕ or a reload of the list): keep its feeds and listeners. Listening
     // afresh to the same feeds dropped the live rolls until the page was reloaded (the old listener's late
     // unsubscribe took the new one with it; UX review, 8 Nov)
-    if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
+    if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; if (!left.has(t.id)) turnsAdopt(t.turns); return paint(); }   // (a press kept from before goes first, #1262)
     if (!t && !st.cur) return paint();
     if (st.cur) turnsLeave();
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     const first = !!fresh && !st.cur;   // the page just opened
     // what was open in the campaign left stays behind (a "Delete?" asked there must not show for the next one)
     Object.assign(st, { tab: '', dice: false, leaving: false, ask: null, tableMsg: '', joinQr: false, initEdit: null, initDraft: {}, initBad: false });
-    clearTimeout(st.offT); st.offAsk = {}; st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
+    clearTimeout(st.offT); st.offAsk = {}; st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = st.pressed = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
     if (!t) { foes.look(); return paint(); }   // the list: nothing to follow, and another tab may have the fight
     store.set('dm-table', t.id); if (!left.has(t.id)) turnsAdopt(t.turns); else if (st.sending !== t.id) leftSend(t.id);   // (what was pressed here before goes first)
     listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first); listenSeats(t.id);
@@ -623,7 +623,7 @@
   // key: whose turn it is (rowKey below), so a row above it leaving the order (an enemy Down) doesn't move the turn
   // on to the next one (#64); cur, the place in the list, is what the players get and the fallback when the key is gone
   const turnsGet = tid => { try { const o = JSON.parse(store.get(turnsKey(tid)) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '', ...(Number.isInteger(o.pc) ? { pc: o.pc, pn: String(o.pn || '') } : {}), ...(o.p === undefined ? {} : { p: o.p }) }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
-  const turnsSet = o => store.set(turnsKey(), JSON.stringify(Object.assign(o, { at: Date.now() })));
+  const turnsSet = o => { st.pressed = true; store.set(turnsKey(), JSON.stringify(Object.assign(o, { at: Date.now() }))); };
   // the fights a press now comes after: the last one heard from the server (running or ended), and those pressed here it never answered for
   const pressedAfter = T => [...new Set([heardAll(st.cur.id).f, ...((T.p && T.p.from) || []), T.p && T.p.ends, T.on && T.since].filter(Boolean))].slice(-50);
   // the server runs fight since: a New fight isn't new there any more (an Undo stays until its own send is answered)
@@ -766,7 +766,7 @@
   const left = new Map(), leftBusy = new Set(), stepOf = v => v ? [v.since, v.round, v.cur].join() : '';
   function turnsLeave(){
     const tid = st.cur.id, T = turnsGet(), B = left.get(tid), busy = leftBusy.has(tid); if (!st.loaded.table || !st.loaded.dm || st.readFor !== tid) return leftSend(tid);
-    const on = st.sending === tid; if ((!on && !busy && !st.unsent) || (!T.on && (!T.at || T.p === null))) return;   // (only what was tried: a campaign just looked at owes nothing, and its fight may be gone on the server)
+    const on = st.sending === tid; if ((!on && !busy && !st.unsent && !st.pressed) || (!T.on && (!T.at || T.p === null))) return;   // (only what was tried or pressed: a campaign just looked at owes nothing, and its fight may be gone on the server)
     const body = turnsPublic(), dm = turnsDm(), sig = tid + JSON.stringify([body, dm]); if (sig === st.refused || (!on && sig === st.sent) || (busy && B && B.sig === sig)) return;
     left.set(tid, { sig, T, body, dm, base: st.srvAt[tid], going: on ? st.going : busy && B ? stepOf(B.body) : '', wait: 0, held: 0, t: 0 }); if (!on) leftSend(tid);
   }
