@@ -10,6 +10,8 @@
 //
 //   - keepUserName (#230) keeps users.name as it was on a player's own account change.
 //
+//   - saveChangedOnly (#1207) keeps one save of an account from undoing another.
+//
 //   - enrichPlay, guardListQuery and guardSubQuery (#766): a DM's gift stays private to its sheet, and no search can
 //     name it (server/play_dm_strip.go).
 //
@@ -27,9 +29,19 @@ func registerRecordHooks(app core.App) {
 	app.OnRecordEnrich("characters").BindFunc(enrichCharacter)
 	app.OnRecordAuthRequest("users").BindFunc(logSignIn)
 	app.OnRecordUpdateRequest("users").BindFunc(keepUserName)
+	app.OnRecordUpdate("users", "staff").BindFunc(saveChangedOnly)
 	app.OnRecordEnrich("play").BindFunc(func(e *core.RecordEnrichEvent) error { return enrichPlay(app, e) })
 	app.OnRecordsListRequest().BindFunc(guardListQuery)
 	app.OnRealtimeSubscribeRequest().BindFunc(guardSubQuery)
+}
+
+// saveChangedOnly: a save of a player or staff account writes only the fields it changed. PocketBase writes every field by
+// default, so a save that had read the account just before "Sign out everywhere" and landed just after it put the old
+// token key back: the ended sessions worked again and the new one didn't (#1207, tools/test/web/signintwicetest.py).
+// A route that sets a field to a value it may already have reads the account in the same transaction.
+func saveChangedOnly(e *core.RecordEvent) error {
+	e.Record.IgnoreUnchangedFields(true)
+	return e.Next()
 }
 
 // keepUserName: a player's own change to their account leaves users.name empty (empty since #84), so the Privacy
