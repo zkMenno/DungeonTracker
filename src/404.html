@@ -1,10 +1,11 @@
 <!-- The "page not found" page: tools/build.js wraps it in the site's head, top bar and footer as web/404.html, and
      server/pocketbase-main.go serves it, with status 404, for any address that is no file, no sheet link and not under
-     /api/ or /_/. It can show at any address, so every path in it is absolute. The d20 showing a 1 is the joke: a
-     natural 1. Texts: common.notFound in src/text/common.json. -->
+     /api/ or /_/. It can show at any address, so every path in it is absolute. The painting (web/home.css .lostart,
+     #1215) sits beside the card, as on the Support page. Texts: common.notFound in src/text/common.json. -->
 <main class="lost">
+  <div class="supportpanel">
+  <div class="supportart lostart" aria-hidden="true"></div>
   <div class="lostcard">
-    <div class="lostdie" aria-hidden="true"><svg viewBox="0 0 100 100"><use href="#d20"/></svg><span>1</span></div>
     <p class="eyebrow">{{common.notFound.eyebrow}}</p>
     <h1 class="lost-title">{{common.notFound.title}}</h1>
     <p class="lede">{{common.notFound.text}}</p>
@@ -12,5 +13,6 @@
       <a class="btn trybtn" href="#try">{{common.notFound.try}}</a>
       <a class="btn cta" href="/"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{common.notFound.home}}</a>
     </div>
+  </div>
   </div>
 </main>
