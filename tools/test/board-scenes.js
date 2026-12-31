@@ -22,10 +22,11 @@ ok('a stored list keeps art stickers', S.cleanStickers([{ id: 'kaaaaaaa', s: 'a:
   const fs = require('fs'), path = require('path'), A = require('../../server/pb_hooks/board_art.js'), dir = path.join(__dirname, '../../web/art/tokens');
   const files = ['props', 'effects'].flatMap(s => fs.readdirSync(path.join(dir, s)).filter(f => f.endsWith('.webp')).map(f => s + '/' + f.slice(0, -5)));
   ok('board_art.js lists exactly the props and effects pictures (else: node tools/art/board-art.js)', files.length === A.LIST.length && files.every(k => A.has(k)), files.length + ' files, ' + A.LIST.length + ' listed');
-  ok('every art sticker has a name, a category and a size', A.LIST.every(a => a[1] && A.CATS[a[2]] && a[3] >= 1 && a[3] <= 8));
+  ok('every art sticker has a name, a category and a size', A.LIST.every(a => a[1] && A.CATS[a[2]] && a[3] >= 1 && a[3] <= 14));
+  ok('the ships start at the size they are drawn for (#1230)', ['ship-galleon', 'airship', 'airship-deck', 'longship'].map(k => A.LIST.find(a => a[0] === 'props/' + k)[3]).join() === '14,12,12,10');
 }
 for (const [why, raw] of [['an unknown name', { s: 'b:dragon', x: 0, y: 0 }], ['markup', { s: '<img>', x: 0, y: 0 }], ['a short record id', { s: 'u:abc', x: 0, y: 0 }],
-  ['off the board', { s: 'b:door', x: 501, y: 0 }], ['too small', { s: 'b:door', x: 0, y: 0, w: 0.2 }], ['too big', { s: 'b:door', x: 0, y: 0, w: 9 }],
+  ['off the board', { s: 'b:door', x: 501, y: 0 }], ['too small', { s: 'b:door', x: 0, y: 0, w: 0.2 }], ['too big', { s: 'b:door', x: 0, y: 0, w: 14.1 }],
   ['half a turn as 2.5', { s: 'b:door', x: 0, y: 0, r: 2.5 }], ['a number as text', { s: 'b:door', x: '', y: 0 }], ['not an object', 'b:door']])
   ok('refused: ' + why, throws(() => S.checkSticker(raw, 'kabcdefg')));
 let r = S.putSticker([], { s: 'b:chest', x: 1, y: 1 }, 'kaaaaaaa');
@@ -37,6 +38,8 @@ const full = Array.from({ length: 60 }, (_, i) => ({ id: 'k' + String(i).padStar
 ok('a 61st is refused', S.putSticker(full, { s: 'b:rock', x: 0, y: 1 }, 'kxxxxxxx').err === 'stickerFull');
 ok('a stored list: broken entries and twins dropped', S.cleanStickers([{ id: 'kaaaaaaa', s: 'b:door', x: 0, y: 0 }, { id: 'kaaaaaaa', s: 'b:door', x: 1, y: 0 }, { id: 'x', s: 'b:door', x: 0, y: 0 }, null]).length === 1);
 ok('the DM\'s own ones it uses', JSON.stringify(S.ownIds([{ id: 'kaaaaaaa', s: 'u:abcdefghij12345', x: 0, y: 0 }, { id: 'kbbbbbbb', s: 'b:door', x: 0, y: 0 }])) === '["abcdefghij12345"]');
+ok('a ship of 14 squares is taken, and a stored one stays through the next change (#1230)', S.checkSticker({ s: 'b:door', x: -500, y: 3, w: 14 }, 'k0000001').w === 14
+  && S.putSticker([{ id: 'k0000001', s: 'b:door', x: 0, y: 0, w: 14, r: 1 }], { s: 'b:door', x: 2, y: 2 }, 'k0000002').stickers.map(s => s.w).join() === '14,1');
 ok('delete', S.delSticker(full, 'k0000003').length === 59);
 
 // plain text
