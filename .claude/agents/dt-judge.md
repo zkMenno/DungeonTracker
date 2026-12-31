@@ -37,6 +37,7 @@ notes or earlier judge rounds. If the brief holds any of these, ignore them and 
 One line per rubric line, in the brief's order:
 `R2 4 gear-320-light.png: the coin chips sit 2 px lower than the row labels.`
 Then the worst finding with the smallest visible fix, if any. Then `Also seen:` with at most three flaws that no named line
-covers, or "none"; they don't change the verdict. With a Before picture: a flaw that is on both goes in a line `Already there:`
-and doesn't lower a score, except a flaw that the job had to change: score that one. Last line:
+covers, or "none"; they don't change the verdict. For R10, R11 and R12 only, with a Before picture: a flaw that is on
+both goes in a line `Already there:` and lowers no score, unless the job had to change it. On every other line an old flaw
+counts like a new one. Last line:
 `Judge: PASS` (every named line 4 or more) or `Judge: FIX FIRST (<line IDs under 4>)`.

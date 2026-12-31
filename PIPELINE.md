@@ -62,14 +62,15 @@ A reader who didn't build it tries to break it, once per job, before the Ready i
 - The line for the Ready issue or PR: `Review: <mode>, <n> important fixed, <n> nits left with reasons; Re-ran: <commands →
   result>`.
 - **UI jobs also get the judge.** A fresh `dt-judge` sees only the screenshots of the states the Eval names (the whole screen,
-  one at 412 x 915), the before picture of a changed screen with one line that says what the job had to change, the Facts of each state, the rubric lines
-  (DESIGN.md §11, "Which lines"), the reference and the anti-reference; for copy-only jobs the R8 line and the texts. Every named line
+  one at 412 x 915), the before picture of a changed screen with one line that says what the job had to change, the Facts
+  of each state, the rubric lines (DESIGN.md §11, "Which lines"), the reference and the anti-reference; for copy-only jobs the R8 line and the texts. Every named line
   scores 4 or more. The line: `Judge: <line scores>; PASS on <head>`. A pass counts for that head: after a later change to
   the look (a clean merge of staging doesn't count), a judge scores only the lines it touches, on new screenshots, and names
   the new head; that look is not a new round. Landing under 4 needs Menno's yes in chat, never the 30-minute default:
   `Judge: <line scores>; accepted by Menno, <date>`. No Eval in the job: write a short one first (Job, States, 2–3 rubric
-  lines, "Approval: judge only"). A flaw that is on the before picture too, and that
-  the job didn't have to fix, doesn't lower a score: the judge lists it under "Already there", and the builder puts it in one `Job:` issue for that screen. A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until the
+  lines, "Approval: judge only"). For R10, R11 and R12 only: a flaw that is on the before
+  picture too, and that the job didn't have to fix, goes under "Already there" and lowers no score; the builder puts it in
+  one `Job:` issue for that screen. A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until the
   January prune: the Feedback hub's small fixes.
 
 ## 6. Gates
