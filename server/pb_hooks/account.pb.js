@@ -10,7 +10,8 @@
 // signed-in phone), and the old address gets a notice afterwards.
 // Pending codes live in $app.store() (memory, lost on restart): 10 minutes, 3 tries, one use, one request per minute.
 // Each handler runs in its own VM, so every constant and helper is defined inside the handler that uses it.
-// Every route that changes the password or email answers with a fresh token: PocketBase ends the old sessions.
+// Every route that changes the password or email answers with a fresh token: a new token key ends the old sessions. Each
+// one asks session_utils.js live() first and again in its transaction, so an ended session never gets a new token (#1207).
 
 // ── Google, Apple, Discord or Twitch while signed in: only to link that login, with a permission from an emailed code ──
 // PocketBase attaches a provider login to whoever is signed in when the OAuth2 call arrives (its "fallback" record).
@@ -134,41 +135,59 @@ routerAdd("POST", "/api/account/code", (e) => {
 // below, #453), and the answer carries no new token. A "link" code changes nothing either: its answer carries the key that
 // lets this browser link one login of that service in the next 10 minutes (the sign-in hook at the top, #1083).
 routerAdd("POST", "/api/account/confirm", (e) => {
-  const body = e.requestInfo().body || {}, key = "acct:" + e.auth.id, raw = String($app.store().get(key) || "");
-  if (!raw) throw new BadRequestError("{{plain:server.account.askForACode}}");
+  const S = require(`${__hooks}/session_utils.js`), store = $app.store();
+  let rec = S.live($app, e);   // before the code is looked at: an ended session neither tries nor uses up the owner's code
+  const body = e.requestInfo().body || {}, key = "acct:" + e.auth.id, raw = String(store.get(key) || "");
+  // asked in a transaction, so after a twin of this request that is saving right now: its answer is "signed out", not "wrong code"
+  const no = text => { $app.runInTransaction(tx => { S.live(tx, e); }); throw new BadRequestError(text); };
+  if (!raw) no("{{plain:server.account.askForACode}}");
   const st = JSON.parse(raw);
-  if (Date.now() - st.at > 10 * 60 * 1000) { $app.store().remove(key); throw new BadRequestError("{{plain:server.account.thatCodeHasExpired}}"); }
+  if (Date.now() - st.at > 10 * 60 * 1000) { store.remove(key); throw new BadRequestError("{{plain:server.account.thatCodeHasExpired}}"); }
   const pw = String(body.password || "");
   if (st.purpose === "password" && (pw.length < 8 || pw.length > 72)) throw new BadRequestError("{{plain:server.account.passwordsAre8To}}");
   // each try is counted before the code is compared, in one atomic step (setFunc), so tries sent all at once can't
   // slip past the three (security review 30 Oct, as for the sign-in codes)
   let n = 0;
-  $app.store().setFunc(key, old => { if (!old) return old; const x = JSON.parse(String(old)); x.tries = (x.tries || 0) + 1; n = x.tries; return JSON.stringify(x); });
-  if (!n || n > 3) { $app.store().remove(key); throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}"); }
+  store.setFunc(key, old => { if (!old) return old; const x = JSON.parse(String(old)); x.tries = (x.tries || 0) + 1; n = x.tries; return JSON.stringify(x); });
+  if (!n) no("{{plain:server.account.askForACode}}");   // a twin has just used the code
+  if (n > 3) { store.remove(key); throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}"); }
   if (String(body.code || "").trim() !== st.code || (st.code2 && String(body.code2 || "").trim() !== st.code2)) {
-    if (n >= 3) $app.store().remove(key);
+    if (n >= 3) store.remove(key);
     throw new BadRequestError(n >= 3 ? "{{plain:server.account.tooManyWrongCodes}}" : (st.code2 ? "{{plain:server.account.oneOfTheCodes}}" : "{{plain:server.account.thatCodeIsnT}}"));
   }
-  if (st.purpose === "delete") {
-    $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id); $app.store().set("del-ok:" + e.auth.id, String(Date.now()));
-    return e.json(200, { ok: true, purpose: "delete" });
+  // a right code works once: taken in one atomic step, in the transaction of the change it allows, so two different
+  // answers with it sent at once (two passwords, say) can't both go through. The new password is hashed before, so the
+  // database isn't held for it
+  if (st.purpose === "password") rec.setPassword(pw);
+  const old = rec.email(), hashed = rec.getRaw("password"); let mine = false, taken = false;
+  const take = () => { store.setFunc(key, x => { mine = !!x; return ""; }); return mine; };
+  try {
+    $app.runInTransaction(tx => {
+      rec = S.live(tx, e);
+      if (!take()) throw new BadRequestError("{{plain:server.account.askForACode}}");
+      if (st.purpose === "delete") store.set("del-ok:" + e.auth.id, String(Date.now()));
+      if (st.purpose === "delete" || st.purpose === "link") return;
+      if (st.purpose === "password") { rec.setRaw("password", hashed); rec.set("pw_set", true); }
+      else {
+        try { tx.findAuthRecordByEmail("users", st.to); taken = true; } catch (_) {}
+        // signed up by someone else since the code went out: a plain refusal that doesn't say why (no account lookups)
+        if (taken) throw new BadRequestError("{{plain:server.account.thatEmailCanT}}");
+        rec.setEmail(st.to); rec.setVerified(true);
+      }
+      rec.refreshTokenKey(); tx.save(rec);
+    });
+  } catch (err) {
+    // a password or address the save refuses gives the code back (its tries still counted): another can be typed with it
+    if (mine && !taken) store.setFunc(key, now => now || JSON.stringify(Object.assign(st, { tries: n })));
+    throw err;
   }
+  store.remove(key); store.remove("acct-ask:" + e.auth.id);   // done: a new request may follow straight away
+  if (st.purpose === "delete") return e.json(200, { ok: true, purpose: "delete" });
   if (st.purpose === "link") {
     const pass = $security.randomString(32);
-    $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id);
-    require(`${__hooks}/link_utils.js`).give($app.store(), e.auth.id, st.provider, pass, Date.now());
+    require(`${__hooks}/link_utils.js`).give(store, e.auth.id, st.provider, pass, Date.now());
     return e.json(200, { ok: true, purpose: "link", key: pass });
   }
-  const rec = $app.findRecordById("users", e.auth.id);
-  if (st.purpose === "password") { rec.setPassword(pw); rec.set("pw_set", true); }
-  else {
-    let taken = false; try { $app.findAuthRecordByEmail("users", st.to); taken = true; } catch (_) {}
-    // signed up by someone else since the code went out: a plain refusal that doesn't say why (no account lookups)
-    if (taken) { $app.store().remove(key); throw new BadRequestError("{{plain:server.account.thatEmailCanT}}"); }
-    rec.setEmail(st.to); rec.setVerified(true);
-  }
-  const old = e.auth.email();
-  $app.save(rec); $app.store().remove(key); $app.store().remove("acct-ask:" + e.auth.id);   // done: a new request may follow straight away
   if (st.purpose === "email") {   // a heads-up to the address the account just left (best effort)
     const s = $app.settings().meta;
     try { $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: old }],
@@ -176,7 +195,7 @@ routerAdd("POST", "/api/account/confirm", (e) => {
       html: (u => u.layout({ title: "{{plain:emails.moved.title}}", lead: "{{emails.moved.lead email=" + u.esc(st.to) + "}}",
         note: "{{emails.moved.note}}" }))(require(`${__hooks}/mail_utils.js`)) })); } catch (_) {}
   }
-  // a new email or password signs out old sessions (PocketBase rotates the token key): hand this one a fresh token
+  // a new email or password signs out old sessions (a new token key): hand this one a fresh token
   return e.json(200, { ok: true, purpose: st.purpose, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
 
@@ -215,13 +234,18 @@ onRecordDeleteRequest((e) => {
 // Outside those windows the answer is "fresh-code-needed" and the page asks for a code (POST /code, then /confirm).
 // otp_at is cleared afterwards, so one code sign-in allows one password.
 routerAdd("POST", "/api/account/first-password", (e) => {
-  const rec = $app.findRecordById("users", e.auth.id), pw = String((e.requestInfo().body || {}).password || "");
-  const at = rec.getDateTime("otp_at"), window = rec.getBool("pw_set") ? 15 * 60 * 1000 : 60 * 60 * 1000;
-  if (at.isZero() || Date.now() - at.unix() * 1000 > window) throw new BadRequestError("fresh-code-needed");
+  const S = require(`${__hooks}/session_utils.js`), pw = String((e.requestInfo().body || {}).password || "");
+  const fresh = r => { const at = r.getDateTime("otp_at"), window = r.getBool("pw_set") ? 15 * 60 * 1000 : 60 * 60 * 1000;
+    if (at.isZero() || Date.now() - at.unix() * 1000 > window) throw new BadRequestError("fresh-code-needed"); };
+  let rec = S.live($app, e); fresh(rec);
   if (pw.length < 8 || pw.length > 72) throw new BadRequestError("{{plain:server.account.passwordsAre8To}}");
-  rec.setPassword(pw); rec.set("pw_set", true);
-  rec.set("otp_at", null);   // one password per code sign-in
-  $app.save(rec);
+  rec.setPassword(pw); const hashed = rec.getRaw("password");   // (hashed before the transaction, so the database isn't held for it)
+  $app.runInTransaction(tx => {
+    rec = S.live(tx, e); fresh(rec);
+    rec.setRaw("password", hashed); rec.set("pw_set", true);
+    rec.set("otp_at", null);   // one password per code sign-in
+    rec.refreshTokenKey(); tx.save(rec);
+  });
   return e.json(200, { ok: true, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
 
@@ -229,8 +253,8 @@ routerAdd("POST", "/api/account/first-password", (e) => {
 // POST /api/account/signout-all → {ok, email, token, record}
 // Signs out every other device: a new token key ends every session, then this device gets a fresh token.
 routerAdd("POST", "/api/account/signout-all", (e) => {
-  const rec = $app.findRecordById("users", e.auth.id);
-  rec.refreshTokenKey(); $app.save(rec);
+  let rec = null;
+  $app.runInTransaction(tx => { rec = require(`${__hooks}/session_utils.js`).live(tx, e); rec.refreshTokenKey(); tx.save(rec); });
   return e.json(200, { ok: true, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
 
@@ -238,9 +262,10 @@ routerAdd("POST", "/api/account/signout-all", (e) => {
 // Back to emailed codes only. A random password nobody knows replaces the old one (which also ends other sessions);
 // this device gets a fresh token.
 routerAdd("POST", "/api/account/remove-password", (e) => {
-  const rec = $app.findRecordById("users", e.auth.id);
-  if (!rec.getBool("pw_set")) throw new BadRequestError("{{plain:server.account.youDonTHave}}");
-  rec.setRandomPassword(); rec.set("pw_set", false); $app.save(rec);
+  const S = require(`${__hooks}/session_utils.js`), has = r => { if (!r.getBool("pw_set")) throw new BadRequestError("{{plain:server.account.youDonTHave}}"); };
+  let rec = S.live($app, e); has(rec);
+  rec.setRandomPassword(); const hashed = rec.getRaw("password");   // (hashed before the transaction)
+  $app.runInTransaction(tx => { rec = S.live(tx, e); has(rec); rec.setRaw("password", hashed); rec.set("pw_set", false); rec.refreshTokenKey(); tx.save(rec); });
   return e.json(200, { ok: true, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
 
