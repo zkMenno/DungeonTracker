@@ -537,7 +537,7 @@ h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:i
 .growcard > p{margin:0 0 8px}
 .growcard > p:last-child{margin-bottom:0}
 .grownext{padding:8px 12px;border-radius:10px;background:var(--brass-soft);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line))}
-.growahead{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;margin-top:4px}
+.growahead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-top:4px}
 /* Grow's choices (Look ahead, ASI or feat) as separate rounded buttons like the app's other pickers, not one joined bar (Menno, 8 Nov) */
 .seg.growseg{border:0;background:none;border-radius:0;overflow:visible;display:inline-flex;flex-wrap:wrap;gap:6px}
 .seg.growseg button{min-height:44px;min-width:44px;padding:8px 14px;font-size:var(--fs-ui);border:1px solid var(--line);border-radius:999px;background:var(--raised)}
