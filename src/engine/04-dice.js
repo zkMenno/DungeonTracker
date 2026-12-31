@@ -121,8 +121,8 @@ function fitDock(){ if (measureLater(fitDock)) return; const tp = document.query
   // desktop: line the tab bar up with the tabbed column
   const tw = document.querySelector('.top .wrap'); if (pn && tw && innerWidth >= 1040) { const r = pn.getBoundingClientRect(); if (r.width) document.documentElement.style.setProperty('--paneL', Math.max(0, Math.round(r.left - tw.getBoundingClientRect().left - parseFloat(getComputedStyle(tw).paddingLeft)))+'px'); } }
 window.addEventListener('resize', () => { fitDock(); });
-// arrows that point the way the steps move: up/down on desktop, left/right on phones
-const navArrow = dir => deskFine() ? (dir==='back' ? '↓' : '↑') : (dir==='back' ? '←' : '→');
+// arrows that point the way the steps go, the same on a phone and a computer (#1289)
+const navArrow = dir => dir==='back' ? '←' : '→';
 // On desktop the header drawer, menu, rest and Quick roll boxes are modal windows: returns the open one, or null.
 // (On phones they are inline panels, so this is always null there.)
 const modalBox = () => deskFine() ? ['#restbox','#menubox','#rollbox','#hpedit'].map(q => $(q)).find(b => b && !b.hidden) : null;
@@ -159,8 +159,8 @@ function paneSync(){ document.body.classList.toggle('winopen', !!modalBox());
 if (window.MutationObserver) new MutationObserver(ms => { if (ms.some(m => PANE_BOXES.includes('#' + m.target.id) || m.target.id === 'dock')) paneSync(); })
   .observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
 addEventListener('resize', paneSync, { passive: true });
-// a step button label: arrow after the text, except the ← back arrow on phones, which goes before it
-const navLabel = (dir, t) => deskFine() || dir!=='back' ? t+' '+navArrow(dir) : navArrow(dir)+' '+t;
+// a step button label: arrow after the text, except the ← back arrow, which goes before it
+const navLabel = (dir, t) => dir!=='back' ? t+' '+navArrow(dir) : navArrow(dir)+' '+t;
 
 // ── The roll dock ──────────────────────────────────────────────────────────────────────────────────────────
 // Keyboard focus (edge-screens test, 8 Nov 2026: each step redrew the card and focus fell back to the page, so the next
