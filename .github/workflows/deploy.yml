@@ -52,7 +52,7 @@ env:
   WEB_PART: ${{ (github.event_name == 'schedule' || inputs.browser) && 'all' || 'server' }}
   PUBLIC_URL: ${{ github.ref_name == 'staging' && 'https://staging.dungeontracker.com' || 'https://dungeontracker.com' }}
 # One queue per kind of run (#739). GitHub keeps only ONE waiting run per group, so with one shared `deploy` group each
-# staging push cancelled the waiting live run. Now: browser runs (schedule, or by hand with "browser") in `browser-<branch>`, so two branches don't wait for each other;
+# staging push cancelled the waiting live run. Now: browser runs (schedule, or by hand with "browser") in `browser`: one complete suite at a time, because two would take all 20 machines and a landing would wait;
 # staging (push or by hand: both deploy) in `deploy-staging`; main pushes (live) in `deploy-main`; any other run by hand
 # (tests only) in `test-<branch>`. A newer staging push still replaces a WAITING older one; a running one always finishes
 # (cancel-in-progress false: no half-done deploy). Live and staging runs now overlap, but their two deploying jobs
@@ -61,7 +61,7 @@ env:
 # go at a time, so at most one live and one staging job ever want it (#739 spec).
 concurrency:
   group: >-
-    ${{ (github.event_name == 'schedule' || inputs.browser) && format('browser-{0}', github.ref_name) ||
+    ${{ (github.event_name == 'schedule' || inputs.browser) && 'browser' ||
     github.ref_name == 'staging' && 'deploy-staging' ||
     (github.event_name == 'push' && github.ref_name == 'main') && 'deploy-main' ||
     format('test-{0}', github.ref_name) }}

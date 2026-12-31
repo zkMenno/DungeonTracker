@@ -64,5 +64,12 @@ if (parts) {
       && run.length === 1 && run[0].env.SHARD === '${{ matrix.part }}/${{ strategy.job-total }}' && run[0].run.trim().endsWith(' bash tools/test.sh "$WEB_PART" "--shard=$SHARD"')
       && [j, run[0]].every(x => !('continue-on-error' in x)) && !run[0].if, { p, matrix: Object.keys(m) });
   }
+  // the run by hand never deploys, and the complete suite ends with the coverage check over all parts
+  const jobs = yaml.load(fs.readFileSync(path.join(dir, '../../.github/workflows/deploy.yml'), 'utf8')).jobs, c = jobs.coverage || { steps: [] };
+  ok('shards: deploy.yml: a run by hand with "browser", or on schedule, never deploys', /^!cancelled\(\) && needs\.test\.result == 'success' && github\.event_name != 'schedule' && !inputs\.browser &&\s/.test(jobs['build-deploy'].if), jobs['build-deploy'].if);
+  ok('shards: deploy.yml: the coverage job checks all parts together', c.needs === 'test' && !('continue-on-error' in c)
+    && c.if === "${{ !cancelled() && needs.test.result == 'success' && (github.event_name == 'schedule' || inputs.browser) }}"
+    && c.steps.at(-1)?.run === 'COVERAGE_REQUIRE=engine node tools/coverage.js check engine coverage-pack' && c.steps.every(s => !s.if && !s['continue-on-error'])
+    && jobs.test.steps.some(s => /upload-artifact/.test(s.uses || '') && s.with['if-no-files-found'] === 'error' && /coverage-pack/.test(s.with.path)), c);
   process.exit(bad);
 }
