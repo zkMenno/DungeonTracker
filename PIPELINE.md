@@ -62,7 +62,7 @@ A reader who didn't build it tries to break it, once per job, before the Ready i
 - The line for the Ready issue or PR: `Review: <mode>, <n> important fixed, <n> nits left with reasons; Re-ran: <commands →
   result>`.
 - **UI jobs also get the judge.** A fresh `dt-judge` sees only the screenshots of the states the Eval names (the whole screen,
-  one at 412 x 915), the before picture of a changed screen, the Facts of each state, the rubric lines
+  one at 412 x 915), the before picture of a changed screen with one line that says what the job had to change, the Facts of each state, the rubric lines
   (DESIGN.md §11, "Which lines"), the reference and the anti-reference; for copy-only jobs the R8 line and the texts. Every named line
   scores 4 or more. The line: `Judge: <line scores>; PASS on <head>`. A pass counts for that head: after a later change to
   the look (a clean merge of staging doesn't count), a judge scores only the lines it touches, on new screenshots, and names
