@@ -321,7 +321,7 @@
   // the toast's Undo lays the same line or light again, with its own id, on the map as it is then
   function removeOne(m, at) {
     const k = at.i ? 'walls' : 'lights', it = m[k].find(x => x.i === (at.i || at.l)); if (!it) return;
-    edit(m, { [k]: { rm: [it.i] } }, () => B.menu.gone(nameOf(at, it), () => { const now = st.maps.find(x => x.id === m.id); if (now) edit(now, { [k]: { add: [it] } }); }));
+    edit(m, { [k]: { rm: [it.i] } }, () => B.menu.gone(nameOf(at, it), () => { const now = st.maps.find(x => x.id === m.id); if (now && !now[k].some(x => x.i === it.i)) edit(now, { [k]: { add: [it] } }); }));
   }
   function removeSel() {
     const m = st.sel && st.maps.find(x => x.id === st.sel.map); if (!m) return;
