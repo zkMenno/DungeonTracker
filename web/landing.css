@@ -154,7 +154,7 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
    in the tray's empty right side, where the card then appears. They are plain page content: swiping over them
    scrolls the page, only a tap picks them up. */
 /*@include src/throw.css*/
-.throwhint{--fs-read:1rem;--fs-ui:.875rem}   /* the front page keeps its own sizes (#1273) */
+.throwhint{--fs-read:1rem;--fs-small:.875rem}   /* the front page keeps its own sizes (#1273) */
 /* the dice being rolled, as the sheet writes them (throwHtml): brass "d20" with the small d20 icon, "+" between.
    The front page has no .dice / .tplus of its own, so the sheet's (src/app.css) are copied here for the hint only. */
 .throwwhat .dice{font-family:var(--f-num);font-weight:700;color:var(--brass);white-space:nowrap;font-size:1rem}

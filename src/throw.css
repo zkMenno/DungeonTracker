@@ -13,7 +13,7 @@
 .throwtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left}
 .throwtop{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px}
 .throwtop b{font-size:var(--fs-read)}
-.throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:var(--fs-ui)}
+.throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:var(--fs-small)}
 /* the keyboard hint under "Drag and let go to roll": small on purpose, two lines at most */
 .throwwhat{display:inline-flex;flex-wrap:wrap;align-items:baseline;row-gap:2px}
 .throwwhat .tpart{white-space:nowrap}
