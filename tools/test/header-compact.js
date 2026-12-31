@@ -51,7 +51,9 @@ withBrowser(async browser => {
   { const t = await sheet(browser, 390);
     const r = await t.evaluate(async () => { hpFx('dmg', 3); const v = document.querySelector('#vitals .hptile .v'), an = v.getAnimations().filter(a => a.animationName === 'hpflash');
       const props = [...new Set(an.flatMap(a => a.effect.getKeyframes().flatMap(Object.keys)))].filter(k => !/offset|easing|composite/i.test(k)).sort(); const ms = Math.max(0, ...an.map(a => +a.effect.getTiming().duration));
-      const on = v.classList.contains('hpflash'); await new Promise(f => setTimeout(f, 800)); return { on, off: !v.classList.contains('hpflash'), props, ms }; });
+      const on = v.classList.contains('hpflash'), c = getComputedStyle(v), lum = x => { const [a, b, d] = x.match(/[\d.]+/g).map(n => { n /= 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * a + .7152 * b + .0722 * d; };
+      const A = lum(c.color), B = lum(c.backgroundColor), ratio = (Math.max(A, B) + .05) / (Math.min(A, B) + .05), red = c.color !== getComputedStyle(v.closest('.hptile')).color; await new Promise(f => setTimeout(f, 800)); return { on, off: !v.classList.contains('hpflash'), props, ms, ratio, red }; });
+    check('an HP change shows its own colour on the tile, 4.5:1', r.red && r.ratio >= 4.5, r);
     check('an HP change flashes with opacity and transform only, under 300 ms, and is over within 0.8 s', r.on && r.off && r.ms > 0 && r.ms < 300 && r.props.join() === 'opacity,transform', r); await t.close2(); }
   // a computer: one header row, nothing slides, nothing scrolls
   const q = await sheet(browser, 1280);

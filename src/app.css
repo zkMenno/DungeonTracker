@@ -2541,6 +2541,7 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .askadv{margin-top:10px}
 .askadv .sw::after{content:"";position:absolute;inset:-7px -4px}   /* a 44 px tap area round the 30 px switch */
 .hpflash{animation:hpflash var(--t-sheet) var(--ease-out);color:var(--fx)}   /* the colour stays 0.6 s (hpFx, §12); only opacity and scale move (DESIGN.md §4, #1273) */
+.hptile .v.hpflash{color:var(--fx);background:var(--raised);border-radius:6px}   /* on the filled tile the colours need the card's own ground (heal was green on green) */
 .hpflash.fx-dmg{--fx:var(--hp)} .hpflash.fx-heal{--fx:var(--good)} .hpflash.fx-temp{--fx:var(--sea)}
 @keyframes hpflash{from{opacity:.4;transform:scale(1.08)}}
 @media (prefers-reduced-motion:reduce){.hpflash{animation:none}}   /* the colour alone */
