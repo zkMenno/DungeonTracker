@@ -64,10 +64,10 @@ const B = watch.B, OUT = process.env.OUT || '/tmp/verify';
     const two = (await call(d, '/api/tables', { name: 'Second table', dm: true })).j; await call(p, '/api/tables/join', { code: two.code, character: p.cid }); await p.evaluate(id => srBoot(id), tid);
     await call(d, '/api/tables/codm', { table: two.table.id, character: p.cid }); await p.evaluate(id => srSetTable(id), two.table.id); ok('…at another table the line is right after switching to it', await named(p, true) && /Second table/.test(await line(p)), await line(p));
     // a turn there: said once, not again after a look at the other table
-    const order = cur => call(d, '/api/tables/turns', { table: two.table.id, turns: { since: SINCE, round: 1, cur, list: [{ n: 'Goblin', t: 15, c: '' }, { n: 'Pip', t: 10, c: p.cid }] } }), SINCE = Date.now();
-    const o1 = await order(0); await watch.until(p, () => TR.turns && TR.turns.cur === 0, null, 5000); await order(1); const came = await watch.until(p, () => TR.turns && TR.turns.cur === 1, null, 5000);
-    const back = await p.evaluate(([a, b]) => { const got = []; srSetTable(a); srSetTable(b); got.push(TR.turns && TR.turns.cur); return got; }, [tid, two.table.id]);
-    ok('…back at a table whose turn moved meanwhile: the strip has the newest turn at once', o1.s === 200 && came && back[0] === 1, [o1.s, came, back]);
+    const putTurn = cur => call(d, '/api/tables/turns', { table: two.table.id, turns: { since: SINCE, round: 1, cur, list: [{ n: 'Goblin', t: 15, c: '' }, { n: 'Pip', t: 10, c: p.cid }] } }), SINCE = Date.now();
+    const o1 = await putTurn(0); await watch.until(p, () => TR.turns && TR.turns.cur === 0, null, 5000); await putTurn(1); const came = await watch.until(p, () => TR.turns && TR.turns.cur === 1, null, 5000);
+    const shown = await p.evaluate(([a, b]) => { const got = []; srSetTable(a); srSetTable(b); got.push(TR.turns && TR.turns.cur); return got; }, [tid, two.table.id]);
+    ok('…back at a table whose turn moved meanwhile: the strip has the newest turn at once', o1.s === 200 && came && shown[0] === 1, [o1.s, came, shown]);
     await p.evaluate(id => srSetTable(id), tid); ok('…and gone when switching back', await named(p, false)); await call(d, '/api/tables/delete', { table: two.table.id }); await p.evaluate(id => srBoot(id), tid);
     // the sheet reads its tables again (as after Verify or a new code) and keeps its listener: the line must still follow
     await p.evaluate(() => srBoot('')); await d.waitForFunction(() => !document.querySelector('#dmcodmsel').disabled); await d.selectOption('#dmcodmsel', p.cid);
