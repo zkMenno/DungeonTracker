@@ -113,12 +113,15 @@ withBrowser(async browser => {
   check('no spell row says 0 dice, at any level', !rows.bad.length, rows.bad);
   check('True Strike: only its attack at level 4, 1d6 radiant from level 5', !/radiant|, *$/.test(rows.ts) && /d20/.test(rows.ts) && /1d6 .*radiant/.test(rows.t5), rows);
   const strike = async conc => { await p.evaluate(c => { closeRoll(); FEATURES.throwDice = false; ui.rollSpeed = 'quick'; S.conc = c; D.totalLevel = 4; castAt('True Strike', 0, ''); }, conc); await p.waitForFunction(() => cur && cur.t && !cur.veil && !fxBusy);
-    return p.evaluate(() => ({ dmg: !!document.querySelector('#dock [data-act="rolldmg"]'), done: !!document.querySelector('#dock .btn.done') })); };
-  const alone = await strike(null); check('True Strike at level 4 hits: Done, no damage roll of nothing', !alone.dmg && alone.done, alone);
+    return p.evaluate(() => ({ dmg: !!document.querySelector('#dock [data-act="rolldmg"]'), done: !!document.querySelector('#dock .btn.done'), weapon: /your weapon’s damage/.test(document.querySelector('#dock').innerText) })); };
+  const alone = await strike(null); check('True Strike at level 4 hits: Done, no damage roll of nothing, and it says the weapon does the damage', !alone.dmg && alone.done && alone.weapon, alone);
   const hexed = await strike('Hex'); check('… with Hex on there is damage to roll', hexed.dmg && !hexed.done, hexed);
   await p.click('#dock [data-act="rolldmg"]'); await p.waitForFunction(() => cur.dmg && !cur.veil && !fxBusy);
   const card = await p.evaluate(() => [document.querySelector('#dock .dmgn').innerText, document.querySelector('#dock .dmgl').innerText]);
   check('… the card lists Hex alone, no line of 0 dice, and the total is necrotic', /Hex/.test(card[1]) && !/True Strike|0d\d|\+0/.test(card[1]) && /necrotic/i.test(card[0]) && !/radiant|more/i.test(card[0]), card);
+  const says = () => p.evaluate(() => /your weapon’s damage/.test(document.querySelector('#dock').innerText)), a = await says();
+  await p.evaluate(() => { closeRoll(); castAt('Eldritch Blast', 0, ''); }); await p.waitForFunction(() => cur && cur.w.name === 'Eldritch Blast' && cur.t && !cur.veil && !fxBusy);
+  check('… and says to add the weapon’s damage; Eldritch Blast doesn’t', a && !await says(), a);
   check('True Strike: no page errors', !p.errs.length, p.errs); await p.close2();
 
   // ── Monk with a shield or armour ────────────────────────────────────────────────────────────────────────────

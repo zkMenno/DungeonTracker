@@ -566,7 +566,7 @@ function castAt(name, lvl, key){
   if (sp.attack) {
     const g = spellGroups(sp, lvl)[0], n = spellCount(sp, lvl);
     SPELL_W[sp.name] = { name: sp.name, spell: true, ranged: sp.attack === 2, finesse: false, a: st.ab, hit: st.atk,
-      dice: g ? diceTxt(g.x) : '0d4', dmgMod: (g ? g.x.flat + g.mod : 0), dmgType: ((g || (sp.dmg||[])[0] || {}).type||'').replace(/^./, c => c.toUpperCase()), props: [], versatile: null, beams: n, beamWord: spellWord(sp).replace(/s$/,'') };
+      dice: g ? diceTxt(g.x) : '0d4', dmgMod: (g ? g.x.flat + g.mod : 0), dmgType: ((g || (sp.dmg||[])[0] || {}).type||'').replace(/^./, c => c.toUpperCase()), byWeapon: /weapon used in the spell/i.test(sp.text||''), props: [], versatile: null, beams: n, beamWord: spellWord(sp).replace(/s$/,'') };
     return attackGo(sp.name);
   }
   const rider = sp.conc && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;

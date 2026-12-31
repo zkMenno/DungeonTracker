@@ -324,7 +324,7 @@ function curSheetHtml(anim){
   let h = '<span hidden data-flow></span><div class="head"><span class="title">'+esc((o.title||w.name)+modeTxt)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.attack.close}}">×</button></div>';
   const veil = c.veil === view;   // veil: the sheet is up, the dice aren't rolled yet
   if (view==='hit') {
-    h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+'</div>';
+    h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+(w.byWeapon ? '<br>{{rolls.attack.weaponToo}}' : '')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     if (o.why) h += o.why;   // rolled with advantage / disadvantage by itself (attackGo): the conditions or feature that say so
     h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>{{rolls.attack.toHitVsAc}}</small></span>'
@@ -351,7 +351,7 @@ function curSheetHtml(anim){
   } else {
     // 2024 Potent Cantrip (SRD 5.2, School of Evocation): a cantrip's missed attack still does half its damage (#180)
     const ws = D.potent === 2024 && w.spell && spellBy(w.name), potent = !!ws && !ws.level && !!c.t;
-    h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> '+(potent ? (veil ? '{{rolls.attack.potentMiss}}' : '{{rolls.attack.potentMissHalf half='+Math.floor(curDmg()/2)+'}}') : '{{rolls.attack.onlyIfItHit}}')+'</div>';
+    h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> '+(potent ? (veil ? '{{rolls.attack.potentMiss}}' : '{{rolls.attack.potentMissHalf half='+Math.floor(curDmg()/2)+'}}') : w.byWeapon ? '{{rolls.attack.weaponToo}}' : '{{rolls.attack.onlyIfItHit}}')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     // a spell without damage dice has no line of its own: only what adds to it, and the total wears that type (#1261)
     const own = !w.spell || d.wd.length || d.flat, type = own ? w.dmgType : (Object.values(d.rid||{})[0] || {}).type || w.dmgType;
