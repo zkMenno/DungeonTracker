@@ -232,7 +232,7 @@
     try { const n = ((await api('/api/tables')).tables || []).find(x => x.id === t.id); if (n && st.cur && st.cur.id === t.id) st.cur.members = n.members; } catch (_) { return; }
     if (!st.cur || st.cur.id !== t.id) return;
     loadSeats(); if (!co()) loadParty(); paintSeats(); paintTurns();
-    const n = $('#dmcodm'); if (n && !n.contains(document.activeElement)) n.outerHTML = codmCard();   // (the co-DM choice, #1236; not while it is open)
+    const n = $('#dmcodm'); if (n) keepFocus(() => { n.outerHTML = codmCard(); });   // (the co-DM choice, #1236)
   }
   // the board record, live; read again after a reconnect (follow()). Only the party is used here.
   function ovListen(t, id){
@@ -441,7 +441,7 @@
       + (st.codmMsg ? '<p class="small dmmsg" role="status">' + esc(st.codmMsg) + '</p>' : '') + '</section>';
   }
   async function setCodm(character){
-    if (st.working || !st.cur) return; st.working = true; st.codmMsg = ''; const id = st.cur.id;
+    if (st.working || !st.cur) return; st.working = true; st.codmMsg = ''; const id = st.cur.id, was = $('#dmcodmsel'); if (was) was.disabled = true;   // (a second choice waits for this one)
     let m; try { await api('/api/tables/codm', { table: id, character }); m = character ? '{{plain:home.dm.codmSet}}' : '{{plain:board.roles.codmCleared}}'; } catch (e) { m = failText(e); }
     await loadTables(); st.working = false;
     if (st.cur && st.cur.id === id) { st.codmMsg = m; paint(); const n = $('#dmcodmsel'); if (n) n.focus({ preventScroll: true }); }
