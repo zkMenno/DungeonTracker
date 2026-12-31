@@ -205,11 +205,13 @@ const STORE_SFX = window.SHEET.mine === false ? '-view-'+window.SHEET.character.
 // entries of that name in the order they were added. An entry used up becomes a tombstone (so another phone can't bring
 // it back), the others lose that many from their count. An item D&D Beyond does list stays as before: spent resets and
 // its count follows D&D Beyond's (the spec's "counters stay as today").
-function addSpend(m, spent, at){
+// grew (a sync of some parts, §21 addTyped): only these use names, whose count went up on D&D Beyond in this sync, though it
+// lists them; topped-up ones stay as they are.
+function addSpend(m, spent, at, grew){
   if (!spent || typeof spent !== 'object' || Array.isArray(spent)) return;
   const now = Date.now();
-  Object.keys(spent).forEach(name => { let left = Math.trunc(+spent[name]); if (!left || !Number.isFinite(left) || ddbQty(name) || name.toLowerCase() === 'ball bearings') return;   // (a bag counts as one, itemLeft)
-    const rows = addRows(m).filter(b => b.inv.name === name);
+  Object.keys(spent).forEach(name => { let left = Math.trunc(+spent[name]); if (!left || !Number.isFinite(left) || (grew ? left < 0 || !grew.includes(name) : ddbQty(name)) || name.toLowerCase() === 'ball bearings') return;   // (a bag counts as one, itemLeft)
+    const rows = addRows(m).filter(b => (grew ? useKey(b.inv.name) : b.inv.name) === name);
     if (left < 0) {   // topped up at the table (bumpCounter counts a find into S.spent below zero while an added entry counts): the first entry gets them
       if (rows.length) { const id = rows[0].inv.id, q = Math.max(1, Math.floor(+rows[0].inv.qty) || 1);
         m[id] = Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: Math.min(q - left, 999) }), t: now }); at['addm.' + id] = now; }
