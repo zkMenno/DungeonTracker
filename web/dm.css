@@ -172,7 +172,7 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
    over the gap above the stuck bar is a shadow here, since a box that scrolls cuts off the ::before of home.css. */
 @media (max-width:600px),(max-width:37.5em){
 .dmtabs.hometabs{padding:4px;gap:2px;border-radius:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
-.dmtabs.hometabs button{display:inline-flex;flex:1 0 auto;min-width:44px;flex-direction:column;gap:0;padding:4px 3px;font-size:var(--fs-mini);line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
+.dmtabs.hometabs button{display:inline-flex;flex:1 0 auto;min-width:44px;flex-direction:column;gap:0;padding:4px 1px;font-size:var(--fs-mini);line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
 .dmtabs .dmte{font-size:var(--fs-read)}
 .dmtabs.hometabs.stuck{box-shadow:0 -9px 0 var(--bg),0 8px 24px rgba(0,0,0,.25)}
 .dmtabs.hometabs::before,.dmtabs.hometabs::after{content:none;position:sticky;z-index:1;flex:none;width:36px;height:auto;box-sizing:border-box;pointer-events:none;color:var(--ink);font-weight:700;font-size:var(--fs-title);line-height:1;align-content:center}
@@ -180,7 +180,7 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmtabs.hometabs.morer::after{content:"›";display:grid;right:-4px;margin-left:-38px;justify-content:end;padding-right:6px;background:linear-gradient(to right,transparent,var(--surface) 55%)}
 }
 @media (max-width:23.9em){
-.dmtabs.hometabs{gap:4px} .dmtabs.hometabs button{padding:6px 8px}   /* it scrolls anyway: room around the words */
+.dmtabs.hometabs{gap:4px} .dmtabs.hometabs button{padding:6px}   /* it scrolls anyway: room around the words */
 }
 @media (max-width:19.5em){   /* large text only, about 130 % and up */
 .dmmain .pagetitle{font-size:min(var(--fs-h1),13vw)}
@@ -462,7 +462,7 @@ details.dmbecome:not([open]){gap:0}
 .dmtedit:hover { border-color: var(--brass); }
 }
 .dmtedit:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
-.dminit { width: 4.5em; min-height: 44px; font-size: 16px; text-align: center; font-family: var(--f-num); }
+.dminit { width: 4.5em; min-height: 44px; font-size: var(--fs-read); text-align: center; font-family: var(--f-num); }
 .dmcallout { margin-top: 12px; }
 .dmcalll { margin: 6px 0 0; display: grid; gap: 4px; }
 .dmcall { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-radius: 12px; border: 1px dashed var(--line); }
