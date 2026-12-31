@@ -11,7 +11,7 @@
 // table() (the table showing), campaignOf(t) (its campaign id, read once: dm.js), repaint()}. Texts: src/text/home.json "dm.journal".
 (() => {
   window.DMJournal = { init(o) {
-    const S = { tid: '', items: [], party: [], busy: false, msg: '', bad: false, edit: '', editP: '', ask: '', loading: false, failed: false, failedP: false, draft: '', editText: null, editPText: null };
+    const S = { tid: '', items: [], party: [], busy: '', msg: '', bad: false, edit: '', editP: '', ask: '', loading: false, failed: false, failedP: false, drafts: {}, editText: null, editPText: null };
     const when = s => { const d = new Date(String(s || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
     const pinBtn = (k, id, on) => '<button type="button" class="btn small" data-' + k + 'pin="' + o.esc(id) + '" aria-pressed="' + on + '">' + (on ? '{{home.dm.journal.unpin}}' : '{{home.dm.journal.pin}}') + '</button>';
 
@@ -33,12 +33,12 @@
     // a new note without an answer (sw-register.js onceSend): the notes again, whatever is being typed stays
     addEventListener('dt-recheck', () => { const t = o.table(); if (t && S.tid === t.id) o.api('/api/journal', { table: t.id, op: 'list' }).then(r => { if (S.tid === t.id) { S.items = r.items || []; S.failed = false; o.repaint(); } }, () => {}); });
     async function call(path, body, done){
-      const t = o.table(); if (!t || S.busy) return;
-      S.busy = true; S.msg = ''; S.bad = false; o.repaint();
-      const b = Object.assign({ table: t.id }, body);
-      try { const r = await (body.op === 'add' ? window.onceSend(o.pb, path, b) : o.api(path, b)); if (done) done(r); }
-      catch (e) { S.msg = o.failText(e); S.bad = true; }
-      S.busy = false; o.repaint();
+      const t = o.table(); if (!t || S.busy === t.id) return;
+      S.busy = t.id; S.msg = ''; S.bad = false; o.repaint();
+      const b = Object.assign({ table: t.id }, body), here = () => S.tid === t.id; let ok = false;   // (a slow answer never touches the campaign opened meanwhile, #1264)
+      try { const r = await (body.op === 'add' ? window.onceSend(o.pb, path, b) : o.api(path, b)); ok = true; if (body.op === 'add' && S.drafts[t.id] === body.text) delete S.drafts[t.id]; if (done && here()) done(r); }
+      catch (e) { if (here()) { S.msg = o.failText(e); S.bad = true; } }
+      if (S.busy === t.id) S.busy = ''; o.repaint(); return ok && here();
     }
     const journal = (body, msg) => call('/api/journal', body, r => { S.items = r.items || []; S.failed = false; S.edit = ''; S.ask = ''; S.editText = null; if (msg) S.msg = msg; });
 
@@ -64,8 +64,8 @@
       const party = t.kind !== 'campaign' ? '' : '<h3 class="dmjh"><span class="emo" aria-hidden="true">🍻</span>{{home.dm.journal.partyTitle}}</h3><p class="small muted">{{home.dm.journal.partyText}}</p>'
         + (S.party.length ? '<ul class="dmjlist">' + S.party.map(partyEntry).join('') + '</ul>' : S.failedP ? o.failed('{{home.dm.journal.partyFailed}}') : '<p class="small muted">' + (S.loading ? '{{home.dm.journal.loading}}' : '{{home.dm.journal.partyEmpty}}') + '</p>');
       return '<section class="card dmjournal" id="dmjournal">' + o.secH('📓', '{{home.dm.journal.title}}') + '<p class="small muted">{{home.dm.journal.private}}</p>'
-        + '<label class="dmfield"><span class="dmlab">{{home.dm.journal.newLabel}}</span><textarea id="dmjnew" class="dmjtext" maxlength="4000" rows="3">' + o.esc(S.draft) + '</textarea></label>'
-        + '<div class="row saverow"><button type="button" class="btn primary" id="dmjadd"' + (S.busy ? ' disabled' : '') + '>{{home.dm.journal.add}}</button></div>'
+        + '<label class="dmfield"><span class="dmlab">{{home.dm.journal.newLabel}}</span><textarea id="dmjnew" class="dmjtext" maxlength="4000" rows="3">' + o.esc(S.drafts[t.id] || '') + '</textarea></label>'
+        + '<div class="row saverow"><button type="button" class="btn primary" id="dmjadd"' + (S.busy === t.id ? ' disabled' : '') + '>{{home.dm.journal.add}}</button></div>'
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + o.esc(S.msg) + '</p>'
         + list + party + '</section>';
     }
@@ -74,7 +74,7 @@
       const b = e.target.closest('#dmjournal button'); if (!b || b.disabled) return;
       const d = b.dataset;
       if (b.id === 'dmjadd') { const v = (document.getElementById('dmjnew') || {}).value || ''; if (!v.trim()) { S.msg = '{{plain:home.dm.journal.writeFirst}}'; S.bad = true; o.repaint(); return; }
-        return journal({ op: 'add', text: v }, '{{plain:home.dm.journal.added}}').then(() => { if (!S.bad) S.draft = ''; o.repaint(); const n = document.getElementById('dmjnew'); if (n) n.focus(); }); }
+        return journal({ op: 'add', text: v }, '{{plain:home.dm.journal.added}}').then(ok => { const n = ok && document.getElementById('dmjnew'); if (n) n.focus(); }); }
       if (d.jpin) { const x = S.items.find(i => i.id === d.jpin); return journal({ op: 'pin', id: d.jpin, pinned: !(x && x.pinned) }); }
       if (d.jedit) { S.edit = d.jedit; S.editP = ''; S.editText = S.editPText = null; S.ask = ''; o.repaint(); const n = document.getElementById('dmjedit'); if (n) n.focus(); return; }
       if (d.jsave) return journal({ op: 'edit', id: d.jsave, text: (document.getElementById('dmjedit') || {}).value || '' });
@@ -92,7 +92,8 @@
     // what's typed lives here, not only in the box: the DM screen redraws its cards on live updates (every 3 s while a
     // screen waits to be let in), and a redraw must never take back an edit (#394)
     o.root.addEventListener('input', e => { const id = e.target.id;
-      if (id === 'dmjnew') S.draft = e.target.value; else if (id === 'dmjedit') S.editText = e.target.value; else if (id === 'dmpedit') S.editPText = e.target.value; });
+      if (id === 'dmjnew') S.drafts[o.table().id] = e.target.value;   // per campaign (#1264)
+      else if (id === 'dmjedit') S.editText = e.target.value; else if (id === 'dmpedit') S.editPText = e.target.value; });
     // Escape: an edit or a Delete question closes, focus back on its button
     addEventListener('keydown', e => {
       if (e.key !== 'Escape' || !(S.edit || S.editP || S.ask)) return;
@@ -100,6 +101,6 @@
       const back = S.edit ? '[data-jedit="' + S.edit + '"]' : S.editP ? '[data-pedit="' + S.editP + '"]' : '[data-jask="' + S.ask + '"]';
       S.edit = S.editP = S.ask = ''; S.editText = S.editPText = null; e.preventDefault(); e.stopImmediatePropagation(); o.repaint(); const n = document.querySelector(back); if (n) n.focus();
     }, true);
-    return { card, load };
+    return { card, load, dirty: () => Object.keys(S.drafts).some(id => S.drafts[id].trim() && o.mine(id)) };
   } };
 })();

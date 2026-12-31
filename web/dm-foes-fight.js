@@ -54,10 +54,11 @@
     // rolled it), gets an empty entry: never a row that looks typed by the DM.
     const tid = S.tid, since = H.fightSince(), here = () => S.tid === tid && !S.away && H.fightSince() === since;   // (away: another tab took the fight over)
     S.busy = true; S.msg = S.stuck = ''; H.repaint();
-    const mark = (key, ids) => { if (!here()) return; const I = S.fight.init; I[key] = Array.from(new Set((I[key] || []).concat(ids.filter(copyOf)))); saveFight(); };
+    const late = (key, ids, on) => { if (S.tid !== tid) SY.linkLeft(tid, key, ids, on, () => S.tid !== tid && H.fightSince(tid) === since); };   // the DM left the campaign meanwhile (#1265)
+    const mark = (key, ids) => { if (!here()) return late(key, ids, true); const I = S.fight.init; I[key] = Array.from(new Set((I[key] || []).concat(ids.filter(copyOf)))); saveFight(); };
     // A row the players don't get is linked to its enemies on the server before its die is rolled, so whoever reads the
     // order first knows whose row it is. False: not saved within 5 seconds (or offline), then nothing is rolled
-    const unlink = (key, ids) => { if (!here()) return; S.fight.init[key] = (S.fight.init[key] || []).filter(i => !ids.includes(i)); saveFight(); };
+    const unlink = (key, ids) => { if (!here()) return late(key, ids, false); S.fight.init[key] = (S.fight.init[key] || []).filter(i => !ids.includes(i)); saveFight(); };
     const linkFirst = async (key, ids) => { for (const till = Date.now() + 5000; here() && navigator.onLine && Date.now() < till; await new Promise(r => setTimeout(r, 50))) {
       if (ids.filter(copyOf).some(i => !(S.fight.init[key] || []).includes(i))) { mark(key, ids); SY.saveNow(); } else if (!SY.unsaved()) return true; } return false; };
     try {
