@@ -72,6 +72,14 @@ const { ok, call, until } = watch;
     ok('New fight in the second campaign while the first one\'s turn is still on its way, then the list: both go out', await onServer(Z, v => v.since > 0) && await onServer(A, v => steps(v) === was + 1), [await srv(Z), was, await srv(A)]); await d.unroute('**/api/tables/turns');
     await open(A); await rest();
 
+    // ── the same with Next turn, the second campaign (its fight running) not opened yet since the page was loaded ──
+    await call(d, '/api/roll', { table: Z, dice: [{ n: 1, s: 20 }], mod: 0, label: 'Initiative Ogre', to: 'table' }); await call(d, '/api/roll', { table: Z, dice: [{ n: 1, s: 20 }], mod: 0, label: 'Initiative Boss', to: 'table' });
+    await home(); await open(Z); await until(d, () => document.querySelectorAll('#dmturns .dmturnl li').length === 2); await rest(); await home(); await open(A); await rest(); await d.reload(); await d.waitForSelector('.dmtabs'); await until(d, () => document.querySelectorAll('#dmturns .dmturnl li').length === 3); await rest();
+    was = steps(await srv(A)); const wasZ = await srv(Z), two = v => (v.round - 1) * 2 + v.cur; await d.route('**/api/tables/turns', async r => { if (r.request().postDataJSON().table === A) await new Promise(z => setTimeout(z, 7000)); await r.continue(); });
+    await d.click('#dmnext'); await watch.toTable(d, Z); await d.waitForSelector('.dmtabs'); await dmTab(d, 'combat'); await until(d, () => document.querySelectorAll('#dmturns .dmturnl li').length === 2); await d.waitForTimeout(1000); await d.click('#dmnext'); await d.waitForTimeout(300); await home();
+    ok('Next turn in both: both go out', await onServer(Z, v => two(v) === two(wasZ) + 1) && await onServer(A, v => steps(v) === was + 1), [wasZ, await srv(Z), was, await srv(A)]); await d.unroute('**/api/tables/turns');
+    await open(Z); await rest(); ok('…and the second one still shows it', two(await srv(Z)) === two(wasZ) + 1 && await until(d, i => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(l => l.classList.contains('on')) === i, (two(wasZ) + 1) % 2)); await home(); await open(A); await rest();
+
     // ── a laptop that slept on the list: the fight the server cleared meanwhile doesn't come back ──
     await d.route('**/api/tables/turns', r => r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"busy"}' })); await d.click('#dmnext'); await until(d, () => /Not sent yet/.test(document.querySelector('#dmturns').textContent)); await home();
     await d.evaluate(() => { const now = Date.now; window.__now = now; Date.now = () => now() + 7 * 3600000; }); const T0 = await srv(A);

@@ -199,7 +199,7 @@
       // this device's clock, which may be minutes off); heard while this screen sends: looked at once the send is done
       if (+v.at <= (st.srvAt[id] || 0) && !force) { if (fresh) start(); return; }   // (shown again because the other table was left or deleted: the list is the read)
       confirmed(+v.since);
-      if (st.sending || leftBusy.has(id)) { st.later = v; if (fresh) start(); return; }
+      if (st.sending === id || leftBusy.has(id)) { st.later = v; if (fresh) start(); return; }
       adoptRead(id, v, force);
     };
     st.unsub.push(window.follow(pb, 'tables', id, { have: !!fresh, fields: 'id,turns', on: e => got(e.record),
@@ -646,7 +646,7 @@
   const initsKey = () => 'dm-inits-' + (st.cur && st.cur.id);
   const initsGet = T => { try { const o = JSON.parse(store.get(initsKey()) || 'null'); if (o && o.since === T.since && o.list && typeof o.list === 'object') return o.list; } catch (_) {} return {}; };
   function initsPut(c, t){
-    const T = turnsGet(), list = Object.assign({}, initsGet(T)), r = turnOrder(true).find(x => x.c === c);
+    st.pressed = true; const T = turnsGet(), list = Object.assign({}, initsGet(T)), r = turnOrder(true).find(x => x.c === c);
     list[c] = { t, at: Math.max(Date.now(), r ? +r.at + 1 : 0), n: (r && r.name) || memberName(c) };   // newer than the number it replaces, also when this device's clock is slow
     store.set(initsKey(), JSON.stringify({ since: T.since, list }));
   }
