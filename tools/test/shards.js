@@ -52,6 +52,9 @@ if (parts) {
     const old = Object.keys(SLOW).filter(t => t !== 'lint' && !tests.includes(t));
     if (level === 'all') ok('shards: shard-seconds.json names only tests that exist', !old.length, old);
   }
+  // 24 at once: a list that is cut off on a busy machine shows here (#1277)
+  const total = execFileSync('sh', ['-c', 'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do node "$0" names & done; wait', path.join(dir, 'affected.js')], { encoding: 'utf8' }).split('\n').length - 1;
+  ok('shards: the list of tests is whole, also on a busy machine', total === 24 * (levelTests('all').length + 1), total);
   // the workflows ask for all parts, 1 to N, and nothing takes one out: with one missing its tests would run nowhere
   const yaml = require('js-yaml'), job = f => yaml.load(fs.readFileSync(path.join(dir, '../../.github/workflows', f), 'utf8')).jobs.test;
   const seq = p => p.length > 2 && p.every((x, i) => x === i + 1);
