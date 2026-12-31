@@ -39,5 +39,5 @@ One line per rubric line, in the brief's order:
 Then the worst finding with the smallest visible fix, if any. Every flaw you see belongs to a named line; there is no other
 place for it. For R10, R11 and R12 only, with a Before picture: a flaw that is on
 both goes in a line `Already there:` and lowers no score, unless the job had to change it. On every other line an old flaw
-counts like a new one. Last line:
+counts like a new one, and a flaw that fits another named line too is scored there. Last line:
 `Judge: PASS` (every named line 4 or more) or `Judge: FIX FIRST (<line IDs under 4>)`.
