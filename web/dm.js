@@ -154,7 +154,11 @@
     // the same table again (after New code, ✕ or a reload of the list): keep its feeds and listeners. Listening
     // afresh to the same feeds dropped the live rolls until the page was reloaded (the old listener's late
     // unsubscribe took the new one with it; UX review, 8 Nov)
-    if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
+    if (t && st.cur && t.id === st.cur.id && st.unsub.length) {
+      // the same object, with the new values: what listens to the board (HP, a fight the co-DM started) checks that it is
+      // still this one, and went deaf after a new code, or a removed player (#1236)
+      const i = st.tables.indexOf(t); Object.assign(st.cur, t); if (i >= 0) st.tables[i] = st.cur;
+      turnsAdopt(t.turns); return paint(); }
     if (!t && !st.cur) return paint();
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     const first = !!fresh && !st.cur;   // the page just opened
@@ -997,7 +1001,7 @@
     }).join('');
     // a quick campaign nobody is at yet: its code is the next thing to do (#1213); with players at it, the code stays in one
     // row for who comes next (#1236). Both say where a player types it (/map, web/map.js). The DM only, never the co-DM.
-    const none = !(st.cur.members || []).length, code = st.cur.kind === 'code' && st.cur.code && !co() ? '<div class="dmcode' + (none ? '' : ' sm') + '"><b>' + (none ? '{{home.dm.codeShare}}' : '{{home.dm.codeStill}}') + '</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div>'
+    const none = !rows && !(st.cur.members || []).length, code = st.cur.kind === 'code' && st.cur.code && !co() ? '<div class="dmcode' + (none ? '' : ' sm') + '"><b>' + (none ? '{{home.dm.codeShare}}' : '{{home.dm.codeStill}}') + '</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div>'
       + '<p class="small muted">' + esc('{{plain:home.dm.codeWhere url=' + (location.host + '/map') + '}}') + '</p></div>' : '';
     return '<section class="card dmoparty" id="dmoparty">' + secH('🍻', '{{home.dm.ovParty}}')
       + (rows ? '<ul class="dmopl">' + rows + '</ul>' + code : O.read && !O.err ? '<div class="artspot as-party"><div class="dmcol"><p class="muted">{{home.dm.nobody}}</p>' + code + '</div></div>'

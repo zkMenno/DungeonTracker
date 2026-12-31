@@ -1173,6 +1173,7 @@
     "joinOpen": "Join: button to the D&D Beyond campaign page",
     "joinSat": "Join: a table code worked ({name} = your character, {table} = the table)",
     "openMap": "Join: button after sitting down, to the table's map",
+    "failed": "Campaigns tab: the campaigns couldn't be read",
     "quick": "Card of a quick campaign without a name",
     "joinPick": "Join: a table code, and you have several characters that can sit there",
     "joinNoChar": "Join: a table code, but no character of yours fits",

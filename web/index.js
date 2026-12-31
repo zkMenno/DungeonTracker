@@ -1043,6 +1043,8 @@ function drawCampaigns(list, me, row) {
   for (const t of loadLists.tables || []) if (t.kind === 'code') { const mine = mineAt(t); if (t.dm || mine.length) Object.assign(get(t.id), { table: t, mine, quick: true }); }
   const cards = [...camps.values()].map(k => Object.assign(k, { name: k.quick ? k.table.name || '{{plain:home.camps.quick}}' : campName(k.id, list) }))
     .sort((a, b) => (!!(b.table && b.table.dm) - !!(a.table && a.table.dm)) || a.name.localeCompare(b.name));
+  // (quick campaigns come with the tables: until those are in, or when they didn't come, it isn't "none")
+  if (!cards.length && !loadLists.tables) { box.innerHTML = '<section class="card"><p class="muted">' + (loadLists.pics === false ? '{{home.camps.failed}}' : '{{home.list.loading}}') + '</p></section>'; return; }
   if (!cards.length) { box.innerHTML = '<section class="card"><div class="artspot as-campaigns"><p class="muted campempty">{{home.camps.empty}}</p></div></section>'; return; }
   const myIds = new Set(list.filter(c => c.owner === me).map(c => c.id));
   box.innerHTML = cards.map(k => {
@@ -1130,10 +1132,11 @@ async function joinTable(code, say) {
   const tn = esc(r.table.name || '{{plain:home.camps.fallbackName}}'), pick = r.pick || [];
   const sit = async ch => { try { const j = await pb.send('/api/tables/join', { method: 'POST', body: { code, character: ch.id }, requestKey: null });
     const c = (loadLists.list || []).find(x => x.id === ch.id);
-    if (c) try { localStorage.setItem('dt-board-back', JSON.stringify({ t: j.table.id, u: sheetLink(c) })); } catch (_) {}
     say('<p>{{home.camps.joinSat name=' + esc(ch.name) + ' table=' + esc(j.table.name || r.table.name || '') + '}}</p><div class="row campacts">'
       + (c ? `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openChar}}</a>` : '')
-      + `<a class="btn primary" href="/board/${encodeURIComponent(j.table.id)}"><span aria-hidden="true">🗺️</span> {{home.camps.openMap}}</a></div>`); loadLists(); } catch (e) { fail(e); } };
+      + `<a class="btn primary" href="/board/${encodeURIComponent(j.table.id)}"><span aria-hidden="true">🗺️</span> {{home.camps.openMap}}</a></div>`);
+    if (c) $('#campjoinmsg a.primary').onclick = () => { try { localStorage.setItem('dt-board-back', JSON.stringify({ t: j.table.id, u: sheetLink(c) })); } catch (_) {} };   // (only on the tap: a DM who plays too keeps ← DM Tools)
+    loadLists(); } catch (e) { fail(e); } };
   if (!pick.length) return say('<p>{{home.camps.joinNoChar table=' + tn + '}}</p>');
   if (pick.length === 1) return sit(pick[0]);
   say('<p>{{home.camps.joinPick table=' + tn + '}}</p><div class="row campjoinpick">' + pick.map((c, i) => `<button class="btn" type="button" data-joinch="${i}">${esc(c.name)}</button>`).join('') + '</div>');
