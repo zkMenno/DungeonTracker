@@ -3,7 +3,7 @@
 // starting over), from
 // fixed seeds, on four invented characters; after each sync the page is reloaded and every promise is read back from
 // the tracker itself, not through the window's own code. A value changed here that ends up different without being
-// named fails too. Then: play on the old copy while the new one hasn't loaded yet is added to the new values.
+// named fails too. Then: play on the old copy while the new one hasn't loaded yet, a tracker that was never saved, item effects.
 // Run: node tools/test/sync-promise.js (after node tools/build.js); SEEDS=<n> for more rounds.
 const fs = require('fs');
 const { check, withBrowser, openSheet, fixtureSheet } = require('./lib');
@@ -64,8 +64,16 @@ withBrowser(async browser => {
   await p.evaluate(() => { S.hp -= 9; S.sd = (S.sd || 0) + 1; S.coins.gp -= 2; S.cond = { Prone: true }; spendHitDie('Fighter'); save(); });
   writeData(F, m); await p.reload(); await p.waitForTimeout(700);
   const w = await p.evaluate(() => ({ hp: S.hp, max: D.hpMax, sd: S.sd, gp: S.coins.gp, cond: Object.keys(S.cond).join(), hd: S.hd.Fighter, led: hdlCount(S, 'Fighter'), note: ls.get(SKEY + '-part') }));
-  check('9 damage, a superiority die, a hit die and Prone on the old copy after the sync: all there on the new values, the gold too', w.hp === w.max - 9 && w.sd === 1 && w.gp === 52 && w.cond === 'Prone' && w.hd === 1 && w.led === 1 && !w.note, w);
+  check('play on the old copy after the sync: the stats are D&D Beyond\'s, as with a full sync; the gold spent there stays spent', w.hp === w.max && !w.sd && w.gp === 52 && !w.cond && !w.hd && !w.led && !w.note, w);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── a character nothing was played on, on a device that has no saved tracker (review 5) ── the new numbers count once
+  { const U = fixtureSheet('rogue-fighter', null, 'sync-promise-new'), u = await openSheet(browser, U, 390);
+    const d = await u.evaluate(() => { localStorage.removeItem(SKEY); const b = syncStored(); b.hp.removed = 38; b.currency.gp += 5; b.classes[1].hdUsed = 1; const a = syncStored(), keys = new Set(syncRows(a, b).map(x => x.k)), real = compact; compact = () => JSON.parse(JSON.stringify(b));
+      try { return { gp: S.coins.gp, max: D.hpMax, hd: syncRead(b).hd, data: syncMerge({ data: { id: DATA.id } }, { keys, every: true, partAt: new Date().toISOString() }) }; } finally { compact = real; } });
+    writeData(U, d.data); await u.reload(); await u.waitForTimeout(700); const v = await u.evaluate(() => ({ hp: S.hp, gp: S.coins.gp, hd: S.hd, note: ls.get(SKEY + '-part') }));
+    check('nothing played or saved here, 10 HP and 5 gp more on D&D Beyond: 10 HP, the gold and hit dice counted once', v.hp === d.max - 38 && v.gp === d.gp + 5 && JSON.stringify(v.hd) === JSON.stringify(d.hd) && !v.note, { v, d: [d.gp, d.max, d.hd] });
+    await u.close2(); }
 
   // ── an item effect that raises Constitution, switched on in the app (review 4) ── full HP here, 10 HP on D&D Beyond
   for (const every of [false, true]) {

@@ -339,8 +339,9 @@ function syncMerge(full, pick){
   // Only Usage left out (#95: off by default, so it differs after most sessions): D&D Beyond's time is taken, so the
   // update nudge waits for its next change instead of asking again every hour; the Sync window still lists them
   if (!pick.every && syncRows(a, b).every(r => keys.has(r.k) || r.s === 'usage')) out.ddbModified = b.ddbModified;
+  save();   // (a tracker nothing was played on isn't saved yet: the reset after the reload needs one of this sync)
   // (no room on this device for the note: the values wouldn't follow, so nothing is saved and the player is told)
-  if (!ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(syncOwn(keys, pick.every), a, b), { was: syncCounts() }))) throw new Error('{{plain:menu.sync.noRoom}}');
+  if (!ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(syncOwn(keys, pick.every), a, b)))) throw new Error('{{plain:menu.sync.noRoom}}');
   return out;
 }
 // "Bring in all" also copies the stats: HP, hit dice and uses, slots, conditions (Menno, 30 Dec: "just copy the same
@@ -482,9 +483,6 @@ function syncPlayHtml(r){
 // death saves, 'slots' the slots, 'uses' the hit dice, free casts and other uses, 'coins' the purse, 'conds' the
 // conditions, exhaustion and inspiration, 'pets' the companions' HP. Saved as changes made now, so the merge with
 // the stored tracker and other devices (§3) takes them. Runs once, before the first paint (§99).
-// The counts of the tracker a sync resets, kept in its note: what is played after it on a page that still has the old
-// character (the connection dropped before the reload) is added to the new values, like another device's play (#1235).
-const syncCounts = (s = S) => JSON.parse(JSON.stringify(Object.assign({ hp: s.hp, temp: s.temp, coins: s.coins, hd: s.hd, cond: s.cond, exh: s.exh, insp: s.insp, spent: s.spent }, Object.fromEntries(RES.map(r => [r.key, s[r.key] || 0])))));
 function syncPartApply(){
   if (VIEW) return;
   const key = SKEY + '-part', p = ls.get(key);
@@ -493,22 +491,13 @@ function syncPartApply(){
   if (typeof p.at === 'string' && p.at > (DATA.partAt || '') && p.at > DATA.syncedAt) return;
   ls.del(key);
   if (typeof p !== 'object' || !p.at || p.at !== DATA.partAt) return;   // another sync, or this one didn't save
-  const w = p.was && typeof p.was === 'object' ? p.was : null, g = new Set(p.groups || []);
-  // the tracker as it was saved: this page already held S within maximums that don't count yet (a lower level, an item
-  // that is on again, an item effect), and that cut is no play (reviews 3 and 4, 31 Dec)
-  const kept = ls.get(SKEY), raw = kept && kept.stamp === DATA.syncedAt ? kept : S, n = w && syncCounts(raw);
-  if (!g.has('hp') && Number.isFinite(raw.hp)) S.hp = raw.hp;
+  const g = new Set(p.groups || []), kept = ls.get(SKEY);
+  // (Level alone moves the HP by p.hpUp: from the saved HP, not from what the page load held within the new maximum)
+  if (!g.has('hp') && kept && kept.stamp === DATA.syncedAt && Number.isFinite(kept.hp)) S.hp = kept.hp;
   syncReset(S, p, freshState());
   // the marks on items first, then the maximum, then HP: an amulet that is on again counts (third review, 31 Dec)
   if (gearMoved() || fxMoved()) { GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, #627)
   [S, S.base].forEach(s => { if (s && typeof s.hp === 'number') s.hp = g.has('hp') ? D.hpCur : Math.min(s.hp, D.hpMax); });
-  if (w) { const more = (to, x, y, max) => Math.max(0, Math.min(max, (+to || 0) + (+x || 0) - (+y || 0)));
-    if (g.has('hp')) { S.hp = more(S.hp, n.hp, w.hp, D.hpMax); S.temp = more(S.temp, n.temp, w.temp, 999); }
-    RES.forEach(r => { if (r.key in w && (r.slotLevel ? g.has('slots') : g.has('uses') && !/^i_/.test(r.key))) S[r.key] = more(S[r.key], n[r.key], w[r.key], r.max); });
-    if (g.has('uses')) D.hitDice.forEach(h => { const d = ((n.hd || {})[h.cls] || 0) - ((w.hd || {})[h.cls] || 0); if (d) hdTo(h.cls, (S.hd[h.cls] || 0) + d); });
-    (p.names || []).forEach(k => { const d = ((n.spent || {})[k] || 0) - ((w.spent || {})[k] || 0); if (d > 0) S.spent[k] = (S.spent[k] || 0) + d; });
-    if (g.has('coins')) COINS.forEach(([k]) => { S.coins[k] = more(S.coins[k], (n.coins || {})[k], (w.coins || {})[k], Infinity); });
-    if (g.has('conds')) ['cond', 'exh', 'insp'].forEach(k => { if (canon(n[k]) !== canon(w[k])) S[k] = n[k]; }); }
   save();
 }
 // The pick window (#95): rows from syncRows in three sections (SYNC_SECTIONS), each a header with a switch for the
