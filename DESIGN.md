@@ -297,6 +297,11 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
 - **Nothing here yet.** One sentence that says what will be here, and the one button that starts it. Never a bare "none".
 - **Loading.** Keep the room the content will take; a short "…" line in muted text. Nothing on the screen jumps when it
   arrives (R3).
+  A message about something still going on ("Sending the map…") stays until it is done; only a result goes by itself.
+- **Losing something** (Menno, 31 Dec). What you made and keep (a character, note, NPC, item, chest, scene, map, campaign) asks
+  first. What you place on a map (a token, sticker, cover, wall, card, fog) goes at once, and its message has an Undo button for
+  8 seconds. Undo puts back only what that press changed. The same thing asks, or doesn't, wherever it is deleted from. No
+  setting for it.
 - **Links and addresses.** A sample address never breaks inside its number: break after a "/", or show only
   the part that matters.
 - **Words.** The sheet's voice in `src/text/*.json`: short, second person, D&D words for actions, plain words for safety. The
