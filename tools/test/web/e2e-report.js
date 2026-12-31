@@ -194,6 +194,12 @@ const B = watch.B, CAMP = '900200001';
       r = await send(anon, 'Signed out: this portrait is my own art.');
       ok('3. …stored as a report with that email and no author', reported(r, 'portrait:' + co.cid) && r.contact === 'visitor' + t + '@example.test' && !r.author, r && { page: r.page, contact: r.contact });
 
+      // the same for a kind button: the focus stays where the visitor went (#1308)
+      await anon.evaluate(() => { window.openFeedback('bug'); document.querySelector('#fbpop [data-kind=idea]').focus(); });
+      const moved = await watch.until(anon, () => document.activeElement === document.querySelector('#fbtext'), null, 500);
+      ok('3. a kind button reached as soon as the dialog is there keeps the focus', !moved && await anon.evaluate(() => document.activeElement.dataset.kind) === 'idea');
+      await anon.keyboard.press('Escape'); await anon.waitForSelector('#fbpop', { state: 'detached' });
+
       // ── 4. a ref the server can't read: the plain feedback dialog ──
       for (const bad of ['map:../../etc', 'map:<b>x</b>', 'portrait:', 'nonsense']) {
         await anon.evaluate(r => window.openFeedback('report', { ref: r, label: 'x' }), bad); await anon.waitForSelector('#fbpop.show');
