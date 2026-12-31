@@ -43,7 +43,7 @@ form.fbcard > .fbtick-big{margin:0 auto}
 /* ── Form fields, the details tick box, the error line ─────────────────────────────────────────────────── */
 .fblbl{display:block;margin:4px 0 6px;font-weight:700}
 .fblbl span{font-weight:400;color:var(--muted)}
-.fbcard textarea,.fbcard input[type=email]{box-sizing:border-box;width:100%;font:inherit;padding:11px 13px;border-radius:var(--r-field);border:1px solid var(--line);background:var(--raised);color:var(--ink);margin:0 0 12px}
+.fbcard textarea,.fbcard input[type=email]{box-sizing:border-box;width:100%;font:inherit;padding:11px 13px;border-radius:var(--r-field);background:var(--raised);color:var(--ink);margin:0 0 12px}
 .fbcard textarea{resize:vertical;min-height:120px;line-height:1.45}
 .fbcard textarea:focus,.fbcard input:focus{outline:2px solid var(--brass);outline-offset:1px;border-color:var(--brass)}
 .fbtick{display:flex;gap:10px;align-items:flex-start;margin:2px 0 12px;color:var(--muted);line-height:1.4;cursor:pointer}

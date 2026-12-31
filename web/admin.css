@@ -24,7 +24,7 @@
 .admtips{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}
 /* the feedback workbench (#188): filters, then each note with its status, screenshots, staff note and Delete */
 .admfbbar{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
-.admfbbar label{display:flex;gap:6px;align-items:center;font-weight:700}
+.admfbs{margin:0} .admfbbar label{margin:0;display:flex;gap:6px;align-items:center;font-weight:700}
 .admfbbar select,.admfbs select{font:inherit;border-radius:var(--r-field);font-size:max(var(--fs-read),16px);font-weight:400;min-width:0;min-height:44px}
 .admfbi{padding:12px 0;border-top:1px solid var(--line)}
 .admfbi:first-child{border-top:0;padding-top:0}
@@ -48,7 +48,7 @@
 .admshotview img{max-width:100%;max-height:calc(100dvh - 120px);object-fit:contain;border-radius:8px;background:#fff}
 .admfbn{margin:6px 0 0}
 .admfbn > summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent;user-select:none}
-.admfbn textarea,.admrm textarea{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:var(--r-field);border:1px solid var(--line);background:var(--raised);color:var(--ink);line-height:1.45}
+.admfbn textarea,.admrm textarea{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:var(--r-field);background:var(--raised);color:var(--ink);line-height:1.45}
 .admfbnrow{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
 .admfbnrow label{display:flex;gap:6px;align-items:center;margin-right:auto}
 .admfbnrow input{width:7em;font-size:max(var(--fs-read),16px);font-variant-numeric:tabular-nums}
@@ -174,7 +174,7 @@
 .admsec .admact:first-of-type{border-top:0}
 .admsec-warn{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
 .admchars li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
-.admfind select{font:inherit;min-width:0;max-width:16rem}
+.admfind select{font:inherit;padding-top:12px;padding-bottom:12px;border-radius:var(--r-field);font-size:max(var(--fs-read),16px);font-weight:400;min-width:0;max-width:16rem}
 @media (max-width:520px){ .admfind{flex-wrap:wrap} .admfind select{flex:1 1 100%;max-width:none;order:3} }
 /* Staff tab: member cards (an initial, name + role, email, app status, then the actions) and the add-a-helper form,
    two fields to a row on wide screens */
@@ -246,7 +246,7 @@
 .artpf{display:grid;gap:10px;margin:8px 0 12px}
 .artpf label{display:grid;gap:4px;font-weight:700}
 .artpf input:not([type=file]),.artpf select,.artpf textarea{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;min-width:0;box-sizing:border-box;width:100%;padding:10px 12px;border-radius:var(--r-field);border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-.artpf textarea{resize:vertical;line-height:1.45}
+.artpf textarea{border:1.5px solid color-mix(in srgb,var(--brass) 40%,var(--line));resize:vertical;line-height:1.45}
 .artpf input[type=file]{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;min-height:44px;max-width:100%}
 .artpf .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin:0}
 .artpf p{margin:0}
@@ -291,7 +291,7 @@
 /* 🔗 Link previews (web/admin-previews.js, #546): the form beside a mock chat-app card; one column on phones */
 .admprevgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:860px){.admprevgrid{grid-template-columns:minmax(0,1fr) minmax(0,22rem);align-items:start}.admprevside{position:sticky;top:12px}}
-.admprevform textarea{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:var(--r-field);border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+.admprevform textarea{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:var(--r-field);background:var(--raised);color:var(--ink)}
 .admprevform input,.admprevform select{font-size:max(var(--fs-read),16px)}
 .admprevn{font-weight:400;font-variant-numeric:tabular-nums;justify-self:end}
 .admprevpic{display:grid;gap:6px}
