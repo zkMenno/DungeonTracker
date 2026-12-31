@@ -18,6 +18,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:v
 .num{font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums}
 h1,h2{text-wrap:balance;margin:0}
 p{text-wrap:pretty;line-height:var(--lh-text)}
+:where(button){font-family:inherit} code{font-family:var(--f-num)}   /* never the browser's own faces (#1273) */
 
 /* ── Buttons: the app's press state (scale .97 on press, --t-press), hover on mouse only ─────────────── */
 .btn,.bb,.iconbtn,.chip,.btitem{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);cursor:pointer;
@@ -98,7 +99,7 @@ body.mode-maps .bmap{pointer-events:auto;cursor:move}
 body.mode-grid .bgrid{background-color:var(--brass)}
 
 /* ── Tokens: round portraits, a 3 px ring in the player's colour (enemies red), HP bar, conditions ────── */
-.btok{font-family:var(--f-body);padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1;
+.btok{font-family:var(--f-body);font-variant-numeric:lining-nums tabular-nums;padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1;
   /* badges and condition icons (#865, M4): 12 px on screen at least (--iz is 1 ÷ the zoom, web/board.js applyView), at
      most half a square so a far zoomed-out board isn't all badges */
   --b12:min(calc(var(--sq) * .5),max(calc(12px * var(--iz,1)),calc(var(--sq) * .2)))}
@@ -264,6 +265,9 @@ body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:
   .btbrow .bb:not(.btbnext){border-color:var(--line)}   /* ‹ alone: a line, so it reads as a button */
   .btbnotes{position:static;margin:6px 0 0 auto;max-width:100%}
 }
+@media (max-width:22em){ .btbround{font-size:var(--fs-mini)} }   /* 320 px: a name of usual length is whole */
+/* 200 % text: whose turn it is takes its own line; the name was cut away to nothing (#1273) */
+@media (max-width:15em){ .btbround:has(.turnnm){flex-wrap:wrap;justify-content:flex-end} .btitle p{font-size:var(--fs-mini)} }
 /* a tablet upright (641–900 px): the strip on its own row under the top bar, as on phones (#1029: it squeezed the name to
    one letter and Undo lay over Next turn); what sits there moves one row down */
 @media (min-width:641px) and (max-width:900px){
@@ -390,7 +394,7 @@ body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bphp .bld{color:var(--hp)}
 .bhpbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden;margin:4px 0 12px}
 .bhpbar i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
-.bpamt label{display:grid;gap:4px;font-weight:700;font-size:var(--fs-small);margin-bottom:8px}
+.bpamt label{display:grid;gap:4px;color:var(--muted);font-size:var(--fs-small);margin-bottom:8px}
 .bpamt input{width:100%}
 .bprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin:8px 0}
 .bprow .small:not(.btn){margin-right:auto}
@@ -474,7 +478,7 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .baskto.over{box-shadow:inset 0 0 0 3px #B3261E;background:color-mix(in srgb,#B3261E 20%,transparent)}
 .bmove{font-weight:700}
 .bask{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:25;width:min(420px,calc(100vw - 24px));
-  padding:12px 14px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.25);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+  padding:12px 14px;border-radius:var(--r-float);background:var(--surface);box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.25);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
 @starting-style{.bask{opacity:0;transform:translateX(-50%) translateY(8px) scale(.97)}}
 .bask p{margin:0 0 10px;overflow-wrap:anywhere}
 .baskbtns{display:flex;gap:8px;justify-content:flex-end}
@@ -691,7 +695,7 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
    sheet from the bottom. Occasional: the menu's own short fade and scale (DESIGN.md §4), a plain fade with reduced motion. */
 .bctx{position:fixed;z-index:35;display:flex;flex-direction:column;gap:2px;padding:6px;min-width:200px;max-width:min(320px,calc(100vw - 16px));box-sizing:border-box;
   max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;   /* a long list (#697: Add an NPC here) scrolls */
-  background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);transform-origin:left top;
+  background:var(--surface);color:var(--ink);border-radius:var(--r-float);box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);transform-origin:left top;
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
 @starting-style{.bctx{opacity:0;transform:scale(.95)}}
 .bctxh{margin:2px 10px 4px;font-size:var(--fs-mini);font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -809,4 +813,4 @@ body:has(#btray:not([hidden])) .bfoesout{margin-bottom:8px}
 @media (max-width:599px){ body:has(#bribbon:not([hidden])) .bfoesout{margin-bottom:56px} body:has(#btray:not([hidden])):has(#bribbon:not([hidden])) .bfoesout{margin-bottom:76px} }
 
 /* a word under a small picture takes the smallest step (#1273) */
-#bpanel button > .small,.bskb > .small{font-size:var(--fs-mini)}
+.bskb > .small,.bholibb > .small{font-size:var(--fs-mini)}

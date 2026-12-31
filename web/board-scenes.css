@@ -35,7 +35,7 @@
 .bsktools p{margin:0}
 .bsktools .bskrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .bsktools .btn.small{padding:6px 4px}
-.bskquota{margin:10px 0 0;font-variant-numeric:tabular-nums}
+.bskquota{margin:10px 0 0;text-wrap:balance;font-variant-numeric:tabular-nums}
 .bskmsg{margin:8px 0 0}
 .bskmsg:empty{display:none}
 .bskmsg.bad{color:var(--hp)}
@@ -49,7 +49,7 @@
 .bscundo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;border:1px solid var(--brass);border-radius:12px;padding:8px 10px;margin-bottom:10px}
 .bscundo p{margin:0;flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
 .bscedit{display:grid;gap:6px}
-.bsclab{display:grid;gap:4px;margin-bottom:4px}
+.bsclab{display:grid;gap:4px;margin-bottom:10px}
 .bsclab input::placeholder{font-size:min(1em,8vw)}   /* the map and sticker search: the example reads whole at 200 % text on a 320 px phone (#1159) */
 .bscadd{margin-top:4px}
 .bscadd p{margin:0 0 8px}
