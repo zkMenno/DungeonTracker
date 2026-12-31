@@ -131,7 +131,7 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
       ok('5. …the server has the seat', s.includes(ann.chars[0].id), s); }
     // #1236: the way on from "sat down", one tap to the sheet or the map, and the quick campaign gets a card
     { const L = await a.$$eval('#campjoinmsg a', x => x.map(n => [n.textContent.trim(), n.getAttribute('href'), n.getBoundingClientRect().height >= 44, n.className.includes('primary')]));
-      ok('5b. …with Open sheet and Open map, the map first in line on the right', L.length === 2 && /Open sheet/.test(L[0][0]) && /\/900000002$/.test(L[0][1]) && /Open map/.test(L[1][0]) && L[1][1] === '/board/' + T.table.id && L.every(x => x[2]) && L[1][3] && !L[0][3], L);
+      ok('5b. …with Open character and Open map, the map first in line on the right', L.length === 2 && /Open character/.test(L[0][0]) && /\/900000002$/.test(L[0][1]) && /Open map/.test(L[1][0]) && L[1][1] === '/board/' + T.table.id && L.every(x => x[2]) && L[1][3] && !L[0][3], L);
       for (const [w, cs] of [[390, 'dark'], [390, 'light'], [320, 'light'], [1280, 'light']]) { await a.setViewportSize({ width: w, height: 844 }); await a.emulateMedia({ colorScheme: cs }); await watch.still(a); await a.locator('#campjoinmsg').scrollIntoViewIfNeeded(); await a.screenshot({ path: watch.shot('campaigns-sat-' + w + '-' + cs + '.png') }); }
       await a.setViewportSize({ width: 390, height: 844 }); await a.emulateMedia({ colorScheme: 'dark' });
       const q = '.campcard[data-camp="' + T.table.id + '"]'; await a.waitForSelector(q);

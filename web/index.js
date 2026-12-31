@@ -1132,7 +1132,7 @@ async function joinTable(code, say) {
     const c = (loadLists.list || []).find(x => x.id === ch.id);
     if (c) try { localStorage.setItem('dt-board-back', JSON.stringify({ t: j.table.id, u: sheetLink(c) })); } catch (_) {}
     say('<p>{{home.camps.joinSat name=' + esc(ch.name) + ' table=' + esc(j.table.name || r.table.name || '') + '}}</p><div class="row campacts">'
-      + (c ? `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openSheet}}</a>` : '')
+      + (c ? `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openChar}}</a>` : '')
       + `<a class="btn primary" href="/board/${encodeURIComponent(j.table.id)}"><span aria-hidden="true">🗺️</span> {{home.camps.openMap}}</a></div>`); loadLists(); } catch (e) { fail(e); } };
   if (!pick.length) return say('<p>{{home.camps.joinNoChar table=' + tn + '}}</p>');
   if (pick.length === 1) return sit(pick[0]);

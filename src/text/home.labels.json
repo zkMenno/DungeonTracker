@@ -1172,7 +1172,6 @@
     "joinNone": "Join: a D&D Beyond link for a campaign none of your characters is in",
     "joinOpen": "Join: button to the D&D Beyond campaign page",
     "joinSat": "Join: a table code worked ({name} = your character, {table} = the table)",
-    "openSheet": "Join: button after sitting down, to the character's sheet",
     "openMap": "Join: button after sitting down, to the table's map",
     "quick": "Card of a quick campaign without a name",
     "joinPick": "Join: a table code, and you have several characters that can sit there",
