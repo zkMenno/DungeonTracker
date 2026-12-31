@@ -36,6 +36,8 @@
 #                               (about 8 minutes)
 #   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Sunday)
+#   --shard=2/4 (server only)   the second of four parts of the server tests (tools/test/shards.js): GitHub runs the parts
+#                               on four machines at once. The parts together are the whole level; lint runs in part 1
 #   bash tools/test.sh stress   build, lint, then server stress and edge tests on their own fresh server (opt-in, not in
 #                               "all"; about 2 minutes): tools/test/web/stress.py
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
@@ -47,11 +49,13 @@
 # Order: build first (lint and every test use dist/); limits.py last, because it uses up this IP's sign-in allowance.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-resume=0; parallel=0; args=()
-for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; *) args+=("$a");; esac; done
+resume=0; parallel=0; shard=; args=()
+for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; --shard=*) shard=${a#*=}; shard=${shard:-none};; *) args+=("$a");; esac; done
 part=${args[0]:-all}
 level=all   # smoke and affected run the "all" path, with t() skipping the tests they didn't pick
 case $part in smoke|affected) level=$part; part=all;; esac
+if [ -n "$shard" ] && ! { [ "$part" = server ] && [ $resume = 0 ] && [[ $shard =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; }; then
+  echo "FAIL --shard=$shard: use it as bash tools/test.sh server --shard=2/4, without --resume"; exit 2; fi
 fail=0
 # Prints a step heading.
 step(){ echo; echo "== $*"; }
@@ -83,13 +87,20 @@ if [ $resume = 1 ]; then
   while IFS=$'\t' read -r c n _ r _; do [ "$c" = "$commit" ] && [ "$r" = pass ] && PASSED[$n]=1; done < "$TIMINGS"
   echo "(resume: ${#PASSED[@]} tests already passed on $commit)"
 fi
-picked_test(){ [ "$level" = all ] || [ -n "${SEL[$1]:-}" ]; }
+# --shard: which part each server test is in (tools/test/shards.js), and the tests this run came to
+declare -A PART=() SEEN=()
+if [ -n "$shard" ]; then
+  parts=$(node tools/test/shards.js "${shard#*/}") || { echo "FAIL tools/test/shards.js"; exit 1; }
+  while IFS=$'\t' read -r k n; do PART[$n]=$k; done <<< "$parts"
+fi
+picked_test(){ if [ -n "$shard" ]; then [ "${PART[$1]:-}" = "${shard%/*}" ]; else [ "$level" = all ] || [ -n "${SEL[$1]:-}" ]; fi; }
 is_flaky(){ [ -f tools/test/flaky.txt ] && grep -qE "^$1([[:space:]]|$)" tools/test/flaky.txt; }
 record(){ printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$commit" "$1" "$2" "$3" "$4" "$level" "$run_id" >> "$TIMINGS"; }
 # Runs one test: t <name> <heading> <command…>. Times it, writes its row, honours the level, --resume and the flaky
 # list, and runs its "needs" first when this run skipped them.
 t(){ local name=$1 desc=$2; shift 2
-  CMD[$name]=$(printf '%q ' "$@"); DESC[$name]=$desc
+  CMD[$name]=$(printf '%q ' "$@"); DESC[$name]=$desc; SEEN[$name]=1
+  if [ -n "$shard" ] && [ -z "${PART[$name]:-}" ]; then echo "FAIL $name is in no part of the split (tools/test/shards.js)"; fail=1; fi
   picked_test "$name" || return 0
   if [ -n "${PASSED[$name]:-}" ]; then echo "(resume: $name passed on this commit)"; return 0; fi
   local d; for d in ${NEEDS[$name]:-}; do
@@ -126,6 +137,7 @@ summary(){ echo; echo "== timings ($TIMINGS; this run took $(( (SECONDS - t_star
 # ── Build and lint ──────────────────────────────────────────────────────────────────────────────────────────
 step build;  s0=$SECONDS; node tools/build.js || exit 1; record build $((SECONDS - s0)) pass 0
 
+if [ -z "$shard" ] || [ "${shard%/*}" = 1 ]; then   # the parts of a split run lint once, in part 1
 step lint; s0=$SECONDS
 
 # The engine is linted as the browser sees it, themes + class modules + engine in one file (dist/lint/engine.js, before
@@ -147,6 +159,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   art-prompts     the art library's base pack prompts: one per monster, lengths, no banned words (#279)
 #   monster-icons   every SRD monster resolves to its icon or its type icon, drawings clean and small (#289)
 #   npc-item-icons  NPC role and item icons: every role and drawn item family clean and small, every item listed (#331)
+#   shards          each server test is in exactly one part of the split GitHub runs, and the workflows run every part
 #   map-check       the test map's guard: affected.js orphans fails on a file no map.json rule matches (#785)
 #   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
 #   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
@@ -166,10 +179,11 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   build-check     scoped ASSET_V in icons.js/feedback.js, sw.js exclusions, and warm incremental build reproducibility
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note staff-code-once turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check shards gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note staff-code-once turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
+fi
 [ "$part" = lint ] && { echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint)" || echo "SOMETHING FAILED"; exit $fail; }
 
 # ── Page speed (opt-in, not part of all) ────────────────────────────────────────────────────────────────────
@@ -413,6 +427,8 @@ if [ -n "$sheet_pid" ]; then wait "$sheet_pid"; step "the sheet tests (ran besid
 # the coverage ratchet, after every test that feeds it (tools/coverage.js; a sheets run checks the engine part only)
 [ $cov = 1 ] && COVERAGE_REQUIRE="engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')" \
   t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $([ "$part" = sheets ] && echo engine)
+# a part must come to every test the split gives it: one it never reached (renamed, behind a condition) fails here
+for n in "${!PART[@]}"; do [ -n "${SEEN[$n]:-}" ] || { echo "FAIL $n is in the split, but tools/test.sh never came to it"; fail=1; }; done
 summary
-echo; [ $fail = 0 ] && echo "ALL GREEN${level:+ ($level)}" || echo "SOMETHING FAILED"
+echo; [ $fail = 0 ] && echo "ALL GREEN${level:+ ($level${shard:+, part $shard})}" || echo "SOMETHING FAILED"
 exit $fail
