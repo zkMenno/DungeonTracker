@@ -413,8 +413,17 @@ function syncReset(s, p, f){
 // unpicked lines gives; security review, 30 Dec.)
 function syncPlay(keys, every, a, b){
   const f = freshState(), own = keys && syncOwn(keys, every), copy = x => JSON.parse(JSON.stringify(x));
-  const M = own && !every ? syncPart(a, b, keys) : copy(b), L = syncRead(copy(M)), A = syncRead(copy(a)), up = D.hpMax - A.hpMax;   // up: HP from items added or switched on here
-  L.hp += up; L.hpMax += up;
+  const M = own && !every ? syncPart(a, b, keys) : copy(b), L = syncRead(copy(M)), A = syncRead(copy(a));
+  let added = ADDED;
+  if (!own) { const m = copy(S.addm || {}); addSpend(m, S.spent, {}); added = addRows(m); }   // (a new sync time takes the uses into the added items, §2 ADDM0)
+  const sum = (inv, n) => inv.filter(i => useKey(i.name) === n).reduce((t, i) => t + (n === 'Ball Bearings' ? 1 : i.qty || 0), 0);
+  const inB = new Set((b.inventory || []).map(i => String(i.id))), mark = id => own && !inB.has(id) && GEAR[id] || {};   // marks go for every item D&D Beyond still lists
+  const given = i => { const c = DATA.inventory.find(x => x.id === i.id), o = DDB_INV.find(x => x.id === i.id); return o ? Math.max(0, (o.qty || 0) - ((GEAR[String(i.id)] || {}).lost || 0) - (c ? c.qty || 0 : 0)) : 0; };   // (given to someone in the party)
+  const inv2 = M.inventory.map(i => Object.assign({}, i, { qty: Math.max(0, (i.qty || 0) - (mark(String(i.id)).lost || 0) - given(i)) })).concat(keepAdded(added, L.qty).map(x => x.inv));
+  // HP and the maximums with the items as they will be: an amulet unequipped here is on again (mergeAdded, §2)
+  const M2 = Object.assign(copy(M), { inventory: inv2.filter(i => i.qty > 0 || !(M.inventory.find(x => x.id === i.id) || {}).qty).map(i => { const g = mark(String(i.id)); return Object.assign({}, i, 'eq' in g ? { equipped: g.eq } : {}, 'at' in g && i.attune ? { attuned: !!g.at } : {}); }), fxMods: DATA.fxMods });
+  M2.goneDefs = M.inventory.filter(i => !M2.inventory.some(x => x.id === i.id)).map(i => i.defId);
+  const L2 = syncRead(M2); ['hp', 'hpMax', 'hitDice', 'max'].forEach(k => { L[k] = L2[k]; });
   const now = { hpMax: D.hpMax, hitDice: D.hitDice, max: r => r.max, res: () => true };
   // (a slot level the character no longer has, or a counter that went with its class, is gone)
   const lost = (a.classes || []).some(c => !(M.classes || []).some(x => x.name === c.name));
@@ -423,15 +432,9 @@ function syncPlay(keys, every, a, b){
   const f2 = Object.assign({}, f, { hp: L.hp, temp: L.temp, insp: L.insp, coins: L.coins, hd: L.hd, pet: {}, gear: {}, exh: +M.exhaustion || 0,
     cond: Object.fromEntries(CONDS.filter(c => (M.conditions || []).includes(c[1])).map(c => [c[0], true])) }, Object.fromEntries(RES.map(r => { const u = L.used(r); return [r.key, u === undefined ? f[r.key] : u]; })));
   const s = copy(S); delete s.base;
-  let s2 = f2, added = ADDED;
-  if (own) s2 = syncReset(s, syncResetNote(own, a, b), f2);
-  else { const m = copy(S.addm || {}); addSpend(m, S.spent, {}); added = addRows(m); }   // (a new sync time takes the uses into the added items, §2 ADDM0)
-  const sum = (inv, n) => inv.filter(i => useKey(i.name) === n).reduce((t, i) => t + (n === 'Ball Bearings' ? 1 : i.qty || 0), 0);
-  const inB = new Set((b.inventory || []).map(i => String(i.id))), mark = id => own && !inB.has(id) && GEAR[id] || {};   // marks go for every item D&D Beyond still lists
-  const given = i => { const c = DATA.inventory.find(x => x.id === i.id), o = DDB_INV.find(x => x.id === i.id); return o ? Math.max(0, (o.qty || 0) - ((GEAR[String(i.id)] || {}).lost || 0) - (c ? c.qty || 0 : 0)) : 0; };   // (given to someone in the party)
-  const inv2 = M.inventory.map(i => Object.assign({}, i, { qty: Math.max(0, (i.qty || 0) - (mark(String(i.id)).lost || 0) - given(i)) })).concat(keepAdded(added, L.qty).map(x => x.inv));
+  const s2 = own ? syncReset(s, syncResetNote(own, a, b), f2) : f2;
   const flag = (inv, g) => (id, k, q) => { const i = inv.find(x => String(x.id) === id); return i ? (k in (g(id)) ? !!g(id)[k] : !!i[q]) : null; };
-  const was = syncVals(f, now, n => sum(DDB_INV, n), flag(DDB_INV, () => ({})), DATA.creatures), here = syncVals(S, now, itemLeft, flag(DDB_INV, id => GEAR[id] || {}), DATA.creatures);
+  const was = syncVals(Object.assign({}, f, { hp: A.hp }), Object.assign({}, now, { hpMax: Infinity }), n => sum(DDB_INV, n), flag(DDB_INV, () => ({})), DATA.creatures), here = syncVals(S, now, itemLeft, flag(DDB_INV, id => GEAR[id] || {}), DATA.creatures);
   const then = syncVals(s2, L, n => Math.max(0, sum(inv2, n) - ((s2.spent || {})[n] || 0)), flag(M.inventory, mark), M.creatures);
   const to = [], stay = [], none = '{{plain:menu.sync.none}}';
   here.forEach((x, k) => { const o = was.get(k), z = then.get(k), v = z ? z.v : none; if (o && o.v === x.v) return;
@@ -490,17 +493,21 @@ function syncPartApply(){
   if (typeof p.at === 'string' && p.at > (DATA.partAt || '') && p.at > DATA.syncedAt) return;
   ls.del(key);
   if (typeof p !== 'object' || !p.at || p.at !== DATA.partAt) return;   // another sync, or this one didn't save
-  const w = p.was && typeof p.was === 'object' ? p.was : null, n = w && syncCounts(), g = new Set(p.groups || []);
+  const w = p.was && typeof p.was === 'object' ? p.was : null, n = w && syncCounts(), g = new Set(p.groups || []), max0 = D.hpMax;
+  // (Level alone moves the HP by p.hpUp: from the value before the load held it within the new maximum, or it counts twice)
+  if (w && !g.has('hp') && +w.hp > max0) S.hp = Math.max(0, w.hp + n.hp - max0);
   syncReset(S, p, freshState());
+  // the marks on items first, then the maximum, then HP: an amulet that is on again counts (third review, 31 Dec)
+  if (gearMoved() || fxMoved()) { GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, #627)
+  [S, S.base].forEach(s => { if (s && typeof s.hp === 'number') s.hp = g.has('hp') ? D.hpCur : Math.min(s.hp, D.hpMax); });
   // (the tracker was held within the new maximums when it loaded, normalizeState §3: so are the noted values)
   if (w) { const more = (to, x, y, max) => Math.max(0, Math.min(max, (+to || 0) + (+x || 0) - Math.min(max, +y || 0)));
-    if (g.has('hp')) { S.hp = more(S.hp, n.hp, w.hp, D.hpMax); S.temp = more(S.temp, n.temp, w.temp, 999); }
+    if (g.has('hp')) { S.hp = more(S.hp, n.hp, Math.min(max0, w.hp), Infinity); S.hp = Math.min(S.hp, D.hpMax); S.temp = more(S.temp, n.temp, w.temp, 999); }
     RES.forEach(r => { if (r.key in w && (r.slotLevel ? g.has('slots') : g.has('uses') && !/^i_/.test(r.key))) S[r.key] = more(S[r.key], n[r.key], w[r.key], r.max); });
     if (g.has('uses')) D.hitDice.forEach(h => { const d = ((n.hd || {})[h.cls] || 0) - Math.min(h.total, (w.hd || {})[h.cls] || 0); if (d) hdTo(h.cls, (S.hd[h.cls] || 0) + d); });
     (p.names || []).forEach(k => { const d = ((n.spent || {})[k] || 0) - ((w.spent || {})[k] || 0); if (d > 0) S.spent[k] = (S.spent[k] || 0) + d; });
     if (g.has('coins')) COINS.forEach(([k]) => { S.coins[k] = more(S.coins[k], (n.coins || {})[k], (w.coins || {})[k], Infinity); });
     if (g.has('conds')) ['cond', 'exh', 'insp'].forEach(k => { if (canon(n[k]) !== canon(w[k])) S[k] = n[k]; }); }
-  if (gearMoved() || fxMoved()) { GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, #627)
   save();
 }
 // The pick window (#95): rows from syncRows in three sections (SYNC_SECTIONS), each a header with a switch for the

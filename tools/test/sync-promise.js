@@ -1,5 +1,6 @@
 // The Sync window keeps its word (src/engine/21-sync.js syncPlay, #1235): what it lists as "now → after" and under
-// "Stays" is what the sheet has after the sync. Random play here, random changes on D&D Beyond and random ticks, from
+// "Stays" is what the sheet has after the sync. Random play here, random changes on D&D Beyond and random ticks (or
+// starting over), from
 // fixed seeds, on four invented characters; after each sync the page is reloaded and every promise is read back from
 // the tracker itself, not through the window's own code. A value changed here that ends up different without being
 // named fails too. Then: play on the old copy while the new one hasn't loaded yet is added to the new values.
@@ -20,7 +21,9 @@ withBrowser(async browser => {
   for (const fx of ['rogue-fighter', 'sorc-warlock-bard', 'paladin-barb', 'wild-barb']) {
     const bad = []; let promises = 0;
     for (let seed = 1; seed <= N; seed++) {
-      const F = fixtureSheet(fx, d => { d.creatures = [{ id: 77, name: 'Biscuit', hpMax: 11, removed: 4, temp: 0, stats: [10, 10, 10, 10, 10, 10], actions: '' }]; }, 'sync-promise-' + fx + seed);
+      const F = fixtureSheet(fx, d => { d.creatures = [{ id: 77, name: 'Biscuit', hpMax: 11, removed: 4, temp: 0, stats: [10, 10, 10, 10, 10, 10], actions: '' }];
+        // an amulet that raises Constitution, on or off: taking it off here moves the HP maximum (third review of #1235)
+        d.inventory.push(Object.assign({}, d.inventory[0], { id: 900100055, defId: 900200055, name: 'Sturdy Amulet', qty: 1, equipped: seed % 2 === 0, attune: seed % 3 === 0, attuned: seed % 3 === 0 })); d.mods.push({ src: 'item', comp: 900200055, type: 'bonus', sub: 'constitution-score', value: 4 }); }, 'sync-promise-' + fx + seed);
       const p = await openSheet(browser, F, 390), back = '(' + readBack + ')()', base = await p.evaluate(back);
       const r = await p.evaluate(([seed, src]) => { let x = seed * 7919 % 2147483647; const rnd = n => (x = x * 48271 % 2147483647) % n, yes = n => rnd(n) === 0;
         // play
@@ -32,13 +35,15 @@ withBrowser(async browser => {
           gifts.forEach(([name, qty], i) => { const id = 'add-j' + (i + 1); S.addm[id] = { inv: { id, name, qty, filter: 'Potion', weight: 0.5 }, had: ddbQty(name), at: 1e12 + i, t: 1e12 + i }; }); S.added = addRows(S.addm, true); ADDED = addRows(S.addm); mergeAdded(); }
         if (yes(2)) S.spent = Object.assign({}, S.spent, { [useKey(pot.name)]: 1 }); if (gifts.some(g => /Climb/.test(g[0])) && yes(2)) S.spent['Potion of Climbing'] = 1;
         save(); const sw = DDB_INV.find(i => i.equipped && i.qty === 1); if (yes(2) && two.length) gearDrop(String(two[rnd(two.length)].id)); if (yes(2) && sw) gearEq(String(sw.id));
+        if (yes(2)) yes(3) ? gearDrop('900100055') : gearEq('900100055');
         // D&D Beyond
         const b = syncStored(); if (yes(2)) { b.classes[0].level += 1; b.hp.base += 6; } else if (yes(3) && b.classes[0].level > 2) { b.classes[0].level -= 1; b.hp.base -= 6; } else if (yes(4) && b.classes.length > 1) { b.classes.pop(); }
         if (yes(2)) b.hp.removed = rnd(9); if (yes(3)) b.currency.gp += 1 + rnd(9); if (yes(3)) b.exhaustion = rnd(3); if (yes(3)) b.conditions = [CONDS[rnd(CONDS.length)][1]]; if (yes(3) && b.slotsUsed) b.slotsUsed[0] = rnd(3);
         if (yes(3)) b.inventory.find(i => i.id === pot.id).qty += rnd(3); if (yes(4) && two.length) b.inventory.find(i => i.id === two[0].id).qty += 2; if (yes(4)) b.creatures[0].removed = 2;
         if (yes(3)) b.inventory.push(Object.assign({}, pot, { id: 900100077, defId: 900200077, name: 'Potion of Climbing', qty: 3 })); if (yes(4)) b.inventory.splice(rnd(b.inventory.length), 1);
-        const a = syncStored(), rows = syncRows(a, b); if (!rows.length) return null;
+        const a = syncStored(), over = yes(4), rows = syncRows(a, b); if (!over && !rows.length) return null;
         const keys = rows.map(r => r.k).filter(() => !yes(3)), all = yes(2) || !keys.length, pick = new Set(all ? rows.map(r => r.k) : keys), every = pick.size === rows.length;
+        if (over) return { play: syncPlay(null, true, a, a), here: eval(src), data: Object.assign(syncStored(), { syncedAt: new Date().toISOString() }), pick: ['start over'], every: false };   // (nothing new there: a full sync)
         const play = syncPlay(pick, every, a, b), here = eval(src), real = compact; compact = () => JSON.parse(JSON.stringify(b));
         const data = syncMerge({ data: { id: DATA.id } }, { keys: pick, every, partAt: new Date().toISOString() }); compact = real; return { play, here, data, pick: [...pick], every }; }, [seed, back]);
       if (!r) { await p.close2(); continue; }
