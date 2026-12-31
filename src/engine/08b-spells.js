@@ -570,7 +570,7 @@ function castAt(name, lvl, key){
     return attackGo(sp.name);
   }
   const rider = sp.conc && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
-  if (!rider && (sp.heal || (sp.dmg||[]).length)) return spellEffect(sp, lvl, ended, r);
+  if (!rider && (sp.heal || spellGroups(sp, lvl).length)) return spellEffect(sp, lvl, ended, r);
   // no roll: a short confirmation, with a soft arcane shimmer (§6d)
   if (typeof sndAction === 'function') sndAction('arcane');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'

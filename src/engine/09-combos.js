@@ -47,7 +47,7 @@ function autoCombos(){
         steps:[['B','{{plain:rolls.combos.castOnYourTarget name='+h.name+' level='+h.level+'}}', castBtn(h.name)],
                ['A','{{plain:rolls.combos.castAtIt name='+c.name+' how='+how(c)+'}}', castBtn(c.name)],
                ['F','{{plain:rolls.combos.riderEvery dice='+dmgOf(h, h.level)+' type='+(h.dmg[0].type||'')+' beams='+(nb > 1 ? ' {{plain:rolls.combos.riderBeams n='+nb+'}}' : '')+'}}']],
-        formula: [c, h].map(x => spellGroups(x, x === h ? h.level : 0).map(g => g.x ? (g.x.n * nb)+'d'+g.x.d+(g.x.flat ? sgn(g.x.flat * nb) : '') : '').filter(Boolean).join(' + ')).join(' + ') }); }
+        formula: [c, h].map(x => spellGroups(x, x === h ? h.level : 0).map(g => g.x ? (g.x.n * nb)+'d'+g.x.d+(g.x.flat ? sgn(g.x.flat * nb) : '') : '').filter(Boolean).join(' + ')).filter(Boolean).join(' + ') }); }
     // Quickened Spell: a levelled action spell as a bonus action, then the best cantrip
     const quick = (DATA.actions||[]).some(a => /^Metamagic: Quickened Spell/.test(a.name)), sorc = RES.find(r => /Sorcery Points/.test(r.name));
     const lvlAct = sp.filter(x => x.level && isAct(x) && ((x.dmg||[]).length || x.heal)).sort((a,b) => fav(b.name)-fav(a.name) || b.level-a.level || size(b)-size(a));
@@ -55,7 +55,7 @@ function autoCombos(){
       out.push({ id:'auto-quick', title:'{{plain:rolls.combos.quickTitle spell='+q.name+' other='+best.name+'}}', when:'{{plain:rolls.combos.twoSpellsInOne}}',
         steps:[['B','{{plain:rolls.combos.quickenedSpell2Sorcery name='+q.name+'}}', castBtn(q.name)],
                ['A','{{plain:rolls.combos.castWithYourAction name='+best.name+' how='+how(best)+'}}', castBtn(best.name)]],
-        formula: (q.heal ? '' : dmgOf(q, q.level)+' + ')+dmgOf(best, 0) }); }
+        formula: [q.heal ? '' : dmgOf(q, q.level), dmgOf(best, 0)].filter(Boolean).join(' + ') }); }
     // a bonus-action spell + the best cantrip: at most one healing (Healing Word) and one other (Misty Step…)
     const bonusSp = sp.filter(x => isBonus(x) && !riders.includes(x)).sort((a,b) => fav(b.name)-fav(a.name) || (b.heal?1:0)-(a.heal?1:0));
     const NAME = {'Healing Word':'{{plain:rolls.combos.healAndHit}}', 'Misty Step':'{{plain:rolls.combos.blinkAndBlast}}', 'Mass Healing Word':'{{plain:rolls.combos.rallyAndBlast}}'};
@@ -63,7 +63,7 @@ function autoCombos(){
     [heal1, other1].filter(Boolean).forEach(b => { if (!best) return;
       out.push({ id: b.heal ? 'auto-b-heal' : 'auto-b-other', title: NAME[b.name] || (b.name+' + '+best.name), when: b.heal ? '{{plain:rolls.combos.pickAnAllyBack}}' : /Misty Step/.test(b.name) ? '{{plain:rolls.combos.teleport9MOut}}' : '{{plain:rolls.combos.aBonusActionSpell}}',
         steps:[['B','{{plain:rolls.combos.cast2 name='+b.name+'}}', castBtn(b.name)], ['A','{{plain:rolls.combos.cast3 name='+best.name+' how='+how(best)+'}}', castBtn(best.name)]],
-        formula: (b.heal || !(b.dmg||[]).length ? '' : dmgOf(b, b.level)+' + ')+dmgOf(best, 0) }); });
+        formula: [b.heal ? '' : dmgOf(b, b.level), dmgOf(best, 0)].filter(Boolean).join(' + ') }); });
     const breath = (DATA.actions||[]).find(a => /^Breath Weapon/.test(a.name)), escape = bonusSp.find(x => x.name === 'Misty Step');
     if (breath && escape) out.push({ id:'auto-breath', title:'{{plain:rolls.combos.breatheAndVanish}}', when:'{{plain:rolls.combos.hitAGroupWith}}',
       steps:[['A','{{plain:rolls.combos.takeTheAttackAction name='+breath.name+'}}'], ['B','{{plain:rolls.combos.castTeleport9M name='+escape.name+'}}', castBtn(escape.name)]], formula:'' });

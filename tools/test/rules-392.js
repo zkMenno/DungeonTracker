@@ -122,6 +122,11 @@ withBrowser(async browser => {
   const says = () => p.evaluate(() => /your weapon’s damage/.test(document.querySelector('#dock').innerText)), a = await says();
   await p.evaluate(() => { closeRoll(); castAt('Eldritch Blast', 0, ''); }); await p.waitForFunction(() => cur && cur.w.name === 'Eldritch Blast' && cur.t && !cur.veil && !fxBusy);
   check('… and says to add the weapon’s damage; Eldritch Blast doesn’t', a && !await says(), a);
+  // the combos leave its empty part out; a spell without an attack and without dice yet (Booming Blade) shows the plain cast card
+  const rest = await p.evaluate(() => { closeRoll(); S.conc = null; const all = DATA.spells; DATA.spells = all.filter(s => s.name === 'Hex' || s.name === 'True Strike'); AUTO_COMBOS = null; const f = autoCombos().map(c => c.formula); AUTO_COMBOS = null; DATA.spells = all;
+    all.push({ ...spellBy('True Strike'), name: 'Invented Blade', attack: 0, dmg: [{ dice: 'd8', type: 'thunder', up: [[5, '1d8']] }] }); castAt('Invented Blade', 0, ''); const t = document.querySelector('#dock').innerText; closeRoll(); all.pop(); return { f, t }; });
+  check('Hex and True Strike as a combo: 1d6, no loose plus', rest.f.includes('1d6') && !rest.f.some(x => /^ *\+|\+ *$/.test(x)), rest.f);
+  check('a spell with no dice yet: cast, no damage card of 0', /Invented Blade/.test(rest.t) && !/damage/i.test(rest.t), rest.t);
   check('True Strike: no page errors', !p.errs.length, p.errs); await p.close2();
 
   // ── Monk with a shield or armour ────────────────────────────────────────────────────────────────────────────
