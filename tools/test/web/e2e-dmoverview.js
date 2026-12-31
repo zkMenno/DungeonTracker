@@ -54,6 +54,7 @@ const B = watch.B;
   await d.waitForFunction(() => document.querySelectorAll('#dmoparty .dmoprow').length === 2, null, { timeout: 15000 }).catch(() => {});
   const pipAc = await a.evaluate(() => +D.ac), pipMax = await a.evaluate(() => +D.hpMax), hp0 = await a.evaluate(() => S.hp);
   const r1 = await rowOf('Pip');
+  ok('…and the join code went to its one row, without a reload (#1236)', await d.evaluate(() => !!document.querySelector('#dmoparty .dmopl + .dmcode.sm')));
   ok('both players seated: a row each, without a reload', await d.evaluate(() => document.querySelectorAll('#dmoparty .dmoprow').length) === 2 && !!await rowOf('Corwin'));
   ok('Pip\'s row: HP of max and AC (the sheet\'s own numbers)', r1 && r1.includes(hp0 + ' of ' + pipMax + ' HP') && r1.includes('AC ' + pipAc), { r1, hp0, pipMax, pipAc });
   ok('a code table\'s rows are plain rows (no sheet the DM may open)', await d.evaluate(() => !document.querySelector('#dmoparty a')));
@@ -117,12 +118,17 @@ const B = watch.B;
   await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   ok('#554: the DM removes it: gone from Pip\'s sheet when it shows again', drop === 200 && await a.waitForFunction(() => !document.querySelector('#srpanel .srpic'), null, { timeout: 8000 }).then(() => true, () => false), drop);
 
+  // a new join code reads the table again: the Overview must keep following the sheets after it (#1236)
+  await dmTab(d, 'settings'); await d.click('#dmnewcode'); await d.click('#dmaskyes'); await watch.until(d, c => { const n = document.querySelector('.dmtable code'); return !!n && n.textContent !== c; }, code); await dmTab(d, 'overview');
+  const hpC = await a.evaluate(() => { S.hp = Math.max(1, S.hp - 3); save(); return S.hp; }); await watch.saved(a);
+  ok('after New code a player\'s HP still comes in live', await watch.until(d, h => [...document.querySelectorAll('#dmoparty .dmoprow')].some(x => /Pip/.test(x.textContent) && x.textContent.includes(h + ' of ')), hpC, 8000), await rowOf('Pip'));
+
   // #569: Corwin's player sets his sheet to Only me. The board's seat then holds only his name (#369), so the Overview
   // says his sheet isn't shared instead of a made-up "0 of 1 HP" with an empty bar
   await h.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'private' }) }); });
-  await d.waitForFunction(() => { const r = [...document.querySelectorAll('#dmoparty .dmoprow')].find(x => /Corwin/.test(x.textContent)); return r && /isn.t shared/.test(r.textContent); }, null, { timeout: 8000 }).catch(() => {});
+  await d.waitForFunction(() => { const r = [...document.querySelectorAll('#dmoparty .dmoprow')].find(x => /Corwin/.test(x.textContent)); return r && /no HP here/.test(r.textContent); }, null, { timeout: 8000 }).catch(() => {});
   const rp = await rowOf('Corwin');
-  ok('#569: an Only me sheet\'s row says it isn\'t shared, with no HP numbers or bar', rp && /isn.t shared/.test(rp) && !/ of \d+ HP/.test(rp) && await d.evaluate(() => { const r = [...document.querySelectorAll('#dmoparty .dmoprow')].find(x => /Corwin/.test(x.textContent)); return !r.querySelector('.dmopbar'); }), rp);
+  ok('#569: an Only me sheet\'s row says so and what the player taps, with no HP numbers or bar', rp && /no HP here/.test(rp) && !/ of \d+ HP/.test(rp) && await d.evaluate(() => { const r = [...document.querySelectorAll('#dmoparty .dmoprow')].find(x => /Corwin/.test(x.textContent)); return !r.querySelector('.dmopbar'); }), rp);
   await d.screenshot({ path: watch.shot('dmoverview-private-1280-dark.png') });
 
   for (const [n, p] of [['Pip', a], ['Corwin', h], ['DM', d], ['stranger', stranger]]) ok(n + ': no page errors or CSP blocks', !p.errs.length, p.errs);

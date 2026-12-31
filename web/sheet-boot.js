@@ -62,7 +62,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
 
   // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
   // offline or slow, fall back to the copy this address showed last
-  const me = pb.authStore.record && pb.authStore.record.id;
+  const me = pb.authStore.record && pb.authStore.record.id, isCo = r => !!(r && me && r.codm === me);
   // another account's copies on this device are wiped before any is used (#47); its unsent changes wait for the home
   // page's question (#405 item 7), so the sheet goes there first
   if (!window.claimLocal(me)) { location.replace('/'); return; }
@@ -236,10 +236,11 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // A table that's deleted (or that this player was removed from) gives null: no fight to show.
     // have: the order came with the table list (GET /api/tables) a moment ago, so it isn't read again on open (one
     // request less per sheet); a reconnect still reads it.
-    // fields: the event carries only the order (#525), not the whole table record on every turn change
-    watchTable: (id, cb, have) => window.follow(pb, 'tables', id, { have, fields: 'id,turns',
-      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) cb(r.turns || null); }, e => { const gone = !!(e && e.status === 404); if (gone && alive()) cb(null); return gone; }),
-      on: e => cb(e.action === 'delete' || !e.record ? null : e.record.turns || null) }),
+    // fields: the event carries only the order (#525), not the whole table record on every turn change, and who is co-DM:
+    // cb's second value, is it this player (#1236: the sheet's line comes and goes when the DM names someone)
+    watchTable: (id, cb, have) => window.follow(pb, 'tables', id, { have, fields: 'id,turns,codm',
+      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns,codm', requestKey: null }).then(r => { if (alive()) cb(r.turns || null, isCo(r)); }, e => { const gone = !!(e && e.status === 404); if (gone && alive()) cb(null); return gone; }),
+      on: e => { const r = e.action === 'delete' || !e.record ? null : e.record; cb(r && r.turns || null, isCo(r)); } }),
     // Handouts (#339): the table's handouts, newest shown first: cb(list) now, on every ping on dt/handouts/<table>
     // (server/live_pings.go: a show, Show again or remove; the ping carries nothing) and after a reconnect. The read rule
     // lets only the table's DM, its seated players and its tablet read them. Returns a function that stops it.

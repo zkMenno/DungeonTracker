@@ -765,6 +765,8 @@
     "nat1": "Live card: natural 1",
     "noTable": "Rolls tab without a table",
     "yourTable": "A table without a name",
+    "coLine": "Line above the co-DM's own sheet",
+    "coOpen": "That line's button, to DM Tools",
     "rollingTo": "Picker label when at several tables",
     "youreNotSharing": "Rolls tab while sharing is off",
     "empty": "Rolls tab with no rolls yet",

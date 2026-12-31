@@ -2384,6 +2384,10 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .giftrow .n{flex:1 1 12em;text-wrap:pretty;overflow-wrap:anywhere}
 /* Treasure chests on the sheet (#297, engine §23d): a card above the page's columns while a chest is placed or open.
    The opening is a one-shot flourish (rare: once a chest), under 300 ms with the motion tokens; none with reduced motion. */
+/* the co-DM's line (#1236) */
+.coline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px}
+.coline span:first-child{min-width:0;overflow-wrap:anywhere}
+.coline .btn{margin-left:auto;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .chestwrap{display:grid;gap:14px;margin-bottom:14px;min-width:0} .chestwrap:empty{display:none}
 .chestcard{border-color:var(--brass)}
 .chhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -3217,8 +3221,8 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 .verifynudge .vncode code{font-size:1.125rem;letter-spacing:.04em;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);user-select:all}
 .verifynudge .btn{min-height:44px;box-sizing:border-box}
 .verifynudge .vnstate{color:var(--muted)}
-body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body.tipsoon #privnudge{display:none}   /* #369: one card at a time, the verify card first */
-body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge,body.tipsoon #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
+body:has(#syncnudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body.tipsoon #privnudge{display:none}   /* #369: one card at a time */
+body:has(#syncnudge) #verifynudge,body:has(#privnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge,body.tipsoon #verifynudge{display:none}   /* the sharing card goes first: it only comes at a table, where the DM waits for the HP, and Verify is about D&D Beyond (#1236); and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
 
 /* combos (§9b, #932): the throw and Edit in the card's last row, Edit on the right; the dialog's message line */
 .combo > .cardhead{flex-wrap:nowrap;align-items:flex-start}

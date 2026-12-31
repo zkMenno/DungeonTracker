@@ -491,6 +491,8 @@
     "nat1": "Natural 1",
     "noTable": "This character isn’t at a table yet.",
     "yourTable": "Your table",
+    "coLine": "You’re the co-DM at {table}.",
+    "coOpen": "DM Tools",
     "rollingTo": "Rolling to",
     "youreNotSharing": "Your rolls aren’t shared right now. Switch “Share my rolls” on in the ☰ menu.",
     "empty": "No rolls at this table in the last 24 hours. Roll something!",

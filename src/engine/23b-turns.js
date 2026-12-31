@@ -49,7 +49,7 @@ function trWatch(){
   const t = trOn() ? SR.table : null;
   TR.table = t ? t.id : ''; TR.open = false;
   trSet(t ? t.turns : null, true);
-  if (t) TR.unsub = window.SHEET.watchTable(t.id, v => { if (TR.table === t.id) trSet(v); }, t.turns !== undefined);
+  if (t) TR.unsub = window.SHEET.watchTable(t.id, (v, co) => { if (TR.table !== t.id) return; if (!!t.codm !== !!co) { t.codm = !!co; coPaint(); } trSet(v); }, t.turns !== undefined);
 }
 // A new order: kept, drawn, and said when it just became this character's turn (quiet: the first one, on opening the
 // sheet, isn't said: the strip shows it). key = fight + round + whose turn, so Next turn round the table to you
