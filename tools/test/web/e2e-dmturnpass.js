@@ -84,7 +84,9 @@ const B = watch.B, { ok, call, until, poll } = watch;
   await begin(d, m); await change(c => { c('catc1').hp = 0; }); await until(d, () => document.querySelectorAll('#dmturns li.down').length === 1); await until(m, () => document.querySelectorAll('#dmturns li.down').length === 1); await settle(d, m);
   ok('an enemy that isn\'t on goes Down: nobody rolls', rolls.length === 0 && await wyrm() === '2/0', [rolls, await wyrm()]);
   await begin(d, m); let free; const held = new Promise(r => { free = r; }); await d.route('**/api/tables/turns', async r => { await held; await r.continue(); });
-  await hp(d, ape, 20, 'hurt'); await isOn(d, 'Old Wyrm'); await d.click('#dmnext'); await isOn(d, 'Cat'); free(); await isOn(m, 'Cat'); await settle(d, m); await d.unroute('**/api/tables/turns');
+  // the tablet's order waits until the laptop's is in: sent first, it would rightly start the wyrm (a slow press on the laptop, #1226)
+  let after; const second = new Promise(r => { after = r; }); await m.route('**/api/tables/turns', async r => { await second; await r.continue(); });
+  await hp(d, ape, 20, 'hurt'); await isOn(d, 'Old Wyrm'); await d.click('#dmnext'); await isOn(d, 'Cat'); const taken = d.waitForResponse('**/api/tables/turns'); free(); await taken; after(); await isOn(m, 'Cat'); await settle(d, m); await d.unroute('**/api/tables/turns'); await m.unroute('**/api/tables/turns');
   ok('Down, and Next turn before the order is out: nothing for the one skipped', rolls.length === 0, rolls);
 
   // ── the order's answer lost ──

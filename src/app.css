@@ -18,7 +18,9 @@
 
 /* ── Base: reset, type scale, utility classes ──────────────────────────────────────────────────────────── */
 *{box-sizing:border-box}
-html{font-size:112.5%;-webkit-tap-highlight-color:transparent}   /* the sheet's 18 px base as a share of the browser's, so the phone's text size setting still scales it (<meta name=text-scale>, #967); no browser tap flash anywhere (DESIGN.md §6, #51) */
+/* scroll-padding: Tab never leaves the focus under the bar or the card at the bottom (#1280). --cardh is the card's height while it
+   shows (§18c CARD_RO); the page's end (main .wrap) gets as much room, so its last control can come clear too */
+html{font-size:112.5%;--k:.88889;scroll-padding-bottom:calc(var(--tbh,0px) + var(--cardh,0px));-webkit-tap-highlight-color:transparent}   /* the sheet's 18 px base as a share of the browser's, so the phone's text size setting still scales it (<meta name=text-scale>, #967); no browser tap flash anywhere (DESIGN.md §6, #51) */
 /* sea chart behind everything: faint latitude lines and a compass rose */
 body{overflow-wrap:break-word;   /* a word too long for its row breaks rather than widening the page (DESIGN.md §2) */
   color:var(--ink);font-family:var(--f-body);font-size:1rem;line-height:1.45;-webkit-text-size-adjust:100%;
@@ -174,7 +176,7 @@ body.tabsbottom .tabbar{display:block;position:fixed;left:0;right:0;bottom:0;z-i
 body.tabsbottom .tabbar::before{top:2px;bottom:auto}
 body.tabsbottom .tabbar > .tabwrap{margin:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 body.tabsbottom.typing .tabbar{display:none}   /* typing on a phone: the keyboard and the field get the room */
-body.tabsbottom main .wrap{padding-bottom:calc(120px + var(--tbh,0px))}
+body.tabsbottom main .wrap{padding-bottom:calc(120px + var(--tbh,0px) + var(--cardh,0px))}
 body.tabsbottom .jumpbtn{bottom:calc(14px + var(--tbh,0px))}
 body.tabsbottom .jumpmenu{bottom:calc(66px + var(--tbh,0px));max-height:min(60vh,calc(100dvh - 90px - var(--tbh,0px)))}
 body.tabsbottom .dock{bottom:var(--tbh,0px)}
@@ -193,7 +195,7 @@ body.tabsbottom :is(.viewnote,.syncnudge,.tipcard){bottom:calc(16px + var(--tbh,
 
 /* ── Main grid, panels and cards ───────────────────────────────────────────────────────────────────────── */
 /* room above the roll dock at the bottom */
-main .wrap{padding-block:14px 120px;padding-top:12px}
+main .wrap{padding-block:14px calc(120px + var(--cardh,0px));padding-top:12px}
 .grid{display:grid;gap:14px}
 .col-stats,.col-skills{display:none}
 .panel{display:none;min-width:0;will-change:auto}
@@ -465,6 +467,7 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .fxform{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .fxform .btn{margin-left:auto;min-height:44px}
 .fxlist,.fxnotes{margin:6px 0;padding-left:20px}
+.fxlist + .fxnotes{margin-top:0}
 .fxlist li{min-height:28px;overflow-wrap:anywhere}
 .fxlist .fxdel{vertical-align:middle;margin-left:6px}
 .fxownh{margin:10px 0 4px}
@@ -2105,6 +2108,9 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .spell .spplace{display:flex;justify-content:flex-end;margin:8px -22px 2px 0} .spplace .btn{min-height:var(--tap)}   /* (at the row's right edge: the text beside the chevron keeps its room) */
 .spell .spn{font-weight:700;display:flex;gap:18px 6px;align-items:center;flex-wrap:wrap}   /* 18 px between wrapped lines: a chip under another keeps both 44 px tap areas apart (phone-fit, #245 casting-time tag) */
 .spell .spr{font-size:1rem;margin-top:5px}   /* (clear of the name line's 44 px tap areas: a roll line can start with dice to tap) */
+.spell .spr .spdt{white-space:nowrap}   /* (dice and their type stay together: no "force" alone on a line) */
+@media (max-width:15em){ .spell .spr .spdt{white-space:normal} }   /* (very large text on a small phone: wrap, or the word is cut) */
+.spell:not(:has(> .spr)) > .spn{align-self:center} .spell:not(:has(> .spr)) > .spbtn{grid-row:1}   /* (no roll line: the name beside the middle of its button, no empty band under it) */
 .spell .spfree{display:flex;align-items:center;gap:8px}
 .spell.concon .spn .term{color:var(--brass)}
 .spfind .qrsearch{width:100%;transition:border-color .15s,box-shadow .15s}

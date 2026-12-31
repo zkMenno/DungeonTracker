@@ -4,6 +4,7 @@
 //   bindDragList()   drag to reorder a list (Quick roll's favourites, and §10's favourite lists too);
 //   markScroll(), fitBox()   the "scroll for more" strips, and on phones a box sized to the screen;
 //   SCROLL_TRAP      swipes and the mouse wheel on a drawer or dialog never scroll the page behind it;
+//   CARD_RO         the card at the bottom (§21's sync card, web/sheet-boot.js's two): its height, so the focus stays clear of it;
 //   autoCloseRoll()  confirmation sheets (rests, restore, healing) that close themselves after a few seconds.
 // Uses: $ (§2); deskFine, closeRoll (§4); tabBarH (§15).
 // ── Drag to reorder ────────────────────────────────────────────────────────────────────────────────────────
@@ -238,6 +239,13 @@ const trapBind = node => { if (!node || node.nodeType !== 1) return;
 trapBind(document.documentElement);
 if (window.MutationObserver) new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(trapBind)))
   .observe(document.documentElement, { childList: true, subtree: true });
+// Keeps --cardh (app.css) at the height of the card at the bottom, 24 px of air included; unset while no card shows. The browser
+// then scrolls a control that takes the focus clear of the card (#1280). The cards are children of <body>, whoever adds them.
+const CARD_RO = window.ResizeObserver && new ResizeObserver(() => { const r = document.documentElement.style;
+  const h = Math.max(0, ...[...document.querySelectorAll('.syncnudge')].map(c => c.offsetHeight));
+  if (h) r.setProperty('--cardh', h + 24 + 'px'); else r.removeProperty('--cardh'); });
+if (CARD_RO) new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('syncnudge')) CARD_RO.observe(n); })))
+  .observe(document.body, { childList: true });
 // Confirmation sheets (rests, restore, healing) close themselves after a few seconds: a thin bar runs out,
 // then the sheet slides away. Touching the sheet keeps it open.
 const AUTOCLOSE_MS = 4000;   // restore and healing sheets; rest summaries pass 5000

@@ -63,7 +63,9 @@ function myCombos(){
   return cmbLive(m).map(([id, e]) => {
     const steps = [], roll = [], dmg = []; let hit = null;
     const aim = ['a', 'b'].some(s => e[s] && e[s][0] === 'a' && e[s][1] === 'Steady Aim' && cmbHas(e[s]));   // (advantage on the next attack)
-    [['a', 'A'], ['b', 'B'], ['r', 'R']].forEach(([s, tag]) => { const p = e[s]; if (!p) return;
+    // a bonus action that helps the attack comes before it: Steady Aim, an effect you switch on, a spell that adds dice (Hex)
+    const p2 = e.b, helps = e.a && e.a[0] === 'w' && p2 && cmbHas(p2) && (p2[0] === 'a' ? p2[1] === 'Steady Aim' || RES.some(r => r.toggle && sameName(r.name, p2[1])) : p2[0] === 's' && CONC_HITS.some(x => x.re.test(p2[1])));
+    (helps ? [['b', 'B'], ['a', 'A'], ['r', 'R']] : [['a', 'A'], ['b', 'B'], ['r', 'R']]).forEach(([s, tag]) => { const p = e[s]; if (!p) return;
       if (!cmbHas(p)) return steps.push([tag, '{{plain:sheet.combos.my.gone what='+cmbWords(s, p)+'}}']);
       const w = p[0] === 'w' && findW(p[1]);
       if (p[0] === 's') return steps.push([tag, '{{plain:sheet.combos.my.castStep name='+p[1]+'}}', '<button class="btn small primary rollbtn" data-act="cast" data-spell="'+esc(p[1])+'">{{rolls.combos.cast}}</button>']);
@@ -72,6 +74,7 @@ function myCombos(){
         steps.push([tag, k > 1 ? '{{plain:sheet.combos.my.attackStepN weapon='+w.name+' n='+k+'}}' : '{{plain:sheet.combos.my.attackStep weapon='+w.name+'}}']);
         for (let i = 0; i < k; i++) { const first = !roll.length, now = knownMode(w).mode, mode = !(aim && first) || now ? (aim && first && now === 'dis' ? 'norm' : now || 'norm') : 'adv', d = cmbDice(w, mode, first);
           roll.push({ w, label: s === 'b' ? '{{plain:sheet.combos.my.bonusLabel}}' : k > 1 ? (i ? 'Extra Attack' : '{{plain:rolls.combos.firstAttack}}') : '', mode }); dmg.push(...d.map(x => x[1])); if (first && d.length > 1) hit = d; }
+        { const r = roll.slice(-k); if (r[0].mode === 'adv' && (k < 2 || r[1].mode !== 'adv')) steps[steps.length - 1][1] = k > 1 ? '{{plain:sheet.combos.my.attackStepAdvN weapon='+w.name+' n='+k+'}}' : '{{plain:sheet.combos.my.attackStepAdv weapon='+w.name+'}}'; }
         return; }
       const tg = p[0] === 'a' && RES.find(r => r.toggle && sameName(r.name, p[1]));   // (an effect you switch on: Giant's Might)
       if (tg) return steps.push(S.active && S.active[tg.key] ? [tag, '{{plain:sheet.combos.my.isOn what='+cmbWords(s, p)+'}}']

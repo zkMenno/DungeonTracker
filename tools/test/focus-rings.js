@@ -2,7 +2,8 @@
 // the sign-in page and a try-out sheet (Combat, Stats, Gear, ☰ menu) and checks that every control it lands on shows
 // a ring: an outline, or a box-shadow / border / background / underline that differs from the same control unfocused.
 // (A control with outline: none and no replacement fails.) Serves dist/web itself, no PocketBase.
-// Also exported for the signed-in pages (tools/test/web/*): auditFocus(page, label, check, max).
+// Also exported for the signed-in pages (tools/test/web/*): auditFocus(page, max) and auditCovered(page, bar, max), which finds
+// the controls that take the focus under a fixed bar (#1280).
 // Run: node tools/test/focus-rings.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { check, withBrowser } = require('./lib');
@@ -41,7 +42,21 @@ async function auditFocus(p, max = 80){
   }
   return { count: seen.size, bad };
 }
-module.exports = { auditFocus };
+// Tabs up to max times; returns the controls that took the focus while they lay fully under a fixed bar or card (#1280, WCAG 2.4.11)
+async function auditCovered(p, bar, max = 95){
+  const under = []; let n = 0;
+  await p.evaluate(() => { document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0); });
+  for (let i = 0; i < max; i++) {
+    await p.keyboard.press('Tab');
+    const r = await p.evaluate(sel => { const el = document.activeElement, b = document.querySelector(sel); if (!el || el === document.body || !b || b.contains(el)) return null;
+      const c = getComputedStyle(b); if (c.display === 'none' || c.visibility !== 'visible') return null;
+      const x = el.getBoundingClientRect(), y = b.getBoundingClientRect(); if (!x.width) return null;
+      return { name: (el.getAttribute('aria-label') || el.textContent || el.id || el.tagName).trim().slice(0, 40), under: x.top >= y.top && x.left < y.right && x.right > y.left }; }, bar);
+    if (r) { n++; if (r.under) under.push(r.name); }
+  }
+  return { count: n, under };
+}
+module.exports = { auditFocus, auditCovered };
 if (require.main === module) withBrowser(async browser => {
   const { server, base } = await serve();
   try {
@@ -53,6 +68,11 @@ if (require.main === module) withBrowser(async browser => {
       check(name + ': every control the Tab key reaches shows a focus ring (' + r.count + ' checked)', r.count > 3 && !r.bad.length, r.bad);
       await p.context().close();
     }
+    // the arrow on the party picture lies on a dark painting: 3:1 in light mode too (#1282)
+    for (const scheme of ['light', 'dark']) { const p = await open('/'); await p.evaluate(t => { document.documentElement.dataset.theme = t; }, scheme);
+      const c = await p.evaluate(() => { const s = getComputedStyle(document.querySelector('.partymore')), rgb = v => v.match(/[\d.]+/g).map(Number), lum = v => { const [r, g, b] = v.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+        const a = lum(rgb(s.color).slice(0, 3)), b = lum(rgb(s.backgroundColor).slice(0, 3)); return { shown: s.display !== 'none', ratio: Math.round((Math.max(a, b) + .05) / (Math.min(a, b) + .05) * 10) / 10 }; });
+      check('front page, ' + scheme + ': the arrow on the party picture stands out (7:1 on its own dark disc)', c.shown && c.ratio >= 7, c); await p.context().close(); }
     { const p = await open('/try.html?c=brute'); await p.evaluate(() => { ui.dicePrompted = true; saveUi(); });
       for (const tab of ['combat', 'stats', 'gear']) {
         await p.evaluate(t => showTab(t), tab); await p.waitForTimeout(300);

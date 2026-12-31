@@ -193,15 +193,20 @@ const B = watch.B, { ok, call } = watch;
     // 16: offline, both buttons off
     await d.context().setOffline(true);
     ok('16. offline: Back and Next turn are off', await until(d, () => [...document.querySelectorAll('#bturnbar button')].every(x => x.disabled)));
+    const back = d.waitForResponse(r => r.url().endsWith('/api/board/open'));
     await d.context().setOffline(false);
     ok('…and on again when back', await until(d, () => [...document.querySelectorAll('#bturnbar button')].every(x => !x.disabled), null, 20000));
+    await (await back).finished();
 
     // #1002: a reconnect reads the table again; a new fight arrives live while that read is still on its way. The late
     // answer (the old order) must not come back over it, or the next Back is refused as "moved on another screen"
     let letGo, asked; const held = new Promise(r => { letGo = r; }), reading = new Promise(r => { asked = r; });
-    await d.route(u => u.pathname === '/api/tables', async route => { asked(); await held; await route.continue(); }, { times: 1 });
+    // (offline first, then every read held: a read left over from the reconnect above took the one hold, and this one's
+    // answer came before the test listened, #1266)
+    await d.context().setOffline(true); await until(d, () => document.querySelector('#bturnbar [data-act=turnnext]').disabled);
+    await d.route(u => u.pathname === '/api/tables', async route => { asked(); await held; await route.continue(); });
     const oldRead = d.waitForResponse(r => new URL(r.url()).pathname === '/api/collections/tables/records/' + tid);   // the old order, read before the new fight
-    await d.context().setOffline(true); await until(d, () => document.querySelector('#bturnbar [data-act=turnnext]').disabled); await d.context().setOffline(false);
+    await d.context().setOffline(false);
     await reading; await (await oldRead).finished();
 
     // the first turn of a new fight: Back is the server's no, then off
