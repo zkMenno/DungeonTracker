@@ -59,7 +59,7 @@
 
   const st = {
     tables: [], cur: null,                 // the tables you're the DM of, and the one showing
-    read: false, listMsg: '', pics: {},    // the list came in once, what it has to say (a campaign that's gone), its pictures by table (#1213)
+    read: false, listMsg: '', pics: {}, picsRead: false,    // the list came in once, what it has to say (a campaign that's gone), its pictures by table (#1213); picsRead: that list was asked for, so a card without one gets its painting (#1215)
     feed: { table: [], dm: [] },           // the two feeds of the current table
     unsub: [],                             // stops listening to them
     claim: null,                           // {campaign, code, name} while a code is waiting in the description
@@ -145,8 +145,8 @@
       const old = r => { const o = st.pics[r.table]; return o && o.f === r.small && now - o.at < 120000 ? o : null; };
       const token = l.every(old) ? '' : await pb.files.getToken({ requestKey: null });
       st.pics = Object.fromEntries(l.map(r => [r.table, old(r) || { f: r.small, at: now, url: pb.files.getURL(r, r.small, { token }) }]));
-      if (!st.cur && !st.offline) paint();
-    } catch (_) {}   // the plain cards stay
+    } catch (_) {}   // the paintings
+    st.picsRead = true; if (!st.cur && !st.offline) paint();
   }
   // shows one table and listens to its two feeds
   // fresh: t comes straight from the server's list; opened from the list on the screen it may be as old as the page (#1057)
@@ -397,7 +397,7 @@
   // a card: its picture (or its icon, in the same place, so nothing moves when a picture comes in), and one link that covers it
   function campCard(t){
     const on = running(t), n = (t.members || []).length, pic = st.pics[t.id], name = t.name || '{{plain:home.dm.tableTitle}}';
-    return '<li class="card dmcamp"><span class="dmcban" aria-hidden="true"><span class="emo">' + (t.kind === 'campaign' ? '🏰' : '🎟️') + '</span>' + (pic ? '<img src="' + esc(pic.url) + '" alt="" decoding="async">' : '') + '</span>'
+    return '<li class="card dmcamp"><span class="dmcban' + (!pic && st.picsRead ? ' artcard ' + window.artBanner(t) : '') + '" aria-hidden="true"><span class="emo">' + (t.kind === 'campaign' ? '🏰' : '🎟️') + '</span>' + (pic ? '<img src="' + esc(pic.url) + '" alt="" decoding="async">' : '') + '</span>'
       + '<div class="dmcampt"><h3>' + esc(name) + '</h3><p class="small muted">' + kindText(t) + (t.dm ? '' : '. {{home.dm.kindCodm}}') + '</p>'
       + '<p class="small">' + (n ? n === 1 ? '{{home.dm.chars1}}' : esc('{{plain:home.dm.chars n=' + n + '}}') : '{{home.dm.nobody}}') + '</p>'
       + (on ? '<p class="small dmcfight"><span aria-hidden="true">⚔️</span> ' + esc('{{plain:home.dm.fightOn n=' + Math.max(1, +t.turns.round || 1) + '}}') + '</p>' : '')
@@ -972,7 +972,7 @@
   function feedCard(){
     const list = merged();
     return '<section class="card dmfeed" id="dmfeed">' + secH('📜', '{{home.dm.feedTitle}}')
-      + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<p class="muted">{{home.dm.empty}}</p>') + '</section>';
+      + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<div class="artspot as-rolls"><p class="muted">{{home.dm.empty}}</p></div>') + '</section>';
   }
   // ── The tabs (#357, spec: the project doc claude/dm-screen-spec.md) ────────────────────────────────────────
   // A header (the table's name and kind, 🗺️ Open board, on a laptop 🎲 Your dice), the home screen's tab bar (.hometabs:
@@ -1013,7 +1013,7 @@
         + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '') + '</section>';
     }
     const names = [...new Set((st.cur.members || []).map(m => m.name).filter(Boolean))];   // one name once, even with two accounts on it
-    return '<section class="card dmseated" id="dmseated">' + secH('🪑', '{{home.dm.seatedTitle}}') + '<p class="small' + (names.length ? '' : ' muted') + '">' + (names.length ? esc(names.join(', ')) : '{{home.dm.nobody}}') + '</p></section>';
+    return '<section class="card dmseated" id="dmseated">' + secH('🪑', '{{home.dm.seatedTitle}}') + (names.length ? '<p class="small">' + esc(names.join(', ')) + '</p>' : '<div class="artspot as-party"><p class="muted">{{home.dm.nobody}}</p></div>') + '</section>';
   }
   // Overview: the party at a glance, a row per seated character: HP bar (and the numbers), temp HP, AC, conditions and
   // concentration (an Only me sheet: its name and that it isn't shared, #569). A row whose sheet the DM can open (in the Party tab's list: shared with the party) opens it in a new
@@ -1033,22 +1033,23 @@
         + (cond.length || x.conc || !hp ? '<span class="small dmopc">' + (hp ? '' : '<b>{{home.dm.foes.down}}</b>' + (cond.length || x.conc ? '. ' : '')) + (cond.length ? esc(cond.join(', ')) : '') + (cond.length && x.conc ? '. ' : '') + (x.conc ? esc('{{plain:home.dm.ovConc spell=' + x.conc + '}}') : '') + '</span>' : '');
       return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';
     }).join('');
+    // a quick campaign nobody is at yet: its code is the next thing to do (#1213)
+    const code = !rows && st.cur.kind === 'code' && st.cur.code && !co() && !(st.cur.members || []).length ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div></div>' : '';
     return '<section class="card dmoparty" id="dmoparty">' + secH('🍻', '{{home.dm.ovParty}}')
-      + (rows ? '<ul class="dmopl">' + rows + '</ul>' : O.err ? '<p class="small dmmsg bad" role="status">{{home.dm.ovFailed}}</p>' : O.read ? '<p class="muted">{{home.dm.nobody}}</p>' : '<p class="muted" role="status">{{home.dm.partyLoading}}</p>')
-      // a quick campaign nobody is at yet: its code is the next thing to do (#1213)
-      + (!rows && st.cur.kind === 'code' && st.cur.code && !co() && !(st.cur.members || []).length ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div></div>' : '') + '</section>';
+      + (rows ? '<ul class="dmopl">' + rows + '</ul>' : O.read && !O.err ? '<div class="artspot as-party"><div class="dmcol"><p class="muted">{{home.dm.nobody}}</p>' + code + '</div></div>'
+        : (O.err ? '<p class="small dmmsg bad" role="status">{{home.dm.ovFailed}}</p>' : '<p class="muted" role="status">{{home.dm.partyLoading}}</p>') + code) + '</section>';
   }
   // Overview: the turn order read-only, with Next turn (the full one, with typed numbers and New fight, is in Combat)
   function ovTurnsCard(){
     const rows = turnOrder(true), n = foes.ready();
     return '<section class="card dmoturns" id="dmoturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
       + (rows.length ? orderHtml(rows) + '<div class="row saverow">' + nextBtn('dmonext', turnsGet().on || foes.away()) + '</div>'
-        : '<p class="muted">' + (overNow() ? '{{home.dm.fightOver}}' : !n ? '{{home.dm.ovInitEmpty}}' : n === 1 ? '{{home.dm.ovFoesReady1}}' : '{{plain:home.dm.ovFoesReady n=' + n + '}}') + '</p>') + '</section>';
+        : '<div class="artspot as-combat"><p class="muted">' + (overNow() ? '{{home.dm.fightOver}}' : !n ? '{{home.dm.ovInitEmpty}}' : n === 1 ? '{{home.dm.ovFoesReady1}}' : '{{plain:home.dm.ovFoesReady n=' + n + '}}') + '</p></div>') + '</section>';
   }
   function ovRollsCard(){
     const list = merged().slice(0, 3);
     return '<section class="card dmolast" id="dmolast">' + secH('📜', '{{home.dm.ovRolls}}')
-      + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<p class="muted">{{home.dm.empty}}</p>')
+      + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<div class="artspot as-rolls"><p class="muted">{{home.dm.empty}}</p></div>')
       + '<div class="row saverow"><button type="button" class="btn" id="dmallrolls">{{home.dm.allRolls}} <span aria-hidden="true">→</span></button></div></section>';
   }
   // Your dice sit in the Rolls tab; from any other tab the 🎲 button opens them over the page (Menno's 2a), so there

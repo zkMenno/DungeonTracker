@@ -353,7 +353,7 @@
     return '<section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
       // D2: the Monster book in one tap, without scrolling past the fight
       + '<div class="row saverow foeaddrow"><button type="button" class="btn' + (!f.copies.length && H.fightOn() ? ' primary' : '') + '" id="foeaddmore">➕ {{home.dm.foes.addMore}}</button></div>'
-      + (f.copies.length ? '<ul class="foelist foefightl">' + f.copies.map(rowHtml).join('') + '</ul>' : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
+      + (f.copies.length ? '<ul class="foelist foefightl">' + f.copies.map(rowHtml).join('') + '</ul>' : '<div' + (H.fightOn() ? '' : ' class="artspot as-combat"') + '><p class="muted">{{home.dm.foes.fightEmpty}}</p></div>')
       + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '')
       + (S.info ? '<p class="small dmmsg" role="status">' + esc(S.info) + '</p>' : '')
       + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')
