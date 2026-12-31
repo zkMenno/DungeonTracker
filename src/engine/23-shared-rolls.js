@@ -20,7 +20,7 @@
    them marked 🎲 real dice; the card keeps the typed numbers whatever the answer.
    Map mode (#248): an attack can be aimed at one of the DM's enemies (§8 aim…); the server answers hit or miss (srv.hit,
    srv.tn, never the AC), and the feeds show the target's name with HIT or MISS (srTags).
-   Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownUndo, ownDone, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
+   Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownUndo, ownDone, srMark, srBoot, srMapLook, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
    esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table), hoListen and hoMenuRow
    (§23c: its handouts, #339), chListen (§23d: its chests, #297).
@@ -240,6 +240,7 @@ async function srBoot(pick){
 function srSetTable(id){
   const t = SR.tables.find(x => x.id === id); if (!t || t === SR.table) return;
   SR.table = t; SR.to = 'table'; SR.toUsed = false; ui.rollTable = id; saveUi(); SR.feed = []; srListen(); srRepaint();
+  paintBoardBtn(); mapPaint();   // (§12: the other table has a map, or none)
 }
 // The campaign picture the DM hung on a code table (#554, Menno 1 Dec): its players have no campaign card on the home
 // page, so it shows as a banner on the Rolls card, under the table's name (a D&D Beyond campaign's players see theirs on
@@ -259,6 +260,17 @@ document.addEventListener('visibilitychange', async () => {
   srLooked = Date.now();
   try { if (((await window.SHEET.tables()).tables || []).length && !SR.table) srBoot(''); } catch (_) {}   // offline: next time
 });
+// No map on the table yet (#1240): look again when the turn order moves (§23b trSet) or the player comes back to the page, at
+// most once a minute (a look that comes sooner waits for its minute, it isn't dropped), so "Place on map" comes without a
+// reload. Once there is one, nothing asks any more.
+var srMapAt = Date.now(), srMapTm = 0;
+async function srMapLook(){
+  const t = SR.table, wait = srMapAt + 60000 - Date.now(); if (!t || t.map !== false || document.visibilityState !== 'visible' || !navigator.onLine) return;
+  if (wait > 0) { if (!srMapTm) srMapTm = setTimeout(() => { srMapTm = 0; srMapLook(); }, wait); return; }
+  srMapAt = Date.now();
+  try { const n = ((await window.SHEET.tables()).tables || []).find(x => x.id === t.id); if (n && SR.table === t) t.map = n.map; } catch (_) {}   // (§12 draws the spells again)
+}
+document.addEventListener('visibilitychange', srMapLook);
 // Listens to the table's feed: the first answer only fills the list, later ones also show a live card for every roll
 // by someone else. window.SHEET.feed refetches after a reconnect; rolls already seen (by id) never show twice.
 function srListen(){

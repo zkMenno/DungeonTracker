@@ -83,6 +83,28 @@ routerAdd("GET", "/api/ddb/spells/{classId}/{level}", (e) => {
   return e.blob(200, "application/json", u.alwaysPrepared(e.request.pathValue("classId"), e.request.pathValue("level"), e.auth.id));
 }, $apis.requireAuth());
 
+// GET /api/ddb/party/{character} → {items, coins, by}: the items the character's D&D Beyond campaign shares (its Party
+// Inventory, #1241; Menno, 30 Dec: "just list the shared party items"), for the Gear tab's Party side. Who may read is
+// checked on every request, also before a kept answer (ddb_utils.js partyStash): the character is verified and in a
+// campaign (the server's own record), and the asker owns it, or owns another verified character of that campaign and this
+// one isn't Hidden. Everyone else, and anything missing: the same 404. (A character that left its campaign on D&D Beyond
+// counts until its next sync or re-check, as for the party's sheets.) by: {item id: name} behind "Equipped by", worked
+// out for this asker: only characters verified in this campaign that are theirs or shared with the party; any other
+// wearer stays "equipped", without a name or an id. Under /api/ddb/, so server/js_gate.go queues it with the other reads.
+routerAdd("GET", "/api/ddb/party/{character}", (e) => {
+  const u = require(`${__hooks}/ddb_utils.js`), G = require(`${__hooks}/gifts_utils.js`), me = e.auth.id;
+  const ch = G.side($app, e.request.pathValue("character")), camp = ch && ch.getBool("verified") ? ch.getString("campaign") : "";
+  if (!camp || ch.getString("owner") !== me && (G.hidden(ch) || !$app.countRecords("characters", $dbx.hashExp({ owner: me, verified: true, campaign: camp }))))
+    throw new NotFoundError("{{plain:server.gift.notThere}}");
+  const s = u.partyStash(camp, me), rows = arrayOf(new DynamicModel({ ddb_id: 0, name: "" })), by = {};
+  if (Object.keys(s.worn).length) {
+    $app.db().newQuery("SELECT ddb_id, name FROM characters WHERE campaign = {:c} AND verified = 1 AND (visibility IN ('party', 'public') OR owner = {:me}) LIMIT 100").bind({ c: camp, me }).all(rows);
+    const name = {}; for (const r of rows) name[r.ddb_id] = String(r.name);
+    for (const id of Object.keys(s.worn)) if (name[s.worn[id]]) by[id] = name[s.worn[id]];
+  }
+  return e.json(200, { items: s.items, coins: s.coins, by });
+}, $apis.requireAuth("users"));
+
 // ── Characters ─────────────────────────────────────────────────────────────────────────────────────────────
 // The campaign decides who counts as party, and the pack picks the code that runs: neither may come from the browser.
 // New character: name and campaign from D&D Beyond, pack by id, handle = owner's username, private unless said
