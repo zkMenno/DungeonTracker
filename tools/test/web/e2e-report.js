@@ -11,7 +11,8 @@
 //      sheet) and the campaign picture (home): each is stored as kind report with its ref; the dialog has no kind picker
 //   2. no Report on your own upload (Corwin's player on his sheet, the DM on the board, the handout, the home card),
 //      nor on the board-link tablet
-//   3. offline, Send says the dialog's offline line; signed out, a report goes with the email given
+//   3. offline, Send says the dialog's offline line; signed out, a report goes with the email given, also when the
+//      visitor is in the email box before the dialog puts the cursor in the text (#1308)
 //   4. a ref the server can't read (a path, markup) opens the plain feedback dialog instead
 //   5. no inline handlers on the new buttons (CSP); no lone word in the report dialog at 320, 390 and 1280 (R15)
 // Screens (report-*.png in $OUT): the dialog at 320, 390 and 1280, light and dark; the board menu; the handout viewer;
@@ -183,6 +184,11 @@ const B = watch.B, CAMP = '900200001';
       await anon.evaluate(r => window.openFeedback('report', { ref: r, label: 'Corwin' }), 'portrait:' + co.cid); await anon.waitForSelector('#fbpop.show');
       dg = await dialog(anon);
       ok('3. signed out: the report dialog asks for an email', dg && dg.mail && !dg.kinds, dg);
+      await anon.keyboard.press('Escape'); await anon.waitForSelector('#fbpop', { state: 'detached' });
+      await anon.evaluate(r => { window.openFeedback('report', { ref: r, label: 'Corwin' }); document.querySelector('#fbmail').focus(); }, 'portrait:' + co.cid);
+      await anon.keyboard.type('visitor' + t + '@example.test', { delay: 10 });   // (over 200 ms: the dialog's own focus comes at 50)
+      const typed = await anon.evaluate(() => [document.querySelector('#fbmail').value, document.querySelector('#fbtext').value]);
+      ok('3. an email typed as soon as the dialog is there stays in its own box', typed[0] === 'visitor' + t + '@example.test' && !typed[1], typed);
       await anon.fill('#fbmail', 'visitor' + t + '@example.test');
       r = await send(anon, 'Signed out: this portrait is my own art.');
       ok('3. …stored as a report with that email and no author', reported(r, 'portrait:' + co.cid) && r.contact === 'visitor' + t + '@example.test' && !r.author, r && { page: r.page, contact: r.contact });
