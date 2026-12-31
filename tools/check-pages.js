@@ -2,7 +2,8 @@
 // sign-in card, Help and its search, Privacy & terms, the 404 page, the page after a social sign-in and
 // its "didn't work" twin, the first-time tips, a sample sheet with its HP
 // drawer, conditions, menu and Quick roll) at phone and computer size, in light and dark, put together on contact
-// sheets. For Menno's batch checks (his standing rule, 3 Nov 2026): he looks at pictures instead of tapping through
+// sheets. o.tall: a big phone (412 x 915); o.full: the whole tab, to its end (in the file; the contact sheet shows its top).
+// For Menno's batch checks (his standing rule, 3 Nov 2026): he looks at pictures instead of tapping through
 // every screen; the taste calls stay his. Read-only on staging and live: no account, no sign-in, no form sent,
 // nothing saved on the server; the try-out sheets keep what they change in the browser only.
 // Against a LOCAL server (tools/devserver.sh reset fixtures, the same code as staging) it also signs in as an invented
@@ -37,9 +38,17 @@ const SHOTS = [
   ['menu', '/try?c=mage', p => p.click('[data-act="menu"]')],
   ['quickroll', '/try?c=mage', p => p.evaluate(() => openRollBox())],
   ['tips', '/try?c=brute', null, { tips: true }],
+  // the sheet's own tabs and windows, on a tall phone (31 Dec: these were in no picture, so nobody judged them)
+  ['combat', '/try?c=brute', p => p.evaluate(() => showTab('combat')), { tall: true, full: true }],
+  ['spells', '/try?c=mage', p => p.evaluate(() => showTab('spells')), { tall: true, full: true }],
+  ['combos', '/try?c=brute', p => p.evaluate(() => showTab('combos')), { tall: true, full: true }],
+  ['gear', '/try?c=mage', p => p.evaluate(() => { showTab('gear'); const f = document.querySelector('[data-panel="gear"] details.use'); if (f) f.open = true; }), { tall: true, full: true }],
+  ['traits', '/try?c=mage', p => p.evaluate(() => showTab('traits')), { tall: true, full: true }],
+  ['additem', '/try?c=mage', p => p.evaluate(() => { showTab('gear'); openItemPicker(); }), { tall: true }],
   // signed in (local server only): SHEET is the invented player's sheet, made at the start
   ['home', '/', null, { signed: true }],
   ['homemenu', '/', p => p.click('#tmbtn'), { signed: true }],
+  ['sharing', '/', p => p.click('#mine .vismenu summary'), { signed: true, tall: true, full: true, ready: '#mine .vismenu' }],
   ['account', '/', p => p.evaluate(() => { const t = document.querySelector('[data-hometab=account]'); if (t) t.click(); }), { signed: true }],
   ['mysheet', 'SHEET', null, { signed: true }],
   ['syncwindow', 'SHEET', p => p.evaluate(() => { syncWindow(); }), { signed: true }],   // (not awaited: it waits for a button)
@@ -77,14 +86,14 @@ const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(SITE);
     SHEET = new URL(p.url()).pathname; AUTH = await p.evaluate(() => localStorage.getItem('pocketbase_auth')); await p.close();
   }
   for (const scheme of ['dark', 'light']) for (const [vn, w, h] of VIEWS) {
-    const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: 'reduce' });
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: 'reduce', ...(vn === 'phone' ? { hasTouch: true, isMobile: true } : {}) });   // (a real phone has no mouse: some texts and sizes show on touch only, as in the sharing menu)
     // no visit counted; no tips card (except on the tips screen: sessionStorage 'tips-test', see watch.js); signed in
     // for the signed-in screens (the stored sign-in only exists locally)
     await ctx.addInitScript(a => { try { localStorage.setItem('umami.disabled', '1'); if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '123'); if (a && !sessionStorage.getItem('signed-out')) localStorage.setItem('pocketbase_auth', a); } catch (_) {} }, AUTH);
     await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort());   // portraits: the initials show, no outside request
     for (const [name, url, act, o = {}] of SHOTS) {
       if (o.signed && !LOCAL) continue;
-      const p = await ctx.newPage(), e = []; watch(p, e);
+      const p = await ctx.newPage(), e = []; watch(p, e); if (o.tall && vn === 'phone') await p.setViewportSize({ width: 412, height: 915 });
       if (o.tips) await p.addInitScript(() => { try { if (!sessionStorage.getItem('tips-test')) { sessionStorage.setItem('tips-test', '1'); localStorage.removeItem('dt-tips'); } } catch (_) {} });
       if (!o.signed && LOCAL) await p.addInitScript(() => { try { sessionStorage.setItem('signed-out', '1'); localStorage.removeItem('pocketbase_auth'); } catch (_) {} });
       try {
@@ -96,7 +105,7 @@ const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(SITE);
         await p.waitForTimeout(o.tips ? 2200 : 1000);
         // (each step has 20 s: a step that waits for a person would otherwise hang the whole run)
         if (act) { await Promise.race([act(p), new Promise((_, no) => setTimeout(() => no(new Error('step took over 20 s')), 20000))]); await p.waitForTimeout(900); }
-        const f = path.join(OUT, `${name}-${vn}-${scheme}.png`); await p.screenshot({ path: f }); files.push(f);
+        const f = path.join(OUT, `${name}-${vn}-${scheme}.png`); await p.screenshot({ path: f, fullPage: !!o.full }); files.push(f);
         if (o.after) await o.after(p);
       } catch (err) { e.push('could not check: ' + String(err.message || err).split('\n')[0]); }
       e.forEach(x => errs.push(`${name} (${vn}, ${scheme}): ${x}`));
@@ -119,7 +128,7 @@ for r, n in enumerate(names):
   for c, v in enumerate(cols):
     f = [x for x in files if os.path.basename(x) == n + '-' + v + '.png']
     if not f: continue
-    im = Image.open(f[0]).convert('RGB'); im.thumbnail((W, H))
+    im = Image.open(f[0]).convert('RGB'); im = im.crop((0, 0, im.width, min(im.height, im.width * 9 // 4 if im.width < 600 else im.width))); im.thumbnail((W, H))   # (a long page: its top; the file holds the rest)
     x, y = 10 + c * (W + 10), 10 + r * (H + 30); sheet.paste(im, (x, y + 18)); d.text((x, y), n + '  ' + v, fill='black')
 sheet.save(out)
 `, path.join(OUT, sheetName), ...list]);

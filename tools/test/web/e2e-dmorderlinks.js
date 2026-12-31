@@ -5,6 +5,7 @@
 //     the fight's save slowed by 2 seconds: the same;
 //   • the fight can't be saved: the open enemies roll, the others wait, the DM reads it, and the next press rolls them;
 //   • an enemy shown to the players while the save is on its way rolls at the next press, in the open.
+//   • the other screen's save lands just after this one's, and its news is here before this one's answer: it still shows (#1212);
 //   • both screens press together, one a row for each enemy, the other a row per group: no row is left without its enemies.
 // Run: node tools/test/web/e2e-dmorderlinks.js [server URL], or through bash tools/verify.sh e2e-dmorderlinks.
 const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab');
@@ -22,6 +23,8 @@ const B = watch.B, { ok, call, until } = watch;
       copies: [copy('assc1', 'ass1', 'Assassin', 'h'), copy('spyc1', 'spy1', 'Spy 1', 'h'), copy('spyc2', 'spy1', 'Spy 2', 'h'), copy('gobc1', 'gob1', 'Goblin')] } });
     m = await (await b.newContext({ viewport: { width: 1024, height: 768 }, locale: 'en-GB', storageState: { cookies: [], origins: [{ origin: B, localStorage: [{ name: 'pocketbase_auth', value: await d.evaluate(() => localStorage.getItem('pocketbase_auth')) }] }] } })).newPage();
     m.setDefaultTimeout(30000); m.errs = []; watch(m, m.errs); orders = []; rolled = [];
+    // "Roll each" follows the account, so one screen's switch turns the other's a moment later: here each keeps its own (#1212)
+    for (const x of [d, m]) await x.route('**/api/prefs', r => r.fulfill({ json: { p: {}, at: {} } }));
     for (const x of [d, m]) { x.on('response', async r => { if (!/\/api\/tables\/turns$/.test(r.url())) return; const j = await r.json().catch(() => null); if (j && j.turns && j.turns.list) orders.push(j.turns); });
       x.on('request', r => { if (/\/api\/roll$/.test(r.url())) { const q = r.postDataJSON(); rolled.push(q.label.replace('Initiative ', '') + ':' + q.to); } }); }
     await show(d); if ((await d.getAttribute('#foeeach', 'aria-checked') === 'true') !== each) await dmTab.sw(d, '#foeeach'); await show(m); await d.click('#dmfight'); await until(m, () => !!document.querySelector('#dmend')); };
@@ -63,6 +66,25 @@ const B = watch.B, { ok, call, until } = watch;
   ok('Use here while they roll: the second tab gets the fight with all four rolled', await until(w, () => !!document.querySelector('.foerow'), null, 30000) && await until(w, () => document.querySelectorAll('#dmturns .dmturnl li').length === 4 && !document.querySelector('#foeinit'), null, 20000), await names(w)); await settle();
   ok('…every order for the players: the Goblin only', orders.length > 0 && orders.every(o => o.list.every(x => x.n === 'Goblin')), orders.map(o => o.list.map(x => x.n))); errs.push(...w.errs);
 
+  // ── the other screen's save lands just after this one's; the live news of it is here before this one's answer (#1212) ──
+  await begin('h', true, [30, 10, -10]);
+  await d.addInitScript(() => { const on = EventSource.prototype.addEventListener; window.__fv = 0;   // the newest version of the fight this page heard live
+    EventSource.prototype.addEventListener = function (t, f, o) { return on.call(this, t, /^foe_fights/.test(t) ? e => { f(e); window.__fv = Math.max(window.__fv, +((JSON.parse(e.data).record || {}).v) || 0); } : f, o); }; });
+  await d.reload(); await d.waitForSelector('.foerow'); await watch.still(d); await d.click('[data-foe="gobc1"]');
+  const hit = async n => { await d.fill('#foeamt', String(n)); await d.click('[data-foehurt="gobc1"]'); };
+  const hps = x => x.evaluate(t => Object.fromEntries(JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).copies.map(c => [c.id, c.hp])), tid);
+  const holds = (x, gob, ass) => until(x, ([t, g, a]) => { const c = JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).copies, hp = i => c.find(y => y.id === i).hp; return hp('gobc1') === g && hp('assc1') === a; }, [tid, gob, ass]);
+  // again: one more hit here before the answer is in, so this screen has something of its own to send when the news waits
+  for (const [again, ass, gob] of [[false, 6, 7], [true, 4, 4]]) {
+    let raced = 0;
+    await d.route('**/api/foes/fight', async r => { if (r.request().method() !== 'POST' || raced) return r.continue();
+      raced = 1; const a = await r.fetch(), j = await a.json(), f = j.fight; f.copies.find(c => c.id === 'assc1').hp = ass;
+      await call(m, '/api/foes/fight', { table: tid, v: j.v, fight: f }); raced = await until(d, v => window.__fv >= v, j.v + 1) ? 2 : 3; if (again) await hit(1); await r.fulfill({ response: a }); });
+    await hit(2); const say = again ? ', and a second hit here meanwhile' : '', saw = await holds(d, gob, ass);
+    ok('a change that lands during this screen\'s own save' + say + ': both show here, each once', saw && raced === 2, [raced, await hps(d)]);
+    ok('…on the other screen as well', await holds(m, gob, ass), await hps(m)); await d.unroute('**/api/foes/fight'); await settle();
+  }
+
   // ── two DM screens, one a row for each enemy and one a row per group, pressed together (26 Dec 2026) ──
   for (const slow of [0, 700]) {
     await begin('g' + slow, true, [30, 10, -10]); if (await m.getAttribute('#foeeach', 'aria-checked') === 'true') await dmTab.sw(m, '#foeeach'); orders = [];
@@ -75,8 +97,9 @@ const B = watch.B, { ok, call, until } = watch;
     const F = (await call(d, '/api/foes/fight?table=' + tid)).j.fight, last = orders[orders.length - 1] || { list: [] }, rows = await d.evaluate(() => document.querySelectorAll('#dmturns .dmturnl li').length);
     ok(how + ': both rolled the Hidden Spies their own way', Object.keys(F.init).some(k => /×2/.test(k)) && Object.keys(F.init).some(k => /^spy 1/.test(k)), [F.init, rows]);
     ok('…the players\' order ends with the Goblin only', last.list.length > 0 && last.list.every(x => /^Goblin/.test(x.n)), [last, F.init]);
-    const mine = await Promise.all([d, m].map(x => x.evaluate(t => JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).init, tid))), flat = i => JSON.stringify(Object.keys(i).sort().map(k => [k, i[k].slice().sort()]));
-    ok('…both screens hold the server\'s links', mine.every(i => flat(i) === flat(F.init)), [F.init, mine]);
+    // (the other screen's save can reach this one a moment after both are done: wait for it)
+    const links = x => x.evaluate(t => JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).init, tid), same = x => until(x, ([t, want]) => { const i = JSON.parse(localStorage.getItem('dm-foes-fight-' + t)).init; return JSON.stringify(Object.keys(i).sort().map(k => [k, i[k].slice().sort()])) === want; }, [tid, JSON.stringify(Object.keys(F.init).sort().map(k => [k, F.init[k].slice().sort()]))]);
+    ok('…both screens hold the server\'s links', await same(d) && await same(m), [F.init, await links(d), await links(m)]);
   }
 
   ok('no errors on the pages', !errs.concat(d.errs, m.errs).length, errs.concat(d.errs, m.errs));
