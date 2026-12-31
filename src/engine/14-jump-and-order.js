@@ -143,6 +143,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#jumpmenu,#jump
 // and refresh the strip edges, pager and jump button; a real change of tab may bring the tab tips (§99). On desktop Stats is the sidebar, so it opens Combat instead.
 function showTab(k){
   if (spellsDirty && k === 'spells') paintSpells(true);   // it was skipped while hidden (§8b)
+  if (k === 'combos') combosFresh(true);
   if (growDirty && k === 'grow') paintGrow();   // built when first opened (§11b)
   if (k==='stats' && window.matchMedia('(min-width:1040px)').matches) k = 'combat';
   // an unknown tab (a saved one this sheet doesn't have) would hide every panel: fall back to the first tab
@@ -157,6 +158,7 @@ function showTab(k){
   if (k === 'gear' && was !== k) giftsLoad();   // a gift or a take request that came in since (§11, #801)
   // the first change of tab brings the "Arrange it" tips (§99, #82), once the new tab has settled
   if (was && was !== k && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(2), 500);
+  backSync(true);   // (a step the phone's Back can take, §24)
 }
 // Scroll the tab strip so the open tab shows whole, clear of the fade and the ‹ › arrow over the strip's ends (44 px,
 // app.css .tabwrap::after; #1098: it sat half under them). A tab too wide for that is centred. (During render() it waits for render's

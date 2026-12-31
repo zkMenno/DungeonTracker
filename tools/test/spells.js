@@ -130,11 +130,26 @@ withBrowser(async browser => {
   for (const width of [390, 1280]) {
     const p = await openSheet(browser, 'stoutreed', width), at = '@'+width+' ';
     await p.evaluate(() => { ui.tab = 'spells'; render(); });
-    const r = await p.evaluate(() => [...document.querySelectorAll('.splist .spell')].map(sp => { const b = sp.querySelector(':scope > .spbtn'), t = [...sp.children].filter(c => c !== b);
+    const r = await p.evaluate(() => [...document.querySelectorAll('.splist .spell')].map(sp => { const b = sp.querySelector(':scope > .spbtn'), t = [...sp.children].filter(c => c !== b && !c.matches('details.use'));   // (the details' line runs under the button, the whole row wide, as in Gear: #1240)
+      const u = sp.querySelector(':scope > details.use');
       const br = b && b.getBoundingClientRect(), right = Math.max(...t.map(c => c.getBoundingClientRect().right));
-      return { ok: !!b && !sp.querySelector('.spm .spbtn, .spm .spell') && right <= br.left + 1, gap: br ? Math.round(sp.getBoundingClientRect().right - br.right) : -1, top: br ? Math.round(br.top - sp.getBoundingClientRect().top) : -1 }; }));
+      return { ok: !!b && !sp.querySelector('.spm .spbtn, .spm .spell') && right <= br.left + 1 && !!u && u.getBoundingClientRect().top >= br.bottom - 1, gap: br ? Math.round(sp.getBoundingClientRect().right - br.right) : -1, top: br ? Math.round(br.top - sp.getBoundingClientRect().top) : -1 }; }));
     check(at+'every Cast button sits in the row\'s right column, beside the details', r.length > 3 && r.every(x => x.ok), r.filter(x => !x.ok).slice(0, 3));
     check(at+'…at the same spot on every row (right edge and top)', new Set(r.map(x => x.gap)).size === 1 && r.every(x => x.top <= 14), [...new Set(r.map(x => x.gap + '/' + x.top))]);
+    // the fold (Menno, 30 Dec, #1240): 📍 Place on map waits inside; it opens also where the line fits, and stays open
+    await p.close2(); }
+  for (const width of [320, 390, 1280]) {
+    const p = await openSheet(browser, 'trial-mage', width), at = '@'+width+' ';
+    await p.evaluate(() => { ui.tab = 'spells'; window.boardTable = () => ({ id: 'aaaaaaaaaaaaaaa' }); render(); spellAreas(); });
+    await p.waitForFunction(() => document.querySelector('.spell [data-act="boardplace"]'));
+    const f = 'details.use.more', in1 = () => p.evaluate(x => { const d = document.querySelector('.spell ' + x), b = d.querySelector('[data-act="boardplace"]').getBoundingClientRect(), c = d.parentElement.querySelector(':scope > .spbtn').getBoundingClientRect(); return { open: d.open, h: Math.round(b.height), edge: Math.round(c.right - b.right) }; }, f);
+    check(at+'Place on map is in the shut fold', !(await in1()).open && !(await p.isVisible('.spell '+f+' [data-act="boardplace"]')));
+    await p.click('.spell '+f+' > summary'); await p.waitForTimeout(100);
+    check(at+'…a tap opens it: 44 px high, at Cast\'s right edge', await p.isVisible('.spell '+f+' [data-act="boardplace"]') && (await in1()).h >= 44 && Math.abs((await in1()).edge) <= 1, await in1());
+    await p.evaluate(() => paintSpells(true)); check(at+'…and it stays open when the list is drawn again', (await in1()).open);
+    check(at+'the dividers show against the card (2 to 1 or more)', await p.evaluate(() => { const c = document.createElement('canvas').getContext('2d'), px = (...cs) => { cs.forEach(x => { c.fillStyle = x; c.fillRect(0, 0, 1, 1); }); return [...c.getImageData(0, 0, 1, 1).data]; };
+      const L = v => { const g = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * g(v[0]) + .7152 * g(v[1]) + .0722 * g(v[2]); };
+      const sf = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(), l = getComputedStyle(document.querySelectorAll('.splist .spell:not(.fav)')[1]).borderTopColor, a = L(px(sf)), b = L(px(sf, l)); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 2; }));
     await p.close2();
   }
 });

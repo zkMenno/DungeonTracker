@@ -81,14 +81,16 @@ const bardButtons = D => [{ label:'🎵 Inspire', n:1, title:'Bardic Inspiration
   D.lore && { label:'✂️ Cutting Words', n:1, title:'Cutting Words', note:'Reaction: when a creature within 18 m makes a damage roll or succeeds on an ability check or attack roll:<ul><li>roll a <b>'+D.biDie+'</b></li><li>subtract it from that roll</li></ul>'   /* (a list: the die no longer breaks the sentence in three, H13-24) */ }].filter(Boolean);
 // Giant's Might (Rune Knight) switched on: its automatic counter (§2, autos in the Fighter module) is active
 const giantOn = () => typeof RES !== 'undefined' && RES.some(r => r.toggle && /^Giant[’']s Might$/.test(r.name) && S.active && S.active[r.key]);
+// its extra die: 1d6, 1d8 from Fighter 10 (Great Stature), 1d10 from Fighter 18 (Runic Juggernaut)
+const giantDie = () => { const l = ((DATA.classes || []).find(c => c.name === 'Fighter') || {}).level || 0; return '1d'+(l >= 18 ? 10 : l >= 10 ? 8 : 6); };
 const CLASS_MODULES = {
   // ---- Fighter (Battle Master tracked) ----
   Fighter: {
     subs: ['Battle Master', 'Rune Knight'],   // subclasses with their own tracking (subclassNote, §11); others show as text.
     // Rune Knight (#198 item 9): Giant's Might and each rune's uses come with D&D Beyond's action data, so §2's automatic counters track them.
     // Giant's Might (Menno, 25 Nov: "doesn't translate into damage rolls"): its counter becomes an on/off state (autos
-    // below), and while it's on the damage step offers +1d6 once per turn on a weapon attack or unarmed strike (riders).
-    // Not automatic: the player picks which attack of the turn gets it, like Sneak Attack.
+    // below), and while it's on the first weapon hit of your turn gets the extra die by itself (riders; Menno, 31 Dec, before
+    // that a tap). Remove gives it to a later attack.
     // Second Wind (heal 1d10 + level), Action Surge, superiority dice (d8 → d12 by level), Extra Attack: 2 attacks at 5,
     // 3 at 11, 4 at 20 (both editions; #392: it stopped at 2)
     derive: x => {
@@ -131,10 +133,10 @@ const CLASS_MODULES = {
         note:'Missed by a little? Spend a superiority die and add a '+die+' to this roll.' }];
     },
     // Menacing Attack (Battle Master): a superiority die on damage. Giant's Might (Rune Knight): +1d6 once per turn
-    // while it's on (not when the attack already carries it, the Giant's Might combo's own 1d6)
+    // while it's on, added by itself (Menno, 31 Dec; not when the attack already carries it, the Giant's Might combo's own 1d6)
     riders: (w, c) => {
       const giant = !w.spell && giantOn() && !(w.xdmg || []).some(x => /Giant/.test(x.src || '')) && { key:'giant', label:'Giant’s Might', short:'Giant', emoji:'🗿',
-        dice:'1d6', type:w.dmgType, once:'turn', note:'You’re enlarged: once on each of your turns, one weapon attack or unarmed strike deals an extra 1d6 damage.' };
+        dice:giantDie(), type:w.dmgType, once:'turn', auto:true, mine:true, note:'You’re enlarged: once on each of your turns, one weapon attack or unarmed strike deals an extra '+giantDie()+' damage. Added for you; remove it if you used it already this turn.' };
       if (!D.superiorityDice || w.spell || (c.hrid && c.hrid.precision)) return giant ? [giant] : [];
       const die = D.superiorityDice.die;
       return [giant, { key:'menacing', label:'Menacing Attack', short:'Menacing', emoji:'👹', dice:'1'+die, cost:{ key:'sd', n:1 }, fx:'menacing', after:'DC '+D.maneuverDC+' WIS save or Frightened', tag:'DC '+D.maneuverDC+' WIS',
@@ -143,9 +145,9 @@ const CLASS_MODULES = {
     // Giant's Might's own uses stay D&D Beyond's; the module makes the counter an on/off state (Grow / Shrink back)
     autos: {
       'Giant[’\']s Might': () => ({ emoji:'🗿', terms:['Giant’s Might', "Giant's Might"],
-        desc:'Bonus action: you become Large for 1 minute. Advantage on Strength checks and saves, and once on each of your turns one weapon attack or unarmed strike deals an extra 1d6.',
+        desc:'Bonus action: you become Large for 1 minute. Advantage on Strength checks and saves, and once on each of your turns one weapon attack or unarmed strike deals an extra '+giantDie()+'.',
         toggle:{ on:'🗿 Grow', off:'Shrink back', onChip:'🗿 Giant’s Might',
-          onDesc:'You’re <b>Large</b> for 1 minute. <b>Advantage</b> on Strength checks and saves. Once on each of your turns, <b>+1d6</b> on one weapon attack or unarmed strike: tap it on the damage step.' } }) },
+          onDesc:'You’re <b>Large</b> for 1 minute. <b>Advantage</b> on Strength checks and saves. Once on each of your turns, <b>+'+giantDie()+'</b> on one weapon attack or unarmed strike, added to the damage for you.' } }) },
     longRestNote: 'you can swap one Fighter weapon mastery'
   },
   // ---- Rogue (Soulknife tracked) ----
@@ -209,10 +211,11 @@ const CLASS_MODULES = {
         on && !on.back && [ob('knackback','↩ Still failed'), 'Still a fail? The Psionic Energy die comes back.'],
         on && on.back && ['', '↩ The die came back: the check still failed.']])];
     },
-    // Sneak Attack: finesse or ranged, never with disadvantage, once per turn (combos turn it off on later shots)
+    // Sneak Attack: finesse or ranged, never with disadvantage, once per turn (combos turn it off on later shots). With
+    // advantage it always counts, so it adds itself; else the player says if an ally is close
     riders: (w, c) => {
       if (!saOK(w) || c.o.sneak === false || (c.t && c.mode === 'dis')) return [];
-      return [{ key:'sneak', pri:-1, label:'Sneak Attack', emoji:'🗡️', dice: D.sneakDice+'d6', once:'turn',
+      return [{ key:'sneak', pri:-1, label:'Sneak Attack', emoji:'🗡️', dice: D.sneakDice+'d6', once:'turn', auto: !!c.t && c.mode === 'adv',
         tag: c.mode === 'adv' && c.t ? '✓ advantage, it counts' : '',
         note: (c.mode === 'adv' && c.t ? 'You had advantage, so it counts. ' : '')+'It needs advantage, an ally within 1.5 m of the target, or one-on-one in melee.' }];
     }
@@ -261,7 +264,7 @@ const CLASS_MODULES = {
       if (!S.active.rage || w.spell || w.a !== 'str') return [];
       return [{ key:'rage', label:'Rage', emoji:'🔥', flat:D.rageDmg, auto:true, note:'+'+D.rageDmg+' on Strength attacks while raging.' },
         // (the 2024 Frenzy; the 2014 one is the bonus-action attack above, no extra dice)
-        D.berserker && !D.frenzy14 && c.mode === 'adv' && { key:'frenzy', label:'Frenzy', emoji:'😤', dice:D.rageDmg+'d6', type:w.dmgType, once:'turn', note:'You attacked recklessly while raging: the first target you hit this turn takes '+D.rageDmg+'d6 more.' }];
+        D.berserker && !D.frenzy14 && c.mode === 'adv' && { key:'frenzy', label:'Frenzy', emoji:'😤', dice:D.rageDmg+'d6', type:w.dmgType, once:'turn', auto:true, mine:true, note:'You attacked recklessly while raging: the first target you hit this turn takes '+D.rageDmg+'d6 more.' }];
     },
     // a reminder on Strength checks while raging
     // and Danger Sense (Barbarian 2) on a Dexterity save (AppTester-04 check, 8 Nov: it was nowhere on the sheet)

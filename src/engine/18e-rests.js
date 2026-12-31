@@ -181,7 +181,9 @@ function unspendHitDie(cls){
 // to G).
 function resTerm(r){
   const k = [r.name, ...(r.terms||[]), r.label].find(x => x && G[x]); if (k) return k;
-  const txt = String(r.desc||'').replace(/<\/?b>/g, '**').replace(/<[^>]+>/g, '').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"');
+  // (full: a long text whole, §2 resText, with the desc's last paragraph, what comes back when)
+  const plain = h => h.replace(/<\/?b>/g, '**').replace(/<\/p>(?=.)/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"');
+  const d = String(r.desc||''), txt = r.full ? r.full + '\n' + plain(d.slice(d.lastIndexOf('<p>'))) : plain(d);
   G[r.name] = [r.short ? '{{plain:glossary.restTerms.shortRest}}' : '{{plain:glossary.restTerms.longRest}}', txt || (r.max>1 ? '{{plain:glossary.restTerms.usesMany n='+r.max+'}}' : '{{plain:glossary.restTerms.usesOne n='+r.max+'}}')];
   return r.name;
 }
