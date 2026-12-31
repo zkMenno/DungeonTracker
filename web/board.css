@@ -12,21 +12,21 @@ html{-webkit-tap-highlight-color:transparent}
 a,button,[role="button"],.btn,.chip,input{touch-action:manipulation}
 button,[role="button"],.btn,.chip,.bb,.btok,.btitem{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
-body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1rem}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:var(--fs-ui)}
 #board{position:fixed;inset:0}
-.small{font-size:.875rem}.muted{color:var(--muted)}
+.small{font-size:var(--fs-small)}.muted{color:var(--muted)}
 .num{font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums}
 h1,h2{text-wrap:balance;margin:0}
-p{text-wrap:pretty}
+p{text-wrap:pretty;line-height:var(--lh-text)}
 
 /* ── Buttons: the app's press state (scale .97 on press, --t-press), hover on mouse only ─────────────── */
 .btn,.bb,.iconbtn,.chip,.btitem{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);cursor:pointer;
   transition:transform var(--t-press) var(--ease-out),background-color var(--t-small) ease,border-color var(--t-small) ease}
 .btn{font-weight:700;padding:10px 16px;border-radius:999px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;box-sizing:border-box}
-.btn.small{padding:6px 12px;min-height:36px;font-size:.875rem}
+.btn.small{padding:6px 12px;min-height:36px;font-size:var(--fs-small)}
 .btn.danger:not(:disabled){color:var(--hp);border-color:color-mix(in srgb,var(--hp) 60%,transparent)}
 .btn.primary{background:var(--sea);border-color:var(--sea);color:var(--sea-ink,#0b1a24)}
-.iconbtn{width:44px;height:44px;border-radius:999px;display:inline-grid;place-items:center;font-size:1rem;flex:none}
+.iconbtn{width:44px;height:44px;border-radius:999px;display:inline-grid;place-items:center;font-size:var(--fs-ui);flex:none}
 .btn:active,.bb:active,.iconbtn:active,.chip:active,.btitem:active{transform:scale(.97)}
 .btn:disabled,.bb:disabled,.chip:disabled{opacity:.45;cursor:default;transform:none}
 :is(.btn,.bb,.iconbtn,.chip,.btitem,.btok,.bmpick,a):focus-visible{outline:2px solid var(--brass);outline-offset:2px}
@@ -85,7 +85,7 @@ body.mode-maps .bmap{pointer-events:auto;cursor:move}
 .bmap.hid{opacity:.6}
 /* a hidden map on the DM's board (#1028): dashed frame and label, the same size on screen at any zoom (--iz) */
 .bmhid{position:absolute;left:0;top:0;transform-origin:0 0;z-index:98;pointer-events:none;box-sizing:border-box;outline:calc(2px * var(--iz,1)) dashed var(--brass)}
-.bmhid span{position:absolute;left:calc(8px * var(--iz,1));top:calc(8px * var(--iz,1));transform:scale(var(--iz,1));transform-origin:0 0;padding:3px 10px;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--brass);font-size:.8125rem;font-weight:700;white-space:nowrap}
+.bmhid span{position:absolute;left:calc(8px * var(--iz,1));top:calc(8px * var(--iz,1));transform:scale(var(--iz,1));transform-origin:0 0;padding:3px 10px;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--brass);font-size:var(--fs-mini);font-weight:700;white-space:nowrap}
 .bmap:not([src]){background:rgba(127,127,127,.18)}   /* a far map whose picture isn't fetched yet (#692): its place shows */
 .bmap.sel{outline:3px solid var(--brass);outline-offset:-3px}
 /* Line up (#690): the map half see-through over the grid and the maps under it; a round handle on its corner scales it
@@ -98,7 +98,7 @@ body.mode-maps .bmap{pointer-events:auto;cursor:move}
 body.mode-grid .bgrid{background-color:var(--brass)}
 
 /* ── Tokens: round portraits, a 3 px ring in the player's colour (enemies red), HP bar, conditions ────── */
-.btok{padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1;
+.btok{font-family:var(--f-body);padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1;
   /* badges and condition icons (#865, M4): 12 px on screen at least (--iz is 1 ÷ the zoom, web/board.js applyView), at
      most half a square so a far zoomed-out board isn't all badges */
   --b12:min(calc(var(--sq) * .5),max(calc(12px * var(--iz,1)),calc(var(--sq) * .2)))}
@@ -151,7 +151,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .bfs{background:var(--surface);flex:none;min-width:44px;min-height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;margin-left:auto}
 .bconn:not([hidden]) + .bfs{margin-left:0}
 .btitle{min-width:0;background:color-mix(in srgb,var(--surface) 88%,transparent);border-radius:12px;padding:4px 12px;box-shadow:0 0 0 1px var(--line)}
-.btitle h1{font-family:var(--f-display,inherit);font-size:1.125rem;overflow-wrap:anywhere;line-height:1.25}
+.btitle h1{font-family:var(--f-display,inherit);font-size:var(--fs-read);overflow-wrap:anywhere;line-height:1.25}
 /* phones (#861, the #857 audit: at 320 the name stood one letter per line, in a fight the card grew over "← Home" and
    the rail): ← Home and Undo, Redo, Full screen keep the first row; the title card gets its own row under them, right
    of the rail, each line cut short on one line. The whole name is its title (web/board.js) and on the DM screen (#368). */
@@ -164,23 +164,23 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 @media (max-width:900px){ .btitle{min-width:80px;flex-shrink:4} .btitle h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} }
 @media (max-width:640px){
   .btop{gap:8px}
-  .bconn{padding:4px 10px;font-size:.75rem}
+  .bconn{padding:4px 10px;font-size:var(--fs-mini)}
 
   /* the rows under the top bar grow with the text size (rem), so at 200 % none lies on the next (#1076) */
   .btitle{position:fixed;top:calc(var(--topin) + 44px + 1.25rem);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);width:fit-content;max-width:calc(100vw - 104px);box-sizing:border-box}
   .btitle h1,.btitle p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .btitle h1{font-size:1rem}
+  .btitle h1{font-size:var(--fs-ui)}
 }
-.bconn{margin-left:auto;background:#7A4B00;color:#FFF6E6;border-radius:999px;padding:6px 14px;font-weight:700;font-size:.875rem;flex:none}
+.bconn{margin-left:auto;background:#7A4B00;color:#FFF6E6;border-radius:999px;padding:6px 14px;font-weight:700;font-size:var(--fs-small);flex:none}
 .blocknote{position:fixed;top:calc(var(--topin) + 64px);left:50%;transform:translateX(-50%);margin:0;background:var(--surface);border-radius:999px;padding:6px 14px;
-  box-shadow:0 0 0 1px var(--line);z-index:9;font-size:.875rem;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
+  box-shadow:0 0 0 1px var(--line);z-index:9;font-size:var(--fs-small);max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
 @media (max-width:640px){ .blocknote{top:calc(var(--topin) + 64px + 2.5rem);left:calc(env(safe-area-inset-left) + 92px);right:12px;transform:none;border-radius:12px} }   /* under the title row (#861) */
 
 /* ── Left rail (#538, web/board-bar.js): one button per group (View, Mark, Build the map, Table) down the left, under
    the top bar; a group's tools open in a flyout beside it. Laptop: icon and a short label; phone: icon only (the label
    is its hover text and screen-reader name). Nothing scrolls sideways at any width. ─────────────────────────── */
 .bbar{position:fixed;left:calc(env(safe-area-inset-left) + 10px);top:calc(var(--topin) + 72px);display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px;
-  background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:18px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);z-index:28;box-sizing:border-box}
+  background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:var(--r-float);box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);z-index:28;box-sizing:border-box}
 .brg{position:relative;display:flex}
 .brg[hidden]{display:none}
 .brgb{font:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:12px;cursor:pointer;min-width:60px;min-height:56px;padding:6px 4px;
@@ -188,30 +188,30 @@ body.mode-grid .bgrid{background-color:var(--brass)}
 .brgb:active{transform:scale(.97)}
 .brgb:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .brgb[aria-expanded="true"],.brgb.on,.brgb.bb[aria-pressed="true"]{background:var(--raised);border-color:var(--brass)}
-.brgi{font-size:1.25rem;line-height:1}
-.brgl,.brgb.bb .blab{font-size:.8125rem;font-weight:700;line-height:1.1;text-align:center;white-space:nowrap}
+.brgi{font-size:var(--fs-num);line-height:1}
+.brgl,.brgb.bb .blab{font-size:var(--fs-mini);font-weight:700;line-height:1.1;text-align:center;white-space:nowrap}
 .brgb.bb .blab{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
 .brgb.bb{border-radius:12px;min-width:60px;min-height:56px;padding:6px 4px;gap:2px;flex:1}   /* Marks is a tool button (.bb) in the rail: the same shape as its neighbours (#1076) */
-.brgb.bb > span[aria-hidden]{font-size:1.25rem;line-height:1}
+.brgb.bb > span[aria-hidden]{font-size:var(--fs-num);line-height:1}
 @media (hover:hover) and (pointer:fine){ .brgb:hover{border-color:var(--brass)} }
 /* a group's tools: beside the rail, level with its button, one column with their names */
 .bfly{position:absolute;left:calc(100% + 12px);top:-6px;z-index:13;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:6px;min-width:180px;
-  background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);transform-origin:left top;
+  background:var(--surface);border-radius:var(--r-float);box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);transform-origin:left top;
   transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
 @starting-style{.bfly{opacity:0;transform:scale(.95)}}
 @media (prefers-reduced-motion:reduce){ @starting-style{.bfly{transform:none}} }
 .bfly[hidden]{display:none}
-.bflyh{margin:2px 10px 4px;font-size:.75rem;font-weight:700;color:var(--muted);text-transform:none}
+.bflyh{margin:2px 10px 4px;font-size:var(--fs-mini);font-weight:700;color:var(--muted);text-transform:none}
 .bfly .bb{justify-content:flex-start;border-radius:12px;width:100%}
 .bfly .bb > span[aria-hidden]{flex:none;width:1.4em;text-align:center}   /* one icon column, so the names line up */
 .bdm{display:none!important}
-.bb{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:0 14px;min-height:44px;min-width:44px;justify-content:center;font-weight:700;font-size:.9375rem;white-space:nowrap;flex:none;background:transparent;border-color:transparent}
+.bb{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:0 14px;min-height:44px;min-width:44px;justify-content:center;font-weight:700;font-size:var(--fs-small);white-space:nowrap;flex:none;background:transparent;border-color:transparent}
 .bb[aria-pressed="true"]{background:var(--raised);border-color:var(--brass)}
 .bb[hidden]{display:none}
 .bb.bdmo{display:none}
 body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
 @media (max-width:640px){
-  .bbar{left:calc(env(safe-area-inset-left) + 6px);top:calc(var(--topin) + 76px);padding:4px;border-radius:16px}
+  .bbar{left:calc(env(safe-area-inset-left) + 6px);top:calc(var(--topin) + 76px);padding:4px;border-radius:var(--r-float)}
   .brgb,.brgb.bb{min-width:48px;min-height:48px;padding:4px}
   .brgl,.brgb.bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .bfly{left:calc(100% + 8px);max-width:calc(100vw - 80px)}
@@ -222,7 +222,7 @@ body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
 .bcl .bb{background:var(--surface);box-shadow:0 0 0 1px var(--line)}
 .bcl .bfs{margin-left:0}
 /* the movement mode: plain text, not a pill (M12, #863: "In turns" read as a button); a halo keeps it readable on a map, thick enough for a dark one (#1027) */
-.bmode{font-size:.8125rem;font-weight:700;padding:4px 2px;white-space:nowrap;flex:none;
+.bmode{font-size:var(--fs-mini);font-weight:700;padding:4px 2px;white-space:nowrap;flex:none;
   text-shadow:0 0 1px var(--surface),0 0 2px var(--surface),0 0 2px var(--surface),0 0 3px var(--surface),0 0 3px var(--surface),0 0 4px var(--surface),0 0 6px var(--surface),0 0 8px var(--surface)}
 .bmode[hidden]{display:none}
 /* The DM's turn strip (#863, web/board.js paintTurnbar): the round line, Back and Next turn on one card, in the top
@@ -232,7 +232,7 @@ body.dm .bb.bdmo,body.scr .bb.bdmo{display:inline-flex}
 .bturnbar{position:relative;flex:0 1 auto;min-width:0}
 .bturnbar[hidden]{display:none}
 .btbrow{display:flex;align-items:center;gap:6px;min-width:0;padding:2px;border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:0 0 0 1px var(--line)}
-.btbround{font-size:.875rem;font-weight:700;padding:0 6px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:260px;font-variant-numeric:tabular-nums}
+.btbround{font-size:var(--fs-small);font-weight:700;padding:0 6px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:260px;font-variant-numeric:tabular-nums}
 .bcl .btbrow .bb{box-shadow:none}
 .bcl .bb.btbnext{background:var(--sea);border-color:var(--sea);color:var(--sea-ink,#0b1a24)}
 .bcl .bb.btbnext .blab{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
@@ -254,13 +254,13 @@ body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:
 .bsave{padding:4px 10px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line);white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
 .bsave.on{color:var(--ink)}
 .bsave[hidden]{display:none}
-@media (max-width:640px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 10px;font-size:1.125rem} .bmode,.bsave{display:none} }
+@media (max-width:640px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 10px;font-size:var(--fs-read)} .bmode,.bsave{display:none} }
 @media (max-width:640px){
   .bturnbar{position:fixed;top:calc(var(--topin) + 64px + 2.5rem);right:calc(env(safe-area-inset-right) + 12px);max-width:calc(100vw - 104px - env(safe-area-inset-left) - env(safe-area-inset-right));z-index:9}
   body:has(#bmove:not([hidden])) .bturnbar{top:calc(var(--topin) + 64px + 3.75rem)}   /* the title card's move line */
-  .btbrow{flex-wrap:wrap;justify-content:flex-end;border-radius:16px;gap:4px 6px;padding:4px 8px 8px;background:var(--surface)}
+  .btbrow{flex-wrap:wrap;justify-content:flex-end;border-radius:var(--r-float);gap:4px 6px;padding:4px 8px 8px;background:var(--surface)}
   .btbround{flex:1 0 100%;max-width:none;box-sizing:border-box;padding:4px 4px 0;text-align:right}
-  .bcl .bb.btbnext{font-size:.9375rem}
+  .bcl .bb.btbnext{font-size:var(--fs-small)}
   .btbrow .bb:not(.btbnext){border-color:var(--line)}   /* ‹ alone: a line, so it reads as a button */
   .btbnotes{position:static;margin:6px 0 0 auto;max-width:100%}
 }
@@ -275,11 +275,11 @@ body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:
 /* 200 % text on a phone: ← alone, and the round buttons keep their size, so Full screen stays on screen (the em is the
    phone's own text size) */
 @media (max-width:14em){ .bback .bbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bback{min-width:44px;padding:0 12px} }
-@media (max-width:900px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 12px;font-size:1.125rem} }
+@media (max-width:900px){ .bcl .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bcl .bb{padding:0 12px;font-size:var(--fs-read)} }
 body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{opacity:.45}
 
 /* ── Empty board, the DM's tray, toasts ──────────────────────────────────────────────────────────────── */
-.bempty{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--surface);border-radius:16px;padding:16px 20px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.15);
+.bempty{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--surface);border-radius:var(--r-float);padding:16px 20px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.15);
   text-align:center;max-width:min(420px,calc(100vw - 32px));box-sizing:border-box;z-index:8;pointer-events:none}
 /* the note never takes a tap meant for the board under it (#267): only its button does; on phones it sits just under the
    top bar, clear of the middle where your own token is when the board follows you */
@@ -291,7 +291,7 @@ body.offline .bcl .bb[data-act="undo"],body.offline .bcl .bb[data-act="redo"]{op
 @media (max-width:640px),(max-height:499px){ .bempty.aside:has(button){display:none} }   /* the DM on a phone, upright or sideways (#1171): no room beside the tokens (it covered enemies in a fight); the same button is in Build › Maps (#1123) */
 body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token card lay half over it (#1112, the design judge) */
 .btray{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
-  background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
+  background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:var(--r-float);box-shadow:0 0 0 1px var(--line);z-index:9;pointer-events:none}   /* its gaps and label let a tap through to the map (e2e-boardfront: a cover under it) */
 .btray[hidden]{display:none}
 /* the chips scroll in their own box, so "n more" stands beside them, never on them (#1029) */
 .btrayin{display:flex;gap:6px;align-items:center;min-width:0;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
@@ -303,10 +303,10 @@ body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token car
 .btgrp .grp{border-radius:999px 0 0 999px}
 .btopen{border-radius:0 999px 999px 0;padding:0 12px;min-width:44px;justify-content:center}
 .btitem.ball{padding:4px 16px;font-weight:700;border-color:var(--brass)}
-.btmore{flex:none;white-space:nowrap;font:inherit;font-size:.8125rem;font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--brass);
+.btmore{flex:none;white-space:nowrap;font:inherit;font-size:var(--fs-mini);font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--brass);
   background:var(--surface);color:var(--ink);cursor:pointer;pointer-events:auto}
 @media (min-width:641px){ .btray{max-width:min(960px,calc(100vw - 200px))} .btrayin{flex-wrap:wrap;max-height:96px;overflow-y:auto;overflow-x:hidden} }
-.btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
+.btraylab{font-size:var(--fs-mini);font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
 @media (max-width:19.5em){ .btray{flex-wrap:wrap;justify-content:flex-end} .btraylab{display:none} .btrayin{flex:1 0 100%} }   /* large text on a phone: "n more" under the chips, so Place everyone reads whole (#1130) */
 .btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:pan-x}
 .btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -323,10 +323,10 @@ body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token car
 /* a foe the DM hid from the players (#263): dashed, a little faded, still draggable (putting it on the map reveals it) */
 .btitem.hid{border-style:dashed;color:var(--muted)}
 .btitem.hid .bdot{opacity:.5}
-.bdot{width:28px;height:28px;border-radius:50%;flex:none;background:var(--surface);box-shadow:inset 0 0 0 3px var(--ring);display:grid;place-items:center;font-size:.8125rem;font-weight:700;color:var(--muted)}
+.bdot{width:28px;height:28px;border-radius:50%;flex:none;background:var(--surface);box-shadow:inset 0 0 0 3px var(--ring);display:grid;place-items:center;font-size:var(--fs-mini);font-weight:700;color:var(--muted)}
 .bdot.pic{background-size:cover;background-position:center;color:transparent}   /* the picture over the initial */
 .btoasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + max(76px,var(--trayh,0px) + 20px));display:grid;gap:6px;justify-items:center;z-index:31;pointer-events:none;width:min(480px,calc(100vw - 32px))}
-.btoast{background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center;overflow-wrap:anywhere;
+.btoast{background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center;overflow-wrap:anywhere;
   transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
 @starting-style{.btoast{opacity:0;transform:translateY(8px)}}
 .btoast.out{opacity:0}
@@ -339,7 +339,7 @@ body:has(#bpop:not([hidden])) .bempty.aside{display:none}   /* an open token car
 body.rooming .bstage{cursor:crosshair}
 
 /* ── The token pop and the DM's panels (popover on a computer, bottom sheet on a phone) ──────────────── */
-.bpop,.bpanel{position:fixed;z-index:25;background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);
+.bpop,.bpanel{position:fixed;z-index:25;background:var(--surface);color:var(--ink);border-radius:var(--r-float);box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);
   padding:12px 16px 16px;box-sizing:border-box;width:320px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 120px - var(--stagebar,0px));overflow:auto;overscroll-behavior:contain;
   transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
 @starting-style{.bpop,.bpanel{opacity:0;transform:scale(.95)}}
@@ -358,17 +358,17 @@ body.bkey .bpanel{transition:none}   /* opened with a key: there at once (#1281)
   .bpop.sheet{z-index:29}
   .bbar:has(.bfly:not([hidden])){z-index:30} }
 .bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
-.bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
+.bphead h2{font-size:var(--fs-read);flex:1;min-width:0;overflow-wrap:anywhere}
 /* a panel's head (window.BoardHelp.head, #1076): as the sheet's drawers, the title in the display face and brass, the ringed
    "?" beside it, the round ✕ at the right; it stays in view while the panel scrolls */
-.bphead h2.bptitle{flex:0 1 auto;font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;line-height:1.15;color:var(--brass)}
-@media (max-width:14em){ .bphead h2.bptitle{font-size:min(1.35rem,10.5vw)} }   /* 200 % text at 320 px: "library" stays whole (#1130) */
+.bphead h2.bptitle{flex:0 1 auto;font-family:var(--f-pirate);font-weight:400;font-size:var(--fs-title);letter-spacing:.02em;line-height:1.15;color:var(--brass)}
+@media (max-width:14em){ .bphead h2.bptitle{font-size:min(var(--fs-title),10.5vw)} }   /* 200 % text at 320 px: "library" stays whole (#1130) */
 .bphead .bpx{border:0;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .bphead .bptitle ~ .bpx{margin-left:auto;border:0;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .bphead:has(.bptitle){position:sticky;top:-12px;z-index:2;margin:-12px -16px 4px;padding:12px 16px 8px;background:var(--surface)}
 .bphead:has(.bptitle) + p{margin-top:0}
 .bhelpbtn{position:relative;flex:none;display:inline-grid;place-items:center;width:max(26px,1.45rem);height:max(26px,1.45rem);padding:0;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--brass) 70%,var(--line));background:none;color:var(--brass);
-  font:700 .95rem/1 var(--f-body,inherit);cursor:pointer;transition:background-color var(--t-small) ease,color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
+  font:700 var(--fs-small)/1 var(--f-body,inherit);cursor:pointer;transition:background-color var(--t-small) ease,color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
 .bhelpbtn::before{content:"";position:absolute;inset:-10px}   /* a 44 px tap area round the ring */
 .bhelpbtn:active{transform:scale(.92)}
 .bhelpbtn:focus-visible{outline:var(--focus-ring);outline-offset:2px}
@@ -380,17 +380,17 @@ body.bkey .bpanel{transition:none}   /* opened with a key: there at once (#1281)
 /* the "?" (#866): how-to text folds behind it, in every panel at once */
 body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bhelpbtn[aria-expanded="true"]{background:var(--brass);color:var(--bg)}
-.bphp{font-size:1.125rem;margin:4px 0}
+.bphp{font-size:var(--fs-read);margin:4px 0}
 .bpac{float:right;font-weight:700}   /* the DM's card: the AC, also when the token is too small for its tag (#1027) */
 /* renaming a token (#291): the field under the name */
 .bpname{margin:0 0 8px}
-.bpname label{display:grid;gap:4px;font-size:.875rem}
+.bpname label{display:grid;gap:4px;font-size:var(--fs-small)}
 .bpname input{min-width:0;width:100%}
 .bpname input:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .bphp .bld{color:var(--hp)}
 .bhpbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden;margin:4px 0 12px}
 .bhpbar i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
-.bpamt label{display:grid;gap:4px;font-weight:600;font-size:.875rem;margin-bottom:8px}
+.bpamt label{display:grid;gap:4px;font-weight:700;font-size:var(--fs-small);margin-bottom:8px}
 .bpamt input{width:100%}
 .bprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin:8px 0}
 .bprow .small:not(.btn){margin-right:auto}
@@ -398,7 +398,7 @@ body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 .bphpq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
 /* red takes, green gives, as the steps in the sheet's HP drawer (src/app.css .btn[data-act="hpadj"]; #1112) */
 .bphpq [data-d="-1"]{--step:var(--hp)} .bphpq [data-d="1"]{--step:var(--good)}
-.bphpq .btn{padding:6px 0;font-size:1.05rem;color:color-mix(in srgb,var(--step) 80%,var(--ink));border-color:color-mix(in srgb,var(--step) 55%,var(--line));
+.bphpq .btn{padding:6px 0;font-size:var(--fs-ui);color:color-mix(in srgb,var(--step) 80%,var(--ink));border-color:color-mix(in srgb,var(--step) 55%,var(--line));
   background:linear-gradient(180deg,color-mix(in srgb,var(--step) 16%,var(--raised)),color-mix(in srgb,var(--step) 8%,var(--raised)))}
 .bphpq .btn:active{background:color-mix(in srgb,var(--step) 32%,var(--raised))}
 .bmlcount .small[role=status]{margin-right:auto}
@@ -408,7 +408,7 @@ body:not(.bhelpon) .bhow,body:not(.bhelpon) .bdhint:not(.bstat){display:none}
 /* what players see of an enemy (#263, the DM only): four chips, one tap each */
 .bpvis{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .bpvis .bprow{gap:6px;justify-content:flex-start;margin:6px 0 0}
-.chip{border-radius:999px;padding:6px 10px;font-size:.875rem;min-height:36px;display:inline-flex;align-items:center;gap:4px}
+.chip{border-radius:999px;padding:6px 10px;font-size:var(--fs-small);min-height:36px;display:inline-flex;align-items:center;gap:4px}
 .chip.on{background:var(--sea);border-color:var(--sea);color:var(--sea-ink)}   /* any number can be on: sea, as the sheet's (DESIGN.md §12 "Picked") */
 /* one of several (a tool, a size, a radius, what players see): ink, as a switch, on every panel */
 :is(.bfogtools,.bpvis,.bfxforms) .chip.on,.chip.on:is([data-act=size],[data-act=revealm],[data-sk=cat]),.bdrow .bb[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -421,8 +421,9 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bpconc{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0}
 .bpdm{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .bpdm > .btn{grid-column:1 / -1;justify-self:end}
+@media (max-width:15em){ .bpdm{grid-template-columns:minmax(0,1fr)} }   /* 200 % text: the speed stands under its word, inside the card (#1273) */
 .bstep{display:inline-flex;align-items:center;gap:8px;justify-self:start}
-.bslide{display:grid;gap:2px;margin:8px 0 0;font-weight:600}
+.bslide{display:grid;gap:2px;margin:8px 0 0;font-weight:700}
 .bslide input[type=range]{width:100%;min-height:44px}
 .bcheck{display:flex;gap:8px;align-items:center;min-height:44px}
 .bcheck > span,.bmpick{min-width:0;overflow-wrap:anywhere}   /* a map's name (#1039) wraps, never pushes the panel sideways */
@@ -444,7 +445,7 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bmrow.sel{border-color:var(--brass)}
 .bmrow [data-act=mapdel]:not(:disabled){color:var(--hp);border-color:color-mix(in srgb,var(--hp) 60%,transparent)}
 .bmpick{font:inherit;font-weight:700;background:none;border:0;color:var(--ink);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
-.bfail{max-width:420px;margin:20vh auto 0;padding:20px;background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line);text-align:center}
+.bfail{max-width:420px;margin:20vh auto 0;padding:20px;background:var(--surface);border-radius:var(--r-float);box-shadow:0 0 0 1px var(--line);text-align:center}
 
 /* ── Turn mode (#239): the active token's reach in #bfx (walk, then Dash in red), the square a confirm would go to,
    the move line under the round, and the "Dash?" / "Move anyway?" box above the bar. Colour never alone: the Dash band
@@ -460,7 +461,7 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bhexreach .hd{fill:color-mix(in srgb,#B3261E 10%,transparent);stroke:color-mix(in srgb,#B3261E 70%,transparent);stroke-width:max(1.5px,calc(var(--sq) * .02));stroke-dasharray:6 4}
 .bgtype{display:grid;gap:4px}
 /* every box you type in or pick from, the same (DESIGN.md §12 "Fields") */
-:is(.bpname,.bpamt) input,:is(.bgtype,.bwtl,.bminicalbox) select,.bminidiag input,:is(.bholab,.bsclab) :is(input,textarea){font:inherit;font-size:max(16px,1rem);min-height:var(--tap);padding:8px 12px;box-sizing:border-box;border:1.5px solid var(--line);border-radius:var(--r-field);background:var(--raised);color:var(--ink)}
+:is(.bpname,.bpamt) input,:is(.bgtype,.bwtl,.bminicalbox) select,.bminidiag input,:is(.bholab,.bsclab) :is(input,textarea){font:inherit;font-size:max(16px,var(--fs-ui));min-height:var(--tap);padding:8px 12px;box-sizing:border-box;border:1.5px solid var(--line);border-radius:var(--r-field);background:var(--raised);color:var(--ink)}
 :is(.bpname,.bpamt) input:focus-visible,.bgtype select:focus-visible,.bminidiag input:focus-visible,.bminicalbox select:focus-visible{outline:var(--focus-ring);outline-offset:1px}
 .bgtype select{width:100%}
 .bcheck input:not(:checked){appearance:none;flex:none;border:1.5px solid var(--muted);border-radius:4px;background:var(--raised)}   /* dark mode's own empty box is a grey block */
@@ -484,12 +485,12 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bfxline{transform:none;transform-origin:0 50%;height:max(3px,calc(var(--sq) * .05));margin-top:calc(max(3px,calc(var(--sq) * .05)) / -2);border-radius:99px;
   background:linear-gradient(to right,transparent,var(--brass) 30%,var(--brass));box-shadow:0 0 0 1px rgba(0,0,0,.25)}
 .bfxline.miss{background:linear-gradient(to right,transparent,color-mix(in srgb,var(--ink) 55%,transparent) 30%)}
-.bfxword{font-family:var(--f-display,inherit);font-weight:800;font-size:max(calc(16px * var(--iz,1)),calc(var(--sq) * .34));line-height:1;padding:.18em .45em;border-radius:99px;
+.bfxword{font-family:var(--f-display,inherit);font-weight:700;font-size:max(calc(16px * var(--iz,1)),calc(var(--sq) * .34));line-height:1;padding:.18em .45em;border-radius:99px;
   background:var(--ink);color:var(--bg);box-shadow:0 4px 14px rgba(0,0,0,.3);letter-spacing:.04em}
 .bfxword.hit{background:#8C1D18;color:#FFF6E6}
 .bfxword.gold{background:#E2B04A;color:#2A1B05}
 .bfxword.dim{background:color-mix(in srgb,var(--ink) 70%,transparent)}
-.bfxnum{font-family:var(--f-display,inherit);font-weight:800;font-size:max(calc(18px * var(--iz,1)),calc(var(--sq) * .4));line-height:1;color:var(--hp);
+.bfxnum{font-family:var(--f-display,inherit);font-weight:700;font-size:max(calc(18px * var(--iz,1)),calc(var(--sq) * .4));line-height:1;color:var(--hp);
   text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 2px 6px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
 .bfxnum.heal{color:var(--good)}
 .bfxring{border-radius:50%;box-shadow:0 0 0 calc(var(--sq) * .04 + 2px) var(--brass)}
@@ -514,7 +515,7 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bjqr{background:#fff;border-radius:12px;padding:8px;width:min(240px,100%);margin:4px auto 8px;line-height:0}
 .bjqr svg{display:block;width:100%;height:auto}
 .bjcode{margin:4px 0 0;text-align:center}
-.bjcode code{font-size:1.25rem;font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere}
+.bjcode code{font-size:var(--fs-num);font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere}
 @media (max-width:640px){ .bjqr{width:min(200px,60vw)} }
 
 /* Fog of war (#338): a canvas a map, a pixel a cell, stretched over it; black for players and the tablet, dimmed for
@@ -554,7 +555,7 @@ body.mode-fog .bstage{cursor:crosshair}
 .bdruler .bdrl{stroke-dasharray:calc(var(--bdw,4px) * 3) calc(var(--bdw,4px) * 2)}
 .bdre{fill:var(--brass);stroke:var(--surface);stroke-width:calc(var(--bdw,4px) * .6)}
 .bdrlab{position:fixed;left:0;top:0;z-index:12;pointer-events:none;padding:6px 12px;border-radius:20px;max-width:calc(100vw - 16px);text-align:center;text-wrap:balance;background:var(--surface);color:var(--ink);
-  box-shadow:0 0 0 1px var(--brass),0 4px 12px rgba(0,0,0,.25);font-weight:700;font-size:min(1rem,6vw);font-variant-numeric:tabular-nums}
+  box-shadow:0 0 0 1px var(--brass),0 4px 12px rgba(0,0,0,.25);font-weight:700;font-size:min(var(--fs-ui),6vw);font-variant-numeric:tabular-nums}
 .bdping{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
 .bdping i,.bdping b{position:absolute;left:-36px;top:-36px;width:72px;height:72px;border-radius:50%;box-sizing:border-box}
 .bdping i{border:4px solid currentColor;opacity:0;transform:scale(.3);animation:bdpulse 1000ms var(--ease-out) 2 forwards}
@@ -577,7 +578,7 @@ body.mode-fog .bstage{cursor:crosshair}
 .bdsep{display:none}
 .bwsel .bdsep{display:block;flex-basis:100%;height:0;margin:0}   /* what it is, its state, Delete: a row each */
 .bwsel [data-wact=del]{color:var(--hp);border-color:color-mix(in srgb,var(--hp) 60%,transparent)}
-@media (max-width:340px){ .bdtools{padding:12px} .bdtools .bphead:has(.bptitle){margin:-12px -12px 0;padding:8px 12px 4px} .bdrow{gap:4px} .bdrow .bb{padding:0 6px;gap:6px;font-size:.875rem} }
+@media (max-width:340px){ .bdtools{padding:12px} .bdtools .bphead:has(.bptitle){margin:-12px -12px 0;padding:8px 12px 4px} .bdrow{gap:4px} .bdrow .bb{padding:0 6px;gap:6px;font-size:var(--fs-small)} }
 body.drawing .bstage{cursor:crosshair}
 .bdsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 
@@ -616,7 +617,7 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
 .bptm .bstep .btn{min-width:44px;min-height:44px}
 /* #346: the Ask for saves panel (web/board.js paintAsk); the bar's look comes from .bfxbar (web/board-fx.css) when it's loaded */
 .bsaves{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:27;box-sizing:border-box;width:min(560px,calc(100vw - 16px));
-  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--surface);color:var(--ink);
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:var(--r-float);background:var(--surface);color:var(--ink);
   box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);max-height:calc(100dvh - 120px - var(--stagebar,0px));overflow:auto;overscroll-behavior:contain}
 .bsaves .bfxtxt{flex:1 1 200px;min-width:0;display:grid;gap:2px}
 .bsaves .bfxforms{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
@@ -624,7 +625,7 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
 .bsaves .bfxbtns{display:flex;gap:8px;margin-left:auto}
 .baskrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .baskdc{display:flex;align-items:center;gap:8px}
-.baskdc input{width:5.5em;font-size:16px;min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+.baskdc input{width:5.5em;font-size:16px;min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:var(--r-field);border:1.5px solid var(--line);background:var(--raised);color:var(--ink)}
 .baskhalf{display:flex;align-items:center;gap:8px;min-height:44px}
 .baskhalf input{width:22px;height:22px}
 .basklist{flex-basis:100%;list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -683,7 +684,7 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
 .bpsize{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .bpsize .bprow{gap:6px;justify-content:flex-start;margin:6px 0 0}
 /* Reveal around heroes (#358): its part at the bottom of the Fog panel, one switch per map */
-.bpsub{font-size:1rem;margin:16px 0 4px}
+.bpsub{font-size:var(--fs-ui);margin:16px 0 4px}
 .breveal .bprow{justify-content:flex-start}
 .breveal{border-top:1px solid var(--line);padding-top:4px;margin-top:4px}
 /* ── Context menu (#538 job 2, web/board-bar.js BoardMenu): a right-click's menu at the pointer; a long press's as a
@@ -693,21 +694,21 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
   background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);transform-origin:left top;
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
 @starting-style{.bctx{opacity:0;transform:scale(.95)}}
-.bctxh{margin:2px 10px 4px;font-size:.75rem;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bctxh{margin:2px 10px 4px;font-size:var(--fs-mini);font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bctxi{display:block;width:100%;min-height:40px;padding:8px 12px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;
   transition:transform var(--t-press) var(--ease-out),background-color var(--t-small) ease}
 .bctxi:active{transform:scale(.97);background:color-mix(in srgb,var(--brass) 18%,transparent)}
 .bctxi:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 @media (hover:hover) and (pointer:fine){ .bctxi:hover{background:color-mix(in srgb,var(--brass) 12%,transparent)} }
-.bctx.sheet{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-width:none;min-width:0;border-radius:18px;padding:8px;transform-origin:center bottom;
+.bctx.sheet{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-width:none;min-width:0;border-radius:var(--r-float);padding:8px;transform-origin:center bottom;
   transition:opacity var(--t-sheet) var(--ease-drawer),transform var(--t-sheet) var(--ease-drawer)}
 @starting-style{.bctx.sheet{opacity:0;transform:translateY(24px)}}
-.bctx.sheet .bctxi{min-height:48px;font-size:1rem}
+.bctx.sheet .bctxi{min-height:48px;font-size:var(--fs-ui)}
 .bctxc{align-self:flex-end;margin-top:4px}
-.bctxsub{display:block;font-size:.8125rem;color:var(--muted);margin-top:2px}   /* an item's help line */
+.bctxsub{display:block;font-size:var(--fs-mini);color:var(--muted);margin-top:2px}   /* an item's help line */
 @media (prefers-reduced-motion:reduce){ @starting-style{.bctx,.bctx.sheet{transform:none}} }
 /* Edit map (#538 job 3): the quiet chip and Done top right while a Build tool is open (phones: Done only) */
-.bedit{font-size:.8125rem;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;flex:none;color:var(--brass);background:var(--surface);
+.bedit{font-size:var(--fs-mini);font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap;flex:none;color:var(--brass);background:var(--surface);
   box-shadow:0 0 0 1px color-mix(in srgb,var(--brass) 60%,transparent)}
 .bedit[hidden],.bdone[hidden]{display:none}
 .bcl .bdone{box-shadow:0 0 0 1px var(--brass)}
@@ -755,13 +756,13 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
 .bchit{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;box-sizing:border-box;width:100%;min-height:var(--tap);padding:8px 12px;text-align:left;border:1px solid var(--line);border-radius:var(--r-box);
   background:var(--raised);color:var(--ink);font:inherit}
 .bchn{font-weight:700;overflow-wrap:anywhere;min-width:0;max-width:100%}
-.bchs{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+.bchs{font-size:var(--fs-small);color:var(--muted);overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
 button.bchit{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;transition:border-color var(--t-small) ease,background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
 button.bchit:active{transform:scale(.97)}
 button.bchit:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 .bchit.mine{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))} .bchit.mine .bchs{color:var(--ink)}
 .bcht{display:flex;flex-direction:column;gap:2px;min-width:0}
-.bchgo{flex:none;font-size:.875rem;font-weight:700;color:var(--sea);border:1.5px solid currentColor;border-radius:var(--r-pill);padding:4px 12px} .bchit.mine .bchgo{color:var(--ink)}
+.bchgo{flex:none;font-size:var(--fs-small);font-weight:700;color:var(--sea);border:1.5px solid currentColor;border-radius:var(--r-pill);padding:4px 12px} .bchit.mine .bchgo{color:var(--ink)}
 button.bchit:disabled{cursor:default;background:none;border-style:dashed} button.bchit:disabled .bchn{color:var(--muted)}
 @media (hover:hover) and (pointer:fine){ button.bchit:not(:disabled):hover{border-color:var(--brass)} }
 .bchbody.opening>*{animation:bchopen var(--t-sheet) var(--ease-out)}
@@ -803,6 +804,9 @@ button.bchit:disabled{cursor:default;background:none;border-style:dashed} button
   background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);font-variant-numeric:tabular-nums}
 .bfoesout[hidden],body.rooming .bfoesout,body:has(:is(#bpop,#bsel,#bask,.bpanel,.bdtools,.bsaves):not([hidden])) .bfoesout{display:none}
 .bfoesout > span{text-wrap:balance}   /* large text: two even lines, no lone word */
-.bfoarr{flex:none;width:1.25em;text-align:center;font-size:1.25rem;line-height:1}
+.bfoarr{flex:none;width:1.25em;text-align:center;font-size:var(--fs-num);line-height:1}
 body:has(#btray:not([hidden])) .bfoesout{margin-bottom:8px}
 @media (max-width:599px){ body:has(#bribbon:not([hidden])) .bfoesout{margin-bottom:56px} body:has(#btray:not([hidden])):has(#bribbon:not([hidden])) .bfoesout{margin-bottom:76px} }
+
+/* a word under a small picture takes the smallest step (#1273) */
+#bpanel button > .small,.bskb > .small{font-size:var(--fs-mini)}
