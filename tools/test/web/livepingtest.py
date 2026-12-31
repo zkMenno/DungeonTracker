@@ -110,4 +110,19 @@ check('…nor the bestiary topic', a3.got(0.3)==[])
 s,_ = req('POST','/api/prefs',{'p':{'foeHid':True},'at':{'foeHid':1}},ta)
 check('a save that changes nothing pings nobody', s==200 and p1.got(0.5)==[])
 
+# ── A seat that goes (#1265): the table's people hear it on the chests' topic ───────────────────────────────
+seat = 'dt/chests/'+T
+q1, q2, qo = Client(ta,[seat]), Client(tb,[seat]), Client(to,[seat]); check('setup: the DM, the seated player and an outsider on dt/chests/<table>', all(c.ok for c in (q1,q2,qo)))
+for c in (q1,q2,qo): c.got(0.3)
+own2 = mk(ta,ia,900000003,'private'); s,_ = req('POST','/api/tables/join',{'code':CODE,'character':own2['id']},ta)
+check('a new seat pings nobody', s==200 and q1.got(0.7)==[] and q2.got(0.3)==[], s)
+s,_ = req('POST','/api/roll',{'table':T,'character':own2['id'],'dice':[{'n':1,'s':20}],'label':'Longsword','kind':'attack','to':'table'},ta)
+check('…nor a roll, which saves the seat', s==200 and q1.got(0.7)==[] and q2.got(0.3)==[], s)
+s,_ = req('POST','/api/tables/leave',{'table':T,'character':own2['id']},ta); g = q1.got()
+check('a seat that goes pings the DM and the seated player, no content', s==200 and g==[(seat,{'ping':seat})] and [x[0] for x in q2.got(0.3)]==[seat], [s,g])
+check('…not an outsider on that topic', qo.got(0.5)==[])
+code = lambda who, ch: req('GET','/api/chests?table='+T+'&char='+ch,None,who)[0]
+check('the chests\' list: 404 for the DM\'s own character that left, 200 without one, and for a seated one', [code(ta,own2['id']), code(ta,''), code(tb,cb['id'])]==[404,200,200])
+check('…somebody else\'s character that doesn\'t sit there tells nothing: 200', code(tb,co['id'])==200)
+
 print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

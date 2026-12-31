@@ -1254,14 +1254,16 @@ async function gearAskAt(id){
 }
 // a short note at the top of the screen (and said to screen readers) after a gear action. With undo (a function), it
 // carries an Undo button (H13-1, Menno 8 Dec) and stays 6 s instead of 3.5 s, so there's time to reach it; Undo runs
-// it once, and the note goes. A new note replaces the last one, and its Undo with it.
-function gearToast(text, undo){
+// it once, and the note goes. A new note replaces the last one, and its Undo with it. word: another button than Undo
+// (the Open of a chest that was just placed, §23d).
+function gearToast(text, undo, word){
   document.querySelectorAll('.toast.geartoast').forEach(t => t.remove());
   const t = document.createElement('div'); t.className = 'toast geartoast'; t.setAttribute('role', 'status');
   const s = document.createElement('span'); s.textContent = text; t.appendChild(s);
+  if (word) s.className = 'two';
   if (undo && !VIEW) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'gundo'; b.textContent = '{{plain:gear.drop.undo}}';
-    b.setAttribute('aria-label', '{{plain:gear.drop.undoName name='+text+'}}');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gundo'; b.textContent = word || '{{plain:gear.drop.undo}}';
+    if (!word) b.setAttribute('aria-label', '{{plain:gear.drop.undoName name='+text+'}}');
     b.addEventListener('click', () => { t.remove(); undo(); }, { once: true });
     t.classList.add('hasundo'); t.appendChild(b);
   }

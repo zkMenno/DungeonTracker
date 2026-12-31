@@ -70,7 +70,7 @@ function rollSrv(spec){
   const asked = window.SHEET.roll(b.body).then(res => {
     if (late) { if (res && res.shared && window.SHEET.unroll) window.SHEET.unroll(b.body.table, res.id).catch(() => {}); return own(); }
     const vals = spec.dice.map(() => []); res.vals.forEach((v, j) => vals[b.back[j]].push(...v));
-    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, res.hit);   // a reroll of an aimed attack (§8)
+    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, res.hit, res.tg);   // a reroll of an aimed attack (§8)
     return { vals, d20: res.d20 || null, srv: Object.assign({ id: res.id, shared: !!res.shared, table: SR.table.name || '', to: res.to || 'table' }, srAim(res)) };
   }).catch(() => own());   // an error, or an answer that can't be read: the device rolls
   return srFly(Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(own()); }, SR_WAIT))]));
@@ -80,7 +80,7 @@ function rollSrv(spec){
 // roll) is handed on; the animation that may follow before the card opens is covered by fxBusy (srTo).
 function srFly(pr){ SR.flying++; const down = () => { SR.flying = Math.max(0, SR.flying - 1); }; return pr.then(x => { down(); return x; }, e => { down(); throw e; }); }
 // map mode (#248): what the server answered about an attack's target (its name, and hit or miss), for the card (§8)
-const srAim = r => Object.assign({}, r && typeof r.hit === 'boolean' ? { hit: r.hit } : {}, r && r.tn ? { tn: String(r.tn) } : {});
+const srAim = r => Object.assign({}, r && typeof r.hit === 'boolean' ? { hit: r.hit } : {}, r && r.tn ? { tn: String(r.tn), tg: String(r.tg || '') } : {});
 // My own dice at a table (§6c; map mode decision 5): the typed numbers go to the table as own, marked 🎲 there. The
 // server checks each number against its die and adds them up; the card keeps the typed numbers either way. No answer in
 // 4 s, offline or refused: the card says the table didn't get them (srv.own without an id), as before. An answer that
@@ -94,7 +94,7 @@ function ownSend(spec, res){
   let late = false;
   const asked = window.SHEET.roll(b.body).then(r => {
     if (late) { if (r && r.shared && window.SHEET.unroll) window.SHEET.unroll(b.body.table, r.id).catch(() => {}); return res; }
-    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, r.hit);
+    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, r.hit, r.tg);
     return Object.assign({}, res, { srv: Object.assign({}, res.srv, { id: r.id, shared: !!r.shared, to: r.to || 'table' }, srAim(r)) });
   }).catch(() => res);
   return srFly(Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(res); }, SR_WAIT))]));
@@ -222,7 +222,7 @@ async function srBoot(pick){
   if ((SR.booted && pick === undefined) || !srPossible()) return; SR.booted = true;   // pick (a table id, or ''): read again (§23 code tables)
   SR.share = !window.SHEET.character.hide_rolls;
   let list = [];
-  try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return; }
+  try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return false; }
   SR.tables = list;
   if (pick) { ui.rollTable = pick; saveUi(); }
   const was = SR.table && SR.table.id;
@@ -234,6 +234,13 @@ async function srBoot(pick){
   SR.feed = []; srListen(); srRepaint();
   // the first sheet at a table brings the "At the table" tips (§99, #82)
   if (srActive() && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(3), 1200);
+}
+// This character was taken off table id, or left it on another device (#1265): the tables are read again, until an answer
+// comes, so the turn strip, the chests and the handouts of that table go. The next fight there may ask for Initiative again
+async function srOff(id){
+  for (let ms = 5000; SR.table && SR.table.id === id; ms = Math.min(60000, ms * 2)) {
+    if (await srBoot('') !== false) { if (!(SR.table && SR.table.id === id)) { ui.initFor = 0; saveUi(); } return; }
+    await new Promise(r => setTimeout(r, ms)); }
 }
 // Switches the table rolls go to (the "Rolling to" picker), remembered for this character (ui.rollTable, which follows it
 // to every device through S.pref since #699 slice B, §3)
@@ -331,7 +338,15 @@ async function srShare(on){
 // Redraws what shows shared-roll state. feedOnly (a new roll): just the Rolls list, and not while its "Rolling to"
 // picker has the focus (redrawing would close it). Otherwise (table found, switch flipped) also an open menu, and the
 // Notes tab once, to add its 🎲 Rolls sub-tab, unless a note is being typed there.
+// One line above the cards for the table's co-DM (#1236): the DM names them elsewhere, and nothing here said so. It
+// follows the live table record (§23b trWatch), so it goes when the DM names someone else.
+function coLine(){
+  if (!srActive() || !SR.table.codm) return '';
+  return '<p class="coline"><span>{{sheet.shared.coLine table='+escName(SR.table.name || '{{plain:sheet.shared.yourTable}}')+'}}</span> <a class="btn" href="/dm?table='+encodeURIComponent(SR.table.id)+'"><span aria-hidden="true">🛡️</span> {{sheet.shared.coOpen}}</a></p>';
+}
+function coPaint(){ const el = $('#cobox'), h = coLine(); if (el && el._h !== h) { el._h = h; el.innerHTML = h; } }
 function srRepaint(feedOnly){
+  if (!feedOnly) coPaint();
   const p = $('#srpanel'); if (p && !(document.activeElement && p.contains(document.activeElement))) p.outerHTML = srPanel();
   if (feedOnly) return;
   if (typeof menuOpen !== 'undefined' && menuOpen && !document.querySelector('.dmaker')) paintMenu();

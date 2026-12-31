@@ -88,7 +88,7 @@ const B = watch.B;
   ok('…within about a second', ms2 < 1500, ms2);
   ok('…and the DM screen shows 17 for Corwin', await d.evaluate(c => (document.querySelector('[data-initedit="' + c + '"]') || {}).textContent === '17', h.cid));
   { const keys = [...new Set([...(await a.evaluate(() => window.__rt)), ...(await h.evaluate(() => window.__rt))])];
-    ok('#525: a turn change reaches the sheets with only the table\'s id and turns', keys.length > 0 && keys.every(k => k === 'id,turns'), keys); }
+    ok('#525: a turn change reaches the sheets with only the table\'s id, turns and co-DM (#1236)', keys.length > 0 && keys.every(k => k === 'codm,id,turns'), keys); }
   // Escape closes an open box without a change
   await d.click('[data-initedit="' + a.cid + '"]'); await d.fill('#dmi-' + a.cid, '3'); await d.keyboard.press('Escape');
   ok('Escape closes the box without changing the number', await d.evaluate(c => !document.getElementById('dmi-' + c) && document.querySelector('[data-initedit="' + c + '"]').textContent === '14', a.cid));

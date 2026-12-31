@@ -429,6 +429,7 @@
   },
   "chest": {
     "open": "Open",
+    "news": "New chest: {name}",
     "closed": "The DM placed a chest. Open it together: everyone at the table sees what’s inside.",
     "modeEach": "One item each. Tap one to take it, tap it again to put it back.",
     "modeParty": "Party loot: take what you like. Tap an item again to put it back.",

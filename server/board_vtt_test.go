@@ -15,6 +15,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // the data part as the page sends it: the file without its picture
@@ -204,7 +205,7 @@ func TestVttUploadParts(t *testing.T) {
 	mw.Close()
 	r := httptest.NewRequest("POST", "/api/board/map/x", &body)
 	r.Header.Set("Content-Type", mw.FormDataContentType())
-	vtt, file, name, err := readMapUploadVtt(r)
+	vtt, file, name, err := readMapUploadVtt(r, nil)
 	if err != nil || string(file) != "picture" || len(vtt) == 0 || name != "" {
 		t.Fatalf("parts: %v %q %d %q", err, file, len(vtt), name)
 	}
@@ -215,7 +216,7 @@ func TestVttUploadParts(t *testing.T) {
 	mw.Close()
 	r = httptest.NewRequest("POST", "/api/board/map/x", &body)
 	r.Header.Set("Content-Type", mw.FormDataContentType())
-	if _, _, _, err := readMapUploadVtt(r); !errors.Is(err, errVttBig) {
+	if _, _, _, err := readMapUploadVtt(r, nil); !errors.Is(err, errVttBig) {
 		t.Errorf("a 2 MB data part: %v, want errVttBig", err)
 	}
 }
@@ -249,7 +250,7 @@ func TestMapUploadName(t *testing.T) {
 		mw.Close()
 		r := httptest.NewRequest("POST", "/api/board/map/x", &body)
 		r.Header.Set("Content-Type", mw.FormDataContentType())
-		vtt, file, name, err := readMapUploadVtt(r)
+		vtt, file, name, err := readMapUploadVtt(r, nil)
 		if err != nil || string(file) != "picture" || name != c.want || (vtt != nil) != hasVtt {
 			t.Errorf("%s: name %q (want %q), file %q, vtt %v, %v", what, name, c.want, file, vtt != nil, err)
 		}
@@ -311,5 +312,29 @@ func TestVttWallHuge(t *testing.T) {
 	b, _ := json.Marshal(m)
 	if _, err := parseVtt(b, 500, 400); err != errVttBad {
 		t.Errorf("a wall to x = 1e308: want errVttBad, got %v", err)
+	}
+}
+
+// A painted map is named, not sent (31 Dec): the id must find that map's file and nothing else on the server's disk.
+func TestLibMapById(t *testing.T) {
+	lib := fstest.MapFS{"art/maps/mine.webp": {Data: []byte("mine")}, "art/maps/thumbs/mine.webp": {Data: []byte("t")}, "secret.webp": {Data: []byte("s")}, "art/maps/index.json": {Data: []byte("{}")}}
+	read := func(id string) ([]byte, string, error) {
+		var body bytes.Buffer
+		w := multipart.NewWriter(&body)
+		w.WriteField("name", "Abandoned mine")
+		w.WriteField("lib", id)
+		w.Close()
+		r := httptest.NewRequest("POST", "/api/board/map/x", &body)
+		r.Header.Set("Content-Type", w.FormDataContentType())
+		_, file, name, err := readMapUploadVtt(r, lib)
+		return file, name, err
+	}
+	if b, name, err := read("mine"); err != nil || string(b) != "mine" || name != "Abandoned mine" {
+		t.Fatalf("mine: %q %q %v", b, name, err)
+	}
+	for _, id := range []string{"", "nope", "../../secret", "thumbs/mine", "mine.webp", "Mine", "mine\n", "mine%00", "-mine", strings.Repeat("a", 61), strings.Repeat("a", 5000)} {
+		if b, _, err := read(id); !errors.Is(err, errNoUpload) || b != nil {
+			t.Fatalf("%.70q: %q %v", id, b, err)
+		}
 	}
 }

@@ -167,6 +167,14 @@ const B = watch.B;
   await db.click('#bpanel [data-act="fogall"][data-v=""]');
   await pb.waitForFunction(() => document.querySelectorAll('.btok.foe').length === 2, null, { timeout: 3000 }).catch(() => {});
   ok('"Clear all fog": both are back on Pip\'s board', await pb.$$eval('.btok.foe', e => e.length) === 2);
+  // one tap wiped every map's fog with no way back (31 Dec): its toast has Undo, which puts the same cells back
+  const undoFog = '#btoasts .btoast:has-text("All fog cleared") button:text-is("Undo")';
+  await db.waitForSelector(undoFog, { timeout: 3000 }).catch(() => {});
+  ok('…its message has an Undo button', await db.isVisible(undoFog));
+  await db.click(undoFog); await pb.waitForFunction(() => !document.querySelector('.btok.foe'), null, { timeout: 5000 }).catch(() => {});
+  ok('…which fogs every map again: both enemies leave Pip\'s board', !(await pb.$('.btok.foe')));
+  await db.click('#bpanel [data-act="fogall"][data-v=""]');
+  await pb.waitForFunction(() => document.querySelectorAll('.btok.foe').length === 2, null, { timeout: 5000 }).catch(() => {});
   await pb.waitForFunction(() => { const i = document.querySelector('#bmaps img'); if (!i || !i.complete || !i.naturalWidth) return false;
     const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
     const d = x.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data; return d[0] + d[1] + d[2] > 60; }, null, { timeout: 8000, polling: 250 }).catch(() => {});

@@ -68,7 +68,12 @@ function inspDmg(){
   const lo = all.reduce((a,b)=> b[2] < a[2] ? b : a), me = cur;
   S.insp = false; save(); paintRes(); paintUse();
   const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = '{{plain:rolls.boosts.noneYet}}'; }
-  withRoll({ dice: [{n:1, s: lo[3]}], label: 'Heroic Inspiration', kind: 'damage', of: d.srv && d.srv.id }, null, res => {
-    const nv = res.vals[0][0]; lo[0][lo[1]] = nv; d.insp = lo[2]+'→'+nv; if (cur !== me) return;
+  d.wait = true;
+  withRoll({ dice: [{n:1, s: lo[3]}], label: 'Heroic Inspiration', kind: 'damage', of: dmgOf(me).id }, null, res => {
+    const nv = res.vals[0][0]; d.wait = false; lo[0][lo[1]] = nv;
+    // the same die in the dice as the table has them (§8 aimSum): the new number, or, when the table never got it, only a lower one
+    const tv = lo[4] === 'wd' ? d.tv : (Object.values(d.rid||{}).find(x => x.vals === lo[0]) || {}).tv;
+    if (tv && tv[lo[1]] === lo[2] && (aimSent(res) || nv < lo[2])) tv[lo[1]] = nv;
+    aimWatch(me); d.insp = lo[2]+'→'+nv; if (cur !== me) return;
     flipKeys.add(lo[4]); fx('insp', () => paintCur(['dmg']), [{s:lo[3], v:nv}]); });
 }

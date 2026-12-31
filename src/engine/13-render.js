@@ -107,7 +107,7 @@ function renderPage(msg){
     + '<button class="iconbtn tabstep tsr" data-act="tabnext" aria-label="{{attr:sheet.page.nextSectionRightArrow}}" title="{{attr:sheet.page.nextSection}}">›</button></div>'
     // ↕ Sections and its menu: at the end of this row on phones and tablets, a floating button elsewhere (§14, app.css)
     + '<button id="jumpbtn" class="jumpbtn" data-act="jump" aria-expanded="false" hidden>'+'{{sheet.page.sections}}'.replace(/ (.+)/, ' <span class="jw">$1</span>')+'<span class="vh">{{sheet.page.jumpTail}}</span></button><div id="jumpmenu" class="jumpmenu" hidden></div></div></div></header>'
-    + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div id="chestbox" class="chestwrap">'+chCard()+'</div><div class="grid">'
+    + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div id="cobox">'+(typeof SR !== 'undefined' && SR ? coLine() : '')+'</div><div id="chestbox" class="chestwrap">'+chCard()+'</div><div class="grid">'
     + '<aside class="col-stats" aria-label="{{attr:sheet.page.statsAside}}">'+statsCards()+'</aside><aside class="col-skills" aria-label="{{attr:sheet.page.skillsAside}}">'+skillsCard()+'</aside>'
     + '<div id="panes" class="panes">'
     + PANEL_ORDER.map(k => '<div class="panel" data-panel="'+k+'">'+(panelFn(k) ? panelSafe(k) : '')+'</div>').join('')

@@ -140,6 +140,7 @@
     "close": "Screen-reader label: Close",
     "step1DidIt": "Title: 🎯 Step 1 · Did it hit? Meet or beat the target’s AC.",
     "aNatural20Always": "Text: A natural 20 always hits.",
+    "weaponToo": "Text: a spell cast with a weapon (True Strike): the weapon's damage comes on top.",
     "aNatural1Always": "Text: A natural 1 always misses.",
     "toHitVsAc": "Small print: to hit vs AC",
     "natural20ACrit": "Text: ⚓ Natural 20: a crit!",
@@ -504,6 +505,10 @@
       "On an attack card at a table with a fight running, and in the Rolls feeds: the DM’s enemy an attack is aimed at, and whether it hit."
     ],
     "aimAt": "Label before the enemies’ names on the attack card",
+    "aimInstead": "The same label after “Wrong target?”",
+    "wrong": "Button after HIT or MISS: aim the attack at another enemy (once, before its damage lands)",
+    "keep": "Button beside the other enemies: keep the target as it is",
+    "nobodyElse": "After “Wrong target?” when the fight has no other enemy in sight",
     "hit": "Shown after the enemy’s name when the attack hits (card and feeds)",
     "miss": "Shown after the enemy’s name when the attack misses (card and feeds)",
     "realDice": "Tag in the Rolls feeds and the DM Tools: the numbers were typed from real dice",
