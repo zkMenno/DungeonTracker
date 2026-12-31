@@ -5,7 +5,7 @@
 # Minutes (CI minutes diet, #34, 11 Nov 2026). Since the repo went public (29 Nov) its runs on GitHub's standard runners,
 # the Arm ones included, are free and don't touch the account's pool of 2,000 a month that GardenLayer and AppInfra share
 # (GitHub's billing docs, checked 8 Dec 2026). The diet stays: it keeps a push's wait short and costs nothing to keep. GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
-#   staging push: test (build + lint + `tools/test.sh server`, ~2.5 min) → build-deploy (image + deploy) ≈ 4 billed min.
+#   staging push: test (build + lint + `tools/test.sh server`, split over four machines, ~5 min) → build-deploy (image + deploy, ~1.5 min).
 #   main push ("ship it" fast-forwards main to a tested staging commit): `prebuilt` finds that commit's image on GHCR
 #     and deploys it in the same job ≈ 1 billed min, but only if that commit's staging push run fully succeeded
 #     (tests, build, staging deploy, health check; deploy guard, #59): an image exists as soon as the build pushed it,
@@ -43,7 +43,7 @@ on:
     - cron: "17 3 * * 0"                    # Sunday 03:17 UTC: the browser tests on main (test only)
 env:
   DOCKER_BUILD_RECORD_UPLOAD: false        # no build-record artifacts (Actions storage is shared; AppInfra handoff, 10 Nov)
-  APP: dnd                                 # service name in infra/compose.yml; also the image build's cache scope
+  CACHE: dnd-go                            # the image build's cache: Go, its packages and the server's compile
   # Only main and staging ever deploy (the jobs check it): a run by hand on any other branch only tests, so a
   # half-finished branch can never reach live (security review L6, 28 Oct 2026).
   SERVICE: ${{ github.ref_name == 'staging' && 'dnd-staging' || 'dnd' }}
@@ -188,11 +188,17 @@ jobs:
     if: >-
       !cancelled() && needs.prebuilt.result != 'failure' && needs.prebuilt.outputs.exists != 'true' &&
       needs.browser-due.outputs.due != 'false'
+    # The server tests in four parts on four machines at once (tools/test/shards.js); the job is green only when all four are.
+    # Browser runs stay one job.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((github.event_name == 'schedule' || inputs.browser) && '[1]' || '[1, 2, 3, 4]') }}
     runs-on: ubuntu-24.04-arm
     env: { HAS_MODULES: "${{ secrets.SUPPORTERS_DEPLOY_KEY != '' }}" }   # private modules (#651): true once the key is set
-    # Pushes 18 (14 until 17 Dec: they reached it, #963). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
+    # Pushes 10: a part takes about 5 (18 until #1254, as one job). Browser runs 180 (#1178): one took 92 minutes on 29 Dec 2026,
     # plus 30 for one hung test (tools/test.sh stops it then), plus room for new tests. Other runs by hand 25.
-    timeout-minutes: ${{ github.event_name == 'push' && 18 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 10 || (github.event_name == 'schedule' || inputs.browser) && 180 || 25 }}
     permissions:
       contents: read
     steps:
@@ -223,19 +229,34 @@ jobs:
           else echo "::warning::No PRIVATE_TERMS secret: real names and ids are not checked"; fi
           bash .githooks/secret-scan.sh --tree
       # PocketBase: the Dockerfile's `pb` stage, exported through `pb-bin` (just the binary), read from the image build's
-      # layer cache (scope dnd) when server/ is unchanged; only read from, so it never evicts the image build's layers.
+      # saved cache (CACHE, above); only read from.
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: PocketBase (the Dockerfile's pb stage)
+        timeout-minutes: 4   # at most a minute until now; the Go step below once hung (#1254): stop early, re-run the failed part
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           target: pb-bin
           platforms: linux/arm64
           outputs: type=local,dest=${{ runner.temp }}/pbout
-          cache-from: type=gha,scope=${{ env.APP }}
+          cache-from: type=gha,scope=${{ env.CACHE }}
       # The image was built from this checkout's server/, so the binary is current by construction. Docker keeps old file
       # times though, and tools/devserver.sh rebuilds a binary that looks older than server/ (it has no Go or network here).
       - run: touch "$RUNNER_TEMP/pbout/pocketbase" && "$RUNNER_TEMP/pbout/pocketbase" --version
+      # Go with its downloaded packages, from the same `pb` stage: go.mod's version, which the runner doesn't have. Without it
+      # the Go tests can't run, and tools/test.sh fails here (#1231).
+      - name: Go for the Go tests (the Dockerfile's go-bin)
+        if: matrix.part == 1   # tools/test/shards.js keeps the Go tests in part 1; in another part they fail for lack of Go
+        timeout-minutes: 4
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: go-bin
+          platforms: linux/arm64
+          outputs: type=tar,dest=${{ runner.temp }}/go.tar   # as a folder (29,000 files) the export hung in 4 of 4 repeat jobs; as one file in 0 of 80 tries (#1254)
+          cache-from: type=gha,scope=${{ env.CACHE }}
+      - if: matrix.part == 1
+        run: mkdir "$RUNNER_TEMP/go" && tar -xf "$RUNNER_TEMP/go.tar" -C "$RUNNER_TEMP/go"
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
         if: env.WEB_PART == 'web'
@@ -259,8 +280,12 @@ jobs:
           OUT: ${{ runner.temp }}/sheet-tests
           MAILSINK: ${{ runner.temp }}/mailsink.txt
           HTTPS_PROXY: http://127.0.0.1:9
+          SHARD: ${{ env.WEB_PART == 'server' && format('{0}/{1}', matrix.part, strategy.job-total) || '' }}
+          GOROOT: ${{ runner.temp }}/go/go
+          GOMODCACHE: ${{ runner.temp }}/go/mod
+          GOPROXY: "off"
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
+        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART" ${SHARD:+"--shard=$SHARD"}
       - name: Server log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true
@@ -281,17 +306,28 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }   # no git token left on the runner for later steps (#391)
+      - name: Image name (GHCR needs lower case)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      # The slow part first, for the next builds and the test runs: Go, its packages and the server's compile. Only this
+      # is saved; the web part takes seconds, so it is built each time. Nothing is exported here.
+      - name: Go build cache
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: pb-bin
+          platforms: linux/arm64
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=${{ env.CACHE }}
+          cache-to: type=gha,mode=max,scope=${{ env.CACHE }}   # mode=max: the pb stage itself, not just its last step
       # Optional private modules (#651, open core; README "Open core"): checked out into modules/ when the read-only
       # deploy key is set, so the tests and the image build them in. Without the secret this step is skipped.
       - name: Private modules
         if: env.HAS_MODULES == 'true'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { repository: zkMenno/DungeonTracker-supporters, ssh-key: "${{ secrets.SUPPORTERS_DEPLOY_KEY }}", path: modules/supporters, persist-credentials: false }
-      - name: Image name (GHCR needs lower case)
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
-        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
@@ -299,8 +335,7 @@ jobs:
           push: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           build-args: GIT_SHA=${{ github.sha }}   # served as /version (Dockerfile): the check below waits for it
-          cache-from: type=gha,scope=${{ env.APP }}
-          cache-to: type=gha,mode=max,scope=${{ env.APP }}   # mode=max keeps the pb stage too (the tests read it)
+          cache-from: type=gha,scope=${{ env.CACHE }}
       # same steps as in prebuilt: keep them in step (key through env, #59)
       - name: Set up SSH
         env:

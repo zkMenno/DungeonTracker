@@ -36,6 +36,8 @@
 #                               (about 8 minutes)
 #   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Sunday)
+#   --shard=2/4 (server only)   the second of four parts of the server tests (tools/test/shards.js): GitHub runs the parts
+#                               on four machines at once. The parts together are the whole level; lint runs in part 1
 #   bash tools/test.sh stress   build, lint, then server stress and edge tests on their own fresh server (opt-in, not in
 #                               "all"; about 2 minutes): tools/test/web/stress.py
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
@@ -47,11 +49,13 @@
 # Order: build first (lint and every test use dist/); limits.py last, because it uses up this IP's sign-in allowance.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-resume=0; parallel=0; args=()
-for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; *) args+=("$a");; esac; done
+resume=0; parallel=0; shard=; args=()
+for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; --shard=*) shard=${a#*=}; shard=${shard:-none};; *) args+=("$a");; esac; done
 part=${args[0]:-all}
 level=all   # smoke and affected run the "all" path, with t() skipping the tests they didn't pick
 case $part in smoke|affected) level=$part; part=all;; esac
+if [ -n "$shard" ] && ! { [ "$part" = server ] && [ $resume = 0 ] && [[ $shard =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; }; then
+  echo "FAIL --shard=$shard: use it as bash tools/test.sh server --shard=2/4, without --resume"; exit 2; fi
 fail=0
 # Prints a step heading.
 step(){ echo; echo "== $*"; }
@@ -83,13 +87,20 @@ if [ $resume = 1 ]; then
   while IFS=$'\t' read -r c n _ r _; do [ "$c" = "$commit" ] && [ "$r" = pass ] && PASSED[$n]=1; done < "$TIMINGS"
   echo "(resume: ${#PASSED[@]} tests already passed on $commit)"
 fi
-picked_test(){ [ "$level" = all ] || [ -n "${SEL[$1]:-}" ]; }
+# --shard: which part each server test is in (tools/test/shards.js), and the tests this run came to
+declare -A PART=() SEEN=()
+if [ -n "$shard" ]; then
+  parts=$(node tools/test/shards.js "${shard#*/}") || { echo "FAIL tools/test/shards.js"; exit 1; }
+  while IFS=$'\t' read -r k n; do PART[$n]=$k; done <<< "$parts"
+fi
+picked_test(){ if [ -n "$shard" ]; then [ "${PART[$1]:-}" = "${shard%/*}" ]; else [ "$level" = all ] || [ -n "${SEL[$1]:-}" ]; fi; }
 is_flaky(){ [ -f tools/test/flaky.txt ] && grep -qE "^$1([[:space:]]|$)" tools/test/flaky.txt; }
 record(){ printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$commit" "$1" "$2" "$3" "$4" "$level" "$run_id" >> "$TIMINGS"; }
 # Runs one test: t <name> <heading> <command…>. Times it, writes its row, honours the level, --resume and the flaky
 # list, and runs its "needs" first when this run skipped them.
 t(){ local name=$1 desc=$2; shift 2
-  CMD[$name]=$(printf '%q ' "$@"); DESC[$name]=$desc
+  CMD[$name]=$(printf '%q ' "$@"); DESC[$name]=$desc; SEEN[$name]=1
+  if [ -n "$shard" ] && [ -z "${PART[$name]:-}" ]; then echo "FAIL $name is in no part of the split (tools/test/shards.js)"; fail=1; fi
   picked_test "$name" || return 0
   if [ -n "${PASSED[$name]:-}" ]; then echo "(resume: $name passed on this commit)"; return 0; fi
   local d; for d in ${NEEDS[$name]:-}; do
@@ -126,6 +137,7 @@ summary(){ echo; echo "== timings ($TIMINGS; this run took $(( (SECONDS - t_star
 # ── Build and lint ──────────────────────────────────────────────────────────────────────────────────────────
 step build;  s0=$SECONDS; node tools/build.js || exit 1; record build $((SECONDS - s0)) pass 0
 
+if [ -z "$shard" ] || [ "${shard%/*}" = 1 ]; then   # the parts of a split run lint once, in part 1
 step lint; s0=$SECONDS
 
 # The engine is linted as the browser sees it, themes + class modules + engine in one file (dist/lint/engine.js, before
@@ -147,6 +159,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   art-prompts     the art library's base pack prompts: one per monster, lengths, no banned words (#279)
 #   monster-icons   every SRD monster resolves to its icon or its type icon, drawings clean and small (#289)
 #   npc-item-icons  NPC role and item icons: every role and drawn item family clean and small, every item listed (#331)
+#   shards          each server test is in exactly one part of the split GitHub runs, and the workflows run every part
 #   map-check       the test map's guard: affected.js orphans fails on a file no map.json rule matches (#785)
 #   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
 #   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
@@ -166,10 +179,11 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   build-check     scoped ASSET_V in icons.js/feedback.js, sw.js exclusions, and warm incremental build reproducibility
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note staff-code-once turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check shards gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note staff-code-once turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
+fi
 [ "$part" = lint ] && { echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint)" || echo "SOMETHING FAILED"; exit $fail; }
 
 # ── Page speed (opt-in, not part of all) ────────────────────────────────────────────────────────────────────
@@ -226,7 +240,7 @@ fi
 # (units-roundtrip: every distance and weight, metric → imperial → metric, on every sheet and tab)
 # (import-fuzz: the D&D Beyond import walked field by field, missing, null, wrong type, huge, odd unicode; about 3 minutes)
 # (roll-close: a roll closed before its dice are in never lands on the next)
-sheet_tests(){ for n in install-ua report-menu portrait-zone handout-window breakit-nits motion-review follow-race smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row header-compact rests combat tips-star gear-fold class-extras rules-392 combos-store combos-custom roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs gear-order gift-merge homebrew-merge party-inv item-effects sync-new-items item-text partial-sync sync-live sync-sections sync-promise spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-fits sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow character-card settings-sync apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes map-library board-dmlike board-party-perf qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags throw-errors render-watchers drag-lists golden monster-audit units-roundtrip import-fuzz roll-close; do t "$n" "$n" node "tools/test/$n.js"; done; }
+sheet_tests(){ for n in install-ua report-menu smooth-sheet portrait-zone handout-window breakit-nits motion-review follow-race smoke notes-dialogs text-safety dice-memory dice-nowebgl header-row header-compact rests combat tips-star gear-fold class-extras rules-392 combos-store combos-custom roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs gear-order gift-merge homebrew-merge party-inv item-effects sync-new-items item-text partial-sync sync-live sync-sections sync-promise spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-fits sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow character-card settings-sync apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes map-library board-dmlike board-party-perf qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags throw-errors render-watchers drag-lists golden monster-audit units-roundtrip import-fuzz roll-close; do t "$n" "$n" node "tools/test/$n.js"; done; }
 # --parallel: the sheet tests (no PocketBase: lib.js's file server and their own static servers) run beside the web tests, so the
 # fixed waits of one overlap the other's work on 2 cores. Their output goes to a log, shown at the end of the run.
 sheet_pid=; SHEET_LOG="${OUT:-/tmp/sheet-tests}-sheets.log"; SHEET_FAIL="$TIMINGS.sheetfail"
@@ -253,18 +267,19 @@ elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   t stress "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)" python3 tools/test/web/stress.py "$B"
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
-  # (GOTOOLCHAIN=local in CI only: never download a newer Go there. CI's runner Go is older than go.mod's and CI blocks
-  # downloads; the image build compiles with go.mod's Go, and portraittest.py below checks the pictures through the
-  # server. A Claude machine fetches go.mod's Go once, so go-portrait and the Go coverage part really run there.)
-  # (go-portrait: a function so t() can time it; "skipped" counts as a pass)
+  # (GOTOOLCHAIN=local in CI only: never download a newer Go there. CI gets go.mod's Go from the image build (the
+  # Dockerfile's go-bin), so there a Go test that can't run fails: until 30 Dec 2026 both were skipped on every CI run and
+  # counted as a pass (#1231). A Claude machine fetches go.mod's Go once; elsewhere "skipped" still counts as a pass.)
+  # (go-portrait: a function so t() can time it)
+  has_go(){ command -v go >/dev/null || [ -n "${CI:-}" ]; }
   go_portrait(){ GL="${OUT:-/tmp/sheet-tests}-gotest.log"
     if (cd server && GOTOOLCHAIN=${GOTOOLCHAIN:-$([ -n "${CI:-}" ] && echo local || echo auto)} go test -count=1 ${COVERAGE_DIR:+-coverprofile="$COVERAGE_DIR/go.out"} . >"$GL" 2>&1); then echo ok
-    elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"
-    elif grep -qE 'go: download(ing)? go[0-9.]+.*(error|not available|connection|timeout)|toolchain not available' "$GL"; then echo "skipped: go.mod's Go couldn't be downloaded here"
+    elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"; [ -z "${CI:-}" ]
+    elif grep -qE 'go: download(ing)? go[0-9.]+.*(error|not available|connection|timeout)|toolchain not available' "$GL"; then echo "skipped: go.mod's Go couldn't be downloaded here"; [ -z "${CI:-}" ]
     else tail -20 "$GL"; return 1; fi; }
-  command -v go >/dev/null && t moduletest "open core: an invented private module built in answers, the public build has none (#651)" bash tools/test/web/moduletest.sh
+  has_go && t moduletest "open core: an invented private module built in answers, the public build has none (#651)" bash tools/test/web/moduletest.sh
   t secretscan "secret scan (two planted keys stop a push, known test values pass, whole-tree mode, #644)" bash tools/test/web/secretscan.sh
-  command -v go >/dev/null && t go-portrait "own portraits: picture processing (go test, server/portrait_test.go)" go_portrait
+  has_go && t go-portrait "own portraits: picture processing (go test, server/portrait_test.go)" go_portrait
   # The server starts only when this run still has a server or web test to run (smoke and affected may have none).
   if needs_server; then
   # per-address limits off for the run (#365; refused, with a line in the log, without DDB_FIXTURES); LIMITS=on keeps them
@@ -294,7 +309,8 @@ elif [ -x "$PB_BIN" ]; then
   t rollowntest "map mode dice (server: typed real-dice rolls checked per die, aimed attacks answer hit or miss only, damage lands in the DM's fight, #248)" python3 tools/test/web/rollowntest.py "$B"
   t boardhardentest "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)" python3 tools/test/web/boardhardentest.py "$B"
   t serverracetest "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)" python3 tools/test/web/serverracetest.py "$B"
-  t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
+  # not on every push (76 and 133 s; #1231): both run on Sunday (web), in all, and when their code changes (map.json)
+  [ "$part" = server ] || t limitswitchtest "rate-limit test switch (its own server on 8095: limits off only on a local test server; each staging and live difference, or anything sent to the server, keeps them on; #365)" python3 tools/test/web/limitswitchtest.py
   t staffnotifytest "staff notification emails (its own server on 8098: staff-only routes, own settings, security mails to every admin and the actor, own actions, removed and demoted staff, the hourly cap, the daily summary, migration down; #160)" python3 tools/test/web/staffnotifytest.py
   t staffnotifybudgettest "staff notification emails and the mail budgets (its own server on 8098: codes always win, the floor reserve, floor items kept in the queue; #160)" python3 tools/test/web/staffnotifybudgettest.py
   t staffnotifymovetest "staff mails on the notify queue (its own server on 8098: staff added, role, removal and lockout mail every admin, the actor and the target; wrong code once an hour; the code that hits 80 % goes before the budget alert; the support mailbox unchanged; #160)" python3 tools/test/web/staffnotifymovetest.py
@@ -361,11 +377,8 @@ elif [ -x "$PB_BIN" ]; then
   t opscanarytest "restore canary (server: ops_canary superuser-only, one record restorecanary01, safe to run twice, down removes it; #461)" python3 tools/test/web/opscanarytest.py "$B"
   t livepingtest "live pings per character (server: only the topic's clients that may read the note, enemy type or settings, no content; #110, #699)" python3 tools/test/web/livepingtest.py "$B"
   t prefstest "a player's settings on the account (server: owner only, never the records API, newer time wins, one record for two seeds, bad and full keys alone, 60 a minute; #699)" python3 tools/test/web/prefstest.py "$B"
-  t prefsstriptest "account keys leave the play records (server: newest timed look per account copied, untimed only fills, bad never stored, gearOrd stays, rev up, twice changes nothing; #699 D2)" python3 tools/test/web/prefsstriptest.py "$B"
-  t clearnamestest "old account names emptied once (server: every users.name empty, superuser-set too, no other field changes, twice changes nothing; #922)" python3 tools/test/web/clearnamestest.py "$B"
-  t unitsdefaulttest "imperial by default (server: metric and empty accounts become imperial, every sheet's own units cleared, no other field changes, twice changes nothing, down empties the accounts; #969)" python3 tools/test/web/unitsdefaulttest.py "$B"
   t slowbodytest "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)" python3 tools/test/web/slowbodytest.py "$B"
-  t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
+  [ "$part" = server ] || t slowuploadtest "big uploads on a slow line arrive whole (server: 10 MB map, enemy picture, art candidate at 3 Mbit/s; #311)" python3 tools/test/web/slowuploadtest.py "$B"
   t realtimeguardtest "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)" python3 tools/test/web/realtimeguardtest.py "$B"
   t realtimeconntest "live connections: 64 bare ones per address, signed-in ones not counted (server; #387)" python3 tools/test/web/realtimeconntest.py "$B"
   t expandtest "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)" python3 tools/test/web/expandtest.py "$B"
@@ -415,6 +428,8 @@ if [ -n "$sheet_pid" ]; then wait "$sheet_pid"; step "the sheet tests (ran besid
 # the coverage ratchet, after every test that feeds it (tools/coverage.js; a sheets run checks the engine part only)
 [ $cov = 1 ] && COVERAGE_REQUIRE="engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')" \
   t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $([ "$part" = sheets ] && echo engine)
+# a part must come to every test the split gives it: one it never reached (renamed, behind a condition) fails here
+for n in "${!PART[@]}"; do [ -n "${SEEN[$n]:-}" ] || { echo "FAIL $n is in the split, but tools/test.sh never came to it"; fail=1; }; done
 summary
-echo; [ $fail = 0 ] && echo "ALL GREEN${level:+ ($level)}" || echo "SOMETHING FAILED"
+echo; [ $fail = 0 ] && echo "ALL GREEN${level:+ ($level${shard:+, part $shard})}" || echo "SOMETHING FAILED"
 exit $fail

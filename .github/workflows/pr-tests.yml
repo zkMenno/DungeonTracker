@@ -16,12 +16,17 @@ concurrency:
   cancel-in-progress: true                  # nothing deploys here, so a newer push may replace an older run
 env:
   DOCKER_BUILD_RECORD_UPLOAD: false
-  APP: dnd                                  # the image build's cache scope (read only here)
+  CACHE: dnd-go                             # the image build's cache (read only here)
   WEB_PART: server
 jobs:
   test:
+    # The server tests in four parts on four machines at once (tools/test/shards.js); the job is green only when all four are.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 18
+    timeout-minutes: 10   # a part takes about 5
     permissions:
       contents: read
     steps:
@@ -46,19 +51,34 @@ jobs:
           else echo "::warning::No PRIVATE_TERMS secret: real names and ids are not checked"; fi
           bash .githooks/secret-scan.sh --tree
       # PocketBase: the Dockerfile's `pb` stage, exported through `pb-bin` (just the binary), read from the image build's
-      # layer cache (scope dnd) when server/ is unchanged; only read from, so it never evicts the image build's layers.
+      # saved cache (CACHE, above); only read from.
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: PocketBase (the Dockerfile's pb stage)
+        timeout-minutes: 4   # at most a minute until now; the Go step below once hung (#1254): stop early, re-run the failed part
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           target: pb-bin
           platforms: linux/arm64
           outputs: type=local,dest=${{ runner.temp }}/pbout
-          cache-from: type=gha,scope=${{ env.APP }}
+          cache-from: type=gha,scope=${{ env.CACHE }}
       # The image was built from this checkout's server/, so the binary is current by construction. Docker keeps old file
       # times though, and tools/devserver.sh rebuilds a binary that looks older than server/ (it has no Go or network here).
       - run: touch "$RUNNER_TEMP/pbout/pocketbase" && "$RUNNER_TEMP/pbout/pocketbase" --version
+      # Go with its downloaded packages, from the same `pb` stage: go.mod's version, which the runner doesn't have. Without it
+      # the Go tests can't run, and tools/test.sh fails here (#1231).
+      - name: Go for the Go tests (the Dockerfile's go-bin)
+        if: matrix.part == 1   # tools/test/shards.js keeps the Go tests in part 1; in another part they fail for lack of Go
+        timeout-minutes: 4
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: go-bin
+          platforms: linux/arm64
+          outputs: type=tar,dest=${{ runner.temp }}/go.tar   # as a folder (29,000 files) the export hung in 4 of 4 repeat jobs; as one file in 0 of 80 tries (#1254)
+          cache-from: type=gha,scope=${{ env.CACHE }}
+      - if: matrix.part == 1
+        run: mkdir "$RUNNER_TEMP/go" && tar -xf "$RUNNER_TEMP/go.tar" -C "$RUNNER_TEMP/go"
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
         if: env.WEB_PART == 'web'
@@ -82,8 +102,12 @@ jobs:
           OUT: ${{ runner.temp }}/sheet-tests
           MAILSINK: ${{ runner.temp }}/mailsink.txt
           HTTPS_PROXY: http://127.0.0.1:9
+          SHARD: ${{ matrix.part }}/${{ strategy.job-total }}
+          GOROOT: ${{ runner.temp }}/go/go
+          GOMODCACHE: ${{ runner.temp }}/go/mod
+          GOPROXY: "off"
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
+        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART" ${SHARD:+"--shard=$SHARD"}
       - name: Server log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true

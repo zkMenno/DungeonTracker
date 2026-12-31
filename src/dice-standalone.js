@@ -10,13 +10,14 @@
 //   SPEEDS, SPD  these pages have no roll-speed setting: always the quick throw (§5's SPEEDS, d3 rows only; DESIGN.md
 //                §3). Since #51 (11 Nov) §6 reads SPD().d3 and SPEEDS.slow.d3 where it read quickRolls(); without these the
 //                DM screen's and front page's throws failed with "SPD is not defined" (found merging batch H). Keep the d3
-//                rows equal to src/engine/05-action-animations.js.
+//                rows equal to src/engine/05-action-animations.js. rest: how long thrown dice lie before they go (§6b): a
+//                visitor of the front page gets time to see the faces; on the sheet it is d3's own (#1216).
 //   tapToSkip    a tap during the throw ends it at once (the same as §5's: the tap's own action still goes ahead)
 //   fxBusy       only the sheet's "someone else's dice" path (opt.remote) sets it; declared so that path can't throw
 const ui = { dice: null };
 const diceFx = (dice, done) => done();
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SPEEDS = { quick: { d3: [60, 30, 800, 300] }, slow: { d3: [110, 60, 1250, 1400] } };
+const SPEEDS = { quick: { d3: [60, 30, 800, 300], rest: 1200 }, slow: { d3: [110, 60, 1250, 1400] } };
 const SPD = () => SPEEDS.quick;
 function tapToSkip(skip){
   const on = () => { off(); skip(); };

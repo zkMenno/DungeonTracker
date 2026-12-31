@@ -155,6 +155,10 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .tabwrap::after{right:0;background:linear-gradient(to left,var(--bg) 30%,transparent)}
 .tabwrap.can-l::before,.tabwrap.can-r::after{opacity:1}
 .tabarrow{position:absolute;top:50%;transform:translateY(calc(-50% - 1px));z-index:2;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-size:1.25rem;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow);padding:0 0 2px}
+/* a gift or an ask waits (15-tabs.js giftMark): on the tab's corner, or the arrow's while Gear is out of sight */
+.tab:has(.giftmark){position:relative}
+.giftmark{position:absolute;top:3px;right:6px}
+.tabarrow .giftmark{top:-3px;right:-3px}
 .tabarrow.l{left:0}
 .tabarrow.r{right:0}
 .tabwrap.can-l .tabarrow.l,.tabwrap.can-r .tabarrow.r{display:flex}
@@ -1033,6 +1037,9 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll .flag,.roll .dmgn small{color:var(--roll-accent-ink)}
 .roll .n small .term.dt{color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration-color:var(--roll-accent)}
 .roll .ln{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
+/* 🎯 Aim at (08-roll-flow.js aimHtml): a tap on the wrong enemy can't be taken back, so full targets with room between (#1216) */
+.aimbtns{display:flex;flex-wrap:wrap;gap:8px}
+.aimbtns .btn{min-height:var(--tap)}
 .roll .lb{min-width:5.5em;opacity:.88}
 .roll .dc{font-family:var(--f-num);font-size:.78rem;color:inherit;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:4px;
   padding:0 .35em;display:inline-block;line-height:1.35;opacity:.9}
@@ -1242,10 +1249,16 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @media (hover:hover) and (pointer:fine){ .turnbar:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .turnbar:active{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .turnbar:focus-visible{outline:var(--focus-ring);outline-offset:-3px}
+.turnrow{display:flex;align-items:center}
+.turnroll{flex:none;min-height:var(--tap);margin-right:8px}
+@media (max-width:18em){ .turnrow{flex-wrap:wrap} .turnroll{margin:0 8px 8px auto} .turnbar .emo{display:none} .turnround{white-space:nowrap} }   /* large phone text: Roll on its own line, so "Roll Initiative!" stays whole */
 /* two fixed lines instead of wrapped text, so no word is ever left alone on a line: a small "Round 2" label over
    whose turn it is (one line, cut with … for a very long name), and "You're next" as a pill on the right */
 .turntxt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .turnround{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.turnround:has(.turnby),.turnby{display:flex;white-space:pre;min-width:0}   /* (only the name is cut, as in .turnwho below) */
+/* no room for it (em: large phone text counts as a narrow screen): the open list and the bar's spoken name have it */
+@media (max-width:22.4em){ .turnby{display:none} }
 .turnwho{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .turnwho:has(.turnnm){display:flex;white-space:pre}   /* only the name is cut: "Bartholo… group’s turn" (#1030) */
 .turnnm{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1860,7 +1873,7 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
 .diceask .btn.ghost{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent)}
 /* a short note at the top, such as "Synced on another device. Reloading…" (syncedElsewhere, §03); same pill as above */
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:400;width:max-content;max-width:calc(100vw - 24px);
-  box-sizing:border-box;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:1rem;line-height:1.4;text-align:center}
+  box-sizing:border-box;padding:10px 16px;border-radius:24px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:1rem;line-height:1.4;text-align:center}   /* (24px: a pill on one line; the corners stay off the words on two or more) */
 /* a gear toast with Undo (H13-1): the note and its button on one line, the button on the right, 44 px to tap */
 .toast.hasundo{display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;text-align:left}
 .toast .gundo{flex:none;min-height:44px;margin:0 -2px 0 0;padding:0 16px;border:1px solid color-mix(in srgb,var(--bg) 45%,transparent);border-radius:999px;background:transparent;color:var(--bg);font:inherit;font-weight:700;cursor:pointer;transition:background-color .15s}
@@ -2582,15 +2595,13 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .concbox.on{border-color:var(--sea);background:linear-gradient(135deg,color-mix(in srgb,var(--sea) 16%,var(--raised)),var(--raised) 75%)}
 .concnow{display:flex;gap:12px;align-items:center}
 .cbrain{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:min(1.5rem,32px);background:color-mix(in srgb,var(--sea) 22%,transparent);box-shadow:inset 0 0 0 2px var(--sea)}
-.concnow.off{flex-wrap:wrap;gap:4px 12px}   /* one line, so the spells start sooner (#1216) */
-.concbox:not(.on){padding:6px 12px}
-.concnow.off .cbrain{width:34px;height:34px;font-size:min(1.1rem,24px);background:transparent;box-shadow:inset 0 0 0 2px var(--line);filter:grayscale(.6);opacity:.8}
+.concbox > p{margin:0}
+.concbox.lock{padding:0;border:0;background:none}
 .concbox.on .cbrain{animation:cpulse 2.4s ease-in-out 2}
 @keyframes cpulse{50%{box-shadow:inset 0 0 0 2px var(--sea),0 0 0 6px color-mix(in srgb,var(--sea) 18%,transparent)}}
 @media (prefers-reduced-motion:reduce){ .concbox.on .cbrain{animation:none} }
 .concnow .ctx{display:grid;gap:1px;min-width:0}
 .concnow .cname{font-family:var(--f-display);font-size:1.2rem;line-height:1.2}
-.concnow.off .cname{color:var(--muted);font-size:1.05rem}
 .concact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .concr{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .concopts{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
@@ -2601,12 +2612,11 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .concopt .cic{flex:none;font-size:1.25rem}
 .concopt .ctx{display:grid;gap:1px;min-width:0;flex:1}
 .concopt .cchk{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--sea);color:var(--sea-ink);font-weight:700}
-.concnow.off .concopen{margin-left:auto;flex:none;min-height:44px}
+/* "Not concentrating" in the card's title line, no box, so the spells start sooner (#1216); on the right also when it wraps */
+.concopen.off{min-height:var(--tap);margin:-4px 0 -4px auto}
+.concopen.off .cchev{margin-left:3px;color:var(--brass)}
 .concopen .cchev{display:inline-block;transition:transform .2s}
 .concopen.open .cchev{transform:rotate(180deg)}
-@media (max-width:520px){
-  .concnow.off .cbrain{display:none}   /* (its button carries the same picture) */
-}
 
 /* ── Read-only view of a shared sheet (web app) ────────────────────────────────────────────────────────── */
 /* read-only view of a shared sheet (web app): a banner, controls that would change the tracker dimmed */

@@ -36,12 +36,21 @@ WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/*.go ./
+# Compiled once to nowhere, to fill Go's own cache: the build after it takes seconds.
+RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /dev/null .
 COPY --from=mods /gomods/ ./
 RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /pocketbase .
 
 # 1b. just that binary, for CI's tests (deploy.yml: --target pb-bin, exported to a folder; #34). Not in the image.
 FROM scratch AS pb-bin
 COPY --from=pb /pocketbase /pocketbase
+
+# 1c. Go itself with the downloaded packages, for CI's Go tests (both workflows: --target go-bin; #1231): the runner's own Go
+#     is older than server/go.mod's. Not in the image. --chmod: Go keeps the packages in read-only folders, and CI's user
+#     couldn't write the files into those.
+FROM scratch AS go-bin
+COPY --from=pb /usr/local/go /go
+COPY --chmod=755 --from=pb /go/pkg/mod /mod
 
 # 2. the web app (engine + packs + pages) and the server hooks, with their texts (src/text/*.json, tools/text.js)
 #    filled in: the build writes dist/web and dist/pb_hooks. npm ci --omit=dev installs only esbuild (the build minifier,
