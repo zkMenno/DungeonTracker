@@ -9,16 +9,16 @@
 #dm:has(>.dmload){min-height:100dvh;align-content:start}   /* while it loads the footer waits below the screen, so nothing in sight jumps (#1213) */
 /* the first screen (#1213): a card per campaign. Its picture has the same room as the icon under it, so nothing moves when
    it comes in: beside the words on a phone, a banner over them from 720 px. The link covers the whole card. */
-.dmlisth{margin:0;font-family:var(--f-display);font-size:1.375rem;line-height:1.2}
+.dmlisth{margin:0;font-family:var(--f-display);font-size:var(--fs-title);line-height:1.2}
 .dmcamps{list-style:none;margin:0;padding:0;display:grid;gap:var(--dmgap);grid-template-columns:minmax(0,1fr)}
 .dmmain .dmcamp{position:relative;display:flex;flex-wrap:wrap;gap:12px 16px}   /* (large text: the words go under the picture) */
 .dmcban{position:relative;flex:none;width:72px;display:grid;place-items:center;height:72px;border-radius:var(--r-box);overflow:hidden;background:color-mix(in srgb,var(--brass) 12%,var(--raised))}
-.dmcban>.emo{margin:0;font-size:1.75rem;line-height:1}
+.dmcban>.emo{margin:0;font-size:var(--fs-h2);line-height:1}
 .dmcban.artcard{background:var(--art) 50% var(--arty,50%)/cover no-repeat} .dmcban.artcard>.emo{visibility:hidden}   /* no picture of its own: its painting (#1215) */
 .dmcban>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .dmcampt{flex:1 1 9rem;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;min-width:0}
 .dmcampt :is(h3,p){margin:0;overflow-wrap:anywhere;text-wrap:pretty}
-.dmcampt>h3{font-size:1.25rem;line-height:1.25} .dmcampt>h3:first-child{text-wrap:balance}
+.dmcampt>h3{font-size:var(--fs-num);line-height:1.25} .dmcampt>h3:first-child{text-wrap:balance}
 .dmcfight{color:var(--brass);font-weight:700}
 .dmcamp>.saverow{flex:1 0 100%;margin:0}
 .dmcamp .btn{min-height:44px;box-sizing:border-box}
@@ -39,7 +39,7 @@
    emoji over a short word in one row of five, and a round 🎲 (safe-area aware) with room under the last card. */
 .dmhead{grid-template-columns:minmax(0,1fr) auto !important;align-items:center}
 .dmheadt{min-width:0;display:grid;gap:2px}
-.dmname{display:block;min-width:0;font-size:1.375rem;overflow-wrap:anywhere;text-wrap:balance}
+.dmname{display:block;min-width:0;font-size:var(--fs-title);overflow-wrap:anywhere;text-wrap:balance}
 .dmheadb{gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dmtabs{flex-wrap:nowrap}
 .dmtabl{display:contents}   /* the tablist: its tabs are the bar's own items, beside the way back (which is no tab) */
@@ -75,7 +75,7 @@ body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-
 #dmallh{display:none}
 .dmlayout > .dmtabs.hometabs::before{content:none}   /* the campaign's name, the way back to the list, stands there (#1213) */
 #dmallm{display:grid;gap:2px;margin:-6px 0 6px;padding:8px 12px 12px;border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}
-#dmallm b{font-family:var(--f-display);font-weight:400;font-size:1.15rem;line-height:1.2;overflow-wrap:anywhere}
+#dmallm b{font-family:var(--f-display);font-weight:400;font-size:var(--fs-read);line-height:1.2;overflow-wrap:anywhere}
 .dmcols-combat>.dmcol:first-child{top:calc(16px + var(--stagebar,0px));max-height:calc(100dvh - 32px - var(--stagebar,0px))}
 }
 .dmolast .srlist{margin:0}
@@ -117,7 +117,7 @@ a.dmoprow:active{transform:scale(.97)}
   box-shadow:0 -12px 40px rgba(0,0,0,.35);display:grid;gap:8px;transition:transform var(--t-sheet) var(--ease-drawer),opacity var(--t-sheet) var(--ease-out)}
 /* its head, as the sheet's drawers (DESIGN.md §12 "Panels over play", #1112): a brass title, a round ✕ at the right */
 .dmsheetbar{justify-content:space-between;align-items:center;padding:0 4px 0 12px}
-.dmsheetbar h2{margin:0;min-width:0;font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;line-height:1.15;color:var(--brass)}
+.dmsheetbar h2{margin:0;min-width:0;font-family:var(--f-pirate);font-weight:400;font-size:var(--fs-title);letter-spacing:.02em;line-height:1.15;color:var(--brass)}
 #dmdiceclose{flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
 #dmdiceclose:active{transform:scale(.97)}
 #dmdiceclose:focus-visible{outline:var(--focus-ring);outline-offset:2px}
@@ -148,7 +148,7 @@ main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while th
    dock coming straight back would take the tap's release instead of that button) */
 body:has(#dm input:not([type=checkbox]):not([type=radio]):focus,#dm textarea:focus) .dmdock{visibility:hidden;transition-delay:0s}
 .dmfab{display:grid;place-items:center;
-    width:48px;height:48px;border-radius:50%;border:1px solid var(--brass);background:var(--brass);color:var(--bg);font-size:min(1.5rem,30px);cursor:pointer;
+    width:48px;height:48px;border-radius:50%;border:1px solid var(--brass);background:var(--brass);color:var(--bg);font-size:min(var(--fs-title),30px);cursor:pointer;
     box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform var(--t-press) var(--ease-out);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .dmfab[hidden]{display:none}
 .dmfab:active{transform:scale(.97)}
@@ -165,17 +165,17 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmmain .dmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}
 .dmheadt{display:block;min-width:0;flex-grow:1;flex-shrink:1;flex-basis:min-content} .dmheadb{margin-left:auto} .dmhead>.dmban{flex:none;margin-top:-12px}
 .dmmain .dmhead .sech{display:block;margin-bottom:12px} .dmhead .sech .emo{display:none}
-.dmmain .dmname{overflow-wrap:break-word;font-family:var(--f-display);font-size:min(1.4rem,11vw);line-height:1.15}
+.dmmain .dmname{overflow-wrap:break-word;font-family:var(--f-display);font-size:min(var(--fs-title),11vw);line-height:1.15}
 }
 /* the tab row on a phone, or with large text on a wider screen: a picture over a short word, each 44 px or more. Where the seven don't
    fit it scrolls sideways (#1073), and a fade with an arrow says more tabs follow (.morel / .morer: dm.js tabsEdge). The strip
    over the gap above the stuck bar is a shadow here, since a box that scrolls cuts off the ::before of home.css. */
 @media (max-width:600px),(max-width:37.5em){
 .dmtabs.hometabs{padding:4px;gap:2px;border-radius:16px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
-.dmtabs.hometabs button{display:inline-flex;flex:1 0 auto;min-width:44px;flex-direction:column;gap:0;padding:4px 3px;font-size:.75rem;line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
-.dmtabs .dmte{font-size:1.125rem}
+.dmtabs.hometabs button{display:inline-flex;flex:1 0 auto;min-width:44px;flex-direction:column;gap:0;padding:4px 3px;font-size:var(--fs-mini);line-height:1.15;min-height:44px;border-radius:12px}   /* (12 px: a pill this narrow turns into a circle the word spills out of) */
+.dmtabs .dmte{font-size:var(--fs-read)}
 .dmtabs.hometabs.stuck{box-shadow:0 -9px 0 var(--bg),0 8px 24px rgba(0,0,0,.25)}
-.dmtabs.hometabs::before,.dmtabs.hometabs::after{content:none;position:sticky;z-index:1;flex:none;width:36px;height:auto;box-sizing:border-box;pointer-events:none;color:var(--ink);font-weight:700;font-size:1.5rem;line-height:1;align-content:center}
+.dmtabs.hometabs::before,.dmtabs.hometabs::after{content:none;position:sticky;z-index:1;flex:none;width:36px;height:auto;box-sizing:border-box;pointer-events:none;color:var(--ink);font-weight:700;font-size:var(--fs-title);line-height:1;align-content:center}
 .dmtabs.hometabs.morel::before{content:"‹";display:grid;left:-4px;right:auto;bottom:auto;margin-right:-38px;justify-content:start;padding-left:6px;background:linear-gradient(to left,transparent,var(--surface) 55%)}
 .dmtabs.hometabs.morer::after{content:"›";display:grid;right:-4px;margin-left:-38px;justify-content:end;padding-right:6px;background:linear-gradient(to right,transparent,var(--surface) 55%)}
 }
@@ -183,13 +183,13 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmtabs.hometabs{gap:4px} .dmtabs.hometabs button{padding:6px 8px}   /* it scrolls anyway: room around the words */
 }
 @media (max-width:19.5em){   /* large text only, about 130 % and up */
-.dmmain .pagetitle{font-size:min(2.25rem,13vw)}
+.dmmain .pagetitle{font-size:min(var(--fs-h1),13vw)}
 .dmtag{white-space:normal}
-.dmsheet .dmrollbar .dmres{padding:4px 12px} .dmsheet .dmrollbar .dmrt{font-size:1.4rem} .dmsheet .dmrollbar .dmrt small{display:none}   /* room for the choices above it */
+.dmsheet .dmrollbar .dmres{padding:4px 12px} .dmsheet .dmrollbar .dmrt{font-size:var(--fs-title)} .dmsheet .dmrollbar .dmrt small{display:none}   /* room for the choices above it */
 }
 /* the enemy's own token picture (#278 job 2): a round preview on a checkerboard, so a see-through background reads as one */
 .foepic{margin-bottom:8px}
-#foepiclab{font-weight:600}   /* reads like the form's other field names (they are labels) */
+#foepiclab{font-weight:700}   /* reads like the form's other field names (they are labels) */
 .foepicrow{align-items:center;gap:8px;flex-wrap:wrap}
 .foepicprev{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #B3261E;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/12px 12px}
 .foepicrow .btn:last-child{margin-left:auto}
@@ -199,7 +199,7 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmlinks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .dmlinks li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.dmcoderow code{font-family:var(--f-num,monospace);white-space:nowrap;font-size:min(1.3rem,7.4vw);font-weight:700;letter-spacing:.06em;user-select:all}
+.dmcoderow code{font-family:var(--f-num,monospace);white-space:nowrap;font-size:min(var(--fs-num),7.4vw);font-weight:700;letter-spacing:.06em;user-select:all}
 details.dmbecome>summary{border-radius:var(--r-box);font-weight:700;cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
 details.dmbecome>summary::-webkit-details-marker{display:none}
 details.dmbecome>summary::after{content:"＋";margin-left:auto;color:var(--muted);transition:transform .15s}
@@ -218,7 +218,7 @@ details.dmbecome:not([open]){gap:0}
 }
 .dmmain .frdie{min-height:44px;padding:4px 0;font-weight:700;position:relative}
 .dmmain .frdie.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
-.dmmain .frn{position:absolute;top:-7px;right:-4px;min-width:22px;padding:1px 5px;border-radius:999px;background:var(--brass);color:var(--bg);font-size:min(.75rem,14px);line-height:1.3}
+.dmmain .frn{position:absolute;top:-7px;right:-4px;min-width:22px;padding:1px 5px;border-radius:999px;background:var(--brass);color:var(--bg);font-size:min(var(--fs-mini),14px);line-height:1.3}
 .dmmain .frline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dmmain .frformula{font-weight:700}
 .dmmain .frmod{display:inline-flex;align-items:center;gap:8px}
@@ -226,7 +226,7 @@ details.dmbecome:not([open]){gap:0}
 .dmmain .frmod b{min-width:2.5em;text-align:center}
 .dmmain .tochoice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 @media (max-width:22.5em){ .dmmain .tochoice{grid-auto-flow:row} }   /* "Disadvantage" broke in two: one choice a line */
-.dmmain .tobtn{min-height:44px;padding:6px 4px;font-size:.9rem}
+.dmmain .tobtn{min-height:44px;padding:6px 4px;font-size:var(--fs-small)}
 /* picked (DESIGN.md §12): one of a few (the roll's mode, the rules edition, the creature type, what players see) fills with ink, as the sheet's .seg;
    a chip fills with sea, as the sheet's .chip.toggle */
 .dmmain :is(.tobtn,.foeeds .btn,.foetys .foecond,.foevis .foecond).on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
@@ -247,24 +247,24 @@ details.dmbecome:not([open]){gap:0}
 .dmres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
 .dmres.hid{border-style:dashed;border-color:var(--brass)}
 .dmrl{font-weight:700;overflow-wrap:anywhere}
-.dmrd{grid-column:1;color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}
+.dmrd{grid-column:1;color:var(--muted);font-size:var(--fs-small);overflow-wrap:anywhere}
 .dmrd s{opacity:.6}
 .dmrt{grid-column:2;grid-row:1/span 2;font-size:2rem;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;display:grid;justify-items:center;line-height:1}
-.dmrt small{font-size:.7rem;font-weight:400;color:var(--muted)}
+.dmrt small{font-size:var(--fs-mini);font-weight:400;color:var(--muted)}
 .dmfeed .srlist,.dmolast .srlist{display:grid;gap:2px}
 .dmfeed .rlrow,.dmolast .rlrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"t who tot" "t what tot";gap:0 10px;padding:8px 4px;border-top:1px solid var(--line);align-items:center}
 .dmfeed .rlrow:first-child,.dmolast .rlrow:first-child{border-top:0}
-.dmfeed .srt,.dmolast .srt{grid-area:t;color:var(--muted);font-size:.8rem}
+.dmfeed .srt,.dmolast .srt{grid-area:t;color:var(--muted);font-size:var(--fs-mini)}
 .dmfeed .srwho,.dmolast .srwho{grid-area:who;font-weight:700}
-.dmfeed .srwhat,.dmolast .srwhat{grid-area:what;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;font-size:.9rem;overflow-wrap:anywhere}
-.dmfeed .srline,.dmolast .srline{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}   /* a 3 × d100 line after a reload wraps instead of widening the page */
+.dmfeed .srwhat,.dmolast .srwhat{grid-area:what;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;font-size:var(--fs-small);overflow-wrap:anywhere}
+.dmfeed .srline,.dmolast .srline{color:var(--muted);font-size:var(--fs-mini);overflow-wrap:anywhere}   /* a 3 × d100 line after a reload wraps instead of widening the page */
 .dmfeed .srline s,.dmolast .srline s{opacity:.6}
-.dmfeed .srtot,.dmolast .srtot{grid-area:tot;font-size:1.4rem;font-weight:700;font-family:var(--f-num,inherit)}
+.dmfeed .srtot,.dmolast .srtot{grid-area:tot;font-size:var(--fs-title);font-weight:700;font-family:var(--f-num,inherit)}
 .dmfeed .rlrow.hid .srwhat,.dmolast .rlrow.hid .srwhat{color:var(--muted);font-style:italic}
 .dmfeed .rlrow.dmonly,.dmolast .rlrow.dmonly{background:color-mix(in srgb,var(--brass) 7%,transparent);border-radius:8px}
 .dmfeed .rlrow.nat20 .srtot,.dmolast .rlrow.nat20 .srtot{color:var(--brass)}
 .dmfeed .rlrow.nat1 .srtot,.dmolast .rlrow.nat1 .srtot{color:var(--hp,#c0392b)}
-.dmtag{font-size:.75rem;font-weight:600;color:var(--brass);white-space:nowrap}
+.dmtag{font-size:var(--fs-mini);font-weight:700;color:var(--brass);white-space:nowrap}
 .dmkick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .dmkick .btn{max-width:100%;min-width:0;overflow-wrap:anywhere}
 .dmcode,.dmcode > *{min-width:0}
@@ -290,8 +290,8 @@ details.dmbecome:not([open]){gap:0}
 .dmpartya{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "s" "v"} .dmpvis{white-space:normal}
 }
 .dmtn{min-width:0;overflow-wrap:anywhere}
-.dmtt{font-family:var(--f-num);font-size:1.2rem;white-space:nowrap}
-.dmthid{font-family:var(--f-body,inherit);font-size:.9rem;cursor:help}
+.dmtt{font-family:var(--f-num);font-size:var(--fs-read);white-space:nowrap}
+.dmthid{font-family:var(--f-body,inherit);font-size:var(--fs-small);cursor:help}
 /* where the fight stands, one line in every state (#1024), with Undo beside "Fight over" */
 .dmturnsays{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
 .dmturnsays p{margin:0;flex:1 1 140px;min-width:0;text-wrap:pretty}
@@ -330,10 +330,10 @@ details.dmbecome:not([open]){gap:0}
 }
 .foehead:active{transform:scale(.98)}   /* a whole row: the cards' press (.trycard), with the app's press timing (DESIGN.md §4) */
 .foename{grid-area:n;min-width:0;overflow-wrap:anywhere;font-weight:700}
-.foeac{grid-area:ac;color:var(--muted);font-size:.9rem;white-space:nowrap}
+.foeac{grid-area:ac;color:var(--muted);font-size:var(--fs-small);white-space:nowrap}
 .foehp{grid-area:hp;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}
-.foehp b{font-size:1.2rem}
-.foerow.down .foehp b{color:var(--hp,#c0392b);font-size:1rem}
+.foehp b{font-size:var(--fs-read)}
+.foerow.down .foehp b{color:var(--hp,#c0392b);font-size:var(--fs-ui)}
 .foebar{grid-area:bar;display:block;height:6px;border-radius:999px;background:var(--surface);overflow:hidden}
 .foerow.blood .foebar>span{background:var(--hp,#c0392b)}   /* red from half its HP down, with the word Bloodied (#1025) */
 .foebl{color:var(--hp,#c0392b);margin-left:8px}
@@ -357,7 +357,7 @@ details.dmbecome:not([open]){gap:0}
 .foeresn{font-weight:700;overflow-wrap:anywhere}
 .foeresd{grid-column:1}
 .foeresd s{opacity:.6}
-.foetot{grid-column:2;grid-row:1/span 2;font-size:1.8rem;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;line-height:1}
+.foetot{grid-column:2;grid-row:1/span 2;font-size:var(--fs-h2);font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;line-height:1}
 .foeres>.btn{grid-column:1/-1;justify-self:end}
 .foedmg{grid-column:1/-1;justify-self:end;font-variant-numeric:tabular-nums}
 .foenotes{margin:0;text-wrap:pretty;overflow-wrap:anywhere}
@@ -385,10 +385,10 @@ details.dmbecome:not([open]){gap:0}
 @media (max-width:26.9em){   /* a phone: the two buttons share a line under the picture, not one above the other */
 .foebk .foetctl{grid-column:1/-1} .foebk .foetctl .btn{padding-left:10px;padding-right:10px;white-space:nowrap} .foetok{grid-row:1}
 }
-@media (max-width:22.5em){ .foebk .foetctl .btn{padding-left:8px;padding-right:8px;font-size:1rem} }
+@media (max-width:22.5em){ .foebk .foetctl .btn{padding-left:8px;padding-right:8px;font-size:var(--fs-ui)} }
 .foeopts{border:1px solid var(--line);border-radius:var(--r-box);padding:4px 12px;background:var(--raised)} .foeopts[open]{padding-bottom:12px} .foeopts>summary>span{display:grid;gap:2px;padding:6px 0;min-width:0}
 #foebres>.saverow{margin-top:12px}
-#foebres>.foelic{margin:12px 0 0;font-size:.875rem}
+#foebres>.foelic{margin:12px 0 0;font-size:var(--fs-small)}
 .foetok .foeic{width:52px;height:52px;margin:0;vertical-align:0}
 .foetok .foeic:not(.mon):not(.foeart){width:32px;height:32px}
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -442,7 +442,7 @@ details.dmbecome:not([open]){gap:0}
 .foesvr>.foename{grid-area:n}
 .foesvr>.small{grid-area:d;font-variant-numeric:tabular-nums}
 .foesvr>.small s{opacity:.6}
-.foesvr>.foetot{grid-area:t;grid-row:auto;font-size:1.4rem}
+.foesvr>.foetot{grid-area:t;grid-row:auto;font-size:var(--fs-title)}
 .foesvw{grid-area:w;white-space:nowrap}
 .foesvr.ok .foesvw{color:var(--sea)}
 .foesvr.no .foesvw{color:var(--hp,#c0392b)}
@@ -456,7 +456,7 @@ details.dmbecome:not([open]){gap:0}
 }
 /* The DM types a player's initiative (#274 A, web/dm.js initCell / initCallOut): the number is a button in the turn
    order, and the seated players without a row get a box each under it */
-.dmtedit { font: inherit; font-family: var(--f-num); font-size: 1.2rem; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px dashed var(--line); background: transparent; color: inherit; cursor: pointer; }
+.dmtedit { font: inherit; font-family: var(--f-num); font-size: var(--fs-read); min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px dashed var(--line); background: transparent; color: inherit; cursor: pointer; }
 .dmtedit:active { background: var(--raised); }
 @media (hover: hover) and (pointer: fine){
 .dmtedit:hover { border-color: var(--brass); }
@@ -469,14 +469,14 @@ details.dmbecome:not([open]){gap:0}
 .dmcall .dmtn { flex: 1; } .dmcall .dminit { flex: none; box-sizing: border-box; padding: 12px 6px; }   /* the name takes the room, the 3-digit box keeps its size (#368) */
 /* the players' Join QR on the DM screen's Board card (#287) */
 .dmjoin{margin-top:10px}
-.dmjoin code{font-size:1.15rem;letter-spacing:.08em}
+.dmjoin code{font-size:var(--fs-read);letter-spacing:.08em}
 .dmjoin .dmqr{justify-self:start;background:#fff;padding:6px;border-radius:10px;line-height:0}
 .dmjoin .dmqr svg{max-width:min(220px,100%);height:auto}
 /* ── DM screen: 📓 DM journal and the party log (web/dm-journal.js, #339) ─────────────────────────────────────────── */
-.dmjtext{font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:88px;width:100%;box-sizing:border-box;resize:vertical}
+.dmjtext{font:inherit;font-size:var(--fs-read);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-field);padding:10px 12px;min-height:88px;width:100%;box-sizing:border-box;resize:vertical}
 .dmjtext:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .dmjournal .dmmsg:empty{display:none}
-.dmjh{font-size:1.0625rem;margin:18px 0 4px}
+.dmjh{font-size:var(--fs-read);margin:18px 0 4px}
 .dmjh .emo{margin-right:.35em}
 .dmjlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
 .dmjrow{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;min-width:0}
@@ -516,7 +516,7 @@ details.dmbecome:not([open]){gap:0}
 .npcface .foeic{width:34px;height:34px;margin:0;vertical-align:0}
 .npcinit{font-family:var(--f-display);font-weight:700;color:var(--muted)}
 .npcprof{display:grid;gap:12px}
-.npcprof .dmfield[role=group]>.small:first-child{font-weight:600}   /* Picture, Stat block, To whom: as the fields' own labels (#1112) */
+.npcprof .dmfield[role=group]>.small:first-child{font-weight:700}   /* Picture, Stat block, To whom: as the fields' own labels (#1112) */
 .npcpicrow{gap:12px;align-items:center;flex-wrap:nowrap}
 .npcpicrow>.npcface{width:72px;height:72px;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/12px 12px}
 .npcpicrow>.npcface .foeic{width:60px;height:60px}
@@ -543,7 +543,7 @@ details.dmbecome>:not(summary){margin-top:12px} details.dmbecome>.dmfield{margin
    form in sections (D7: simple first, the rest folded in More), the seated characters to hand out to, and Waiting. */
 .hbform{scroll-margin-top:calc(88px + var(--stagebar,0px))}
 .hbq0{margin:-8px 0 4px;text-wrap:pretty}
-.hbsec{margin:4px 0 0;font-size:1rem;font-family:var(--f-display);color:var(--ink)}
+.hbsec{margin:4px 0 0;font-size:var(--fs-ui);font-family:var(--f-display);color:var(--ink)}
 details.hbmore>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px;user-select:none;-webkit-user-select:none}
 details.hbmore>summary::-webkit-details-marker{display:none}
 details.hbmore>summary::after{content:"＋";margin-left:auto;color:var(--muted);transition:transform var(--t-press) var(--ease-out)}
@@ -576,12 +576,15 @@ details.hbmore>summary:focus-visible{outline:2px solid var(--brass);outline-offs
 @media (max-width:22em){ .chrow .btn{padding-inline:12px} }   /* Delete, Edit and Place in one row at 320 px */
 .chhead{display:grid;min-width:0}
 .chname,.chitems li,.chwhy li,.chln{overflow-wrap:anywhere;min-width:0;text-wrap:pretty}
-.chsub{margin:0;font-weight:600}
+.chsub{margin:0;font-weight:700}
 .chform{display:grid;gap:12px;min-width:0;padding-top:12px;border-top:1px solid var(--line)}
 .chline{display:flex;align-items:center;gap:8px;min-width:0}
 .chln{flex:1 1 auto}
-.chline input{font:inherit;padding:10px 8px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:4.5rem;flex:none;font-variant-numeric:tabular-nums}
+.chline input{font:inherit;padding:10px 8px;border-radius:var(--r-field);border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:4.5rem;flex:none;font-variant-numeric:tabular-nums}
 .chline .btn.small{flex:none;min-height:44px;min-width:44px}
 .chcoins{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}   /* the five on one row, 320 px too */
 .chform .dmfield{min-width:0}
 .chcoins input{min-width:0;width:100%;padding:10px 6px;font-variant-numeric:tabular-nums}
+
+/* running text breathes the same as on the sheet (#1273) */
+.dmmain p,.dmmain .small{line-height:var(--lh-text)}
