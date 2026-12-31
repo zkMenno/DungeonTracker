@@ -21,7 +21,7 @@ function chListen(){
   if (want === CH.table) return;
   if (CH.unsub) { try { CH.unsub(); } catch (_) {} CH.unsub = null; }
   CH.table = want; CH.list = []; CH.first = true; CH.anim.clear(); CH.done.clear(); chPaint();
-  if (want) CH.unsub = api.watch(want, list => { if (CH.table === want) chTake(list); });
+  if (want) CH.unsub = api.watch(want, list => { if (CH.table === want) chTake(list); }, () => srOff(want));
 }
 // a fresh list (or one chest from a route's answer): placed → open plays the opening, a chest handed out while this
 // page watched keeps its one line, and the gifts are read again (their added items come with the play record)

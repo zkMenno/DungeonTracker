@@ -72,6 +72,7 @@
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
+    off: {}, offAsk: {}, offT: 0, keys: null,   // characters that left the table (offTable), the order's rows as last drawn (curIdx)
     srvAt: {}, readFor: '', rows: '', later: null,   // #863: the newest server time heard per table, the table whose order was read at load, the rows last sent, a change heard while sending
     turnOn: null, passed: null,            // #1161: whose turn it is in the server's whole order, or by this screen's own Next turn since ({since, round, k: rowKey}), and the last turn that passed by itself ({since, round, from, to})
     miss: null, missWait: 0,               // #1016: a read of the turn that failed and is tried again ({t: its timer, at: the newest server time not read, force: this screen's order was refused for it}), and its last wait
@@ -161,11 +162,17 @@
     const first = !!fresh && !st.cur;   // the page just opened
     // what was open in the campaign left stays behind (a "Delete?" asked there must not show for the next one)
     Object.assign(st, { tab: '', dice: false, leaving: false, ask: null, tableMsg: '', joinQr: false, initEdit: null, initDraft: {}, initBad: false });
-    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
+    clearTimeout(st.offT); st.offAsk = {}; st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.rows = ''; st.later = null; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry); st.again = false; st.early = 0; missDone(); st.readFor = ''; st.turnOn = st.passed = null;
     if (!t) { foes.look(); return paint(); }   // the list: nothing to follow, and another tab may have the fight
-    store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first);
+    store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); listenTurns(t.id, fresh, first); listenSeats(t.id);
     // the co-DM (#419): no party sheets (the proven DM's read), no board link card and no journal (the DM's own)
     paint(); if (!co()) { loadParty(); loadLink(); journal.load(); npcs.load(); } loadSeats(); loadOverview(); campimg.load(); items.load();
+  }
+  // a seat of this table that goes (#1265; server/live_pings.go): the seats again, and after a reconnect. The topic is the chests' too
+  function listenSeats(id){
+    let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => { if (st.cur && st.cur.id === id) seatsAgain(); }, 200); };
+    const s = window.liveSub(pb, () => pb.realtime.subscribe('dt/chests/' + id, soon)), conn = window.onReconnect(pb, soon, s.ready);
+    st.unsub.push(() => { clearTimeout(t); s.stop(); conn(); });
   }
   // One feed: read now, then every change, and again after a reconnect (follow(), web/sw-register.js).
   function listen(which, id){
@@ -225,11 +232,23 @@
   }
   // someone joined or left while this page is open (#1193): the seats card, the party sheets and the turn order's names follow
   async function seatsAgain(){
-    const t = st.cur; if (!t) return;
-    try { const n = ((await api('/api/tables')).tables || []).find(x => x.id === t.id); if (n && st.cur && st.cur.id === t.id) st.cur.members = n.members; } catch (_) { return; }
+    const t = st.cur, asked = st.offAsk; if (!t) return; let n = null;
+    try { n = ((await api('/api/tables')).tables || []).find(x => x.id === t.id); } catch (_) { return false; }
     if (!st.cur || st.cur.id !== t.id) return;
-    loadSeats(); if (!co()) loadParty(); paintSeats(); paintTurns();
+    if (n) { st.cur.members = n.members; for (const c of Object.keys(asked)) if (!seatedHere(c)) st.off[t.id + c] = asked[c]; }
+    loadSeats(); if (!co()) loadParty(); paintSeats(); paintTurns(); turnsSend();
   }
+  // A character that isn't at the table any more has no row in the turn order (#1265; at: its newest roll or typed number).
+  // This list of seats may be older than a player who just sat down, so the seats are read once more before the row goes; it
+  // stays until that answer, and a read that fails is tried again after 5, 10, 20… s
+  // st.off: table + character → the at it was gone for; st.offAsk: character → the at asked about now
+  const seatedHere = c => ((st.cur && st.cur.members) || []).some(m => m.character === c);
+  function offTable(c, at){
+    if (seatedHere(c)) return false; if (st.off[st.cur.id + c] === at) return true;
+    if (st.offAsk[c] !== at) { st.offAsk = Object.assign({}, st.offAsk, { [c]: at }); offLook(50); }
+    return false;
+  }
+  function offLook(ms){ clearTimeout(st.offT); st.offT = setTimeout(async () => { if (await seatsAgain() === false) offLook(Math.max(5000, Math.min(60000, ms * 2))); }, ms); }
   // the board record, live; read again after a reconnect (follow()). Only the party is used here.
   function ovListen(t, id){
     const sig = p => (p || []).map(x => x && x.id + ':' + x.st).join();
@@ -631,7 +650,10 @@
       store.set(turnsKey(), JSON.stringify(R)); return j;
     }
     const i = T.key ? list.findIndex(x => rowKey(x) === T.key) : -1;
-    if (i < 0) return T.cur % n;
+    // the turn's row has gone, maybe with others above it (#1265): the next one that stood below it is on
+    const k = st.keys && st.keys.id === st.cur.id + T.since && st.keys.list.some(r => r.k === T.key) ? st.keys.list : null;
+    if (i < 0) return (k ? place(k, T.key, list) : T.cur) % n;
+    st.keys = { id: st.cur.id + T.since, list: list.map(x => ({ k: rowKey(x) })) };
     if (i !== T.cur) store.set(turnsKey(), JSON.stringify(Object.assign({}, T, { cur: i })));
     return i;
   }
@@ -677,7 +699,7 @@
     // the Lair row (dm-foes.js, when its switch is on, and only beside other rows) acts on 20 and loses ties (the rule)
     // an enemy taken out of the fight has no row at all (#1127; foes.gone).
     // a Name only enemy that's down stays, marked down (#290; foes.down): Next passes it, the players read "Down"
-    const rows = [...best.values()].map(x => { const k = x.name.toLowerCase(); return x.pc || foes.alive(k) ? x : foes.gone(k) ? null : Object.assign({}, x, { down: true }, foes.down(k) ? {} : { gone: true }); }).filter(x => x && (all || !x.gone));
+    const rows = [...best.values()].filter(x => !x.pc || !offTable(x.c, +x.at)).map(x => { const k = x.name.toLowerCase(); return x.pc || foes.alive(k) ? x : foes.gone(k) ? null : Object.assign({}, x, { down: true }, foes.down(k) ? {} : { gone: true }); }).filter(x => x && (all || !x.gone));
     return rows.concat(rows.some(x => !x.gone) ? foes.lair() : []).sort((a, b) => b.t - a.t || (!!a.lair - !!b.lair) || (b.pc - a.pc) || a.name.localeCompare(b.name));
   }
   // What the players may see (the server checks the shape again, table_utils checkTurns): null without a fight.
@@ -800,7 +822,7 @@
   async function passedOn(dm, body, T, moved){
     if (turnsGet().at !== T.at) return;   // pressed since: that press's own send tells
     const row = dm && dm.list && dm.list[dm.cur], on = row && body ? { since: body.since, round: T.round, k: row.k } : null;
-    const gone = k => k === 'lair' ? !foes.lair().length : k.startsWith('m:') && (foes.gone(k.slice(2)) || !foes.alive(k.slice(2)));
+    const gone = k => k === 'lair' ? !foes.lair().length : k.startsWith('c:') ? !!st.off[st.cur.id + k.slice(2)] : k.startsWith('m:') && (foes.gone(k.slice(2)) || !foes.alive(k.slice(2)));
     if (!turnMoved(on, k => T.key !== on.k && gone(k)) || !moved || !on.k.startsWith('m:')) return;
     const t = st.cur; await foes.isRead(); if (st.cur !== t) return;   // (this device's old copy may have the enemy Down that was healed since)
     const N = turnsGet(), list = turnOrder(), now = list[curIdx(list, N)];
