@@ -560,6 +560,8 @@ function castAt(name, lvl, key){
   castOffer(sp, r);   // what the class offers right after this cast (Wild Magic Surge), shown on its card (§8c)
   const ended = sp.conc && S.conc && S.conc !== sp.name ? S.conc : null;
   if (sp.conc) S.conc = sp.name;
+  const favor = sp.name === 'Divine Favor' && !sp.conc;   // (2024: a state, not concentration; src/classes.js, #1250)
+  if (favor) { S.active = Object.assign({}, S.active, { favor: true }); paintCombat(); }
   save(); paintRes();
   lvl = lvl || sp.level;
   const st = spellStats(sp);
@@ -569,7 +571,7 @@ function castAt(name, lvl, key){
       dice: g ? diceTxt(g.x) : '0d4', dmgMod: (g ? g.x.flat + g.mod : 0), dmgType: ((g || (sp.dmg||[])[0] || {}).type||'').replace(/^./, c => c.toUpperCase()), byWeapon: /weapon used in the spell/i.test(sp.text||''), props: [], versatile: null, beams: n, beamWord: spellWord(sp).replace(/s$/,'') };
     return attackGo(sp.name);
   }
-  const rider = sp.conc && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
+  const rider = (sp.conc || favor) && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
   if (!rider && (sp.heal || spellGroups(sp, lvl).length)) return spellEffect(sp, lvl, ended, r);
   // no roll: a short confirmation, with a soft arcane shimmer (§6d)
   if (typeof sndAction === 'function') sndAction('arcane');

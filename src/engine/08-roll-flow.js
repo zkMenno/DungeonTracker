@@ -599,8 +599,8 @@ function ridersFor(w, c, kind){
 const CONC_HITS = [
   { re:/^Hex$/, key:'hex', emoji:'🔮', dice:'1d6', type:'Necrotic', any:true, note:'{{rolls.riders.concTarget}}' },
   { re:/^Hunter.s Mark$/, key:'hm', emoji:'🎯', dice:'1d6', type:'Force', note:'{{rolls.riders.concTarget}}' },
-  { re:/^Divine Favor$/, key:'favor', emoji:'🌟', dice:'1d4', type:'Radiant', note:'{{rolls.riders.concWeapon}}' },
-  { re:/^Crusader.s Mantle$/, key:'mantle', emoji:'🌟', dice:'1d4', type:'Radiant', note:'{{rolls.riders.concWeapon}}' },
+  { re:/^Divine Favor$/, key:'favor', emoji:'☀️', dice:'1d4', type:'Radiant', note:'{{rolls.riders.concWeapon}}' },
+  { re:/^Crusader.s Mantle$/, key:'mantle', emoji:'☀️', dice:'1d4', type:'Radiant', note:'{{rolls.riders.concWeapon}}' },
   { re:/^Flame Arrows$/, key:'flame', emoji:'🔥', dice:'1d6', type:'Fire', ok: w => !!w.ammoKind, note:'{{rolls.riders.concArrows}}' }];
 function concRiders(w){
   const n = S.conc || '', x = CONC_HITS.find(x => x.re.test(n)); if (!x || (w.spell && !x.any) || (x.ok && !x.ok(w))) return [];

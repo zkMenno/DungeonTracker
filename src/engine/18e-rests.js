@@ -85,8 +85,8 @@ function restSummary(title, lines){
 function finishShortRest(){
   const hp = S.hp, spent = Object.entries(restSpent).filter(([,n]) => n), wasRestored = restRestored;
   restoreShort(true); restSpent = {}; restRestored = false; closeRest();
-  // a turn-long state (Reckless Attack, §classes) can't outlast an hour's rest; a long rest clears every on state
-  if (S.active && S.active.reckless) { const a = Object.assign({}, S.active); delete a.reckless; S.active = a; save(); paintCombat(); }
+  // a state of a turn or a minute (Reckless Attack, Divine Favor; src/classes.js) can't outlast an hour's rest; a long rest clears every on state
+  if (S.active && (S.active.reckless || S.active.favor)) { const a = Object.assign({}, S.active); delete a.reckless; delete a.favor; S.active = a; save(); paintCombat(); }
   fx('shortrest', () => restSummary('{{menu.rest.shortRestDone}}', [
     ['{{menu.rest.hitPoints}}', '<b>'+hp+'</b> / '+D.hpMax],
     ['{{menu.rest.hitDice}}', spent.length ? '{{menu.rest.diceSpent list='+spent.map(([c,n]) => n+' '+esc(c)).join(', ')+'}}' : '{{menu.rest.noneSpent}}'],
