@@ -223,8 +223,8 @@ type, and in the monthly review:
 
 **Learned on 31 Dec** (Menno's evening on his own phone, #1240 #1241 #1242 #1243 #1249 #1253):
 - **A screen nobody photographs is a screen nobody judges.** Combat, Spells, Combos, Add item and the sharing menu were in no
-  picture run, so no reviewer or judge ever saw them. A new screen, tab or window gets its line in `tools/check-pages.js`
-  in the same change.
+  picture run, so no reviewer or judge ever saw them. (`verify` skill, step 3: a new
+  screen, tab or window joins the picture run.)
 - **A phone picture is taken as a phone** (touch, no mouse). Until 31 Dec ours were a small computer window, so texts that only
   show on touch, like the sharing menu's descriptions, were missing from every picture.
 - **A job's checks look at what changed; the old screens around it age unseen.** So the monthly review walks every tab, window

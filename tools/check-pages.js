@@ -128,7 +128,7 @@ for r, n in enumerate(names):
   for c, v in enumerate(cols):
     f = [x for x in files if os.path.basename(x) == n + '-' + v + '.png']
     if not f: continue
-    im = Image.open(f[0]).convert('RGB'); im.thumbnail((W, H))
+    im = Image.open(f[0]).convert('RGB'); im = im.crop((0, 0, im.width, min(im.height, im.width * 9 // 4))); im.thumbnail((W, H))   # (a long page: its top; the file holds the rest)
     x, y = 10 + c * (W + 10), 10 + r * (H + 30); sheet.paste(im, (x, y + 18)); d.text((x, y), n + '  ' + v, fill='black')
 sheet.save(out)
 `, path.join(OUT, sheetName), ...list]);
