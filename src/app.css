@@ -1055,6 +1055,12 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* 🎯 Aim at (08-roll-flow.js aimHtml): a tap on the wrong enemy can't be taken back, so full targets with room between (#1216) */
 .aimbtns{display:flex;flex-wrap:wrap;gap:8px}
 .aimbtns .btn{min-height:var(--tap)}
+.aimres .linkbtn,.aimbtns .linkbtn{min-height:var(--tap);min-width:var(--tap);padding:0;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px}   /* (the card's ink: the look's blue is too pale on parchment) */
+.aimbtns .linkbtn{padding:0 8px}
+@media (hover:hover) and (pointer:fine){ .aimres .linkbtn:hover,.aimbtns .linkbtn:hover{text-decoration-thickness:2px} }
+.aimres .linkbtn:active,.aimbtns .linkbtn:active{opacity:.7}
+.aimres span{text-wrap:balance}
+.aimres:has(.linkbtn){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 8px}
 .roll .lb{min-width:5.5em;opacity:.88}
 .roll .dc{font-family:var(--f-num);font-size:.78rem;color:inherit;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:4px;
   padding:0 .35em;display:inline-block;line-height:1.35;opacity:.9}

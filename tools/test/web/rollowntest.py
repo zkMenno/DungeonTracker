@@ -4,7 +4,7 @@
 #   • rolls typed from real dice (own) go to the table marked o (🎲), each number checked against its die (a 21 or a 0
 #     on a d20 refused in words), the total worked out by the server
 #   • an attack with a target answers hit or miss against the enemy's AC; no answer a player gets holds the AC or HP
-#   • rerolls of the attack (again) change the hit; a target can be named after the roll, once
+#   • rerolls of the attack (again) change the hit; a target can be named after the roll
 #   • a hit's damage lands on that enemy in the DM's fight (never more than was rolled; changes land as differences),
 #     and the board's summary turns bloodied at half; a miss lands nothing
 #   • a player at another table can't see, aim at or hurt this fight; a roll "just for me" can't aim, an aimed one
@@ -103,7 +103,7 @@ s, r = roll(ta, ca['id'], mod=4); B1 = r.get('id')
 s, r = req('POST', '/api/roll/%s/target' % B1, {'table': T, 'character': ca['id'], 'target': 'cp01'}, ta)
 check('an attack rolled without a target can be aimed afterwards: hit or miss, no AC', s == 200 and isinstance(r.get('hit'), bool) and r.get('tn') == 'Goblin boss' and secret_free(r), r)
 e = entry(B1); check('…the feed entry gets it too', e and e.get('tn') == 'Goblin boss' and e.get('hit') == r.get('hit'), e)
-s, r = req('POST', '/api/roll/%s/target' % B1, {'table': T, 'character': ca['id'], 'target': 'cp01'}, ta); check('…only once', s == 400, r)
+s, r = req('POST', '/api/roll/%s/target' % B1, {'table': T, 'character': ca['id'], 'target': 'cp01'}, ta); check('…the same enemy again gives the same answer (a double tap; a wrong target: wrongtargettest.py)', s == 200 and r.get('tn') == 'Goblin boss', r)
 s, r = roll(tb, cb['id'], mod=4); B2 = r.get('id')
 s, r = req('POST', '/api/roll/%s/target' % B2, {'table': T, 'character': ca['id'], 'target': 'cp01'}, ta); check('someone else\'s attack can\'t be aimed', s == 400, r)
 s, r = roll(ta, ca['id'], mod=4, to='self'); B3 = r.get('id')

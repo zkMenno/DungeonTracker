@@ -357,6 +357,10 @@
   },
   "aim": {
     "aimAt": "Aim at",
+    "aimInstead": "Aim instead at",
+    "wrong": "Wrong target?",
+    "keep": "Cancel",
+    "nobodyElse": "There’s nobody else to aim at.",
     "hit": "HIT",
     "miss": "MISS",
     "realDice": "real dice",

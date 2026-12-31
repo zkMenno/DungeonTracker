@@ -231,51 +231,93 @@ function checkAgain(m){
 // At a table with a fight running, the hit card of a shared attack offers "🎯 Aim at" with the DM's enemies by name
 // (never a number). The server answers HIT or MISS against the enemy's AC, which it never sends, and the whole table sees
 // it in the feed. Rerolls of the attack carry again (rollAgain, doLuck, doInsp, a boost or a hit rider), so the server
-// decides the hit again (aimNote takes its answer). After a hit, the damage card's total lands on that enemy in the DM's
-// fight: what changed since it last landed (a rider or a reroll added later counts once), never more than was rolled.
-// c.aim: {list: [{id, n}] | null while asked, tn, hit, busy, err, landed, tried, lerr, landing}.
+// decides the hit again (aimNote takes its answer). After a hit, the attack's damage lands on that enemy in the DM's fight.
+// Aiming works before the damage roll and after it; a wrong target can be changed once, before damage has landed (#1216).
+// Landing goes by the attack itself, not by the card on screen: aimWatch compares what the table has of its damage
+// (aimSum) with what landed, four times a second, until nothing more is on its way. So a rider, a reroll or a slow
+// answer that comes when the next attack is open already still lands, once.
+// c.aim: {t: the table's id, list: [{id, n}] | null while asked, id, tn, hit, busy, err, pick: "Wrong target?" is open, moved,
+// landed, tried: a total the server refused, lerr, landing, wait: no new try before then, tm, idle}.
 const aimOk = c => !!(c && c.srv && c.srv.id && c.srv.shared && c.srv.to !== 'self' && srActive() && window.SHEET.aim);
+const AIMED = [];   // the last attacks with a c.aim, for an answer that comes when their card has gone (aimNote)
+// asks the server; no answer in 10 s is an error (without a status), so a dead line never blocks the next try
+const aimAsk = (c, what, body) => Promise.race([window.SHEET.aim(what, c.aim.t, c.srv.id, body), new Promise((_, no) => setTimeout(() => no(new Error('no answer')), 10000))]);
+const aimList = c => aimAsk(c, 'targets').then(r => { c.aim.list = (r && Array.isArray(r.targets) ? r.targets : []).slice(0, 12); });
 function aimLoad(c){
   if (c.aim || c.veil || !c.t || !aimOk(c)) return;
-  c.aim = { list: null };
+  c.aim = { t: SR.table.id, list: null }; AIMED.push(c); if (AIMED.length > 8) AIMED.shift();
   if (c.srv.tn) { c.aim.tn = c.srv.tn; c.aim.hit = c.srv.hit; return; }   // aimed with the roll itself (the board)
-  window.SHEET.aim('targets', SR.table.id).then(r => { c.aim.list = (r && Array.isArray(r.targets) ? r.targets : []).slice(0, 12); },
-    () => { c.aim.list = []; }).then(() => { if (cur === c && !c.veil && !c.dmg && c.aim.list.length) paintCur([]); });
+  aimList(c).catch(() => { c.aim.list = []; }).then(() => { if (cur === c && !c.veil && c.aim.list.length) paintCur([]); });
 }
-// the server's answer to a later roll of the open attack: its hit as it is now
-function aimNote(of, hit){ if (cur && cur.aim && cur.aim.tn && cur.srv && cur.srv.id === of && typeof hit === 'boolean') cur.aim.hit = hit; }
-// 🎯 tapped on an enemy: aims this attack at it (once)
+// the server's answer to a later roll of an attack: its hit as it is now
+function aimNote(of, hit){ const c = AIMED.find(x => x.srv.id === of); if (c && c.aim.tn && typeof hit === 'boolean') { c.aim.hit = hit; aimWatch(c); } }
+// its target can still change: not changed before, and no damage on it (a hit's damage lands as soon as it's rolled)
+const aimMay = c => { const a = c.aim; return !!a.tn && !a.moved && a.landed == null && !a.landing && !(a.hit && c.dmg); };
+// 🎯 tapped on an enemy: aims this attack at it, or changes a wrong target
 function aimAt(id){
-  const c = cur, a = c && c.aim; if (!a || a.busy || a.tn || !aimOk(c) || c.dmg) return;
+  const c = cur, a = c && c.aim; if (!a || a.busy || c.veil || !aimOk(c) || (a.tn && !(a.pick && aimMay(c)))) return;
   const t = (a.list || []).find(x => x.id === id); if (!t) return;
   a.busy = true; a.err = ''; paintCur([]);
-  window.SHEET.aim('target', SR.table.id, c.srv.id, { target: id }).then(r => { a.tn = String(r.tn || t.n); a.hit = !!r.hit; },
-    e => { a.err = (e && e.response && e.response.message) || '{{plain:rolls.aim.failed}}'; })
+  aimAsk(c, 'target', { target: id }).then(r => { a.id = id; a.tn = String(r.tn || t.n); a.hit = !!r.hit; a.moved = !!r.moved; a.pick = false; a.tried = null; a.lerr = ''; },
+    e => { a.err = (e && e.response && e.response.message) || '{{plain:rolls.aim.failed}}'; a.pick = false; })
+    .then(() => { a.busy = false; if (cur === c) paintCur([]); else if (a.err) playToast(a.err, 'status', 6000); aimWatch(c); });
+}
+// "Wrong target?" (on: the enemies as they are now, without this one) and its Cancel
+function aimPick(on){
+  const c = cur, a = c && c.aim; if (!a || a.busy || !aimMay(c)) return;
+  a.err = ''; a.pick = false; if (!on) return paintCur([]);
+  a.busy = true; paintCur([]);
+  aimList(c).then(() => { a.list = a.list.filter(t => a.id ? t.id !== a.id : t.n !== a.tn); a.pick = !!a.list.length; if (!a.pick) a.err = '{{plain:rolls.aim.nobodyElse}}'; }, () => { a.err = '{{plain:rolls.aim.failed}}'; })
     .then(() => { a.busy = false; if (cur === c) paintCur([]); });
 }
-// the hit card's line: the result once aimed, else the enemies to aim at (before damage is rolled)
+// the hit card's line, and the damage card's until damage lands: the result once aimed, else the enemies to aim at
 function aimHtml(c){
-  const a = c.aim; if (!a) return '';
-  if (a.tn) return '<div class="srmark aimres '+(a.hit ? 'hit' : 'miss')+'" role="status">🎯 '+esc(a.tn)+': <b>'+(a.hit ? '{{rolls.aim.hit}}' : '{{rolls.aim.miss}}')+'</b></div>';
-  if (c.dmg || !a.list || !a.list.length) return a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '';
-  return '<div class="ln aimrow"><span class="lb">🎯 {{rolls.aim.aimAt}}</span><span class="aimbtns">'
+  const a = c.aim; if (!a || c.veil) return '';
+  const err = a.err ? '<div class="srmark" role="status">'+esc(a.err)+'</div>' : '', pick = a.pick && aimMay(c);
+  if (a.tn && !pick) return '<div class="srmark aimres '+(a.hit ? 'hit' : 'miss')+'"><span role="status">🎯 '+esc(a.tn)+': <b>'+(a.hit ? '{{rolls.aim.hit}}' : '{{rolls.aim.miss}}')+'</b></span>'
+    + (aimMay(c) ? '<button type="button" class="linkbtn" data-act="aimpick"'+(a.busy ? ' disabled' : '')+'>{{rolls.aim.wrong}}</button>' : '')+'</div>' + err;
+  // (damage that never reached the table can't land: nothing to aim)
+  if (!a.list || !a.list.length || (c.dmg && !(c.dmg.srv && c.dmg.srv.shared))) return err;
+  return '<div class="ln aimrow"><span class="lb">🎯 '+(pick ? '{{rolls.aim.aimInstead}}' : '{{rolls.aim.aimAt}}')+'</span><span class="aimbtns">'
     + a.list.map(t => '<button type="button" class="btn small" data-act="aim" data-id="'+esc(t.id)+'"'+(a.busy ? ' disabled' : '')+'>'+esc(t.n)+'</button>').join(' ')
-    + '</span></div>' + (a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '');
+    + (pick ? '<button type="button" class="linkbtn" data-act="aimkeep"'+(a.busy ? ' disabled' : '')+'>{{rolls.aim.keep}}</button>' : '') + '</span></div>' + err;
 }
 // the damage card's line: what landed on the enemy (or why it didn't)
 function aimDmgHtml(c){
-  const a = c.aim; if (!a || !a.tn || !a.hit) return '';
-  if (a.lerr) return '<div class="srmark">'+esc(a.lerr)+'</div>';
+  const a = c.aim; if (!a || !a.tn || !a.hit) return aimHtml(c);
+  if (a.lerr) return '<div class="srmark" role="status">'+esc(a.lerr)+'</div>';
   return a.landed != null ? '<div class="srmark aimres hit" role="status">💥 {{rolls.aim.landed n='+(+a.landed)+' name='+esc(a.tn)+'}}</div>' : '';
 }
-// lands the damage card's total on the enemy hit (only the open card's own attack, once its numbers are in)
+// the roll that later damage belongs to: the attack itself (the server counts by it), else the damage roll
+const dmgOf = c => (c.srv && c.srv.shared ? c.srv : c.dmg && c.dmg.srv) || c.srv || {};
+// what the table has of an attack's damage: without a rider still on its way or one that stayed on this device (unsent), and
+// without what a reroll the table never got added (gain)
+const aimSum = c => { const d = c.dmg; return Math.max(0, sum(d.wd) + d.flat - (d.gain || 0) + riderSum(Object.fromEntries(Object.entries(d.rid || {}).filter(([, x]) => !x.unsent)))); };
+const aimSent = res => !!(res && res.srv && res.srv.shared);
+// watches one aimed attack until its damage has landed and nothing is on its way: 5 s quiet, 5 minutes at most. Every
+// redraw of its card starts it again
+function aimWatch(c){
+  const a = c.aim; if (!a || !a.tn) return;
+  a.idle = 0; if (a.tm) return;
+  const end = Date.now() + 300000;
+  a.tm = setInterval(() => {
+    aimLand(c); const d = c.dmg;
+    a.idle = a.landing || a.busy || a.wait > Date.now() || (d && (!d.srv || d.wait || Object.values(d.rid || {}).some(x => x.unsent === 'wait'))) ? 0 : a.idle + 1;
+    if (a.idle > 20 || Date.now() > end) { clearInterval(a.tm); a.tm = 0; }
+  }, 250);
+}
+// lands what the table has of an attack's damage, when that isn't what landed. A total the server refuses isn't sent
+// again; without an answer it is, after 3 s (a total, not an addition: sent twice it counts once)
 function aimLand(c){
-  const a = c.aim; if (!a || !a.tn || !a.hit || !c.dmg || c.veil || a.landing || cur !== c || !aimOk(c)) return;
-  const n = curDmg(); if (n === a.landed || n === a.tried) return;
-  a.landing = true; a.tried = n; a.lerr = '';
-  window.SHEET.aim('land', SR.table.id, c.srv.id, { dmg: n }).then(r => { a.landed = +r.dealt; a.tried = null; },
-    e => { a.lerr = (e && e.response && e.response.message) || '{{plain:rolls.aim.landFailed}}'; })
-    .then(() => { a.landing = false; if (cur === c && c.view === 'dmg' && !c.veil) paintCur([]); });
+  const a = c.aim, d = c.dmg; if (!a || !a.tn || !a.hit || a.busy || a.landing || !d || !d.srv || a.wait > Date.now() || !aimOk(c)) return;
+  const show = () => { if (cur === c) { if (c.view === 'dmg' && !c.veil && !fxBusy) paintCur([]); } else if (a.lerr) playToast(a.lerr, 'status', 6000); };
+  if (!d.srv.shared) { if (!a.lerr) { a.lerr = '{{plain:rolls.aim.landFailed}}'; show(); } return; }
+  const n = aimSum(c); if (n === a.landed || n === a.tried) return;
+  a.landing = true;
+  aimAsk(c, 'land', { dmg: n }).then(r => { a.landed = +r.dealt; a.tried = null; a.lerr = ''; }, e => {
+    const no = e && (e.status === 400 || e.status === 404), was = a.lerr;
+    a.lerr = (no && e.response && e.response.message) || '{{plain:rolls.aim.landFailed}}'; if (no) a.tried = n; else a.wait = Date.now() + 3000;
+    return was === a.lerr; }).then(same => { a.landing = false; if (same !== true) show(); });
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
 const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur) + (cur.exh || 0);
@@ -302,17 +344,18 @@ function rollDamage(variant){
   const rk = Object.keys(d.rid).filter(k => d.rid[k].vals.length);
   afterShared({ dice: [Object.assign({n: d.wd.length, s: p.d}, d.gwf && p.d > 3 ? {min: 3} : {})].concat(rk.map(k => ({n: d.rid[k].vals.length, s: d.rid[k].die}))),
       mod: d.flat + Object.values(d.rid).reduce((t, x) => t + (x.flat || 0), 0), label: w.name+(variant === 'two' ? ' ({{plain:rolls.attack.twoHanded2}})' : ''), kind: 'damage', of: me.srv && me.srv.id },
-    (res, srv) => { if (cur !== me) return; d.srv = res ? res.srv : srv; if (!res) return;
+    (res, srv) => { d.srv = (res ? res.srv : srv) || {}; if (!res) return aimWatch(me);   // (kept also when the next attack is open: it may have to land)
       const raw = res.vals[0]; if (d.gwf) { d.raw = raw.slice(); d.wd = raw.map(v => Math.max(3, v)); } else d.wd = raw;
-      rk.forEach((k, i) => { d.rid[k].vals = res.vals[i + 1]; }); },
+      rk.forEach((k, i) => { if (d.rid[k]) d.rid[k].vals = res.vals[i + 1]; }); aimWatch(me); },
     () => fx(w.spell && FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'impact', () => { if (cur !== me) return; me.veil = null; flipKeys.add('wd'); if (!$('#dock').hidden) paintCur(['dmg'], false); }, asDice(d.gwf && d.raw ? d.raw : d.wd, p.d), mult>1 ? 'crit' : null));
 }
 // Savage Attacker: roll the weapon dice again and keep the better set (once per damage roll)
 function savageReroll(){
-  const d = cur && cur.dmg, me = cur; if (!d || d.alt || d.savBusy) return; d.savBusy = true;   // a second tap while the server answers does nothing
-  withRoll({ dice: [Object.assign({n: d.p.n*d.mult, s: d.p.d}, d.gwf && d.p.d > 3 ? {min: 3} : {})], label: 'Savage Attacker', kind: 'damage', of: cur.srv && cur.srv.id }, null, res => {
-    d.savBusy = false; let alt = res.vals[0]; if (d.gwf) alt = alt.map(v => Math.max(3, v));
-    if (sum(alt) > sum(d.wd)) { d.alt = d.wd; d.wd = alt; } else d.alt = alt;
+  const d = cur && cur.dmg, me = cur; if (!d || d.alt || d.savBusy) return; d.savBusy = d.wait = true;   // a second tap while the server answers does nothing
+  withRoll({ dice: [Object.assign({n: d.p.n*d.mult, s: d.p.d}, d.gwf && d.p.d > 3 ? {min: 3} : {})], label: 'Savage Attacker', kind: 'damage', of: dmgOf(me).id }, null, res => {
+    d.savBusy = d.wait = false; let alt = res.vals[0]; if (d.gwf) alt = alt.map(v => Math.max(3, v));
+    if (sum(alt) > sum(d.wd)) { if (!aimSent(res)) d.gain = (d.gain || 0) + sum(alt) - sum(d.wd); d.alt = d.wd; d.wd = alt; } else d.alt = alt;
+    aimWatch(me);
     if (cur !== me) return; flipKeys.add('wd'); fx('savage', () => { if (cur === me) paintCur(['dmg']); }, asDice(alt, d.p.d)); });
 }
 // The attack sheet's HTML for its current step (cur.view: hit, or damage once rolled). anim lists the totals
@@ -383,7 +426,7 @@ const againBtns = (act, t) => !t || t.dice.length !== 1 ? '' : '<div class="bd a
   + '<button class="btn" data-act="'+act+'" data-m="dis" aria-label="{{attr:rolls.attack.againDisAria}}"><span aria-hidden="true">⬇️</span> <span class="aglong">{{rolls.attack.againDis}}</span><span class="agshort">{{rolls.attack.againDisShort}}</span></button></div></div>';
 const againRow = c => c.mode !== 'norm' ? '' : againBtns('atkagain', c.t);
 // redraw the attack card for its current step; fresh = a new sheet rather than a repaint, trans = how it slides in
-function paintCur(anim, fresh, trans){ const h = curSheetHtml(anim); showRoll(h, !fresh, trans); flipKeys.clear(); if (cur) { aimLoad(cur); aimLand(cur); } }
+function paintCur(anim, fresh, trans){ const h = curSheetHtml(anim); showRoll(h, !fresh, trans); flipKeys.clear(); if (cur) { aimLoad(cur); aimWatch(cur); } }
 // The sheet beside this one in the flow (left swipe = next, right = previous), for the swipe peek; null if none.
 function rollPeek(dir){
   if (!cur || cur.veil || !$('#dock .roll [data-flow]')) return null;
@@ -563,15 +606,16 @@ function applyRider(x, quiet, kind){
   if (x.once === 'turn') { rec.wasUsed = RID_USED[x.key]; RID_USED[x.key] = turnNow(); }
   if (quiet) return;
   if (kind === 'hit') cur.view = 'hit';
-  const me = cur, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
+  const me = cur, came = res => { rec.unsent = !aimSent(res); aimWatch(me); }, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
   // a flat rider tapped after a shared attack (Sacred Weapon, Rage, Empowered Evocation): a roll of no dice "of" it, so the
   // server's total (and the hit or the damage that may land on an aimed enemy, map mode #248) matches the card
-  const of = (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {});
+  const of = kind === 'hit' ? cur.srv || {} : dmgOf(cur);
+  rec.unsent = 'wait';   // until the table has it (aimSum)
   if (!vals.length) return x.flat && of.id && of.shared && srActive()
-    ? withRoll({ dice: [], mod: x.flat, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' }, { vals: [] }, () => go()) : go();
+    ? withRoll({ dice: [], mod: x.flat, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' }, { vals: [] }, res => { came(res); go(); }) : go();
   // a rider with dice (Sneak Attack, Divine Smite…) is its own shared roll, after the attack or damage it adds to
-  withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {}).id, again: kind === 'hit' ? 'add' : '' },
-    { vals: [vals] }, res => { rec.vals = res.vals[0]; go(); });
+  withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' },
+    { vals: [vals] }, res => { rec.vals = res.vals[0]; came(res); go(); });
 }
 // take a rider off the current roll and give its cost back
 function dropRider(k, kind){

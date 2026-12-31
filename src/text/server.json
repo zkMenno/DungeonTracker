@@ -258,7 +258,8 @@
     "targetShared": "A roll just for you can’t aim at an enemy. Roll to the table or to the DM.",
     "noTarget": "That enemy isn’t in the fight any more, or it’s already down.",
     "noAttack": "That attack is too old, or it isn’t yours. Roll it again to aim it.",
-    "already": "That attack already has a target.",
+    "already": "That attack’s target can’t change any more. Tell the DM.",
+    "firstAim": "{l} (first aimed at {n}: {r})",
     "missed": "That attack missed, so its damage doesn’t land.",
     "tooMuch": "That’s more damage than was rolled for this attack."
   },

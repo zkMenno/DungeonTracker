@@ -124,15 +124,6 @@ routerAdd("POST", "/api/roll", (e) => {
     if (tgt) { const p = res.d20 ? res.d20.pick : res.vals[0][0];
       atk = { t: table.id, c: ch.id, tg: tgt.copy.id, tn: String(tgt.copy.name || "?").slice(0, 60), ds: res.d20 ? res.d20.dice.slice() : [p], m: r.mode, b: res.total - p, rs: 0, d: 0 };
       atk.hit = u.hitOf(p, res.total, tgt.ac); entry.tg = atk.tg; entry.tn = atk.tn; entry.hit = atk.hit; }
-    // a later roll of a targeted attack (of): a reroll changes the hit, a damage roll adds to what may land
-    else if (r.of && ch) { const k = u.atkKey(r.of), a = k && u.atkGet(k);
-      if (a && a.t === table.id && a.c === ch.id) {
-        entry.tg = a.tg; entry.tn = a.tn;
-        if (r.kind === "attack" && r.again) { const t2 = u.targetOf($app, table, a.tg);
-          const n = u.againOf(a, r.again, r.again === "add" ? res.total : res.vals[0][0]), p = u.pickOf(n);
-          const hit = t2 ? u.hitOf(p, p + n.b, t2.ac) : a.hit;
-          follow = { k, set: { ds: n.ds, m: n.m, b: n.b, hit } }; entry.hit = hit; }
-        else if (r.kind === "damage") follow = { k, rs: Math.max(0, res.total), id, flat: !r.dice.length }; } }
     // both feeds in one transaction: a roll is never half-shared. The table is read again in it: if the DM changed
     // since the checks above (a handover, which clears the DM feed in its own transaction), a roll "to the DM" goes to
     // the table as a stub only, and the old DM's own roll isn't shared: the next DM never sees what was meant for the
@@ -149,12 +140,24 @@ routerAdd("POST", "/api/roll", (e) => {
         f.set("rolls", list); f.set("oldest", list.length ? list[0].at : 0); tx.save(f);
       };
       if (hid && dmMoved) { lost = true; return; }   // meant for the last DM only: nobody gets it
+      // a later roll of a targeted attack (of): a reroll changes the hit, a damage roll adds to what may land. Read and
+      // written inside the transaction, as aiming does (/target below): the two come one after the other, so neither
+      // misses the other (#1216)
+      const k = !tgt && r.of && ch ? u.atkKey(r.of) : "", a = k ? u.atkGet(k) : null;
+      if (a && a.t === table.id && a.c === ch.id) {
+        const t2 = r.kind === "attack" && r.again ? u.targetOf(tx, T, a.tg) : null;
+        const f = r.kind === "damage" ? { rs: Math.max(0, res.total), flat: !r.dice.length, id }
+          : r.kind === "attack" && r.again ? { again: r.again, v: r.again === "add" ? res.total : res.vals[0][0], ac: t2 ? t2.ac : null } : null;
+        entry.tg = a.tg; entry.tn = a.tn;
+        if (f) { follow = { k, f }; if (f.again) entry.hit = u.atkNext(a, f).hit; }
+      }
       if (r.to === "dm") { if (!dmMoved) push("dm", entry); if (!hid) push("table", u.stub(entry)); } else push("table", entry);
       // "used" (the 30-day clean-up) and "last" (the default table) only need the hour: written at most hourly,
       // so a roll is two feed writes, not four
       const stale = (rec, f) => { const v = String(rec.get(f) || ""); return !v || Date.now() - new Date(v.replace(" ", "T")).getTime() > 3600000; };
       if (stale(table, "used")) { T.set("used", new DateTime()); tx.save(T); }
       if (member && stale(member, "last")) { const m = tx.findRecordById("memberships", member.id); m.set("last", new DateTime()); tx.save(m); }
+      if (follow) follow.a = u.atkFollow(follow.k, follow.f);   // the last step, after every save
     });
   }
   // only a shared roll is remembered: the table (or DM) saw it, so its hit is no secret
@@ -162,7 +165,7 @@ routerAdd("POST", "/api/roll", (e) => {
   if (r.own) out.own = true;
   if (shared && !lost && atk) { u.atkPut(id, atk); out.hit = atk.hit; out.tn = atk.tn; }
   else if (r.target) out.target = "unshared";   // the table's 60 a minute, or the DM changed: no hit answer this time
-  if (shared && !lost && follow) { const a = u.atkFollow(follow); if (a) { out.tn = a.tn; if (follow.set) out.hit = a.hit; } }
+  if (shared && !lost && follow && follow.a) { out.tn = follow.a.tn; if (follow.f.again) out.hit = follow.a.hit; }
   return e.json(200, out);
   } finally { gate(); }
 }, $apis.requireAuth("users"));
@@ -200,43 +203,60 @@ routerAdd("GET", "/api/roll/targets", (e) => {
   return e.json(200, { targets: u.targetsOf($app, s.table) });
 }, $apis.requireAuth("users"));
 
-// POST /api/roll/{id}/target {table, character, target} → {hit, tn}: aims an attack already rolled (and shared: it's in
-// the table's or the DM's feed) at an enemy, once; the sheet offers this on the attack card. Its rerolls so far count
-// (their ag, in order). The feed entries get the target's name and the hit, so the table (or only the DM, for a roll
-// to the DM) sees HIT or MISS.
+// POST /api/roll/{id}/target {table, character, target} → {hit, tn, moved?}: aims an attack already rolled (and shared: it's
+// in the table's or the DM's feed) at an enemy; the sheet offers this on the attack's cards. Its rolls so far count: rerolls
+// (their ag, in order) and damage, also damage "of" a damage roll. The feed entries get the target's name and the hit, so
+// the table (or only the DM, for a roll to the DM) sees HIT or MISS.
+// Aimed already: the same enemy gives the same answer; another one is the one change of a wrong target (atkMove: once, and
+// only before damage has landed). The attack's row then says in words what it was first aimed at, with its HIT or MISS, so
+// a second try is never a secret; a row the feed no longer has can't say so, and then the target stays.
+// All in one transaction, as a roll "of" an attack is (above): one after the other, so neither misses the other.
 routerAdd("POST", "/api/roll/{id}/target", (e) => {
-  const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, id = String(e.request.pathValue("id") || "");
-  const s = u.rollSeat(e.auth.id, String(b.table || ""), String(b.character || ""));
+  const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, id = String(e.request.pathValue("id") || ""), want = String(b.target || "");
+  const s = u.rollSeat(e.auth.id, String(b.table || ""), String(b.character || "")), k = "atk:" + id;
   if (!u.allowLand(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
-  if (!/^[a-z0-9]{10,15}$/.test(id) || !/^[a-z0-9]{4,12}$/.test(String(b.target || ""))) throw new BadRequestError("{{plain:server.roll.noAttack}}");
-  if (u.atkKey(id)) throw new BadRequestError("{{plain:server.roll.already}}");
-  const tgt = u.targetOf($app, s.table, String(b.target));
-  if (!tgt) throw new BadRequestError("{{plain:server.roll.noTarget}}");
-  let atk = null;
-  $app.runInTransaction(tx => {
+  if (!/^[a-z0-9]{10,15}$/.test(id) || !/^[a-z0-9]{4,12}$/.test(want)) throw new BadRequestError("{{plain:server.roll.noAttack}}");
+  let out = null, why = "{{plain:server.roll.noAttack}}", back = null;
+  try { $app.runInTransaction(tx => {
+    const was = u.atkGet(k);
+    if (was && (was.t !== s.table.id || was.c !== s.ch.id)) return;
+    if (was && was.tg === want) { out = { hit: was.hit, tn: was.tn }; if (was.mv) out.moved = true; return; }
+    if (was && (was.mv || was.l)) { why = "{{plain:server.roll.already}}"; return; }
+    const tgt = u.targetOf(tx, s.table, want);
+    if (!tgt) { why = "{{plain:server.roll.noTarget}}"; return; }
     const feeds = tx.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: s.table.id });
     const lists = feeds.map(f => { try { return JSON.parse(f.getString("rolls") || "[]"); } catch (_) { return []; } });
-    const all = [].concat(...lists).filter(x => x && !x.h);
-    const main = all.find(x => x.id === id && x.c === s.ch.id && x.k === "attack" && !x.of && !x.tg && Date.now() - Number(x.at) < u.ATK_MS);
+    const all = [].concat(...lists).filter(x => x && !x.h && x.c === s.ch.id);
+    const main = all.find(x => x.id === id && x.k === "attack" && !x.of && (was ? x.tg === was.tg : !x.tg) && Date.now() - Number(x.at) < u.ATK_MS);
     const g0 = main && (main.g || [])[0];
     if (!main || !g0 || +g0.n !== 1 || +g0.s !== 20) return;
-    const p0 = main.d20 ? +main.d20.pick : +g0.v[0];
-    let a = { ds: main.d20 ? main.d20.dice.map(Number) : [p0], m: main.m || "", b: +main.t - p0, rs: 0, nd: 0, fl: 0 };
-    const later = all.filter(x => x.of === id && x.c === s.ch.id).sort((x, y) => x.at - y.at);
-    for (const x of later) {
-      if (x.k === "attack" && x.ag) a = Object.assign(a, u.againOf(a, x.ag, x.ag === "add" ? +x.t : +((x.g || [])[0] || { v: [0] }).v[0]));
-      else if (x.k === "damage") a.rs += u.rsAdd(a, +x.t, !(x.g || []).length);   // the same cap as a roll aimed from the start (#389)
+    const dmgs = all.filter(x => x.of === id && x.k === "damage").map(x => x.id);
+    const later = all.filter(x => x.of === id || (x.k === "damage" && dmgs.indexOf(x.of) >= 0)).sort((x, y) => x.at - y.at);
+    const to = { tg: tgt.copy.id, tn: String(tgt.copy.name || "?").slice(0, 60) };
+    let a = was;
+    if (!a) {
+      const p0 = main.d20 ? +main.d20.pick : +g0.v[0];
+      a = { t: s.table.id, c: s.ch.id, ds: main.d20 ? main.d20.dice.map(Number) : [p0], m: main.m || "", b: +main.t - p0, rs: 0, nd: 0, fl: 0, d: 0 };
+      for (const x of later) {
+        if (x.k === "attack" && x.ag) a = u.atkNext(a, { again: x.ag, v: x.ag === "add" ? +x.t : +((x.g || [])[0] || { v: [0] }).v[0], ac: null });
+        else if (x.k === "damage") a = u.atkNext(a, { rs: Math.max(0, +x.t), flat: !(x.g || []).length });   // the same cap as a roll aimed from the start (#389)
+      }
     }
-    atk = { t: s.table.id, c: s.ch.id, tg: tgt.copy.id, tn: String(tgt.copy.name || "?").slice(0, 60), ds: a.ds, m: a.m, b: a.b, rs: a.rs, nd: a.nd, fl: a.fl, d: 0 };
-    const p = u.pickOf(atk); atk.hit = u.hitOf(p, p + a.b, tgt.ac);
+    const p = u.pickOf(a); to.hit = u.hitOf(p, p + a.b, tgt.ac);
     const ids = [id].concat(later.map(x => x.id));
     feeds.forEach((f, i) => { let changed = false;
-      for (const x of lists[i]) if (x && !x.h && ids.indexOf(x.id) >= 0 && x.c === s.ch.id) { x.tg = atk.tg; x.tn = atk.tn; if (x.k === "attack") x.hit = atk.hit; changed = true; }
+      for (const x of lists[i]) if (x && !x.h && ids.indexOf(x.id) >= 0 && x.c === s.ch.id) {
+        if (was && x.id === id) x.l = "{{plain:server.roll.firstAim l=" + (x.l || "") + " n=" + was.tn + " r=" + (was.hit ? "{{plain:rolls.aim.hit}}" : "{{plain:rolls.aim.miss}}") + "}}";
+        x.tg = to.tg; x.tn = to.tn; if (x.k === "attack") x.hit = to.hit; changed = true; }
       if (changed) { f.set("rolls", lists[i]); tx.save(f); } });
-  });
-  if (!atk) throw new BadRequestError("{{plain:server.roll.noAttack}}");
-  u.atkPut(id, atk);
-  return e.json(200, { hit: atk.hit, tn: atk.tn });
+    // the last step, after every save. A landing at this moment came first: then nothing here is saved either
+    if (!was) { u.atkPut(id, Object.assign(a, to)); for (const x of dmgs) $app.store().set("dof:" + x, id); back = () => $app.store().remove(k); }
+    else if (u.atkMove(k, to)) back = () => u.atkPut(id, was);
+    else { why = "{{plain:server.roll.already}}"; throw new Error("landed first"); }
+    out = { hit: to.hit, tn: to.tn }; if (was) out.moved = true;
+  }); } catch (err) { if (back) { back(); throw err; } }
+  if (!out) throw new BadRequestError(why);
+  return e.json(200, out);
 }, $apis.requireAuth("users"));
 
 // POST /api/roll/{id}/land {table, character, dmg} → {dealt}: the damage total the attack card now shows lands on the
@@ -256,7 +276,9 @@ routerAdd("POST", "/api/roll/{id}/land", (e) => {
   if (r.why === "miss") throw new BadRequestError("{{plain:server.roll.missed}}");
   if (r.why === "more") throw new BadRequestError("{{plain:server.roll.tooMuch}}");
   if (r.why) throw new BadRequestError("{{plain:server.roll.noAttack}}");
-  if (r.delta && !u.hurtFoe(s.table.id, r.a.tg, r.delta)) { u.atkLand(k, dmg - r.delta); throw new BadRequestError("{{plain:server.roll.noTarget}}"); }
+  // didn't reach the fight (the enemy has gone, or an error): taken back, so the sheet's next try lands it in full
+  let ok = false; try { ok = !r.delta || u.hurtFoe(s.table.id, r.a.tg, r.delta, { stored: true }); } finally { if (!ok) u.atkUnland(k, r); }
+  if (!ok) throw new BadRequestError("{{plain:server.roll.noTarget}}");
   return e.json(200, { dealt: dmg });
 }, $apis.requireAuth("users"));
 
