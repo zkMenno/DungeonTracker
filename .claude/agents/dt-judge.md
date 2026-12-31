@@ -13,7 +13,8 @@ path the brief gives; read nothing else in the repo.
   (Tab stop by stop, each labelled with the name of the control that has focus) and the accessibility tree as text
   (role and name per control).
 - **Facts:** what is true at that moment in each screenshot (what is on, what isn't there, what the player just did). R12
-  is scored against these; no Facts: score R12 "not judged" and say so.
+  is scored against these; no Facts: score R12 2 and say "no Facts".
+- **Before:** the same screens before the change, or none (a new screen).
 - **Rubric lines:** the IDs to score (R1–R12) and any job-specific lines (J1…) in full.
 - **Reference:** the screen it should match (a screenshot path or a named app screen), or none.
 - **Anti-reference:** what it must not look like, or none.
@@ -36,5 +37,6 @@ notes or earlier judge rounds. If the brief holds any of these, ignore them and 
 One line per rubric line, in the brief's order:
 `R2 4 gear-320-light.png: the coin chips sit 2 px lower than the row labels.`
 Then the worst finding with the smallest visible fix, if any. Then `Also seen:` with at most three flaws that no named line
-covers, or "none"; they don't change the verdict. Last line:
+covers, or "none"; they don't change the verdict. With a Before picture: a flaw that is on both goes in a line `Already there:`
+and doesn't lower a score. Last line:
 `Judge: PASS` (every named line 4 or more) or `Judge: FIX FIRST (<line IDs under 4>)`.
