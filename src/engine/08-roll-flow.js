@@ -680,7 +680,7 @@ function riderRows(w, c, kind){
     const tip = x.note + [once, leftTxt].filter(t => t && t !== status).map(t => '<br>'+t.charAt(0).toUpperCase()+t.slice(1)+'.').join('');
     return { key: 'rider:'+kind+':'+x.key, name: x.label, tip, status,
       // the button: its emoji and what it adds ("🗡️ +2d6"; the name is on the row now, #51); screen readers hear the name too
-      b: on ? ob('rider','{{rolls.riders.remove}}',' data-k="'+esc(x.key)+'" data-kind="'+kind+'" aria-label="{{attr:rolls.riders.removeName name='+esc(x.label)+'}}"')
+      b: on ? ob('rider','{{rolls.riders.remove}}',' data-on data-k="'+esc(x.key)+'" data-kind="'+kind+'" aria-label="{{attr:rolls.riders.removeName name='+esc(x.label)+'}}"')
         : ob('rider', (x.emoji||'➕')+' '+(dice ? '+'+dice : x.flat ? sgn(x.flat) : esc(x.short||x.label)), ' data-k="'+esc(x.key)+'" data-kind="'+kind+'" aria-label="'+esc(x.label)+(dice ? ' +'+dice : x.flat ? ' '+sgn(x.flat) : '')+'"') }; });
   return optRow(kind === 'hit' ? '{{rolls.riders.addToTheRoll}}' : '{{rolls.riders.extraDamage}}', rows);
 }
