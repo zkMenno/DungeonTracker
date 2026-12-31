@@ -505,6 +505,10 @@
       "On an attack card at a table with a fight running, and in the Rolls feeds: the DM’s enemy an attack is aimed at, and whether it hit."
     ],
     "aimAt": "Label before the enemies’ names on the attack card",
+    "aimInstead": "The same label after “Wrong target?”",
+    "wrong": "Button after HIT or MISS: aim the attack at another enemy (once, before its damage lands)",
+    "keep": "Button beside the other enemies: keep the target as it is",
+    "nobodyElse": "After “Wrong target?” when the fight has no other enemy in sight",
     "hit": "Shown after the enemy’s name when the attack hits (card and feeds)",
     "miss": "Shown after the enemy’s name when the attack misses (card and feeds)",
     "realDice": "Tag in the Rolls feeds and the DM Tools: the numbers were typed from real dice",

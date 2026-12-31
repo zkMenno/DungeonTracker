@@ -109,7 +109,7 @@ module.exports.ownGroups = function ownGroups(r) {
 };
 
 // ── Attack targets (map mode, #248) ─────────────────────────────────────────────────────────────────────────
-// An attack with a target is remembered on the server for ATK_MS (its roll id → {t, c, tg, tn, ds, m, b, hit, rs, d}):
+// An attack with a target is remembered on the server for ATK_MS (its roll id → {t, c, tg, tn, ds, m, b, hit, rs, d, l, mv, q}):
 // its d20s (ds) and mode (m: "", adv, dis), the rest of the total (b), whether it hits, the damage rolled for it so far
 // (rs, the most that may land) and what has landed (d). Later rolls of it (of) change ds or b (again, above), or add
 // damage rolled. hitOf: a natural 1 always misses, a natural 20 always hits, else total ≥ AC (5e). Pure.
@@ -201,32 +201,46 @@ module.exports.rsAdd = function rsAdd(a, total, flat) {
   if ((a.nd || 0) >= module.exports.DMG_ROLLS) return 0;
   a.nd = (a.nd || 0) + 1; return v;
 };
-// a later roll: set (new p, b, hit) or rs (damage rolled, added within rsAdd's cap; flat: rolled with no dice); returns
-// the attack as it is now, or null (gone)
-module.exports.atkFollow = function atkFollow(f) {
+// The attack after a later roll f of it, pure: {again, v, ac} a reroll (v: againOf's; ac: the target's AC now, null when it
+// can't be aimed at any more: the hit stays), or {rs, flat} damage rolled (within rsAdd's cap; flat: rolled with no dice).
+module.exports.atkNext = function atkNext(a, f) {
+  const n = Object.assign({}, a);
+  if (f.again) { Object.assign(n, module.exports.againOf(n, f.again, f.v)); const p = pickOf(n); if (f.ac !== null) n.hit = module.exports.hitOf(p, p + n.b, f.ac); }
+  else if (f.rs) n.rs = Math.min(99999, (n.rs || 0) + module.exports.rsAdd(n, f.rs, f.flat));
+  return n;
+};
+// remembers it (f.id: a damage roll's id, so a roll "of" that one finds the attack too); the attack as it is now, or null (gone)
+module.exports.atkFollow = function atkFollow(k, f) {
   let out = null;
-  $app.store().setFunc(f.k, old => {
-    const a = atkRead(old); if (!a) return old;
-    if (f.set) Object.assign(a, f.set);
-    if (f.rs) a.rs = Math.min(99999, (a.rs || 0) + module.exports.rsAdd(a, f.rs, f.flat));
-    out = a; return JSON.stringify(a);
-  });
-  if (out && f.id) $app.store().set("dof:" + f.id, f.k.slice(4));
+  $app.store().setFunc(k, old => { const a = atkRead(old); if (!a) return old; out = module.exports.atkNext(a, f); return JSON.stringify(out); });
+  if (out && f.id) $app.store().set("dof:" + f.id, k.slice(4));
   return out;
+};
+// The one change of a wrong target (#1216; Menno, 30 Dec: once per attack, only before its damage has landed): m = {tg, tn,
+// hit}. Atomic, like atkLand, whose first landing (l) closes it: the damage is on one of the two enemies, never on both.
+// → true, or false: changed before, landed, or gone.
+module.exports.atkMove = function atkMove(k, m) {
+  let ok = false;
+  $app.store().setFunc(k, old => { const a = atkRead(old); if (!a || a.mv || a.l) return old; ok = true; return JSON.stringify(Object.assign(a, m, { mv: 1 })); });
+  return ok;
 };
 // What lands for a damage total the sheet now shows (dmg): the change from what has landed, within what was rolled for
 // this attack (a total can't be more than its damage rolls added up: a sheet can't land damage nobody rolled). Atomic.
-// → {delta, a} or {why: "gone" | "miss" | "more"}.
-module.exports.atkLand = function atkLand(k, dmg) {
+// l: something landed (0 damage too). q: the sheet's number of its landing, counting up: one that comes in after a newer one
+// (a slow line, sent again meanwhile) changes nothing. → {delta, d: the total landed now, a (as it was)} or {why: "gone" | "miss" | "more" | "old", a}.
+module.exports.atkLand = function atkLand(k, dmg, q) {
   let out = { why: "gone" };
   $app.store().setFunc(k, old => {
     const a = atkRead(old); if (!a) return old;
+    if (q && q <= (a.q || 0)) { out = { why: "old", a }; return old; }
     if (!a.hit) { out = { why: "miss" }; return old; }
-    if (dmg > (a.rs || 0)) { out = { why: "more" }; return old; }
-    out = { delta: dmg - (a.d || 0), a }; a.d = dmg; return JSON.stringify(a);
+    if (dmg > (a.rs || 0)) { if (!q) { out = { why: "more" }; return old; } dmg = a.rs || 0; }
+    out = { delta: dmg - (a.d || 0), d: dmg, a }; return JSON.stringify(Object.assign({}, a, { d: dmg, l: 1 }, q ? { q } : {}));
   });
   return out;
 };
+// a landing that didn't reach the fight, taken back (r: atkLand's answer): the next try counts it in full
+module.exports.atkUnland = (k, r) => $app.store().setFunc(k, old => { const a = atkRead(old); if (!a) return old; a.d = (a.d || 0) - r.delta; if (!r.a.l) delete a.l; return JSON.stringify(a); });
 // Damage landing on a copy (a player's hit): the DM's fight lowered by delta (negative puts HP back, never past max),
 // saved through the fight's own record (v + 1, so the DM's devices take it live as they take their own saves), and the
 // board's summary for players (bloodied, down) written from it. In one transaction; false when the copy has gone.
@@ -235,13 +249,13 @@ module.exports.atkLand = function atkLand(k, dmg) {
 // between found no note and the hit was gone (#1181). A transaction that failed takes its own note out again, unless the
 // hit is stored after all (PocketBase also throws when only a step after the commit failed).
 // o (the table screen, #1202): before(tx) → "no" (refused), "again" (this press landed already: true, nothing changes)
-// or ""; after(tx) runs once the hit is saved.
+// or ""; after(tx) runs once the hit is saved. o.stored: true when only a step after the commit failed (no throw).
 module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta, o) {
   let done = false, rid = "";
   const key = "hurt:" + tableId, nid = $security.randomString(10);
   const notes = fn => $app.store().setFunc(key, old => { let list = []; try { list = JSON.parse(String(old || "[]")); } catch (_) {} return JSON.stringify(fn(list)); });
   try { $app.runInTransaction(tx => {
-    const first = o ? o.before(tx) : "";
+    const first = o && o.before ? o.before(tx) : "";
     if (first) { done = first === "again"; return; }
     const T = tx.findRecordById("tables", tableId), dm = T.getString("dm");
     if (!dm) return;
@@ -255,13 +269,14 @@ module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta, o) {
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
     try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tableId, fight); } catch (err) { console.log("board foes: " + err); }
     try { module.exports.turnsAgain(tx, T, fight); } catch (err) { console.log("turns again: " + err); }   // the last one of a group in sight fell: its row goes
-    if (o) o.after(tx);
+    if (o && o.after) o.after(tx);
     done = { v: r.getInt("v") }; rid = r.id;
     const now = Date.now();
     notes(list => list.filter(h => now - h.at < module.exports.ATK_MS).concat({ c: copyId, d: delta, v: done.v, at: now, n: nid }).slice(-40));
   }); } catch (err) {
     let v = 0; try { v = $app.findRecordById("foe_fights", rid).getInt("v"); } catch (_) {}
     if (rid && v < done.v) notes(list => list.filter(h => h.n !== nid));
+    else if (rid && o && o.stored) return true;
     throw err;
   }
   return !!done;

@@ -364,8 +364,8 @@ function syncResetNote(keys, a, b){
   const gear = {}; (b.inventory || []).forEach(i => { if (gearIds.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
   // hpUp: how much the HP max grows (or shrinks) with what came in, without Usage's HP, so the damage taken here stays (#95)
   // (whatever moved the max: Level, Ability scores, Features such as Tough, an item; review 12 Nov; with the item effects
-  // turned on here: +4 Constitution makes a new level worth 2 HP more, #1275)
-  let hpUp = 0; if (!keys.has('hp')) try { const max = c => { c.fxMods = itemFxMods(c.inventory, fxIfx(), c.mods); return derive(c).hpMax; }; hpUp = max(M) - max(JSON.parse(JSON.stringify(a))); } catch (_) { hpUp = 0; }
+  // turned on here, on added items too: +4 Constitution makes a new level worth 2 HP more, #1275)
+  let hpUp = 0; if (!keys.has('hp')) try { const max = c => { c = Object.assign({}, c, { inventory: (c.inventory || []).concat(ADDED.map(x => x.inv)) }); c.fxMods = itemFxMods(c.inventory, fxIfx(), c.mods); return derive(c).hpMax; }; hpUp = max(M) - max(JSON.parse(JSON.stringify(a))); } catch (_) { hpUp = 0; }
   return { groups: [...keys].filter(k => !/^i:/.test(k)), ids, names: [...new Set(names.concat(grew))], grew, gear, hpUp: Number.isFinite(hpUp) ? hpUp : 0 };
 }
 // An added item that was partly used and then typed into D&D Beyond with what was left counts once (#1276: 3 given, 1 used,

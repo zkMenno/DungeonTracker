@@ -33,8 +33,9 @@ bundle.
 
 ## Test levels
 `bash tools/test.sh smoke` (~10 min), `affected` (smoke plus what the changed files need, `tools/test/map.json`; a file no
-rule matches runs everything), `all` (~100 min). A new file in a new place gets a map rule in the same change. `--resume`
-continues a killed run. Run long suites in the background, poll every ~10 minutes, and never rebuild `dist` meanwhile.
+rule matches runs everything), `all` (~2 h here). **Need `all`? Run it on GitHub instead: about 20 minutes** (README "GitHub
+Actions minutes", "The complete suite on GitHub"), for any pushed branch, one at a time for the whole repo.
+A new file in a new place gets a map rule in the same change. `--resume` continues a killed run. Run long suites in the background, poll every ~10 minutes, and never rebuild `dist` meanwhile.
 
 Flakes: a test that also fails on clean `staging` gets a `Job: Flaky <test>` issue and a line in `tools/test/flaky.txt` (one
 logged retry) until its cause is fixed.

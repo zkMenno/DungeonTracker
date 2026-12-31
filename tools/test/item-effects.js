@@ -18,7 +18,7 @@
 // Screenshots: the effects fold and the Conditions drawer at 390 px, light and dark.
 // Run: node tools/test/item-effects.js (after node tools/build.js).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, fixtureSheet, still, OUT, DIST } = require('./lib');
+const { check, withBrowser, openSheet, fixtureSheet, offlineExternal, url, still, OUT, DIST } = require('./lib');
 
 // the data file on its own
 const FX = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'effects', 'items.json'), 'utf8'));
@@ -163,6 +163,10 @@ withBrowser(async browser => {
   check('full HP with the effect: full after a reload, temporary HP too', h1.hp === top && h1.max === top && h1.temp === 7 && h1.shown === top + '/' + top + ' +7', h1);
   const back = await take(B, await copy(A)), h2 = await hp(B);
   check('a second device that didn\'t have the effect: full too, and nothing to send back', h2.hp === top && h2.max === top && h2.temp === 7 && !back, { h2, back });
+  // someone who views the sheet
+  { const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx); await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
+    const v = await ctx.newPage(); await v.goto(url(H)); await v.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn')); await take(v, await copy(A));
+    const s = await v.evaluate(() => ({ view: VIEW, shown: hpVal() })); check('someone who views the sheet: the same HP', s.view && s.shown === top + '/' + top + ' +7', s); await ctx.close(); }
   await again(B); check('…and after its reload', (await hp(B)).hp === top, await hp(B));
   // off on B while A takes 5 damage: both count, neither shows more than the maximum, and the two copies agree
   await A.evaluate(() => { S.temp = 0; S.hp -= 5; save(); }); await con(B, 0); const h3 = await hp(B);
@@ -175,6 +179,11 @@ withBrowser(async browser => {
   await con(A, 4); await A.evaluate(() => { S.hp = D.hpMax; save(); }); await take(B, await copy(A)); await A.evaluate(() => gearEq(900100066)); await still(A);
   await take(B, await copy(A)); const h5 = [await hp(A), await hp(B)];
   check('the item put away: at most the maximum here and on the other device', h5.every(x => x.hp === low && x.max === low), h5);
+  // the item given to a party member: the page is drawn again, HP within the maximum
+  await A.evaluate(() => gearEq(900100066)); await still(A); const g = await A.evaluate(() => { S.hp = D.hpMax; save(); const row = { id: 'giftrow00000001', src: '900100066', state: 'accepted', qty: 1, left: 1, fromBase: 1, created: new Date().toISOString(), item: { name: 'Stone of Testing' } };
+    giftsTake({ in: [], out: [row], asks: [] }); const r = { hp: S.hp, max: D.hpMax }; giftsTake({ in: [], out: [], asks: [] }); return r; });
+  check('the item given away: at most the maximum', g.hp === low && g.max === low, g);
+  await A.evaluate(() => gearEq(900100066)); await still(A);
   // broken HP is full health, with the effect
   await A.evaluate(() => { gearEq(900100066); }); await still(A);
   const h6 = await A.evaluate(() => normalizeState(Object.assign(JSON.parse(JSON.stringify(S)), { hp: 'abc' })).hp);

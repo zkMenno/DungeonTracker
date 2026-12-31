@@ -55,7 +55,18 @@ const B = watch.B;
     await p.click('#privnudge [data-pv=later]');
     await open(p, pl.chars[1]);
     ok('4. "Later" hides it for that sheet, also after a reload', !(await card(p)) && (await rec(pl.chars[1])).visibility === 'private');
-    ok('no page errors', !p.errs.length, p.errs);
+    // 5. (#1236) a character in a D&D Beyond campaign, not verified, at a quick campaign's table: sharing comes first, then Verify
+    const v = await account('pseatv', [900000001]); await api('/api/tables/join', { code: tb.code, character: v.chars[0].id }, v.tok);
+    const q = await signedIn(v.email); await open(q, v.chars[0]); const vis = () => q.evaluate(() => ['privnudge', 'verifynudge'].filter(i => { const n = document.getElementById(i); return !!n && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden'; }).join());
+    const shows = w => watch.until(q, w => { const on = i => { const n = document.getElementById(i); return !!n && getComputedStyle(n).display !== 'none'; }; return document.getElementById('verifynudge') && on(w) && !on(w === 'privnudge' ? 'verifynudge' : 'privnudge'); }, w, 10000);
+    ok('5. at a table the sharing card shows first, Verify waits', await shows('privnudge'), await vis()); await watch.still(q); await q.screenshot({ path: watch.shot('privseat-first.png') });
+    await q.click('#privnudge [data-pv=party]'); await q.waitForFunction(() => /Shared/.test(document.querySelector('#privnudge').textContent)); ok('5. …one tap shares it', (await rec(v.chars[0])).visibility === 'party');
+    await q.click('#privnudge button'); ok('5. …closed: then Verify comes', await shows('verifynudge'), await vis());
+    // 6. made Public on the home page while the sheet was open, then seated from that sheet: no card that would share less
+    const w = await account('pseatw', [900000002]), z = await signedIn(w.email); await open(z, w.chars[0]); await api('/api/collections/characters/records/' + w.chars[0].id, { visibility: 'public' }, w.tok, 'PATCH');
+    await z.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await z.waitForSelector('#srcode'); await z.fill('#srcode', tb.code); await z.press('#srcode', 'Enter'); await z.waitForFunction(() => !!SR.table);
+    ok('6. a sheet made Public meanwhile gets no sharing card when it sits down', !(await card(z)));
+    ok('no page errors', !p.errs.length && !q.errs.length && !z.errs.length, [p.errs, q.errs]);
   } catch (e) { ok('ran without throwing', false, String(e && e.stack || e)); }
   await b.close();
 })();
