@@ -136,7 +136,7 @@
   // #538 job 4: they stacked). Returns the toast, for that. kind 'stay': something still going on, up until it is changed.
   function toast(text, kind, el) {
     const box = $('#btoasts'); if (!box) return null;
-    if (!el || !el.isConnected) { el = document.createElement('div'); box.appendChild(el); while (box.children.length > 3) box.firstChild.remove(); }
+    if (!el || !el.isConnected) { el = document.createElement('div'); box.appendChild(el); while (box.children.length > 3) (box.querySelector('.btoast:not(.stay)') || box.firstChild).remove(); }
     el.className = 'btoast' + (kind ? ' ' + kind : ''); el.textContent = text; clearTimeout(el.tm);
     if (kind !== 'stay') el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 4000);
     return el;
@@ -814,11 +814,14 @@
     try { const r = await newOnce('/api/board/cover', body); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
     catch (e) { toast(errText(e), 'bad'); readBoard().catch(() => {}); return null; }
   }
-  // every way to remove a cover (its menu, the panel, Delete): the toast's Undo lays the same one again; ↶ is the server's
+  // every way to remove a cover (its menu, the panel, Delete). The server's shared history holds the removal, so the toast's
+  // Undo is that same step, and only while it is still the last one: laying a copy gave two covers after a ↶ (review, 31 Dec)
+  const lastStep = () => { const u = (st.board && st.board.undo) || []; return JSON.stringify([u.length, u[u.length - 1]]); };
   async function removeCover(id) {
     const c = (st.board.covers || []).find(x => x.id === id); if (!c) return;
     if (st.coverSel === id) st.coverSel = '';
-    if (await coverSend({ op: 'remove', id })) gone('{{plain:board.menu.cover}}', () => coverSend({ op: 'place', cover: { sh: c.sh, x: c.x, y: c.y, w: c.w, h: c.h, col: c.col } }));
+    if (await coverSend({ op: 'remove', id })) { const at = lastStep();
+      gone('{{plain:board.menu.cover}}', () => { if ((st.board.covers || []).some(x => x.id === id)) return; if (lastStep() === at) step('undo'); else toast('{{plain:board.menu.changedSince}}'); }); }
     paintPanel();
   }
   // the DM's two taps: Cover (the panel), then a shape. It lands in the middle of the screen, a room's size, selected.
@@ -1044,7 +1047,7 @@
       if (bits.length !== u.n) continue;   // the map was replaced meanwhile
       for (const i of u.ch) if (bits[i] === 1 - u.v) bits[i] = u.v;   // only cells still as the action left them (a sync, Reveal around heroes or Clear all since then win)
       const enc = bits.indexOf(1) < 0 ? '' : fogEncode(bits); if (enc !== (had || '')) send[m.id] = enc; }
-    if (Object.keys(send).length) fogSend(send);
+    return Object.keys(send).length ? fogSend(send) : Promise.resolve(true);
   }
   async function fogSend(body) {
     if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); st.fogDraft = null; drawFog(); return; }
@@ -1057,7 +1060,8 @@
     const undo = {};   // as roomUndo takes it: the cells this changes, so its Undo sets only those back
     for (const m of visibleMaps()) { const g = fogCells(m), n = g.w * g.h, had = st.board.fog && st.board.fog[m.id], old = (had && fogDecode(had, n)) || new Uint8Array(n), ch = [];
       for (let i = 0; i < n; i++) if (!old[i] === on) ch.push(i); if (ch.length) undo[m.id] = { ch, v: on ? 0 : 1, n }; }
-    if (Object.keys(body).length) fogSend(body).then(done => { if (done && Object.keys(undo).length) undoToast(on ? '{{plain:board.fog.allFogged}}' : '{{plain:board.fog.allCleared}}', () => roomUndo(undo)); });
+    if (Object.keys(body).length) fogSend(body).then(done => { if (done && Object.keys(undo).length) again(); });
+    const again = () => undoToast(on ? '{{plain:board.fog.allFogged}}' : '{{plain:board.fog.allCleared}}', async () => { if (!(await roomUndo(undo))) again(); });   // (not sent: the button comes back, ↶ doesn't hold fog)
   }
   // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
   const hadFog = new Set();   // every enemy and sticker that was under fog (or on a hidden map) since this page opened (takeBoard, #1040)
@@ -2278,7 +2282,8 @@
   async function removeTokens(list) {
     const copies = list.map(t => Object.assign({}, t)), what = list.length === 1 ? info(list[0]).name : String(list.length);
     closePop(); for (const t of list) st.sel.delete(t.id); selBar();
-    const run = layout({ remove: list.map(t => t.id) }).then(ok => { if (ok) removed(what, () => layout({ place: copies }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}'))); });
+    const run = layout({ remove: list.map(t => t.id) }).then(ok => { if (ok) removed(what, () => { const back = copies.filter(t => !st.board.tokens.some(x => x.id === t.id));   // one that somebody placed again meanwhile stays where they put it
+      return back.length ? layout({ place: back }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}')) : null; }); });
     removing = run; await run; if (removing === run) removing = null;
   }
   // 🚩 Report (#934, Menno 17 Dec: "reuse 🐞 Feedback"): someone else's uploaded picture under the pointer (a token's
@@ -2721,7 +2726,7 @@
       nt.sp = Math.max(0, Math.min(40, t.sp + d));
       layout({ place: [nt] }); return;
     }
-    if (act === 'remove') { closePop(); layout({ remove: [t.id] }); }
+    if (act === 'remove') { removeTokens([t]); return; }
     if (act === 'dismiss' && t.k === 's') { closePop(); fxSend({ op: 'remove', id: t.fx }); }
   }
   // a token's new name (#291): an enemy's through the fight (the DM screen shows the same), the rest on the board

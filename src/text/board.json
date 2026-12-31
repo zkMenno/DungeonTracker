@@ -777,6 +777,7 @@
     "theMap": "The map",
     "removed": "{what} removed.",
     "putBack": "{what} put back.",
+    "changedSince": "The map has changed since. Undo at the top goes back one step at a time.",
     "mapSure": "Delete {name} for good?",
     "keep": "Keep it",
     "bringHere": "Bring the table here",

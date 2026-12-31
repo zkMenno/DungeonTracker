@@ -928,6 +928,7 @@
     "ping": "The DM's long press on the empty map: a ping there (players' long press pings at once)",
     "theMap": "The menu's title on the empty map",
     "removed": "Toast after Remove, next to its Undo button; {what} is the thing's name",
+    "changedSince": "Toast when Undo beside \"Cover removed\" is pressed after somebody changed something else",
     "putBack": "Toast after Undo put a removed token or sticker back; {what} is its name",
     "mapSure": "The menu's second step before a map is deleted (its file goes; Undo can't bring it back); {name} is the map's name",
     "keep": "Second step: don't delete",
