@@ -245,6 +245,7 @@
   // stays until that answer, and a read that fails is tried again after 5, 10, 20… s
   // st.off: table + character → the at it was gone for; st.offAsk: character → the at asked about now
   const seatedHere = c => ((st.cur && st.cur.members) || []).some(m => m.character === c);
+  const isOff = c => !seatedHere(c) && !!st.off[st.cur.id + c];   // (one that sits here again only has a roll that isn't read yet)
   function offTable(c, at){
     if (seatedHere(c)) return false; if (st.off[st.cur.id + c] === at) return true;
     if (st.offAsk[c] !== at) { st.offAsk = Object.assign({}, st.offAsk, { [c]: at }); offLook(50); }
@@ -657,7 +658,7 @@
     if (i < 0) { const at = (k ? place(k, T.key, list) : T.cur) % n;
       // a character that left the table doesn't come back to this turn: the row that is on now keeps it, whoever rolls or sits
       // down after this (st.slid: it came on by itself, so an enemy there still gets its start of turn, passedOn)
-      if (T.key.startsWith('c:') && st.off[st.cur.id + T.key.slice(2)]) { const key = rowKey(list[at]); st.slid = [T.since, T.round, key].join(); store.set(turnsKey(), JSON.stringify(Object.assign({}, T, { cur: at, key }))); }
+      if (T.key.startsWith('c:') && isOff(T.key.slice(2))) { const key = rowKey(list[at]); st.slid = [T.since, T.round, key].join(); store.set(turnsKey(), JSON.stringify(Object.assign({}, T, { cur: at, key }))); }
       return at; }
     st.keys = { id: st.cur.id + T.since, list: list.map(x => ({ k: rowKey(x) })) };
     if (i !== T.cur) store.set(turnsKey(), JSON.stringify(Object.assign({}, T, { cur: i })));
@@ -833,7 +834,7 @@
   async function passedOn(dm, body, T, moved){
     if (turnsGet().at !== T.at) return;   // pressed since: that press's own send tells
     const row = dm && dm.list && dm.list[dm.cur], on = row && body ? { since: body.since, round: T.round, k: row.k } : null;
-    const gone = k => k === 'lair' ? !foes.lair().length : k.startsWith('c:') ? !!st.off[st.cur.id + k.slice(2)] : k.startsWith('m:') && (foes.gone(k.slice(2)) || !foes.alive(k.slice(2)));
+    const gone = k => k === 'lair' ? !foes.lair().length : k.startsWith('c:') ? isOff(k.slice(2)) : k.startsWith('m:') && (foes.gone(k.slice(2)) || !foes.alive(k.slice(2)));
     if (!turnMoved(on, k => (T.key !== on.k || st.slid === [on.since, on.round, on.k].join()) && gone(k)) || !moved || !on.k.startsWith('m:')) return;
     const t = st.cur; await foes.isRead(); if (st.cur !== t) return;   // (this device's old copy may have the enemy Down that was healed since)
     const N = turnsGet(), list = turnOrder(), now = list[curIdx(list, N)];

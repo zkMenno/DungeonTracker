@@ -12,13 +12,13 @@ const { ok, call, until } = watch, L = 'https://www.dndbeyond.com/characters/900
   try {
     const p = await watch.make(b, 'dlp' + t + '@example.test', small, true, calm); await watch.addChar(p, L + '2'); const pip = await p.evaluate(() => DATA.name);
     const c = await watch.make(b, 'dlc' + t + '@example.test', big, false, calm); await watch.addChar(c, L + '1');
-    const q = await watch.make(b, 'dlq' + t + '@example.test', small, true, calm); await watch.addChar(q, L + '2'); const qUrl = q.url();
+    const q = await watch.make(b, 'dlq' + t + '@example.test', small, true, calm); await watch.addChar(q, L + '3'); const qUrl = q.url();
     const d = await watch.make(b, 'dld' + t + '@example.test', big, false, calm), code0 = await watch.codeTable(d, 'The broken bridge'), T = await watch.joinCode(p, code0); await watch.joinCode(c, code0); await watch.joinCode(q, code0);
-    const second = (await call(q, '/api/collections/characters/records', { ddb_id: 900000003, owner: await q.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).record.id), name: 'Second Sister', data: { id: 900000003, name: 'Second Sister', syncedAt: new Date().toISOString(), inventory: [] }, visibility: 'party' })).j.id;
+    const second = (await call(q, '/api/collections/characters/records', { ddb_id: 900000002, owner: await q.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).record.id), name: 'Second Sister', data: { id: 900000002, name: 'Second Sister', syncedAt: new Date().toISOString(), inventory: [] }, visibility: 'party' })).j.id;
     ok('(set-up: the same player\'s second character sits there too)', (await call(q, '/api/tables/join', { code: code0, character: second })).s === 200);
     await q.goto(qUrl); await until(q, () => typeof SR !== 'undefined' && !!SR.table);
     ok('(set-up: Corwin\'s player is co-DM)', (await call(d, '/api/tables/codm', { table: T, character: c.cid })).s === 200);
-    const init = (x, cid, mod) => call(x, '/api/roll', { table: T, character: cid, dice: [{ n: 1, s: 20 }], mod, label: 'Initiative', kind: 'init', to: 'table' });
+    const init = (x, cid, mod) => call(x, '/api/roll', { table: T, character: cid, dice: [{ n: 1, s: 4 }], mod, label: 'Initiative', kind: 'init', to: 'table' });
     const rows = x => x.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(li => (li.querySelector('.dmtedit') || { dataset: {} }).dataset.initedit + (li.classList.contains('on') ? '*' : '')));
     const sees = (x, want, ms = 10000) => until(x, w => [...document.querySelectorAll('#dmturns .dmturnl li')].map(li => (li.querySelector('.dmtedit') || { dataset: {} }).dataset.initedit + (li.classList.contains('on') ? '*' : '')).join() === w, want.join(), ms);
     const srv = async () => (await call(d, '/api/collections/tables/records/' + T)).j.turns || {}, strip = (x, on) => until(x, on => !!document.querySelector('#turnstrip .turnbar') === on, on, 6000);
@@ -55,7 +55,15 @@ const { ok, call, until } = watch, L = 'https://www.dndbeyond.com/characters/900
     const cd3 = (await call(d, '/api/tables')).j.tables.find(x => x.id === T).code; await call(p, '/api/tables/join', { code: cd3, character: p.cid }); await init(p, p.cid, 50);
     ok('…it comes back with a high roll: the third is still on', await sees(d, [p.cid, q.cid, c.cid + '*']) && await sees(c, [p.cid, q.cid, c.cid + '*']), [await rows(d), await rows(c)]);
     await init(p, p.cid, -22); ok('…and with a low one: still', await sees(d, [q.cid, c.cid + '*', p.cid]), await rows(d)); await init(p, p.cid, 22); await sees(d, [q.cid, p.cid, c.cid + '*']);
-    await call(q, '/api/tables/leave', { table: T, character: q.cid }); await sees(d, [p.cid, c.cid + '*']);
+    // back on the campaign's page while its rolls come in late: one that left and sits here again keeps its turn
+    await d.click('#dmnext'); await sees(d, [q.cid + '*', p.cid, c.cid]); await d.click('[data-initedit="' + p.cid + '"]'); await d.fill('.dminit', '24'); await d.keyboard.press('Enter');
+    const pipOn = [q.cid, p.cid + '*', c.cid]; await d.click('#dmnext'); ok('(Pip left and came back, his turn; his number typed)', await sees(d, pipOn), await rows(d)); await d.waitForTimeout(1500);
+    await d.click('#dmnext'); await sees(d, [q.cid, p.cid, c.cid + '*']); await d.click('#dmnext'); const qOn = [q.cid + '*', p.cid, c.cid]; await sees(d, qOn);
+    await d.waitForTimeout(1500); const turn = async () => { const v = await srv(); return v.list[v.cur].c; }, feed = (await call(d, '/api/tables')).j.tables.find(x => x.id === T).feed;
+    await d.route('**/roll_feeds/records/' + feed + '*', async r => { await new Promise(z => setTimeout(z, 900)); await r.continue(); });
+    let held = 0; for (let i = 0; i < 4; i++) { await watch.toList(d); await d.waitForSelector('#dmlisth'); await d.click('#dmgo-' + T); await d.waitForSelector('.dmtabs'); await d.waitForTimeout(3000); if (await sees(d, qOn, 3000) && await turn() === q.cid) held++; }
+    ok('to the list and back four times, the rolls 0.9 s late: still its turn, here and on the server', held === 4, [held, await rows(d), await srv()]); await d.unroute('**/roll_feeds/records/' + feed + '*');
+    await call(q, '/api/tables/leave', { table: T, character: q.cid }); await sees(d, [p.cid + '*', c.cid]); await d.click('#dmnext'); await sees(d, [p.cid, c.cid + '*']);
 
     // ── a player who sat down a moment ago, while the seats can't be read ──
     await call(q, '/api/tables/leave', { table: T, character: second }); await d.waitForTimeout(1500);   // (DM Tools has read the seats without it)
