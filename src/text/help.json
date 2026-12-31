@@ -264,7 +264,7 @@
     "liGiftCards": "<b>Gifts and asks</b>, at the top of <b>🎒 Gear</b>, holds what waits for your answer, gifts from your DM too. Your own asks are there as well, with <b>Take back</b>.",
     "liGiftDm": "<b>A homebrew item from your DM</b> stays private until you tap <b>Edit</b>, then <b>Show to party</b>. After that you can give it away too.",
     "liGiftDdb": "Gifts stay in Dungeon Tracker: they don’t change your D&D Beyond sheet.",
-    "liPartyGear": "<b>What the party carries:</b> at the top of <b>🎒 Gear</b>, switch from <b>Character</b> to <b>Party</b>. Other players’ Private and Hidden sheets stay out of it."
+    "liPartyGear": "<b>Your party’s shared items:</b> at the top of <b>🎒 Gear</b>, switch from <b>Character</b> to <b>Party</b>. It shows the Party Inventory of your D&D Beyond campaign; you add and move things there."
   },
   "table": {
     "title": "Rolling with your table",

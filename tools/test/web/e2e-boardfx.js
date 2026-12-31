@@ -56,6 +56,14 @@ const B = watch.B;
   const fight = { types: { gob1: { id: 'gob1', name: 'Goblin', ac: 15, hp: 7, kind: 'Small humanoid (goblinoid)', atk: [] } }, copies: [{ id: 'gobc1', t: 'gob1', name: 'Goblin 1', max: 7, hp: 7, cond: [] }], num: { gob1: 1 }, init: {}, lair: false };
   ok('the DM\'s fight is saved', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
   await call(d, '/api/board/open', { table: tid });
+  // a map on the table: without one the sheets offer no "Place on map" (#1240)
+  { await k.reload(); await k.waitForSelector('#vitals'); await k.waitForFunction(() => SR.table); await k.evaluate(() => { spellAreas(); goTab('spells'); }); await k.waitForSelector('.spell [data-act="cast"]'); await k.waitForFunction(() => SR.table.map === false && SPELL_AREAS && document.querySelector('a#boardbtn'));
+    ok('no map on the table yet: no Place on map, the map button stays', await k.evaluate(() => !document.querySelector('[data-act="boardplace"]') && !!document.querySelector('a#boardbtn')));
+    const up = await d.evaluate(async ([t, tk]) => { const c = Object.assign(document.createElement('canvas'), { width: 1400, height: 1400 }); c.getContext('2d').fillRect(0, 0, 1400, 1400);
+      const fd = new FormData(); fd.append('file', await new Promise(r => c.toBlob(r, 'image/jpeg', .5)), 'm.jpg'); return (await fetch('/api/board/map/' + t, { method: 'POST', headers: { Authorization: tk }, body: fd })).status; }, [tid, await tok(d)]);
+    ok('(set-up: the DM adds a map)', up === 200, up);
+    await k.evaluate(() => { srMapAt = 0; return srMapLook(); });
+    ok('the sheet looks again: Place on map is there, without a reload', await k.waitForFunction(() => !!document.querySelector('.spell [data-act="boardplace"]'), null, { timeout: 5000 }).then(() => true, () => false)); }
   // Kestra at (4, 4), Pip at (4, 9), the goblin 6 squares east of Kestra (Fireball reaches it, Burning Hands' 3 squares don't)
   ok('the DM seats Kestra, Pip and the goblin', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: k.cid, x: 4, y: 4 }, { k: 'c', id: pip.cid, x: 4, y: 9 }, { k: 'f', id: 'gobc1', x: 10, y: 4 }] })).s === 200);
   const fxOf = async p => (await call(p, '/api/board/open', { table: tid })).j.board.fx || [];

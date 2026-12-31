@@ -417,10 +417,15 @@
     "whose": "Whose gear",
     "character": "Character",
     "party": "Party",
-    "intro": "What the party carries, as each sheet shows it. Gifts show with whoever has them now, and Private sheets stay out of sight.",
-    "loading": "Gathering the party’s packs…",
-    "offline": "The party’s gear needs a connection. Press Party again once you’re online.",
-    "nothing": "Carries nothing yet."
+    "title": "Party inventory",
+    "intro": "What your campaign shares on D&D Beyond. Add and move things there, under Inventory, then Party Inventory.",
+    "loading": "Opening the party’s chest…",
+    "offline": "The party inventory needs a connection. Press Party again once you’re online.",
+    "failed": "Couldn’t open the party inventory. Press Party to try again.",
+    "nothing": "Your party shares nothing yet.",
+    "equipped": "Equipped",
+    "equippedBy": "Equipped by {name}",
+    "unnamed": "Unnamed item"
   },
   "chest": {
     "open": "Open",

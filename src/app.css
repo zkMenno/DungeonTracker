@@ -2238,9 +2238,13 @@ button.chip.ic.term{text-decoration:none}
 .seg.notescope,.seg.gearside{display:flex;width:100%;margin-bottom:12px}
 .seg.notescope button,.seg.gearside button{flex:1;padding:10px 12px;font-size:.95rem}
 .seg.gearside button{min-height:44px}
-/* the Gear tab's Party view (#801 D1b, engine §11 partyPanel): long names wrap, never push the count off */
-.partycard .pcname,.partyrow .pci{min-width:0;overflow-wrap:anywhere}
-.partynote{margin:0 0 12px;text-wrap:pretty}
+/* the Gear tab's Party side (#1241, engine §11 partyPanel): the campaign's shared items; long names wrap */
+.partyrow > .n{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:1 1 100%}
+.partyrow .pci{max-width:calc(100% - 2.6rem);overflow-wrap:anywhere}   /* (a long name stays beside its picture) */
+.partyrow > .use,.partyin{flex:1 1 100%;min-width:0}
+.partyin{margin-left:12px;padding-left:12px;border-left:1px dashed var(--divider)}
+.partycoins{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 8px}
+.partynote{margin:12px 0 0;text-wrap:pretty}
 .nby{font-weight:700;color:var(--brass);margin-left:6px}
 
 /* ── ➕ Add item window (Gear tab, §11) ─────────────────────────────────────────────────────────────────── */

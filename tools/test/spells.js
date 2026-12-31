@@ -147,6 +147,11 @@ withBrowser(async browser => {
     await p.click('.spell '+f+' > summary'); await p.waitForTimeout(100);
     check(at+'…a tap opens it: 44 px high, at Cast\'s right edge', await p.isVisible('.spell '+f+' [data-act="boardplace"]') && (await in1()).h >= 44 && Math.abs((await in1()).edge) <= 1, await in1());
     await p.evaluate(() => paintSpells(true)); check(at+'…and it stays open when the list is drawn again', (await in1()).open);
+    // only with a map on the table (#1240 part 2), also after picking another of two tables
+    const tb = (id, map) => ({ id: id.repeat(15), map, name: id }), has = () => p.evaluate(() => !!document.querySelector('.spell [data-act="boardplace"]'));
+    await p.evaluate(([a, b]) => { window.boardTable = () => SR.table; window.srListen = () => {}; SR.tables = [a, b]; SR.table = a; mapPaint(); }, [tb('a', true), tb('b', false)]);
+    const h0 = await has(); await p.evaluate(() => srSetTable('b'.repeat(15))); const h1 = await has(); await p.evaluate(() => srSetTable('a'.repeat(15)));
+    check(at+'Place on map follows the table: with a map yes, without no, back again yes', h0 && !h1 && await has(), [h0, h1, await has()]);
     check(at+'the dividers show against the card (2 to 1 or more)', await p.evaluate(() => { const c = document.createElement('canvas').getContext('2d'), px = (...cs) => { cs.forEach(x => { c.fillStyle = x; c.fillRect(0, 0, 1, 1); }); return [...c.getImageData(0, 0, 1, 1).data]; };
       const L = v => { const g = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * g(v[0]) + .7152 * g(v[1]) + .0722 * g(v[2]); };
       const sf = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(), l = getComputedStyle(document.querySelectorAll('.splist .spell:not(.fav)')[1]).borderTopColor, a = L(px(sf)), b = L(px(sf, l)); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 2; }));

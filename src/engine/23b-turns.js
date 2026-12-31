@@ -72,6 +72,7 @@ function trSet(v, quiet, now0){
   if (!quiet && !now0 && trHold(v)) return;
   if (quiet && trHeld) { clearInterval(trHeld.tm); trHeld = null; }   // another table's first order: what waited is old
   const t = trClean(v), was = TR.key, had = !!TR.turns;
+  if (!quiet) srMapLook();   // (the fight moved: is there a map by now? §23)
   TR.turns = t; TR.key = t && trMine(t) ? t.since + ':' + t.round + ':' + t.cur : '';
   if (!t) TR.open = false;
   if (t && typeof tipsAside === 'function') tipsAside(); else if (had && typeof tipsBack === 'function') tipsBack();   // the tips wait for the fight to end (§99, #1029)

@@ -1,0 +1,123 @@
+{
+ "id": 0,
+ "success": true,
+ "message": "Party inventory retrieved.",
+ "data": {
+  "partyItems": [
+   {
+    "id": 990001,
+    "entityTypeId": 1439493548,
+    "definition": {
+     "id": 990002,
+     "name": "Potion of Healing",
+     "type": "Potion",
+     "filterType": "Potion",
+     "rarity": "Common",
+     "magic": true,
+     "weight": 0.5,
+     "description": "<p>You regain 2d4 + 2 Hit Points when you drink this potion.</p>",
+     "isContainer": false
+    },
+    "definitionId": 990002,
+    "quantity": 8,
+    "isAttuned": false,
+    "equipped": false,
+    "equippedEntityTypeId": null,
+    "equippedEntityId": null,
+    "chargesUsed": 0,
+    "limitedUse": null,
+    "containerEntityId": 900200001,
+    "containerEntityTypeId": 618115330
+   },
+   {
+    "id": 990010,
+    "entityTypeId": 1439493548,
+    "definition": {
+     "id": 990011,
+     "name": "Bag of Holding",
+     "type": "Wondrous item",
+     "filterType": "Wondrous item",
+     "rarity": "Uncommon",
+     "magic": true,
+     "weight": 15,
+     "description": "<p>This bag has an interior space considerably larger than its outside dimensions.</p>",
+     "isContainer": true,
+     "weightMultiplier": 0,
+     "capacityWeight": 500
+    },
+    "definitionId": 990011,
+    "quantity": 1,
+    "isAttuned": false,
+    "equipped": false,
+    "equippedEntityTypeId": null,
+    "equippedEntityId": null,
+    "chargesUsed": 0,
+    "limitedUse": null,
+    "containerEntityId": 900200001,
+    "containerEntityTypeId": 618115330
+   },
+   {
+    "id": 990020,
+    "entityTypeId": 1439493548,
+    "definition": {
+     "id": 990021,
+     "name": "Tidebound Lantern",
+     "type": "Wondrous item",
+     "filterType": "Wondrous item",
+     "rarity": "Rare",
+     "magic": true,
+     "weight": 0.5,
+     "description": "<p>An invented lantern that burns under water.</p>",
+     "isContainer": false
+    },
+    "definitionId": 990021,
+    "quantity": 1,
+    "isAttuned": false,
+    "equipped": false,
+    "equippedEntityTypeId": null,
+    "equippedEntityId": null,
+    "chargesUsed": 0,
+    "limitedUse": null,
+    "containerEntityId": 990010,
+    "containerEntityTypeId": 1439493548
+   },
+   {
+    "id": 990030,
+    "entityTypeId": 1439493548,
+    "definition": {
+     "id": 990031,
+     "name": "Cloak of the Salt Road",
+     "type": "Wondrous item",
+     "filterType": "Wondrous item",
+     "rarity": "Rare",
+     "magic": true,
+     "weight": 0.5,
+     "description": "<p>An invented cloak. It never gets wet.</p>",
+     "isContainer": false
+    },
+    "definitionId": 990031,
+    "quantity": 1,
+    "isAttuned": false,
+    "equipped": true,
+    "equippedEntityTypeId": 1581111423,
+    "equippedEntityId": 900000002,
+    "chargesUsed": 0,
+    "limitedUse": null,
+    "containerEntityId": 900200001,
+    "containerEntityTypeId": 618115330
+   }
+  ],
+  "sharingState": 1,
+  "partyValues": [],
+  "currency": {
+   "cp": 0,
+   "sp": 7,
+   "gp": 120,
+   "ep": 0,
+   "pp": 0
+  },
+  "partyInfusions": [],
+  "partyRestrictions": []
+ },
+ "pagination": null
+}

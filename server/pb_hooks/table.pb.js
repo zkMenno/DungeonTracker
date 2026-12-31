@@ -648,6 +648,7 @@ routerAdd("GET", "/api/tables/turns/dm", (e) => {
 // ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
 // your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only
 // for its DM and its seated co-DM, #419), campaign (a campaign table's D&D Beyond id, for the home page's Campaigns tab, #321), last (your last roll there), members: [{character, name}], character (yours, at that table),
+// map (a map lies on its board, not counting hidden ones, #1240),
 // turns (the DM's turn order as the players see it, or null: everyone at the table reads it anyway, see /turns)}.
 routerAdd("GET", "/api/tables", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, cid = String(e.request.url.query().get("character") || "");
@@ -679,6 +680,12 @@ routerAdd("GET", "/api/tables", (e) => {
   // campaign tables' seats whose character isn't verified (taken with the Join QR, #287): the DM screen offers Remove
   const unv = new Set(), cs = [].concat(...Object.keys(seats).filter(k => tabs[k] && tabs[k].getString("kind") === "campaign").map(k => seats[k].map(m => m.getString("character"))));
   if (cs.length) { const l = cs.slice(0, 200), [, pc] = any("id", l); for (const c of ids$("SELECT id FROM characters WHERE verified = false AND id IN (" + l.map((_, i) => "{:x" + i + "}").join(", ") + ")", pc)) unv.add(c); }
+  // map: is there a map on its board that the players see (#1240: the sheets offer "Place on map" only then)? A hidden one
+  // counts as none, so nobody learns of it here
+  const mapped = new Set();
+  if (ids.length) { const [, pm] = any("id", ids), rows = arrayOf(new DynamicModel({ id: "" }));
+    $app.db().newQuery("SELECT DISTINCT b.`table` AS id FROM boards b JOIN board_maps m ON m.board = b.id WHERE m.hidden = 0 AND b.`table` IN (" + ids.map((_, i) => "{:x" + i + "}").join(", ") + ")").bind(pm).all(rows);
+    for (const r of rows) mapped.add(r.id); }
   const out = [];
   for (const tid of ids) {
     const t = tabs[tid]; if (!t) continue;
@@ -690,7 +697,7 @@ routerAdd("GET", "/api/tables", (e) => {
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
     // a campaign table's join code too, for its Join QR (#287): everyone at it, like a code table's
     out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), campaign: t.getString("campaign"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm || coOf(t, tid) ? feed("dm") : "",
-      last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
+      last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t), map: mapped.has(tid),
       ended: u.endOf(t),   // the last fight's end note (#1041), for DM Tools' first look
       codm: !!me && t.getString("codm") === me && !!t.getString("dm"),   // the asker is this table's co-DM (#292)
       // a Hidden seat (#806): only its own player, the DM and the seated co-DM see it (D11: a code table's DM, its name only)
