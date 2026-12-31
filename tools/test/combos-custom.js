@@ -74,6 +74,16 @@ withBrowser(async browser => {
     check('Giant’s Might switched on from its combo: its die is on the cards too', /^1d6\+3\+2d6\+1d6$/.test(e.dice) && !e.grow, e);
     const r = await k.evaluate(() => { rollCombo('my-aimaim'); rollDamage(); const c = { mode: cur.mode, rid: Object.keys(cur.dmg.rid).sort().join(), n: cur.o.n }; closeRoll(); return c; });
     check('🎲 Roll: advantage, and one damage roll with Sneak Attack and Giant’s Might in it', r.mode === 'adv' && r.rid === 'giant,sneak' && r.n === 1, r);
+    // the card follows conditions and concentration, and keeps the keyboard's place
+    await k.evaluate(() => condToggle('Poisoned')); let q = (await see()).dice;
+    check('Poisoned: Steady Aim only cancels it, so no Sneak Attack on the card', !/2d6/.test(q) && await k.evaluate(() => myCombos()[0].mode === 'norm'), q);
+    await k.evaluate(() => condToggle('Invisible'));
+    check('Poisoned and Invisible cancel out: Steady Aim doesn’t make it advantage', await k.evaluate(() => myCombos()[0].mode === 'norm'));
+    await k.evaluate(() => { condToggle('Poisoned'); condToggle('Invisible'); S.conc = 'Hex'; save(); paintSpells(); showTab('combos'); });
+    q = (await see()); check('Hex on: its die is on the card', /Hex 1d6/.test(q.steps), q);
+    const at = await k.evaluate(async () => { const key = Object.keys(S.active)[0]; S.active = {}; paintRes(); const g = document.querySelector('.combo[data-cb="my-giants"] [data-act="reson"]'); g.focus(); g.click(); await new Promise(r => setTimeout(r, 300));
+      const inside = document.activeElement !== document.body; closeRoll(); const e = document.querySelector('.combo[data-cb="my-aimaim"] [data-act="cbfav"]'); e.focus(); e.click(); return { inside, fav: document.activeElement.dataset.act, key }; });
+    check('Grow and ☆ keep the keyboard focus', at.inside && at.fav === 'cbfav', at);
     check('extras: no page errors', !k.errs.length, k.errs); await k.close2();
   }
 

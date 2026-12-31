@@ -70,7 +70,7 @@ function myCombos(){
       if (w && s === 'r') return steps.push([tag, '{{plain:sheet.combos.my.oppStep weapon='+w.name+'}}', '<button class="btn small rollbtn" data-hit="'+esc(w.name)+'">{{sheet.combos.my.attackBtn}}</button>']);
       if (w) { const k = s === 'a' ? n : 1;   // Extra Attack counts for the Action only (D5)
         steps.push([tag, k > 1 ? '{{plain:sheet.combos.my.attackStepN weapon='+w.name+' n='+k+'}}' : '{{plain:sheet.combos.my.attackStep weapon='+w.name+'}}']);
-        for (let i = 0; i < k; i++) { const first = !roll.length, now = knownMode(w).mode || 'norm', mode = !(aim && first) ? now : now === 'dis' ? 'norm' : 'adv', d = cmbDice(w, mode, first);
+        for (let i = 0; i < k; i++) { const first = !roll.length, now = knownMode(w).mode, mode = !(aim && first) || now ? (aim && first && now === 'dis' ? 'norm' : now || 'norm') : 'adv', d = cmbDice(w, mode, first);
           roll.push({ w, label: s === 'b' ? '{{plain:sheet.combos.my.bonusLabel}}' : k > 1 ? (i ? 'Extra Attack' : '{{plain:rolls.combos.firstAttack}}') : '', mode }); dmg.push(...d.map(x => x[1])); if (first && d.length > 1) hit = d; }
         return; }
       const tg = p[0] === 'a' && RES.find(r => r.toggle && sameName(r.name, p[1]));   // (an effect you switch on: Giant's Might)

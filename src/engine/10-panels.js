@@ -44,7 +44,9 @@ function cbPackOrder(el){
     listSort(rows, n, r => r.dataset.gk).forEach(r => box.appendChild(r)); });
 }
 // repaint the Combos tab in place, keeping the scroll position
-function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY; el.innerHTML = combosPanel(); cbPackOrder(el); markText(el); window.scrollTo(0, y); }
+// (the keyboard's place too: the same button, or the card's first one when that button is gone, Giant's Might's Grow)
+function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY, a = document.activeElement, card = el.contains(a) && a.closest('.combo'), key = el.contains(a) && ctlKey(a); el.innerHTML = combosPanel(); cbPackOrder(el); markText(el);
+  if (key) refocus(key, el); if (card) refocus('.combo[data-cb="'+CSS.escape(card.dataset.cb)+'"] .btn', el); window.scrollTo(0, y); }
 // ── Stats tab ──────────────────────────────────────────────────────────────────────────────────────────────
 // an emoji per ability (the same set as CHECK_ABIL_EMOJI, §7)
 const ABIL_EMO = {str:'💪', dex:'🤸', con:'❤️', int:'🧠', wis:'🦉', cha:'🎭'};
@@ -520,7 +522,7 @@ const resFold = x => { if (!x.desc) return ''; let more = '';
   const paras = /<p>/.test(x.desc) ? '' : x.desc.replace(/^([^]*?[.!?)]) ((?:All |One (?:use |Rage )?)?[Bb]ack on a [^]*)$/, '<p>$1</p><p>$2</p>');
   if (x.full) { const k = resTerm(x);   // (§18e: its own entry in the glossary, or one made from the whole text)
     more = '<p><button type="button" class="term resmore" data-term="'+esc(k)+'" aria-label="{{attr:gear.gift.readMoreName name='+esc(x.name)+'}}">{{gear.gift.readMore}}</button></p>'; }
-  return foldBox('use small', 'r:'+x.key, x.desc, 'usetx', '', more ? x.desc.replace('</p>', '</p>' + more) : paras !== x.desc && paras); };   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
+  return foldBox('use small', 'r:'+x.key, x.desc, 'usetx', '', more ? x.desc.replace('</p>', () => '</p>' + more) : paras !== x.desc && paras); };   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
 function resHtml(){
   const pips = pipsHtml;
   // − / + for an inventory count (arrows, potions): moves S.spent for that item
@@ -643,8 +645,11 @@ function doRecover(){ if (!effectSheet) return; const rr = resBy(effectSheet.k),
   autoCloseRoll(); }
 // The usual repaint after S changes: Action Resources, the change list, the vitals row, ammo and the Spells tab.
 // (Trackers in open bubbles repaint with paintUse().)
-let cbOn = '';   // (a combo card shows the extras that are on: drawn again when an effect or the concentration changes)
-function paintRes(){ const k = JSON.stringify([S.active, S.conc]); if (k !== cbOn) { cbOn = k; paintCombos(); }
+// A combo card shows what its throw is now, so it's drawn again when an effect, the concentration or a condition changed
+// (asked by paintRes, paintSpells, condPaint and showTab)
+let cbOn = '';
+function combosFresh(){ const k = JSON.stringify([S.active, S.conc, S.cond, S.exh]); if (k !== cbOn) { cbOn = k; paintCombos(); } }
+function paintRes(){ combosFresh();
   const el = $('#res'); if (el) { el.innerHTML = resHtml(); markText(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }
 
 // ── Combo cards ────────────────────────────────────────────────────────────────────────────────────────────
