@@ -1075,6 +1075,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* a small phone: an extra's name takes the whole first line, its dice go under it ("Improved / Divine / Smite", #1250) */
 /* phones: a long name keeps its line, and the dice that no longer fit beside it go under it, indented (#1289) */
 @media (min-width:351px) and (max-width:480px){.roll .ln.rid.hang{display:flex;flex-wrap:wrap;gap:4px 8px;padding-left:1.35em} .roll .ln.rid.hang .lb{padding-left:0;min-width:5.65em} .roll .ln.hang:not(.rid) .lb{min-width:7em}}   /* (the two widths put the dice of short names on one edge) */
+@media (min-width:481px){.roll .dmgl:has(.ln.rid) .ln.hang .lb{min-width:11.7em}}   /* with extras on: one edge for all dice, after the longest name */
 @media (max-width:350px){.roll .ln.rid.hang{grid-template-columns:minmax(0,1fr)} .roll .ln.rid.hang .lnv{padding-left:1.35em} .roll .ln.rid.hang .rn{grid-column:1;padding-left:1.35em}}
 /* --roll-hit: the hit step's blue; --roll-on: text on it (light and dark) */
 /* roll card accents: brass vanished on the parchment card, so they turn oxblood-orange (light enough on the dark card,
