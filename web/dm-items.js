@@ -36,7 +36,8 @@
     const isDm = () => { const t = o.table(); return !!t && !!t.dm; };
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
     const fail = (e, off) => e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.items.failed}}') : off || '{{plain:home.dm.items.offline}}';
-    const paint = () => { readForm(); o.repaint(); };
+    let kept = null;   // the list as DM Tools last kept it (as dm-npcs.js)
+    const paint = () => { if (S.list && !S.old && S.list !== kept) o.last.set('items-' + S.tid, kept = S.list); readForm(); o.repaint(); };
     // 🧰 Chests under the library (#297, web/dm-chests.js): it shares this tab's hooks and the library loaded here
     const chests = window.DMChests ? window.DMChests.init(Object.assign({}, o, { lib: () => S.list, repaint: () => paint() })) : null;
 
@@ -47,7 +48,7 @@
       if (chests) chests.load();
       if (S.err) { S.err = false; paint(); }
       if (S.list === null && (S.list = o.last.get('items-' + t.id))) { S.old = true; paint(); }   // what this tab showed last, until the answer
-      try { const j = await api('/api/homebrew?table=' + encodeURIComponent(t.id), 'GET'); if (S.tid !== t.id) return; S.list = j.items || []; S.old = false; o.last.set('items-' + t.id, S.list); S.waiting = j.waiting || []; S.seats = j.seats || []; S.err = false; }
+      try { const j = await api('/api/homebrew?table=' + encodeURIComponent(t.id), 'GET'); if (S.tid !== t.id) return; S.list = j.items || []; S.old = false; S.waiting = j.waiting || []; S.seats = j.seats || []; S.err = false; }
       catch (_) { if (S.tid !== t.id) return; if (S.old) { S.old = false; S.list = null; } if (S.list === null) S.err = true; }   // (a late answer of the table shown before: dropped, #1072)
       paint();
     }

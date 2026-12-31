@@ -39,7 +39,9 @@
     let zone = null;
     const attach = () => { const p = zone && document.getElementById('npcupz'); if (p && zone.parentNode !== p) p.appendChild(zone); };
     new MutationObserver(attach).observe(o.root, { childList: true, subtree: true });
-    const draw = () => { const f = zone && zone.contains(document.activeElement) && document.activeElement; o.repaint(); attach(); if (f && f.isConnected) f.focus({ preventScroll: true }); };
+    let kept = null;   // the list as DM Tools last kept it (dm.js last; Find reads it too): after a save, a delete or a re-read as well
+    const draw = () => { if (S.list && !S.old && S.list !== kept) o.last.set('npcs', kept = S.list);
+      const f = zone && zone.contains(document.activeElement) && document.activeElement; o.repaint(); attach(); if (f && f.isConnected) f.focus({ preventScroll: true }); };
     const paint = () => { readForm(); draw(); };
     // the server's reason, else the offline words fitting what was tried (off); a 409 ("changed in another tab or device")
     // reloads the list, so the profile opened again shows the newer record (the open one keeps what was typed)
@@ -57,7 +59,7 @@
       if (!S.roles.length) fetch('/npc-roles.json').then(r => r.ok ? r.json() : null).then(j => { S.roles = (j && Array.isArray(j.r) ? j.r : []).filter(e => e && typeof e.i === 'string' && typeof e.n === 'string'); paint(); }).catch(() => {});
       if (S.err) { S.err = false; paint(); }
       if (S.list === null && (S.list = o.last.get('npcs'))) { S.old = true; paint(); }   // what this tab showed last, until the answer
-      try { S.list = (await api('/api/npcs', 'GET')).npcs || []; S.old = false; S.err = false; o.last.set('npcs', S.list); await token(); } catch (_) { S.err = true; if (S.old) { S.old = false; S.list = null; } }
+      try { S.list = (await api('/api/npcs', 'GET')).npcs || []; S.old = false; S.err = false; await token(); } catch (_) { S.err = true; if (S.old) { S.old = false; S.list = null; } }
       paint(); usage();
     }
     // the DM's storage line under the picture ("Storage: 12 MB of 200 MB used"), read again after each picture change

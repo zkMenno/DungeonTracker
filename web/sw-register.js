@@ -470,6 +470,7 @@ window.loginCheck = (pb, opts) => {
     }
     if (e.key !== 'pocketbase_auth' && e.key !== null) return;
     const was = e.key === null ? 'cleared' : authId(e.oldValue), now = e.key === null ? null : authId(e.newValue);
+    if (was && now !== was) try { Object.keys(sessionStorage).filter(k => k.startsWith('dm-last-')).forEach(k => sessionStorage.removeItem(k)); } catch (_) {}   // DM Tools' last lists (dm.js last)
     // only pages that show a player's data (home, a sheet, the DM screen, a map board): Help, Privacy & terms and Site admin stay,
     // so a staff member's half-filled form isn't lost when a player tab signs out (#86)
     if (was && now !== was && playerPage()) { freezeTab(); location.replace('/'); }

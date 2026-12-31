@@ -60,7 +60,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // the weak connection pill, and the server is asked on without a limit (fromCopy, below).
   let hasCopy = false; try { hasCopy = !visitor && !!window.sheetCache.get(localStorage.getItem('sheet-at-' + location.pathname)); } catch (_) {}
   const refreshed = visitor ? Promise.resolve(null) : loginCheck(pb, quick(hasCopy ? 2500 : 4000)).then(() => null, e => e);
-  const signedOut = async () => { const e = await refreshed; if (!e || !window.loginGone(e)) return false;
+  const signedOut = async (check = refreshed) => { const e = await check; if (!e || !window.loginGone(e)) return false;
     window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
 
   // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
@@ -103,6 +103,8 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // (#456, break-it B: at ~100 kbit/s the first open said "You're offline" after 6 s and never tried again).
     if (!ch && navigator.onLine && e && !e.status && !busy(e)) { ch = await stillOpening(); if (!ch) return; keepCopy(ch); }
     else if (!ch && visitor && e && e.status === 404) return notShared(app);
+    // "not found" while the login check gave up early (hasCopy): maybe the login is refused, so it is asked once more
+    else if (!ch && e && e.status === 404 && await refreshed && await signedOut(loginCheck(pb, quick(10000)).then(() => null, x => x))) return;
     else if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
     else { fromCopy = true; window.sheetCache.hold(ch.id); }   // its copy is in use here: no other tab prunes it (#624)
   }

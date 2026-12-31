@@ -337,11 +337,12 @@
   // until tab o.tab is shown; until then card() is a stand-in with the same id (o.id), so the swap after loading finds
   // it. load() (a table picked) reaches the card only once loaded; loading it does what pick() does: load() unless co-DM.
   // A failed load says so (o.bad); showing the tab again retries.
-  // last: the list a tab showed before, for this account in this browser tab (sessionStorage: every sign-out wipes it). It
-  // shows at once, and can't be used (inert) until the server's answer is there. Without an NPC's private notes.
-  const lastKey = k => 'dm-last-' + ((pb.authStore.record || {}).id || '') + '-' + k;
+  // last: the list a tab showed before, for this account in this browser tab (sessionStorage: every sign-out wipes it, also one
+  // in another tab, sw-register.js). It shows at once, and can't be used (inert) until the server's answer is there. Without an
+  // NPC's private notes. Under the account this page opened with: another tab can change the login while an answer is under way.
+  const meNow = () => (pb.authStore.record || {}).id || '', me0 = meNow(), lastKey = k => 'dm-last-' + me0 + '-' + k;
   const last = { get: k => { try { const l = JSON.parse(sessionStorage.getItem(lastKey(k))); return Array.isArray(l) && l.length ? l : null; } catch (_) { return null; } },
-    set: (k, l) => { try { sessionStorage.setItem(lastKey(k), JSON.stringify(l, (p, v) => p === 'notes' ? undefined : v)); } catch (_) {} } };
+    set: (k, l) => { if (!me0 || meNow() !== me0) return; try { sessionStorage.setItem(lastKey(k), JSON.stringify(l, (p, v) => p === 'notes' ? undefined : v)); } catch (_) {} } };
   const LAZY_V = /*__ASSET_V__*/{};   // content hashes of the files below, filled in by tools/build.js
   function lazy(o){
     let mod = null, get = null, bad = false;
@@ -381,6 +382,7 @@
   // campaign's tabs, what the header and the fight offer now, the NPCs and items last read, and the other campaigns.
   function openRow(k, sel){   // the tab, then its row once the list can be used (at most 6 s: a slow line)
     showTab(k, true); const end = Date.now() + 6000;
+    const q = $('#npcq'); if (k === 'npcs' && q && q.value) { q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); }   // (its own search could hide the row)
     const t = setInterval(() => { const n = st.tab === k && box.querySelector(sel); if (n && !n.closest('[inert]')) n.click(); else if (st.tab === k && Date.now() < end) return; clearInterval(t); }, 100);
   }
   function findList(){

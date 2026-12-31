@@ -5,7 +5,7 @@
 // each time it opens), so it can do nothing the page can't. No animation: it opens on a key (DESIGN.md §3).
 // Loaded by dm.js at the first use: window.DMFind.open(list), list: [{t: the words shown, k: what kind of thing, run()}].
 // A second Ctrl+K closes it, as Escape does (window.popup, web/sw-register.js: Tab stays inside, the focus goes back).
-// Styles: web/dm.css (.dmfind). Texts: src/text/home.json "dm.find". Test: tools/test/web/e2e-dmfind.js.
+// Styles: web/dm.css (.dmfind). Texts: src/text/home.json "dm.find". Test: tools/test/web/e2e-quickopen.js.
 (() => {
   let shut = null;
   const plain = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

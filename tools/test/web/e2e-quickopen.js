@@ -49,6 +49,13 @@ const B = watch.B;
     await d.click('#dmfindbtn'); await d.waitForSelector('#dmfindq'); await d.keyboard.press('ArrowDown'); await d.keyboard.press('ArrowUp'); await d.keyboard.press(key);
     ok('a second Ctrl+K closes it, the focus back on the button', !(await d.$('.dmfind')) && await d.evaluate(() => document.activeElement.id === 'dmfindbtn'));
     await d.keyboard.press(key); await d.fill('#dmfindq', 'party'); await d.keyboard.press('Enter'); ok('a tab: Party shows', await d.evaluate(() => document.querySelector('#dmt-party').getAttribute('aria-selected') === 'true'));
+    // Find knows what was just inscribed or deleted, and the NPC list's own search can't hide the row (review, 31 Dec)
+    await d.click('#dmt-npcs'); await d.click('#npcnew'); await d.fill('#npcname', 'Zelda'); await d.click('#npcsave'); await watch.until(d, () => [...document.querySelectorAll('.npcrow')].some(x => /Zelda/.test(x.textContent)));
+    await d.keyboard.press(key); await d.fill('#dmfindq', 'zelda'); l = await opts(); ok('an NPC just inscribed is found', l[0] === 'Zelda', l); await d.keyboard.press('Escape');
+    if (await d.$('#npcclose')) await d.click('#npcclose'); await d.fill('#npcq', 'bram'); await d.keyboard.press(key); await d.fill('#dmfindq', 'zelda'); await d.keyboard.press('Enter');
+    ok('…and opens while the list is searched for another', await watch.until(d, () => (document.querySelector('#npcname') || {}).value === 'Zelda', null, 5000));
+    await d.click('#npcdel'); await d.click('#npcdelyes'); await watch.until(d, () => ![...document.querySelectorAll('.npcrow')].some(x => /Zelda/.test(x.textContent)));
+    await d.keyboard.press(key); await d.fill('#dmfindq', 'zelda'); ok('deleted: gone from Find too', !(await opts()).length, await opts()); await d.keyboard.press('Escape');
     await d.setViewportSize({ width: 390, height: 844 }); ok('no Find button on a phone', !(await d.isVisible('#dmfindbtn')));
     const errD = d.errs || [];
 
@@ -58,10 +65,18 @@ const B = watch.B;
     await p.waitForURL(/\/[a-z0-9_-]+\/\d+$/); await p.waitForSelector('#vitals'); await p.evaluate(() => window.SHEET.saved);
     const LOOK = /\/api\/collections\/characters\/records(\?|$)/; let held = true;
     await p.route(LOOK, async r => { if (r.request().method() === 'GET') for (const e = Date.now() + 20000; held && Date.now() < e;) await new Promise(x => setTimeout(x, 100)); await r.continue().catch(() => {}); });
-    const t0 = Date.now(); await p.reload(); await p.waitForSelector('#vitals', { timeout: 15000 }); const ms = Date.now() - t0;
+    const sheetUrl = p.url(), t0 = Date.now(); await p.reload(); await p.waitForSelector('#vitals', { timeout: 15000 }); const ms = Date.now() - t0;
     ok('3 the server silent: the sheet opens from the device\'s copy in under 5 s (was 6 and more)', ms < 5000, ms);
     await p.evaluate(() => { S.hp = Math.max(1, S.hp - 1); save(); }); const hp = await p.evaluate(() => S.hp); held = false;
     ok('…a change made meanwhile is kept once the server answers', await watch.until(p, h => S.hp === h && window.SHEET.fromCopy === false, hp, 20000)); await p.unroute(LOOK);
+
+    // the login refused while its check is slow and the lookup is not: to sign in, never "isn't here"
+    const REF = /auth-refresh/; await p.route(REF, async r => { await new Promise(x => setTimeout(x, 3200)); await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
+    await p.route(LOOK, r => r.request().method() === 'GET' ? r.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404,"message":"no"}' }) : r.continue());
+    const q = await p.context().newPage(), login = await p.evaluate(() => ({ a: localStorage.getItem('pocketbase_auth'), all: JSON.stringify(localStorage) })); await q.goto(B + '/privacy');
+    await p.reload().catch(() => {}); ok('3 a refused login, its check slow: to sign in, not "isn\'t here"', await p.waitForURL(u => u.searchParams.has('next'), { timeout: 15000 }).then(() => true, () => false), p.url());
+    await p.unroute(REF); await p.unroute(LOOK); await q.evaluate(a => { const o = JSON.parse(a); for (const k in o) localStorage.setItem(k, o[k]); }, login.all); await q.close();
+    await p.goto(sheetUrl); await p.waitForSelector('#vitals');
 
     // ── 4. a long log ──
     await p.evaluate(() => { goTab('notes'); }); await p.waitForSelector('#notelist');
@@ -69,6 +84,25 @@ const B = watch.B;
       const n = document.querySelectorAll('#notelist .nt'); return { n: n.length, first: getComputedStyle(n[0]).contentVisibility, last: getComputedStyle(n[399]).contentVisibility, seen: n[399].querySelector('.ntext').checkVisibility({ contentVisibilityAuto: true }) }; });
     ok('4 400 notes: the far ones aren\'t laid out, the first ones are as before', far.n === 400 && far.first === 'visible' && far.last === 'auto' && !far.seen, far);
     await p.evaluate(() => document.querySelectorAll('#notelist .nt')[399].scrollIntoView()); ok('…scrolled to, the last one shows', await watch.until(p, () => document.querySelectorAll('#notelist .nt')[399].querySelector('.ntext').checkVisibility({ contentVisibilityAuto: true }), null, 5000));
+    // a repaint (a save, a live note) and Edit leave the note being read where it is, with notes of all lengths (review, 31 Dec)
+    await p.evaluate(() => { scrollTo(0, 0); NOTES = Array.from({ length: 200 }, (_, i) => ({ id: 'm' + i, kind: 'story', text: ('Note ' + i + ' ').repeat(2 + (i % 7) * 9), at: 1e12 + i })); paintNotes(); });
+    for (let i = 0; i < 30; i++) { await p.evaluate(() => scrollBy(0, 700)); await new Promise(r => setTimeout(r, 40)); }
+    const spot = id => p.evaluate(id => { const n = id ? document.querySelector('.nt[data-n="' + id + '"]') : [...document.querySelectorAll('.nt')].find(x => x.getBoundingClientRect().top > 60); return [n.dataset.n, Math.round(n.getBoundingClientRect().top)]; }, id);
+    const s0 = await spot(); await p.evaluate(() => paintNotes()); await new Promise(r => setTimeout(r, 500)); const s1 = await spot(s0[0]);
+    await p.evaluate(() => paintNotes()); await new Promise(r => setTimeout(r, 500)); const s2 = await spot(s0[0]);
+    ok('4 two repaints: the note being read stays where it is', Math.abs(s1[1] - s0[1]) < 6 && Math.abs(s2[1] - s0[1]) < 6, [s0, s1, s2]);
+    ok('…and no note is wider than the list', await p.evaluate(() => [...document.querySelectorAll('.nt')].every(x => x.offsetWidth <= x.parentNode.offsetWidth)));
+
+    // ── 5. another account in another tab: the last lists go, and a late answer isn't kept under the new one ──
+    await d.setViewportSize({ width: 1280, height: 800 }); const two = await watch.make(b, 'qz' + t + '@example.test', { width: 1280, height: 800 }), a2 = await two.evaluate(() => localStorage.getItem('pocketbase_auth'));
+    const tab = await d.context().newPage(); await tab.goto(B + '/privacy'); await d.goto(url + '#npcs'); await d.reload(); await d.waitForSelector('.npcl:not([inert]) .npcrow');
+    const lists = () => d.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('dm-last-')));
+    let let2; const g2 = new Promise(r => { let2 = r; }); let asked; const got = new Promise(r => { asked = r; });
+    await d.route(/\/api\/npcs$/, async r => { const x = await r.fetch(); asked(); await g2; await r.fulfill({ response: x }).catch(() => {}); });
+    await d.route(u => u.pathname === '/', async r => { await new Promise(x => setTimeout(x, 2000)); await r.continue().catch(() => {}); });   // (the page lives on a moment while it leaves)
+    await d.reload({ waitUntil: 'domcontentloaded' }); await got; ok('5 set-up: a list is kept', (await lists()).length > 0);
+    await tab.evaluate(a => localStorage.setItem('pocketbase_auth', a), a2); let2();
+    await d.waitForURL(u => u.pathname === '/', { timeout: 15000 }).catch(() => {}); await new Promise(r => setTimeout(r, 500)); const left = await lists(); ok('5 another login in another tab: nothing kept, under neither account', !left.length, left);
     ok('no page errors', !errD.concat(p.errs || []).length, errD.concat(p.errs || []).slice(0, 5));
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
