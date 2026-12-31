@@ -508,7 +508,7 @@
     // Roll initiative was still rolling when the DM left campaign tid (#1265): that roll's row gets its enemies in the saved
     // fight, or (on: false, a Hidden enemy linked before a roll that never came) loses them. Under the campaign's lock, so never while another tab holds the fight (5 seconds at most to get it)
     function linkLeft(tid, key, ids, on, ok){
-      const put = () => { if (!ok()) return; const f = cleanFight(getJ('dm-foes-fight-' + tid)), was = f.init[key] || [];
+      const put = () => { if (!ok()) return; syncF(tid); const f = cleanFight(getJ('dm-foes-fight-' + tid)), was = f.init[key] || [];
         const now = on ? Array.from(new Set(was.concat(ids.filter(i => f.copies.some(c => c.id === i))))) : was.filter(i => !ids.includes(i)); if (now.length === was.length) return;
         f.init[key] = now; H.store.set('dm-foes-fight-' + tid, JSON.stringify(f)); fightChanged(tid); };
       if (!LOCKS) return put();

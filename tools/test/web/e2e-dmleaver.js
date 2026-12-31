@@ -41,7 +41,20 @@ const { ok, call, until } = watch, L = 'https://www.dndbeyond.com/characters/900
     const r = await init(q, q.cid, -22); ok('it sits down again and rolls: one row, with the new number', r.j.shared && await sees(d, [p.cid, c.cid + '*', q.cid]), [r.s, await rows(d)]); await sees(c, [p.cid, c.cid + '*', q.cid]);
 
     // ── a Hidden one that leaves by itself ──
-    ok('(it is Hidden now)', (await call(d, '/api/tables/hide', { table: T, character: q.cid, hidden: true })).s < 500); ok('leaves by itself: gone on both DM screens', (await call(q, '/api/tables/leave', { table: T, character: q.cid })).s === 200 && await sees(d, [p.cid, c.cid + '*']) && await sees(c, [p.cid, c.cid + '*']), [await rows(d), await rows(c)]);
+    await q.evaluate(async id => { await fetch('/api/collections/characters/records/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token }, body: JSON.stringify({ visibility: 'hidden' }) }); }, q.cid);
+    const seat = await call(d, '/api/collections/memberships/records?filter=' + encodeURIComponent('character="' + q.cid + '"')); ok('(it is Hidden now, for its seat too)', ((seat.j.items || [])[0] || {}).hidden === true, seat.j);
+    let bad = 0; await d.route('**/api/tables', x => { bad++; return x.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"busy"}' }); });
+    ok('leaves by itself: gone on the co-DM\'s screen', (await call(q, '/api/tables/leave', { table: T, character: q.cid })).s === 200 && await sees(c, [p.cid, c.cid + '*']), await rows(c)); await d.waitForTimeout(1000); await d.unroute('**/api/tables');
+    ok('…and on the DM\'s, whose first look at the seats failed', bad > 0 && await sees(d, [p.cid, c.cid + '*'], 15000), [bad, await rows(d)]);
+
+    // ── after a leaver's turn has passed, the turn stays where it is ──
+    const again = async (cid, mod) => { const cd = (await call(d, '/api/tables')).j.tables.find(x => x.id === T).code; await call(q, '/api/tables/join', { code: cd, character: cid }); return init(q, cid, mod); };
+    await again(q.cid, 45); await sees(d, [q.cid, p.cid, c.cid + '*']); await d.click('#dmnext'); await sees(d, [q.cid + '*', p.cid, c.cid]); await d.click('#dmnext'); await sees(d, [q.cid, p.cid + '*', c.cid]);
+    await call(p, '/api/tables/leave', { table: T, character: p.cid }); ok('the second of three leaves on its turn: the third is on', await sees(d, [q.cid, c.cid + '*']), await rows(d));
+    const cd3 = (await call(d, '/api/tables')).j.tables.find(x => x.id === T).code; await call(p, '/api/tables/join', { code: cd3, character: p.cid }); await init(p, p.cid, 50);
+    ok('…it comes back with a high roll: the third is still on', await sees(d, [p.cid, q.cid, c.cid + '*']) && await sees(c, [p.cid, q.cid, c.cid + '*']), [await rows(d), await rows(c)]);
+    await init(p, p.cid, -22); ok('…and with a low one: still', await sees(d, [q.cid, c.cid + '*', p.cid]), await rows(d)); await init(p, p.cid, 22); await sees(d, [q.cid, p.cid, c.cid + '*']);
+    await call(q, '/api/tables/leave', { table: T, character: q.cid }); await sees(d, [p.cid, c.cid + '*']);
 
     // ── a player who sat down a moment ago, while the seats can't be read ──
     await call(q, '/api/tables/leave', { table: T, character: second }); await d.waitForTimeout(1500);   // (DM Tools has read the seats without it)
