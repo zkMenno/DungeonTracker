@@ -15,14 +15,14 @@
    sticky header that much room on top, so the bar sits on the header's own background and nothing hides under it or
    shows through around it (web/sheet-boot.js offlineBadge) */
 .offline{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:300;box-sizing:border-box;padding:8px 14px;border-radius:12px;
-  background:#14536b;color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.35);font:500 1rem/1.4 system-ui,sans-serif;text-align:left}   /* reading size (18 px), Menno 3 Nov 2026 */
+  background:#14536b;color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.35);font:500 var(--fs-read)/1.4 system-ui,sans-serif;text-align:left}   /* reading size (18 px), Menno 3 Nov 2026 */
 .offline[hidden]{display:none}
 /* stale: the sheet is out of date and isn't saving (web/sheet-boot.js offlineBadge stale): the message, Reload on the
    right (wraps under it on a narrow phone, still on the right); 44 px target, hover and press states */
 .offline.stale,.offline.signin{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;background:#7a3b12;padding:8px 8px 8px 14px}
 .offline.stale span,.offline.signin span{flex:1 1 200px;text-wrap:pretty}
 .offre{margin-left:auto;min-height:44px;min-width:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:#fff;color:#4a2208;
-  font:600 1rem/1 system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .15s,box-shadow .15s}
+  font:700 var(--fs-read)/1 system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .15s,box-shadow .15s}
 @media (hover:hover) and (pointer:fine){ .offre:hover{background:#ffe9d2;box-shadow:0 3px 10px rgba(0,0,0,.3);transform:translateY(-1px)} }
 .offre:active{background:#f5d2ad;transform:translateY(1px);box-shadow:none}
 .offre:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -33,16 +33,16 @@
    short message. */
 .trialbar{padding-top:12px;box-sizing:border-box}
 .trialin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px 8px 14px;border-radius:12px;
-  color:var(--bg);font-size:1rem;line-height:1.35;background:color-mix(in srgb,var(--brass) 80%,var(--ink))!important}
-.trialin .btn{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:6px 12px;font-size:.85rem;text-decoration:none;white-space:nowrap;
+  color:var(--bg);font-size:var(--fs-read);line-height:1.35;background:color-mix(in srgb,var(--brass) 80%,var(--ink))!important}
+.trialin .btn{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:6px 12px;font-size:var(--fs-small);text-decoration:none;white-space:nowrap;
   transition:background .15s,color .15s,transform .15s,box-shadow .15s;margin-left:auto}
 @media (hover:hover) and (pointer:fine){ .trialin .btn:hover{background:var(--bg);color:var(--ink);border-color:var(--bg);transform:translateY(-1px);box-shadow:0 4px 14px rgba(42,26,4,.35)} }
 .trialshort{display:none}
 @media (max-width:600px){
   .trialtxt{display:none}
-  .trialshort{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:1rem}
+  .trialshort{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:var(--fs-read)}
   .trialin{flex-wrap:nowrap;padding:6px 6px 6px 12px}
-  .trialin .btn{padding:6px 10px;font-size:.8rem;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
+  .trialin .btn{padding:6px 10px;font-size:var(--fs-small);min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
 }
 /* the narrowest phones: the short message stays whole and the button drops under it (no "Try-ou…") */
 @media (max-width:359px){ .trialin{flex-wrap:wrap} .trialshort{overflow:visible;white-space:normal} }
