@@ -11,7 +11,7 @@
 //   4. a fake file, a picture too big once decoded and an upload over 10 MB are refused; the stored file holds none of
 //      the upload's EXIF block
 //   5. the co-DM replaces it on their Table tab, counted on the co-DM's own storage line (and off the DM's); the DM
-//      removes it (asks first): gone from the header and the card; a slow first read leaves a fresh upload's banner alone
+//      removes it (asks first): gone from the header and the card (a painting takes its place, #1215); a slow first read leaves a fresh upload's banner alone
 //   6. a full account (1 MB allowance, 2 MB used): the storage-full message with its quota, nothing stored
 // Screens (campimg-*.png in $OUT): the DM header and the Settings card at 320, 390 and 1280, light and dark, and the
 // home card at 390 and 1280, with a worst-case table name; the card alone at 320, 390 and 1280, and full at 1280.
@@ -171,9 +171,9 @@ const B = watch.B, CAMP = '900200001';
     ok('5. Remove asks first, focus on Cancel', /Remove the campaign picture/.test(await d.textContent('#dmcampimg')) && await d.evaluate(() => document.activeElement.id === 'dmcampno'));
     await shot(d, 'remove-ask-1280', '#dmcampimg');
     await d.click('#dmcampyes'); await d.waitForFunction(() => /The banner is down/.test(document.querySelector('#dmcampimg').textContent));
-    ok('5. …then it\'s gone from the header', !(await d.$('.dmhead .dmban')) && /Hang a banner/.test(await d.textContent('#dmcampup')));
+    ok('5. …then it\'s gone from the header', !(await d.$('.dmhead .dmban img')) && !!(await d.$('.dmhead .dmban.artban')) && /Hang a banner/.test(await d.textContent('#dmcampup')));
     const p = await page(pl, { width: 390, height: 844 }); await p.goto(B + '/'); await p.click('[data-hometab=party]'); await p.waitForSelector('#shared[data-ready]');
-    ok('5. …and from the player\'s card', !!(await p.$('.campcard[data-camp="' + CAMP + '"]')) && !(await p.$('.campcard[data-camp="' + CAMP + '"] .campban')));
+    ok('5. …and from the player\'s card', !!(await p.$('.campcard[data-camp="' + CAMP + '"]')) && !(await p.$('.campcard[data-camp="' + CAMP + '"] .campban img')));
     ok('5. nothing stored', ((await api('/api/collections/table_pics/records', null, dm.tok)).j.items || []).filter(x => x.table === tid).length === 0);
 
     // the page's first read (no picture yet) answers after the read that follows the upload: the new banner still shows (#1213)
