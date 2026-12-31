@@ -10,6 +10,8 @@
 // - #866: at 1440, 1024 and 390 every tool's options (Maps, Grid, Walls, Cover, Fog, Stickers, Handouts, Scenes, Marks)
 //   open in one place (on the right under the top bar, or a bottom sheet on a phone) with one ✕ and Escape; how-to text folds behind
 //   "?" in every panel at once; at 320 every Marks tool fits (M9).
+// - #1281: a tool picked with the keyboard puts the focus on its panel's ✕, with no movement; Escape, Enter on the ✕ and a tool
+//   without a panel give it back to the group's button; with a mouse nothing takes the focus.
 // Screenshots: the rail with a flyout open and with a panel open, at 390 and 1280, light and dark, and the Marks
 // tools at 320 (boardbar-*.png).
 // Run: node tools/test/web/e2e-boardbar.js [server URL], or through bash tools/verify.sh e2e-boardbar.
@@ -99,6 +101,22 @@ const B = watch.B;
     ok('Enter on a group opens it with its first tool focused', await d.evaluate(() => document.activeElement && document.activeElement.dataset.act === 'fit'));
     await d.keyboard.press('Escape');
     ok('Escape gives focus back to the group button', await d.evaluate(() => document.activeElement && document.activeElement.matches('.brg[data-g=view] .brgb')));
+
+    // #1281: the focus follows the keyboard into a panel and back
+    { const at = () => d.evaluate(() => { const a = document.activeElement, p = a && a.closest('.bpanel,.bdtools'), g = a && a.closest('.brg'); return p && a.matches('.bpx') ? 'x of ' + p.id : g && a.matches('.brgb') ? 'group ' + g.dataset.g : a ? a.tagName + (a.id ? '#' + a.id : '') : 'none'; });
+      const bad = [], pick = async (g, id) => { await d.focus('.brg[data-g=' + g + '] .brgb'); await d.keyboard.press('Enter'); if (id) { await d.focus('#' + id); await d.keyboard.press('Enter'); } await d.waitForFunction(() => ![...document.querySelectorAll('.bpanel')].some(p => p.getClientRects().length && /Opening [^.]*…/.test(p.textContent))).catch(() => {}); await watch.still(d); };   // (a panel that paints itself again when its list arrives keeps the focus)
+      await d.emulateMedia({ reducedMotion: 'no-preference' });
+      for (const [g, id, box] of [['build', 'bmapsbtn', 'bpanel'], ['build', 'bgridbtn', 'bpanel'], ['build', 'bwallbtn', 'bwtools'], ['build', 'bfogbtn', 'bpanel'], ['build', 'bskbtn', 'bskpanel'], ['table', 'bhobtn', 'bhopanel' /* its title box takes the focus */], ['table', 'bscbtn', 'bscpanel'], ['mark', '', 'bdtools']]) {
+        for (const how of id === 'bhobtn' ? ['Escape'] : ['Escape', 'Enter']) { await pick(g, id); const inn = await at(); await d.keyboard.press(how); await watch.still(d); const out = await at(); const open = (await panels()).join();
+          if ((id === 'bhobtn' ? inn !== 'INPUT#bhotitle' : inn !== 'x of ' + box) || out !== 'group ' + g || open) bad.push({ id: id || g, how, inn, out, open }); } }
+      ok('a tool picked with Enter: the focus goes to its panel\'s ✕; Escape and Enter there give it back to the group\'s button (#1281)', !bad.length, bad);
+      await d.focus('.brg[data-g=build] .brgb'); await d.keyboard.press('Enter'); await d.focus('#bmapsbtn');
+      const run = await d.evaluate(() => new Promise(r => { document.addEventListener('click', () => requestAnimationFrame(() => r(document.querySelector('#bpanel').getAnimations().length)), { once: true }); setTimeout(() => document.querySelector('#bmapsbtn').click(), 0); }));
+      ok('…and the panel stands there at once, no movement', run === 0, run); await d.keyboard.press('Escape');
+      await pick('view', ''); await d.keyboard.press('Enter'); await watch.still(d);
+      ok('a tool without a panel (Fit): the focus goes back to its group', (await at()) === 'group view', await at());
+      await watch.tool(d, '#bmapsbtn'); await watch.still(d); const mouse = await at();
+      ok('with a mouse the ✕ takes no focus', !/^x of/.test(mouse), mouse); await d.keyboard.press('Escape'); await d.emulateMedia({ reducedMotion: 'reduce' }); }
 
     for (const [w, h] of [[1280, 800], [390, 844]]) {
       await d.setViewportSize({ width: w, height: h });
