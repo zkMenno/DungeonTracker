@@ -12,11 +12,13 @@
 // - your own effect on any item (Quarterstaff, from its tooltip's ✨ Effects): +2 AC, removed again with ×;
 // - a reload keeps it, and so does a D&D Beyond sync (the stored tracker of an older sync: freshState keeps S.ifx);
 // - junk in S.ifx is cleaned (keepIfx), and two devices' changes to two items both survive a merge (mergeState);
-// - when D&D Beyond itself has modifiers for the item, the listed effects stay off (nothing counts twice).
+// - when D&D Beyond itself has modifiers for the item, the listed effects stay off (nothing counts twice);
+// - HP with an effect that raises Constitution (#1275): the same after a reload, on a second device and for someone who
+//   views the sheet; never over the maximum once the effect is off, here or there.
 // Screenshots: the effects fold and the Conditions drawer at 390 px, light and dark.
 // Run: node tools/test/item-effects.js (after node tools/build.js).
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, still, OUT, DIST } = require('./lib');
+const { check, withBrowser, openSheet, fixtureSheet, still, OUT, DIST } = require('./lib');
 
 // the data file on its own
 const FX = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'effects', 'items.json'), 'utf8'));
@@ -143,4 +145,55 @@ withBrowser(async browser => {
   check('an item D&D Beyond already applies: a new pick moves no modifier, yet fxMoved() says so (#646)', !dm.after && dm.boar && !dm.merged, dm);
   check('no page errors (D&D Beyond modifiers)', !q.errs.length, q.errs);
   await q.close2();
+
+  // ── HP with an effect that raises Constitution (#1275) ── the maximum under 100 without it and over 100 with it
+  let BONUS = 0;
+  const hpSheet = n => fixtureSheet('rogue-fighter', d => { d.hp.removed = n; d.hp.bonus = (+d.hp.bonus || 0) + BONUS;
+    d.inventory.push(Object.assign({}, d.inventory[0], { id: 900100066, defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, attune: false, attuned: false })); }, 'item-effects-hp' + n);
+  { const x = await openSheet(browser, hpSheet(0), 390, 'light'), v = await x.evaluate(() => [D.hpMax, D.totalLevel]); BONUS = 99 - v[0]; await x.close2(); }   // (without the effect just under 100, with it over)
+  const H = hpSheet(0), K = '900200066', hp = p => p.evaluate(() => ({ hp: S.hp, max: D.hpMax, temp: S.temp, shown: hpVal() }));
+  const again = p => p.reload().then(() => p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn')));
+  const con = (p, n) => p.evaluate(([k, n]) => ifxSet(k, e => { if (n) e.c = [['con', n]]; else delete e.c; }), [K, n]);
+  const copy = p => p.evaluate(() => JSON.parse(JSON.stringify(S))), take = (p, r) => p.evaluate(r => takeRemote(r), r);
+  const A = await openSheet(browser, H, 390, 'light'), B = await openSheet(browser, H, 390, 'light');
+  const low = (await hp(A)).max; await con(A, 4); const top = (await hp(A)).max;
+  check('the effect moves the maximum over 100', low < 100 && top > 100, { low, top });
+  await A.evaluate(() => { S.hp = D.hpMax; S.temp = 7; save(); }); await again(A);
+  const h1 = await hp(A);
+  check('full HP with the effect: full after a reload, temporary HP too', h1.hp === top && h1.max === top && h1.temp === 7 && h1.shown === top + '/' + top + ' +7', h1);
+  const back = await take(B, await copy(A)), h2 = await hp(B);
+  check('a second device that didn\'t have the effect: full too, and nothing to send back', h2.hp === top && h2.max === top && h2.temp === 7 && !back, { h2, back });
+  await again(B); check('…and after its reload', (await hp(B)).hp === top, await hp(B));
+  // off on B while A takes 5 damage: both count, neither shows more than the maximum, and the two copies agree
+  await A.evaluate(() => { S.temp = 0; S.hp -= 5; save(); }); await con(B, 0); const h3 = await hp(B);
+  check('switched off: HP goes down to the maximum at once', h3.hp === low && h3.max === low, h3);
+  const a0 = await copy(A), b0c = await copy(B); await take(A, b0c); await take(B, a0);
+  const h4 = [await hp(A), await hp(B)], same = await A.evaluate(r => sameState(S, normalizeState(r)), await copy(B));
+  check('5 damage on the other device meanwhile: HP is the lower maximum on both, the same tracker on both', h4.every(x => x.hp === low && x.max === low) && same, { h4, same });
+  await again(A); check('…also after a reload', (await hp(A)).hp === low, await hp(A));
+  // the item put away instead of the effect switched off, seen by a device that still has it on
+  await con(A, 4); await A.evaluate(() => { S.hp = D.hpMax; save(); }); await take(B, await copy(A)); await A.evaluate(() => gearEq(900100066)); await still(A);
+  await take(B, await copy(A)); const h5 = [await hp(A), await hp(B)];
+  check('the item put away: at most the maximum here and on the other device', h5.every(x => x.hp === low && x.max === low), h5);
+  // broken HP is full health, with the effect
+  await A.evaluate(() => { gearEq(900100066); }); await still(A);
+  const h6 = await A.evaluate(() => normalizeState(Object.assign(JSON.parse(JSON.stringify(S)), { hp: 'abc' })).hp);
+  check('a broken HP in storage is full health, with the effect', h6 === top, h6);
+  // the same change time on both, one cut to the lower maximum (a page from before the update does that): the higher number
+  const tie = await A.evaluate(([lo, hi]) => { const c = n => { const s = JSON.parse(JSON.stringify(S)); s.hp = n; s.at.hp = 1000; return s; }; return [mergeState(c(lo), c(hi)).hp, mergeState(c(hi), c(lo)).hp]; }, [low, top]);
+  check('the same change time, ' + low + ' and ' + top + ' HP: ' + top + ', whichever side merges', tie[0] === top && tie[1] === top, tie);
+  check('no page errors (HP)', !A.errs.length && !B.errs.length, A.errs.concat(B.errs));
+  await A.close2(); await B.close2();
+  // a tracker that starts over, and a device that opens the sheet for the first time: D&D Beyond's HP, with the effect
+  for (const gone of [0, 6]) {
+    const F3 = hpSheet(gone), C = await openSheet(browser, F3, 390, 'light'), N = await openSheet(browser, F3, 390, 'light');
+    await con(C, 4); await C.evaluate(() => { const s = JSON.parse(localStorage.getItem(SKEY)); s.stamp = '2000-01-01T00:00:00Z'; s.hp = 1; localStorage.setItem(SKEY, JSON.stringify(s)); }); await again(C);
+    const c1 = await hp(C); await take(N, await copy(C)); const n1 = await hp(N);
+    check('started over, ' + gone + ' damage on D&D Beyond: HP with the effect, also on a device that opens for the first time', c1.hp === top - gone && n1.hp === top - gone && n1.max === top, { c1, n1 });
+    await C.close2(); await N.close2();
+    // the new version meets an older sync's stored copy that knows the effect
+    const O = await openSheet(browser, F3, 390, 'light'), o1 = await O.evaluate(k => { planTake({ ifx: { [k]: { c: [['con', 4]] } }, at: { ['ifx.' + k]: 5 } }); save(); if (fxMoved()) addedChanged(); return { hp: S.hp, max: D.hpMax }; }, K);
+    check('an older sync\'s stored copy brings the effect in: the same HP (' + gone + ' damage)', o1.hp === top - gone && o1.max === top, o1);
+    await O.close2();
+  }
 });

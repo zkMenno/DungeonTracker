@@ -659,16 +659,17 @@ function fxKey(n){ return String(n || '').replace(/[’‘]/g, "'").trim().toLow
 function fxDef(n){ return typeof ITEM_FX === 'undefined' ? null : (ITEM_FX.items || []).find(x => fxKey(x.match) === fxKey(n)) || null; }
 // what a custom effect adds to, in D&D Beyond's words (a function: itemFxMods runs while the page loads; review, 3 Dec)
 function fxSub(t){ return { ac: 'armor-class', saves: 'saving-throws', checks: 'ability-checks', str: 'strength-score', dex: 'dexterity-score', con: 'constitution-score', int: 'intelligence-score', wis: 'wisdom-score', cha: 'charisma-score' }[t]; }
-function fxIfx(){ try { return (S && S.ifx) || {}; } catch (_) { return {}; } }   // (S doesn't exist yet while §2 first builds DATA)
-function fxDdb(i){ return (DATA.mods || []).some(m => m.src === 'item' && m.comp === i.defId); }
-function itemFxMods(){
-  const ifx = fxIfx(), out = [], seen = new Set(), was = [];
-  (DATA.inventory || []).forEach(i => {
+// (S doesn't exist yet while §2 first builds DATA; then this device's saved effects, once §3 has read them)
+function fxIfx(){ try { return (S && S.ifx) || {}; } catch (_) { try { return IFX0.ifx; } catch (_) { return {}; } } }
+function fxDdb(i, mods = DATA.mods){ return (mods || []).some(m => m.src === 'item' && m.comp === i.defId); }
+function itemFxMods(inv = DATA.inventory, ifx = fxIfx(), mods = DATA.mods){
+  const out = [], seen = new Set(), was = [];
+  (inv || []).forEach(i => {
     const k = i.defId != null ? String(i.defId) : '', e = k && !seen.has(k) && ifx[k]; if (!e) return; seen.add(k);   // (two of one item: once)
     was.push([k, e.on ? 1 : 0, e.o || '', e.f ? 1 : 0, e.c || []]);
     const add = (l, why) => (l || []).forEach(([type, sub, v]) => out.push({ type, sub, value: v, fixed: v, src: 'item', comp: i.defId, fx: why }));
     const def = fxDef(i.name), o = def && e.o && (def.options || []).find(x => x.id === e.o);
-    if (def && (e.on || o) && !fxDdb(i)) { add(def.always, 'list'); if (o) { add(o.mods, 'list'); if (e.f) add(o.form, 'form'); } }
+    if (def && (e.on || o) && !fxDdb(i, mods)) { add(def.always, 'list'); if (o) { add(o.mods, 'list'); if (e.f) add(o.form, 'form'); } }
     (e.c || []).forEach(([t, n]) => add([['bonus', fxSub(t), n]], 'own'));
   });
   // what the switches were (#646): a form with no modifiers (Rat form), two options with the same floor or an item D&D

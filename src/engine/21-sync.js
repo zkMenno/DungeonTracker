@@ -360,8 +360,9 @@ function syncResetNote(keys, a, b){
   const gearIds = [...new Set(ids.concat(VIEW ? [] : Object.keys(GEAR || {})))];
   const gear = {}; (b.inventory || []).forEach(i => { if (gearIds.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
   // hpUp: how much the HP max grows (or shrinks) with what came in, without Usage's HP, so the damage taken here stays (#95)
-  // (whatever moved the max: Level, Ability scores, Features such as Tough, an item; review 12 Nov)
-  let hpUp = 0; if (!keys.has('hp')) try { const o = syncPart(a, b, keys); hpUp = derive(o).hpMax - derive(JSON.parse(JSON.stringify(a))).hpMax; } catch (_) { hpUp = 0; }
+  // (whatever moved the max: Level, Ability scores, Features such as Tough, an item; review 12 Nov; with the item effects
+  // turned on here: +4 Constitution makes a new level worth 2 HP more, #1275)
+  let hpUp = 0; if (!keys.has('hp')) try { const max = c => { c.fxMods = itemFxMods(c.inventory, fxIfx(), c.mods); return derive(c).hpMax; }; hpUp = max(syncPart(a, b, keys)) - max(JSON.parse(JSON.stringify(a))); } catch (_) { hpUp = 0; }
   return { groups: [...keys].filter(k => !/^i:/.test(k)), ids, names, gear, hpUp: Number.isFinite(hpUp) ? hpUp : 0 };
 }
 // Applies a reset note p to tracker s (a copy is fine) with the fresh values f (freshState()): what the picked parts
@@ -422,7 +423,8 @@ function syncPlay(keys, every, a, b){
   const given = i => { const c = DATA.inventory.find(x => x.id === i.id), o = DDB_INV.find(x => x.id === i.id); return o ? Math.max(0, (o.qty || 0) - ((GEAR[String(i.id)] || {}).lost || 0) - (c ? c.qty || 0 : 0)) : 0; };   // (given to someone in the party)
   const inv2 = M.inventory.map(i => Object.assign({}, i, { qty: Math.max(0, (i.qty || 0) - (mark(String(i.id)).lost || 0) - given(i)) })).concat(keepAdded(added, L.qty).map(x => x.inv));
   // HP and the maximums with the items as they will be: an amulet unequipped here is on again (mergeAdded, §2)
-  const M2 = Object.assign(copy(M), { inventory: inv2.filter(i => i.qty > 0 || !(M.inventory.find(x => x.id === i.id) || {}).qty).map(i => { const g = mark(String(i.id)); return Object.assign({}, i, 'eq' in g ? { equipped: g.eq } : {}, 'at' in g && i.attune ? { attuned: !!g.at } : {}); }), fxMods: DATA.fxMods });
+  const M2 = Object.assign(copy(M), { inventory: inv2.filter(i => i.qty > 0 || !(M.inventory.find(x => x.id === i.id) || {}).qty).map(i => { const g = mark(String(i.id)); return Object.assign({}, i, 'eq' in g ? { equipped: g.eq } : {}, 'at' in g && i.attune ? { attuned: !!g.at } : {}); }) });
+  M2.fxMods = itemFxMods(M2.inventory, fxIfx(), M2.mods);   // (an item dropped here comes back with its effect, #1275)
   M2.goneDefs = M.inventory.filter(i => !M2.inventory.some(x => x.id === i.id)).map(i => i.defId);
   const L2 = syncRead(M2); ['hp', 'hpMax', 'hitDice', 'max'].forEach(k => { L[k] = L2[k]; });
   const now = { hpMax: D.hpMax, hitDice: D.hitDice, max: r => r.max, res: () => true };
