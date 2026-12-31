@@ -91,20 +91,20 @@ withBrowser(async browser => {
   await p.click('.pkbox [data-ps="usage"]'); u = await ui(p);
   check('…and out again', u.keys === 'slots,coins,hp,uses' && u.secs === 'usage:false', u);
   const hPick = await boxH(p);
-  await p.click('.pkbox [data-ps="usage"]'); await p.click('.pkbox [data-m="1"]');
-  await p.waitForSelector('.modal h3:not(.pkbox h3)').catch(() => {});
-  const rep = await p.evaluate(() => document.querySelector('.modal [data-m="1"]') && !document.querySelector('.pkbox') ? document.querySelector('.modal h3').textContent : '');
-  check('bringing in all of Usage with play changes here: "Replace N values?" first', /^Replace \d+ values?/.test(rep), rep);
-  const hRep = await boxH(p);
-  check('the pick window and "Replace N values?" are the full window height, like the Sync window (H11-1)', hPick.h === hPick.want && hRep.h === hRep.want, { hPick, hRep });
-  await p.click('.modal [data-m="1"]'); await p.waitForFunction(() => window.__res !== 'open');
-  check('…Replace: a full sync (the tracker starts over from D&D Beyond\'s numbers)', await p.evaluate(() => window.__res && window.__res.all === true));
+  check('the pick window is the full window height, like the Sync window (H11-1)', hPick.h === hPick.want, hPick);
+  await p.click('.pkbox [data-ps="usage"]');
+  const rep = await p.evaluate(() => [...document.querySelectorAll('.pkto li > b')].map(x => x.textContent));
+  check('all of Usage picked with play changes here: the window names what changes, HP among them (#1235)', rep.includes('Hit points') && rep.length >= 3, rep);
+  await p.click('.pkbox [data-m="1"]'); await p.waitForFunction(() => window.__res !== 'open');
+  check('…one window, and every line comes in', await p.evaluate(() => window.__res && window.__res.every === true && !document.querySelector('.modal')));
   await p.evaluate(() => { compact = window.__real; });
 
   // ── folds, and the switch remembered per character ──
   const B2 = await p.evaluate(() => { const b = syncStored(); b.classes[0].level += 1; b.hp.removed = 5; b.currency.gp += 1; return b; });
   const open = () => p.evaluate(b => { window.__res = 'open'; syncPickBox(syncRows(syncStored(), b)).then(v => { window.__res = v ? [...v] : null; }); }, B2).then(() => p.waitForSelector('.pkbox'));
   await open();
+  check('a short list: every section open (#1235)', await p.evaluate(() => !document.querySelector('.pkbox .fold.shut')));
+  await p.click('.pkbox [data-pf="usage"]'); await p.waitForTimeout(250);
   const f1 = await p.evaluate(() => { const f = document.querySelector('#pks-usage'), c = f.querySelector('[data-pk]'); c.focus();
     return { shut: f.classList.contains('shut'), inert: f.firstElementChild.inert, focus: document.activeElement === c, exp: document.querySelector('[data-pf="usage"]').getAttribute('aria-expanded') }; });
   check('a shut section: its rows are out of reach (inert, can\'t take focus), the header says collapsed', f1.shut && f1.inert && !f1.focus && f1.exp === 'false', f1);
@@ -130,8 +130,8 @@ withBrowser(async browser => {
   check('390 × 844: the Sync window is the full window height (min(760 px, screen − 32 px))', hWin.h === hWin.want, hWin);
   await q0.evaluate(() => document.querySelector('.modal [data-m="0"]').click());
   await q0.evaluate(() => { const b = syncStored(); b.classes.find(c => c.name === 'Bard').level += 1; b.hp.base += 6; b.hp.removed = 3; b.slotsUsed[0] = 3; b.currency.gp += 5;
-    b.inventory.push(Object.assign({}, b.inventory[0], { id: 900999001, name: 'Lantern, hooded' })); syncPickBox(syncRows(syncStored(), b), null, 2); });
-  await q0.waitForSelector('.pkbox'); await q0.waitForTimeout(400);
+    b.inventory.push(Object.assign({}, b.inventory[0], { id: 900999001, name: 'Lantern, hooded' })); syncPickBox(syncRows(syncStored(), b)); });
+  await q0.waitForSelector('.pkbox'); await q0.evaluate(() => document.querySelectorAll('.pkbox .pkhb[aria-expanded="true"]').forEach(x => x.click())); await q0.waitForTimeout(400);
   // the sections end above the list's bottom: everything is in view, so the scroll room ends with them and no strip shows
   const few = await q0.evaluate(() => { const l = document.querySelector('.pkbox .syncpick'), last = l.lastElementChild;
     return { more: l.classList.contains('shmore'), sh: l.scrollHeight, end: Math.ceil(last.getBoundingClientRect().bottom - l.getBoundingClientRect().top), ch: l.clientHeight }; });
@@ -144,7 +144,7 @@ withBrowser(async browser => {
     const q = await openSheet(browser, fixtureSheet('sorc-warlock-bard', null, 'sync-sections-' + theme), 320, theme);
     const b = await q.evaluate(() => { const b = syncStored(); b.classes.find(c => c.name === 'Bard').level += 1; b.hp.base += 6; b.hp.removed = 3; b.slotsUsed[0] = 3; b.currency.gp += 5;
       const it = b.inventory[0]; b.inventory.push(Object.assign({}, it, { id: 900999001, name: 'Lantern, hooded' })); if (b.inventory[1]) b.inventory[1] = Object.assign({}, b.inventory[1], { equipped: !b.inventory[1].equipped }); return b; });
-    await q.evaluate(b => { syncPickBox(syncRows(syncStored(), b), null, 2); }, b);
+    await q.evaluate(b => { syncPickBox(syncRows(syncStored(), b)); }, b);
     await q.waitForSelector('.pkbox'); await q.mouse.move(0, 0); await q.waitForTimeout(500);
     const wide = await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.pkhb, .pksec .sw')].every(x => x.getBoundingClientRect().right <= innerWidth));
     check(theme + ', 320 px: no sideways scroll, every header and switch on screen', wide);
