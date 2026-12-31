@@ -286,7 +286,7 @@ main .wrap{padding-block:14px calc(120px + var(--cardh,0px));padding-top:12px}
 .atk .stats b{font-family:var(--f-num);font-weight:500;font-size:var(--fs-read)}
 .atk .go{align-self:center}
 /* weapon cards: one column; Roll sits on the damage line; tips run full width */
-.atk .chips{margin-top:2px}
+.atk .chips{margin-top:2px} @media (max-width:340px){ .atk .chips{gap:4px} .atk .chips .chip{padding-inline:7px} }
 .atk .tip{margin:4px 0 0}
 .atkstar{margin-right:6px;vertical-align:1px}   /* the star sits before the name in the header, as on spells and combos (#209) */
 .atklist{display:grid;gap:8px}
@@ -499,8 +499,9 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 .tr > summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 8px;margin:0 -8px;border-radius:10px;cursor:pointer;flex-wrap:wrap}
 .tr > summary::-webkit-details-marker{display:none}
 .trn{font-weight:700}
-.trlv{font-size:var(--fs-small)}
+.trlv{font-size:var(--fs-mini)}
 .trtags{display:inline-flex;gap:4px;align-items:center;margin-left:auto}
+.trtags .tag{letter-spacing:.04em;padding-inline:6px}   /* so the tag stays on its name's line (#1273) */
 .trus{font-family:var(--f-num);font-size:var(--fs-small);font-weight:700;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--good) 18%,transparent);color:color-mix(in srgb,var(--good) 65%,var(--ink))}
 .trus.none{background:color-mix(in srgb,var(--hp) 16%,transparent);color:color-mix(in srgb,var(--hp) 75%,var(--ink))}
 .tr .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s;flex:none;margin-left:4px}
@@ -539,7 +540,7 @@ h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:i
 .growahead{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;margin-top:4px}
 /* Grow's choices (Look ahead, ASI or feat) as separate rounded buttons like the app's other pickers, not one joined bar (Menno, 8 Nov) */
 .seg.growseg{border:0;background:none;border-radius:0;overflow:visible;display:inline-flex;flex-wrap:wrap;gap:6px}
-.seg.growseg button{min-height:44px;min-width:44px;padding:8px 14px;font-size:var(--fs-read);border:1px solid var(--line);border-radius:999px;background:var(--raised)}
+.seg.growseg button{min-height:44px;min-width:44px;padding:8px 14px;font-size:var(--fs-ui);border:1px solid var(--line);border-radius:999px;background:var(--raised)}
 .seg.growseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .growfacts{list-style:none;margin:4px 0 6px;padding:0;display:grid;gap:2px;font-size:var(--fs-read)}
 .growfacts li{padding-left:1.2em;position:relative}
