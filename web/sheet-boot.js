@@ -108,6 +108,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // /<id> → /<username>/<id>: one address per sheet (a stray ?copy=1 on /<id>, your own sheet, goes too)
   if (location.pathname !== pretty || /[?&]copy=/.test(location.search)) history.replaceState(null, '', pretty);
   const badge = offlineBadge();
+  hearAnswers(pb, badge);
   // Opened from this device's copy while the device thinks it's online (a weak signal, a slow or restarting server):
   // say so, and keep asking the server without a time limit; once it answers, the copy is refreshed and the pill goes.
   // The server's character turned out newer than the copy (a sync elsewhere, full or of some parts, e.g. the reload a
@@ -733,7 +734,8 @@ function offlineBadge() {
   // (forcedOut keeps the unsent changes) and opens sign-in, which comes back to this sheet; that sends what waited.
   // paused: live updates have been missing 15 s while online ('dt-live' from keepLive, web/sw-register.js; the site's
   // live cap, #663): the lowest of the messages, gone by itself once they're back
-  let stale = false, signin = false, paused = false;
+  // lost: the device says it's online but nothing has answered (hearAnswers below, #1216): the offline message
+  let stale = false, signin = false, paused = false, lost = false;
   const set = () => {
     if (signin && !stale) { if (!b.classList.contains('signin')) { b.classList.add('signin'); b.setAttribute('role', 'alert'); b.textContent = '';
       const t = document.createElement('span'), btn = document.createElement('button');
@@ -751,19 +753,37 @@ function offlineBadge() {
       btn.onclick = () => location.reload(); b.append(t, btn); }
       b.hidden = false; requestAnimationFrame(fit); return; }
     if (b.classList.contains('stale')) { b.classList.remove('stale'); b.setAttribute('role', 'status'); }
-    const failing = navigator.onLine && unsent.size, quiet = navigator.onLine && !weak && !failing;
-    b.textContent = failing ? '{{plain:common.sheetLoad.serverNotSaving}}' : navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}'
-      : navigator.onLine ? '{{plain:common.sheetLoad.livePaused}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
+    const online = navigator.onLine && !(lost && !weak), failing = online && unsent.size, quiet = online && !weak && !failing;
+    b.textContent = failing ? '{{plain:common.sheetLoad.serverNotSaving}}' : online && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}'
+      : online ? '{{plain:common.sheetLoad.livePaused}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
     b.hidden = quiet && !paused; requestAnimationFrame(fit); };
   addEventListener('resize', () => requestAnimationFrame(fit));
   setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
   window.addEventListener('dt-signin', () => { signin = true; set(); });
-  window.addEventListener('dt-live', e => { paused = !(e.detail && e.detail.on); set(); });
+  window.addEventListener('dt-live', e => { paused = !(e.detail && e.detail.on); if (!paused) lost = false; set(); });
   window.addEventListener('dt-unsent', e => { const d = e.detail || {}, had = unsent.size; if (d.on) unsent.add(d.what); else unsent.delete(d.what); if (!had !== !unsent.size) set(); });
-  window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
+  window.addEventListener('online', () => { lost = false; set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
-  return { weak(on) { weak = !!on; set(); }, stale(on) { stale = !!on; set(); } };
+  return { weak(on) { weak = !!on; set(); }, stale(on) { stale = !!on; set(); }, lost(on) { if (lost !== !!on) { lost = !!on; set(); } } };
+}
+// Wifi that is connected but dead (#1216): the browser still says "online", so no event comes. The sheet listens to the
+// requests it makes anyway: one that is 10 s without an answer, with no other answer since it left, counts as offline;
+// any answer at all, a refusal too, takes that back. It asks nothing extra. Not judged: requests that may take long by
+// themselves (a D&D Beyond sync, a picture going up), and ones the page was hidden
+// during or whose 10 s ended late (a locked phone, a laptop asleep). A request that fails
+// at once isn't judged either (the "isn't saving" words are for that); one the sheet gives up on is still unanswered.
+function hearAnswers(pb, badge) {
+  let heard = 0, hid = 0;
+  document.addEventListener('visibilitychange', () => { hid = Date.now(); });
+  pb.beforeSend = (url, options) => {
+    const go = options.fetch || window.fetch, at = Date.now();
+    const long = /\/api\/(?:ddb|claim)\//.test(url) || options.body instanceof FormData;
+    const timer = long ? 0 : setTimeout(() => { if (heard < at && hid < at && !document.hidden && Date.now() - at < 15000) badge.lost(true); }, 10000);
+    options.fetch = (u, o) => go.call(window, u, o).then(r => { clearTimeout(timer); heard = Date.now(); badge.lost(false); return r; },
+      e => { if (!(e && (e.name === 'AbortError' || e.name === 'TimeoutError'))) clearTimeout(timer); throw e; });
+    return { url, options };
+  };
 }
 // An AbortSignal that fires after ms (AbortSignal.timeout where the browser has it: Safari before 16 doesn't).
 function timeout(ms) {
