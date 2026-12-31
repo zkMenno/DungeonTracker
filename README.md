@@ -219,7 +219,7 @@ The core repository is AGPL and runs complete on its own (#651). Optional extras
   (cd server && go build -overlay /tmp/ov.json -o <out> .)
   ```
   The `Dockerfile`'s `mods` stage does the same. Note: `tools/devserver.sh` and `tools/verify.sh` build the public core only (a module's Go code requires the overlay build above; its hooks alone run without it).
-- **CI & live:** `deploy.yml` checks out `zkMenno/DungeonTracker-supporters` into `modules/supporters` when the `SUPPORTERS_DEPLOY_KEY` secret is set (read-only deploy key). Without it, the public build ships.
+- **CI & live:** `deploy.yml` checks out `zkMenno/DungeonTracker-supporters` into `modules/supporters` when the `SUPPORTERS_DEPLOY_KEY` secret is set (read-only deploy key). Without it, the public build ships. The saved image cache holds the public build only: `build-deploy` saves it before the module is checked out (`tools/test/cache-check.js`).
 - **Test:** `tools/test/web/moduletest.sh` (needs Go; on GitHub a skipped Go test fails the run) builds an invented module into a server, verifies each part responds, and confirms the public build includes none.
 
 ---
