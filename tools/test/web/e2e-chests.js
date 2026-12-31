@@ -176,7 +176,7 @@ const { ok, call, until } = watch;
     await call(c, '/api/chests/' + w + '/open', {}); await call(d, '/api/chests/' + w + '/open', {}); await until(a1, id => !document.querySelector('#chestbox [data-chest="' + id + '"] .chopen'), w);
     await a1.evaluate(() => scrollTo(0, 500)); await a1.evaluate(id => chGo(id), w); ok('…somebody opened it meanwhile: Open only brings it in sight', await inView(a1, w)); await clear();
     for (const [vw, dark] of [[320, false], [390, true], [1280, false]]) { await a1.setViewportSize({ width: vw, height: 844 }); await a1.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await a1.evaluate(() => { scrollTo(0, 500); });
-      await a1.evaluate(() => gearToast('A chest for the party: The Sunken Reliquary of Saint Aldric Vne', () => {}, 'Open')); const f = watch.shot('chest-news-' + vw + (dark ? '-dark' : '') + '-long.png'); await a1.screenshot({ path: f }); shots.push(f);
+      await a1.evaluate(() => gearToast('A chest for the party: The Sunken Reliquary of Saint Aldric Vne', () => {}, 'Open')); await watch.still(a1); const f = watch.shot('chest-news-' + vw + (dark ? '-dark' : '') + '-long.png'); await a1.screenshot({ path: f }); shots.push(f);
       ok('…a 40-character name fits at ' + vw + ' px', await a1.evaluate(() => { const r = document.querySelector('.geartoast').getBoundingClientRect(), b = document.querySelector('.geartoast button').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && b.right <= r.right && b.height >= 44; })); } }
   const errs = [a1, a2, c, d].flatMap(p => p.errs).filter(e => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch|ERR_NETWORK|offline/i.test(e));
   ok('no page errors', !errs.length, errs.slice(0, 5));

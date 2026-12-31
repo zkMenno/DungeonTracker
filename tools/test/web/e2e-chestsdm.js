@@ -96,7 +96,7 @@ const OUT = process.env.OUT || '/tmp/verify';
     ok('Hand out with one of two still to choose: names her, says what stays, hands nothing out (#1236)', /^Still to choose: Kestra[^.]*\. What nobody takes stays in the chest\./.test(await ask(d, ch.id)) && !/Pip/.test(await ask(d, ch.id)) && await state(ch.id) === 'open', await ask(d, ch.id));
     for (const w of [1280, 390, 320]) { await d.setViewportSize({ width: w, height: 844 }); await d.click('[data-chno]'); await d.click('[data-chgive]'); await watch.still(d);
       ok('…at ' + w + ' px both answers are in sight, 44 px high, nothing wider than the page', await d.evaluate(() => ['[data-chno]', '[data-chgive]'].every(s => { const n = document.querySelector('.npcask ' + s), r = n.getBoundingClientRect(); return r.height >= 44 && n.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }) && document.documentElement.scrollWidth <= innerWidth));
-      await d.screenshot({ path: OUT + '/chestsdm-ask-' + w + '.png' }); await d.emulateMedia({ colorScheme: 'dark' }); await d.screenshot({ path: OUT + '/chestsdm-ask-' + w + '-dark.png' }); await d.emulateMedia({ colorScheme: 'light' }); }
+      await d.screenshot({ path: OUT + '/chestsdm-ask-' + w + '.png' }); await d.emulateMedia({ colorScheme: 'dark' }); await watch.still(d); await d.screenshot({ path: OUT + '/chestsdm-ask-' + w + '-dark.png' }); await d.emulateMedia({ colorScheme: 'light' }); }
     await d.setViewportSize({ width: 1280, height: 900 });
     await d.click('[data-chno]'); ok('…Cancel: the chest stays open', !(await ask(d, ch.id)) && await state(ch.id) === 'open');
     await d.click('[data-chgive]'); await d.click('[data-chgive]');
