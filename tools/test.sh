@@ -115,7 +115,7 @@ t(){ local name=$1 desc=$2; shift 2
   # Shell functions (go_portrait) run as they are: timeout can't start them.
   local lim=(); [ "$(type -t "$1")" = function ] || lim=(timeout --foreground -k 30 "${STEP_MAX:-1800}")
   while :; do
-    "${lim[@]}" "$@" | grep -v '^PASS'; r=${PIPESTATUS[0]}
+    "${lim[@]}" "$@" | awk -v n="$name" -v s0="$(date +%s)" '/^PASS/{c++;next}{print;fflush()}END{srand();printf "(%s: %d checks passed, %d s)\n",n,c,srand()-s0}'; r=${PIPESTATUS[0]}
     if [ ${#lim[@]} -gt 0 ] && { [ "$r" = 124 ] || [ "$r" = 137 ]; }; then
       echo "FAIL $name: still running after ${STEP_MAX:-1800} s, stopped (STEP_MAX; #377)"; break; fi
     [ "$r" = 0 ] && break
