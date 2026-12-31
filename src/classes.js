@@ -592,8 +592,6 @@ const CLASS_MODULES = {
       'Bardic Inspiration': D => ({ emoji:'🎵', die:D.biDie, terms:['Bardic Inspiration','Cutting Words'], buttons: bardButtons(D) })
     }
   },
-  // ---- Species ----
-  // Goliath: Large Form as an on/off tracker
   // ---- Divine Favor on 2024 rules: no concentration, so its cast (§8b castAt) switches a state on (#1250). The 2014 one goes by
   // concentration (CONC_HITS, §8), under the same key: never both ----
   'Divine Favor': {
@@ -601,6 +599,8 @@ const CLASS_MODULES = {
     actives: () => [{ key:'favor', chip:'☀️ Divine Favor', off:'End', desc:'<b>+1d4</b> radiant on every hit with a weapon (added for you). Lasts 1 minute.' }],
     riders: w => S.active.favor && !w.spell && !w.unarmed ? [{ key:'favor', label:'Divine Favor', emoji:'☀️', dice:'1d4', type:'Radiant', auto:true, note:'Every hit with a weapon deals 1d4 more while Divine Favor lasts.' }] : []
   },
+  // ---- Species ----
+  // Goliath: Large Form as an on/off tracker
   Goliath: {
     match: d => /goliath/i.test(d.race && d.race.name || ''),
     derive: x => { const l = x.act('Activate Large Form'); return { largeForm: l ? { max: l.max || 1, used: l.used } : null }; },

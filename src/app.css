@@ -1073,6 +1073,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll .ln.hang .lb{min-width:5.5em;padding-left:1.35em;text-indent:-1.35em}
 .roll .ln.hang .lnv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;min-width:0}
 .roll .ln.hang .rn{grid-column:2;padding-left:0}
+/* a small phone: an extra's name takes the whole first line, its dice go under it ("Improved / Divine / Smite", #1250) */
+@media (max-width:350px){.roll .ln.rid.hang{grid-template-columns:minmax(0,1fr)} .roll .ln.rid.hang .lnv{padding-left:1.35em} .roll .ln.rid.hang .rn{grid-column:1;padding-left:1.35em}}
 /* --roll-hit: the hit step's blue; --roll-on: text on it (light and dark) */
 /* roll card accents: brass vanished on the parchment card, so they turn oxblood-orange (light enough on the dark card,
    deep enough on the parchment one, for 4.5:1: tools/contrast-audit.js) */
