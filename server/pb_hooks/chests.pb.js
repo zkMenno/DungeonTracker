@@ -22,6 +22,10 @@ routerAdd("GET", "/api/chests", (e) => {
   const dm = C.dmLike($app, T, me);
   if (!dm) { try { $app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: T.id, me }); } catch (_) { throw new NotFoundError("{{plain:server.chest.gone}}"); } }
   const seats = C.seatsOf($app, T), ch = String(e.request.url.query().get("char") || "");
+  // char is the caller's own and doesn't sit here any more (#1265): the 404 tells that sheet, also when the player has another
+  // character here or runs the table. Anybody else's char answers as before, so nobody learns who sits here Hidden
+  if (ch && !$app.countRecords("memberships", $dbx.hashExp({ table: T.id, character: ch }))) { const c = require(`${__hooks}/table_utils.js`).charRow($app, ch);
+    if (c && c.getString("owner") === me) throw new NotFoundError("{{plain:server.chest.gone}}"); }
   const chests = $app.findRecordsByFilter("table_chests", dm ? "table = {:t}" : "table = {:t} && state != 'draft'", "created", C.MAX.chests, 0, { t: T.id })
     .map(r => C.view($app, T, r, me, dm, seats, ch));
   return e.json(200, { chests, dm });

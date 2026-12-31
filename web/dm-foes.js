@@ -505,6 +505,16 @@
       if (holds(tid)) return sendNow(tid);
       navigator.locks.request(lockName(tid), { ifAvailable: true }, l => l ? sendNow(tid) : null).catch(() => {});
     }
+    // Roll initiative was still rolling when the DM left campaign tid (#1265): that roll's row gets its enemies in the saved
+    // fight, or (on: false, a Hidden enemy linked before a roll that never came) loses them. Under the campaign's lock, so never while another tab holds the fight (5 seconds at most to get it)
+    function linkLeft(tid, key, ids, on, ok){
+      const put = () => { if (!ok()) return; syncF(tid); const f = cleanFight(getJ('dm-foes-fight-' + tid)), was = f.init[key] || [];
+        const now = on ? Array.from(new Set(was.concat(ids.filter(i => f.copies.some(c => c.id === i))))) : was.filter(i => !ids.includes(i)); if (now.length === was.length) return;
+        f.init[key] = now; H.store.set('dm-foes-fight-' + tid, JSON.stringify(f)); fightChanged(tid); };
+      if (!LOCKS) return put();
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 5000);
+      navigator.locks.request(lockName(tid), { signal: ac.signal }, () => { clearTimeout(t); put(); }).catch(() => {});
+    }
     async function sendNow(tid){
       if (busy.fight[tid]) return;
       const x = F(tid); if (!x.dirty) return;
@@ -564,7 +574,7 @@
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, release, seek, take, holds, turnOwed, isRead, saveNow: () => { clearTimeout(T.fight[S.tid]); fightSend(S.tid); }, unsaved: () => diskDirty(S.tid), st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, release, seek, take, holds, turnOwed, isRead, saveNow: () => { clearTimeout(T.fight[S.tid]); fightSend(S.tid); }, unsaved: tid => diskDirty(tid || S.tid), linkLeft, st };
   };
 
   const alive = c => c.hp > 0;

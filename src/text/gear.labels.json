@@ -569,6 +569,7 @@
       "The DM's chest on a seated player's sheet (#297): closed, open with its items, handed out."
     ],
     "open": "Chest card: the button that opens a placed chest for the whole table",
+    "news": "Short message on a scrolled sheet when the DM places a chest (its button is Open)",
     "closed": "Chest card: the line under a closed chest's name",
     "modeEach": "Chest card: the share mode One each",
     "modeParty": "Chest card: the share mode Party loot",
