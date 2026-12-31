@@ -4,7 +4,7 @@
 // invented sorcerer-warlock-bard fixture (Kestra Galeborn) with an invented item added on D&D Beyond's side: the Items
 // summary names the new item; the Items section is open as the window opens, its rows reachable; the new row comes
 // first, tinted, with a "New on D&D Beyond" tag; four new items are counted instead of named; a sync with only
-// changed items keeps Items folded shut as before. Screenshot: the window at 390 px, light and dark.
+// changed items opens too when the list is short (#1235). Screenshot: the window at 390 px, light and dark.
 // Run: node tools/test/sync-new-items.js (after node tools/build.js).
 const path = require('path');
 const { check, withBrowser, openSheet, fixtureSheet, OUT } = require('./lib');
@@ -43,7 +43,7 @@ withBrowser(async browser => {
       check('four new items are counted, not named', !!many && /^4 new items/.test(many.sum), many && many.sum);
       await openSync(p, `b.inventory[1].equipped = !b.inventory[1].equipped;`);
       const none = await look(p);
-      check('only changed items: Items stays folded shut, as before', !!none && none.shut && none.inert && none.exp === 'false', none);
+      check('only changed items: a short list opens too (#1235)', !!none && !none.shut && !none.inert && none.exp === 'true', none);
     }
     check(theme + ': no page errors', !p.errs.length, p.errs); await p.close2();
   }
