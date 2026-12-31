@@ -14,10 +14,10 @@
 //      character, as on his sheet), and they hand it out. Delete asks first in place; Cancel keeps it, Delete deletes.
 //   Another table (the picker, Make the table), a link, and the chest form's Cancel, Edit on another and Place ask first
 //   when there is unsaved text in an item or a chest (#1159).
-//   5. Phone widths: nothing wider than the page at 390 and 320 px; no page errors anywhere.
+//   5. Phone widths: nothing wider than the page at 390 and 320 px, and Tab never leaves the focus under the dice bar (#1280); no page errors anywhere.
 //   Screenshots (chestsdm-*.png in $OUT): the list with "not given" lines at 1280, 390 and 320, light and dark; the form.
 // Run: node tools/test/web/e2e-chestsdm.js [server URL], or through bash tools/verify.sh e2e-chestsdm.
-const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), fs = require('fs');
+const { chromium } = require('playwright'), watch = require('./watch'), dmTab = require('./dmtab'), fs = require('fs'), { auditCovered } = require('../focus-rings');
 const OUT = process.env.OUT || '/tmp/verify';
 (async () => {
   const { ok, call, B } = watch;
@@ -100,6 +100,7 @@ const OUT = process.env.OUT || '/tmp/verify';
       await d.setViewportSize({ width: w, height: 844 });
       const over = await d.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll('#dmchests *')].some(e => e.getBoundingClientRect().right > innerWidth + 1));
       ok('the Chests card at ' + w + ' px: nothing wider than the page', !over);
+      const cov = await auditCovered(d, '.dmdock'); ok('Items at ' + w + ' px: no control takes the focus under the dice bar (#1280, ' + cov.count + ' stops)', cov.count > 10 && !cov.under.length, cov);
       await shots(d, 'list-' + w);
     }
     await d.setViewportSize({ width: 1280, height: 900 });

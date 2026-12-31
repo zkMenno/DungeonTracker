@@ -598,9 +598,10 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 .partyscroll{overflow-x:auto;overscroll-behavior-x:contain;margin:0 -16px 24px;padding:24px 16px 0;scrollbar-width:none}
 .partyscroll::-webkit-scrollbar{display:none}
 .partyscroll .party{--harbour:url("/media/landing/party-harbour-city-phone.webp");width:820px;max-width:none;margin:0}   /* a third of the bytes: 1400 px wide for a box that is always 820 (#1105) */
-/* the art is about 2.3× the drawn size (Menno, 19 Dec); the arrow says "there is more" and fades at the last hero */
+/* the art is about 2.3× the drawn size (Menno, 19 Dec); the arrow says "there is more" and fades at the last hero;
+   it lies on the dark painting in both modes, so it keeps the dark mode's brass (#1282) */
 .partywrap{position:relative}
-.partymore{display:grid;place-items:center;position:absolute;right:-4px;top:38%;z-index:1;width:44px;height:44px;padding:0;
+.partymore{--brass:#E2B04A;display:grid;place-items:center;position:absolute;right:-4px;top:38%;z-index:1;width:44px;height:44px;padding:0;
   border:1px solid var(--brass);border-radius:50%;background:rgba(10,8,6,.66);color:var(--brass);font-size:22px;line-height:1;cursor:pointer;
   box-shadow:0 4px 14px rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent;touch-action:manipulation;
   transition:opacity var(--t-small) var(--ease-out),transform var(--t-press) var(--ease-out),background-color var(--t-small) ease}

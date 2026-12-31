@@ -60,12 +60,12 @@ function placePeek(el){
 function clearPeek(el){ if (!el) return; el.classList.remove('peek'); el.style.top = el.style.transform = el.style.transition = el.style.opacity = el.style.clipPath = ''; }
 // Slide both panels to the end: cur from fromDx to -dir·(w+gap) (off screen), next from dir·(w+gap)+fromDx to 0.
 // dir 1 = forward (next comes from the right). fromDx is where a swipe left them. The duration scales with the
-// distance still to go (140–320 ms); done runs just after.
+// distance still to go (140 to 280 ms, --t-sheet); done runs just after.
 // The running slide's end, so a tap during it can finish it at once and go on (DESIGN.md §4: never drop input).
 let slideT = 0, slideFin = null;
 function slideTo(cur, next, dir, fromDx, w, done){
   const dist = w + SLIDE_GAP, left = Math.abs(-dir*dist - fromDx) / dist;
-  const ms = Math.round(140 + 180 * Math.min(1, left));
+  const ms = Math.round(140 + 140 * Math.min(1, left));
   const ease = EASE.out;
   [cur, next].forEach(el => { el.style.transition = 'transform '+ms+'ms '+ease; });
   cur.getBoundingClientRect();
@@ -85,14 +85,14 @@ function finishSlide(cur, next, k, off){
   animating = false;
 }
 // Go to tab k with a slide. dir (1 forward, -1 back) defaults to the tab's position relative to the open one.
-// Closes any tooltip first. With reduced motion (or a missing panel) it just switches.
+// Closes any tooltip first. With reduced motion, from a key (Enter on a tab: keyNow, #1283) or with a missing panel it just switches.
 function goTab(k, dir){
   if (animating && slideFin) { clearTimeout(slideT); const f = slideFin; slideFin = null; f(); }   // a tap mid-slide: land it now, then go on
   if (animating || k === ui.tab) return;
   const v = visTabs(); if (dir == null) dir = v.indexOf(k) > v.indexOf(ui.tab) ? 1 : -1;
   const cur = document.querySelector('.panel.on'), next = panelOf(k);
   closeTip();
-  if (!cur || !next || reduceMotion()) { showTab(k); keepPanesInView(); return; }
+  if (!cur || !next || keyNow || reduceMotion()) { showTab(k); keepPanesInView(); return; }
   animating = true;
   const w = cur.offsetWidth || window.innerWidth;
   const off = placePeek(next);
