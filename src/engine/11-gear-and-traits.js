@@ -1260,6 +1260,7 @@ function gearToast(text, undo, word){
   document.querySelectorAll('.toast.geartoast').forEach(t => t.remove());
   const t = document.createElement('div'); t.className = 'toast geartoast'; t.setAttribute('role', 'status');
   const s = document.createElement('span'); s.textContent = text; t.appendChild(s);
+  if (word) s.className = 'two';
   if (undo && !VIEW) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'gundo'; b.textContent = word || '{{plain:gear.drop.undo}}';
     if (!word) b.setAttribute('aria-label', '{{plain:gear.drop.undoName name='+text+'}}');

@@ -571,6 +571,7 @@ details.hbmore>summary:focus-visible{outline:2px solid var(--brass);outline-offs
 .chests .dmmsg:empty{display:none}
 .chlist,.chitems,.chwhy,.chlines,.chfound{list-style:none;margin:0;padding:0;display:grid;gap:4px;min-width:0}
 .chlist{gap:8px}
+.chrow .npcask>span{text-align:left}   /* a question of two lines or more starts where the row's words start (#1236) */
 .chrow{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--r-box);background:var(--raised)}   /* a raised row, as an item's (#1112) */
 @media (max-width:22em){ .chrow .btn{padding-inline:12px} }   /* Delete, Edit and Place in one row at 320 px */
 .chhead{display:grid;min-width:0}

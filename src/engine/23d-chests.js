@@ -38,7 +38,7 @@ function chTake(list){
   if (handed && typeof giftsLoad === 'function') giftsLoad();
   if (fresh.length) chTell(fresh[0].id);
 }
-// ── A chest whose card is out of sight (#1236): "A chest for the party: Bandit loot", with Open, on every tab ──
+// ── A chest whose card is out of sight (#1236): "New chest: Bandit loot", with Open, on every tab ──
 // It waits for an open window (a tap there would open the chest behind it) and for another note's Undo.
 const chEl = id => [...document.querySelectorAll('#chestbox .chestcard')].find(x => x.dataset.chest === id);
 function chInSight(el){

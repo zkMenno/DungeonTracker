@@ -1888,6 +1888,7 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
   box-sizing:border-box;padding:10px 16px;border-radius:24px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:1rem;line-height:1.4;text-align:center}   /* (24px: a pill on one line; the corners stay off the words on two or more) */
 /* a gear toast with Undo (H13-1): the note and its button on one line, the button on the right, 44 px to tap */
 .toast.hasundo{display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;text-align:left}
+.toast .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}   /* a chest's name (#1236): two lines at most, so the numbers under it stay readable on a small phone */
 .toast .gundo{flex:none;min-height:44px;margin:0 -2px 0 0;padding:0 16px;border:1px solid color-mix(in srgb,var(--bg) 45%,transparent);border-radius:999px;background:transparent;color:var(--bg);font:inherit;font-weight:700;cursor:pointer;transition:background-color .15s}
 .toast .gundo:active{background:color-mix(in srgb,var(--bg) 18%,transparent)}
 .toast .gundo:focus-visible{outline:2px solid var(--bg);outline-offset:-2px}

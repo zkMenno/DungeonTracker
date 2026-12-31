@@ -160,7 +160,7 @@ const { ok, call, until } = watch;
     const slow = [];
     for (const k of tabs) {
       await a1.evaluate(k => { goTab(k); }, k); await until(a1, k => ui.tab === k && !animating, k); await a1.evaluate(() => scrollTo(0, 500)); if (await a1.evaluate(() => scrollY) < 230) continue;
-      const t1 = Date.now(), id = await place('Bandit loot'); if (!await noted(a1, 'A chest for the party: Bandit loot')) slow.push([k, Date.now() - t1, await note(a1)]);
+      const t1 = Date.now(), id = await place('Bandit loot'); if (!await noted(a1, 'New chest: Bandit loot')) slow.push([k, Date.now() - t1, await note(a1)]);
       if (k === tabs[0]) await a1.screenshot({ path: watch.shot('chest-news-390.png') });
       if (k === tabs[tabs.length - 1]) { const r = await a1.evaluate(() => { const x = document.querySelector('.geartoast button').getBoundingClientRect(); return x.height; });
         await a1.click('.geartoast button'); ok('Open in the message (44 px) opens the chest and brings its card in sight', r >= 44 && await until(a1, id => document.querySelectorAll('#chestbox [data-chest="' + id + '"] .chitem').length === 1, id, 5000) && await inView(a1, id) && !(await note(a1))); }
@@ -176,8 +176,8 @@ const { ok, call, until } = watch;
     await call(c, '/api/chests/' + w + '/open', {}); await call(d, '/api/chests/' + w + '/open', {}); await until(a1, id => !document.querySelector('#chestbox [data-chest="' + id + '"] .chopen'), w);
     await a1.evaluate(() => scrollTo(0, 500)); await a1.evaluate(id => chGo(id), w); ok('…somebody opened it meanwhile: Open only brings it in sight', await inView(a1, w)); await clear();
     for (const [vw, dark] of [[320, false], [390, true], [1280, false]]) { await a1.setViewportSize({ width: vw, height: 844 }); await a1.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await a1.evaluate(() => { scrollTo(0, 500); });
-      await a1.evaluate(() => gearToast('A chest for the party: The Sunken Reliquary of Saint Aldric Vne', () => {}, 'Open')); await watch.still(a1); const f = watch.shot('chest-news-' + vw + (dark ? '-dark' : '') + '-long.png'); await a1.screenshot({ path: f }); shots.push(f);
-      ok('…a 40-character name fits at ' + vw + ' px', await a1.evaluate(() => { const r = document.querySelector('.geartoast').getBoundingClientRect(), b = document.querySelector('.geartoast button').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && b.right <= r.right && b.height >= 44; })); } }
+      await a1.evaluate(() => gearToast('New chest: The Sunken Reliquary of Saint Aldric Vne', () => {}, 'Open')); await watch.still(a1); const f = watch.shot('chest-news-' + vw + (dark ? '-dark' : '') + '-long.png'); await a1.screenshot({ path: f }); shots.push(f);
+      ok('…a 40-character name fits at ' + vw + ' px', await a1.evaluate(() => { const r = document.querySelector('.geartoast').getBoundingClientRect(), b = document.querySelector('.geartoast button').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && b.right <= r.right && b.height >= 44 && r.height <= 60; })); } }
   const errs = [a1, a2, c, d].flatMap(p => p.errs).filter(e => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch|ERR_NETWORK|offline/i.test(e));
   ok('no page errors', !errs.length, errs.slice(0, 5));
   console.log('shots: ' + shots.join(' '));
