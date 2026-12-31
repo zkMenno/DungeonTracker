@@ -8,6 +8,11 @@
 //   3 two quick presses count twice (two keys); take, put back, take again ends with the item taken
 //   4 an enemy's HP on the DM's map: the browser's own request sent again counts once, also with another press in between;
 //     damage and then Hide before the answer: both stay
+//   5 a press that makes something (#1207), for each kind: a campaign, its new code, the screen link, an item, a chest, an
+//     NPC, a journal note, a note, a sticker, a scene, a handout, a cover, a spell area, a map, a handout picture, an own
+//     sticker, an NPC shown, feedback (without and with a picture) and a table made from a sheet. The first answer
+//     dropped: one record, the page shows it. Both dropped: "may have gone through", still one, and the page shows it.
+//     A picture the server is too busy for (503) isn't sent again; two real presses on a cover and a spell area make two
 // Run: bash tools/verify.sh e2e-once. Screenshots: once-*.png in $OUT.
 const { chromium } = require('playwright'), watch = require('./watch'), B = watch.B, { ok, call, until } = watch;
 const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = '1081762489', BOW = '1081762491';
@@ -17,14 +22,25 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
   const rows = async (col, f) => (await adm('/api/collections/' + col + '/records?perPage=200&filter=' + encodeURIComponent(f))).items || [];
   const t = Date.now(), O = { extraHTTPHeaders: watch.OWN }, PHONE = { width: 390, height: 844 };
   // the next requests of page p to path (POST): n answers dropped after the server did the work, then `then` (a status) or
-  // the real answer. hang: the first answer never comes. → {keys: each request's key, off()}
-  const drop = async (p, path, n, { then, hang } = {}) => {
-    const keys = [], re = new RegExp(path + '$'), f = async r => {
-      if (r.request().method() !== 'POST') return r.continue();
-      const i = keys.push((r.request().postDataJSON() || {}).once);
+  // the real answer. hang: the first answer never comes. reads: leave the route's own list reads alone.
+  // → {keys: each request's key, last(): the answer of the one after the dropped ones is in, off()}
+  const drop = async (p, path, n, { then, hang, reads } = {}) => {
+    let got; const keys = [], last = new Promise(k => { got = k; }), re = new RegExp(path + '$'), f = async r => {
+      const b = r.request().method() === 'POST' && (r.request().postDataJSON() || {}); if (!b || (reads && /^(list|own)$/.test(b.op))) return r.continue();
+      const i = keys.push(b.once);
       if (i <= n) { await r.fetch(); return hang ? undefined : r.abort('connectionreset'); }
-      return then ? r.fulfill({ status: then, contentType: 'application/json', body: JSON.stringify({ status: then, message: 'Refused by the test.', data: {} }) }) : r.continue(); };
-    await p.route(re, f); return { keys, off: () => p.unroute(re, f) };
+      return then ? r.fulfill({ status: then, contentType: 'application/json', body: JSON.stringify({ status: then, message: 'Refused by the test.', data: {} }) }) : reads ? r.fetch().then(a => r.fulfill({ response: a })).then(got) : r.continue(); };
+    await p.route(re, f); return { keys, last: () => Promise.race([last, new Promise(k => setTimeout(k, 20000))]), off: () => p.unroute(re, f) };
+  };
+  // the same for a form (a picture), inside the page: a browser doesn't hand a test the bytes of a file on its way out. A key
+  // counts only as the form's first field, since the server stops reading at the file
+  const dropForm = async (p, path, n, { then } = {}) => {
+    await p.evaluate(([path, n, then]) => { const real = window.__fetch = window.__fetch || window.fetch, keys = window.__keys = [];
+      window.fetch = async (u, o) => { if (!o || o.method !== 'POST' || new URL(u, location).pathname !== path) return real(u, o);
+        const i = keys.push([...o.body.keys()][0] === 'once' ? o.body.get('once') : 'no key first');
+        if (i <= n) { await real(u, o); throw new TypeError('Failed to fetch'); }
+        return then ? new Response(JSON.stringify({ status: then, message: 'Busy, says the test.', data: {} }), { status: then, headers: { 'content-type': 'application/json' } }) : real(u, o).finally(() => { keys.in = true; }); }; }, [path, n, then]);
+    const w = { keys: [], last: () => until(p, () => window.__keys.in, null, 20000), off: async () => { w.keys = await p.evaluate(() => { window.fetch = window.__fetch; return window.__keys; }); } }; return w;
   };
   const same = k => k.length === 2 && /^[a-z0-9]{20}$/.test(k[0]) && k[0] === k[1];
   try {
@@ -145,6 +161,116 @@ const UNSURE = /No answer from the server\. It may have gone through/, DAGGER = 
     ok('1 a request, its answer lost: one request', same(w.keys) && (await gifts('ask=true')).length === 1, [w.keys, (await gifts('ask=true')).length]); await w.off();
     // out of the shared campaign again: each run on one server added two names to every "Who gets it?"
     for (const p of [pip, cor]) await adm('/api/collections/characters/records/' + p.cid, 'PATCH', { verified: false });
+
+    // ── 5: a press that makes something (#1207) ──
+    const has = (p, sel, text, ms) => until(p, ([s, t]) => [...document.querySelectorAll(s)].some(e => e.textContent.includes(t)), [sel, text], ms || 15000);
+    const none = async (p, sel) => !await p.evaluate(s => [...document.querySelectorAll(s)].some(e => /No answer from the server/.test(e.textContent)), sel);
+    // k: {n: its name, p: the page, path, form: a picture, press(name): makes one called `name`, count(name): how many are
+    // stored, shown(name): the page has it, said: where the line appears}
+    const twice = async k => {
+      const cut = k.form ? dropForm : drop, line = k.line || UNSURE;
+      for (const [n, name] of [[1, k.n + ' one ' + t], [2, k.n + ' two ' + t]]) {
+        if (k.said === '#btoasts') await k.p.evaluate(() => { document.querySelector('#btoasts').textContent = ''; });   // (the last one's line is up for 4 s)
+        const w = await cut(k.p, k.path, n, { reads: true }); await k.press(name); if (n === 1) await w.last();
+        const told = n === 1 || await said(k.p, k.said, line, 20000), there = !k.shown || await k.shown(name), quiet = n === 2 || await none(k.p, k.said); await w.off();
+        const c = await k.count(name);
+        ok('5 ' + k.n + (n === 1 ? ', its answer lost: sent again with the same key, one made, and the page shows it' : ', both answers lost: "may have gone through", one made, and the page shows it'),
+          told && there && quiet && same(w.keys) && c === 1, { told, there, quiet, keys: w.keys, count: c, says: await k.p.evaluate(s => [...document.querySelectorAll(s)].map(e => e.textContent).join(' | ').slice(-300), k.said) });
+        if (n === 2 && k.shot) for (const v of [{ width: 390, height: 844 }, k.p.viewportSize()]) { await k.p.setViewportSize(v); await watch.still(k.p); await k.p.evaluate(([s, r]) => { const e = [...document.querySelectorAll(s)].filter(x => new RegExp(r).test(x.textContent)).pop(); if (e) e.scrollIntoView({ block: 'center' }); }, [k.said, line.source]); await k.p.screenshot({ path: watch.shot('once-new-' + k.shot + '-' + v.width + '.png') }); }
+        if (k.after) await k.after();
+      }
+    };
+    const named = (col, field = 'name') => async name => (await rows(col, field + '="' + name + '"')).length;
+    const T = 'table="' + tid + '"', dmTab = require('./dmtab');
+    // DM Tools: a campaign, its code, the screen link
+    await d.goto(B + '/dm'); await d.waitForSelector('#dmmake');
+    await twice({ n: 'A campaign', p: d, path: '/api/tables', said: '#dmmake .dmmsg', shot: 'campaign', count: named('tables'),
+      press: async name => { await d.fill('#dmname', name); await d.click('#dmmakego'); },
+      shown: async name => name.includes(' one ') ? await has(d, '.dmname', name) && (await watch.toList(d), await d.waitForSelector('#dmmake'), true) : has(d, '.dmcamp', name) });
+    await watch.openTable(d, 'settings', tid);
+    for (const n of [1, 2]) {
+      const was = (await rows('tables', 'id="' + tid + '"'))[0].code; w = await drop(d, '/api/tables/code', n);
+      await d.click('#dmnewcode'); await d.click('#dmaskyes'); const told = await said(d, '.dmtable .dmmsg', n === 1 ? /./ : UNSURE, 20000); await w.off();
+      const now = (await rows('tables', 'id="' + tid + '"'))[0].code;
+      ok('5 a new campaign code, ' + (n === 1 ? 'its answer lost' : 'both answers lost') + ': changed, and the page shows the one stored', told && now !== was && same(w.keys) && await has(d, '.dmtable code', now) && (n === 2 || await none(d, '.dmtable')), [w.keys, was, now, await d.textContent('.dmtable')]); }
+    await d.waitForSelector('#dmblink, #dmblinkend'); const links = async () => (await rows('board_links', T + ' && revoked=false')).length;
+    const linkBtn = async () => { if (!await d.$('#dmblink')) { await d.click('#dmblinkend'); } await d.waitForSelector('#dmblink:not([disabled])'); };
+    for (const n of [1, 2]) { await linkBtn(); w = await drop(d, '/api/board/link', n); await d.click('#dmblink'); const told = n === 1 || await said(d, '.dmboard', UNSURE, 20000); await d.waitForSelector('#dmblinkend', { timeout: 20000 }).catch(() => {}); await w.off();
+      ok('5 a screen link, ' + (n === 1 ? 'its answer lost: one link, its code on the page' : 'both answers lost: it says so, and that one link is on'), told && same(w.keys) && await links() === 1 && !!await d.$('#dmblinkend') && (n === 2 || !!await d.$('.dmboard .dmcodev, .dmboard code')), [w.keys, await links(), await d.textContent('.dmboard').catch(() => '')]); }
+    // items, chests, NPCs, notes
+    await watch.openTable(d, 'items', tid);
+    await twice({ n: 'An item', p: d, path: '/api/homebrew', said: '#dmitems .dmmsg', shot: 'item', count: named('homebrew_items'), shown: name => has(d, '.hbrow', name),
+      press: async name => { await d.click('#hbnew'); await d.fill('#hbname', name); await d.click('#hbsave'); }, after: async () => { await d.click('#hbclose'); if (await d.$('#hbleaveyes')) await d.click('#hbleaveyes'); } });
+    await twice({ n: 'A chest', p: d, path: '/api/chests', said: '#dmitems .dmmsg', count: named('table_chests'), shown: name => has(d, '.chrow', name),
+      press: async name => { await d.click('#chnew'); await d.fill('#chname', name); await d.click('#chsave'); }, after: async () => { if (await d.$('#chclose')) await d.click('#chclose'); if (await d.$('#chleaveyes')) await d.click('#chleaveyes'); } });
+    await dmTab(d, 'npcs');
+    await twice({ n: 'An NPC', p: d, path: '/api/npcs', said: '#dmnpcs .dmmsg', count: named('npcs'), shown: name => has(d, '.npcrow', name),
+      press: async name => { await d.click('#npcnew'); await d.fill('#npcname', name); await d.click('#npcsave'); }, after: async () => { await d.click('#npcclose'); if (await d.$('#npcleaveyes')) await d.click('#npcleaveyes'); } });
+    const shows = async () => (await rows('board_handouts', T)).length, npcShow = async (what, path) => { for (const n of [1, 2]) { const was = await shows(); w = await drop(d, path, n); await d.click('#npcshow'); const told = await said(d, '#dmnpcs .dmmsg', n === 1 ? /Shown to the table/ : UNSURE, 20000); await w.off();
+      ok('5 ' + what + ' shown to the table, ' + (n === 1 ? 'its answer lost' : 'both answers lost') + ': one handout', told && same(w.keys) && await shows() === was + 1, [w.keys, was, await shows(), await d.$$eval('#dmnpcs .dmmsg', l => l.map(e => e.textContent))]); } };
+    await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'npcs'); await d.click('.npcrow:has-text("An NPC one")'); await d.waitForSelector('#npcshow:not([disabled])'); await npcShow('an NPC', '/api/board/handout');
+    { const id = (await rows('npcs', 'name="An NPC one ' + t + '"'))[0]; await d.evaluate(async ([id, up]) => { const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').fillRect(0, 0, 90, 90); const f = new FormData(); f.append('file', await new Promise(r => c.toBlob(r)), 'token');
+        await fetch('/api/board/map/npcpic/' + id + '?updated=' + encodeURIComponent(up), { method: 'POST', body: f, headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } }); }, [id.id, id.updated]);
+      await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'npcs'); await d.click('.npcrow:has-text("An NPC one")'); await d.waitForSelector('#npcshow:not([disabled])');
+      await npcShow('an NPC with a picture', '/api/board/handout-npc'); }
+    await dmTab(d, 'party');
+    await twice({ n: 'A journal note', p: d, path: '/api/journal', said: '#dmjournal .dmmsg', count: named('dm_journal', 'text'), shown: name => has(d, '.dmjbody', name),
+      press: async name => { await d.fill('#dmjnew', name); await d.click('#dmjadd'); } });
+
+    // the board: a note, a sticker, a scene, a handout, a cover, a spell area, and the pictures
+    await d.goto(B + '/board/' + tid); await d.waitForFunction(() => document.body.classList.contains('ready')); await d.evaluate(() => { window.DT_EDIT_IDLE = 600000; });
+    const png = Buffer.from(await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#7a8a5a'; x.fillRect(0, 0, 300, 200); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+    const file = name => ({ name: name + '.png', mimeType: 'image/png', buffer: png }), bid = (await board()).id;
+    await watch.tool(d, '#bcoverbtn'); await until(d, () => document.body.classList.contains('editmap'));
+    const covers = async () => ((await board()).covers || []).length, fx = async () => ((await board()).fx || []).length, stickers = async () => ((await board()).stickers || []).length;
+    const AREA = sp => ({ by: 'dm', sp, sh: 'sphere', a: 4, x: 6, y: 6, col: 'fire', dur: '1m' });
+    // (these have no name of their own: one more than before)
+    const more = (n, path, press, count, said, shown) => { let was = 0; return twice({ n, p: d, path, said, shown, press: async name => { was = await count(); await press(name); }, count: async () => await count() - was, after: () => idle(d) }); };
+    await more('A cover', '/api/board/cover', () => d.click('#bpanel [data-act="coveradd"][data-sh="rect"]'), covers, '#btoasts', async () => { const n = await covers(); return until(d, n => document.querySelectorAll('#bcovers .bcover').length === n, n); });
+    { const was = await covers(); await d.evaluate(() => { const b = document.querySelector('#bpanel [data-act="coveradd"][data-sh="circle"]'); b.click(); b.click(); }); await until(d, () => false, null, 300); await idle(d); ok('5 (guard) two quick presses on a cover: two', await covers() === was + 2, [was, await covers()]); }
+    await more('A spell area', '/api/board/fx', name => { d.evaluate(f => { window.BOARD.send({ op: 'place', fx: f }); }, AREA(name)); }, fx, '#btoasts', name => until(d, n => window.BOARD.state().fx.some(f => f.sp === n), name));
+    { const was = await fx(); await d.evaluate(f => { window.BOARD.send({ op: 'place', fx: f }); window.BOARD.send({ op: 'place', fx: f }); }, AREA('Web')); await until(d, () => false, null, 300); await idle(d); ok('5 (guard) two quick presses on a spell area: two', await fx() === was + 2, [was, await fx()]); }
+    let noteN = 0; const noteAt = async () => { const q = await d.evaluate(n => { window.BOARD.view.set({ cx: 0, cy: 0, sx: 640, sy: 700, z: 0.4 }); return window.BOARD.geom.toScreen(n * 600, 0); }, noteN++); await d.mouse.click(q.x, q.y, { button: 'right' }); await d.click('#bctx .bctxi >> text="Add a note here"'); await d.waitForSelector('#bcnote'); };
+    await twice({ n: 'A note', p: d, path: '/api/board/cards', said: '#bcmsg', shot: 'note', count: async name => (await rows('board_cards', 'board="' + bid + '" && text="' + name + '"')).length, shown: name => has(d, '#bcards .bcard', name),
+      press: async name => { await noteAt(); await d.fill('#bcnote', name); await d.click('[data-bc="place"]'); }, after: async () => { if (await d.$('#bcview:not([hidden]) [data-bc="shut"]')) await d.click('#bcview [data-bc="shut"]'); } });
+    await d.keyboard.press('Escape'); await watch.tool(d, '#bhobtn'); await d.waitForSelector('#bhonote');
+    await twice({ n: 'A handout', p: d, path: '/api/board/handout', said: '#bhopanel .dmmsg', shot: 'handout', count: named('board_handouts', 'note'), shown: name => has(d, '#bhopanel .bhoname', name),
+      press: async name => { await d.fill('#bhotitle', ''); await d.fill('#bhonote', name); await d.click('#bhopanel [data-ho="note"]'); } });
+    await twice({ n: 'A handout picture', p: d, form: true, path: '/api/board/handout-pic/' + tid, said: '#bhopanel .dmmsg', count: named('board_handouts', 'title'), shown: name => has(d, '#bhopanel .bhoname', name),
+      press: async name => { await d.fill('#bhotitle', name); await d.setInputFiles('#bhofile', file(name)); } });
+    await watch.tool(d, '#bskbtn'); await d.waitForSelector('#bskpanel [data-key="b:door"]:not([disabled])');
+    await more('A sticker', '/api/board/sticker', () => d.click('#bskpanel [data-key="b:door"]:not([disabled])'), stickers, '#bskpanel .bskmsg', async () => { const n = await stickers(); return until(d, n => document.querySelectorAll('#bstickers .bstk').length === n, n); });
+    await twice({ n: 'An own sticker', p: d, form: true, path: '/api/board/map/sticker', said: '#bskpanel .bskmsg', count: named('board_stickers'), shown: name => has(d, '#bskpanel .bskown', name), press: name => d.setInputFiles('#bskfile', file(name)) });
+    await watch.tool(d, '#bscbtn'); await d.waitForSelector('#bscname');
+    await twice({ n: 'A scene', p: d, path: '/api/board/scene', said: '#bscpanel .bskmsg', shot: 'scene', count: named('board_scenes'), shown: name => has(d, '#bscpanel .bscn', name),
+      press: async name => { await d.fill('#bscname', name); await d.click('#bscpanel [data-sc="save"]'); } });
+    await d.click('#bscpanel [data-sc="close"]'); await watch.tool(d, '#bmapsbtn');
+    { let was = 0; const maps = async () => (await rows('board_maps', 'board="' + bid + '"')).length;
+      await twice({ n: 'A map', p: d, form: true, path: '/api/board/map/' + tid, said: '#btoasts', count: async () => await maps() - was, press: async name => { was = await maps(); await d.setInputFiles('#bfile', file(name)); }, shown: async () => { const n = await maps(); return until(d, n => document.querySelectorAll('#bpanel .bmrow').length === n, n); } });
+      // the server is busy: nothing was saved, so it says so and the picture isn't sent again; after a lost first try it isn't sure
+      const busy = async n => { const at = await maps(), w = await dropForm(d, '/api/board/map/' + tid, n, { then: 503 }); await d.setInputFiles('#bfile', file('Busy')); const told = await said(d, '#btoasts', n ? UNSURE : /Busy, says the test/, 20000); await until(d, () => false, null, 1500); await w.off(); return { told, sent: w.keys.length, made: await maps() - at }; };
+      let r = await busy(0); ok('5 a map while the server is busy (503): its own line, sent once', r.told && r.sent === 1 && r.made === 0, r);
+      r = await busy(1); ok('5 …busy only on the second try: "may have gone through"', r.told && r.sent === 2 && r.made === 1, r); }
+
+    // feedback: without a picture the page makes the note's id, with one the form carries the key
+    const fb = async (name, shot) => { await d.evaluate(() => { const c = document.querySelector('#fbpop .fbx, #fbpop .fbx2'); if (c) c.click(); }); await until(d, () => !document.querySelector('#fbpop')); await d.evaluate(() => window.openFeedback('idea')); await d.waitForSelector('#fbpop.show');
+      if (shot) { await d.setInputFiles('#fbpop .fbfile', file('shot')); await d.waitForSelector('#fbpop .fbthumbs li img'); } await d.fill('#fbtext', name); await d.click('#fbpop .fbsend'); };
+    const MSG = /Your message may have gone through/, thanks = async name => name.includes(' two ') || await d.waitForSelector('.fbtick-big', { timeout: 15000 }).then(() => true, () => false);
+    for (const [n, name] of [[1, 'Lost note one ' + t], [2, 'Lost note two ' + t]]) { const ids = [], see = r => { if (/collections\/feedback\/records$/.test(r.url())) ids.push(r.postDataJSON().id); }; d.on('request', see); w = await drop(d, '/api/collections/feedback/records', n); await fb(name);
+      const told = n === 1 ? await thanks(name) : await said(d, '#fbpop .fberr', MSG, 20000); await w.off(); d.off('request', see); const c = await named('feedback', 'text')(name);
+      ok('5 feedback, ' + (n === 1 ? 'its answer lost: the thank-you, one note stored' : 'both answers lost: it may have gone through, one note stored'), told && c === 1 && ids.length === 2 && !!ids[0] && ids[0] === ids[1], { told, c, ids, says: await d.textContent('#fbpop') });
+      if (n === 2) for (const v of [PHONE, { width: 1280, height: 900 }]) { await d.setViewportSize(v); await watch.still(d); await d.$eval('#fbpop .fberr', e => e.scrollIntoView({ block: 'nearest' })); await d.screenshot({ path: watch.shot('once-new-feedback-' + v.width + '.png') }); } }
+    await twice({ n: 'Feedback with a picture', p: d, form: true, path: '/api/feedback/shots', said: '#fbpop .fberr', line: MSG, count: named('feedback', 'text'), shown: thanks, press: name => fb(name, true) });
+    await d.evaluate(() => { const c = document.querySelector('#fbpop .fbx, #fbpop .fbx2'); if (c) c.click(); });
+
+    // a sheet: a table made there, and its new code
+    const tablesCard = async () => { await pip.goto(B + pipPath); await pip.waitForSelector('#vitals'); await pip.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await pip.waitForSelector('#srtables'); await until(pip, () => !!SR.table && !!SR.unsub); };
+    await tablesCard();
+    const tapIt = sel => pip.$eval(sel, e => e.click());   // (the "Verify to join" card lies over the bottom of a phone)
+    await twice({ n: 'A table from a sheet', p: pip, path: '/api/tables', said: '#srtables .srtmsg', shot: 'sheet', count: named('tables'), shown: name => has(pip, '#srtables .srtname', name),
+      press: async name => { await pip.evaluate(() => { document.querySelector('.srmake').open = true; }); await pip.fill('#srname', name); await tapIt('[data-act="srtmake"]'); } });
+    { const row = (await rows('tables', 'name="A table from a sheet one ' + t + '"'))[0]; await tablesCard(); await tapIt('[data-act="srtmanage"][data-t="' + row.id + '"]'); w = await drop(pip, '/api/tables/code', 1); await tapIt('[data-act="srtcode"][data-t="' + row.id + '"]');
+      await said(pip, '#srtables .srtmsg', /./, 20000); await w.off(); const now = (await rows('tables', 'id="' + row.id + '"'))[0].code; ok('5 a new code from a sheet, its answer lost: the sheet shows the one stored', same(w.keys) && now !== row.code && await has(pip, '#srtables code', now) && await none(pip, '#srtables'), [w.keys, row.code, now]); }
     for (const p of [d, s, pip, cor]) ok('no page errors', !p.errs.filter(e => !/ERR_CONNECTION_RESET|429|409|Failed to load resource/.test(e)).length, p.errs);
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL the test stopped: ' + e.stack.split('\n').slice(0, 3).join(' | ')); process.exit(1); });

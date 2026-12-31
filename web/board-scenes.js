@@ -136,9 +136,12 @@
   }
 
   // ── The DM's Stickers panel ──────────────────────────────────────────────────────────────────────────
+  // a new sticker: a press without an answer makes one (#1207, sw-register.js onceSend)
+  const newSticker = k => window.onceSend(o.pb, '/api/board/sticker', { table: o.tid, op: 'put', st: k }, STEP_MS);
   async function put(s, signal) {
-    try { const r = await send('/api/board/sticker', { op: 'put', st: Object.assign(s.id ? { id: s.id } : {}, { s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl === true }) }, signal); o.take(r.board, r.fogged); }
-    catch (e) { if (!(signal && signal.aborted)) o.toast(errText(e), 'bad'); paint(true); }
+    const k = { s: s.s, x: s.x, y: s.y, w: s.w, r: s.r, fl: s.fl === true };
+    try { const r = await (s.id ? send('/api/board/sticker', { op: 'put', st: Object.assign({ id: s.id }, k) }, signal) : newSticker(k)); o.take(r.board, r.fogged); }
+    catch (e) { if (e.unsure || !(signal && signal.aborted)) o.toast(errText(e), 'bad'); paint(true); }
   }
   async function addSticker(key, w) {
     if (st.sk.busy) return;
@@ -147,7 +150,7 @@
     st.sk.busy = true; paintSk();
     try {
       const had = new Set((o.stickers() || []).map(s => s.id));
-      const r = await send('/api/board/sticker', { op: 'put', st: { s: key, x, y, w: w || 1, r: 0 } });
+      const r = await newSticker({ s: key, x, y, w: w || 1, r: 0 });
       o.take(r.board, r.fogged);
       const n = (r.board.stickers || []).find(s => !had.has(s.id)); if (n) st.sel = n.id;
       st.sk.msg = '';
@@ -159,7 +162,8 @@
   // one change at a time, each made from the sticker as the last answer left it (#633: Bigger then Turn tapped quickly
   // sent Turn from the old sticker, so whichever answer landed last undid the other)
   // A drag joins the same queue. A request with no answer in STEP_MS is cancelled, so it can't hold later taps or land
-  // late over them (#936); the board then repaints from the last answer.
+  // late over them (#936); the board then repaints from the last answer. A copy (a new sticker) is sent twice at most, so it
+  // holds them for two of those.
   let acting = Promise.resolve();
   const STEP_MS = 8000, cur = id => (o.stickers() || []).find(x => x.id === id);
   function queue(job) {
@@ -200,7 +204,7 @@
       f = await o.shrink(f);   // over 10 MB or 8 MP: shrunk here first (#538 job 4, web/board.js shrinkPic)
       if (!f || f.size > 10 * 1024 * 1024) throw { status: 413 };
       const fd = new FormData(); fd.append('name', name); fd.append('file', f);
-      const r = await o.pb.send('/api/board/map/sticker', { method: 'POST', body: fd, requestKey: null });
+      const r = await window.onceSend(o.pb, '/api/board/map/sticker', fd);
       st.sk.msg = ''; st.sk.busy = false; await ownList(); if (r && r.id) await addSticker('u:' + r.id);
     } catch (e) { st.sk.msg = errText(e); }
     st.sk.busy = false; paintSk();
@@ -264,7 +268,7 @@
   // ── The DM's Scenes panel ───────────────────────────────────────────────────────────────────────────
   // unsure: a load had no answer (sw-register.js onceSend). Until a read of the list succeeds, a failed one says "may have
   // gone through", not "didn't", also with the panel closed and opened again; the read that succeeds takes a failed one's line away
-  addEventListener('dt-recheck', () => { if (o && st.sc.items) list(); });
+  addEventListener('dt-recheck', () => { if (o && st.sc.items) list(); if (o && st.sk.own) ownList(); });
   async function list() {
     try { const r = await send('/api/board/scene', { op: 'list' }); st.sc.items = r.items || []; st.sc.undo = !!r.undo; st.sc.info = r; st.sc.unsure = false; if (st.sc.bad) { st.sc.bad = false; st.sc.msg = ''; } }
     catch (e) { st.sc.items = st.sc.items || []; st.sc.bad = true; st.sc.msg = st.sc.unsure ? '{{plain:common.once.unsure}}' : errText(e); }
@@ -273,9 +277,9 @@
   async function scAct(body, done) {
     if (st.sc.busy) return;
     st.sc.busy = true; st.sc.bad = false; st.sc.msg = body.op === 'load' || body.op === 'undo' ? '{{plain:board.scenes.loading}}' : ''; paintSc();
-    // a load copies maps, so it gets 30 s; sent twice it must not put the scene over the one Undo (sw-register.js onceSend)
-    try { const r = await (body.op === 'load' ? window.onceSend(o.pb, '/api/board/scene', Object.assign({ table: o.tid }, body), 30000) : send('/api/board/scene', body)); st.sc.msg = ''; if (done) await done(r); }
-    catch (e) { st.sc.msg = errText(e); if (e && e.unsure) { st.sc.unsure = true; st.sc.loaded = ''; } }   // (which scene lies there now isn't known)
+    // a load and a save copy maps, so they get 30 s; a load sent twice must not put the scene over the one Undo (sw-register.js onceSend)
+    try { const r = await (body.op === 'load' || (body.op === 'save' && !body.id) ? window.onceSend(o.pb, '/api/board/scene', Object.assign({ table: o.tid }, body), 30000) : send('/api/board/scene', body)); st.sc.msg = ''; if (done) await done(r); }
+    catch (e) { st.sc.msg = errText(e); if (e && e.unsure) { st.sc.unsure = true; if (body.op === 'load') st.sc.loaded = ''; } }   // (which scene lies there now isn't known)
     st.sc.busy = false; await list();
   }
   async function laid(r) {

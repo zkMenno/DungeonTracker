@@ -436,9 +436,7 @@
       if (pic.size > room) { st.ctx.toast('{{plain:board.walls.vttTooBig}}', 'bad', t); return; }
       const fd = new FormData(); fd.append('vtt', data); fd.append('file', pic);
       st.ctx.toast('{{plain:board.maps.uploading}}', '', t);
-      const res = await fetch('/api/board/map/' + st.ctx.tid, { method: 'POST', body: fd, headers: { Authorization: st.ctx.pb.authStore.token } });
-      const r = await res.json().catch(() => ({}));
-      if (!res.ok) { st.ctx.toast(r.message || '{{plain:board.msg.notSent}}', 'bad', t); return; }
+      const r = await window.onceSend(st.ctx.pb, '/api/board/map/' + st.ctx.tid, fd);
       // the grid: the file's squares, or the map scaled to the board's (a map is already there)
       const v = r.vtt || {}, ppg = +v.sq || 0, others = st.maps.filter(m => m.id !== r.id).length;
       if (ppg > 0) {
@@ -453,7 +451,7 @@
       const kept = (+v.of > +v.walls ? ' {{plain:board.walls.vttKept n=' + (+v.walls || 0) + ' of=' + (+v.of || 0) + '}}' : '')
         + (+v.lightsOf > +v.lights ? ' {{plain:board.walls.vttLightsKept n=' + (+v.lights || 0) + ' of=' + (+v.lightsOf || 0) + '}}' : '');   // lights past 40 or off the picture (#776)
       st.ctx.toast(msg + kept, '', t);
-    } catch (_) { st.ctx.toast('{{plain:board.msg.notSent}}', 'bad', t); }
+    } catch (e) { st.ctx.toast(e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.status && e.response && e.response.message || '{{plain:board.msg.notSent}}', 'bad', t); }
     finally { st.busy = false; }
   }
   // before web/board.js's own picker and drop (capture): a map file is ours, a picture stays theirs

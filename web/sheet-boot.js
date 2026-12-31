@@ -221,7 +221,9 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     tables,
     // code tables (phase 2b): make one, join, leave, remove a character, a new code, delete. what: '' (make), 'join',
     // 'leave', 'kick', 'code', 'delete'; this character goes along where a route takes one
-    tableDo: mine ? (what, body) => pb.send('/api/tables' + (what ? '/' + what : ''), { method: 'POST', body: Object.assign({ character: ch.id }, body), requestKey: null }) : null,
+    // (a new table and a new code: a press without an answer counts once, #1207)
+    tableDo: mine ? (what, body) => { const b = Object.assign({ character: ch.id }, body), path = '/api/tables' + (what ? '/' + what : '');
+      return !what || what === 'code' ? window.onceSend(pb, path, b) : pb.send(path, { method: 'POST', body: b, requestKey: null }); } : null,
     // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (follow(), web/sw-register.js).
     // Returns a function that stops it.
     feed: (id, cb) => window.follow(pb, 'roll_feeds', id, {

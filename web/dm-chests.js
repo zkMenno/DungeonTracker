@@ -22,7 +22,7 @@
     const E = o.esc, COINS = ['pp', 'gp', 'ep', 'sp', 'cp'];
     const S = { list: null, err: false, tid: '', F: null, msg: '', bad: false, busy: false, ask: '', leave: null, was: '', q: '', book: null, sub: null, t: 0 };
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
-    const fail = e => e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.chests.failed}}') : '{{plain:home.dm.chests.offline}}';
+    const fail = e => e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.chests.failed}}') : '{{plain:home.dm.chests.offline}}';
     const isDm = () => { const t = o.table(); return !!t && !!t.dm; };
     const paint = () => o.repaint();
     const lib = () => (o.lib() || []).filter(x => x.on !== false);
@@ -100,7 +100,8 @@
       const coins = {}; COINS.forEach(k => { const v = Math.floor(+F.coins[k]) || 0; if (v > 0) coins[k] = Math.min(100000, v); });
       const items = F.items.map(x => Object.assign(x.k === 'h' ? { k: 'h', id: x.id } : { k: 'srd', item: x.item }, { qty: Math.min(20, Math.max(1, Math.floor(+x.qty) || 1)) }));
       S.busy = true; S.msg = ''; S.leave = null; o.repaint();
-      try { const c = (await api('/api/chests', 'POST', Object.assign({ table: t.id, op: 'save', name: F.name, mode: F.mode, n: Math.min(5, Math.max(1, Math.floor(+F.n) || 1)), items, coins }, F.id ? { id: F.id } : {}))).chest;
+      const body = { table: t.id, op: 'save', name: F.name, mode: F.mode, n: Math.min(5, Math.max(1, Math.floor(+F.n) || 1)), items, coins };
+      try { const c = (await (F.id ? api('/api/chests', 'POST', Object.assign(body, { id: F.id })) : window.onceSend(o.pb, '/api/chests', body))).chest;
         if (S.tid !== t.id) { S.busy = false; return paint(); }
         put(c); S.F = null; S.msg = '{{plain:home.dm.chests.saved}}'; S.bad = false; }
       catch (e) { S.msg = fail(e); }
