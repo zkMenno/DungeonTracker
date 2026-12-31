@@ -816,12 +816,11 @@
   }
   // every way to remove a cover (its menu, the panel, Delete). The server's shared history holds the removal, so the toast's
   // Undo is that same step, and only while it is still the last one: laying a copy gave two covers after a ↶ (review, 31 Dec)
-  const lastStep = () => { const u = (st.board && st.board.undo) || []; return JSON.stringify([u.length, u[u.length - 1]]); };
   async function removeCover(id) {
     const c = (st.board.covers || []).find(x => x.id === id); if (!c) return;
     if (st.coverSel === id) st.coverSel = '';
-    if (await coverSend({ op: 'remove', id })) { const at = lastStep();
-      gone('{{plain:board.menu.cover}}', () => { if ((st.board.covers || []).some(x => x.id === id)) return; if (lastStep() === at) step('undo'); else toast('{{plain:board.menu.changedSince}}'); }); }
+    if (await coverSend({ op: 'remove', id }))
+      gone('{{plain:board.menu.cover}}', () => { if ((st.board.covers || []).some(x => x.id === id)) return; const e = (st.board.undo || []).slice(-1)[0]; if (e && e.v === id) step('undo'); else toast('{{plain:board.menu.changedSince}}'); });
     paintPanel();
   }
   // the DM's two taps: Cover (the panel), then a shape. It lands in the middle of the screen, a room's size, selected.
@@ -1039,7 +1038,7 @@
     if (document.activeElement && document.activeElement.matches(':focus-visible')) b.focus();   // from the keyboard: straight to the button
   }
   function putStop() { const r = st.put; if (!r) return; st.put = null; clearTimeout(r.tm); document.body.classList.remove('rooming'); if (r.el.isConnected) r.el.remove(); }
-  function roomToast(add, undo) { undoToast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}', () => roomUndo(undo)); }
+  function roomToast(add, undo) { undoToast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}', async () => { if (!(await roomUndo(undo))) roomToast(add, undo); }); }   // (not sent: the button comes back)
   function roomUndo(undo) {
     const send = {};
     for (const m of visibleMaps()) { const u = undo[m.id]; if (!u) continue;
