@@ -36,6 +36,8 @@ WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/*.go ./
+# Compiled once to nowhere, to fill Go's own cache: the build after it takes seconds.
+RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /dev/null .
 COPY --from=mods /gomods/ ./
 RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /pocketbase .
 
