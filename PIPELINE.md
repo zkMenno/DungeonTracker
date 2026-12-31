@@ -67,7 +67,8 @@ A reader who didn't build it tries to break it, once per job, before the Ready i
   the look (a clean merge of staging doesn't count), a judge scores only the lines it touches, on new screenshots, and names
   the new head; that look is not a new round. Landing under 4 needs Menno's yes in chat, never the 30-minute default:
   `Judge: <line scores>; accepted by Menno, <date>`. No Eval in the job: write a short one first (Job, States, 2–3 rubric
-  lines, "Approval: judge only"). A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until the
+  lines, "Approval: judge only"). A flaw that is on the before
+  picture too doesn't block the job: it becomes one line in a `Job:` issue for that screen. A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until the
   January prune: the Feedback hub's small fixes.
 
 ## 6. Gates
