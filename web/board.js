@@ -2957,12 +2957,13 @@
     layout({ maps: [place] }).then(ok => { if (ok) toast('{{plain:board.maps.linedUp}}'); });
   }
   // name: a library map's or a ground's (#1039); an upload stays "Map 2", its file's name can be a spoiler. across: their width in squares
-  async function upload(file, spot, name, across) {
-    if (!file) return;
+  // lib: a painted map's id in place of a file: the server has that picture already, so it isn't downloaded and sent back
+  async function upload(file, spot, name, across, lib) {
+    if (!file && !lib) return;
     const t = toast('{{plain:board.maps.uploading}}', 'stay'), at = spot || newSpot();
-    const pic = await shrinkPic(file);
+    const pic = lib || await shrinkPic(file);
     if (!pic || pic.size > PIC_ROOM) { toast('{{plain:board.maps.tooBig}}', 'bad', t); return; }
-    const fd = new FormData(); if (name) fd.append('name', name); fd.append('file', pic);   // (name first: the server stops reading at the file)
+    const fd = new FormData(); if (name) fd.append('name', name); fd.append(lib ? 'lib' : 'file', pic);   // (name first: the server stops reading at the file)
     try {
       const j = await window.onceSend(pb, '/api/board/map/' + TID, fd);
       // touches the board, so every open board reads the maps again; beside the others, not on top of them (#691)
@@ -3002,9 +3003,9 @@
   }
   // ── The battle map library (#662, Menno 3 Dec): 216 painted maps, web/art/maps/<id>.webp (up to 4096 px a side and under 8 MP, tools/art/upscale_maps.py;
   // no grid in the picture), 320 px thumbs in thumbs/, the list in index.json (tools/art/map_library.py; never in the
-  // service worker's files). Like Ground, a picked map is sent as an ordinary map through upload() and laid on the
+  // service worker's files). A picked map is asked for by its id through upload() (the server reads its own file) and laid on the
   // grid's corner at its size in squares (w × h from the index): nothing new is stored, and the DM moves, hides or
-  // deletes it like any map. The index loads the first time the library opens; a full picture only when it's picked.
+  // deletes it like any map. The index loads the first time the library opens; the full picture never does, only the map made from it.
   let mlib = null;
   function mapLib() {
     if (!mlib) { mlib = { maps: null, v: '', bad: false }; fetch('/art/maps/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
@@ -3075,9 +3076,7 @@
     if (!e || st.maps.length >= MAPS_MAX || st.libBusy) return;
     st.libBusy = true; paintLib();
     try {
-      const r = await fetch(libSrc(id)).catch(() => null), b = r && r.ok ? await r.blob() : null;
-      if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
-      const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: 'image/webp' }), at, e.name, +e.w);   // beside the others (#691)
+      const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(null, at, e.name, +e.w, id);   // beside the others (#691)
       if (mid) { fit(); st.mapLib = false; }
     } finally { st.libBusy = false; if (st.panel === 'maps') paintPanel(); }
   }
