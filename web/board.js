@@ -127,7 +127,9 @@
   function saving(p) { sending++; st.saveSeen = true; paintSave(); const done = () => { sending--; paintSave(); }; p.then(done, done); return p; }
   { const send = pb.send.bind(pb); pb.send = (path, o) => { const p = send(path, o); return o && o.method && o.method !== 'GET' && !/^\/api\/(realtime|collections)\b/.test(path) ? saving(p) : p; }; }   // (not realtime subscribing nor sign-in refreshes)
   { const once = window.onceSend; window.onceSend = (...a) => saving(once(...a)); }   // still "Saving…" in the second before it tries again (#1202)
-  const errText = e => (e && e.unsure ? isTablet() ? '{{plain:common.once.screen}}' : '{{plain:common.once.unsure}}' : e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  // a cover, a spell area or a summon placed: a press without an answer makes one (#1207); the other changes go as they are
+  const newOnce = (path, body) => { const b = Object.assign({ table: TID }, body); return body.op === 'place' ? window.onceSend(pb, path, b) : api(path, b); };
+  const errText = e => (e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
 
   // ── Toasts ──────────────────────────────────────────────────────────────────────────────────────────────
   // toast(text, kind[, el]): el, a toast it made before, is changed in place ("Sending the map…" becomes "Map added",
@@ -809,7 +811,7 @@
   }
   async function coverSend(body) {
     if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); return null; }
-    try { const r = await api('/api/board/cover', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
+    try { const r = await newOnce('/api/board/cover', body); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
     catch (e) { toast(errText(e), 'bad'); readBoard().catch(() => {}); return null; }
   }
   // the DM's two taps: Cover (the panel), then a shape. It lands in the middle of the screen, a room's size, selected.
@@ -2655,7 +2657,7 @@
     if (act === 'scrhp') {   // the central screen on an enemy (#292): the server changes the DM's fight; the board's summary shows it
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
-      window.onceSend(pb, '/api/board/foehp', { table: TID, id: t.id, delta: -d * amt }).then(() => { toast(d < 0 ? '{{plain:board.roles.hurt}}' : '{{plain:board.roles.healed}}'); paintPop(); }, e => toast(errText(e), 'bad'));
+      window.onceSend(pb, '/api/board/foehp', { table: TID, id: t.id, delta: -d * amt }).then(() => { toast(d < 0 ? '{{plain:board.roles.hurt}}' : '{{plain:board.roles.healed}}'); paintPop(); }, e => toast(e && e.unsure ? '{{plain:common.once.screen}}' : errText(e), 'bad'));
       return;
     }
     if (act === 'vis') {   // Hidden: the token leaves every board (the DM's too; it waits in the tray, marked)
@@ -2740,7 +2742,7 @@
   // the spell-area route (POST /api/board/fx, #256): every board takes the answer in, this one at once
   async function fxSend(body) {
     if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); return null; }
-    try { const r = await api('/api/board/fx', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
+    try { const r = await newOnce('/api/board/fx', body); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
     catch (e) { toast(errText(e), 'bad'); return null; }
   }
 
@@ -2833,7 +2835,7 @@
   async function linkDo(path) {
     if (L.busy) return; L.busy = true; L.msg = ''; paintPanel();
     try {
-      const r = await api(path, path === '/api/board/link' ? { table: TID, kind: st.isDm ? L.kind : '' } : { table: TID });
+      const r = await (path === '/api/board/link' ? window.onceSend(pb, path, { table: TID, kind: st.isDm ? L.kind : '' }) : api(path, { table: TID }));
       if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); const w = rolesWatch(); if (w) w.kick(); }
       else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; linkStatus(); }
     } catch (e) { L.msg = errText(e); }
@@ -2950,10 +2952,7 @@
     if (!pic || pic.size > PIC_ROOM) { toast('{{plain:board.maps.tooBig}}', 'bad', t); return; }
     const fd = new FormData(); if (name) fd.append('name', name); fd.append('file', pic);   // (name first: the server stops reading at the file)
     try {
-      const res = await saving(fetch('/api/board/map/' + TID, { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }));
-      const j = await res.json().catch(() => ({}));
-      // the upload limit (429) and too big (413) in our own words, not the server's English (#457)
-      if (!res.ok) { toast(res.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : res.status === 413 ? '{{plain:board.maps.tooBig}}' : j.message || '{{plain:board.msg.notSent}}', 'bad', t); return; }
+      const j = await window.onceSend(pb, '/api/board/map/' + TID, fd);
       // touches the board, so every open board reads the maps again; beside the others, not on top of them (#691)
       await layout(at ? { maps: [Object.assign({ id: j.id }, at)] } : {}, true);
       await readMaps(); let m = st.maps.find(x => x.id === j.id);
@@ -2963,7 +2962,8 @@
       // the others stay on the map they were looking at: one tap brings them along (#1216)
       undoToast('{{plain:board.maps.addedBeside}}', async () => { if (!(await bringHere({ id: j.id }))) return; const now = st.maps.find(x => x.id === j.id); if (now) toast('{{plain:board.menu.brought name=' + mapName(now) + '}}'); }, '{{plain:board.menu.bringHere}}', t);
       return j.id;
-    } catch (_) { toast('{{plain:board.msg.notSent}}', 'bad', t); }
+    } catch (e) {   // the upload limit (429) and too big (413) in our own words, not the server's English (#457); its own line for busy (503)
+      toast(e && e.unsure ? errText(e) : e && e.status === 429 ? '{{plain:board.msg.tooManyUploads}}' : e && e.status === 413 ? '{{plain:board.maps.tooBig}}' : e && e.status && e.response && e.response.message || '{{plain:board.msg.notSent}}', 'bad', t); }
   }
   // ── Ground (#538 job 5, Menno 1 Dec): no map yet? The DM covers the grid with a seamless tile ─────────────────────
   // web/art/tokens/terrain/ (512 px tiles from the art/terrain-tokens-webp branch). A tap paints the tile over 24 × 16
@@ -3515,7 +3515,7 @@
     focusSeen = f0.at || 0;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
-    addEventListener('dt-recheck', async () => { try { await readBoard(); await readMaps(); await readChars(); await readFight(); drawAll(); paintPop(); } catch (_) {} });   // a press without an answer (sw-register.js onceSend)
+    addEventListener('dt-recheck', async () => { try { await readBoard(); await readMaps(); await readChars(); await readFight(); drawAll(); paintPop(); if (st.panel === 'tablet') linkStatus(); } catch (_) {} });   // a press without an answer (sw-register.js onceSend)
     if (isTablet()) { setInterval(screenLook, 6000); document.addEventListener('visibilitychange', screenLook); }
     const fileToken = () => (Date.now() - st.fileTokenAt < TOKEN_MS ? st.fileToken : '');   // the board's own while fresh (handouts, scenes)
     if (window.BoardHandouts) window.BoardHandouts.mount({ tid: TID, pb, toast, shrink: shrinkPic, isDm: () => st.isDm && !st.coDm, tablet: isTablet(), fileToken,

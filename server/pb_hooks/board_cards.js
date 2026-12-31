@@ -55,9 +55,10 @@ function cards(e) {
     const bd = B.boardOf(tx, T.id, false); if (!bd) throw nope();
     const npcOf = (id, owner) => { try { return tx.findFirstRecordByFilter("npcs", "id = {:id} && owner = {:o}", { id, o: owner }); } catch (_) { return null; } };
     if (op === "add") {
+      const O = require(H + "/once_utils.js"); out = O.made(tx, e, "card", "board_cards"); if (out) return;   // the same press again (#1207)
       const kind = String(b.kind || ""), ref = String(b.ref || "");
       const r = new Record(tx.findCollectionByNameOrId("board_cards"));
-      r.set("board", bd.id); r.set("kind", kind); r.set("shown", false);
+      r.set("id", O.idOf(e, "card")); r.set("board", bd.id); r.set("kind", kind); r.set("shown", false);
       r.set("x", num(b.x, -XY, XY)); r.set("y", num(b.y, -XY, XY)); r.set("w", num(b.w, 60, 2000, true));
       if (kind === "note") {
         const { plain } = require(H + "/handouts_utils.js"), text = plain(b.text, true);

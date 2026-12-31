@@ -11,7 +11,8 @@
 
 // ── Roles ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // The signed-in staff record, re-read from the database (the one in the request may be old), or null. A 401
-// when the session this request came with has ended since (a new token key: log out, a reset; #1207), as before the wait.
+// when the session this request came with has ended since (a new token key: log out, a reset; #1207), so the page asks to
+// sign in again. The routes that catch it (notify, uploads) and the Go routes answer 404.
 const staffOf = function (e) {
   if (!e.auth || e.auth.collection().name !== "staff") return null;
   let s = null; try { s = $app.findRecordById("staff", e.auth.id); } catch (_) { return null; }

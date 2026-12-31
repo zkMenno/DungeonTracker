@@ -417,6 +417,9 @@ elif [ -x "$PB_BIN" ]; then
   [ "$part" = server ] || t e2e-adminworst "web e2e-adminworst (Site admin with worst-case data: grouped big counts, clean chart grid, readable axis text, long feedback notes fold, emoji avatar, no sideways scroll at 200 % text; break-ui 19 Dec)" node tools/test/web/e2e-adminworst.js "$B"
   [ "$part" = server ] || t e2e-staffnotify "web e2e-staffnotify (the ✉️ Emails tab in Site admin: rows per role, security rows always on with the reason, a choice saves and survives a reload, a refused save rolls back, the test email; 320, 390 and 1280 px; #160)" node tools/test/web/e2e-staffnotify.js "$B"
   t arttest "the art library (server: admins only, uploads keep transparency, bombs refused, approved art for live packs only; #279)" python3 tools/test/web/arttest.py "$B"
+  # 8 minutes, so not on every push: Sunday (web), all, and when its code changes. After all the others on this server: it
+  # leaves over a thousand accounts and sheets behind (e2e-dm tidies 500, e2e-admin reads small counts)
+  [ "$part" = server ] || t twicetest "every write, webhook and job twice at the same moment, and once more after (server: nothing made twice, no answer that isn't true; one press makes one record, also 3 seconds later, #1207; a new write route needs a case)" python3 tools/test/web/twicetest.py "$B"
   # the limits back on for the test of the limits: the same database, started again without the switch (fresh counts)
   if picked_test limits; then step "server again, per-address limits on (same database)"; DT_TEST_NO_LIMITS= bash tools/devserver.sh >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }; fi
   t limits "headers and rate limits (last: uses up this IP's sign-in allowance)" python3 tools/test/web/limits.py "$B"

@@ -430,7 +430,8 @@ async function srTableAct(what, body, pick, done){
     const res = await window.SHEET.tableDo(what, body || {});
     srTab.msg = done ? done(res) : ''; srTab.bad = false;
     await srBoot((pick && pick(res)) || '');   // read the tables again; a table just joined or made becomes the one rolled to
-  } catch (e) { srTab.msg = (e && e.response && e.response.message) || '{{plain:sheet.shared.tableFailed}}'; srTab.bad = true; }
+  } catch (e) { srTab.msg = e && e.unsure ? '{{plain:common.once.unsure}}' : (e && e.response && e.response.message) || '{{plain:sheet.shared.tableFailed}}'; srTab.bad = true;
+    if (e && e.unsure) { await srBoot(''); addEventListener('dt-recheck', () => srBoot('').then(srTablesPaint), { once: true }); } }   // it may have been made (#1207)
   srTab.busy = false;
   const p = $('#srpanel'); if (p) p.outerHTML = srPanel(); srTablesPaint();
 }

@@ -670,17 +670,34 @@ function endLinks(app, links) {
     for (const g of app.findRecordsByFilter("board_guests", "link = {:l}", "", 0, 0, { l: l.id })) app.delete(g);
   }
 }
-// POST /api/board/link {table}: the asker's new link (their older one at this table ends). The code is only in this answer.
+// The code a press makes (#1207): only the code's hash is stored, so a repeat works the code out again from the press. n goes
+// up when another link has that code. "" without a key (the code is random then).
+function pressCode(e, table, n) {
+  const h = require((typeof __hooks === "undefined" ? "." : __hooks) + "/once_utils.js").hash(e, "boardlink", table, n);
+  return h && Array.from({ length: bu.CODE_LEN }, (_, i) => bu.CODE_ABC[parseInt(h.substr(4 * i, 4), 16) % bu.CODE_ABC.length]).join("");
+}
+// POST /api/board/link {table, once?}: the asker's new link (their older one at this table ends). The code is only in this
+// answer. The same press again (#1207), looked up first: its own link and code while it lives, refused once it has ended.
 function makeLink(e) {
   const at = host(e), bu2 = bu, kind = String((e.requestInfo().body || {}).kind || "") === SPECTATOR ? SPECTATOR : "";
   // a spectator board goes out on a stream: the DM and the co-DM open one, not a player (#292; Menno asleep 25 Nov,
   // the builder's call, in the Ready issue)
   if (kind && !at.isDm) throw new NotFoundError("{{plain:server.table.notThere}}");
-  // 10 new codes a minute per account: each one is a row until the hourly clean-up (review, 19 Nov)
-  if (!recent("board-link-make:" + at.me, 10, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
-  let code = "", expires = 0, full = false, linkId = "";
+  let code = "", expires = 0, full = false, linkId = "", had = null, tablets = 0;
+  const taken = (tx, c) => { try { return tx.findFirstRecordByFilter("board_links", "code_hash = {:h}", { h: hash(c) }); } catch (_) { return null; } };
   $app.runInTransaction(tx => {
     if (!at.isDm && !seated(tx, at.t.id, at.me)) { full = null; return; }
+    for (let i = 0; i < 4 && !had; i++) {   // all four: an earlier number may have come free since
+      const c = pressCode(e, at.t.id, i), l = c && taken(tx, c);
+      if (l && l.getString("table") === at.t.id && l.getString("made_by") === at.me) { had = l; code = c; }
+    }
+    if (had) {
+      if (had.getBool("revoked") || had.getString("expires") <= pbDate(Date.now())) throw new BadRequestError("{{plain:server.boardLink.ended}}");
+      linkId = had.id; expires = new Date(had.getString("expires").replace(" ", "T")).getTime();
+      tablets = tx.countRecords("board_guests", $dbx.exp("link = {:l} AND allowed = 1", { l: had.id })); return;
+    }
+    // 10 new codes a minute per account: each one is a row until the hourly clean-up (review, 19 Nov)
+    if (!recent("board-link-make:" + at.me, 10, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
     // one link a screen (#292): the asker's older links that no screen came in by end (run-out ones too); a link with
     // its screen stays, so a host sets up several screens one by one and ends them one by one
     endLinks(tx, tx.findRecordsByFilter("board_links", "table = {:t} && made_by = {:me} && revoked = false", "", 0, 0, { t: at.t.id, me: at.me })
@@ -690,9 +707,8 @@ function makeLink(e) {
     // the DM (or co-DM) always may: four players hosting never lock the table's DM out (#290 item 4); MAX_LINKS still caps
     if (live.length >= MAX_LINKS || (!hosts.has(at.me) && hosts.size >= MAX_HOSTS && !at.isDm)) { full = true; return; }
     for (let i = 0; i < 4; i++) {
-      code = $security.randomStringWithAlphabet(bu2.CODE_LEN, bu2.CODE_ABC);
-      try { tx.findFirstRecordByFilter("board_links", "code_hash = {:h}", { h: hash(code) }); continue; } catch (_) {}
-      break;
+      code = pressCode(e, at.t.id, i) || $security.randomStringWithAlphabet(bu2.CODE_LEN, bu2.CODE_ABC);
+      if (!taken(tx, code)) break;
     }
     const r = new Record(tx.findCollectionByNameOrId("board_links"));
     expires = Date.now() + LINK_MS;
@@ -701,7 +717,7 @@ function makeLink(e) {
   });
   if (full === null) throw new NotFoundError("{{plain:server.table.notThere}}");
   if (full) throw new BadRequestError("{{plain:server.boardLink.hostsFull}}");
-  return e.json(200, { code, id: linkId, kind, expires: new Date(expires).toISOString(), tablets: 0 });
+  return e.json(200, { code, id: linkId, kind, expires: new Date(expires).toISOString(), tablets });
 }
 // POST /api/board/link/end {table, link?}: without link, the asker's own link ends ("End board link"); with a link id,
 // that one: its host's, or the DM's for any link of the table. Anyone else's: 404, as for a link that isn't there.

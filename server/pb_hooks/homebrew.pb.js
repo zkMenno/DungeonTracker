@@ -48,14 +48,16 @@ routerAdd("POST", "/api/homebrew", (e) => {
   const H = require(`${__hooks}/homebrew_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
   if (!require(`${__hooks}/table_utils.js`).allowSave("homebrew", me)) throw new TooManyRequestsError("{{plain:home.dm.items.slowDown}}");
   let o; try { o = H.checkItem(b); } catch (err) { throw new BadRequestError(String(err.message || err)); }
-  let out = null, no = "";
+  const O = require(`${__hooks}/once_utils.js`); let out = null, no = "", tid = "";
   $app.runInTransaction(tx => {
     const T = H.table(tx, String(b.table || ""));
     if (!T || !H.dmLike(tx, T, me)) { no = "404"; return; }
-    const dm = T.getString("dm");
+    const dm = T.getString("dm"); tid = T.id;
+    out = O.made(tx, e, "homebrew", "homebrew_items");   // the same press again (#1207): its item, for who may see it here now
+    if (out) { if (!(dm === me && out.getString("owner") === me) && !H.mayUse(tx, out, T, me)) no = "404"; return; }
     if (tx.findRecordsByFilter("homebrew_items", "owner = {:o}", "", H.MAX.items, 0, { o: dm }).length >= H.MAX.items) { no = "full"; return; }
     if (dm !== me && tx.findRecordsByFilter("homebrew_items", "owner = {:o} && by = {:me}", "", H.MAX.codm, 0, { o: dm, me }).length >= H.MAX.codm) { no = "fullCodm"; return; }
-    const r = new Record(tx.findCollectionByNameOrId("homebrew_items"));
+    const r = new Record(tx.findCollectionByNameOrId("homebrew_items")); r.set("id", O.idOf(e, "homebrew"));
     r.set("owner", dm); if (dm !== me) r.set("by", me); r.set("tables", [T.id]);
     for (const k in o) r.set(k, o[k]);
     tx.save(r); out = r;
@@ -63,7 +65,7 @@ routerAdd("POST", "/api/homebrew", (e) => {
   if (no === "404") throw new NotFoundError("{{plain:home.dm.items.gone}}");
   if (no === "full") throw new BadRequestError("{{plain:home.dm.items.full}}");
   if (no === "fullCodm") throw new BadRequestError("{{plain:home.dm.items.fullCodm}}");
-  return e.json(200, { item: Object.assign(H.view(out, me), { on: true }) });
+  return e.json(200, { item: Object.assign(H.view(out, me), { on: out.getStringSlice("tables").indexOf(tid) >= 0 }) });
 }, $apis.requireAuth("users"));
 
 routerAdd("PATCH", "/api/homebrew/{id}", (e) => {
