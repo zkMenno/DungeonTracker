@@ -132,12 +132,12 @@ Paths and ports are configurable via environment variables (`PB_BIN`, `APP_DIR`,
 | `bash tools/test.sh smoke` | ~10 min: a sheet, a roll, sync, sign-in, a table, the DM screen, offline open. |
 | `bash tools/test.sh affected` | `smoke` + tests for changed files (`tools/test/map.json`, diffed against `AFFECTED_BASE`, default `origin/staging`). An unmapped file runs everything. |
 | `bash tools/test.sh affected --resume` | Works with any level: skips tests that already passed on this commit (useful after a restart). |
-| `bash tools/test.sh all` | Everything (`bash tools/test.sh`), ~2 h on a 2-core Claude workspace (25 Nov). |
+| `bash tools/test.sh all` | Everything (`bash tools/test.sh`), ~2 h on a 2-core Claude workspace (25 Nov). On GitHub about 20 minutes, for any pushed branch: "The complete suite on GitHub" below. |
 | `bash tools/test.sh all --parallel` | Runs sheet tests beside web tests (82 → 51 min, 25 Nov). Under load a timing check can flake; re-run a failure alone once. |
 | `bash tools/test.sh sheets` | Lint + all browser tests on test sheets (web app sheet, no server) and fixture sheets. |
 | `bash tools/test.sh web` | Fresh local server: rules, web e2e (including CSP watch), headers, and rate limits. |
 | `bash tools/test.sh server` | Same as `web` without browser tests (~13 min; CI runs it on every pull request and staging push, split over four machines with `--shard=1/4` to `4/4`: `tools/test/shards.js`). Without `slowuploadtest` and `limitswitchtest`: those run in `web`, in `all`, and in `affected` when their code changes (#1231). |
-| `DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web` | Exact command CI's Sunday browser run uses. |
+| `DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web` | The server and browser tests as GitHub runs them, on one machine. |
 | `node tools/test/engine-diff.js origin/staging` | Zero-behaviour-change check (~30 s): builds ref in `/tmp` worktree and compares model, derived numbers, and every tab's text across all fixture characters and 300 play states. Approved diffs live in `tools/test/engine-diff-approved.json` (`--new <ref>` compares two refs; `-v` lists approved diffs). |
 | `bash tools/test.sh perf` | Page speed on a slowed-down phone with budgets (`tools/perf.js`; opt-in, not in `all`, ~8 min). Its KB budgets alone run as `e2e-weight` in every `smoke`, `affected` and `all`: a page over budget turns the run red. |
 | `node tools/perf-mobile.js <url>` | Sheet feel on a slowed phone: scrolls, drawers, tabs, rolls, roll card (`PERF_ONLY=roll` for rolls only; no budgets; run against `tools/devserver.sh reset fixtures`; `PERF_RUNS=3 PERF_JSON=…` for before/after; ~3 min/run). |
@@ -285,7 +285,7 @@ This repo is public, so its runs on GitHub's standard runners are free; the 2,00
 
 - A staging push takes about 7 minutes: the server tests run in four parts at once (a new test gets a part by itself; the lint fails if one has none). Docs-only pushes (`*.md`, `docs/`) skip CI. Never run CI "just to check": run the tests locally.
 - **"Ship it"** fast-forwards `main` to the tested `staging` commit: CI reuses that commit's image and only deploys (~1 min). If the `staging` head is docs-only, CI deploys the nearest earlier commit's image when only docs changed since; otherwise it refuses. Pushing something else to `main` never builds an image. Every deploy waits until `/version` serves the deployed commit (#91).
-- The Sunday browser run costs ~95 min (~1 min when `main` hasn't changed). Superseded runs are not cancelled on purpose: that could interrupt a deploy.
+- **The complete suite on GitHub** (`tools/test.sh all` in ten parts, then one job that checks the coverage of all parts together) takes about 20 minutes. It only tests, and never deploys. For a pushed branch: `gh api -X POST repos/zkMenno/DungeonTracker/actions/workflows/deploy.yml/dispatches -f ref=<branch> -F 'inputs[browser]=true'`. Green means that the `test` parts and `coverage` are green on your head. It uses 10 of the account's 20 machines, so start it once per head, not "just to check". It runs by itself on Sunday on `main` (~1 min when `main` hasn't changed). Superseded runs are not cancelled on purpose: that could interrupt a deploy.
 
 ### Shipping
 
