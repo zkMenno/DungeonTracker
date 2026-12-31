@@ -436,14 +436,14 @@
   function codmCard(){
     const list = (st.cur.members || []).filter(m => m.character), cur = list.find(m => m.co);
     return '<section class="card dmcodm" id="dmcodm">' + secH('🤝', '{{board.roles.codmTitle}}') + '<p class="small muted">{{home.dm.codmPick}}</p>'
-      + (list.length ? '<label class="dmfield"><span class="small muted">{{board.roles.codmLabel}}</span><select id="dmcodmsel"' + (st.working ? ' disabled' : '') + '><option value="">{{board.roles.codmNone}}</option>'
+      + (list.length ? '<label class="dmfield"><span class="small muted">{{board.roles.codmLabel}}</span><select id="dmcodmsel"' + (st.naming ? ' disabled' : '') + '><option value="">{{board.roles.codmNone}}</option>'
         + list.map(m => '<option value="' + esc(m.character) + '"' + (m === cur ? ' selected' : '') + '>' + esc(m.name || '?') + '</option>').join('') + '</select></label>' : '<p class="small">{{home.dm.nobody}}</p>')
       + (st.codmMsg ? '<p class="small dmmsg" role="status">' + esc(st.codmMsg) + '</p>' : '') + '</section>';
   }
   async function setCodm(character){
-    if (st.working || !st.cur) return; st.working = true; st.codmMsg = ''; const id = st.cur.id, was = $('#dmcodmsel'); if (was) was.disabled = true;   // (a second choice waits for this one)
+    if (st.naming || !st.cur) return; st.naming = true; st.codmMsg = ''; const id = st.cur.id, was = $('#dmcodmsel'); if (was) was.disabled = true;   // (a second choice waits for this one)
     let m; try { await api('/api/tables/codm', { table: id, character }); m = character ? '{{plain:home.dm.codmSet}}' : '{{plain:board.roles.codmCleared}}'; } catch (e) { m = failText(e); }
-    await loadTables(); st.working = false;
+    await loadTables(); st.naming = false; if (st.cur) paint();   // (its own flag: a new code or a removed player would leave the choice grey)
     if (st.cur && st.cur.id === id) { st.codmMsg = m; paint(); const n = $('#dmcodmsel'); if (n) n.focus({ preventScroll: true }); }
   }
   function tableCard(){

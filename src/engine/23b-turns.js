@@ -51,7 +51,7 @@ function trWatch(){
   trSet(t ? t.turns : null, true);
   // (the first table's order came with the list a moment ago; a table switched to later is read afresh, its co-DM too, #1236)
   const now = !TR.ran; TR.ran = true;
-  if (t) TR.unsub = window.SHEET.watchTable(t.id, (v, co) => { if (TR.table !== t.id) return; const n = SR.table; if (n && n.id === t.id && !!n.codm !== !!co) { n.codm = !!co; coPaint(); }   // (SR.table, not t: a re-read of the tables, §23 srBoot(''), puts a new object there and keeps this listener)
+  if (t) TR.unsub = window.SHEET.watchTable(t.id, (v, co) => { if (TR.table !== t.id) return; const n = SR.table; if (n && n.id === t.id) { n.turns = v; if (!!n.codm !== !!co) { n.codm = !!co; coPaint(); } }   // (SR.table, not t: a re-read of the tables, §23 srBoot(''), puts a new object there and keeps this listener)
     trSet(v); }, now && t.turns !== undefined);
 }
 // A new order: kept, drawn, and said when it just became this character's turn (quiet: the first one, on opening the

@@ -62,7 +62,11 @@ const B = watch.B;
     ok('5. at a table the sharing card shows first, Verify waits', await shows('privnudge'), await vis()); await watch.still(q); await q.screenshot({ path: watch.shot('privseat-first.png') });
     await q.click('#privnudge [data-pv=party]'); await q.waitForFunction(() => /Shared/.test(document.querySelector('#privnudge').textContent)); ok('5. …one tap shares it', (await rec(v.chars[0])).visibility === 'party');
     await q.click('#privnudge button'); ok('5. …closed: then Verify comes', await shows('verifynudge'), await vis());
-    ok('no page errors', !p.errs.length && !q.errs.length, [p.errs, q.errs]);
+    // 6. made Public on the home page while the sheet was open, then seated from that sheet: no card that would share less
+    const w = await account('pseatw', [900000002]), z = await signedIn(w.email); await open(z, w.chars[0]); await api('/api/collections/characters/records/' + w.chars[0].id, { visibility: 'public' }, w.tok, 'PATCH');
+    await z.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await z.waitForSelector('#srcode'); await z.fill('#srcode', tb.code); await z.press('#srcode', 'Enter'); await z.waitForFunction(() => !!SR.table);
+    ok('6. a sheet made Public meanwhile gets no sharing card when it sits down', !(await card(z)));
+    ok('no page errors', !p.errs.length && !q.errs.length && !z.errs.length, [p.errs, q.errs]);
   } catch (e) { ok('ran without throwing', false, String(e && e.stack || e)); }
   await b.close();
 })();

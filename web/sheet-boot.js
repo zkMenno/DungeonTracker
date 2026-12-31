@@ -185,6 +185,10 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   // GET /api/tables for this character (#777): the open's two asks (the engine's first table read and the Private-sheet
   // card) share one request; every later read (after a join, a leave, a refresh) asks again
+  // seated from the open sheet: the sharing card now, not after a reload (#1236). The setting is read first: it may have been
+  // changed on the home page since this sheet opened, and "Campaign only" on a Public one would share less
+  const seatedHere = () => pb.collection('characters').getOne(ch.id, { fields: 'visibility', requestKey: null })
+    .then(r => { ch.visibility = r.visibility; if ((r.visibility || 'private') === 'private') privateSeatNudge(pb, ch, askTables); }, () => {});
   const askTables = () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null });
   let openTables = null, engineAsked = false;
   const tablesOnOpen = () => openTables || (openTables = askTables());
@@ -225,7 +229,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // (a new table and a new code: a press without an answer counts once, #1207)
     tableDo: mine ? (what, body) => { const b = Object.assign({ character: ch.id }, body), path = '/api/tables' + (what ? '/' + what : '');
       return (!what || what === 'code' ? window.onceSend(pb, path, b) : pb.send(path, { method: 'POST', body: b, requestKey: null }))
-        .then(r => { if (what === 'join' && !fromCopy && (ch.visibility || 'private') === 'private') privateSeatNudge(pb, ch, askTables); return r; }); } : null,   // (seated from the open sheet: the sharing card now, not after a reload, #1236)
+        .then(r => { if (what === 'join' && !fromCopy) seatedHere(); return r; }); } : null,
     // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (follow(), web/sw-register.js).
     // Returns a function that stops it.
     feed: (id, cb) => window.follow(pb, 'roll_feeds', id, {
