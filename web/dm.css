@@ -474,7 +474,7 @@ details.dmbecome:not([open]){gap:0}
 .dmjoin .dmqr{justify-self:start;background:#fff;padding:6px;border-radius:10px;line-height:0}
 .dmjoin .dmqr svg{max-width:min(220px,100%);height:auto}
 /* ── DM screen: 📓 DM journal and the party log (web/dm-journal.js, #339) ─────────────────────────────────────────── */
-.dmjtext{font:inherit;font-size:var(--fs-read);color:var(--ink);background:var(--surface);border-radius:var(--r-field);padding:10px 12px;min-height:88px;width:100%;box-sizing:border-box;resize:vertical}
+.dmjtext{font:inherit;font-weight:400;font-size:var(--fs-read);color:var(--ink);background:var(--surface);border-radius:var(--r-field);padding:10px 12px;min-height:88px;width:100%;box-sizing:border-box;resize:vertical}
 .dmjtext:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .dmjournal .dmmsg:empty{display:none}
 .dmjh{font-size:var(--fs-read);margin:18px 0 4px}

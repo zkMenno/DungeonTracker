@@ -214,6 +214,7 @@ body:has(.htab:not([hidden]) #coffee) .foot-support{display:none}
    pill keep their px (266 px with the edge), the button is about 43 px + 3.2em at the setting's size */
 @media (max-width:calc(309px + 3.2em)){ .top .brandrow .betatag{display:none} }
 #main .btn{font-size:var(--fs-ui)}
+@media (min-width:22em){ body:not(.front) #main .btn:not(.small,.linkbtn){font-size:var(--fs-read)} }   /* one button size on every page: 18; at 320 px 16, so two still fit side by side (#1273) */
 #main{font-size:var(--read)}
 #main input{font-size:var(--fs-read)}
 #main select{font-size:var(--fs-ui)}
@@ -1059,7 +1060,7 @@ body:not(.front) main h2{font-size:var(--fs-title)}
 .homelayout > .hometabs button{flex:1 0 auto;display:grid;justify-items:center;gap:2px;padding:5px 2px;font-size:clamp(var(--fs-mini),4vw,var(--fs-ui));line-height:1.2;border-radius:var(--r-field)}   /* as big as four words in one row allow (#969 item 5) */
 }
 @media (max-width:22em){ .addrow input::placeholder{font-size:var(--fs-ui)} }   /* 320 px: the sample link is whole beside its button (#1273) */
-@media (max-width:15em){ #main input::placeholder{font-size:min(1em,6.2vw)} }   /* large text: an example is whole; what you type keeps its full size */
+@media (max-width:15em){ #main input::placeholder{font-size:min(1em,6.2vw)} #main .htab[data-tab=party] input::placeholder{font-size:min(1em,9.9vw)} }   /* large text: an example is whole; what you type keeps its full size */
 @media (max-width:19em){ .addrow{flex-wrap:wrap;justify-content:flex-end} .addrow input{flex-basis:100%} }   /* large text: the button under its box, so the sample link is whole */
 @media (max-width:19em){   /* large text on a phone: the row scrolls sideways (the shadow stands in for .stuck::before, which the scroll box clips) */
 .homelayout > .hometabs{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none} .homelayout > .hometabs.stuck{box-shadow:0 -9px 0 var(--bg),var(--shadow)}
@@ -1375,7 +1376,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 @starting-style{ .dmsheet{transform:none;opacity:0} }
 }
 .dmfield input,.dmfield select{font:inherit;font-weight:400;padding:10px 12px;border-radius:var(--r-field);border:1px solid var(--line);background-color:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:100%}
-.dmfield select{padding-right:32px}   /* room for the arrow of `select` above (#1128: `background:` here wiped it) */
+.dmfield select{border:1.5px solid color-mix(in srgb,var(--brass) 40%,var(--line));padding-right:32px}   /* room for the arrow of `select` above (#1128: `background:` here wiped it) */
 @media (hover:hover) and (pointer:fine){ .dmfield select:hover{border-color:var(--brass)} }
 .dmmsg.bad{color:var(--hp,#c0392b)}
 .dmmain .saverow{display:flex;gap:8px;flex-wrap:wrap}
