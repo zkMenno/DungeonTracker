@@ -43,7 +43,7 @@ function paintMenu(){
   // sections fold open in place (one at a time); tapping an open one folds it again
   const chev = open => '<span class="chev mchev'+(open?' open':'')+'" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   // last sync time and the number of differences from D&D Beyond (the change list)
-  const when = new Date(DATA.syncedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}), pend = changes().length;
+  const when = new Date(syncLast()).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}), pend = changes().length;
   const diceOpen = menuView === 'dice', skinOpen = menuView === 'skin';
   // the dice-set list, grouped; in edit mode each group and set gets ↑ ↓ buttons. First "Make your own" (§18b; greyed
   // out with the reason once this device has CD_MAX sets of its own), and ✎ on each of those sets to change it

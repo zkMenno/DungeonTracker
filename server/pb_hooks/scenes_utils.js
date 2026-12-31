@@ -20,6 +20,8 @@
 
 const BUILT_IN = ["door", "chest", "trap", "light", "campfire", "barrel", "crate", "table", "ladder", "statue", "tree",
   "rock", "bones", "coffin", "treasure", "potion", "web", "altar", "fountain", "lever"];
+// a sticker's widest, in squares: the galleon is drawn 14 long (#1230). Never lower it: cleanStickers drops what is over it
+const MAX_W = 14;
 const MAX_STICKERS = 60, MAX_OWN = 40, MAX_SCENES = 30, NAME = 60, NOTES = 4000, DATA_MAX = 190000;
 // a scene's map files together (#698: 12 maps, 24 files, each read into the hook's memory on save and load; the DM's
 // storage counts them too). Over it: sceneBig, as for DATA_MAX (Menno 8 Dec: no new allowance, a dense scene is refused)
@@ -57,7 +59,7 @@ function checkSticker(raw, id) {
   if (!Number.isInteger(r) || r < 0 || r > 3) bad("a quarter turn is 0 to 3");
   if (raw.fl != null && typeof raw.fl !== "boolean") bad("fl: true or false");
   const out = { id, s: raw.s, x: tenth(raw.x, -500, 500, "x off the board"), y: tenth(raw.y, -500, 500, "y off the board"),
-    w: tenth(raw.w == null ? 1 : raw.w, 0.5, 8, "a sticker is ½ to 8 squares"), r };
+    w: tenth(raw.w == null ? 1 : raw.w, 0.5, MAX_W, "a sticker is ½ to 14 squares"), r };
   if (raw.fl === true) out.fl = true;   // mirrored left-right (#411); a sticker without it faces as drawn
   return out;
 }

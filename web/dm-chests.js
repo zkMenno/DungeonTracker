@@ -186,7 +186,7 @@
       const all = S.list || [];
       return '<section class="card chests" id="dmchests">' + o.secH('🧰', '{{home.dm.chests.title}}') + '<p class="small muted hbq0">{{home.dm.chests.intro}}</p>'
         + (S.list === null ? (S.err ? o.failed('{{home.dm.chests.loadFailed}}') : '<p class="muted" role="status">{{home.dm.chests.loading}}</p>')
-          : all.length ? '<ul class="chlist">' + all.map(row).join('') + '</ul>' : !S.F ? '<p class="muted">{{home.dm.chests.empty}}</p>' : '')
+          : all.length ? '<ul class="chlist">' + all.map(row).join('') + '</ul>' : !S.F ? '<div class="artspot as-items"><p class="muted">{{home.dm.chests.empty}}</p></div>' : '')
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
         + (S.F ? form() : S.err ? '' : '<div class="row saverow"><button type="button" class="btn' + (S.ask ? '' : ' primary') + '" id="chnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.chests.new}}</button></div>')
         + '</section>';
