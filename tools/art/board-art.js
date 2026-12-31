@@ -18,7 +18,7 @@ for (const set of ['props', 'effects']) {
     if (!/^[a-z0-9-]{1,40}$/.test(id)) throw new Error(set + '/' + id + ': not a plain id');
     const cat = set === 'effects' ? 'effects' : e.cat;
     if (!cats.includes(cat)) cats.push(cat);
-    list.push([set + '/' + id, e.name, cats.indexOf(cat), Math.min(8, Math.max(1, e.w || 1, e.h || 1))]);
+    list.push([set + '/' + id, e.name, cats.indexOf(cat), Math.min(14, Math.max(1, e.w || 1, e.h || 1))]);
   }
 }
 // chips in this order: Effects, then the props' categories, biggest first

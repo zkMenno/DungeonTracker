@@ -118,7 +118,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const what = await p.evaluate(() => [...document.querySelectorAll('#syncnudge li')].map(l => l.textContent));
   ok('after the update: a card lists what changed (HP max up by 5, the spell back)', what.some(l => /^HP max \d+ → \d+$/.test(l)) && what.some(l => /^New spells: /.test(l) && l.indexOf(gone.name) > 0), { what, gone: gone.name });
   await p.screenshot({ path: watch.shot('sync-changed-390.png') });
-  ok('…and the sheet now has D&D Beyond\'s version', await p.evaluate(n => DATA.spells.some(s => s.name === n) && DATA.syncedAt > '2026-10-21', gone.name));
+  ok('…and the sheet now has D&D Beyond\'s version', await p.evaluate(n => DATA.spells.some(s => s.name === n) && DATA.fullAt > '2026-10-21', gone.name));
   await p.click('#syncnudge [data-sn=ok]');
   ok('OK closes it; it doesn\'t come back on the next load', await (async () => { await p.reload(); await p.waitForSelector('#vitals'); await p.waitForTimeout(3500); return p.evaluate(() => !document.querySelector('#syncnudge')); })());
 
@@ -170,14 +170,13 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const rows2 = await p.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk));
   ok('…its pick window lists only what was left out', rows2.join() === ['level', 'spells', 'i:' + MAP, 'coins'].join(), rows2);
   ok('…as it opens: Skills off (switched off and confirmed last time, remembered for this character), Usage off: "Bring in 1 of 4"', (await p.textContent('.pkbox [data-m="1"]')).trim() === 'Bring in 1 of 4');
-  await pkAll(p); await p.click('.pkbox [data-m="1"]');   // Bring in all
-  await p.waitForSelector('.modal h3');
-  ok('Bring in all with the damage played here: "Replace 1 value?" first, as before', /Replace 1 value/.test(await p.textContent('.modal h3')));
-  await p.click('.modal [data-m="1"]');
+  await pkAll(p);   // Bring in all
+  ok('Bring in all with the damage played here: the window names HP, now and after (#1235)', /^Hit points/.test(await p.textContent('.pkto')));
+  await p.click('.pkbox [data-m="1"]');
   await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals');
   const all = await p.evaluate(([m, g]) => ({ map: DATA.inventory.some(i => String(i.id) === m), bottle: DATA.inventory.some(i => i.name === 'Eversmoking Bottle'), spell: DATA.spells.some(s => s.name === g),
-    gp: S.coins.gp, part: 'partAt' in DATA, at: DATA.syncedAt }), [MAP, gone2.name]);
-  ok('Bring in all: everything matches D&D Beyond (map gone, spell back, 45 gp, a new sync time)', !all.map && all.bottle && all.spell && all.gp === 45 && !all.part && all.at > d2.syncedAt, all);
+    gp: S.coins.gp, hp: S.hp, cur: D.hpCur, last: syncLast() === DATA.partAt, at: DATA.syncedAt }), [MAP, gone2.name]);
+  ok('Bring in all: everything matches D&D Beyond (map gone, spell back, 45 gp, HP); the sync time is kept, "Last synced" is now', !all.map && all.bottle && all.spell && all.gp === 45 && all.hp === all.cur && all.last && all.at === d2.syncedAt, all);
   const left = await p.evaluate(async () => syncRows(syncStored(), compact(await window.SHEET.read())).length);
   ok('…and no differences are left', left === 0, left);
 
@@ -206,6 +205,36 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await watch.saved(q).catch(() => {}); await q.evaluate(() => { S.hp -= 3; save(); }); await watch.saved(q); await watch.until(p, h => S.hp === h, pa.hp - 3);
   const both = [await p.evaluate(() => S.hp), await q.evaluate(() => S.hp)];
   ok('3 damage on B: both devices show 3 less, on the new HP', both[0] === pa.hp - 3 && both[1] === pa.hp - 3, { both, hp: pa.hp });
+  // ── #1235: "Bring in all" on two devices ── D&D Beyond is 10 HP ahead; here 8 damage and 12 gp from the DM
+  const recNow = async () => (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
+  const patch = d => api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d }) });
+  const noCard = pg => pg.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+  const behind = async () => { const d = await recNow(); d.hp.base -= 10; d.currency.gp = 45; await patch(d); };   // (the stored copy, same sync time)
+  const pickAll = async pg => { await noCard(pg); await pg.evaluate(() => { syncWindow(); }); await pg.waitForSelector('.syncwin'); await pg.click('.mbtns [data-m="1"]'); await pg.waitForSelector('.pkbox'); await pkAll(pg); await pg.click('.pkbox [data-m="1"]'); };
+  const both2 = async () => [await p.evaluate(() => ({ hp: S.hp, gp: S.coins.gp, max: D.hpMax })), await q.evaluate(() => ({ hp: S.hp, gp: S.coins.gp, max: D.hpMax }))];
+  await behind(); for (const pg of [p, q]) { await pg.reload(); await pg.waitForSelector('#vitals'); await pg.waitForTimeout(1500); }
+  await p.evaluate(() => { S.hp -= 8; S.coins.gp += 12; save(); }); await watch.saved(p);
+  const t0 = await p.evaluate(() => ({ hp: S.hp, gp: S.coins.gp })); await watch.until(q, h => S.hp === h, t0.hp);
+  // the tab is closed right after the save, before its reload: the reset waits in this device's note
+  await p.evaluate(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => ms === 600 || ms === 1400 ? 0 : st(f, ms, ...a); });
+  const url = p.url(); await pickAll(p); await p.waitForSelector('.syncfx.done', { timeout: 15000 }); const s5 = await recNow(); await p.goto('about:blank');
+  await q.waitForFunction(pt => typeof DATA === 'object' && DATA.partAt === pt && !!document.querySelector('#vitals'), s5.partAt, { timeout: 25000 }).catch(() => {});
+  await q.waitForTimeout(2000); await q.evaluate(() => { S.hp -= 3; save(); }); await watch.saved(q);   // the other phone plays on
+  await p.goto(url); await p.waitForSelector('#vitals'); await p.waitForTimeout(3000); await watch.saved(p);
+  const cur5 = await p.evaluate(() => D.hpCur); await watch.until(q, h => S.hp === h, cur5 - 3).catch(() => {});
+  const c5 = await both2();
+  ok('every line, the tab closed before its reload, 3 damage on the other phone meanwhile: both have D&D Beyond\'s HP less those 3, and the 12 gp', c5.every(x => x.hp === cur5 - 3 && x.gp === t0.gp && x.max === c5[0].max), { c5, cur5, t0 });
+  // the other phone is offline with play of its own while everything comes in here
+  await behind(); for (const pg of [p, q]) { await pg.reload(); await pg.waitForSelector('#vitals'); await pg.waitForTimeout(1500); }
+  await ctx2.setOffline(true); await q.evaluate(() => { S.hp -= 1; S.coins.gp -= 2; save(); });
+  await pickAll(p); await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals'); await p.waitForTimeout(2500); await watch.saved(p);
+  const gp6 = await p.evaluate(() => S.coins.gp), cur6 = await p.evaluate(() => D.hpCur);
+  ok('every line while the other phone is offline: D&D Beyond\'s HP here, the gold kept', gp6 === t0.gp && await p.evaluate(() => S.hp === D.hpCur), { gp6, t0 });
+  await ctx2.setOffline(false); await q.reload().catch(() => {}); await q.waitForSelector('#vitals'); await q.waitForTimeout(3000); await watch.saved(q); await watch.until(p, g => S.coins.gp === g, gp6 - 2).catch(() => {});
+  const c6 = await both2();
+  ok('…back online: its 2 gp spent and 1 damage count once, on both', c6.every(x => x.gp === gp6 - 2 && x.hp === cur6 - 1), { c6, cur6, gp6 });
+  // (5 gp behind D&D Beyond again, so Coins has a line)
+  const d7 = await recNow(); d7.currency.gp -= 5; await patch(d7); await q.reload(); await q.waitForSelector('#vitals'); await q.waitForTimeout(1500);
   // a stale page (review H1): another device synced since (here the stored copy is changed under it) → the save is refused
   const d4 = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
   d4.partAt = new Date(Date.now() + 1000).toISOString();

@@ -45,7 +45,8 @@ const ddbQty = n => { const k = itemKey(n); return DDB_INV.filter(i => itemKey(i
 // D&D Beyond lists had + the qty of entries 1..k, so of two Ropes added separately only the first goes when one is
 // entered (spec of 10 Nov: before, both went). The ones left then count from there: their had goes up by what dropped,
 // so running this again drops nothing more (it runs on every load and merge, §3 normalizeState).
-const keepAdded = list => {
+// (qty: how many D&D Beyond lists; the Sync window asks for a version that isn't in yet, §21)
+const keepAdded = (list, qty = ddbQty) => {
   const ok = (Array.isArray(list) ? list : []).filter(a => a && a.inv && typeof a.inv.name === 'string')
     .map(a => Array.isArray(a.inv.props) ? a : Object.assign({}, a, { inv: Object.assign({}, a.inv, { props: [] }) }));
   const id = i => String(ok[i].inv.id);
@@ -53,7 +54,7 @@ const keepAdded = list => {
   const grp = {}, drop = new Set();
   ord.forEach(i => { const a = ok[i], had = +a.had || 0, g = grp[a.inv.name + '|' + had] || (grp[a.inv.name + '|' + had] = { n: 0, gone: 0 }), q = +a.inv.qty || 1;
     g.n += q;
-    if (ddbQty(a.inv.name) >= had + g.n) { g.gone += q; drop.add(i); } else if (g.gone) ok[i] = Object.assign({}, a, { had: had + g.gone }); });
+    if (qty(a.inv.name) >= had + g.n) { g.gone += q; drop.add(i); } else if (g.gone) ok[i] = Object.assign({}, a, { had: had + g.gone }); });
   return ok.filter((a, i) => !drop.has(i));
 };
 // ── Added items on two devices: S.addm (Menno's go, 10 Nov 2026; spec claude/spec-added-merge.md v2) ──

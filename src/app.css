@@ -807,9 +807,6 @@ details.tip{padding:0}
 .changes.ok{display:flex;gap:8px;align-items:center;border-color:var(--line);background:transparent;font-size:1rem;color:var(--muted)}
 /* change list rows */
 .chbtns{display:flex;gap:6px;flex-shrink:0}
-.changes ul.chlist{list-style:none;padding:0;display:grid;gap:8px}
-.chlist li{display:grid;gap:2px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--brass) 40%,var(--line));border-radius:8px}
-.chlist .chw{font-size:1rem;color:var(--muted)}
 
 /* ── Notes tab ─────────────────────────────────────────────────────────────────────────────────────────── */
 .composer{display:grid;gap:8px}
@@ -1218,9 +1215,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .mbox.lootbox.shint{--shb:14px;--sht:18px;--shl:18px;--shr:18px;--shbg:var(--raised)}
 .syncwin.shint{--shl:4px;--shr:4px;--shbg:var(--raised)}
 .snlist.shint{--shl:18px;--shbg:var(--raised)}
-.mbox .chlist.shint{--shl:18px;--shbg:var(--raised)}
 .owncard.shint{--shb:14px;--sht:14px;--shl:16px;--shr:16px}
-.snlist.shint::before,.snlist.shint::after,.mbox .chlist.shint::before,.mbox .chlist.shint::after{list-style:none}
+.snlist.shint::before,.snlist.shint::after{list-style:none}
 /* one column that never grows past the drawer (a row wider than a phone wraps instead of pushing the edge out) */
 .hpm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .hpq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -1382,8 +1378,6 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .modal{position:fixed;inset:0;z-index:100;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px;animation:mfade .14s var(--ease-out);overscroll-behavior:contain}
 .mbox{background:var(--raised);color:var(--ink);border:1px solid var(--rope);border-radius:var(--r);padding:18px 18px 14px;max-width:360px;width:100%;box-shadow:var(--shadow-window);animation:mpop .16s var(--ease-out)}
 .mbox h3{margin:0 0 6px}
-.mbox .chlist{max-height:38vh;overflow:auto;overscroll-behavior:contain;margin:0 0 12px;padding-left:18px;font-size:1rem}
-.mbox .chlist .chw{display:block;color:var(--muted);font-size:1rem}
 .mbox p{margin:0 0 14px;color:var(--muted);font-size:1rem;overflow-wrap:anywhere}
 /* in-text links in dialogs and drawers (the Sync window's "What a sync changes" …): in the look's own colours, never the
    browser's blue and purple, in every look, light and dark (Menno, 4 Nov). Ink text with a brass underline; brass on
@@ -2681,7 +2675,6 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .mbox:has(.syncwin) > .syncwin{flex:1 1 0;min-height:120px}
 .mbox:has(.syncwin) .mbtns{margin-top:auto}
 .syncwin{overflow:auto;overscroll-behavior:contain;margin:0 -4px 12px;padding:0 4px}
-.syncwin .chlist{max-height:none;overflow:visible}
 .syncwin p{margin:0 0 10px;line-height:1.5}
 /* the two parts stand apart (a divider and room above each, .syncpart below), the heading sits on its own line */
 .syncwin .synclast{margin:-2px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
@@ -2734,6 +2727,15 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .pkt b{display:block;overflow-wrap:anywhere}
 .pkt .chw{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
 .pkt .pkinc{display:block;margin-top:2px;color:var(--muted);font-style:italic}
+/* what you changed in play, on top: here now, after the sync, and what stays (#1235) */
+.pkplay{margin:0 0 14px}
+.pkplay h4{margin:0 0 8px;font-size:1.1rem}
+.mbox .pkplay .pkkey{margin:0 0 6px;color:var(--muted)}
+.pkto{list-style:none;margin:0 0 10px;padding:0;border:1px solid var(--line);border-radius:12px}
+.pkto li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;padding:8px 12px;overflow-wrap:anywhere}
+.pkto li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.pkv{margin-left:auto;text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.pkv b{color:var(--brass)}
 .mbox p.pknote{margin:6px 0 12px;color:var(--ink);line-height:1.45;text-wrap:pretty}
 /* the Sync window's three sections (#95, §21 syncPickBox): a header (a fold button with the name and a one-line
    summary, and a switch for the whole section), then the section's rows in a fold, shut when the window opens */

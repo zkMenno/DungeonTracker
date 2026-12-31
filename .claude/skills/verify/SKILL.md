@@ -14,10 +14,10 @@ Passing tests aren't the proof; a running app is. Menno can't read code, so the 
    later runs take seconds plus the tests. For server-only work add `NOSHOTS=1`. Run it in the background and wait for
    it; don't poll every minute.
 3. **Look:** open `/tmp/verify/contact-signed-in.png` (and `contact-public.png` if public pages changed) with Read. Check
-   the screens you changed at 390 px and 1280 px. If your screen isn't in check-pages' list, add it there in the same
+   the screens you changed at 390 px (some are 412 x 915, whole pages: open the file itself) and 1280 px. If your screen isn't in check-pages' list, add it there in the same
    change, so the next chat sees it too.
-   A UI job with an Eval block: take a shot of each state it names (a scratch script for states check-pages
-   doesn't cover) and hand them to a fresh `dt-judge` (PIPELINE.md step 5, rubric in DESIGN.md §11).
+   A UI job with an Eval block: take a shot of each state it names, before and after, as a touch phone (a scratch script
+   for states check-pages doesn't cover), write its Facts (what is true at that moment) and hand them to a fresh `dt-judge` (PIPELINE.md step 5, rubric in DESIGN.md §11).
 4. **Break it** (behaviour changes, not docs or tests alone): on the local server, try the "Break cases that got past us" in
    `REVIEW.md` that fit your change, plus empty and very long input. Say what you tried and what happened; what broke
    becomes a test.
