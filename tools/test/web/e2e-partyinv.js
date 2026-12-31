@@ -49,6 +49,11 @@ const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', '
   await patch(cor.cid, { verified: true, visibility: 'public' }); await patch(pip.cid, { verified: true, visibility: 'party' });
   await patch(ode.cid, { verified: true, visibility: 'party' });
 
+  // other tests leave proven copies of Pip in this campaign on the same server; the app allows one proven owner per
+  // character (ddb.pb.js, the verify route), so those lose their proof here, or the name would come from them
+  { const l = await api('/api/collections/characters/records?perPage=200&filter=' + encodeURIComponent("ddb_id=900000002 && verified=true && id!='" + pip.cid + "'"), { headers: { Authorization: su } });
+    for (const c of l.j.items || []) await patch(c.id, { verified: false }); }
+
   // ── A campaign member sees the shared items ──
   await gear(pip);
   ok('Pip (verified in Saltreach Crossing) on his own sheet: Character / Party at the top of Gear', await seg(pip));
