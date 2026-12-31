@@ -183,7 +183,8 @@ const { ok, call, until } = watch;
     await call(d, '/api/chests/' + tall.id + '/open', {}); await until(a1, id => document.querySelectorAll('#chestbox [data-chest="' + id + '"] .chitem').length === 14, tall.id); await a1.click('.geartoast button');
     ok('…Open on a card taller than the phone shows its name', await inView(a1, tall.id)); await clear(); await until(a1, () => !document.querySelector('#chestbox .chestcard:not(.done)'), null, 3000);
     // (invented chests from here: no real list may come in between)
-    await a1.evaluate(() => { CH.unsub(); CH.unsub = null; scrollTo(0, 500); chTake(CH.list.concat([1, 2].map(i => ({ id: 'two' + i, name: 'Twin ' + i, mode: 'party', n: 1, state: 'placed', picks: [] })))); });
+    await a1.evaluate(() => goTab('combat')); await until(a1, () => ui.tab === 'combat' && !animating);   // (a long tab: both cards out of sight)
+    await a1.evaluate(() => { CH.unsub(); CH.unsub = null; scrollTo(0, 900); chTake(CH.list.concat([1, 2].map(i => ({ id: 'two' + i, name: 'Twin ' + i, mode: 'party', n: 1, state: 'placed', picks: [] })))); });
     const one = await noted(a1, 'Twin 1'); ok('two chests at once: the second is said after the first', one && await noted(a1, 'Twin 2', 9000), await note(a1)); await a1.evaluate(() => { CH.list = CH.list.filter(x => !/^two/.test(x.id)); chPaint(); });
     for (const [vw, dark] of [[320, false], [390, true], [1280, false]]) { await a1.setViewportSize({ width: vw, height: 844 }); await a1.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await a1.evaluate(() => { scrollTo(0, 500); });
       await a1.evaluate(() => gearToast('New chest: The Sunken Reliquary of Saint Aldric Vne', () => {}, 'Open')); await watch.still(a1); const f = watch.shot('chest-news-' + vw + (dark ? '-dark' : '') + '-long.png'); await a1.screenshot({ path: f }); shots.push(f);
