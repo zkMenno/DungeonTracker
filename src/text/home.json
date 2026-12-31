@@ -756,7 +756,7 @@
     "ovAc": "AC {n}",
     "ovConc": "Concentrating on {spell}",
     "ovFailed": "The party’s numbers didn’t load. Reload the page to try again.",
-    "ovPrivate": "Private, so no HP here. The player can choose “Campaign only” on their sheet or home page.",
+    "ovPrivate": "Private, so no HP here. The player can share it: on their sheet, or in the sharing menu on their home page.",
     "ovInitEmpty": "No fight yet. Start one in the Combat tab: the order shows here too.",
     "ovFoesReady1": "1 enemy ready. Press New fight in the Combat tab to start.",
     "ovFoesReady": "{n} enemies ready. Press New fight in the Combat tab to start.",
