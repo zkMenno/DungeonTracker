@@ -49,8 +49,8 @@ class Seat:
     def lost(self): return {c['id']: 500 - c['hp'] for c in req('GET', '/api/foes/fight?table=' + self.T, tok=self.dm)[1]['fight']['copies']}
     def roll(self, v, **kw): return req('POST', '/api/roll', dict({'table': self.T, 'character': self.c, 'dice': [{'n': 1, 's': 20}], 'mod': 0, 'kind': 'attack', 'to': 'table', 'label': 'Longsword', 'own': {'vals': [[v]]}}, **kw), self.tok)[1]
     def dmg(self, of, v): return self.roll(v, kind='damage', dice=[{'n': 1, 's': 12}], of=of, label='Damage')
-    def aim(self, a, t, tok=None, c=None): return req('POST', '/api/roll/%s/target' % a, {'table': self.T, 'character': c or self.c, 'target': t}, tok or self.tok)
-    def land(self, a, n): return req('POST', '/api/roll/%s/land' % a, {'table': self.T, 'character': self.c, 'dmg': n}, self.tok)
+    def aim(self, a, t, tok=None, c=None, change=True): return req('POST', '/api/roll/%s/target' % a, {'table': self.T, 'character': c or self.c, 'target': t, 'change': change}, tok or self.tok)
+    def land(self, a, n, q=None): return req('POST', '/api/roll/%s/land' % a, dict({'table': self.T, 'character': self.c, 'dmg': n}, **({'n': q} if q else {})), self.tok)
     def rows(self): return [x for f in self.feeds for x in (req('GET', '/api/collections/roll_feeds/records/' + f, tok=_su())[1].get('rolls') or [])]
     def row(self, i): return next((x for x in self.rows() if x.get('id') == i and not x.get('h')), None)
 P = [Seat(n) for n in range(8)]; A, H, F = P[0], P[1], P[2]
@@ -60,14 +60,15 @@ def both(*fns):   # at the same moment; their answers in order
     ts = [threading.Thread(target=run, args=(i,)) for i in range(len(fns))]; [t.start() for t in ts]; [t.join() for t in ts]; return out
 
 # ── One change, before the damage lands ────────────────────────────────────────────────────────────────
-a = A.roll(12)['id']; s, r = A.aim(a, 'cp01'); check('12 hits Goblin 1 (AC 5)', s == 200 and r == {'hit': True, 'tn': 'Goblin 1'}, r)
-s, r = A.aim(a, 'cp01'); check('the same enemy again: the same answer', s == 200 and r == {'hit': True, 'tn': 'Goblin 1'}, r)
+a = A.roll(12)['id']; s, r = A.aim(a, 'cp01'); check('12 hits Goblin 1 (AC 5)', s == 200 and r == {'hit': True, 'tn': 'Goblin 1', 'tg': 'cp01'}, r)
+s, r = A.aim(a, 'cp01'); check('the same enemy again: the same answer', s == 200 and r == {'hit': True, 'tn': 'Goblin 1', 'tg': 'cp01'}, r)
+s, r = A.aim(a, 'cp02', change=False); check('a first aim at another enemy that comes in late changes nothing: the answer is the target it has', s == 200 and r == {'hit': True, 'tn': 'Goblin 1', 'tg': 'cp01'}, r)
 s, r1 = A.aim(a, 'zz99'); A.fight(cp02={'vis': 'h'}); s2, r2 = A.aim(a, 'cp02'); A.fight(cp02={'hp': 0}); s3, r3 = A.aim(a, 'cp02'); A.fight()
 check('an unknown, a hidden and a downed enemy: refused in the same words', (s, s2, s3) == (400, 400, 400) and r1.get('message') == r2.get('message') == r3.get('message'), [r1, r2, r3])
 s, r = A.aim(a, 'cp02', P[3].tok, P[3].c); check('another player can\'t change it', s in (400, 404), r)
-s, r = A.aim(a, 'cp02'); check('none of that used the change up: moved to the Knight, a miss, and no AC in the answer', s == 200 and r == {'hit': False, 'tn': 'Knight', 'moved': True}, r)
+s, r = A.aim(a, 'cp02'); check('none of that used the change up: moved to the Knight, a miss, and no AC in the answer', s == 200 and r == {'hit': False, 'tn': 'Knight', 'tg': 'cp02', 'moved': True}, r)
 e = A.row(a); check('…the row says what it was first aimed at', e['l'] == 'Longsword (first aimed at Goblin 1: HIT)' and e['tg'] == 'cp02' and e['tn'] == 'Knight' and e['hit'] is False and secret_free(e), e)
-s, r = A.aim(a, 'cp02'); check('the new enemy again: the same answer', s == 200 and r == {'hit': False, 'tn': 'Knight', 'moved': True}, r)
+s, r = A.aim(a, 'cp02'); check('the new enemy again: the same answer', s == 200 and r == {'hit': False, 'tn': 'Knight', 'tg': 'cp02', 'moved': True}, r)
 s, r = A.aim(a, 'cp03'); check('a second change is refused', s == 400, r)
 s, r = A.aim(a, 'cp01'); check('…back to the first too', s == 400, r)
 a = A.roll(12)['id']; d = A.dmg(a, 7)['id']; s, r = A.aim(a, 'cp02'); check('damage rolled first, then aimed at the Knight: a miss', s == 200 and r['hit'] is False, r)
@@ -75,6 +76,10 @@ s, r = A.aim(a, 'cp01'); check('…changed to Goblin 1: a hit', s == 200 and r['
 e = A.row(d); check('…the damage roll\'s row names Goblin 1 too', e['tn'] == 'Goblin 1' and e['tg'] == 'cp01', e)
 s, r = A.land(a, 7); check('…its 7 land on Goblin 1 only', s == 200 and A.lost() == {'cp01': 7, 'cp02': 0, 'cp03': 0}, A.lost())
 a = A.roll(12)['id']; A.aim(a, 'cp01'); A.dmg(a, 4); A.land(a, 0); s, r = A.aim(a, 'cp03'); check('once damage has landed (0 too) the target stays', s == 400, r)
+
+a = A.roll(12)['id']; A.aim(a, 'cp03'); A.dmg(a, 5); A.dmg(a, 4); b4 = A.lost()['cp03']
+s, r = A.land(a, 9, 2); check('landing number 2 (9): it lands, and says on whom', s == 200 and r == {'dealt': 9, 'tn': 'Goblin 3'} and A.lost()['cp03'] == b4 + 9, r)
+s, r = A.land(a, 5, 1); check('…number 1 (5) comes in later: nothing is undone', s == 200 and r == {'dealt': 9, 'tn': 'Goblin 3'} and A.lost()['cp03'] == b4 + 9, [r, A.lost()])
 
 # ── The hidden and the fogged landing; a roll to the DM; old rows; riders of a damage roll ──────────────
 a = H.roll(12)['id']; H.aim(a, 'cp01'); H.dmg(a, 6); H.fight(cp01={'vis': 'h'}); s, r = H.land(a, 6)
@@ -105,6 +110,6 @@ for i in range(12):   # a reroll to 19 and a change to the Knight (AC 18): alway
     q = P[2 + i % 6]; a = q.roll(6)['id']; q.aim(a, 'cp01'); both(lambda: q.aim(a, 'cp02'), lambda: q.roll(19, of=a, again='adv')); s, r = q.aim(a, 'cp02'); e = q.row(a)
     if s != 200 or r.get('hit') is not True or r.get('tn') != 'Knight': bad.append([r, e])
 check('a reroll at the moment of a change, 12 times: judged against the new enemy', not bad, bad)
-rr = both(*[lambda: A.aim(AA, 'cp01')] * 4) if (AA := A.roll(12)['id']) else []; check('the first aim four times at once: one answer for all', all(s == 200 and r == {'hit': True, 'tn': 'Goblin 1'} for s, r in rr), rr)
+rr = both(*[lambda: A.aim(AA, 'cp01')] * 4) if (AA := A.roll(12)['id']) else []; check('the first aim four times at once: one answer for all', all(s == 200 and r == {'hit': True, 'tn': 'Goblin 1', 'tg': 'cp01'} for s, r in rr), rr)
 rr = both(*[lambda: A.aim(AA, 'cp03')] * 4); check('…and the change four times at once', all(s == 200 and r.get('moved') for s, r in rr) and A.row(AA)['l'].count('first aimed') == 1, rr)
 print('ALL PASS' if all_ok() else 'SOME FAILED'); sys.exit(0 if all_ok() else 1)

@@ -203,11 +203,12 @@ routerAdd("GET", "/api/roll/targets", (e) => {
   return e.json(200, { targets: u.targetsOf($app, s.table) });
 }, $apis.requireAuth("users"));
 
-// POST /api/roll/{id}/target {table, character, target} → {hit, tn, moved?}: aims an attack already rolled (and shared: it's
+// POST /api/roll/{id}/target {table, character, target, change?} → {hit, tn, tg, moved?}: aims an attack already rolled (and shared: it's
 // in the table's or the DM's feed) at an enemy; the sheet offers this on the attack's cards. Its rolls so far count: rerolls
 // (their ag, in order) and damage, also damage "of" a damage roll. The feed entries get the target's name and the hit, so
 // the table (or only the DM, for a roll to the DM) sees HIT or MISS.
-// Aimed already: the same enemy gives the same answer; another one is the one change of a wrong target (atkMove: once, and
+// Aimed already: the answer is the target it has, unless change is true (so a first aim that comes in late, or whose answer
+// got lost, never changes one). With change, another enemy is the one change of a wrong target (atkMove: once, and
 // only before damage has landed). The attack's row then says in words what it was first aimed at, with its HIT or MISS, so
 // a second try is never a secret; a row the feed no longer has can't say so, and then the target stays.
 // All in one transaction, as a roll "of" an attack is (above): one after the other, so neither misses the other.
@@ -220,7 +221,7 @@ routerAdd("POST", "/api/roll/{id}/target", (e) => {
   try { $app.runInTransaction(tx => {
     const was = u.atkGet(k);
     if (was && (was.t !== s.table.id || was.c !== s.ch.id)) return;
-    if (was && was.tg === want) { out = { hit: was.hit, tn: was.tn }; if (was.mv) out.moved = true; return; }
+    if (was && (was.tg === want || b.change !== true)) { out = { hit: was.hit, tn: was.tn, tg: was.tg }; if (was.mv) out.moved = true; return; }
     if (was && (was.mv || was.l)) { why = "{{plain:server.roll.already}}"; return; }
     const tgt = u.targetOf(tx, s.table, want);
     if (!tgt) { why = "{{plain:server.roll.noTarget}}"; return; }
@@ -253,13 +254,13 @@ routerAdd("POST", "/api/roll/{id}/target", (e) => {
     if (!was) { u.atkPut(id, Object.assign(a, to)); for (const x of dmgs) $app.store().set("dof:" + x, id); back = () => $app.store().remove(k); }
     else if (u.atkMove(k, to)) back = () => u.atkPut(id, was);
     else { why = "{{plain:server.roll.already}}"; throw new Error("landed first"); }
-    out = { hit: to.hit, tn: to.tn }; if (was) out.moved = true;
+    out = { hit: to.hit, tn: to.tn, tg: to.tg }; if (was) out.moved = true;
   }); } catch (err) { if (back) { back(); throw err; } }
   if (!out) throw new BadRequestError(why);
   return e.json(200, out);
 }, $apis.requireAuth("users"));
 
-// POST /api/roll/{id}/land {table, character, dmg} → {dealt}: the damage total the attack card now shows lands on the
+// POST /api/roll/{id}/land {table, character, dmg, n?} → {dealt, tn} (tn: the enemy it landed on; n: atkLand's q): the damage total the attack card now shows lands on the
 // target (only after a hit; what changed since the last land, so a rider or a reroll added later counts once). At most
 // what was rolled for this attack. Through the DM's fight record, so the DM sees the HP drop live and can put it back.
 routerAdd("POST", "/api/roll/{id}/land", (e) => {
@@ -272,14 +273,15 @@ routerAdd("POST", "/api/roll/{id}/land", (e) => {
   if (!a || a.t !== s.table.id || a.c !== s.ch.id) throw new BadRequestError("{{plain:server.roll.noAttack}}");
   // the enemy hidden or fogged since the roll (#389): as if it weren't there, and nothing lands
   if (u.foeHiddenNow($app, s.table, a.tg)) throw new NotFoundError("{{plain:server.roll.noTarget}}");
-  const r = u.atkLand(k, dmg);
+  const q = Number.isInteger(b.n) && b.n > 0 && b.n < 1e6 ? b.n : 0, r = u.atkLand(k, dmg, q);
+  if (r.why === "old") return e.json(200, { dealt: r.a.d || 0, tn: r.a.tn });
   if (r.why === "miss") throw new BadRequestError("{{plain:server.roll.missed}}");
   if (r.why === "more") throw new BadRequestError("{{plain:server.roll.tooMuch}}");
   if (r.why) throw new BadRequestError("{{plain:server.roll.noAttack}}");
   // didn't reach the fight (the enemy has gone, or an error): taken back, so the sheet's next try lands it in full
   let ok = false; try { ok = !r.delta || u.hurtFoe(s.table.id, r.a.tg, r.delta, { stored: true }); } finally { if (!ok) u.atkUnland(k, r); }
   if (!ok) throw new BadRequestError("{{plain:server.roll.noTarget}}");
-  return e.json(200, { dealt: dmg });
+  return e.json(200, { dealt: dmg, tn: r.a.tn });
 }, $apis.requireAuth("users"));
 
 // ── The DM (phase 1c; migration 1762200000_dm.js) ───────────────────────────────────────────────────────────

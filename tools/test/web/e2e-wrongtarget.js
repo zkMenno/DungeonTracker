@@ -53,20 +53,29 @@ const B = watch.B;
   // ── Damage on its way when the next attack starts ──
   for (const [name, act] of [
     ['a rider whose dice still move', p => p.evaluate(() => { applyRider({ key: 'r1', label: 'Test rider', dice: '3d6' }, false, 'dmg'); setTimeout(() => document.querySelector('[data-hit]').click(), 700); })],
-    ['a Savage Attacker reroll', p => p.evaluate(() => { card.dmg.wd = card.dmg.wd.map(() => 1); savageReroll(); document.querySelector('[data-hit]').click(); })],
+    ['a Savage Attacker reroll', p => p.evaluate(() => { card.dmg.wd = card.dmg.wd.map(() => 1); card.dmg.tv = card.dmg.wd.slice(); savageReroll(); document.querySelector('[data-hit]').click(); })],
     ['a Heroic Inspiration reroll', p => p.evaluate(() => { S.insp = true; inspDmg(); document.querySelector('[data-hit]').click(); })]]) {
     const p = next(); await attack(p); await aim(p, 'cp01'); const n0 = await lost();
     await p.route('**/api/roll', async r => { await new Promise(z => setTimeout(z, 400)); await r.continue(); });
     await damage(p); await act(p); const got = await landed(p, n0, 7000); await p.unroute('**/api/roll');
     ok(name + ', and the next attack starts: all of it lands, once', only(got, 'cp01', await total(p)), { got, total: await total(p) }); }
-  { const p = next(); await attack(p); await damage(p); const n0 = await lost(), low = await p.evaluate(() => { card.dmg.wd[0] = 1; paintCur([]); return card.dmg.wd.reduce((a, b) => a + b, 0) + card.dmg.flat; });
+  { const p = next(); await attack(p); await damage(p); const n0 = await lost(), low = await p.evaluate(() => { card.dmg.wd[0] = card.dmg.tv[0] = 1; paintCur([]); return card.dmg.wd.reduce((a, b) => a + b, 0) + card.dmg.flat; });
     await p.route('**/api/roll', r => r.abort()); await p.evaluate(() => { S.insp = true; inspDmg(); }); await p.waitForTimeout(3000); await p.unroute('**/api/roll');
     await aim(p, 'cp01'); const got = await landed(p, n0); ok('a reroll the table never got: what was rolled at the table lands', only(got, 'cp01', low), { got, low, total: await total(p) }); }
+  { const p = next(); await attack(p); await damage(p); const n0 = await lost(), base = await total(p);   // both the rider and the reroll of its die stay on the device
+    await p.route('**/api/roll', r => r.abort()); await p.evaluate(() => applyRider({ key: 'r2', label: 'Lost rider', dice: '1d4' }, false, 'dmg')); await p.waitForTimeout(1500);
+    await p.evaluate(() => { card.dmg.rid.r2.vals[0] = 0; S.insp = true; inspDmg(); }); await p.waitForTimeout(3000); await p.unroute('**/api/roll');
+    await aim(p, 'cp01'); const got = await landed(p, n0); ok('a rider and the reroll of it that the table never got: the rest lands whole', only(got, 'cp01', base), { got, base }); }
   // ── A landing without an answer ──
   for (const [name, how] of [['an error', r => r.fulfill({ status: 503, body: '{}' })], ['a landing that arrived, but its answer didn\'t', async r => { await r.fetch().catch(() => {}); await r.abort(); }]]) {
     const p = next(); await attack(p); await aim(p, 'cp01'); const n0 = await lost(); let n = 0;
     await p.route('**/api/roll/*/land', r => n++ ? r.continue() : how(r)); await damage(p); const got = await landed(p, n0, 6000); await p.unroute('**/api/roll/*/land');
     ok(name + ': tried again, and it counts once', only(got, 'cp01', await total(p)) && n === 2 && await p.evaluate(() => !cur.aim.lerr && /lands on Goblin/.test(document.querySelector('#dock').innerText)), { got, n }); }
+
+  { const p = next(); await attack(p); await aim(p, 'cp01'); const n0 = await lost(); let n = 0;   // the first landing hangs 13 s, the second (with a rider) overtakes it
+    await p.route('**/api/roll/*/land', async r => { if (!n++) await new Promise(z => setTimeout(z, 13000)); await r.continue().catch(() => {}); });
+    await damage(p); await p.waitForTimeout(500); await p.evaluate(() => applyRider({ key: 'r3', label: 'Rider', dice: '1d6' }, false, 'dmg'));
+    const got = await landed(p, n0, 17000); await p.unroute('**/api/roll/*/land'); ok('a landing that comes in after a newer one undoes nothing', n >= 2 && only(got, 'cp01', await total(p)), { got, n, total: await total(p) }); }
 
   // ── Wrong target? ──
   { const p = next(); await attack(p); await aim(p, 'cp01'); await p.waitForTimeout(600); await p.screenshot({ path: watch.shot('wrong-hit-390.png') });
@@ -85,6 +94,10 @@ const B = watch.B;
     const n0 = await lost(); await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]'); await aim(p, 'cp01'); const got = await landed(p, n0);
     ok('…changed to Goblin 1: a HIT, and the damage rolled before lands there', only(got, 'cp01', await total(p)) && await p.evaluate(() => /lands on Goblin 1/.test(document.querySelector('#dock .dmgl').innerText.replace(/\u00a0/g, ' ')) && !document.querySelector('#dock [data-act="aimpick"]')), got);
     await p.screenshot({ path: watch.shot('wrong-landed-390.png') }); }
+  { const p = next(); await attack(p); await aim(p, 'cp01'); const n0 = await lost(); let n = 0;   // the change arrives, both its answers get lost
+    await tap(p, '[data-act="aimpick"]'); await p.waitForSelector('#dock [data-act="aimkeep"]');
+    await p.route('**/api/roll/*/target', async r => { n++; await r.fetch().catch(() => {}); await r.abort(); }); await aim(p, 'cp03'); await p.unroute('**/api/roll/*/target');
+    await damage(p); const got = await landed(p, n0); ok('a change whose answer got lost: asked twice, and the card names the enemy that took the damage', n === 2 && only(got, 'cp03', await total(p)) && await p.evaluate(() => /lands on Goblin 3/.test(document.querySelector('#dock').innerText.replace(/\u00a0/g, ' '))), { n, got }); }
   { const p = next(); await fight([['cp01', 'soft', 'Goblin 1']]); await attack(p); await aim(p, 'cp01'); await tap(p, '[data-act="aimpick"]'); await p.waitForTimeout(1500);
     ok('nobody else in the fight: it says so, the target stays', await p.evaluate(() => /nobody else/.test(document.querySelector('#dock').innerText) && /Goblin.1: HIT/.test(document.querySelector('#dock .aimres').innerText))); }
   { const errs = three.flatMap(p => p.errs).filter(e => !/Failed to load resource|Failed to fetch|net::|503/.test(e)); ok('no page errors' + (errs.length ? ': ' + JSON.stringify(errs) : ''), !errs.length); }

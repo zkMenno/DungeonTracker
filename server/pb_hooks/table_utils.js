@@ -109,7 +109,7 @@ module.exports.ownGroups = function ownGroups(r) {
 };
 
 // ── Attack targets (map mode, #248) ─────────────────────────────────────────────────────────────────────────
-// An attack with a target is remembered on the server for ATK_MS (its roll id → {t, c, tg, tn, ds, m, b, hit, rs, d, l, mv}):
+// An attack with a target is remembered on the server for ATK_MS (its roll id → {t, c, tg, tn, ds, m, b, hit, rs, d, l, mv, q}):
 // its d20s (ds) and mode (m: "", adv, dis), the rest of the total (b), whether it hits, the damage rolled for it so far
 // (rs, the most that may land) and what has landed (d). Later rolls of it (of) change ds or b (again, above), or add
 // damage rolled. hitOf: a natural 1 always misses, a natural 20 always hits, else total ≥ AC (5e). Pure.
@@ -226,14 +226,16 @@ module.exports.atkMove = function atkMove(k, m) {
 };
 // What lands for a damage total the sheet now shows (dmg): the change from what has landed, within what was rolled for
 // this attack (a total can't be more than its damage rolls added up: a sheet can't land damage nobody rolled). Atomic.
-// l: something landed (0 damage too). → {delta, a (as it was)} or {why: "gone" | "miss" | "more"}.
-module.exports.atkLand = function atkLand(k, dmg) {
+// l: something landed (0 damage too). q: the sheet's number of its landing, counting up: one that comes in after a newer one
+// (a slow line, sent again meanwhile) changes nothing. → {delta, a (as it was)} or {why: "gone" | "miss" | "more" | "old", a}.
+module.exports.atkLand = function atkLand(k, dmg, q) {
   let out = { why: "gone" };
   $app.store().setFunc(k, old => {
     const a = atkRead(old); if (!a) return old;
+    if (q && q <= (a.q || 0)) { out = { why: "old", a }; return old; }
     if (!a.hit) { out = { why: "miss" }; return old; }
     if (dmg > (a.rs || 0)) { out = { why: "more" }; return old; }
-    out = { delta: dmg - (a.d || 0), a }; return JSON.stringify(Object.assign({}, a, { d: dmg, l: 1 }));
+    out = { delta: dmg - (a.d || 0), a }; return JSON.stringify(Object.assign({}, a, { d: dmg, l: 1 }, q ? { q } : {}));
   });
   return out;
 };

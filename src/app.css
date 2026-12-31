@@ -1056,7 +1056,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .aimbtns{display:flex;flex-wrap:wrap;gap:8px}
 .aimbtns .btn{min-height:var(--tap)}
 .aimres .linkbtn,.aimbtns .linkbtn{min-height:var(--tap);min-width:var(--tap);padding:0;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px}   /* (the card's ink: the look's blue is too pale on parchment) */
-.aimbtns .linkbtn{padding:0 8px}
+.dmgl .aimrow{margin-top:8px}
 @media (hover:hover) and (pointer:fine){ .aimres .linkbtn:hover,.aimbtns .linkbtn:hover{text-decoration-thickness:2px} }
 .aimres .linkbtn:active,.aimbtns .linkbtn:active{opacity:.7}
 .aimres span{text-wrap:balance}

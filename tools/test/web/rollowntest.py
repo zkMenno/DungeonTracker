@@ -118,7 +118,7 @@ s, d1 = roll(ta, ca['id'], kind='damage', dice=[{'n': 1, 's': 6}], mod=2, of=HIT
 check('the damage roll of a hit is linked to its target', s == 200 and d1.get('tn') == 'Goblin boss' and secret_free(d1), d1)
 land = lambda rid, n, tok=ta, c=ca['id']: req('POST', '/api/roll/%s/land' % rid, {'table': T, 'character': c, 'dmg': n}, tok)
 s, r = land(HIT, 9); check('more damage than was rolled (8) doesn\'t land', s == 400, r)
-s, r = land(HIT, 8); check('8 damage lands', s == 200 and r == {'dealt': 8}, r)
+s, r = land(HIT, 8); check('8 damage lands', s == 200 and r == {'dealt': 8, 'tn': 'Goblin boss'}, r)
 check('…the goblin boss has 6 of 14 HP in the DM\'s fight, a new version for the DM\'s devices', boss()['hp'] == 6 and fightv()['v'] > v0, boss())
 b = board(); check('…and the board shows it bloodied to players, no numbers', b and b['b'] is True and b['d'] is False and secret_free(b), b)
 s, r = roll(ta, ca['id'], kind='damage', dice=[{'n': 1, 's': 8}], of=d1['id'], own={'vals': [[3]]}); check('a rider rolled of the damage roll still finds the attack', s == 200 and r.get('tn') == 'Goblin boss', r)
