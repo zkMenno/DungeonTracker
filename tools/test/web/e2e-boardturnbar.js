@@ -254,6 +254,13 @@ const B = watch.B, { ok, call } = watch;
     const seen = await a.evaluate(() => { const r = document.querySelector('#bribbon').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !!e.closest('#bribbon'); });
     ok('G3. 320 px: one line at the bottom, inside the screen, nothing over it', !!r320 && r320.h < 56 && r320.l >= 0 && r320.r <= 320 && r320.top > 350 && seen, [r320, seen]);
     await a.screenshot({ path: watch.shot('boardturnbar-ribbon-320.png') }); await d.screenshot({ path: watch.shot('boardturnbar-ribbon-1280.png') });
+    // a player on their own turn holds the token (which a player can't pick while turns are on), then drags it: told once, not twice (the review of #1223)
+    ok('(set-up) Pip\'s turn', (await sendOrder(1, Date.now() - 1000)).s === 200); await open(a); await watch.tool(a, '[data-act="fit"]'); await until(a, () => /Pip|Your/.test((document.querySelector('#bturnbar') || {}).textContent || ''));
+    { const k = '.btok[data-id="' + a.cid + '"]', r = await a.$eval(k, e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width }; });
+      await a.evaluate(() => { window.__t = []; new MutationObserver(l => l.forEach(x => x.addedNodes.forEach(n => __t.push(n.textContent)))).observe(document.querySelector('#btoasts'), { childList: true }); });
+      await a.mouse.move(r.x, r.y); await a.mouse.down(); await a.waitForFunction(() => __t.length > 0); await a.mouse.move(r.x + r.w / 2, r.y, { steps: 4 }); await a.mouse.move(r.x + r.w, r.y, { steps: 4 }); await a.mouse.up(); await a.waitForTimeout(400);
+      const said = await a.evaluate(() => __t.filter(x => /can.t move that token/i.test(x))); ok('a held, then dragged token on your own turn: the message shows once', said.length === 1, await a.evaluate(() => __t)); }
+
     ok('no page errors', !d.errs.length && !a.errs.length && !c.errs.length && !terrs.length, d.errs.concat(a.errs, c.errs, terrs));
   } catch (e) { ok('the run finished', false, String(e && e.stack || e)); }
   finally { await b.close(); }

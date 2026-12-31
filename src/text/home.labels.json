@@ -960,6 +960,7 @@
       "fBase": "Item form: label of the base item box (a weapon or armour from the book)",
       "fRarity": "Item form: label of the rarity list",
       "rarityNone": "Item form: the rarity list's first choice (no rarity)",
+      "secItem": "Item form of a saved item: heading over its own fields, under Hand out",
       "secText": "Item form: heading of the description section",
       "fText": "Item form: label of the description box",
       "textCount": "Item form: counter under the description; {n} is the number typed",

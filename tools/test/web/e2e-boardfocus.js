@@ -172,6 +172,24 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     return { on: b && b.getAttribute('aria-pressed') === 'true', in: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }, pip.id);
   ok('…Pip\'s phone turned to 844 × 390 keeps Follow me on, his token on screen', mine.on && mine.in, mine);
 
+  // ── A new map beside the others: the DM's message doesn't say everyone sees it, and brings the table in one tap (#1216) ──
+  await tab.setViewportSize({ width: 1280, height: 800 }); await watch.still(tab);   // (a resize refits a moment later)
+  ok('(set-up: the table looks at map 1)', (await call(d, '/api/board/focus', { table: tid, map: map1 })).s === 200 && await fitted(tab, map1));
+  await db.evaluate(() => document.querySelector('#btoasts').replaceChildren());
+  const map4 = await addMap('tower.png', await picture(1000, 800, '#a8b5c9'));
+  const newMsg = () => db.evaluate(() => [...document.querySelectorAll('#btoasts .btoast')].map(e => ({ t: e.firstChild.textContent, b: [...e.querySelectorAll('button')].map(x => x.textContent + ' ' + Math.round(x.getBoundingClientRect().height)) })));
+  const has = await watch.until(db, () => !!document.querySelector('#btoasts .btoast button'), null, 8000), msg = await newMsg();
+  ok('a map added beside others: "Map added beside the others." with Bring the table here, 44 px high, and no "Everyone sees it"', has && msg.length === 1 && msg[0].t === 'Map added beside the others.' && /^Bring the table here (4[4-9]|5\d)$/.test(msg[0].b.join()), msg);
+  for (const [w, h] of [[1280, 800], [390, 844]]) { await db.setViewportSize({ width: w, height: h }); await db.screenshot({ path: path.join(OUT, 'boardfocus-newmap-' + w + '.png') });
+    ok('…the message whole on screen at ' + w, await db.evaluate(() => { const r = document.querySelector('#btoasts .btoast').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })); }
+  await db.setViewportSize({ width: 1280, height: 800 });
+  ok('…until then the tablet stays on map 1', !(await showing(tab)).includes(map4) || await fitted(tab, map1, 500), await showing(tab));
+  // (the maps are read again before the tap, as any change by the co-DM does: the message still knows the map's name)
+  { const again = db.waitForResponse(r => /board_maps\/records/.test(r.url())); await call(d, '/api/board/layout', { table: tid, maps: [{ id: map1, hidden: false }] }); await again; await db.waitForTimeout(150); }
+  await db.click('#btoasts .btoast button');
+  ok('…one tap: the tablet and Pip\'s phone fit the new map within 2 s', (await Promise.all([fitted(tab, map4), fitted(ap, map4)])).every(Boolean), [await showing(tab), await showing(ap)]);
+  ok('…and the DM reads that it happened', await toastSays(db, 'The table gathers at Map 4\\.'), await newMsg());
+
   const pages = [db, d, a, ap, tab, sp, np];
   ok('no page errors', pages.every(p => !p.errs.length), [].concat(...pages.map(p => p.errs)).slice(0, 3));
   await b.close();

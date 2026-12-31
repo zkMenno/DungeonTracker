@@ -107,7 +107,7 @@
       if (F.text.length > 2000) { S.msg = '{{plain:home.dm.items.errText}}'; return paint(); }
       if (F.weight !== F.wAs && F.weight && !(+F.weight >= 0 && +F.weight <= (imp() ? 2000 : 900))) {   // in the DM's own unit (the server speaks in lb), and never a quiet 0
         document.getElementById('hbmore').open = true; S.msg = imp() ? '{{plain:home.dm.items.errWeightLb}}' : '{{plain:home.dm.items.errWeightKg}}'; return paint(); }
-      S.busy = true; S.msg = ''; S.gmsg = ''; S.leave = null; paint(); const sent = snap(), wSent = F.weight;
+      S.busy = true; S.msg = ''; S.gmsg = ''; S.leave = null; paint(); const sent = snap(), wSent = F.weight; let made = false;
       const body = { table: t.id, name: F.name, filter: F.filter, base: F.base, rarity: F.rarity, text: F.text, sheet: sheetOf(F), attune: F.attune,
         charges: Math.floor(+F.charges) || 0, weight: F.weight === F.wAs ? F.lb : wRead(F.weight), cost: +F.cost || 0 };
       if (F.id) Object.assign(body, { updated: F.updated }, isDm() ? { on: F.on } : {});
@@ -115,9 +115,11 @@
         const it = (await api('/api/homebrew' + (F.id ? '/' + encodeURIComponent(F.id) : ''), F.id ? 'PATCH' : 'POST', body)).item;
         if (S.tid !== t.id) { S.busy = false; return paint(); }
         S.list = S.list.filter(x => x.id !== it.id).concat(it).sort((a, b) => a.name.localeCompare(b.name));
-        Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on, lb: it.weight, wAs: wSent }); if (S.F === F) { S.was = sent; if (snap() === sent) S.leave = null; } S.msg = '{{plain:home.dm.items.saved}}'; S.bad = false;
+        Object.assign(F, { id: it.id, updated: it.updated, sheet: it.sheet, on: it.on, lb: it.weight, wAs: wSent }); if (S.F === F) { S.was = sent; if (snap() === sent) S.leave = null; } S.bad = false;
+        if (body.updated || !F.on) S.msg = '{{plain:home.dm.items.saved}}'; else { S.gmsg = '{{plain:home.dm.items.saved}}'; S.gbad = false; made = S.F === F; }   // a new one: said beside Hand out, which comes into view
       } catch (e) { S.msg = fail(e); }
       S.busy = false; paint();
+      if (made && !(document.activeElement && document.activeElement.matches('#hbform input, #hbform textarea, #hbform select'))) toForm();   // (never away from a field someone went on typing in)
     }
     async function del(){
       const F = S.F; if (!F || S.busy) return;
@@ -145,6 +147,10 @@
       catch (e) { if (e && e.status === 404) S.waiting = S.waiting.filter(g => g.id !== id); }
       S.busy = false; paint();
     }
+
+    // a saved item's form from its top, where Hand out is; the focus on the form, not on Name (a phone's keyboard hid it, #1216)
+    const toForm = () => { const f = document.getElementById('hbform'); if (!f) return; f.focus({ preventScroll: true });
+      const y = f.getBoundingClientRect().top; if (y < 60 || y > innerHeight * 0.4) f.scrollIntoView({ block: 'start' }); };
 
     // ── Drawing ──
     const kindOf = f => (FILTERS.find(x => x[0] === f) || FILTERS[9])[1], rarOf = r => (RAR.find(x => x[0] === r) || [0, ''])[1];
@@ -184,8 +190,9 @@
       const F = S.F, b = S.busy ? ' disabled' : '', n = F.text.length;
       const names = (S.book || []).filter(x => F.filter === 'Armor' ? x.k === 'armor' : F.filter === 'Weapon' ? x.k === 'weapon' : true).map(x => x.n);
       const giveOk = F.id && F.on;
-      return '<section class="card npcprof hbform" id="hbform" aria-label="{{attr:home.dm.items.form}}">'
+      return '<section class="card npcprof hbform" id="hbform" tabindex="-1" aria-label="{{attr:home.dm.items.form}}">'
         + o.secH('🎁', F.id ? '{{home.dm.items.form}}' : '{{home.dm.items.new}}') + (S.leave && !S.leave.low ? o.leaveQ('hb') : '')
+        + (giveOk ? givePart(giveOk, b) + '<h3 class="hbsec">{{home.dm.items.secItem}}</h3>' : '')
         + field('hbname', '{{home.dm.items.fName}}', F.name, ' maxlength="60"')
         + '<div class="foerow2">' + sel('hbkind', '{{home.dm.items.fKind}}', FILTERS, F.filter)
           + sel('hbrar', '{{home.dm.items.fRarity}}', [['', '{{plain:home.dm.items.rarityNone}}']].concat(RAR), F.rarity) + '</div>'
@@ -201,20 +208,24 @@
           + field('hbw', imp() ? '{{home.dm.items.fWeightLb}}' : '{{home.dm.items.fWeightKg}}', F.weight, ' type="number" inputmode="decimal" min="0" step="any"') + '</div>'
           + field('hbcost', '{{home.dm.items.fCost}}', F.cost, ' type="number" inputmode="decimal" min="0" step="any"') + '</div></details>'
         + (F.id && isDm() ? '<label class="hbcheck"><input type="checkbox" id="hbon"' + (F.on ? ' checked' : '') + '> {{home.dm.items.fOn}}</label>' : '')
-        + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
+        + '<p id="hbmsg" class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
         + (S.leave && S.leave.low ? o.leaveQ('hb') : S.ask ? '<div class="row saverow npcask" role="group" aria-label="{{attr:home.dm.items.delete}}"><span class="small">' + E('{{plain:home.dm.items.deleteSure name=' + F.name + '}}') + '</span>'
             + '<button type="button" class="btn" id="hbdelno">{{home.dm.items.cancel}}</button><button type="button" class="btn danger solid" id="hbdelyes"' + b + '>{{home.dm.items.delete}}</button></div>'
           : '<div class="row saverow">' + (F.id && isDm() ? '<button type="button" class="btn danger" id="hbdel"' + b + '>{{home.dm.items.delete}}</button>' : '')
             + '<button type="button" class="btn" id="hbclose">{{home.dm.items.close}}</button><button type="button" class="btn primary" id="hbsave"' + b + '>{{home.dm.items.save}}</button></div>')
-        + '<h3 class="hbsec">{{home.dm.items.giveTitle}}</h3>'
+        + (giveOk ? '' : givePart(giveOk, b))
+        + '</section>';
+    }
+    // Hand out: first in a saved item's form (#1216: it was 1.7 screens down on a phone), last in a new one's
+    function givePart(giveOk, b){
+      const msg = '<p class="small dmmsg' + (S.gbad ? ' bad' : '') + '" role="status">' + E(S.gmsg) + '</p>';
+      return '<h3 class="hbsec">{{home.dm.items.giveTitle}}</h3>'
         + (!giveOk ? '<p class="small muted">{{home.dm.items.giveSaveFirst}}</p>'
-          : !S.seats.length ? '<p class="small muted">{{home.dm.items.giveNobody}}</p>'
+          : !S.seats.length ? msg + '<p class="small muted">{{home.dm.items.giveNobody}}</p>'
           : '<div class="dmfield" role="group" aria-labelledby="hbtolab"><span class="small muted" id="hbtolab">{{home.dm.items.giveWho}}</span><div class="hbto">'
             + S.seats.map(s => '<label class="hbcheck"><input type="checkbox" data-hbto="' + E(s.id) + '"' + (S.pick.has(s.id) ? ' checked' : '') + '> ' + E(s.name || '?') + '</label>').join('') + '</div></div>'
             + field('hbqty', '{{home.dm.items.giveQty}}', S.qty, ' type="number" inputmode="numeric" min="1" max="99" step="1"')
-            + '<p class="small dmmsg' + (S.gbad ? ' bad' : '') + '" role="status">' + E(S.gmsg) + '</p>'
-            + '<div class="row saverow"><button type="button" class="btn primary" id="hbgive"' + b + '><span aria-hidden="true">🎁</span> {{home.dm.items.give}}</button></div>')
-        + '</section>';
+            + msg + '<div class="row saverow"><button type="button" class="btn primary" id="hbgive"' + b + '><span aria-hidden="true">🎁</span> {{home.dm.items.give}}</button></div>');
     }
     const card = () => '<div class="dmcols dmcols-npcs dmcols-items' + (S.F ? ' open' : '') + '" id="dmitems"><div class="dmcol">' + listCard() + '</div><div class="dmcol">' + (S.F ? form() : '') + (chests ? chests.card() : '') + waitCard() + '</div></div>';
 
@@ -222,7 +233,7 @@
     o.root.addEventListener('click', e => {
       const t = e.target.closest('#dmitems button'); if (!t || t.disabled) return;
       readForm();
-      const go = id => { open(id ? S.list.find(x => x.id === id) : null); o.repaint(); const n = document.getElementById('hbname'); if (n) n.focus(); };
+      const go = id => { open(id ? S.list.find(x => x.id === id) : null); o.repaint(); if (id) return toForm(); const n = document.getElementById('hbname'); if (n) n.focus(); };
       // another item, a new one or Close, while this one has unsaved changes: asks first, in the form
       if (t.dataset.hb || t.id === 'hbnew') { const id = t.dataset.hb || '';
         if (!dirty()) return go(id); if (id && id === S.F.id) return; return askLeave(() => go(id)); }

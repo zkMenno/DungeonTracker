@@ -68,6 +68,9 @@ const B = watch.B, MAIL = watch.MAIL;
   // #1216: ← goes to the sheet of the character that sat down, not Home (the map may still be empty)
   const kes = (await api('/api/collections/characters/records/' + one.chars[0].id, null, su)).j;
   ok('1. … and ← goes to Kestra\'s sheet', await p1.evaluate(() => document.querySelector('.bback').textContent.trim() + ' ' + document.querySelector('.bback').getAttribute('href')) === '← Sheet /' + kes.handle + '/900000003', await p1.evaluate(() => document.querySelector('.bback').outerHTML));
+  // …and scanned again by a player who sits there already, on a device that never opened the board (#1216)
+  const pag = await signedIn(one.email); await pag.goto(B + '/map?code=' + encodeURIComponent(code)); await onBoard(pag, tid);
+  ok('1. … the QR scanned again by a seated player: ← Sheet too, not ← Home', await watch.until(pag, u => { const a = document.querySelector('.bback'); return !!a && a.textContent.trim() + ' ' + a.getAttribute('href') === '← Sheet ' + u; }, '/' + kes.handle + '/900000003'), await pag.evaluate(() => document.querySelector('.bback').outerHTML));
   // the board's Join QR: /map?code=<the code>, the code written under it
   ok('the board shows its Join QR button to a seated player', await watch.toolShown(p1, '#bjoinbtn'));
   await watch.tool(p1, '#bjoinbtn'); await p1.waitForSelector('#bpanel .bjqr svg');
@@ -206,7 +209,7 @@ const B = watch.B, MAIL = watch.MAIL;
   await pn.goto(B + '/map/' + code); await pn.waitForSelector('#login');
   ok('a code never signs anyone in: the sign-in card, nothing stored', !(await authed(pn)) && (await api('/api/tables/join', { code })).s === 401);
 
-  const errs = [p1, pw, p2, p3, p4, p5, pd, pc, pp, po, pnw, pop, pn].flatMap(p => p.errs);
+  const errs = [p1, pag, pw, p2, p3, p4, p5, pd, pc, pp, po, pnw, pop, pn].flatMap(p => p.errs);
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; process.exit(1); });

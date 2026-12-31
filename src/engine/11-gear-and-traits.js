@@ -6,7 +6,7 @@
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), gifts between party members (#801: giftCards,
-   giftsSettle, giftsLoad, giftAsk, giftAct, giftMax, giftAskMenu), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
+   giftsSettle, giftsLoad, giftsHold, giftsLook, giftNews, giftCardPaint, giftAsk, giftAct, giftMax, giftAskMenu), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
    gearAskAt with its 3-item picker), USE_ALIAS / useKey (older item names), carrying capacity and container fold-outs
    (carryCap, unitLb, boxMult, contents, qtyLeft, contentsLb, contFold, carriedLb, carryHTML, paintCarry), traitBody,
    classIc / classRows / whoCard (the class icons and rows, also on Grow), traitsPanel / filterTraits / bindTraits.
@@ -916,15 +916,19 @@ const giftSecret = i => !!i.dm && !i.party && i.pic !== '';
 const giftCanAsk = i => VIEW && !(i.dm && !i.party) && !!giftApi() && (giftApi().as || []).length > 0 && giftMax(i) > 0;
 // the Edit menu of a party member's item: only Ask for it… (opened by the same Edit button, gearEdit)
 const giftAskMenu = i => '<div class="gmenu" id="gm'+gmSeq+'" role="menu" hidden><button type="button" role="menuitem" class="gmi" data-act="gift" data-g="ask" data-id="'+esc(String(i.id))+'">{{gear.gift.ask}}</button></div>';
+// what waits for this player's answer: gifts offered to this character, and take requests to its owner
+const giftOffers = () => GIFTS.in.filter(r => !r.ask && r.state === 'pending' && r.item && (+r.left || 0) > 0);
+const giftAsks = () => GIFTS.asks.filter(r => r.item && r.from === CHAR_ID);
+const giftOfferTxt = r => { const it = giftItemTxt(r, +r.left), who = String(r.fromName || ''); return r.dm ? '{{plain:gear.gift.dmOffer table='+who+' item='+it+'}}' : '{{plain:gear.gift.offer name='+who+' item='+it+'}}'; };
 // The cards at the top of Gear: gifts offered to this character (Refuse, Accept), take requests to its owner (Refuse,
 // Give) and the ones it made (Take back). Buttons for the owner only. '' when there are none.
 function giftCards(){
   const me = !VIEW, b = (g, r, txt, lbl, main) => me ? '<button type="button" class="btn'+(main ? ' primary' : '')+'" data-act="gift" data-g="'+g+'" data-id="'+esc(r.id)+'" aria-label="'+lbl+'">'+txt+'</button>' : '';
   const row = (r, txt, btns) => '<div class="item giftrow"><span class="n">'+txt+'</span>'+(btns ? '<span class="gbtns">'+btns+'</span>' : '')+'</div>';
   // (a DM's gift, #766: fromName is its table's name, "The DM of Homebrew night offers you …")
-  const offers = GIFTS.in.filter(r => !r.ask && r.state === 'pending' && r.item && (+r.left || 0) > 0).map(r => { const it = giftItemTxt(r, +r.left), who = String(r.fromName || '');
+  const offers = giftOffers().map(r => { const it = giftItemTxt(r, +r.left), who = String(r.fromName || '');
     return row(r, r.dm ? '{{gear.gift.dmOffer table='+esc(who)+' item='+esc(it)+'}}' : '{{gear.gift.offer name='+esc(who)+' item='+esc(it)+'}}', b('decline', r, '{{gear.gift.refuse}}', '{{attr:gear.gift.refuseName item='+esc(it)+' name='+esc(who)+'}}') + b('accept', r, '{{gear.gift.accept}}', '{{attr:gear.gift.acceptName item='+esc(it)+' name='+esc(who)+'}}', true)); });
-  const asks = GIFTS.asks.filter(r => r.item && r.from === CHAR_ID).map(r => { const it = giftItemTxt(r, +r.qty), who = giftWho(r.to);
+  const asks = giftAsks().map(r => { const it = giftItemTxt(r, +r.qty), who = giftWho(r.to);
     return row(r, '{{gear.gift.asks name='+esc(who)+' item='+esc(it)+'}}', b('decline', r, '{{gear.gift.refuse}}', '{{attr:gear.gift.refuseName item='+esc(it)+' name='+esc(who)+'}}') + b('accept', r, '{{gear.gift.giveIt}}', '{{attr:gear.gift.giveName item='+esc(it)+' name='+esc(who)+'}}', true)); });
   const mine = GIFTS.asks.filter(r => r.item && r.to === CHAR_ID).map(r => { const it = giftItemTxt(r, +r.qty), who = String(r.fromName || '');
     return row(r, '{{gear.gift.asked name='+esc(who)+' item='+esc(it)+'}}', b('cancel', r, '{{gear.gift.withdraw}}', '{{attr:gear.gift.withdrawName item='+esc(it)+' name='+esc(who)+'}}')); });
@@ -960,18 +964,66 @@ function giftsSettle(just){
 }
 // Fetch the rows again (on load, when Gear opens, after each change) and redraw when they changed. Offline or refused:
 // the device copy stays. One at a time; resolves when done.
-let giftsBusy = null;
-function giftsLoad(){
+// look: the sheet asked by itself (giftsLook), so nothing the player has in hand may go (giftsHold).
+let giftsBusy = null, giftsAt = 0;
+function giftsLoad(look){
   const api = giftApi(); if (!api) return Promise.resolve();
   const as = () => (api.as || []).length > 0, was = as();
-  return giftsBusy || (giftsBusy = api.load().then(l => giftsTake(l, as() !== was), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
+  giftsAt = Date.now();
+  return giftsBusy || (giftsBusy = api.load().then(l => look === true ? giftsHold(l, as() !== was) : giftsTake(l, as() !== was), () => giftsTake(null)).finally(() => { giftsBusy = null; }));
 }
 // may: whether you can ask here just changed (a party member's sheet opened for the first time on this device: Ask for it…
 // and Party stayed away until a reload, #1160)
 function giftsTake(l, may){
-  const next = l ? giftsClean(l) : GIFTS, moved = JSON.stringify(next) !== JSON.stringify(GIFTS); GIFTS = next;
-  const n = giftsSettle(); if (n) save(); if (moved || n || may) addedChanged();
+  clearInterval(giftsHold.tm);
+  const next = l ? giftsClean(l) : GIFTS, diff = k => JSON.stringify(next[k]) !== JSON.stringify(GIFTS[k]), out = diff('out'), moved = out || diff('in') || diff('asks'); GIFTS = next;
+  const n = giftsSettle(); if (n) save();
+  if (out || n || may) addedChanged(); else if (moved) giftCardPaint();   // (only an offer or an ask came or went: the page isn't drawn again under the player's hands)
+  giftNews();
 }
+// The same after a look the player didn't ask for. A gift given or taken over changes the counts, and that draws the whole page
+// again: while they type or have a drawer open, only the offers and asks go in now, the rest once
+// their hands are free (a note being typed was gone when a party member accepted a gift and the turn moved).
+const handsFull = () => { const a = document.activeElement; return !!(a && a.matches('#app :is(input,textarea,select,[contenteditable])'))
+  || !!document.querySelector('#app .foldin > :not([hidden]),#app .gmenu:not([hidden]),#jumpmenu:not([hidden])'); };
+function giftsHold(l, may){
+  const next = giftsClean(l), late = r => r.state === 'accepted' && !GIFTS.in.some(x => x.id === r.id && x.state === 'accepted');
+  if (!(may || JSON.stringify(next.out) !== JSON.stringify(GIFTS.out) || next.in.some(late)) || !handsFull()) return giftsTake(l, may);
+  giftsTake({ in: next.in.filter(r => !late(r)), out: GIFTS.out, asks: next.asks });
+  giftsHold.tm = setInterval(() => { if (!handsFull()) giftsTake(l, may); }, 1000);   // (a newer answer takes its place)
+}
+// the cards at the top of Gear in place; scrolled past them, the list under them stays where it is
+function giftCardPaint(){
+  const p = document.querySelector('.panel[data-panel="gear"]'), first = p && p.querySelector('.carrycard'); if (!first) return;   // (Party shows: drawn on the way back)
+  const deep = p.classList.contains('on') && window.scrollY > panesTop(), y = first.getBoundingClientRect().top, was = p.querySelector('.giftcard'), h = giftCards();
+  if (was) was.remove();
+  if (h) (p.querySelector('.gearside') || p).insertAdjacentHTML(p.querySelector('.gearside') ? 'afterend' : 'afterbegin', h);
+  if (deep) window.scrollBy(0, first.getBoundingClientRect().top - y);
+}
+// ── News of a gift (#1216: the DM read "It waits for the player to accept it", and the player's open sheet said nothing) ──
+// A mark on the Gear tab while an offer or an ask waits, and a short message the first time this device hears of it
+// (ui.giftSaid: the ids said and still waiting), unless its card is on screen. Gear then opens at its top, at the card.
+function giftNews(){
+  if (VIEW) return;
+  const wait = giftOffers().map(r => [r.id, giftOfferTxt(r), giftItemTxt(r, +r.left)]).concat(giftAsks().map(r => [r.id, '{{plain:gear.gift.asks name='+giftWho(r.to)+' item='+giftItemTxt(r, +r.qty)+'}}', giftItemTxt(r, +r.qty)]));
+  const ids = wait.map(w => w[0]), said = Array.isArray(ui.giftSaid) ? ui.giftSaid : [], fresh = wait.filter(w => !said.includes(w[0]));
+  giftMark();
+  if (ids.join() !== said.join()) { ui.giftSaid = ids; saveUi(); }
+  if (!fresh.length) return;
+  delete tabY.gear;
+  const c = document.querySelector('.panel.on .giftcard'), b = c && c.getBoundingClientRect();
+  const txt = fresh.length === 1 ? fresh[0][1] : '{{plain:gear.gift.title}}: ' + fresh.map(w => w[2]).join(', ');
+  const tell = () => document.querySelector('.geartoast.hasundo') ? setTimeout(tell, 1000) : gearToast(txt);   // (an Undo keeps its time)
+  if (!b || b.bottom < 0 || b.top > innerHeight) tell();
+}
+// Look again when the turn moves (§12b tmNudge) and when the player comes back to the page: only on their own sheet, on
+// screen and online, and at most every 10 seconds (a turn that moves sooner is looked at when those are over).
+let giftsTm = 0;
+function giftsLook(){
+  if (VIEW || !giftApi() || giftsTm) return;
+  giftsTm = setTimeout(() => { giftsTm = 0; if (document.visibilityState === 'visible' && navigator.onLine) giftsLoad(true); }, Math.max(0, giftsAt + 10000 - Date.now()));
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') giftsLook(); });
 // a request's failure in words: offline (no answer at all) or the server's own message
 addEventListener('dt-recheck', () => { if (giftApi()) giftsLoad(); });   // a give or an ask without an answer (web/sw-register.js onceSend)
 const giftErr = e => e && e.unsure ? '{{plain:common.once.unsure}}' : !e || !e.status ? '{{plain:gear.gift.offline}}' : String(e.message || '') || '{{plain:gear.gift.failed}}';
