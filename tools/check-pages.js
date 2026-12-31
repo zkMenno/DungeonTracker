@@ -2,7 +2,7 @@
 // sign-in card, Help and its search, Privacy & terms, the 404 page, the page after a social sign-in and
 // its "didn't work" twin, the first-time tips, a sample sheet with its HP
 // drawer, conditions, menu and Quick roll) at phone and computer size, in light and dark, put together on contact
-// sheets. o.tall: a big phone (412 x 915); o.full: the whole tab, to its end (in the file; tiny on the contact sheet).
+// sheets. o.tall: a big phone (412 x 915); o.full: the whole tab, to its end (in the file; the contact sheet shows its top).
 // For Menno's batch checks (his standing rule, 3 Nov 2026): he looks at pictures instead of tapping through
 // every screen; the taste calls stay his. Read-only on staging and live: no account, no sign-in, no form sent,
 // nothing saved on the server; the try-out sheets keep what they change in the browser only.
@@ -128,7 +128,7 @@ for r, n in enumerate(names):
   for c, v in enumerate(cols):
     f = [x for x in files if os.path.basename(x) == n + '-' + v + '.png']
     if not f: continue
-    im = Image.open(f[0]).convert('RGB'); im = im.crop((0, 0, im.width, min(im.height, im.width * 9 // 4))); im.thumbnail((W, H))   # (a long page: its top; the file holds the rest)
+    im = Image.open(f[0]).convert('RGB'); im = im.crop((0, 0, im.width, min(im.height, im.width * 9 // 4 if im.width < 600 else im.width))); im.thumbnail((W, H))   # (a long page: its top; the file holds the rest)
     x, y = 10 + c * (W + 10), 10 + r * (H + 30); sheet.paste(im, (x, y + 18)); d.text((x, y), n + '  ' + v, fill='black')
 sheet.save(out)
 `, path.join(OUT, sheetName), ...list]);
