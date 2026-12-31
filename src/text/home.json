@@ -953,7 +953,7 @@
       "edit": "Edit",
       "place": "Place",
       "open": "Open",
-      "giveSure": "Nobody has picked an item yet. Hand it out anyway?",
+      "giveSure": "Nobody has picked an item yet. What nobody takes stays in the chest. Hand out the loot now?",
       "giveWait": "Still to choose: {names}. What nobody takes stays in the chest. Hand out the loot now?",
       "giveMore": "{names} and {n} more",
       "giveCount": "{n} of {of} picks made. What nobody takes stays in the chest. Hand out the loot now?",
