@@ -29,14 +29,14 @@ function chListen(){
 function chTake(list){
   const was = new Map(CH.list.map(c => [c.id, c.state]));
   let handed = false;
-  // new to this page: just placed, or still closed when the page came back scrolled down
-  const fresh = list.filter(c => !was.has(c.id) && (c.state === 'placed' || (c.state === 'open' && !CH.first)));
+  // new to this page: just placed (a DM's or co-DM's own sheet knew it as a draft), or still closed when the page came back scrolled down
+  const fresh = list.filter(c => (was.get(c.id) || 'draft') === 'draft' && (c.state === 'placed' || (c.state === 'open' && !CH.first)));
   list.forEach(c => { const w = was.get(c.id); if (CH.first || !w) return;
     if (w === 'placed' && c.state === 'open' && !reduceMotion()) CH.anim.add(c.id);
     if (w !== 'done' && c.state === 'done') { CH.done.add(c.id); handed = true; } });
   CH.list = list; CH.first = false; chPaint();
   if (handed && typeof giftsLoad === 'function') giftsLoad();
-  if (fresh.length) chTell(fresh[0].id);
+  fresh.forEach(c => chTell(c.id));
 }
 // ── A chest whose card is out of sight (#1236): "New chest: Bandit loot", with Open, on every tab ──
 // It waits for an open window (a tap there would open the chest behind it) and for another note's Undo.
@@ -54,7 +54,7 @@ function chTell(id){
 // its Open: to the card, and open it unless someone did already
 function chGo(id){
   const el = chEl(id); if (!el) return;
-  el.scrollIntoView({ block: 'center' });
+  el.querySelector('.chhead').scrollIntoView({ block: 'center' });   // (its name, not the card: twenty items are taller than a phone)
   const b = el.querySelector('.chopen'); if (b) b.click();
 }
 const chOne = c => chTake(CH.list.map(x => x.id === c.id ? c : x));

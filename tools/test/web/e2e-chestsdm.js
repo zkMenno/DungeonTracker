@@ -135,11 +135,15 @@ const OUT = process.env.OUT || '/tmp/verify';
       await d.screenshot({ path: OUT + '/chestsdm-ask-many-320.png' }); await d.unroute('**/api/tables'); await d.setViewportSize({ width: 1280, height: 900 }); await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'items');
       // a Hidden character's pick has no name for the co-DM: nobody is named, least of all the hidden one
       const hv = await p.evaluate(id => window.SHEET.pb.collection('characters').update(id, { visibility: 'hidden' }).then(r => r.visibility), pid);
-      const hid = await make('Hush', 'party', 1, [it('Bag of Holding', 5)]); await pick(p, hid, pid, 0);
+      const hid = await make('Hush', 'party', 1, [it('Bag of Holding', 5)]), hush = await make('Hush too', 'party', 1, [it('Bag of Holding', 5)]); await pick(p, hid, pid, 0); await pick(c, hush, cid, 0);
       await c.reload(); await c.waitForSelector('.dmtabs'); await dmTab(c, 'items'); await c.waitForSelector('[data-chest="' + hid + '"] [data-chgive]'); await c.click('[data-chest="' + hid + '"] [data-chgive]');
       ok('co-DM, a Hidden character picked: the question names nobody', hv === 'hidden' && /^Some items aren’t picked/.test(await ask(c, hid)), [hv, await ask(c, hid)]);
+      await c.click('[data-chest="' + hush + '"] [data-chgive]'); ok('…nor one who still has to choose', /^Some items aren’t picked/.test(await ask(c, hush)), await ask(c, hush));
+      // renamed while DM Tools is open: the pick's new name fits no seat, so the DM isn't told that he still has to choose
+      await d.route('**/api/chests?table=' + tid, async r => { const x = await r.fetch(), j = await x.json(); j.chests.forEach(z => z.picks.forEach(q => { q.who = 'Renamed since'; })); await r.fulfill({ response: x, json: j }); });
+      await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'items'); await give(hush, 1); ok('a pick under a name no seat has: nobody is named', /^Some items aren’t picked/.test(await ask(d, hush)), await ask(d, hush)); await d.click('[data-chno]'); await d.unroute('**/api/chests?table=' + tid);
       await p.evaluate(id => window.SHEET.pb.collection('characters').update(id, { visibility: 'private' }), pid);
-      for (const id of [each, three, last, rest, hid]) { if (await state(id) === 'open') await call(d, '/api/chests', { table: tid, op: 'handout', id }); await call(d, '/api/chests', { table: tid, op: 'remove', id }); }
+      for (const id of [each, three, last, rest, hid, hush]) { if (await state(id) === 'open') await call(d, '/api/chests', { table: tid, op: 'handout', id }); await call(d, '/api/chests', { table: tid, op: 'remove', id }); }
       await d.waitForFunction(() => document.querySelectorAll('#dmchests .chrow').length === 1); }
     // Pip's seat goes (as after a leave or a deleted character): the line keeps no name (26 Dec 2026)
     const seat = ((await (await fetch(B + '/api/collections/memberships/records?filter=' + encodeURIComponent('character="' + pid + '"'), { headers: H })).json()).items || [])[0] || {};

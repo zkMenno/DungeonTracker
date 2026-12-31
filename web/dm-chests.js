@@ -131,16 +131,17 @@
       const name = w.who || '{{plain:home.dm.chests.aSeat}}';
       return w.k === 'private' ? '{{plain:home.dm.chests.whyPrivate name=' + name + '}}' : w.k === 'full' ? '{{plain:home.dm.chests.whyFull name=' + name + '}}' : '{{plain:home.dm.chests.whyNotOpened name=' + name + '}}';
     }
-    // The question before Hand out, or '' when nobody has anything left to choose. Names come from the seats (a pick
-    // carries a name, no character); a Hidden character's pick has none for the co-DM, so then nobody is named.
+    // The question before Hand out, or '' when nobody has anything left to choose. Names come from the seats, matched to
+    // the picks by name (a pick carries no character), and only for the DM: a co-DM isn't told a Hidden character's name.
+    // A pick that fits no seat (renamed since): nobody is named.
     function unpicked(c){
-      if (c.mode === 'choose' && c.picks.length >= c.n || !(c.items || []).some(x => !x.gone && x.left > 0)) return '';
-      if (!c.picks.length) return '{{plain:home.dm.chests.giveSure}}';
-      if (c.mode === 'choose') return '{{plain:home.dm.chests.giveCount n=' + c.picks.length + ' of=' + c.n + '}}';
-      const names = ((o.table() || {}).members || []).map(m => m.name || '{{plain:home.dm.chests.aSeat}}'), who = c.picks.map(p => p.who);
-      (c.mode === 'each' ? who : [...new Set(who)]).forEach(w => { const i = names.indexOf(w); if (i >= 0) names.splice(i, 1); });
-      if (!who.includes(null) && names.length) return '{{plain:home.dm.chests.giveWait names=' + (names.length > 4 ? '{{plain:home.dm.chests.giveMore names=' + names.slice(0, 3).join(', ') + ' n=' + (names.length - 3) + '}}' : names.join(', ')) + '}}';
-      return c.mode === 'each' && names.length <= who.filter(w => w === null).length ? '' : '{{plain:home.dm.chests.giveLeft}}';
+      const seats = ((o.table() || {}).members || []).map(m => m.name || '{{plain:home.dm.chests.aSeat}}'), k = c.picks.length;
+      if (!(c.items || []).some(x => !x.gone && x.left > 0) || c.mode === 'choose' && k >= c.n || c.mode === 'each' && k && k >= seats.length) return '';
+      if (!k) return '{{plain:home.dm.chests.giveSure}}';
+      if (c.mode === 'choose') return '{{plain:home.dm.chests.giveCount n=' + k + ' of=' + c.n + '}}';
+      const who = c.picks.map(p => p.who), fit = (c.mode === 'each' ? who : [...new Set(who)]).every(w => { const i = seats.indexOf(w); if (i >= 0) seats.splice(i, 1); return i >= 0; });
+      if (!isDm() || !fit || !seats.length) return '{{plain:home.dm.chests.giveLeft}}';
+      return '{{plain:home.dm.chests.giveWait names=' + (seats.length > 4 ? '{{plain:home.dm.chests.giveMore names=' + seats.slice(0, 3).join(', ') + ' n=' + (seats.length - 3) + '}}' : seats.join(', ')) + '}}';
     }
     function stateLine(c){
       if (c.state === 'draft') return '{{plain:home.dm.chests.sDraft}}';
