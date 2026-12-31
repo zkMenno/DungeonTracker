@@ -253,10 +253,15 @@ jobs:
           context: .
           target: go-bin
           platforms: linux/arm64
+<<<<<<< HEAD
           outputs: type=tar,dest=${{ runner.temp }}/go.tar   # as a folder (29,000 files) the export hung in 4 of 4 repeat jobs; as one file in 0 of 80 tries (#1254)
           cache-from: type=gha,scope=${{ env.CACHE }}
       - if: matrix.part == 1
         run: mkdir "$RUNNER_TEMP/go" && tar -xf "$RUNNER_TEMP/go.tar" -C "$RUNNER_TEMP/go"
+=======
+          outputs: type=local,dest=${{ runner.temp }}/go
+          cache-from: type=gha,scope=${{ env.CACHE }}
+>>>>>>> origin/staging
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
         if: env.WEB_PART == 'web'
