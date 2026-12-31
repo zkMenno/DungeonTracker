@@ -222,7 +222,7 @@ async function srBoot(pick){
   if ((SR.booted && pick === undefined) || !srPossible()) return; SR.booted = true;   // pick (a table id, or ''): read again (§23 code tables)
   SR.share = !window.SHEET.character.hide_rolls;
   let list = [];
-  try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return; }
+  try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return false; }
   SR.tables = list;
   if (pick) { ui.rollTable = pick; saveUi(); }
   const was = SR.table && SR.table.id;
@@ -234,6 +234,13 @@ async function srBoot(pick){
   SR.feed = []; srListen(); srRepaint();
   // the first sheet at a table brings the "At the table" tips (§99, #82)
   if (srActive() && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(3), 1200);
+}
+// This character was taken off table id, or left it on another device (#1265): the tables are read again, until an answer
+// comes, so the turn strip, the chests and the handouts of that table go. The next fight there may ask for Initiative again
+async function srOff(id){
+  for (let ms = 5000; SR.table && SR.table.id === id; ms = Math.min(60000, ms * 2)) {
+    if (await srBoot('') !== false) { if (!(SR.table && SR.table.id === id)) { ui.initFor = 0; saveUi(); } return; }
+    await new Promise(r => setTimeout(r, ms)); }
 }
 // Switches the table rolls go to (the "Rolling to" picker), remembered for this character (ui.rollTable, which follows it
 // to every device through S.pref since #699 slice B, §3)
@@ -331,7 +338,15 @@ async function srShare(on){
 // Redraws what shows shared-roll state. feedOnly (a new roll): just the Rolls list, and not while its "Rolling to"
 // picker has the focus (redrawing would close it). Otherwise (table found, switch flipped) also an open menu, and the
 // Notes tab once, to add its 🎲 Rolls sub-tab, unless a note is being typed there.
+// One line above the cards for the table's co-DM (#1236): the DM names them elsewhere, and nothing here said so. It
+// follows the live table record (§23b trWatch), so it goes when the DM names someone else.
+function coLine(){
+  if (!srActive() || !SR.table.codm) return '';
+  return '<p class="coline"><span>{{sheet.shared.coLine table='+escName(SR.table.name || '{{plain:sheet.shared.yourTable}}')+'}}</span> <a class="btn" href="/dm?table='+encodeURIComponent(SR.table.id)+'"><span aria-hidden="true">🛡️</span> {{sheet.shared.coOpen}}</a></p>';
+}
+function coPaint(){ const el = $('#cobox'), h = coLine(); if (el && el._h !== h) { el._h = h; el.innerHTML = h; } }
 function srRepaint(feedOnly){
+  if (!feedOnly) coPaint();
   const p = $('#srpanel'); if (p && !(document.activeElement && p.contains(document.activeElement))) p.outerHTML = srPanel();
   if (feedOnly) return;
   if (typeof menuOpen !== 'undefined' && menuOpen && !document.querySelector('.dmaker')) paintMenu();

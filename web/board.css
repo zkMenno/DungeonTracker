@@ -441,6 +441,8 @@ button.chip::before,#bpop .btn.small::before{content:"";position:absolute;left:0
 .bmlg{flex:none;min-width:4.5em}
 #bmlf{margin:6px 0 4px}
 .bmlcount{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.bmrow > [hidden]{display:none}
+.bmask p{margin:4px 0} .bmask .bprow{justify-content:flex-end;margin:4px 0}   /* Delete's question, in the map's row */
 .bmrow.sel{border-color:var(--brass)}
 .bmrow [data-act=mapdel]:not(:disabled){color:var(--hp);border-color:color-mix(in srgb,var(--hp) 60%,transparent)}
 .bmpick{font:inherit;font-weight:700;background:none;border:0;color:var(--ink);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}

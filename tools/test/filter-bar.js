@@ -76,6 +76,8 @@ withBrowser(async browser => {
     // ── ➕ Add item: Rarity, Price and Attunement (Menno, 30 Dec) ──
     const a = await openSheet(browser, 'rogue-fighter', width, 'light');
     await a.evaluate(() => { goTab('gear'); openItemPicker(); }); await a.waitForSelector('.itemmodal .irow');
+    const price = await a.evaluate(() => ['40000 gp', '1500 gp', '25 gp'].map(c => itemFacts({ n: 'x', k: 'gear', c })));
+    check(at+'Add item: a price of a thousand or more has its comma', price.join('|') === '40,000 gp|1,500 gp|25 gp', price);
     const rows = () => a.evaluate(() => { const by = new Map(ITEMS.items.map(x => [x.n, x])); return [...document.querySelectorAll('.itemmodal .irow')].map(b => { const i = by.get(b.dataset.n); return { n: i.n, r: i.rar || '', gp: itGp(i), k: itCat(i), att: !!i.att }; }); });
     const groups = () => a.evaluate(() => [...document.querySelectorAll('.itflt .fltg')].map(x => x.dataset.g).join());
     const open = g => a.click('.itflt [data-g="'+g+'"]'), tick = (g, k) => a.click('.itflt [data-act="'+g+'"][data-k="'+k+'"]'), cat = k => a.click('.itemmodal [data-i="cat"][data-k="'+k+'"]');

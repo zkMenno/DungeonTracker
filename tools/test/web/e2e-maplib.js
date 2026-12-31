@@ -71,11 +71,13 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   // a pick goes out twice: upload() lays the map at its own size (scale 1), then a layout call scales it to the grid; wait
   // for that second answer before reading the store (round 14: under a full parallel run the read saw scale 1)
   const scaled = db.waitForResponse(r => r.request().method() === 'POST' && /\/api\/board\/layout$/.test(r.url()) && /"scale"/.test(r.request().postData() || ''), { timeout: 30000 }).then(() => true, () => false);
+  let asked = 0; db.on('request', r => { if (r.method() === 'POST' && /\/api\/board\/map\/[a-z0-9]+$/.test(r.url())) asked = (r.postDataBuffer() || '').length; });
   await db.click('[data-act="libpick"][data-id="tavern-generic"]');
   ok('picking sends it through the ordinary map upload', await up);
-  ok('…the full picture loads only now', art.includes('/art/maps/tavern-generic.webp'));
   const laid = await watch.until(db, () => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, null, 30000);
   ok('the map shows on the board', laid && await scaled);
+  // the device downloaded the full picture and sent the same bytes back (31 Dec): now it sends the map's id, the server has the file
+  ok('…the full picture is neither downloaded nor sent: only its id', !art.includes('/art/maps/tavern-generic.webp') && asked > 0 && asked < 2000, asked);
   const rec = await db.evaluate(async tid => {
     const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token, get = async u => (await fetch(u, { headers: { Authorization: tk } })).json();
     const bd = (await get('/api/collections/boards/records?filter=' + encodeURIComponent('table="' + tid + '"'))).items[0];
@@ -251,7 +253,10 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     const squares = (m, g) => [m.w * m.scale / g.sq, m.h * m.scale / g.sq, (m.x - g.ox) / g.sq, (m.y - g.oy) / g.sq].map(n => Math.round(n * 100) / 100);
     // the old picture and the old list
     await sp.route('**/art/maps/index.json*', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(Object.assign({}, idx, { v: 'old0000000', maps: idx.maps.map(m => m.id === OLD ? Object.assign({}, m, { h: 11 }) : m) })) }));
-    await sp.route('**/art/maps/' + OLD + '.webp*', r => r.fulfill({ contentType: 'image/webp', body: wide }));
+    // (the server reads its own picture since 31 Dec, so the old one goes in as the upload it was then: the bytes in place of the id)
+    const oldUp = r => { const p = (n, v, x) => Buffer.concat([Buffer.from('--oldpic\r\nContent-Disposition: form-data; name="' + n + '"' + (x || '') + '\r\n\r\n'), Buffer.from(v), Buffer.from('\r\n')]);
+      return r.continue({ headers: Object.assign({}, r.request().headers(), { 'content-type': 'multipart/form-data; boundary=oldpic' }), postData: Buffer.concat([p('name', idx.maps.find(m => m.id === OLD).name), p('file', wide, '; filename="old.webp"\r\nContent-Type: image/webp'), Buffer.from('--oldpic--\r\n')]) }); };
+    await sp.route(/\/api\/board\/map\/[a-z0-9]+$/, oldUp);
     await open(); const s0 = await state(); await pick(OLD); const s1 = await state(), old = newest(s1, s0), oq = squares(old, s1.g);
     ok('the old 16:9 picture lies 20 by 11¼ squares', oq[0] === 20 && oq[1] === 11.25, oq);
     const spot = { x: Math.floor((old.x - s1.g.ox) / s1.g.sq) + 7, y: Math.floor((old.y - s1.g.oy) / s1.g.sq) + 4 };
@@ -262,7 +267,7 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
     await watch.until(sp, id => !!document.querySelector('#btokens [data-id="' + id + '"]'), PIP); await watch.still(sp);
     const t1 = await tok(); ok('a token stands on it', !!t1, [t1, put]);
     // the new picture and the new list
-    await sp.unroute('**/art/maps/index.json*'); await sp.unroute('**/art/maps/' + OLD + '.webp*'); await open(); await watch.until(sp, id => !!document.querySelector('#btokens [data-id="' + id + '"]'), PIP); await watch.still(sp);
+    await sp.unroute('**/art/maps/index.json*'); await sp.unroute(/\/api\/board\/map\/[a-z0-9]+$/, oldUp); await open(); await watch.until(sp, id => !!document.querySelector('#btokens [data-id="' + id + '"]'), PIP); await watch.still(sp);
     const s2 = await state(), t2 = await tok();
     ok('after the swap the old map keeps its own picture, size and place', JSON.stringify(s2.ms.find(m => m.id === old.id)) === JSON.stringify(old), [old, s2.ms.find(m => m.id === old.id)]);
     ok('…and the token stands on the same square of it', !!t2 && JSON.stringify(t1) === JSON.stringify(t2), [t1, t2]);
