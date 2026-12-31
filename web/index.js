@@ -1009,7 +1009,8 @@ function bindListTools(active) {
 // sheets private, saw "No party yet" (Menno, 20 Nov). Now every D&D Beyond campaign your characters are in (the
 // server's `campaign` field, from D&D Beyond) gets a card: your characters in it (verified: at the table; not yet:
 // Verify to join, right there), who else is at its table (GET /api/tables), and the sheets shared with you. Campaigns
-// you're the DM of get one too. Refresh re-reads your characters from D&D Beyond; the join box takes a campaign link,
+// you're the DM of get one too, and so does a quick campaign (a code table) you're at or run (#1236): nothing to verify
+// there. Refresh re-reads your characters from D&D Beyond; the join box takes a campaign link,
 // an invite link or a table code.
 // the campaign names Refresh learned (D&D Beyond's, from the server), for campaigns without a table yet
 function campNames() { try { return JSON.parse(localStorage.getItem('camp-names')) || {}; } catch (_) { return {}; } }
@@ -1038,7 +1039,9 @@ function drawCampaigns(list, me, row) {
   const camps = new Map(), get = id => { if (!camps.has(id)) camps.set(id, { id, mine: [], others: [], table: null }); return camps.get(id); };
   for (const c of list) if (c.campaign) get(c.campaign)[c.owner === me ? 'mine' : 'others'].push(c);
   for (const t of loadLists.tables || []) if (t.kind === 'campaign' && t.campaign && (t.dm || camps.has(t.campaign))) get(t.campaign).table = t;
-  const cards = [...camps.values()].map(k => Object.assign(k, { name: campName(k.id, list) }))
+  const mineAt = t => (t.members || []).map(m => list.find(c => c.id === m.character && c.owner === me)).filter(Boolean);
+  for (const t of loadLists.tables || []) if (t.kind === 'code') { const mine = mineAt(t); if (t.dm || mine.length) Object.assign(get(t.id), { table: t, mine, quick: true }); }
+  const cards = [...camps.values()].map(k => Object.assign(k, { name: k.quick ? k.table.name || '{{plain:home.camps.quick}}' : campName(k.id, list) }))
     .sort((a, b) => (!!(b.table && b.table.dm) - !!(a.table && a.table.dm)) || a.name.localeCompare(b.name));
   if (!cards.length) { box.innerHTML = '<section class="card"><div class="artspot as-campaigns"><p class="muted campempty">{{home.camps.empty}}</p></div></section>'; return; }
   const myIds = new Set(list.filter(c => c.owner === me).map(c => c.id));
@@ -1048,11 +1051,11 @@ function drawCampaigns(list, me, row) {
       ? (others.length ? '{{home.camps.atTable names=' + esc(others.join(', ')) + '}}' : '{{home.camps.nobodyElse}}')
       : (k.mine.length ? '{{home.camps.notSeatedYet}}' : '');
     // your own character: highlighted, race and classes under the name (as the party's rows show them) and Open character (#527)
-    const me1 = c => { const info = charWhat(c.data || {});
-      const open = `<a class="btn small campopen${c.verified ? ' primary' : ''}" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openChar}}</a>`;
+    const me1 = c => { const info = charWhat(c.data || {}), sat = k.quick || c.verified;
+      const open = `<a class="btn small campopen${sat ? ' primary' : ''}" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openChar}}</a>`;
       return `<li class="campme1"><a class="open" href="${esc(sheetLink(c))}">${charFace(c)}<span class="campmet"><b>${esc(c.name || '{{plain:home.list.character}}')}</b>
         <span class="small muted campmeinfo">${esc(info)}</span></span></a>
-        <div class="campmeacts">${c.verified ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>' + open
+        <div class="campmeacts">${sat ? '<span class="joined"><span aria-hidden="true">✓</span> {{home.camps.joined}}</span>' + open
           : open + `<button class="btn small primary" type="button" data-claim="${esc(c.id)}" data-box="cclaim-${esc(c.id)}">{{home.camps.verifyToJoin}}</button>`}</div>
         <div class="claim" id="cclaim-${esc(c.id)}" hidden></div></li>`; };
     const pic = t && (loadLists.pics || {})[t.id];   // the table's campaign picture (#536), decorative: the name is under it
@@ -1119,13 +1122,18 @@ async function joinCampaign(e) {
   const k = document.querySelector('.campcard[data-camp="' + CSS.escape(camp) + '"]');
   if (k) { k.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); k.classList.remove('camphi'); void k.offsetWidth; k.classList.add('camphi'); }
 }
-// A table code: which characters may sit there; one sits down right away, several get a button each
+// A table code: which characters may sit there; one sits down right away, several get a button each. Then the way on
+// (#1236): its sheet, or the map (whose ← goes to that sheet, as after the Join QR: web/map.js backToSheet)
 async function joinTable(code, say) {
   const fail = e => say('<p class="formerr">' + esc(netErr(e) || (e && e.status === 400 && e.response && e.response.message) || '{{plain:home.camps.joinFailed}}') + '</p>');
   let r; try { r = await pb.send('/api/tables/join', { method: 'POST', body: { code }, requestKey: null }); } catch (e) { return fail(e); }
   const tn = esc(r.table.name || '{{plain:home.camps.fallbackName}}'), pick = r.pick || [];
   const sit = async ch => { try { const j = await pb.send('/api/tables/join', { method: 'POST', body: { code, character: ch.id }, requestKey: null });
-    say('<p>{{home.camps.joinSat name=' + esc(ch.name) + ' table=' + esc(j.table.name || r.table.name || '') + '}}</p>'); loadLists(); } catch (e) { fail(e); } };
+    const c = (loadLists.list || []).find(x => x.id === ch.id);
+    if (c) try { localStorage.setItem('dt-board-back', JSON.stringify({ t: j.table.id, u: sheetLink(c) })); } catch (_) {}
+    say('<p>{{home.camps.joinSat name=' + esc(ch.name) + ' table=' + esc(j.table.name || r.table.name || '') + '}}</p><div class="row campacts">'
+      + (c ? `<a class="btn" href="${esc(sheetLink(c))}"><span aria-hidden="true">📜</span> {{home.camps.openSheet}}</a>` : '')
+      + `<a class="btn primary" href="/board/${encodeURIComponent(j.table.id)}"><span aria-hidden="true">🗺️</span> {{home.camps.openMap}}</a></div>`); loadLists(); } catch (e) { fail(e); } };
   if (!pick.length) return say('<p>{{home.camps.joinNoChar table=' + tn + '}}</p>');
   if (pick.length === 1) return sit(pick[0]);
   say('<p>{{home.camps.joinPick table=' + tn + '}}</p><div class="row campjoinpick">' + pick.map((c, i) => `<button class="btn" type="button" data-joinch="${i}">${esc(c.name)}</button>`).join('') + '</div>');

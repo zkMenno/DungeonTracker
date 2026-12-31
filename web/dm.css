@@ -197,6 +197,10 @@ body.dmtabbed #dm{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .dmothers{display:grid;gap:6px;margin-top:8px}
 .dmlinks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .dmlinks li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+/* with players at the table (#1236): one row under them, no box */
+.dmcode.sm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:10px;padding:10px 0 0;border:0;border-top:1px dashed var(--divider);border-radius:0;background:none}
+.dmcode.sm code{font-size:1rem}
+.dmcode p{margin:0;overflow-wrap:anywhere}
 .dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dmcoderow code{font-family:var(--f-num,monospace);white-space:nowrap;font-size:min(1.3rem,7.4vw);font-weight:700;letter-spacing:.06em;user-select:all}
 details.dmbecome>summary{border-radius:var(--r-box);font-weight:700;cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}

@@ -995,10 +995,12 @@
         + (cond.length || x.conc || !hp ? '<span class="small dmopc">' + (hp ? '' : '<b>{{home.dm.foes.down}}</b>' + (cond.length || x.conc ? '. ' : '')) + (cond.length ? esc(cond.join(', ')) : '') + (cond.length && x.conc ? '. ' : '') + (x.conc ? esc('{{plain:home.dm.ovConc spell=' + x.conc + '}}') : '') + '</span>' : '');
       return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';
     }).join('');
-    // a quick campaign nobody is at yet: its code is the next thing to do (#1213)
-    const code = !rows && st.cur.kind === 'code' && st.cur.code && !co() && !(st.cur.members || []).length ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div></div>' : '';
+    // a quick campaign nobody is at yet: its code is the next thing to do (#1213); with players at it, the code stays in one
+    // row for who comes next (#1236). Both say where a player types it (/map, web/map.js). The DM only, never the co-DM.
+    const none = !(st.cur.members || []).length, code = st.cur.kind === 'code' && st.cur.code && !co() ? '<div class="dmcode' + (none ? '' : ' sm') + '"><b>' + (none ? '{{home.dm.codeShare}}' : '{{home.dm.codeStill}}') + '</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div>'
+      + '<p class="small muted">' + esc('{{plain:home.dm.codeWhere url=' + (location.host + '/map') + '}}') + '</p></div>' : '';
     return '<section class="card dmoparty" id="dmoparty">' + secH('🍻', '{{home.dm.ovParty}}')
-      + (rows ? '<ul class="dmopl">' + rows + '</ul>' : O.read && !O.err ? '<div class="artspot as-party"><div class="dmcol"><p class="muted">{{home.dm.nobody}}</p>' + code + '</div></div>'
+      + (rows ? '<ul class="dmopl">' + rows + '</ul>' + code : O.read && !O.err ? '<div class="artspot as-party"><div class="dmcol"><p class="muted">{{home.dm.nobody}}</p>' + code + '</div></div>'
         : (O.err ? '<p class="small dmmsg bad" role="status">{{home.dm.ovFailed}}</p>' : '<p class="muted" role="status">{{home.dm.partyLoading}}</p>') + code) + '</section>';
   }
   // Overview: the turn order read-only, with Next turn (the full one, with typed numbers and New fight, is in Combat)
