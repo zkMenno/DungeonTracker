@@ -32,7 +32,7 @@
     {"files": [".githooks/**", "tools/test/web/secretscan.sh"], "tests": ["secretscan"], "_why": "the secret scan before a push (#644)"},
     {"files": ["tools/gates.sh", "tools/coverage.js", "tools/coverage-baseline.json", "tools/release-eligible.js", "tools/test/gates-check.js", "tools/test/cache-check.js"], "tests": ["secretscan"], "_why": "the pipeline's gates (PIPELINE.md step 6 and 7); gates-check and cache-check run in the lint step"},
     { "files": ["tools/test.sh", "tools/verify.sh", "tools/devserver.sh", "tools/build.js", "tools/mailsink.py", "tools/test/lib.js", "tools/test/web/lib*", "tools/test/fixtures/**", "package.json", "package-lock.json", "Dockerfile", "eslint.config.mjs", "server/pb_migrations/**", "server/go.mod", "server/go.sum", "server/pocketbase-main.go", "src/site.json"], "tests": ["@all"] },
-    { "files": ["tools/test/map.json", "tools/test/affected.js", "tools/test/map-check.js", "tools/test/shards.js"], "tests": [] },
+    { "files": ["tools/test/map.json", "tools/test/affected.js", "tools/test/map-check.js", "tools/test/shards.js", "tools/test/shard-seconds.json"], "tests": [] },
     { "files": ["tools/test/board-*.js"], "tests": [] },
     { "files": ["tools/test/art-prompts.js", "tools/test/npc-item-icons.js"], "tests": [] },
     { "files": ["tools/test/expect.json", "tools/test/pick.js"], "tests": ["@sheets"] },
