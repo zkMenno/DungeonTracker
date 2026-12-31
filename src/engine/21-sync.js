@@ -484,7 +484,7 @@ function syncPlayHtml(r){
 // the stored tracker and other devices (§3) takes them. Runs once, before the first paint (§99).
 // The counts of the tracker a sync resets, kept in its note: what is played after it on a page that still has the old
 // character (the connection dropped before the reload) is added to the new values, like another device's play (#1235).
-const syncCounts = () => JSON.parse(JSON.stringify(Object.assign({ hp: S.hp, temp: S.temp, coins: S.coins, hd: S.hd, cond: S.cond, exh: S.exh, insp: S.insp, spent: S.spent }, Object.fromEntries(RES.map(r => [r.key, S[r.key] || 0])))));
+const syncCounts = (s = S) => JSON.parse(JSON.stringify(Object.assign({ hp: s.hp, temp: s.temp, coins: s.coins, hd: s.hd, cond: s.cond, exh: s.exh, insp: s.insp, spent: s.spent }, Object.fromEntries(RES.map(r => [r.key, s[r.key] || 0])))));
 function syncPartApply(){
   if (VIEW) return;
   const key = SKEY + '-part', p = ls.get(key);
@@ -493,18 +493,19 @@ function syncPartApply(){
   if (typeof p.at === 'string' && p.at > (DATA.partAt || '') && p.at > DATA.syncedAt) return;
   ls.del(key);
   if (typeof p !== 'object' || !p.at || p.at !== DATA.partAt) return;   // another sync, or this one didn't save
-  const w = p.was && typeof p.was === 'object' ? p.was : null, n = w && syncCounts(), g = new Set(p.groups || []), max0 = D.hpMax;
-  // (Level alone moves the HP by p.hpUp: from the value before the load held it within the new maximum, or it counts twice)
-  if (w && !g.has('hp') && +w.hp > max0) S.hp = Math.max(0, w.hp + n.hp - max0);
+  const w = p.was && typeof p.was === 'object' ? p.was : null, g = new Set(p.groups || []);
+  // the tracker as it was saved: this page already held S within maximums that don't count yet (a lower level, an item
+  // that is on again, an item effect), and that cut is no play (reviews 3 and 4, 31 Dec)
+  const kept = ls.get(SKEY), raw = kept && kept.stamp === DATA.syncedAt ? kept : S, n = w && syncCounts(raw);
+  if (!g.has('hp') && Number.isFinite(raw.hp)) S.hp = raw.hp;
   syncReset(S, p, freshState());
   // the marks on items first, then the maximum, then HP: an amulet that is on again counts (third review, 31 Dec)
   if (gearMoved() || fxMoved()) { GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, #627)
   [S, S.base].forEach(s => { if (s && typeof s.hp === 'number') s.hp = g.has('hp') ? D.hpCur : Math.min(s.hp, D.hpMax); });
-  // (the tracker was held within the new maximums when it loaded, normalizeState §3: so are the noted values)
-  if (w) { const more = (to, x, y, max) => Math.max(0, Math.min(max, (+to || 0) + (+x || 0) - Math.min(max, +y || 0)));
-    if (g.has('hp')) { S.hp = more(S.hp, n.hp, Math.min(max0, w.hp), Infinity); S.hp = Math.min(S.hp, D.hpMax); S.temp = more(S.temp, n.temp, w.temp, 999); }
+  if (w) { const more = (to, x, y, max) => Math.max(0, Math.min(max, (+to || 0) + (+x || 0) - (+y || 0)));
+    if (g.has('hp')) { S.hp = more(S.hp, n.hp, w.hp, D.hpMax); S.temp = more(S.temp, n.temp, w.temp, 999); }
     RES.forEach(r => { if (r.key in w && (r.slotLevel ? g.has('slots') : g.has('uses') && !/^i_/.test(r.key))) S[r.key] = more(S[r.key], n[r.key], w[r.key], r.max); });
-    if (g.has('uses')) D.hitDice.forEach(h => { const d = ((n.hd || {})[h.cls] || 0) - Math.min(h.total, (w.hd || {})[h.cls] || 0); if (d) hdTo(h.cls, (S.hd[h.cls] || 0) + d); });
+    if (g.has('uses')) D.hitDice.forEach(h => { const d = ((n.hd || {})[h.cls] || 0) - ((w.hd || {})[h.cls] || 0); if (d) hdTo(h.cls, (S.hd[h.cls] || 0) + d); });
     (p.names || []).forEach(k => { const d = ((n.spent || {})[k] || 0) - ((w.spent || {})[k] || 0); if (d > 0) S.spent[k] = (S.spent[k] || 0) + d; });
     if (g.has('coins')) COINS.forEach(([k]) => { S.coins[k] = more(S.coins[k], (n.coins || {})[k], (w.coins || {})[k], Infinity); });
     if (g.has('conds')) ['cond', 'exh', 'insp'].forEach(k => { if (canon(n[k]) !== canon(w[k])) S[k] = n[k]; }); }

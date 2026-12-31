@@ -66,4 +66,14 @@ withBrowser(async browser => {
   const w = await p.evaluate(() => ({ hp: S.hp, max: D.hpMax, sd: S.sd, gp: S.coins.gp, cond: Object.keys(S.cond).join(), hd: S.hd.Fighter, led: hdlCount(S, 'Fighter'), note: ls.get(SKEY + '-part') }));
   check('9 damage, a superiority die, a hit die and Prone on the old copy after the sync: all there on the new values, the gold too', w.hp === w.max - 9 && w.sd === 1 && w.gp === 52 && w.cond === 'Prone' && w.hd === 1 && w.led === 1 && !w.note, w);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── an item effect that raises Constitution, switched on in the app (review 4) ── full HP here, 10 HP on D&D Beyond
+  for (const every of [false, true]) {
+    const G = fixtureSheet('rogue-fighter', d => { d.inventory.push(Object.assign({}, d.inventory[0], { id: 900100066, defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, attune: false, attuned: false })); }, 'sync-promise-fx' + every), q = await openSheet(browser, G, 390);
+    const r = await q.evaluate(every => { S.ifx = { 900200066: { on: 1, c: [['con', 4]] } }; mergeAdded(); Object.assign(D, derive(DATA)); S.hp = D.hpMax; save(); const b = syncStored(); b.hp.removed = syncRead(syncStored()).hpMax - 10; if (every) { b.classes[1].level += 1; b.hp.base += 7; }
+      const a = syncStored(), keys = new Set(syncRows(a, b).map(x => x.k)), real = compact, max = D.hpMax; compact = () => JSON.parse(JSON.stringify(b));
+      try { return { max, base: syncRead(a).hpMax, hp: syncPlay(keys, every, a, b).to.find(x => x.k === 'hp'), data: syncMerge({ data: { id: DATA.id } }, { keys, every, partAt: new Date().toISOString() }) }; } finally { compact = real; } }, every);
+    writeData(G, r.data); await q.reload(); await q.waitForTimeout(700); const after = await q.evaluate(() => ({ hp: S.hp, max: D.hpMax }));
+    check('an item effect (+4 Constitution), full HP here, low on D&D Beyond, ' + (every ? 'a new level too' : 'HP only') + ': the sheet has the HP the window said, not 0', r.max > r.base && r.hp && String(after.hp) === r.hp.n && after.hp > 0 && after.hp < r.max, { r: [r.max, r.base, r.hp], after });
+    check('no page errors (item effect)', !q.errs.length, q.errs); await q.close2(); }
 });
