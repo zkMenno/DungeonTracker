@@ -133,13 +133,19 @@ const PARTY_LOG = () => !!(window.SHEET.partyLog);
 const NOTE_COL = () => noteScope === 'party' ? 'partynotes' : 'notes';
 // a note of the log that isn't on show, refused by the server: { k: its log, text }; back in the box when that log opens
 let noteBack = null;
+// a note half written, per log ({ own, party }): it waits while the other log or Rolls is open (#1263)
+const noteDrafts = {};
 // switches between My notes and Party log: redraws the panel and subscribes to the other collection
 function setNoteScope(sc){
-  if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null; editDraft = null;
+  if (sc === noteScope) return;
+  const left = $('#note-text'); if (left) noteDrafts[noteScope] = left.value;
+  noteScope = sc; NOTES = []; notesReady = false; editing = null; editDraft = null;
   const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); markText(el); }
   if (sc === 'rolls') return;   // the Rolls list (§23) has its own feed
   paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB);
-  if (noteBack && noteBack.k === sc) { const box = $('#note-text'); if (box) { box.value = noteBack.text; noteBack = null; noteMsg('{{plain:sheet.notes.couldnTSaveThat}}'); } }
+  const box = $('#note-text'); if (!box) return;
+  box.value = noteDrafts[sc] || '';
+  if (noteBack && noteBack.k === sc) { box.value = [noteBack.text, box.value].filter(Boolean).join('\n\n'); noteBack = null; noteMsg('{{plain:sheet.notes.couldnTSaveThat}}'); }
 }
 // Add, update, delete. Each changes NOTES first and rolls back if the db refuses (the error is rethrown for the
 // caller's message). Without a db (notesLocal) they write to localStorage instead.

@@ -69,6 +69,8 @@
       "potion": "Drink a potion",
       "attackStep": "Attack with {weapon}.",
       "attackStepN": "Attack with {weapon} ({n} attacks with Extra Attack).",
+      "attackStepAdv": "Attack with {weapon}, with advantage.",
+      "attackStepAdvN": "Attack with {weapon} ({n} attacks with Extra Attack), the first with advantage.",
       "oppStep": "Opportunity attack with {weapon}, when a creature leaves your reach.",
       "castStep": "Cast {name}.",
       "gone": "{what} (not on your sheet now)",

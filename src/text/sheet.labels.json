@@ -167,6 +167,14 @@
         "Combo step: attack with Extra Attack",
         "{weapon}: its name; {n}: how many attacks."
       ],
+      "attackStepAdv": [
+        "Combo step: attack with a weapon, the roll has advantage",
+        "{weapon}: its name."
+      ],
+      "attackStepAdvN": [
+        "Combo step: attack with Extra Attack, only the first roll has advantage",
+        "{weapon}: its name; {n}: how many attacks."
+      ],
       "oppStep": [
         "Combo step: the reaction's opportunity attack",
         "{weapon}: its name."
