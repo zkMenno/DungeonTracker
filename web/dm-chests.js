@@ -5,7 +5,8 @@
 // with how many of each (found by name among the book's items, /items.json, and the DM's homebrew items used at this
 // table), and coins. Inscribe saves a draft (players see nothing). A draft can be edited, placed or deleted; a placed
 // chest waits for someone to open it (the DM may open it here; a player or the co-DM opens it on their sheet); an open
-// one shows what is left and gets Hand out. After Hand out the card lists what stayed in the chest, the coins nobody
+// one shows what is left and gets Hand out, which asks first while there is something left to pick: it says who hasn't
+// chosen yet, since what stays behind can't be given later (#1074, #1236). After Hand out the card lists what stayed in the chest, the coins nobody
 // got and why ("Pip hasn't opened their sheet"; "Someone who left" once the character has no seat). Delete asks first,
 // in place; an open chest can't be deleted.
 // Live: the page follows the ping dt/chests/<table> (server/live_pings.go) and reads the list again on each one.
@@ -130,6 +131,17 @@
       const name = w.who || '{{plain:home.dm.chests.aSeat}}';
       return w.k === 'private' ? '{{plain:home.dm.chests.whyPrivate name=' + name + '}}' : w.k === 'full' ? '{{plain:home.dm.chests.whyFull name=' + name + '}}' : '{{plain:home.dm.chests.whyNotOpened name=' + name + '}}';
     }
+    // The question before Hand out, or '' when nobody has anything left to choose. Names come from the seats (a pick
+    // carries a name, no character); a Hidden character's pick has none for the co-DM, so then nobody is named.
+    function unpicked(c){
+      if (c.mode === 'choose' && c.picks.length >= c.n || !(c.items || []).some(x => !x.gone && x.left > 0)) return '';
+      if (!c.picks.length) return '{{plain:home.dm.chests.giveSure}}';
+      if (c.mode === 'choose') return '{{plain:home.dm.chests.giveCount n=' + c.picks.length + ' of=' + c.n + '}}';
+      const names = ((o.table() || {}).members || []).map(m => m.name || '{{plain:home.dm.chests.aSeat}}'), who = c.picks.map(p => p.who);
+      (c.mode === 'each' ? who : [...new Set(who)]).forEach(w => { const i = names.indexOf(w); if (i >= 0) names.splice(i, 1); });
+      if (!who.includes(null) && names.length) return '{{plain:home.dm.chests.giveWait names=' + (names.length > 4 ? '{{plain:home.dm.chests.giveMore names=' + names.slice(0, 3).join(', ') + ' n=' + (names.length - 3) + '}}' : names.join(', ')) + '}}';
+      return c.mode === 'each' && names.length <= who.filter(w => w === null).length ? '' : '{{plain:home.dm.chests.giveLeft}}';
+    }
     function stateLine(c){
       if (c.state === 'draft') return '{{plain:home.dm.chests.sDraft}}';
       if (c.state === 'placed') return '{{plain:home.dm.chests.sPlaced}}';
@@ -149,8 +161,8 @@
           + (c.left.why.length ? '<ul class="chwhy small muted">' + [...new Set(c.left.why.map(why))].map(w => '<li>' + E(w) + '</li>').join('') + '</ul>' : '')
           : '<p class="small muted">{{home.dm.chests.allGiven}}</p>');
       }
-      const btns = S.ask === 'give:' + c.id && c.state === 'open' && !c.picks.length
-        ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">{{home.dm.chests.giveSure}}</span>'
+      const btns = S.ask === 'give:' + c.id && c.state === 'open' && unpicked(c)
+        ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">' + E(unpicked(c)) + '</span>'
           + '<button type="button" class="btn" data-chno="' + id + '">{{home.dm.chests.cancel}}</button><button type="button" class="btn primary" data-chgive="' + id + '"' + b + '>{{home.dm.chests.handOut}}</button></div>'
         : S.ask === c.id
         ? '<div class="row saverow npcask" role="group" aria-labelledby="chask' + id + '"><span class="small" id="chask' + id + '">' + E(c.state === 'draft' ? '{{plain:home.dm.chests.deleteDraft name=' + c.name + '}}' : '{{plain:home.dm.chests.deleteSure name=' + c.name + '}}') + '</span>'
@@ -206,10 +218,10 @@
       if (d.chdel) return act('remove', d.chdel);
       if (d.chplace) { const go = () => act('place', d.chplace); return dirty() && S.F.id === d.chplace ? askLeave(go) : go(); }   // (it places the chest as last inscribed)
       if (d.chopen) return act('open', d.chopen);
-      if (d.chgive) { const c = S.list.find(x => x.id === d.chgive);   // nobody has picked yet: asks first, since Hand out can't be undone (#1074)
-        if (c && !c.picks.length && (c.items || []).length && S.ask !== 'give:' + c.id) { S.ask = 'give:' + c.id; o.repaint(); const n = document.querySelector('[data-chno]'); if (n) n.focus(); return; }
+      if (d.chgive) { const c = S.list.find(x => x.id === d.chgive);   // something left to pick: asks first, since Hand out can't be undone (#1074)
+        if (c && unpicked(c) && S.ask !== 'give:' + c.id) { S.ask = 'give:' + c.id; o.repaint(); const n = document.querySelector('[data-chno]'); if (n) n.focus(); return; }
         return act('handout', d.chgive); }
-      if (t.id === 'chnew') { open(null); o.repaint(); return focus('chname'); }
+      if (t.id === 'chnew') { open(null); o.repaint(); focus('chname'); return document.getElementById('chname').select(); }   // (typing replaces "Chest")
       if (t.id === 'chclose') { const shut = () => { S.F = null; S.msg = ''; o.repaint(); focus('chnew'); }; return dirty() ? askLeave(shut, true) : shut(); }
       if (t.id === 'chleaveyes') { const L = S.leave; S.leave = S.F = null; o.repaint(); return L.go(); }
       if (t.id === 'chleaveno') { const n = S.leave.low ? 'chclose' : 'chname'; S.leave = null; o.repaint(); return focus(n); }

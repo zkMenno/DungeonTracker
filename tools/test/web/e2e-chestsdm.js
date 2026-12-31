@@ -10,6 +10,8 @@
 //      reload (the dt/chests/<table> ping).
 //   3. Hand out: "Still in the chest" lists the other potion and the homebrew item, "10 gp, 3 sp nobody got", and the
 //      lines "Pip’s sheet is private…" and "Kestra hasn’t opened their sheet…" (Corwin’s character) (from left.why). Pip's potion is a gift.
+//      Before it, Hand out asks while there is something left to choose: who (Party loot, One each) or how many (Choose
+//      a number); nothing left to choose: no question; a Hidden character is never named to the co-DM (#1236).
 //   4. The co-DM: their Items tab lists the chest; they fill one (One each), place it, it's opened (by Corwin's
 //      character, as on his sheet), and they hand it out. Delete asks first in place; Cancel keeps it, Delete deletes.
 //   Another table (the picker, Make the table), a link, and the chest form's Cancel, Edit on another and Place ask first
@@ -59,6 +61,7 @@ const OUT = process.env.OUT || '/tmp/verify';
     ok('the Items tab has the Chests card, empty', /No chests yet/.test(await d.textContent('#dmchests')), await d.textContent('#dmchests'));
     await d.click('#chnew');
     ok('New chest: the name starts as "Chest"', await d.inputValue('#chname') === 'Chest');
+    await d.keyboard.type('Bandit loot'); ok('…typing replaces it (#1236)', await d.inputValue('#chname') === 'Bandit loot', await d.inputValue('#chname'));
     const NAME = 'The Sunken Reliquary of Saint Aldric Vn';
     await d.fill('#chname', NAME + 'e'); await d.selectOption('#chmode', 'party');
     ok('…Party loot has no picks field; Choose a number has one', !(await d.$('#chn')) && await (async () => { await d.selectOption('#chmode', 'choose'); const has = !!(await d.$('#chn')); await d.selectOption('#chmode', 'party'); return has; })());
@@ -88,7 +91,15 @@ const OUT = process.env.OUT || '/tmp/verify';
     ok('…the DM\'s row shows 1 of 2 left without a reload', await wait(d, 'Potion of Healing: 1 of 2 left') && /1 picked/.test(await row(d)), await row(d));
 
     // ── 3. hand out: what stayed and why ──
+    const ask = (pg, id) => pg.evaluate(id => (document.querySelector('[data-chest="' + id + '"] .npcask > span') || {}).textContent || '', id), state = async id => (await call(d, '/api/chests?table=' + tid)).j.chests.find(x => x.id === id).state;
     await d.click('[data-chgive]');
+    ok('Hand out with one of two still to choose: names her, says what stays, hands nothing out (#1236)', /^Still to choose: Kestra[^.]*\. What nobody takes stays in the chest\./.test(await ask(d, ch.id)) && !/Pip/.test(await ask(d, ch.id)) && await state(ch.id) === 'open', await ask(d, ch.id));
+    for (const w of [1280, 390, 320]) { await d.setViewportSize({ width: w, height: 844 }); await d.click('[data-chno]'); await d.click('[data-chgive]'); await watch.still(d);
+      ok('…at ' + w + ' px both answers are in sight, 44 px high, nothing wider than the page', await d.evaluate(() => ['[data-chno]', '[data-chgive]'].every(s => { const n = document.querySelector('.npcask ' + s), r = n.getBoundingClientRect(); return r.height >= 44 && n.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }) && document.documentElement.scrollWidth <= innerWidth));
+      await d.screenshot({ path: OUT + '/chestsdm-ask-' + w + '.png' }); await d.emulateMedia({ colorScheme: 'dark' }); await d.screenshot({ path: OUT + '/chestsdm-ask-' + w + '-dark.png' }); await d.emulateMedia({ colorScheme: 'light' }); }
+    await d.setViewportSize({ width: 1280, height: 900 });
+    await d.click('[data-chno]'); ok('…Cancel: the chest stays open', !(await ask(d, ch.id)) && await state(ch.id) === 'open');
+    await d.click('[data-chgive]'); await d.click('[data-chgive]');
     ok('Hand out: the row says Handed out', await wait(d, 'Handed out'), await row(d));
     const txt = await row(d);
     ok('…"Still in the chest": the other potion and the homebrew item', /Still in the chest/.test(txt) && /Potion of Healing(?!:)/.test(txt) && !/×/.test(txt) && txt.includes(HB), txt);
@@ -103,6 +114,33 @@ const OUT = process.env.OUT || '/tmp/verify';
       await shots(d, 'list-' + w);
     }
     await d.setViewportSize({ width: 1280, height: 900 });
+    // ── when Hand out asks, per way of sharing (#1236): never when nothing is left to choose ──
+    { const it = (name, qty) => ({ k: 'srd', item: { name, filter: 'Wondrous item' }, qty }), pick = (pg, id, char, i) => call(pg, '/api/chests/' + id + '/pick', { char, i, on: true });
+      const make = async (name, mode, n, items) => { const id = (await call(d, '/api/chests', { table: tid, op: 'save', name, mode, n, items })).j.chest.id; await call(d, '/api/chests', { table: tid, op: 'place', id }); await call(d, '/api/chests/' + id + '/open', {}); return id; };
+      const give = async (id, picked) => { await d.waitForFunction(([id, n]) => { const r = document.querySelector('[data-chest="' + id + '"]'); return r && r.querySelector('[data-chgive]') && r.textContent.includes(n + ' picked so far'); }, [id, picked]); await d.click('[data-chest="' + id + '"] [data-chgive]'); };
+      const each = await make('Each', 'each', 1, [it('Bag of Holding', 5)]); await pick(p, each, pid, 0); await give(each, 1);
+      ok('One each, one of two picked: names the other', /^Still to choose: Kestra/.test(await ask(d, each)), await ask(d, each));
+      await pick(c, each, cid, 0); await d.waitForFunction(id => !document.querySelector('[data-chest="' + id + '"] .npcask'), each);
+      ok('…she picks while the question is open: it goes, nothing handed out yet', await state(each) === 'open'); await give(each, 2);
+      ok('…everyone has theirs: Hand out asks nothing', await wait(d, 'Handed out') && await d.waitForSelector('[data-chest="' + each + '"] [data-chask]').then(() => true) && await state(each) === 'done');
+      const three = await make('Three', 'choose', 3, [it('Bag of Holding', 5)]); await pick(p, three, pid, 0); await give(three, 1);
+      ok('Choose 3 with one pick made: says 1 of 3', /^1 of 3 picks made\./.test(await ask(d, three)), await ask(d, three));
+      const last = await make('Last one', 'party', 1, [it('Bag of Holding', 1)]); await pick(p, last, pid, 0); await give(last, 1);
+      ok('Party loot with nothing left: Hand out asks nothing', await d.waitForSelector('[data-chest="' + last + '"] [data-chask]').then(() => true) && await state(last) === 'done');
+      const rest = await make('Rest', 'party', 1, [it('Bag of Holding', 5)]); await pick(p, rest, pid, 0); await pick(c, rest, cid, 0); await give(rest, 2);
+      ok('Party loot, everyone took something, more is left: says that it stays', /^Some items aren’t picked/.test(await ask(d, rest)), await ask(d, rest));
+      await d.route('**/api/tables', async r => { if (r.request().method() !== 'GET') return r.continue(); const x = await r.fetch(), j = await x.json(); j.tables.filter(z => z.id === tid).forEach(z => { z.members = (z.members || []).concat(Array.from({ length: 9 }, (_, i) => ({ id: 'm' + i, character: 'c' + i, name: 'Bartholomew of the Whispering Hollow Nr' + i }))); }); await r.fulfill({ response: x, json: j }); });
+      await d.setViewportSize({ width: 320, height: 844 }); await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'items'); await give(rest, 2); await watch.still(d);
+      ok('nine players still to choose, 40-character names: three names and "6 more", the answers in sight at 320 px', /Nr0, Bartholomew[^,]*, Bartholomew[^,]*Nr2 and 6 more\. What/.test(await ask(d, rest)) && await d.evaluate(() => ['[data-chno]', '[data-chgive]'].every(s => { const n = document.querySelector('.npcask ' + s), r = n.getBoundingClientRect(); return n.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }) && document.documentElement.scrollWidth <= innerWidth), await ask(d, rest));
+      await d.screenshot({ path: OUT + '/chestsdm-ask-many-320.png' }); await d.unroute('**/api/tables'); await d.setViewportSize({ width: 1280, height: 900 }); await d.reload(); await d.waitForSelector('.dmtabs'); await dmTab(d, 'items');
+      // a Hidden character's pick has no name for the co-DM: nobody is named, least of all the hidden one
+      const hv = await p.evaluate(id => window.SHEET.pb.collection('characters').update(id, { visibility: 'hidden' }).then(r => r.visibility), pid);
+      const hid = await make('Hush', 'party', 1, [it('Bag of Holding', 5)]); await pick(p, hid, pid, 0);
+      await c.reload(); await c.waitForSelector('.dmtabs'); await dmTab(c, 'items'); await c.waitForSelector('[data-chest="' + hid + '"] [data-chgive]'); await c.click('[data-chest="' + hid + '"] [data-chgive]');
+      ok('co-DM, a Hidden character picked: the question names nobody', hv === 'hidden' && /^Some items aren’t picked/.test(await ask(c, hid)), [hv, await ask(c, hid)]);
+      await p.evaluate(id => window.SHEET.pb.collection('characters').update(id, { visibility: 'private' }), pid);
+      for (const id of [each, three, last, rest, hid]) { if (await state(id) === 'open') await call(d, '/api/chests', { table: tid, op: 'handout', id }); await call(d, '/api/chests', { table: tid, op: 'remove', id }); }
+      await d.waitForFunction(() => document.querySelectorAll('#dmchests .chrow').length === 1); }
     // Pip's seat goes (as after a leave or a deleted character): the line keeps no name (26 Dec 2026)
     const seat = ((await (await fetch(B + '/api/collections/memberships/records?filter=' + encodeURIComponent('character="' + pid + '"'), { headers: H })).json()).items || [])[0] || {};
     const dropped = (await fetch(B + '/api/collections/memberships/records/' + seat.id, { method: 'DELETE', headers: H })).status;
