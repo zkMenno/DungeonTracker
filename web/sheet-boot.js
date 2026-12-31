@@ -56,7 +56,10 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // login, which isValid just found unexpired. The refresh's answer is still waited for before anything else
   // happens: only a login the server refuses (401/403/404) is dropped and sends the player to sign in; a 429 or a
   // restart keeps it (window.loginGone, sw-register.js).
-  const refreshed = visitor ? Promise.resolve(null) : loginCheck(pb, quick(4000)).then(() => null, e => e);
+  // A sheet this device has a copy of waits less for the server (31 Dec; was 4 and 6 s for all): past it the copy opens with
+  // the weak connection pill, and the server is asked on without a limit (fromCopy, below).
+  let hasCopy = false; try { hasCopy = !visitor && !!window.sheetCache.get(localStorage.getItem('sheet-at-' + location.pathname)); } catch (_) {}
+  const refreshed = visitor ? Promise.resolve(null) : loginCheck(pb, quick(hasCopy ? 2500 : 4000)).then(() => null, e => e);
   const signedOut = async () => { const e = await refreshed; if (!e || !window.loginGone(e)) return false;
     window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
 
@@ -69,7 +72,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   const route = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?(\d{4,12})\/?$/);   // [, username?, D&D Beyond id]
   // ?copy=1: a private copy of someone's sheet (playCopy). Only on /<username>/<id>: /<id> is your own sheet.
   if (route && route[1] && new URLSearchParams(location.search).get('copy') === '1') { if (await signedOut()) return; return playCopy(pb, me, route, app, fail, offline, quick); }
-  const found = findSheet(pb, me, route, quick(6000)).then(c => ({ c }), e => ({ e }));
+  const found = findSheet(pb, me, route, quick(hasCopy ? 2500 : 6000)).then(c => ({ c }), e => ({ e }));
   if (await signedOut()) return;
   const ALIAS = 'sheet-at-' + location.pathname;   // offline: which saved sheet this address showed last time
   // keep ch on this device (your own sheets only: a shared sheet keeps nothing here, see §3), for this address and

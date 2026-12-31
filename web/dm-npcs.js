@@ -56,7 +56,8 @@
     async function load(){
       if (!S.roles.length) fetch('/npc-roles.json').then(r => r.ok ? r.json() : null).then(j => { S.roles = (j && Array.isArray(j.r) ? j.r : []).filter(e => e && typeof e.i === 'string' && typeof e.n === 'string'); paint(); }).catch(() => {});
       if (S.err) { S.err = false; paint(); }
-      try { S.list = (await api('/api/npcs', 'GET')).npcs || []; S.err = false; await token(); } catch (_) { S.err = true; }
+      if (S.list === null && (S.list = o.last.get('npcs'))) { S.old = true; paint(); }   // what this tab showed last, until the answer
+      try { S.list = (await api('/api/npcs', 'GET')).npcs || []; S.old = false; S.err = false; o.last.set('npcs', S.list); await token(); } catch (_) { S.err = true; if (S.old) { S.old = false; S.list = null; } }
       paint(); usage();
     }
     // the DM's storage line under the picture ("Storage: 12 MB of 200 MB used"), read again after each picture change
@@ -222,8 +223,8 @@
       return '<section class="card npclist">' + o.secH('🎭', '{{home.dm.npcs.title}}')
         + (all.length ? '<label class="dmfield"><span class="small muted">{{home.dm.npcs.search}}</span><input id="npcq" type="search" autocomplete="off" enterkeyhint="search" value="' + E(S.q) + '"></label>' : '')
         + (S.list === null ? (S.err ? o.failed('{{home.dm.npcs.loadFailed}}') : '<p class="muted" role="status">{{home.dm.npcs.loading}}</p>')
-          : rows ? '<ul class="npcl">' + rows + '</ul>' : '<p class="muted">' + (all.length ? '{{home.dm.npcs.noMatch}}' : '{{home.dm.npcs.empty}}') + '</p>')
-        + (S.err && S.list === null ? '' : '<div class="row saverow"><button type="button" class="btn primary" id="npcnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.npcs.new}}</button></div>') + '</section>';
+          : rows ? '<ul class="npcl"' + (S.old ? ' inert' : '') + '>' + rows + '</ul>' : '<p class="muted">' + (all.length ? '{{home.dm.npcs.noMatch}}' : '{{home.dm.npcs.empty}}') + '</p>')
+        + (S.err && S.list === null ? '' : '<div class="row saverow"><button type="button" class="btn primary" id="npcnew"' + (S.list === null || S.old ? ' disabled' : '') + '>{{home.dm.npcs.new}}</button></div>') + '</section>';
     }
     const sel = (id, label, opts, cur) => '<label class="dmfield"><span class="small muted">' + label + '</span><select id="' + id + '">'
       + opts.map(([v, t]) => '<option value="' + E(v) + '"' + (v === cur ? ' selected' : '') + '>' + E(t) + '</option>').join('') + '</select></label>';

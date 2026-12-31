@@ -337,13 +337,18 @@
   // until tab o.tab is shown; until then card() is a stand-in with the same id (o.id), so the swap after loading finds
   // it. load() (a table picked) reaches the card only once loaded; loading it does what pick() does: load() unless co-DM.
   // A failed load says so (o.bad); showing the tab again retries.
+  // last: the list a tab showed before, for this account in this browser tab (sessionStorage: every sign-out wipes it). It
+  // shows at once, and can't be used (inert) until the server's answer is there. Without an NPC's private notes.
+  const lastKey = k => 'dm-last-' + ((pb.authStore.record || {}).id || '') + '-' + k;
+  const last = { get: k => { try { const l = JSON.parse(sessionStorage.getItem(lastKey(k))); return Array.isArray(l) && l.length ? l : null; } catch (_) { return null; } },
+    set: (k, l) => { try { sessionStorage.setItem(lastKey(k), JSON.stringify(l, (p, v) => p === 'notes' ? undefined : v)); } catch (_) {} } };
   const LAZY_V = /*__ASSET_V__*/{};   // content hashes of the files below, filled in by tools/build.js
   function lazy(o){
     let mod = null, get = null, bad = false;
     const repaint = () => keepFocus(() => swap(o.id, () => me.card()));
     const open = () => get || (get = new Promise((ok, no) => { const s = document.createElement('script'), f = '/' + o.file;
       s.src = f + (LAZY_V[f] ? '?v=' + LAZY_V[f] : ''); s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); })
-      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint, leaveQ }, o.hooks)); repaint(); if (o.co || !co()) return mod.load(); },
+      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint, leaveQ, last }, o.hooks)); repaint(); if (o.co || !co()) return mod.load(); },
         () => { get = null; bad = true; repaint(); }));
     const me = {
       load: () => { if (mod) mod.load(); },
@@ -372,6 +377,34 @@
   // ── 🎁 The DM's homebrew items (web/dm-items.js; #766): the Items tab, the DM's and the co-DM's (co: loads for both)
   const items = lazy({ file: 'dm-items.js', name: 'DMItems', tab: 'items', id: 'dmitems', co: true,
     stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad, '{{home.dm.items.loadFailed}}', '{{home.dm.items.loading}}') + '</div></div>' });
+  // ── Find (web/dm-find.js, loaded at the first use): Ctrl+K or the header's button. The list is made when it opens: this
+  // campaign's tabs, what the header and the fight offer now, the NPCs and items last read, and the other campaigns.
+  function openRow(k, sel){   // the tab, then its row once the list can be used (at most 6 s: a slow line)
+    showTab(k, true); const end = Date.now() + 6000;
+    const t = setInterval(() => { const n = st.tab === k && box.querySelector(sel); if (n && !n.closest('[inert]')) n.click(); else if (st.tab === k && Date.now() < end) return; clearInterval(t); }, 100);
+  }
+  function findList(){
+    const out = [], add = (t, k, run) => out.push({ t, k, run }), id = st.cur && st.cur.id, row = (k, kind, l, at) => (l || []).forEach(x => add(x.name, kind, () => openRow(k, '[data-' + at + '="' + CSS.escape(x.id) + '"]')));
+    if (id) {
+      if (turnsGet().on) add('{{plain:home.dm.nextTurn}}', '{{plain:home.dm.find.act}}', () => { showTab('combat', true); nextTurn(); });
+      tabsNow().forEach(([k, , l]) => add(l, '{{plain:home.dm.find.tab}}', () => showTab(k, true)));
+      add('{{plain:server.boardLink.openBoard}}', '{{plain:home.dm.find.act}}', () => { const a = $('#dmopenmap'); if (a) a.click(); });
+      add('{{plain:home.dm.yourDice}}', '{{plain:home.dm.find.act}}', () => diceOpen('dmdicebtn'));
+      if (!co()) row('npcs', '{{plain:home.dm.find.npc}}', last.get('npcs'), 'npc');
+      row('items', '{{plain:home.dm.find.item}}', last.get('items-' + id), 'hb');
+      add('{{plain:home.dm.allCamps}}', '{{plain:home.dm.find.act}}', () => leaveTo('/dm'));
+    }
+    st.tables.forEach(t => { if (t.id !== id) add(t.name || '{{plain:home.dm.tableTitle}}', '{{plain:home.dm.find.camp}}', () => leaveTo(addr(t.id))); });
+    return out;
+  }
+  let findGet = null;
+  const find = () => (findGet || (findGet = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/dm-find.js' + (LAZY_V['/dm-find.js'] ? '?v=' + LAZY_V['/dm-find.js'] : '');
+    s.onload = ok; s.onerror = () => { s.remove(); findGet = null; no(); }; document.head.appendChild(s); }))).then(() => { const l = findList(); if (l.length) window.DMFind.open(l); }, () => {});
+  addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || String(e.key).toLowerCase() !== 'k' || !st.read || st.offline) return;
+    const o = document.querySelector('[aria-modal="true"]'); if (o && !o.closest('.dmfind')) return;   // (another window asks something first)
+    e.preventDefault(); if (!e.repeat) find();
+  });
   // Leaving DM Tools with an NPC, item or chest not inscribed (#1109): a link on the page asks in the form, then goes on (a.click():
   // the other form is asked about too); Back, a reload and closing the tab get the browser's own question.
   // So does a link while the form's tab isn't there (a table you co-run has no NPCs tab).
@@ -956,7 +989,8 @@
     return '<section class="card dmhead" id="dmhead">' + campimg.banner() + '<div class="dmheadt">' + allLink('dmallh') + '<h2 class="sech"><span class="emo" aria-hidden="true">🛡️</span><span class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</span></h2>'
       + '<p class="small muted">' + (co() ? '{{home.dm.kindCodm}}' : kindText(t)) + '</p></div>'
       + '<div class="row dmheadb"><a class="btn" id="dmopenmap" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
-      + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
+      + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button>'
+      + '<button type="button" class="btn dmfindbtn" id="dmfindbtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><span aria-hidden="true">🔎</span> {{home.dm.find.open}} <kbd>' + (/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K') + '</kbd></button></div></section>';
   }
   // stuck at the top: the strip over the gap above the bar (home.css .hometabs.stuck; QA 27 Nov)
   addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
@@ -1171,6 +1205,7 @@
       // the row whose turn starts: an enemy\'s gets its legendary actions back and rolls to recharge (dm-foes.js)
       case 'dmnext': case 'dmonext': return nextTurn();
       case 'dmdicebtn': case 'dmfab': return diceOpen(b.id);
+      case 'dmfindbtn': return find();
       case 'dmdiceclose': return diceClose();
       case 'dmallrolls': return showTab('rolls', true);
       // (only there while no fight is on, so there is nothing to ask: #1023)
