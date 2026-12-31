@@ -15,7 +15,7 @@
 //   8. a Hidden sheet in that campaign (#806) stays out of the DM's home list, though the DM may read it
 // Uses the saved D&D Beyond answers plus one written here (900000097: Kestra's sheet, put in Saltreach Crossing, with
 // the verify code in its Notes when the test says so; removed at the end). Run: bash tools/verify.sh e2e-verifyparty.
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch'), dmTab = require('./dmtab');
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch'), dmTab = require('./dmtab'), { auditCovered } = require('../focus-rings');
 const B = watch.B;
 const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', 'ddb'), VID = 900000097, CAMP = '900200001';
 const base = JSON.parse(fs.readFileSync(path.join(FIX, '900000003.json'), 'utf8')), camp = JSON.parse(fs.readFileSync(path.join(FIX, '900000001.json'), 'utf8')).data.campaign;
@@ -68,6 +68,15 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
           await v.keyboard.press('Escape'); await v.waitForFunction(b => !document.querySelector(b + ':not([hidden])'), box); await watch.still(v);
           ok('1. ' + w + ' px: the card waits under ' + n + ' and comes back after it', before && !open && await seen(), { before, open }); } }
       await v.setViewportSize(was); }
+    // #1280: with the card open, Tab scrolls every control clear of it, the last one of the page too; with the tabs at the bottom as well
+    { const was = v.viewportSize();
+      for (const [w, h, bar] of [[390, 844], [320, 640], [1280, 860], [390, 844, 'bottom']]) { await v.setViewportSize({ width: w, height: h });
+        if (bar) await v.evaluate(() => setTabBar('bottom'));
+        const cov = await auditCovered(v, '#verifynudge'); ok('1. ' + w + ' px' + (bar ? ', tabs at the bottom' : '') + ': no control takes the focus under the card (' + cov.count + ' stops)', cov.count > 30 && !cov.under.length, cov);
+        await v.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        const last = await v.evaluate(() => { const y = document.querySelector('#verifynudge').getBoundingClientRect().top, l = [...document.querySelectorAll('main .wrap button, main .wrap a, main .wrap summary')].filter(e => e.getClientRects().length); return y - Math.max(...l.map(e => e.getBoundingClientRect().bottom)); });
+        ok('1. ' + w + ' px' + (bar ? ', tabs at the bottom' : '') + ': at the end of the page the last control stands clear of the card', last >= 0, last); }
+      await v.evaluate(() => { setTabBar('top'); scrollTo(0, 0); }); await v.setViewportSize(was); }
     await v.click('#verifynudge [data-vn=copy]');
     ok('1. Copy puts the code on the clipboard', await v.evaluate(() => navigator.clipboard.readText()).catch(() => '') === code);
     await shot(v, 'card-390');

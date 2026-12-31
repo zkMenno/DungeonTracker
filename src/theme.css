@@ -93,6 +93,19 @@ html{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,
   --r-field:10px;--r-box:12px;--r-float:14px;--r-pill:999px;--tap:44px;
   --shadow-float:0 10px 30px rgba(0,0,0,.35);--shadow-window:0 12px 40px rgba(0,0,0,.45);--scrim:rgba(4,8,12,.62);
   --focus-ring:2px solid var(--brass);
+  /* type (#1273): eight sizes for the whole app, in rem so the phone's text size setting scales them. --k: the sheet's 1rem is
+     18 px and the other pages' is 16 px (src/app.css sets .88889 there), so a step is the same size in every part. Display
+     sizes (the hero, a roll's result) stand outside the scale. New CSS takes its size from here: font-size:var(--fs-read). */
+  --k:1;
+  --fs-mini:calc(.8125rem*var(--k));   /* 13: tile labels, tags, a word under an icon, the legal line */
+  --fs-small:calc(.9375rem*var(--k));  /* 15: notes in a tight place, hints */
+  --fs-ui:calc(1rem*var(--k));         /* 16: tabs, chips, small buttons, map panels */
+  --fs-read:calc(1.125rem*var(--k));   /* 18: body text, notes, buttons, boxes you type in */
+  --fs-num:calc(1.25rem*var(--k));     /* 20: numbers in a row, a name that leads a row */
+  --fs-title:calc(1.375rem*var(--k));  /* 22: card and panel titles */
+  --fs-h2:calc(1.625rem*var(--k));     /* 26: section titles, titles in the look's own face */
+  --fs-h1:calc(2.25rem*var(--k));      /* 36: page titles */
+  --lh-tight:1.2;--lh-text:1.45;       /* titles; running text */
   accent-color:var(--brass)}   /* the keyboard's focus ring: one colour everywhere, 4.8:1 or more in every look; checkboxes, radios
      and sliders take the same brass, never the browser's blue */
 /* a button that can't be pressed looks it */

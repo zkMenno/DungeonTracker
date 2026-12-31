@@ -31,6 +31,9 @@ gets a fix.
 - **Whitespace** (Menno, 2 Dec, #578): the cards of a page sit `--space-section` apart (src/theme.css, 20 px; the
   signed-in tabs and the staff dashboard), every tab's first title starts at the same height, and a card's title has
   16 px under it. One token, no hand-typed gaps between cards.
+- **Painted art in the app** (Menno, 29 Dec, #1215) goes where a page is empty or quiet: `.artspot` beside an empty list's
+  line, `.artban` as a campaign's banner (web/home.css). None in a running fight, a filled list or behind text; a DM's
+  own picture always wins; the tab's title keeps its height.
 - **No "A · B · C" lists** (Menno, 10 Nov: "very AI coded"). Write it as a sentence or a phrase: commas, a colon,
   brackets, "and", or separate lines. Not swapped for another symbol (|, /, •).
 - Every text lives in `src/text/*.json`; D&D voice for actions ("Roll in", "Inscribe"), plain words for Delete,
@@ -189,7 +192,7 @@ each review teaches. **What shipped (the CSS) is the truth for tokens; Figma is 
 - **Every visual change:** the matching playbook for what changed (break-ui for device-only UI, fix-layout-shift when
   something moves while loading, polish before a launch-facing batch). Findings go in the Ready issue or the PR.
 - **Whole site, monthly** (with the first-of-month prune) **and before a launch:** `tools/check-pages.js` on staging,
-  the same on a local server with invented characters, `e2e-a11ypages`, `e2e-admin`, `e2e-accountux` and
+  the same on a local server with invented characters (every tab, window and open fold of the sheet, all rubric lines), `e2e-a11ypages`, `e2e-admin`, `e2e-accountux` and
   `e2e-firstpaint`; then the critique and audit playbooks. Report to the project doc `claude/design-audit-<date>.md`
   (scores, findings P0–P3 with evidence, what wasn't checked). Fixes become `Job:` issues; taste and rule questions go
   to Menno as decisions, recommended option first.
@@ -221,10 +224,22 @@ type, and in the monthly review:
 - **Charts (dataviz, 19 Dec):** an SVG drawn at a fixed width shrinks with its card, and so does its text: size axis
   text to the card (container queries in `web/admin.css`), put grid lines on clean numbers, group big numbers.
 
+**Learned on 31 Dec** (Menno's evening on his own phone, #1240 #1241 #1242 #1243 #1249 #1253):
+- **A screen nobody photographs is a screen nobody judges.** Combat, Spells, Combos, Add item and the sharing menu were in no
+  picture run, so no reviewer or judge ever saw them. (`verify` skill, step 3: a new
+  screen, tab or window joins the picture run.)
+- **A phone picture is taken as a phone** (touch, no mouse). Until 31 Dec ours were a small computer window, so texts that only
+  show on touch, like the sharing menu's descriptions, were missing from every picture.
+- **A job's checks look at what changed; the old screens around it age unseen.** So the monthly review walks every tab, window
+  and open fold of the sheet with all rubric lines, not only the pages that changed.
+- **"Works" is not "works as they expect".** Before a screen is built, walk it as the player (the Walk in `dt-spec`): what
+  they came for, each tap, what the phone's Back does, what the app already knows, and how D&D Beyond shows the same
+  thing. Party Inventory and the Back button did what the spec said, and still surprised the first person who used them.
+
 ## 11. The UI rubric: is it good, not only does it work (19 Dec 2026, #1014)
 
-A UI job's Eval block names 3–5 of these lines by ID, plus job-specific lines (J1, J2…) if it needs them. The `dt-judge`
-agent scores each named line from screenshots alone (PIPELINE.md step 5); the gate is every named line at 4 or more, or Menno's yes.
+A UI job's Eval block names 3–5 of these lines by ID ("Which lines" below says what comes with them), plus job-specific lines (J1, J2…) if it
+needs them. The `dt-judge` agent scores each named line from the screenshots and their Facts, never the code (PIPELINE.md step 5); the gate is every named line at 4 or more, or Menno's yes.
 Each line points to the rule it checks; the rule wins where they differ. Spec and pilot: project doc
 `claude/ui-evals-spec.md`. The monthly prune cuts lines that caught nothing and adds lines for repeating misses.
 
@@ -239,7 +254,7 @@ Each line points to the rule it checks; the rule wins where they differ. Spec an
 - **R5 Targets:** tap targets 44 px at the least; a press state on every control, hover on pointer screens, a visible
   focus ring. §2, §4 "Press", §6, §7.
 - **R6 Themes:** light and dark both right, the same contrast in both (text 4.5:1, large text 3:1), colour never the only
-  signal. §6 `theme-color`, §7.
+  signal; the lines between rows can be seen. §6 `theme-color`, §7, §12.
 - **R7 Primary action:** the main action is obvious within 3 seconds and on the right; secondary actions don't compete.
   §1 "Simplicity", §2, §9 "One primary button per section".
 - **R8 Voice:** plain labels a new player understands, the app's voice, arrows only on things that go somewhere, no
@@ -247,6 +262,17 @@ Each line points to the rule it checks; the rule wins where they differ. Spec an
 - **R9 Access:** the Tab order follows the screen's reading order and every stop shows its focus ring; every control has
   a name a screen reader says (a word, not "button"). §7. The judge reads it from the focus screenshots and the
   accessibility tree (role and name per control); `e2e-a11ypages` stays the automatic check.
+- **R10 Belongs:** the screen shows what belongs to what. What a choice gives and does sits inside it or right under it,
+  not loose in the list; a description is smaller and quieter than its name; the main action has the same place on
+  every card of its kind. §1 "Simplicity", §12.
+- **R11 Room:** the room is used, on a tall phone (412 x 915) too. A window takes the height its list needs; no empty strip
+  because a control stands lower than the text; text gets the whole width. A shortened text ends at a sentence and
+  shows how to read on. §2, §12 "A row's details".
+- **R12 Knows:** given the Facts in the brief, the app does the work itself. Nothing asks for what it knows, no control
+  stands there that can't do anything now, and a total holds everything that counts. `PRODUCT.md` "Quick beats complete".
+
+**Which lines:** the job names its 3–5, and R10, R11 and R12 come with every job that changes a screen. The judge gets the whole
+screen, not only the changed part, with one picture at 412 x 915.
 
 **Scores:** 5 no issue; 4 a nit only; 3 a visible flaw; 2 broken in some states; 1 broken.
 

@@ -18,7 +18,12 @@ it short. Your brief holds the Job issue, the `idea` issue's words and the promp
    `tools/check-pages.js` (390 and 1280 px, light and dark where it matters). Never "works". One for each permission
    and failure path the change has (another player, the DM and co-DM, the tablet link, offline, D&D Beyond down).
 4. **Files** it touches (grep them; real paths), and the `REVIEW.md` items (R1…R14) their paths trigger.
-5. **Slices:** pieces that share no files (test files and `tools/test.sh` lines included) and can each be built alone,
+5. **Walk**, for anything on a screen: the player's (or DM's) steps on a phone, one short line each, from what they came
+   for to done. Answer in it: which taps ask for something the app already knows or could do itself; what stands on the
+   screen that can't do anything at that moment; what the phone's Back does at each step; how our nearest screen does it,
+   and D&D Beyond where it has the same thing under the same name; what the longest text looks like, and where it stops.
+   Each answer that isn't right becomes an acceptance check, or an open question.
+6. **Slices:** pieces that share no files (test files and `tools/test.sh` lines included) and can each be built alone,
    at most about 5; shared files in a first slice the others build on.
 
 **Sensitive** (stored data, sign-in or accounts, permissions, hooks, migrations, email, privacy or legal text): the same,
