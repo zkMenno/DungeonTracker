@@ -99,7 +99,7 @@ withBrowser(async browser => {
   let sr = await rest({ rage:true, sacred:true, giant:true, large:true }); check('a short rest ends Rage, Sacred Weapon, Giant’s Might and Large Form', !Object.keys(sr.on).length && !sr.exh && !sr.bar, sr);
   sr = await rest({ rage:true, wild:true }); check('… Wild Shape lasts hours: it stays', JSON.stringify(sr.on) === '{"wild":true}', sr);
   sr = await rest({ rage:true, frenzy:true }, true); check('… a 2014 Frenzy ends with it: one level of exhaustion', !Object.keys(sr.on).length && sr.exh === 1, sr);
-  await p.waitForFunction(() => /Frenzy is over/.test(document.querySelector('#dock').innerText)); check('… and the rest’s summary says so', true);
+  await p.waitForFunction(() => /Frenzy is over: one level/.test(document.querySelector('#dock').innerText) && !fxBusy); check('… and the rest’s summary says so', true);
   await still(p); if (process.env.OUT) await p.screenshot({ path: require('path').join(process.env.OUT, 'rest-frenzy.png') });
   sr = await rest({}); check('… with nothing on, nothing changes', !Object.keys(sr.on).length && !sr.exh, sr);
   // Divine Favor adds to weapon hits only: no combo with a spell, on either edition; another bonus action spell still makes one

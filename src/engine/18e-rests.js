@@ -89,7 +89,7 @@ function finishShortRest(){
   // Shape can; each ends as with its own off button: a 2014 Frenzy costs its exhaustion. A long rest clears them all
   const on = S.active || {}, over = Object.keys(on).filter(k => on[k] && k !== 'wild'), ends = [];
   if (over.length) {
-    RES.filter(r => over.includes(r.key) && r.toggle && r.toggle.end).forEach(r => { const msg = r.toggle.end(); if (msg) ends.push([esc(r.name), msg]); });
+    RES.filter(r => over.includes(r.key) && r.toggle && r.toggle.end).forEach(r => { const msg = r.toggle.end(); if (msg) ends.push([esc(r.name), '<span>'+msg+'</span>']); });
     S.active = on.wild ? { wild: true } : {}; save(); paintRes(); paintCombat(); paintSpells(); paintVitals();
   }
   fx('shortrest', () => restSummary('{{menu.rest.shortRestDone}}', [
