@@ -436,7 +436,7 @@
   function codmCard(){
     const list = (st.cur.members || []).filter(m => m.character), cur = list.find(m => m.co);
     return '<section class="card dmcodm" id="dmcodm">' + secH('🤝', '{{board.roles.codmTitle}}') + '<p class="small muted">{{home.dm.codmPick}}</p>'
-      + (list.length ? '<label class="brpick"><span class="small">{{board.roles.codmLabel}}</span><select id="dmcodmsel"' + (st.working ? ' disabled' : '') + '><option value="">{{board.roles.codmNone}}</option>'
+      + (list.length ? '<label class="dmfield"><span class="small muted">{{board.roles.codmLabel}}</span><select id="dmcodmsel"' + (st.working ? ' disabled' : '') + '><option value="">{{board.roles.codmNone}}</option>'
         + list.map(m => '<option value="' + esc(m.character) + '"' + (m === cur ? ' selected' : '') + '>' + esc(m.name || '?') + '</option>').join('') + '</select></label>' : '<p class="small">{{home.dm.nobody}}</p>')
       + (st.codmMsg ? '<p class="small dmmsg" role="status">' + esc(st.codmMsg) + '</p>' : '') + '</section>';
   }
