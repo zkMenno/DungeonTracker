@@ -377,8 +377,6 @@ const AUTOS = MODS.flatMap(m => Object.entries(m.autos || {}).map(([k, fn]) => {
     let key = 'x_'+slug(a.name); while (used.has(key) || CORE_KEYS.includes(key)) key += '_';
     used.add(key); claimed.add(a.name);
     const short = a.reset === 1;
-    // esc() isn't defined yet when this runs (const, further down), so a local escaper
-    const htmlEsc = t => t.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
     const owner = DATA.classes.find(k => k.features.some(f => a.name === f.name || a.name.startsWith(f.name+':') || f.name.startsWith(a.name)));
     const lv = owner ? owner.level : D.totalLevel;
     // What {{limiteduse}} and {{scalevalue}} mean here: {{limiteduse}} and "{{scalevalue}} times" are the use count;
@@ -394,18 +392,29 @@ const AUTOS = MODS.flatMap(m => Object.entries(m.autos || {}).map(([k, fn]) => {
     Object.assign(res, ov, { key, max, used: res.used, terms });
     // the rest rule after the override: what comes back when (an override with its own desc says it itself)
     const back = res.short === 'all' ? '{{sheet.trackers.backShortRest}}' : res.short ? '{{sheet.trackers.backSomeShortRest n='+res.short+'}}' : '{{sheet.trackers.backLongRest}}';
-    if (!ov.desc) res.desc = htmlEsc(text.length > 160 ? text.slice(0,157).replace(/\s\S*$/,'')+'…' : text) + (text ? ' ' : '') + back;
+    if (!ov.desc) Object.assign(res, resText(text, back));
     terms.forEach(t => claimed.add(t));
     RES.push(res);
   });
 })();
+// A counter's text on the Combat tab: D&D Beyond's words, then what comes back when, as a paragraph of its own (Menno, 31 Dec).
+// Up to RES_TEXT characters whole; a longer one stops at the end of a sentence if it can, else of a word, and brings
+// full: all of it, for "Read more" (§10 resFold), so no text ends in the middle without a way on.
+// (a function: the counters above are made before the constants further down exist, esc() too)
+function resText(text, back){
+  const RES_TEXT = 300, h = t => String(t || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  let t = String(text || ''); const long = t.length > RES_TEXT;
+  if (long) { t = cutText(t, RES_TEXT); if (!/[.!?] …$/.test(t)) t = t.slice(0, -2).replace(/\s+\S*$/, '') + '…'; }
+  return { desc: (t ? '<p>' + h(t) + '</p>' : '') + '<p>' + back + '</p>', full: long ? text : undefined };
+}
 // Item charges (D&D Beyond parity, 30 Oct): a magic item with charges or uses in D&D Beyond (a wand, a staff, boots
 // with a daily use) gets a counter like the automatic ones above, key i_<slug>, while it's in use: carried, and attuned
 // when it needs it. D&D Beyond's maximum and used count are the start; they come back at dawn, here on a long rest:
 // all of them, or the dice the item names (back: '1d6+4', compact's itemBack §1), rolled by the long rest (§18e).
+// (their text, and an automatic action's: resText)
 // itemCharges(inventory, taken keys) → the counters (a function, so the tests can call it)
 function itemCharges(inv, taken){
-  const used = new Set(taken), out = [], htmlEsc = t => String(t || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const used = new Set(taken), out = [];
   (inv || []).forEach(i => {
     // (potions and scrolls carry a single "use" in D&D Beyond: they're used up, not recharged, so no counter)
     const u = i && i.uses, max = u && +u.max; if (!max || max < 1 || max > 50 || (i.attune && !i.attuned) || /^(Potion|Scroll)$/.test(i.filter || '') || /^(Potion|Scroll|Spell Scroll)\b/.test(i.name || '')) return;
@@ -415,7 +424,7 @@ function itemCharges(inv, taken){
     const back = typeof u.back === 'string' && /^\d{1,2}(d\d{1,2}([+-]\d{1,2})?)?$/.test(u.back) ? u.back : undefined;
     out.push({ key, name: i.name, emoji: '🪄', max, used: Math.min(max, +u.used || 0), auto: true, short: 0, pool: max > 10 || undefined, back,
       unit: [i.name, '{{plain:sheet.trackers.chargesUnit name='+i.name+'}}'], terms: [i.name], ddb: '{{plain:sheet.trackers.ddbItems name='+i.name+'}}',
-      desc: htmlEsc(text.length > 160 ? text.slice(0, 157).replace(/\s\S*$/, '') + '…' : text) + (text ? ' ' : '') + (back ? '{{sheet.trackers.backDawnSome dice='+back.replace(/([+-])/, ' $1 ')+'}}' : '{{sheet.trackers.backDawn}}') });
+      ...resText(text, back ? '{{sheet.trackers.backDawnSome dice='+back.replace(/([+-])/, ' $1 ')+'}}' : '{{sheet.trackers.backDawn}}') });
   });
   return out;
 }

@@ -359,7 +359,7 @@ onRecordRequestOTPRequest(() => { throw new NotFoundError(); }, "board_guests");
 // Phones must save the sheet's concentration (play) before placing a concentration spell: a play save that still
 // names the old spell ends the new effect (board_fx_hooks.pb.js).
 routerAdd("POST", "/api/board/fx", (e) => {
-  const B = require(`${__hooks}/board_hooks.js`), F = require(`${__hooks}/board_fx.js`), u = require(`${__hooks}/table_utils.js`);
+  const B = require(`${__hooks}/board_hooks.js`), F = require(`${__hooks}/board_fx.js`), u = require(`${__hooks}/table_utils.js`), O = require(`${__hooks}/once_utils.js`);
   const at = B.access(e), b = e.requestInfo().body || {}, op = b.op;
   if (["place", "move", "remove", "hp"].indexOf(op) < 0) throw new BadRequestError("board fx: bad op");
   const AZ = "abcdefghijklmnopqrstuvwxyz0123456789", newId = p => p + $security.randomStringWithAlphabet(8, AZ);
@@ -382,6 +382,7 @@ routerAdd("POST", "/api/board/fx", (e) => {
         if (isDm && f.by !== "dm") {   // the DM places for a character seated at this table only
           try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: f.by }); } catch (_) { why = "fxNotYours"; return; }
         }
+        if (O.seen(tx, e, "fx")) return;   // the same press again (#1207): the board as it is
         const sm = F.checkSummons(b.summons, f, () => newId("s"), B.J(rec, "grid")), r = F.place(fx, tokens, f, sm);
         if (r.err) { why = r.err; return; }
         fx = r.fx; tokens = F.numberSummons(r.tokens, sm.map(x => x.id));   // Owl, or Owl 1 and Owl 2 (#291)
@@ -408,6 +409,7 @@ routerAdd("POST", "/api/board/fx", (e) => {
       }
     } catch (err) { bad = String(err.message || err); return; }
     rec.set("fx", fx); rec.set("tokens", tokens); rec.set("undo", undo); rec.set("redo", redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    if (op === "place") O.keep(tx, e, "fx");
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (bad) throw new BadRequestError(bad);
@@ -426,7 +428,7 @@ routerAdd("POST", "/api/board/fx", (e) => {
 //   • op "remove" {id}: the DM. Undo can put it back.
 // Not turn-bound: a cover isn't a creature, so a fight's turn order doesn't stop anyone moving one.
 routerAdd("POST", "/api/board/cover", (e) => {
-  const B = require(`${__hooks}/board_hooks.js`), C = require(`${__hooks}/board_cover.js`), F = require(`${__hooks}/board_fx.js`);
+  const B = require(`${__hooks}/board_hooks.js`), C = require(`${__hooks}/board_cover.js`), F = require(`${__hooks}/board_fx.js`), O = require(`${__hooks}/once_utils.js`);
   const at = B.access(e), b = e.requestInfo().body || {}, op = b.op;
   if (["place", "move", "edit", "remove"].indexOf(op) < 0) throw new BadRequestError("board cover: bad op");
   if (op !== "place" && !C.coverId(b.id)) throw new BadRequestError("board cover: bad id");
@@ -440,6 +442,7 @@ routerAdd("POST", "/api/board/cover", (e) => {
     rec = B.boardOf(tx, T.id, op === "place");
     if (!rec) { why = "coverGone"; return; }
     if ((why = C.mayCover(op, { isDm, screen }, rec.getBool("locked")) || "")) return;
+    if (op === "place" && O.seen(tx, e, "cover")) return;   // the same press again (#1207): the board as it is
     let covers = B.J(rec, "covers") || [], undo = B.J(rec, "undo") || [], redo = B.J(rec, "redo") || [];
     const now = Date.now();
     try {
@@ -458,6 +461,7 @@ routerAdd("POST", "/api/board/cover", (e) => {
       }
     } catch (err) { bad = String(err.message || err); return; }
     rec.set("covers", covers); rec.set("undo", undo); rec.set("redo", redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    if (op === "place") O.keep(tx, e, "cover");
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (bad) throw new BadRequestError(bad);

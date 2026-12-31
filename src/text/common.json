@@ -41,6 +41,7 @@
     "couldnTSendThat": "Couldn’t send that. Try again in a moment, or email support@dungeontracker.com.",
     "youReOfflineTry": "You’re offline. Try again when you’re back online.",
     "cantReach": "Couldn’t reach Dungeon Tracker. Check your connection and try again.",
+    "unsure": "No answer from the server. Your message may have gone through. If in doubt, send it again.",
     "serverHiccup": "Dungeon Tracker’s server is having a moment. Try again in a minute.",
     "thankYou": "Thank you!",
     "yourMessageIsIn": "Your message is in.",

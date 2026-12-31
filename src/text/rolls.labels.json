@@ -256,6 +256,10 @@
     "tipKind": "Small heading above a roll card tooltip (a rider’s or the dice’s explanation)",
     "leftOf": "Rider row status line: what is left of its resource, e.g. “4 superiority dice left”",
     "oncePerStatus": "Rider row status line: how often it can be used, e.g. “once per turn”",
+    "usedThisTurn": "Rider row status line: a once-per-turn extra that an earlier attack this turn already used",
+    "concTarget": "Tooltip of extra damage from Hex or Hunter’s Mark, added by itself while concentrating",
+    "concWeapon": "Tooltip of extra damage from Divine Favor or Crusader’s Mantle, added by itself while concentrating",
+    "concArrows": "Tooltip of extra damage from Flame Arrows, added by itself while concentrating",
     "removeName": "Screen readers: the ✕ Remove button on a rider row, with the rider’s name"
   },
   "check": {

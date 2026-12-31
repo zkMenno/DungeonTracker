@@ -53,6 +53,8 @@ withBrowser(async browser => {
       check('Werewolf: Strength 15 (the floor), +1 to every save, Athletics +3 from Strength and +1 for checks, AC unchanged', n1.str === 15 && n1.strMod === 2 && n1.saveDex === n0.saveDex + 1 && n1.ath === n0.ath + 4 && n1.ac === n0.ac, { n0, n1 });
       check('the choice is in the synced play state (S.ifx), stamped for merging', await p.evaluate(() => S.ifx['9099'] && S.ifx['9099'].o === 'werewolf' && S.ifx['9099'].on === 1 && S.at['ifx.9099'] > 0));
       await fold(p); await p.evaluate(() => document.querySelector('details.ifx[data-fx="9099"]').scrollIntoView({ block: 'center' })); await still(p);
+      const sub = await p.evaluate(() => { const s = document.querySelector('details.ifx[data-fx="9099"] .fxsub'), b = s && s.querySelector('[data-act="ifxform"]'); return s && b && { name: s.querySelector('.fxform b').textContent, main: b.classList.contains('primary'), right: s.getBoundingClientRect().right - b.getBoundingClientRect().right, own: !!s.querySelector('.fxadd') }; });
+      check('the picked form has its own panel: its name, the switch on the right as the main button, your own effects outside it', !!sub && sub.name === 'Werewolf' && sub.main && sub.right < 20 && !sub.own, sub);
       await p.screenshot({ path: OUT + '/item-effects-fold-light.png' });
       // the form, from the Conditions drawer
       await p.evaluate(() => { window.scrollTo(0, 0); }); await act(p, '#condbtn, [data-act="condmenu"]');

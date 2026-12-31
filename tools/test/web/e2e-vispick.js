@@ -31,6 +31,12 @@ const B = watch.B, { ok } = watch;
     // the last description is whole: nothing (the footer) lies over its end
     const end = await p.evaluate(() => { const t = document.querySelector('#mine .vismenu [data-v=public] .vistip'); t.scrollIntoView({ block: 'end' }); const l = [...t.getClientRects()].pop(), e = document.elementFromPoint(l.left + 12, l.bottom - 6); return { whole: t.contains(e), over: e && (e.id || e.className || e.tagName) }; });
     ok(`320 ${scheme}: the end of the last description is not covered by the footer`, end.whole, end);
+    // (Menno, 30 Dec: the descriptions a step smaller than the names, three lines at the most)
+    { const big = await p.evaluate(() => { const px = e => parseFloat(getComputedStyle(e).fontSize); return [...document.querySelectorAll('#mine .vismenu .visrow button')].map(b => { const t = b.querySelector('.vistip'); return { k: b.dataset.v, lines: Math.round(t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight)), small: px(t) < px(b.querySelector('.visname')) }; }).filter(x => x.lines > 3 || !x.small); });
+      // (Campaign only's own line too, which shows once a character is verified)
+      const party = await p.evaluate(t => { const x = document.querySelector('#mine .vismenu [data-v=party] .vistip'), was = x.textContent; x.textContent = t; const n = Math.round(x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight)); x.textContent = was; return n; }, require('../../../src/text/home.json').list.visPartyTip);
+      if (party > 3) big.push({ k: 'party, verified', lines: party });
+      ok('every description is smaller than its name and at most three lines', !big.length, big); }
     const names = await p.evaluate(() => [...document.querySelectorAll('#mine .vismenu [data-v]')].every(x => document.getElementById(x.getAttribute('aria-labelledby')) === x.querySelector('.visname') && document.getElementById(x.getAttribute('aria-describedby')) === x.querySelector('.vistip')));
     ok(`320 ${scheme}: a screen reader gets the name, then the description`, names);
     { const t = p.locator('#mine .vismenu [data-v=party] .vistip'); await t.scrollIntoViewIfNeeded(); const r = await t.boundingBox(); await p.touchscreen.tap(r.x + 20, r.y + 8); }   // (p.tap waits for an enabled button)

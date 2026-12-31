@@ -17,7 +17,7 @@
 //
 // Test mode: with DDB_FIXTURES=<dir> set, D&D Beyond is never asked; <dir>/<fixture>.json stands in, read through the
 // same cap (a missing file is a 404). fixture is checked here too: digits, <digits>-<digits>, optionally under
-// always-prepared/.
+// always-prepared/, or party-<digits> (a campaign's shared items).
 package main
 
 import (
@@ -44,7 +44,7 @@ var ddbTimeout = 8 * time.Second
 
 var (
 	ddbPathOk    = regexp.MustCompile(`^/character/v5/[A-Za-z0-9/_-]+(\?[A-Za-z0-9=&_-]*)?$`)
-	ddbFixtureOk = regexp.MustCompile(`^(always-prepared/)?\d{1,12}(-\d{1,2})?$`)
+	ddbFixtureOk = regexp.MustCompile(`^((always-prepared/)?\d{1,12}(-\d{1,2})?|party-\d{1,12})$`)
 	ddbFlight    singleflight.Group
 )
 

@@ -28,7 +28,7 @@ routerAdd("GET", "/api/chests", (e) => {
 }, $apis.requireAuth("users"));
 
 routerAdd("POST", "/api/chests", (e) => {
-  const C = require(`${__hooks}/chests_utils.js`), me = e.auth.id, b = e.requestInfo().body || {}, op = String(b.op || "");
+  const C = require(`${__hooks}/chests_utils.js`), O = require(`${__hooks}/once_utils.js`), me = e.auth.id, b = e.requestInfo().body || {}, op = String(b.op || "");
   if (["save", "place", "handout", "remove"].indexOf(op) < 0) throw new BadRequestError("chests: op is save, place, handout or remove");
   if (!require(`${__hooks}/table_utils.js`).allowSave("chests", me)) throw new TooManyRequestsError("{{plain:server.chest.slowDown}}");
   let o = null;
@@ -45,8 +45,9 @@ routerAdd("POST", "/api/chests", (e) => {
     if (op === "save") {
       if (r && st !== "draft") { no = "notDraft"; return; }
       if (!r) {
+        out = O.made(tx, e, "chest", "table_chests"); if (out) return;   // the same press again (#1207)
         if (tx.countRecords("table_chests", $dbx.hashExp({ table: T.id })) >= C.MAX.chests) { no = "full"; return; }
-        r = new Record(tx.findCollectionByNameOrId("table_chests")); r.set("table", T.id); r.set("by", me); r.set("state", "draft"); r.set("picks", []);
+        r = new Record(tx.findCollectionByNameOrId("table_chests")); r.set("id", O.idOf(e, "chest")); r.set("table", T.id); r.set("by", me); r.set("state", "draft"); r.set("picks", []);
       }
       r.set("name", o.name); r.set("mode", o.mode); r.set("n", o.n); r.set("items", o.items); r.set("coins", o.coins);
       tx.save(r); out = r; return;

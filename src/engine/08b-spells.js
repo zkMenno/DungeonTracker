@@ -264,12 +264,14 @@ function spellsPanel(){
     // where it comes from (feat, race, item, background): a chip at the start of the line under the name, not a line of
     // its own (Menno, 16 Dec); "1 action" stays together, so no lone "1" sits beside the chip on a narrow phone
     const origin = /^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip spfrom">'+esc(x.from)+'</span> ' : '';
+    // the details fold to one line, as in Gear (Menno, 30 Dec, #1240); 📍 Place on map waits inside (after Cast the result card has it too)
+    const meta = esc(spellMeta(x)).replace(/^(\d+) /, '$1&nbsp;')+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '');   // ("from Warlock" never splits, #181)
+    const place = boardPlaceable(x) && (!x.conc || S.conc === x.name) ? '<button class="btn" data-act="boardplace" data-spell="'+esc(x.name)+'"><span aria-hidden="true">📍</span> {{board.fx.place}}</button>' : '';
     const fav = spIsFav(x.name);
     return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+(grip?' dgr" data-gk="'+esc(x.name):'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn">'+(grip ? dragGrip(esc(x.name), esc(x.name)) : '')+'<span class="spnm"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button></span> '+tags+'</div>'
-      + '<div class="spm small muted">'+origin+esc(spellMeta(x)).replace(/^(\d+) /, '$1&nbsp;')+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '')+'</div>'   // ("from Warlock" never splits, #181; #198 item 17: this </div> sat inside the comment, so the details swallowed the Cast button)
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
       + (free ? '<div class="spfree" data-free="'+esc(free.key)+'">'+freePips(free)+'</div>' : '')
-      + (boardPlaceable(x) && (!x.conc || S.conc === x.name) ? '<button class="btn spbtn spplace" data-act="boardplace" data-spell="'+esc(x.name)+'"><span aria-hidden="true">📍</span> {{board.fx.place}}</button>' : '')
+      + foldBox('use spm', 'sp:'+x.name, meta, 'usetx', origin, place && '<div>'+origin+meta+'</div><div class="spplace">'+place+'</div>')
       + '<button class="btn primary rollbtn spbtn" data-act="cast" data-spell="'+esc(x.name)+'">'+spellIcon(x)+' {{spells.tab.cast}}</button></div>'; };
   // only the filters this sheet's spells can match (no 🎯 Attack chip without attack spells); a saved pick that no longer
   // matches anything (after a sync or a respec) is dropped so it can't hide the whole list
@@ -629,7 +631,7 @@ function spellAreas(){
   return null;
 }
 function boardPlaceable(sp){
-  if (!sp || !boardTable()) return false;
+  if (!sp || !boardTable() || boardTable().map === false) return false;   // (map: a map the players see lies on the table, #1240; an answer without it: as before)
   if (sp.aoe && +sp.aoe[1] > 0) return true;
   const a = spellAreas(), e = a && a[sp.name];
   return !!(e && (e.area || e.summon));

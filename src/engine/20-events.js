@@ -188,7 +188,7 @@ document.addEventListener('click', e => {
     case 'ifxopt': case 'ifxon': case 'ifxform': case 'ifxadd': case 'ifxdel': case 'ifxshow': return ifxAct(ds.act, ds, el);   // item effects (§11, #627)
     case 'cbfav': return toggleCbFav(ds.k);
     case 'cbnew': return cbDialog();   // the player's own combos (§9b, #932; not for viewers: not in VIEW_OK)
-    case 'cbedit': return cbDialog(ds.k);
+    case 'cbedit': return /^my-/.test(ds.k) ? cbDialog(ds.k) : cbAutoDialog(ds.k);
     case 'trf': case 'trs': case 'trclr': { const key = ds.act === 'trf' ? 'trF' : 'trS', cur = (ui[key]||[]).slice();
       if (ds.act === 'trclr') { ui.trF = []; ui.trS = []; fbOpen = ''; } else { const i = cur.indexOf(ds.f); if (i < 0) cur.push(ds.f); else cur.splice(i, 1); ui[key] = cur; }
       saveUi(); const bar = el.closest('.fltbar');   // the bar alone is redrawn (open traits stay open), then focus goes back (#198)

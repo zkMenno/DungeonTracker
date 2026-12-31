@@ -5,6 +5,7 @@
 //
 //	POST /api/board/map/sticker   multipart: "name" (optional, up to 40 characters) and one file "file" (JPEG, PNG or
 //	                              WebP, at most 10 MB): a new sticker picture in the signed-in DM's own list.
+//	                              First of all "once", the press's key, so it counts once (#1207, once_id.go).
 //
 // The path sits under the map uploads' /api/board/map/ on purpose: the same body limit (main's dtBodyLimit), the same
 // JS-gate exemption (js_gate.go gateFor) and the same Caddy upload rules (AppInfra's @upload), with nothing to change
@@ -49,10 +50,14 @@ func stickerNameOf(s string) string {
 	return s
 }
 
-// addSticker stores it in a transaction that checks the count and the quota again
-func addSticker(e *core.RequestEvent, name string, pic []byte) (*core.Record, error) {
+// addSticker stores it in a transaction that checks the count and the quota again. id: the press's (once_id.go): the
+// sticker it already made is the answer.
+func addSticker(e *core.RequestEvent, id, name string, pic []byte) (*core.Record, error) {
 	var out *core.Record
 	err := e.App.RunInTransaction(func(tx core.App) error {
+		if out = onceMade(tx, "board_stickers", id); out != nil {
+			return nil
+		}
 		n, err := tx.CountRecords("board_stickers", dbx.HashExp{"dm": e.Auth.Id})
 		if err != nil {
 			return err
@@ -76,6 +81,7 @@ func addSticker(e *core.RequestEvent, name string, pic []byte) (*core.Record, er
 			return err
 		}
 		r := core.NewRecord(col)
+		r.Set("id", id)
 		r.Set("dm", e.Auth.Id)
 		r.Set("name", name)
 		r.Set("file", f)
@@ -120,6 +126,10 @@ func uploadSticker(e *core.RequestEvent) error {
 	default:
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
+	id, err := onceForm(e, "file", "sticker", "") // the press's key (#1207, once_id.go)
+	if err != nil {
+		return err
+	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy))
 	name, src, err := readStickerUpload(e.Request)
@@ -158,7 +168,7 @@ func uploadSticker(e *core.RequestEvent) error {
 	case err != nil:
 		return e.InternalServerError("", err)
 	}
-	r, err := addSticker(e, stickerNameOf(name), pic)
+	r, err := addSticker(e, id, stickerNameOf(name), pic)
 	switch {
 	case errors.Is(err, errStickerFull):
 		return e.BadRequestError(serverTexts["stickerFull"], nil)

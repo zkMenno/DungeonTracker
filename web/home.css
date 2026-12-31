@@ -1135,7 +1135,8 @@ body:not(.front) main h2{font-size:1.25rem}
 .vismenu.saving .visrow button{pointer-events:none} .vismenu.saving .visrow button:not([aria-busy]){opacity:.5}
 .visrow button[aria-busy] .vischk{visibility:visible;font-size:0} .visrow button[aria-busy] .vischk::after{content:"…";font-size:1rem}
 .visrow button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.vistip{grid-column:2/-1;font-weight:400;line-height:1.35;text-wrap:pretty}
+.vistip{grid-column:2/-1;font-weight:400;text-wrap:pretty}
+#main .visfold .visrow .vistip{font-size:var(--small);line-height:1.35}   /* (over "#main .card .small", which makes every note on a card 18 px, more than the names here) a step under its name (DESIGN.md §9 type scale); three lines at the most (e2e-vispick) */
 @media (hover:hover) and (pointer:fine){
 .visrow button:not([aria-disabled="true"]):hover{border-color:var(--line);background:var(--raised)}
 .vistip{display:none}

@@ -43,10 +43,12 @@
     const paint = () => { readForm(); draw(); };
     // the server's reason, else the offline words fitting what was tried (off); a 409 ("changed in another tab or device")
     // reloads the list, so the profile opened again shows the newer record (the open one keeps what was typed)
-    const reread = e => { if (e && e.status === 409) api('/api/npcs', 'GET').then(j => { if (j && j.npcs) { S.list = j.npcs; paint(); } }).catch(() => {}); };
+    const relist = () => api('/api/npcs', 'GET').then(j => { if (j && j.npcs) { S.list = j.npcs; paint(); } }).catch(() => {});
+    const reread = e => { if (e && e.status === 409) relist(); };
+    addEventListener('dt-recheck', () => { if (S.list) relist(); });   // a new NPC without an answer (sw-register.js onceSend)
     const fail = (e, off) => {
       reread(e);
-      return e && e.status ? ((e.response && e.response.message) || e.message || '{{plain:home.dm.npcs.failed}}') : off || '{{plain:home.dm.npcs.offline}}';
+      return e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.status ? ((e.response && e.response.message) || e.message || '{{plain:home.dm.npcs.failed}}') : off || '{{plain:home.dm.npcs.offline}}';
     };
     const stamp = F => '?updated=' + encodeURIComponent(F.updated || '');   // a picture change carries the `updated` the profile read
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
@@ -114,7 +116,7 @@
         sz: F.sz === 't' ? 1 : +F.sz || 0, ti: F.sz === 't' };
       if (F.id) Object.assign(body, { id: F.id, updated: F.updated });
       try {
-        const n = (await api('/api/npcs', 'POST', body)).npc;
+        const n = (await (F.id ? api('/api/npcs', 'POST', body) : window.onceSend(o.pb, '/api/npcs', body))).npc;
         S.list = S.list.filter(x => x.id !== n.id).concat(n).sort((a, b) => a.name.localeCompare(b.name));
         F.id = n.id; F.updated = n.updated; F.foe = sent.foe = n.foe; if (S.F === F) { S.was = snap(sent); if (!dirty()) S.leave = null; } S.msg = '{{plain:home.dm.npcs.saved}}'; S.bad = false;
       } catch (e) { S.msg = fail(e); }   // the typed form stays as it is
@@ -166,7 +168,8 @@
       const r = await window.DMFoes.addNpc({ name: F.name, role: F.role, sp: F.sp, age: F.age, foe: F.foe, sz: F.sz === 't' ? 1 : +F.sz || 0, ti: F.sz === 't' });
       S.msg = r.msg; S.bad = !r.n; paint();
     }
-    // Show the table: busy (429 or 503) is tried once more after a second, quietly; the server's own lines otherwise
+    // Show the table: busy (429 or 503) is tried once more after a second, quietly; the server's own lines otherwise. A press
+    // without an answer goes again by itself (onceSend; 30 s, the server draws an uploaded picture anew), and is never pressed anew here
     const mineT = () => { const t = o.table(); return t && t.dm ? t : null; };
     // the form differs from the NPC as last inscribed: Show the table would send the saved card, not the one on screen
     const KEYS = ['name', 'art', 'role', 'sp', 'age', 'notes', 'shown', 'foe', 'sz'];
@@ -185,12 +188,12 @@
     async function show(){
       const F = S.F, T = mineT(); if (!F || !F.id || !T || S.busy || unsaved()) return;
       S.busy = true; S.msg = ''; paint();
-      const go = () => F.pic ? api('/api/board/handout-npc', 'POST', { table: T.id, npc: F.id }) : api('/api/board/handout', 'POST', { table: T.id, op: 'npc', npc: F.id });
+      const go = () => F.pic ? window.onceSend(o.pb, '/api/board/handout-npc', { table: T.id, npc: F.id }, 30000, true) : window.onceSend(o.pb, '/api/board/handout', { table: T.id, op: 'npc', npc: F.id }, 30000, true);
       try {
-        try { await go(); } catch (e) { if (!e || (e.status !== 429 && e.status !== 503)) throw e; await new Promise(r => setTimeout(r, 1000)); await go(); }
+        try { await go(); } catch (e) { if (!e || e.unsure || (e.status !== 429 && e.status !== 503)) throw e; await new Promise(r => setTimeout(r, 1000)); await go(); }
         S.msg = '{{plain:home.dm.npcs.showDone}}'; S.bad = false;
       } catch (e) {   // a 404 without a line of ours (board_handouts.go: the table isn't the caller's own) gets this tab's
-        S.msg = e && e.status === 404 && !(e.response && e.response.message && e.response.message !== "The requested resource wasn't found.") ? '{{plain:home.dm.npcs.showGone}}' : fail(e); S.bad = true;
+        S.msg = e && !e.unsure && e.status === 404 && !(e.response && e.response.message && e.response.message !== "The requested resource wasn't found.") ? '{{plain:home.dm.npcs.showGone}}' : fail(e); S.bad = true;
       }
       S.busy = false; paint();
     }

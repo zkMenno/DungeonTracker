@@ -180,6 +180,12 @@
         "{what}: the pick, e.g. Cast Shield."
       ],
       "attackBtn": "Button: roll the reaction's attack",
+      "isOn": "My combos: a step whose effect is already on, e.g. “Giant’s Might is on.”",
+      "onHit": "My combos: a step with everything one hit throws",
+      "onFirstHit": "My combos: the same with several attacks, for the first hit",
+      "nameAuto": "Edit on an automatic combo: the name field",
+      "copyNote": "Edit on an automatic combo: line above the copy button",
+      "copy": "Edit on an automatic combo: button that opens New combo with its steps",
       "bonusLabel": "Roll step label: the bonus action's attack",
       "noneYet": "Text: a shared sheet with no combos at all"
     }
