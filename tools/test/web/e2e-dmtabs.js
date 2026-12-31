@@ -150,7 +150,7 @@ const B = watch.B;
   await d.evaluate(() => document.activeElement.blur());
   if (await d.$('#dmend')) await d.click('#dmend'); await d.click('#dmfight');
   await dmTab(d, 'overview');
-  ok('Overview with 16 enemies waiting: "16 enemies ready. Roll initiative to start." (D4)', await d.evaluate(() => /16 enemies ready\. Roll initiative to start\./.test(document.querySelector('#dmoturns').textContent)));
+  ok('Overview with 16 enemies waiting: "16 enemies ready. Press New fight in the Combat tab to start." (D4)', await d.evaluate(() => /16 enemies ready\. Press New fight in the Combat tab to start\./.test(document.querySelector('#dmoturns').textContent)));
   await dmTab(d, 'combat'); await d.click('#foeinit', { timeout: 5000 }).catch(() => {});
   await d.waitForFunction(() => /goblin/i.test(document.querySelector('#dmturns .dmturnl')?.textContent || '') && !document.querySelector('#foeinit'), null, { timeout: 15000 }).catch(() => {});   // (the row can come live before the roll's own answer takes the button away)
   ok('…Roll initiative from the turn order rolls the goblins in', await d.evaluate(() => { const l = document.querySelector('#dmturns .dmturnl'), r = document.querySelector('#foeinit'); return !!l && /goblin/i.test(l.textContent) && !r; }));
