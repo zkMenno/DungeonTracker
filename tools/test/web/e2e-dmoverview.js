@@ -123,6 +123,11 @@ const B = watch.B;
   const hpC = await a.evaluate(() => { S.hp = Math.max(1, S.hp - 3); save(); return S.hp; }); await watch.saved(a);
   ok('after New code a player\'s HP still comes in live', await watch.until(d, h => [...document.querySelectorAll('#dmoparty .dmoprow')].some(x => /Pip/.test(x.textContent) && x.textContent.includes(h + ' of ')), hpC, 8000), await rowOf('Pip'));
 
+  // the same after a look at the list of campaigns
+  await watch.toList(d); await d.click('#dmgo-' + tid); await d.waitForSelector('#dmoparty .dmopl');
+  const hpL = await a.evaluate(() => { S.hp = Math.max(1, S.hp - 3); save(); return S.hp; }); await watch.saved(a);
+  ok('…and after All campaigns and back (#1297)', await watch.until(d, h => [...document.querySelectorAll('#dmoparty .dmoprow')].some(x => /Pip/.test(x.textContent) && x.textContent.includes(h + ' of ')), hpL, 8000), await rowOf('Pip'));
+
   // #569: Corwin's player sets his sheet to Only me. The board's seat then holds only his name (#369), so the Overview
   // says his sheet isn't shared instead of a made-up "0 of 1 HP" with an empty bar
   await h.evaluate(async () => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token; await fetch('/api/collections/characters/records/' + window.SHEET.character.id, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: tk }, body: JSON.stringify({ visibility: 'private' }) }); });

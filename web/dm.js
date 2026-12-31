@@ -160,7 +160,7 @@
       const i = st.tables.indexOf(t); Object.assign(st.cur, t); if (i >= 0) st.tables[i] = st.cur;
       turnsAdopt(t.turns); return paint(); }
     if (!t && !st.cur) return paint();
-    st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
+    st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = []; st.ov.tid = st.ov.board = '';   // (the board's listener went too: opened again from the list, it is followed again, #1297)
     const first = !!fresh && !st.cur;   // the page just opened
     // what was open in the campaign left stays behind (a "Delete?" asked there must not show for the next one)
     Object.assign(st, { tab: '', dice: false, leaving: false, ask: null, tableMsg: '', joinQr: false, initEdit: null, initDraft: {}, initBad: false });
