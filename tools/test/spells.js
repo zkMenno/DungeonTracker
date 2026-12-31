@@ -155,6 +155,15 @@ withBrowser(async browser => {
     check(at+'the dividers show against the card (2 to 1 or more)', await p.evaluate(() => { const c = document.createElement('canvas').getContext('2d'), px = (...cs) => { cs.forEach(x => { c.fillStyle = x; c.fillRect(0, 0, 1, 1); }); return [...c.getImageData(0, 0, 1, 1).data]; };
       const L = v => { const g = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * g(v[0]) + .7152 * g(v[1]) + .0722 * g(v[2]); };
       const sf = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(), l = getComputedStyle(document.querySelectorAll('.splist .spell:not(.fav)')[1]).borderTopColor, a = L(px(sf)), b = L(px(sf, l)); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 2; }));
+    // the dice and their type stay on one line; a choice of types may wrap (the judge, 31 Dec)
+    const type = await p.evaluate(() => [...document.querySelectorAll('.splist .spr .spdt')].filter(e => e.offsetParent).map(e => [e.textContent, e.getClientRects().length]));
+    check('a spell’s damage type never stands alone on a line', type.length > 2 && type.every(x => x[1] === 1), type);
     await p.close2();
+  }
+  { // 320 px with 200 % text: a long damage type wraps, it isn't cut (review of #1291)
+    const p = await openSheet(browser, 'sorc-warlock-bard', 320); const c = await p.context().newCDPSession(p); await c.send('Page.enable');
+    await c.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await p.evaluate(() => showTab('spells')); await p.waitForTimeout(400);
+    const cut = await p.evaluate(() => [...document.querySelectorAll('.splist .spr .spdt')].filter(e => e.offsetParent && e.getBoundingClientRect().right > e.closest('.spell').getBoundingClientRect().right + 1).map(e => e.textContent));
+    check('320 px, 200 % text: no damage type is cut', !cut.length, cut); await p.close2();
   }
 });

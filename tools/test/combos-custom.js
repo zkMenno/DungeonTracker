@@ -69,6 +69,13 @@ withBrowser(async browser => {
     const see = () => k.evaluate(() => { const c = document.querySelector('.combo[data-cb="my-aimaim"]'); return { dice: c.querySelector('.cbfoot .dmgthrow').textContent, steps: c.querySelector('.steps').textContent, grow: !!document.querySelector('.combo[data-cb="my-giants"] [data-act="reson"]') }; });
     let e = await see();
     check('Weapon + Steady Aim: the card shows the weapon and Sneak Attack dice', /^1d6\+3\+2d6$/.test(e.dice) && /On a hit: 1d6\+3 \+ Sneak Attack 2d6\./.test(e.steps) && e.grow, e);
+    // what helps the attack stands before it (the judge, 31 Dec); a second attack or an unrelated bonus stays after it
+    const order = await k.evaluate(() => { const o = S.cmb, w = o['my-aimaim'].a, tags = b => { S.cmb = { 'my-orders': { t: '', a: w, b, r: null, c: 1 } }; return myCombos()[0].steps.map(s => s[0]).join(''); }, sp = DATA.spells;
+      DATA.spells = [{ name: 'Hex', level: 1, prepared: true, castTime: '1 bonus action' }, { name: 'Misty Step', level: 2, prepared: true, castTime: '1 bonus action' }];
+      const r = { aim: tags(['a', 'Steady Aim']), giant: tags(['a', 'Giant’s Might']), hex: tags(['s', 'Hex']), step: tags(['s', 'Misty Step']), potion: tags(['x', 'potion']), second: tags(w) }; DATA.spells = DATA.spells.slice(1); r.gone = tags(['s', 'Hex']);
+      S.cmb = o; const n = D.attacksPerAction, says = () => myCombos()[0].steps.find(s => s[0] === 'A')[1]; r.one = says(); D.attacksPerAction = 2; r.two = says(); D.attacksPerAction = n; DATA.spells = sp; return r; });
+    check('Steady Aim, Giant’s Might and Hex come before the attack; Misty Step, a potion, a second weapon and a Hex that is gone after it', ['aim', 'giant', 'hex'].every(x => order[x].startsWith('BA')) && ['step', 'potion', 'second', 'gone'].every(x => order[x].startsWith('AB')), order);
+    check('with Steady Aim the attack step says “with advantage”, with Extra Attack only the first', /, with advantage\.$/.test(order.one) && /\(2 attacks.*\), the first with advantage\.$/.test(order.two), order);
     await k.evaluate(() => document.querySelector('.combo[data-cb="my-giants"] [data-act="reson"]').click()); await k.waitForTimeout(400); await k.evaluate(() => closeRoll());
     e = await see();
     check('Giant’s Might switched on from its combo: its die is on the cards too', /^1d6\+3\+2d6\+1d6$/.test(e.dice) && !e.grow, e);
@@ -76,7 +83,7 @@ withBrowser(async browser => {
     check('🎲 Roll: advantage, and one damage roll with Sneak Attack and Giant’s Might in it', r.mode === 'adv' && r.rid === 'giant,sneak' && r.n === 1, r);
     // the card follows conditions and concentration, and keeps the keyboard's place
     await k.evaluate(() => condToggle('Poisoned')); let q = (await see()).dice;
-    check('Poisoned: Steady Aim only cancels it, so no Sneak Attack on the card', !/2d6/.test(q) && await k.evaluate(() => myCombos()[0].mode === 'norm'), q);
+    check('Poisoned: Steady Aim only cancels it, so no Sneak Attack on the card', !/2d6/.test(q) && await k.evaluate(() => myCombos()[0].mode === 'norm' && !/with advantage/.test(document.querySelector('.combo[data-cb="my-aimaim"]').textContent)), q);
     await k.evaluate(() => condToggle('Invisible'));
     check('Poisoned and Invisible cancel out: Steady Aim doesn’t make it advantage', await k.evaluate(() => myCombos()[0].mode === 'norm'));
     await k.evaluate(() => { condToggle('Poisoned'); condToggle('Invisible'); S.conc = 'Hex'; save(); paintSpells(); showTab('combos'); });
