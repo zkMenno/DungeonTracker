@@ -12,13 +12,13 @@
   color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity var(--t-fade) var(--ease),transform var(--t-move) var(--ease);animation:throwhint 1.8s ease-in-out 2}
 .throwtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left}
 .throwtop{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px}
-.throwtop b{font-size:1rem}
-.throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:.875rem}
+.throwtop b{font-size:var(--fs-read)}
+.throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:var(--fs-small)}
 /* the keyboard hint under "Drag and let go to roll": small on purpose, two lines at most */
 .throwwhat{display:inline-flex;flex-wrap:wrap;align-items:baseline;row-gap:2px}
 .throwwhat .tpart{white-space:nowrap}
-.throwwhat .dice{font-size:1rem}
-.throwwhat .tplus{margin:0 .3em;font-size:1rem}
+.throwwhat .dice{font-size:var(--fs-read)}
+.throwwhat .tplus{margin:0 .3em;font-size:var(--fs-read)}
 .throwhint .throwskip{flex:0 0 auto}
 .throwfx.thrown .throwhint{opacity:0;transform:translate(-50%,12px);pointer-events:none;animation:none}
 @keyframes throwhint{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.35)}50%{box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 0 3px color-mix(in srgb,var(--brass) 35%,transparent)}}
