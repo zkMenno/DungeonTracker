@@ -222,7 +222,7 @@
       return '<section class="card npclist">' + o.secH('🎭', '{{home.dm.npcs.title}}')
         + (all.length ? '<label class="dmfield"><span class="small muted">{{home.dm.npcs.search}}</span><input id="npcq" type="search" autocomplete="off" enterkeyhint="search" value="' + E(S.q) + '"></label>' : '')
         + (S.list === null ? (S.err ? o.failed('{{home.dm.npcs.loadFailed}}') : '<p class="muted" role="status">{{home.dm.npcs.loading}}</p>')
-          : rows ? '<ul class="npcl">' + rows + '</ul>' : '<p class="muted">' + (all.length ? '{{home.dm.npcs.noMatch}}' : '{{home.dm.npcs.empty}}') + '</p>')
+          : rows ? '<ul class="npcl">' + rows + '</ul>' : all.length ? '<p class="muted">{{home.dm.npcs.noMatch}}</p>' : '<div class="artspot as-npcs"><p class="muted">{{home.dm.npcs.empty}}</p></div>')
         + (S.err && S.list === null ? '' : '<div class="row saverow"><button type="button" class="btn primary" id="npcnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.npcs.new}}</button></div>') + '</section>';
     }
     const sel = (id, label, opts, cur) => '<label class="dmfield"><span class="small muted">' + label + '</span><select id="' + id + '">'
