@@ -35,7 +35,7 @@ const whole = p => p.evaluate(async () => {
 
 withBrowser(async browser => {
   // ── classes and levels down ──
-  for (const how of ['some', 'all']) {
+  for (const how of ['some', 'every', 'all']) {   // every: "Bring in all" (#1235); all: starting over
     const F = fixtureSheet('rogue-fighter', null, 'sync-down-' + how);
     const p = await openSheet(browser, F, 390);
     // at the table: 2 Fighter and 1 Rogue hit dice spent, 2 superiority dice, 6 damage; a Fighter 4 plan on Grow
@@ -44,12 +44,12 @@ withBrowser(async browser => {
     const B = await p.evaluate(() => { const b = syncStored(); b.classes = b.classes.filter(k => k.name !== 'Fighter');
       const r = b.classes[0]; r.level = 2; r.used = 0; r.features = r.features.filter(f => f.level <= 2); r.next = []; return b; });
     let data;
-    if (how === 'some') data = await p.evaluate(b => { const real = compact; compact = () => JSON.parse(JSON.stringify(b));
-      try { return syncMerge({ data: { id: DATA.id } }, { keys: new Set(['level']), partAt: new Date().toISOString() }); } finally { compact = real; } }, B);
+    if (how !== 'all') data = await p.evaluate(([b, every]) => { const real = compact; compact = () => JSON.parse(JSON.stringify(b));
+      try { return syncMerge({ data: { id: DATA.id } }, { keys: new Set(every ? ['level', 'feats'] : ['level']), every, partAt: new Date().toISOString() }); } finally { compact = real; } }, [B, how === 'every']);
     else data = Object.assign({}, B, { syncedAt: new Date().toISOString() });
     writeData(F, data); await p.reload(); await p.waitForTimeout(900);
     const w = await whole(p);
-    check('D&D Beyond took away the Fighter class and a Rogue level (' + (how === 'some' ? 'brought in on its own' : 'a full sync') + '): every tab draws, no NaN or "undefined"',
+    check('D&D Beyond took away the Fighter class and a Rogue level (' + (how === 'some' ? 'brought in on its own' : how === 'every' ? 'Bring in all' : 'a full sync') + '): every tab draws, no NaN or "undefined"',
       !w.notDrawn && !w.nan && w.classes.join() === 'Rogue 2' && w.level === 2, w);
     check('…hit dice spent stay within the levels there are now, HP within the new maximum', w.hdOk && w.hp[0] >= 0 && w.hp[0] <= w.hp[1], w);
     // the hit dice ledger (§3 S.hdl) follows: D&D Beyond's 0 for Rogue, and a spend after it counts from there
@@ -67,8 +67,12 @@ withBrowser(async browser => {
     await p.close2();
   }
 
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    const v = await p.evaluate(() => { const go = hp => syncReset(Object.assign(JSON.parse(JSON.stringify(S)), { hp }), { groups: ['level'], ids: [], names: [], gear: {}, hpUp: -9 }, freshState()).hp; return [go(5), go(0), go(20)]; });
+    check('a lower HP maximum with Level alone: 5 HP becomes 1, not 0 (no death saves from a sync); 0 stays 0', v.join() === '1,0,11', v); await p.close2(); }
+
   // ── items removed while dropped or unequipped here ──
-  for (const how of ['some', 'all']) {
+  for (const how of ['some', 'every', 'all']) {   // every: "Bring in all" (#1235); all: starting over
     const F = fixtureSheet('rogue-fighter', null, 'sync-gone-' + how);
     const p = await openSheet(browser, F, 390);
     await p.evaluate(([d, s, r]) => { gearDrop(d); gearEq(s); gearDrop(r); }, [DAGGER, SWORD, ROPE]);
@@ -76,8 +80,8 @@ withBrowser(async browser => {
     // D&D Beyond: no daggers and no rope any more (the shortsword is still there, unequipped here)
     const B = await p.evaluate(([d, r]) => { const b = syncStored(); b.inventory = b.inventory.filter(i => String(i.id) !== d && String(i.id) !== r); return b; }, [DAGGER, ROPE]);
     let data;
-    if (how === 'some') data = await p.evaluate(([b, d]) => { const real = compact; compact = () => JSON.parse(JSON.stringify(b));
-      try { return syncMerge({ data: { id: DATA.id } }, { keys: new Set(['i:' + d]), partAt: new Date().toISOString() }); } finally { compact = real; } }, [B, DAGGER]);
+    if (how !== 'all') data = await p.evaluate(([b, d, r, every]) => { const real = compact; compact = () => JSON.parse(JSON.stringify(b));
+      try { return syncMerge({ data: { id: DATA.id } }, { keys: new Set(every ? ['i:' + d, 'i:' + r] : ['i:' + d]), every, partAt: new Date().toISOString() }); } finally { compact = real; } }, [B, DAGGER, ROPE, how === 'every']);
     else data = Object.assign({}, B, { syncedAt: new Date().toISOString() });
     writeData(F, data); await p.reload(); await p.waitForTimeout(900);
     await p.evaluate(() => showTab('gear')); await p.waitForTimeout(300);
@@ -85,10 +89,10 @@ withBrowser(async browser => {
       lostCard: ((document.querySelector('details.lostcard') || {}).innerText || ''), dagger: DATA.inventory.some(i => String(i.id) === d), rope: DDB_INV.some(i => String(i.id) === r),
       sword: (DATA.inventory.find(i => String(i.id) === s) || {}).equipped }), [DAGGER, SWORD, ROPE]);
     const w = await whole(p);
-    check('items gone on D&D Beyond while dropped here (' + (how === 'some' ? 'only the dagger brought in' : 'a full sync') + '): the dagger is gone, with no ghost under Lost or left behind and no facts left in the tracker',
+    check('items gone on D&D Beyond while dropped here (' + (how === 'some' ? 'only the dagger brought in' : how === 'every' ? 'Bring in all' : 'a full sync') + '): the dagger is gone, with no ghost under Lost or left behind and no facts left in the tracker',
       before[DAGGER] && !a.dagger && !(DAGGER in a.gear) && !a.facts.some(k => k.startsWith(DAGGER + ':')) && !/Dagger/.test(a.lostCard), { before, a });
     if (how === 'some') check('…the rope, not brought in, is still there and still dropped (D&D Beyond no longer has it to follow); the shortsword follows D&D Beyond, equipped (17 Nov)', a.rope && a.gear[ROPE] && a.gear[ROPE].lost === 1 && a.sword === true, a);
-    else check('…a full sync starts over: the rope is gone too, no drop facts for it; the shortsword follows D&D Beyond, equipped (17 Nov)', !a.rope && !(ROPE in a.gear) && a.sword === true, a);
+    else check('…' + (how === 'every' ? 'Bring in all' : 'a full sync starts over') + ': the rope is gone too, no drop facts for it; the shortsword follows D&D Beyond, equipped (17 Nov)', !a.rope && !(ROPE in a.gear) && a.sword === true, a);
     check('…every tab draws, no NaN, no page errors', !w.notDrawn && !w.nan && !p.errs.length, { w, errs: p.errs });
     await p.close2();
   }
