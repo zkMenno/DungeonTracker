@@ -14,6 +14,7 @@
 // opts.handle (the Gear tab's grip, #622): a press on it drags at once, mouse or finger (it has touch-action: none);
 // elsewhere in a row only a finger's hold does, so a mouse there still selects text and presses buttons. opts.scroll:
 // the page scrolls by itself while the row is held near the top or bottom of the screen (lists longer than a phone).
+// opts.tall: tall cards swap sooner (the leading edge counts, not the middle).
 // Past the first or last place the row slows with rising friction (rubber band, DESIGN.md §5); the pointer is
 // captured once a drag starts, so it can't be lost to another element.
 function bindDragList(root, name, rowSel, keyOf, done, opts){
@@ -38,7 +39,8 @@ function bindDragList(root, name, rowSel, keyOf, done, opts){
     d.y = y; const dy = y - d.y0 + window.scrollY - d.sy, last = d.rows.length - 1;
     const lo = d.tops[0] - d.tops[d.i], hi = d.tops[last] + d.hs[last] - d.tops[d.i] - d.hs[d.i];
     d.row.style.transform = 'translateY('+(dy < lo ? lo + band(dy - lo) : dy > hi ? hi + band(dy - hi) : dy)+'px)';
-    const mid = d.tops[d.i] + d.hs[d.i]/2 + dy;
+    // (o.tall: rows taller than a finger's reach, the combo cards, swap once the leading edge passes half of the next one)
+    const mid = d.tops[d.i] + (o.tall ? (dy > 0 ? d.hs[d.i] : 0) : d.hs[d.i]/2) + dy;
     const gap = d.rows.length > 1 ? (d.i + 1 < d.rows.length ? d.tops[d.i+1] - d.tops[d.i] - d.hs[d.i] : d.tops[d.i] - d.tops[d.i-1] - d.hs[d.i-1]) : 0;
     const h = d.hs[d.i] + Math.max(0, gap);
     d.to = d.rows.filter((r, j) => j !== d.i && d.tops[j] + d.hs[j]/2 < mid).length;

@@ -26,7 +26,7 @@ function toggleCbFav(id){ const f = cbFavs().slice(), i = f.indexOf(id); if (i <
 function combosPanel(){
   const mine = myCombos(), all = combos(), favs = cbFavs().map(id => all.find(c => c.id === id) || mine.find(c => c.id === id)).filter(Boolean);
   const favSec = favs.length ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">⭐</span>{{sheet.combos.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{sheet.combos.dragToReorder}}' : '{{sheet.combos.holdAndDragTo}}')+'</span>' : '')+'</h2></section>'
-    + '<div class="combos cbfavlist">'+favs.map(comboCard).join('')+'</div>' : '';
+    + '<div class="combos cbfavlist" data-gl="cbf">'+favs.map(comboCard).join('')+'</div>' : '';
   // with favourites on top, the plain list gets its own heading so both read as sections (a pack layout brings its own)
   const full = !VIEW && !cmbRoom();
   // (a shared sheet with no combos at all: one line, not an empty tab; review nit)
@@ -34,12 +34,19 @@ function combosPanel(){
   const mySec = VIEW && !mine.length ? '' : '<section class="card sechead"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛠️</span>{{sheet.combos.my.title}}</h2>'
     + (VIEW ? '' : '<button type="button" class="btn small" data-act="cbnew"'+(full ? ' disabled aria-describedby="cbfull"' : '')+'>{{sheet.combos.my.new}}</button>')+'</div>'
     + (full ? '<p class="small muted" id="cbfull">{{sheet.combos.my.full n='+CMB_MAX.n+'}}</p>' : !mine.length ? '<p class="small muted">{{sheet.combos.my.empty}}</p>' : '')+'</section>'
-    + (mine.length ? '<div class="combos mycombos">'+mine.map(comboCard).join('')+'</div>' : '');
+    + (mine.length ? '<div class="combos mycombos" data-gl="cb:my">'+listSort(mine, 'cb:my', c => c.id).map(comboCard).join('')+'</div>' : '');
   const allHead = all.length && (favs.length || mySec) ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">💥</span>{{sheet.combos.allCombos}}</h2></section>' : '';
-  return favSec + mySec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos">'+all.map(comboCard).join('')+'</div>');
+  return favSec + mySec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos" data-gl="cb:all">'+listSort(all, 'cb:all', c => c.id).map(comboCard).join('')+'</div>');
+}
+// a pack's own sections (Ranged, Melee…) get their saved order too: each .combos box is a list of its own ('cb:p0', 'cb:p1'…)
+function cbPackOrder(el){
+  [...el.querySelectorAll('.combos:not([data-gl])')].forEach((box, i) => { const n = box.dataset.gl = 'cb:p'+i, rows = [...box.children].filter(r => r.dataset.gk);
+    listSort(rows, n, r => r.dataset.gk).forEach(r => box.appendChild(r)); });
 }
 // repaint the Combos tab in place, keeping the scroll position
-function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY; el.innerHTML = combosPanel(); markText(el); window.scrollTo(0, y); }
+// (the keyboard's place too: the same button, or the card's first one when that button is gone, Giant's Might's Grow)
+function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY, a = document.activeElement, card = el.contains(a) && a.closest('.combo'), key = el.contains(a) && ctlKey(a); el.innerHTML = combosPanel(); cbPackOrder(el); markText(el);
+  if (key) refocus(key, el); if (card) refocus('.combo[data-cb="'+CSS.escape(card.dataset.cb)+'"] .btn', el); window.scrollTo(0, y); }
 // ── Stats tab ──────────────────────────────────────────────────────────────────────────────────────────────
 // an emoji per ability (the same set as CHECK_ABIL_EMOJI, §7)
 const ABIL_EMO = {str:'💪', dex:'🤸', con:'❤️', int:'🧠', wis:'🦉', cha:'🎭'};
@@ -186,10 +193,10 @@ document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.clas
 let foldFitQ = 0;
 function foldFit(){
   foldFitQ = 0;
-  const todo = [];
+  const todo = [];   // (a line may be two lines high, .resrow: then it's the height that says whether the text fits)
   document.querySelectorAll('details.use:not([open]):not(.more), details.tip:not([open])').forEach(d => {
     const l = d.querySelector(':scope > summary .foldln'); if (!l || !l.offsetParent) return;
-    const fits = l.scrollWidth <= l.clientWidth + 1;
+    const fits = l.scrollWidth <= l.clientWidth + 1 && l.scrollHeight <= l.clientHeight + 4;
     if (fits !== d.classList.contains('fits')) todo.push([d, fits]);
   });
   todo.forEach(([d, fits]) => {
@@ -244,8 +251,8 @@ function bindListDrags(){
   bindDragList(document.querySelector('[data-panel="spells"]'), 'splv', '[data-gl^="sp:"] > .spell', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true });
   bindDragList(document.querySelector('[data-panel="traits"]'), 'tr', '[data-gl^="tr:"] > .trdrag', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true, summary: true });
   document.documentElement.classList.toggle('grips', gripsOn());   // the grips show only when ↕ Sections → Reorder says so (§14, Menno 9 Dec)
-  bindDragList(document.querySelector('[data-panel="combos"]'), 'cbfav', '.cbfavlist > .combo', r => r.dataset.cb, order => {
-    ui.cbFav = order.concat(cbFavs().filter(n => !order.includes(n))); saveUi(); paintCombos(); });
+  const cbs = document.querySelector('[data-panel="combos"]'); if (cbs) cbPackOrder(cbs);
+  bindDragList(cbs, 'cb', '[data-gl^="cb"] > .combo', r => r.dataset.gk, gearReorder, { handle: '.ghandle', scroll: true, tall: true });   // (every combo list; Menno, 31 Dec)
   bindDragList(document.querySelector('[data-panel="spells"]'), 'spfav', '.spfavlist > .spell', r => r.querySelector('.spstar').dataset.k, order => {
     ui.spFav = order.concat((ui.spFav||[]).filter(n => !order.includes(n))); saveUi(); paintSpells(); });
   // the Gear tab's item lists (#622, §11 gearReorder): the mouse or a finger's hold on the row, or the grip at once
@@ -509,14 +516,20 @@ let HAS_ARROWS = (DATA.inventory||[]).some(i => /Arrow/.test(i.name)) || D.weapo
 // A resource's text folded to one line with a chevron, a tap opens it, like an item's "what it does" (Menno, 25 Nov:
 // "Make the descriptions of these actions also collapsible, like item descriptions"); open or shut remembered per
 // resource on this device (ui.tipOpen "r:<key>", §10 foldTips), shut by default. desc is HTML (esc-ok above).
-const resFold = x => !x.desc ? '' : foldBox('use small', 'r:'+x.key, x.desc, 'usetx');   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
+// full (§2 resText: D&D Beyond's text was too long for the row): a Read more that opens the whole of it in the tooltip
+// What comes back on a rest is a paragraph of its own when open (Menno, 31 Dec); a class module's text (src/classes.js) has it as its last sentence.
+const resFold = x => { if (!x.desc) return ''; let more = '';
+  const paras = /<p>/.test(x.desc) ? '' : x.desc.replace(/^([^]*?[.!?)]) ((?:All |One (?:use |Rage )?)?[Bb]ack on a [^]*)$/, '<p>$1</p><p>$2</p>');
+  if (x.full) { const k = resTerm(x);   // (§18e: its own entry in the glossary, or one made from the whole text)
+    more = '<p><button type="button" class="term resmore" data-term="'+esc(k)+'" aria-label="{{attr:gear.gift.readMoreName name='+esc(x.name)+'}}">{{gear.gift.readMore}}</button></p>'; }
+  return foldBox('use small', 'r:'+x.key, x.desc, 'usetx', '', more ? x.desc.replace('</p>', () => '</p>' + more) : paras !== x.desc && paras); };   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
 function resHtml(){
   const pips = pipsHtml;
   // − / + for an inventory count (arrows, potions): moves S.spent for that item
   const stepper = (item, label) => '<div class="stepper"><button class="iconbtn" data-inv="'+esc(item)+'" data-d="-1" aria-label="{{attr:sheet.resources.oneLess label='+label+'}}">−</button><output class="num" data-invn="'+esc(item)+'">'+itemLeft(item)+'</output><button class="iconbtn" data-inv="'+esc(item)+'" data-d="1" aria-label="{{attr:sheet.resources.oneMore label='+label+'}}">+</button></div>';
   return '<div class="cardhead"><h2><span class="emo" aria-hidden="true">⏳</span>{{sheet.resources.actionResources}}</h2>'+(VIEW ? '<span class="small muted">{{sheet.resources.theirTrackerLive}}</span>' : '<button type="button" class="qbtn term" data-term="Action resources" aria-label="{{attr:sheet.resources.aboutResources}}">?</button>')+'</div><div class="res">'
     + RES.filter(x => !x.spell).map(x => '<div class="resrow'+(x.toggle && S.active[x.key] ? ' on' : '')+(x.buttons || x.pool ? ' wide' : '')+'"><div><b>'+esc(x.name)+'</b>'+((x.chip||x.die) ? ' <span class="chip brass">'+esc(x.chip||x.die)+'</span>' : '')
-        + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+(x.toggle && S.active[x.key] ? '<div class="small muted">'+x.toggle.onDesc+'</div>' : resFold(x))+'</div>'   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
+        + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+(x.toggle && S.active[x.key] ? '<div class="small muted">'+x.toggle.onDesc+'</div>' : '')+'</div>'+(x.toggle && S.active[x.key] ? '' : resFold(x))   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
         + '<div class="rctl'+(x.button || x.buttons || x.toggle ? ' col' : '')+'">'+resButtons(x)+(x.pool ? poolCtl(x) : pips(x.max,S[x.key],x.key))+'</div></div>').join('')
     + (HAS_ARROWS ? '<div class="resrow"><div><b>{{sheet.resources.arrows}}</b><div class="small muted">{{sheet.resources.recoverHalfAfterA}}</div></div><div class="rctl">'+stepper(ARROW_N,'arrow')+'</div></div>' : '')
     + potionNames().map(n => '<div class="resrow"><div><b>'+esc(n)+'</b><div class="small muted">'+potionDice(n)+'. Bonus action: drink it yourself or give it to an ally within 1.5 m.</div></div><div class="rctl col"><button class="btn primary actbtn" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>{{sheet.resources.drink}}</button>'+stepper(n, 'potion')+'</div></div>').join('')
@@ -632,18 +645,23 @@ function doRecover(){ if (!effectSheet) return; const rr = resBy(effectSheet.k),
   autoCloseRoll(); }
 // The usual repaint after S changes: Action Resources, the change list, the vitals row, ammo and the Spells tab.
 // (Trackers in open bubbles repaint with paintUse().)
-function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); markText(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }
+// A combo card shows what its throw is now, so it's drawn again when an effect, the concentration or a condition changed
+// (asked by paintRes, paintSpells, condPaint and showTab)
+let cbOn = '';
+function combosFresh(){ const k = JSON.stringify([S.active, S.conc, S.cond, S.exh]); if (k !== cbOn) { cbOn = k; paintCombos(); } }
+function paintRes(){ combosFresh();
+  const el = $('#res'); if (el) { el.innerHTML = resHtml(); markText(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }
 
 // ── Combo cards ────────────────────────────────────────────────────────────────────────────────────────────
-// one combo card: star, title, 🎲 Roll (when it has attacks to roll), when to use it, steps tagged A/B/F/M/R (each tag
+// one combo card: star, title and 🎲 Roll at the top (when it has attacks to roll), Edit at the bottom right (Menno, 31 Dec), when to use it, steps tagged A/B/F/M/R (each tag
 // a glossary term), and the damage throw
 function comboCard(cb){
   const fav = cbFavs().includes(cb.id);
-  // (the player's own combos, §9b: an Edit button beside 🎲 Roll, not on a shared sheet; no "when" line)
-  const edit = cb.my && !VIEW ? '<button class="btn small" data-act="cbedit" data-k="'+esc(cb.id)+'">{{sheet.combos.my.edit}}</button>' : '';
+  // (Edit, §9b, not on a shared sheet: the player's own combo's picks and name, an automatic one's name or a copy)
+  const edit = !VIEW ? '<button class="btn small" data-act="cbedit" data-k="'+esc(cb.id)+'">{{sheet.combos.my.edit}}</button>' : '';
   const roll = cb.roll ? '<button class="btn primary" data-combo="'+esc(cb.id)+'">{{sheet.combos.roll}}</button>' : '';
-  return '<section class="card combo'+(fav?' fav':'')+(cb.my?' my':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(edit ? '<span class="cbbtns">'+edit+roll+'</span>' : roll)+'</div>'
+  return '<section class="card combo dgr'+(fav?' fav':'')+(cb.my?' my':'')+'" data-cb="'+esc(cb.id)+'" data-gk="'+esc(cb.id)+'"><div class="cardhead" style="margin:0">'+dragGrip(esc(cb.id), esc(cbTitle(cb)))+'<h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cbTitle(cb))+'</h3>'+roll+'</div>'
     + (cb.when ? '<div class="why">'+esc(cb.when)+'</div>' : '')+'<ol class="steps">'+cb.steps.map(([k,t,btn])=>'<li'+(btn?' class="hasbtn"':'')+'><button class="tag term '+k+'" data-term="'+({A:'Action',B:'Bonus action',F:G['Free']?'Free':'Free / once per turn',M:'Move',R:'Reaction'})[k]+'">'+({A:'Action',B:'Bonus',F:'Free',M:'Move',R:'Reaction'})[k]+'</button><span>'+esc(t)+'</span>'+(btn||'')+'</li>').join('')+'</ol>'
-    + (cb.formula ? '<div class="dmg"><span class="dmgthrow">'+throwHtml(cb.formula)+'</span></div>' : '')+'</section>';
+    + (cb.formula || edit ? '<div class="dmg cbfoot">'+(cb.formula ? '<span class="dmgthrow">'+throwHtml(cb.formula)+'</span>' : '')+edit+'</div>' : '')+'</section>';
 }
 

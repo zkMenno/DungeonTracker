@@ -34,7 +34,7 @@ withBrowser(async browser => {
   for (const width of [390, 1400]) {
     const at = '@'+width+' ';
     // ── Rogue / Fighter (fixture: Rogue 3, Battle Master 3): Rogue + Battle Master riders ──────────────────
-    // Steady Aim is named in the advantage tooltip (When might you have advantage?); Sneak Attack and Menacing are offered with advantage, the total
+    // Steady Aim is named in the advantage tooltip (When might you have advantage?); Sneak Attack adds itself with advantage (Menno, 31 Dec), Menacing is offered, the total
     // adds up, a superiority die is spent and comes back when Menacing is removed; no Sneak Attack with disadvantage.
     let p = await openSheet(browser, 'rogue-fighter', width);
     await p.evaluate(() => attackSetup('Shortbow')); await p.waitForTimeout(400);
@@ -43,7 +43,7 @@ withBrowser(async browser => {
     await attack(p, 'Shortbow', 'adv');
     check(at+'Rogue/Fighter: Sneak Attack and Menacing offered with advantage', JSON.stringify(await riders(p)) === '["sneak","menacing"]', await riders(p));
     const sd0 = await p.evaluate(() => S.sd);
-    await p.click('#dock [data-act="rider"][data-k="sneak"]'); await settled(p);
+    check(at+'Rogue/Fighter: Sneak Attack is on by itself, Menacing (it costs a die) is not', await p.evaluate(() => Object.keys(cur.dmg.rid).join()) === 'sneak');
     await p.click('#dock [data-act="rider"][data-k="menacing"]'); await settled(p);
     const r = await p.evaluate(() => ({ tot: curDmg(), sum: sum(cur.dmg.wd) + cur.dmg.flat + Object.values(cur.dmg.rid).reduce((t,x) => t + sum(x.vals), 0), n: cur.dmg.rid.sneak.vals.length, sd: S.sd }));
     const crit = await p.evaluate(() => curCrit());
@@ -68,7 +68,7 @@ withBrowser(async browser => {
     check(at+'Rogue/Fighter: no page errors', !p.errs.length, p.errs); await p.close2();
 
     // ── Dagny Stoutreed: Rage, Smite, Colossus Slayer, GWF, Frenzy ────────────────────────────────────────────
-    // Rage spends a use and adds itself; Frenzy, Smite, Hunter's Mark and Colossus Slayer are offered; Great Weapon
+    // Rage spends a use and adds itself, and Frenzy on a reckless hit; Smite, Hunter's Mark and Colossus Slayer are offered; Great Weapon
     // Fighting counts 1s and 2s as 3s; Smite spends the right slot and gives it back when swapped; no spells while raging.
     p = await openSheet(browser, 'stoutreed', width);
     await tapRes(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(600);
@@ -76,7 +76,7 @@ withBrowser(async browser => {
     await p.click('#dock [data-act="close"]'); await p.waitForTimeout(500);
     await attack(p, 'Glaive, +1', 'adv');
     const opts = await riders(p);
-    check(at+'Rage adds itself; Frenzy, Smite (1st and 2nd), Hunter’s Mark, Colossus Slayer offered', ['rage','frenzy','smite1','smite2','hm','colossus'].every(k => opts.includes(k)), opts);
+    check(at+'Rage and Frenzy add themselves; Smite (1st and 2nd), Hunter’s Mark, Colossus Slayer offered', await p.evaluate(() => Object.keys(cur.dmg.rid).filter(k => !/^item/.test(k)).join()) === 'rage,frenzy' && ['rage','frenzy','smite1','smite2','hm','colossus'].every(k => opts.includes(k)), opts);
     check(at+'Great Weapon Fighting on the two-handed Glaive', await p.evaluate(() => cur.dmg.gwf && cur.dmg.wd.every(v => v >= 3)));
     await p.click('#dock [data-act="rider"][data-k="smite2"]'); await settled(p);
     check(at+'Smite with a 2nd-level slot: 3d8, slot spent', await p.evaluate(() => cur.dmg.rid.smite2.vals.length === (curCrit() ? 6 : 3) && S.sl2 === 3));

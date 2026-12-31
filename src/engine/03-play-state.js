@@ -202,7 +202,7 @@ const GEAR_EMO = ['⚔️','🗡️','🪓','🏹','🛡️','🪄','🔮','📜
 const PREF_UI = { rolling: prefText(/^(auto|throw|own)$/), askAdv: prefBool, rollSpeed: prefWord, othersDice: prefBool,
   growN: v => (Number.isInteger(v) && v >= 1 && v <= 10 ? v : undefined), qrSort: prefWord, skSort: prefWord,
   dice: prefKey, diceAuto: prefBool, dicePrompted: prefBool, diceBySkin: prefMap(prefKey), diceOrder: prefList, diceGroupOrder: prefList,
-  secOrder: prefMap(prefList), wOrder: prefList, skOrder: prefList, spFav: prefList, cbFav: prefList, gearFav: prefList,
+  secOrder: prefMap(prefList), wOrder: prefList, skOrder: prefList, spFav: prefList, cbFav: prefList, cbName: prefMapE(v => (typeof v === 'string' && v.trim() && v.length <= CMB_MAX.t && !/[<\n\r]/.test(v) ? v : undefined)), gearFav: prefList,
   gearOrd: prefMapE(prefList), gearEmo: prefMapE(v => (GEAR_EMO.includes(v) ? v : undefined)), qrFav: prefList, qrOrder: prefList, favs: prefList };
 const PREF_SPEC = Object.assign({}, PREF_UI, { skin: prefKey, theme: prefText(/^(light|dark|auto)$/), lookDice: prefMap(prefKey), asked: prefBool,
   snd: v => (v && typeof v === 'object' ? { on: v.on === true, vol: Number.isFinite(+v.vol) && v.vol !== null && v.vol !== '' ? Math.max(0, Math.min(100, Math.round(+v.vol))) : 50 } : undefined),

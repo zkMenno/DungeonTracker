@@ -370,6 +370,14 @@ details:is(.tip,.use)[open] > summary .foldln{position:absolute;width:1px;height
 :is(.item,.resrow,.spell) .use[open] > summary{position:absolute;top:-6px;right:-6px;margin:0;min-width:44px;justify-content:flex-end;z-index:1}
 :is(.item,.resrow,.spell) .use .foldbd{padding:4px 22px 4px 0}   /* (its first line where the folded line was: no jump on opening, H13-7) */
 .resrow:has(details.use){align-items:start}   /* (a row with a fold stays put at its top when the fold opens, H13-7) */
+/* an action's text (Menno, 31 Dec): folded two lines beside its buttons, open the whole row's width under them */
+.resrow:has(> .use){row-gap:0;grid-template-rows:auto 1fr}
+.resrow:not(.wide) > .use{grid-column:1} .resrow:not(.wide):has(> .use) > .rctl{grid-column:2;grid-row:1 / span 2}
+.resrow:not(.wide) > .use[open]{grid-column:1 / -1;grid-row:2;margin-top:4px} .resrow:not(.wide):has(> .use[open]) > .rctl{grid-row:1}
+.resrow.wide > .use + .rctl{margin-top:12px}
+.resrow > .use .foldbd > p{margin:0 0 8px} .resrow > .use .foldbd > p:last-child{margin-bottom:0}
+.resmore{min-height:var(--tap);padding:0 8px 0 0}
+.resrow > .use:not([open]) .usetx{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 @media (hover:hover) and (pointer:fine){ :is(.item,.resrow,.spell) .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} :is(.item,.resrow,.spell) .use > summary:hover .chev{border-color:var(--ink)} }
 :is(.resrow,.spell) .use > summary{margin-top:0;margin-bottom:-4px}
 :is(.resrow,.spell) .use .foldbd{padding-top:10px}   /* (no reach up here, so the open text starts 10 px down like the folded line, H13-7) */   /* a resource's fold: no reach up into its name above, so its tap line stays 44 px (sheet-a11y) */
@@ -451,7 +459,11 @@ details.ifx[open] .chev{transform:translateY(4px) rotate(225deg)}
 @media (hover:hover) and (pointer:fine){ details.ifx > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} }
 .fxpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
 .fxpick .eyebrow{flex:0 0 100%}
-.fxform{margin:4px 0 8px}
+.fxsub{margin:2px 0 14px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--raised)}
+.fxsub p,.fxsub ul{margin-bottom:0}
+.fxsub > .fxform + p{margin-top:4px}
+.fxform{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.fxform .btn{margin-left:auto;min-height:44px}
 .fxlist,.fxnotes{margin:6px 0;padding-left:20px}
 .fxlist li{min-height:28px;overflow-wrap:anywhere}
 .fxlist .fxdel{vertical-align:middle;margin-left:6px}
@@ -2137,7 +2149,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .combo.fav{border-color:var(--brass);background:linear-gradient(90deg,var(--brass-soft),var(--surface) 70%)}
 /* the Gear tab's first card (Key items, #803) stands out like the favourites (Menno, 9 Dec) */
 .card.gearcustom{border-color:var(--brass);background:linear-gradient(160deg,var(--brass-soft),var(--surface) 55%)}
-.cbfavlist > .combo{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.combos > .combo{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .dragmode .combo.dragging{border-color:var(--sea);background:linear-gradient(90deg,var(--brass-soft),var(--surface) 70%),var(--surface)}
 .combo h3 .spstar{vertical-align:1px;margin-right:2px}
 .dragmode .spell.dragging{background:linear-gradient(90deg,var(--brass-soft),transparent 90%),var(--surface)}
@@ -2258,7 +2270,7 @@ button.chip.ic.term{text-decoration:none}
 .iplus > span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass)}
 .iplus:active{transform:scale(.94)}
 /* ＋'s note is a row of its own at the window's foot, never over a button */
-.ibox > .geartoast{position:static;flex:none;transform:none;width:auto;max-width:none;margin:8px 12px 12px;box-shadow:none}
+.ibox > .geartoast{position:static;flex:0 1 auto;min-height:52px;overflow:auto;transform:none;width:auto;max-width:none;margin:8px 12px 12px;box-shadow:none}
 .iown{margin:14px 8px 4px;text-align:right}
 .iown .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .ilist > .carry{margin:6px 8px 10px}
@@ -3205,8 +3217,15 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 body:has(#syncnudge) #privnudge,body:has(#verifynudge) #privnudge,body:has(.tipcard) #privnudge,body.askopen #privnudge,body.dockopen #privnudge,body.tipsoon #privnudge{display:none}   /* #369: one card at a time, the verify card first */
 body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge,body.dockopen #verifynudge,body.tipsoon #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save) and the roll card (04-dice.js paneSync), which sit there too; the class is set in src/engine/08b-spells.js */
 
-/* the player's own combos (§9b, #932): Edit beside 🎲 Roll; the dialog's message line */
-.combo .cbbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+/* combos (§9b, #932): the throw and Edit in the card's last row, Edit on the right; the dialog's message line */
+.combo > .cardhead{flex-wrap:nowrap;align-items:flex-start}
+.combo > .cardhead h3{padding-top:8px}
+.combo > .cardhead > .btn{flex:none;margin-left:auto}
+@media (max-width:14em){ .combo > .cardhead{flex-wrap:wrap} }   /* 200 % text on a phone: the name first, Roll under it */
+.combo .cbfoot{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.combo .cbfoot > .dmgthrow{flex:0 1 auto;width:auto;min-width:0}
+.combo .cbfoot > .btn{flex:none;width:auto;margin-left:auto;min-height:44px}
+.cbbox .cbcopy{margin:0 0 14px;min-height:44px}
 .sechead .cardhead .btn[data-act="cbnew"]{min-height:44px;margin-left:auto}
 .mbox p.cbmsg{margin:-4px 0 10px;color:var(--hp)}
 .mbox p.cbmsg:empty{display:none}
