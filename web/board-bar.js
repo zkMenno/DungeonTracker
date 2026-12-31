@@ -62,6 +62,7 @@
         groups[g].querySelector('.brgb').classList.toggle('on', tools.some(b => PANELS.includes(b.id) && b.getAttribute('aria-pressed') === 'true'));
       }
       hide(groups.mark, !groups.mark.querySelector('.bb:not([hidden])'));
+      const has = pressed(PANELS).length > 0; if (hadPanel && !has) settle(); hadPanel = has;
       editPaint();
       busy = false;
     };
@@ -86,10 +87,26 @@
     const flyOf = g => g.querySelector('.bfly');
     const shut = except => { for (const g of Object.values(groups)) { const f = flyOf(g); if (f && g !== except && !f.hidden) { f.hidden = true; g.querySelector('.brgb').setAttribute('aria-expanded', 'false'); } } };
     // opened from the keyboard (Enter or Space: a click with no pointer), focus goes to its first tool
+    // The keyboard in use (#1281): body.bkey from Tab, Enter or Space until the next press of a mouse or finger. A tool
+    // picked with a key puts the focus on its panel's ✕; when the panel closes (or the tool has none) it goes back to the
+    // group's button, because the picked tool hides with its flyout. A panel that paints itself again as its list arrives
+    // (Stickers, Scenes) gets the focus on its new ✕, until the next key. No panel moves then (web/board.css; DESIGN.md §3).
+    const keys = on => { if (document.body.classList.contains('bkey') !== on) document.body.classList.toggle('bkey', on); };
+    const again = new MutationObserver(() => settle());
+    addEventListener('keydown', e => { again.disconnect(); if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') keys(true); }, true);
+    addEventListener('pointerdown', () => keys(false), true);
+    let via = null, hadPanel = false;
+    const settle = () => setTimeout(() => {
+      const a = document.activeElement; if (!document.body.classList.contains('bkey') || (a && a !== document.body && a !== via && a.getClientRects().length)) return;
+      const p = [...document.querySelectorAll('.bpanel,.bdtools')].find(x => x.getClientRects().length), to = p ? p.querySelector('.bpx') : via;
+      if (to) to.focus({ preventScroll: true });
+      if (p) again.observe(p, { childList: true });
+    }, 0);
     const open = (g, kbd) => { shut(g); const f = flyOf(g), on = f.hidden; f.hidden = !on; g.querySelector('.brgb').setAttribute('aria-expanded', String(on));
       const first = on && kbd && [...f.querySelectorAll('.bb')].find(b => !b.disabled && b.offsetParent); if (first) first.focus(); };
     bar.addEventListener('click', e => {
       const gb = e.target.closest('.brgb:not(.bb)'); if (gb) { open(gb.closest('.brg'), e.detail === 0); return; }
+      const tool = e.target.closest('.bb'); if (tool) { via = tool.closest('.brg') && tool.closest('.brg').querySelector('.brgb'); settle(); }
       if (e.target.closest('.bfly .bb')) shut();   // a tool picked: its flyout closes (the tool's own handler runs after, on document)
     });
     // one panel at a time: before a panel's button opens it, the open ones close (each through its own button, so

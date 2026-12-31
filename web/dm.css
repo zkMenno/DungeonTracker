@@ -124,6 +124,7 @@ a.dmoprow:active{transform:scale(.97)}
 @media (hover:hover) and (pointer:fine){ #dmdiceclose:hover{background:color-mix(in srgb,var(--ink) 18%,transparent)} }
 @media (max-width:719px){
 main.dmmain:has(.dmdock){z-index:2} body.dmtabbed > .foot{margin-bottom:calc(64px + env(safe-area-inset-bottom))}
+html:has(.dmdock:not([hidden])){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}   /* Tab never leaves the focus under the dock (#1280) */
 }   /* the dock and its Next turn stay over the footer at the end of the page (#1023) */
 main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while the tray is open */
 /* the last roll, Clear and Roll stay in sight at the sheet's bottom while the rest scrolls: with a result they fell off a 844 px phone */
