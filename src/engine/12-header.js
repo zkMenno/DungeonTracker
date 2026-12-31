@@ -311,7 +311,7 @@ function hpFx(kind, n, from){
   if (btn && !calm) { btn.classList.remove('hpdone'); void btn.offsetWidth; btn.classList.add('hpdone'); setTimeout(() => btn.classList.remove('hpdone'), 600); }
   if (!n) return;
   ['#hpval', '#vitals .hptile .v'].forEach(sel => { const el = document.querySelector(sel); if (!el) return;
-    el.classList.remove('hpflash', 'fx-dmg', 'fx-heal', 'fx-temp'); void el.offsetWidth; el.classList.add('hpflash', 'fx-'+kind); setTimeout(() => el.classList.remove('hpflash', 'fx-'+kind), 900);
+    el.classList.remove('hpflash', 'fx-dmg', 'fx-heal', 'fx-temp'); void el.offsetWidth; el.classList.add('hpflash', 'fx-'+kind); setTimeout(() => el.classList.remove('hpflash', 'fx-'+kind), 600);
     if (calm) return;
     const r = el.getBoundingClientRect(); if (!r.width) return;
     const f = document.createElement('span'); f.className = 'hpfloat fx-'+kind; f.setAttribute('aria-hidden', 'true'); f.textContent = txt;
