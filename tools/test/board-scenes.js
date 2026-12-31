@@ -22,7 +22,8 @@ ok('a stored list keeps art stickers', S.cleanStickers([{ id: 'kaaaaaaa', s: 'a:
   const fs = require('fs'), path = require('path'), A = require('../../server/pb_hooks/board_art.js'), dir = path.join(__dirname, '../../web/art/tokens');
   const files = ['props', 'effects'].flatMap(s => fs.readdirSync(path.join(dir, s)).filter(f => f.endsWith('.webp')).map(f => s + '/' + f.slice(0, -5)));
   ok('board_art.js lists exactly the props and effects pictures (else: node tools/art/board-art.js)', files.length === A.LIST.length && files.every(k => A.has(k)), files.length + ' files, ' + A.LIST.length + ' listed');
-  ok('every art sticker has a name, a category and a size', A.LIST.every(a => a[1] && A.CATS[a[2]] && a[3] >= 1 && a[3] <= 8));
+  ok('every art sticker has a name, a category and a size', A.LIST.every(a => a[1] && A.CATS[a[2]] && a[3] >= 1 && a[3] <= 14));
+  ok('the ships start at the size they are drawn for (#1230)', ['ship-galleon', 'airship', 'airship-deck', 'longship'].map(k => A.LIST.find(a => a[0] === 'props/' + k)[3]).join() === '14,12,12,10');
 }
 for (const [why, raw] of [['an unknown name', { s: 'b:dragon', x: 0, y: 0 }], ['markup', { s: '<img>', x: 0, y: 0 }], ['a short record id', { s: 'u:abc', x: 0, y: 0 }],
   ['off the board', { s: 'b:door', x: 501, y: 0 }], ['too small', { s: 'b:door', x: 0, y: 0, w: 0.2 }], ['too big', { s: 'b:door', x: 0, y: 0, w: 14.1 }],
