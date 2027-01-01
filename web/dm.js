@@ -163,7 +163,7 @@
       if (!left.has(t.id)) turnsAdopt(t.turns); return paint(); }   // (a press kept from before goes first, #1262)
     if (!t && !st.cur) return paint();
     if (st.cur) turnsLeave();
-    st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = []; st.ov.tid = st.ov.board = '';   // (the board's listener went too: opened again from the list, it is followed again, #1297)
+    st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = []; Object.assign(st.ov, { tid: '', board: '', party: [], read: false, err: false });   // (the board's listener went too: opened again from the list, it is followed again, #1297)
     const first = !!fresh && !st.cur;   // the page just opened
     // what was open in the campaign left stays behind (a "Delete?" asked there must not show for the next one)
     Object.assign(st, { tab: '', dice: false, leaving: false, ask: null, tableMsg: '', joinQr: false, initEdit: null, initDraft: {}, initBad: false });
@@ -255,7 +255,7 @@
     if (!st.cur || st.cur.id !== t.id) return;
     const who = l => (l || []).map(m => m.character + m.name + !!m.co + !!m.unv).sort().join(), moved = !!n && who(n.members) !== who(st.cur.members);
     if (n) { st.cur.members = n.members; for (const c of Object.keys(asked)) if (!seatedHere(c)) st.off[t.id + c] = asked[c]; }
-    loadSeats(); if (moved && !co()) loadParty(); paintSeats(); paintTurns(); turnsSend();   // (a chest's ping comes here too: the same people, the same sheets)
+    loadSeats(); if (moved && !co()) loadParty(); if (moved) paintOv(); paintSeats(); paintTurns(); turnsSend();   // (a chest's ping comes here too: the same people, the same sheets)
     if (moved && !st.naming) keepFocus(() => { swap('dmtable', tableCard); swap('dmcodm', codmCard); });   // (the ✕ buttons, #1304, and the co-DM choice, #1236; the same people: an open list stays open)
   }
   // A character that isn't at the table any more has no row in the turn order (#1265; at: its newest roll or typed number).
