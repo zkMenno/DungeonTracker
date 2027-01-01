@@ -296,9 +296,12 @@
   // showing up in between never buzzes again. Only on a player's own board with a character here (not the DM's, who
   // runs every creature and has the turn strip, not even with a character of their own, #1029; a co-DM is
   // still a player; not a
-  // tablet), only while on screen, never on the first read; ☰ → Your turn alerts on the sheet turns it off
+  // tablet), only while on screen, never on the first read, and from the DM's first Next turn on (#1334, as the sheet);
+  // ☰ → Your turn alerts on the sheet turns it off
   // (localStorage dt-turn-alert). The order is the players' view the server keeps (Hidden rows already left out).
-  const alertSeen = { mine: '', next: '', started: false };
+  // moved: the fight in which the first Next turn happened. myMove: "Your move: 6 squares" while it is your turn (paintMove)
+  const alertSeen = { mine: '', next: '', started: false, moved: 0 };
+  let myMove = '';
   function turnAlertKeys() {
     const T = st.turns, L = T && Array.isArray(T.list) ? T.list : [], n = L.length, me = st.mine;
     if (!turnsOn() || !n || !me || TABLET || (st.isDm && !st.coDm)) return { mine: '', next: '' };
@@ -308,7 +311,12 @@
     return { mine, next, round };
   }
   function turnAlertCheck(quiet) {
-    const k = turnAlertKeys(), mineNow = k.mine && k.mine !== alertSeen.mine, nextNow = k.next && k.next !== alertSeen.next;
+    const k = turnAlertKeys(), T = st.turns;
+    // while everyone still rolls, the top of the list is only the highest so far: nobody is called yet (the same rule as
+    // trSet in src/engine/23b-turns.js, #1326; kept, as the list can come back to its first row in round 1)
+    if (turnsOn() && (T.cur > 0 || T.round > 1)) alertSeen.moved = T.since;
+    const on = turnsOn() && alertSeen.moved === T.since; if (!on) k.next = '';
+    const mineNow = on && k.mine && k.mine !== alertSeen.mine, nextNow = k.next && k.next !== alertSeen.next;
     alertSeen.mine = k.mine; alertSeen.next = k.next;
     if (quiet) return;
     if (mineNow) turnAlert('mine', k.round); else if (nextNow) turnAlert('next', k.round);
@@ -323,10 +331,12 @@
       + (kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}') + '</b><span class="small">{{board.extras.round n=' + (+round || 1) + '}}</span></span>'
       + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
     el.addEventListener('click', () => el.remove());
-    document.body.appendChild(el);
+    document.body.appendChild(el); alertMove();
     requestAnimationFrame(() => el.classList.remove('pre'));
     setTimeout(() => { if (el.isConnected) el.remove(); }, kind === 'mine' ? 6000 : 4000);
   }
+  // on a phone the banner lies over the title card, so it says the card's move line itself, and counts along (#1334)
+  function alertMove() { const s = myMove && $('#turnalert.mine .small'); if (s && s.textContent !== myMove) s.textContent = myMove; }
 
   // ── Who's who ───────────────────────────────────────────────────────────────────────────────────────────
   const memberName = id => { const m = st.members.find(x => x.character === id); return m ? m.name : ''; };
@@ -1204,7 +1214,8 @@
     // the AC badge (#347, decision 1): the DM's board only; a player's board never has an enemy's AC to show
     const acEl = el.querySelector('.bac'), showAc = st.isDm && i.ac != null;
     const acText = showAc ? '{{plain:board.tokens.acTag n=' + i.ac + '}}' : '';
-    acEl.hidden = !showAc; if (showAc && acEl.textContent !== acText) acEl.textContent = acText;
+    // two conditions or more (or a timer) on a token of one square take its whole top edge: the AC lay over them and gives way; the card has it (#1334)
+    acEl.hidden = !showAc || (t.sz < 2 && (i.cond.length > 1 || i.cond.some(n => i.tm && i.tm[n]))); if (showAc && acEl.textContent !== acText) acEl.textContent = acText;
     el.classList.toggle('open', !!st.pop && st.pop.id === t.id);
     // the size handle (#347): on the token whose menu is open, for whoever may resize it
     el.querySelector('.bsz').hidden = !(st.pop && st.pop.id === t.id && maySize(t, i));
@@ -1300,6 +1311,7 @@
   // under the round line: "Your move: 4 squares" on the active player's own board, "Pip: 4 squares left" on the others
   function paintMove(t, r) {
     const el = $('#bmove'); if (!el) return;
+    myMove = '';
     if (!t || !r) { el.hidden = true; return; }
     const mine = myToken() && myToken().id === t.id, k = gType();
     // squares, hexes (#480) or, with no grid, a distance
@@ -1307,10 +1319,10 @@
     if (u) { el.textContent = mine ? (r.dashed ? (u === 'M' ? '{{plain:board.turn.yourMoveDashedM n=' + n + '}}' : '{{plain:board.turn.yourMoveDashedHex n=' + n + '}}') : (u === 'M' ? '{{plain:board.turn.yourMoveM n=' + n + '}}' : '{{plain:board.turn.yourMoveHex n=' + n + '}}'))
       : (r.dashed ? (u === 'M' ? '{{plain:board.turn.theirMoveDashedM who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMoveDashedHex who=' + info(t).name + ' n=' + n + '}}')
         : (u === 'M' ? '{{plain:board.turn.theirMoveM who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMoveHex who=' + info(t).name + ' n=' + n + '}}'));
-      el.hidden = false; return; }
-    el.textContent = mine ? (r.dashed ? '{{plain:board.turn.yourMoveDashed n=' + n + '}}' : '{{plain:board.turn.yourMove n=' + n + '}}')
+    }
+    else el.textContent = mine ? (r.dashed ? '{{plain:board.turn.yourMoveDashed n=' + n + '}}' : '{{plain:board.turn.yourMove n=' + n + '}}')
       : (r.dashed ? '{{plain:board.turn.theirMoveDashed who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMove who=' + info(t).name + ' n=' + n + '}}');
-    el.hidden = false;
+    el.classList.toggle('mine', !!mine); el.hidden = false; if (mine) { myMove = el.textContent; alertMove(); }
   }
 
   // ── Game moments: BOARD.fx events, all from noticeChanges() (#253) ───────────────────────────────────────
@@ -1409,6 +1421,11 @@
       if (r && r.n && st.turns && +r.at === +st.turns.at) { tb.n = r.n; tb.kind = r.kind; tb.key = r.key; tb.at = +r.at; paintTurnbar(); if (r.kind === 'foe') drawTokens(); }
     }, e => { if (e && e.status === 404) { tb.gone = true; drawAll(); } });
   }
+  // the enemy whose turn it is has legendary actions or an attack that recharges: only then the DM Tools line (#1334)
+  function foeTricks() {
+    const ids = activeFoes(), F = st.fight; if (!ids) return false;
+    return (F.copies || []).some(c => { const ty = ids.has(c.id) && F.types && F.types[c.t]; return !!ty && (ty.la > 0 || (ty.atk || []).some(a => a.rc > 0)); });
+  }
   function paintTurnbar() {
     const el = $('#bturnbar'); if (!el) return;
     const on = tbOn(); if (el.hidden === on) el.hidden = !on;
@@ -1421,15 +1438,17 @@
     bk.hidden = nx.hidden = !who;
     bk.disabled = tb.busy || !st.live || tb.edge === key + '|-1'; nx.disabled = tb.busy || !st.live || tb.edge === key + '|1';
     const m = el.querySelector('.btbmsg'); if (m.textContent !== tb.msg) m.textContent = tb.msg; m.hidden = !tb.msg;
-    el.querySelector('.btbfoe').hidden = !(known && tb.kind === 'foe');
+    el.querySelector('.btbfoe').hidden = !foeTricks();
   }
   async function tbStep(dir) {
     if (tb.busy || !tbOn() || !st.live) return;
     tb.busy = true; tbSay(''); paintTurnbar();
     try {
       const r = await api('/api/tables/turns/step', { table: TID, dir, at: +st.turns.at || 0 });
-      tb.n = r.dm.n; tb.kind = r.dm.kind; tb.at = tb.reading = +r.turns.at; tb.edge = '';
-      if (!st.turns || +r.turns.at >= +st.turns.at) takeTurns(r.turns);   // (the live record may already have brought a newer one)
+      const at = +r.turns.at; if (tb.at !== at) tb.key = '';   // (the answer has no row key: the last enemy's would ring and speak for this one, #1334)
+      tb.n = r.dm.n; tb.kind = r.dm.kind; tb.at = at; tb.edge = '';
+      if (!st.turns || at >= +st.turns.at) takeTurns(r.turns);   // (the live record may already have brought a newer one)
+      if (tb.kind === 'foe' && !tb.key) tbRead(); else tb.reading = at;
     } catch (e) {
       const sc = e && e.status, j = (e && e.response) || {};
       if (sc === 404) tb.gone = true;
@@ -3404,13 +3423,14 @@
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span>'
       // top right, apart from the rail (#538): the movement mode, the save state, Undo and Redo, then full screen
       + '<div id="bcl" class="bcl"><span id="bmode" class="bmode" role="status"></span>'
+      // (Editing the map and Done before the strip: the cluster grows to the left, so Next turn keeps its place, #1334)
+      + '<span id="bedit" class="bedit" role="status" hidden>{{board.edit.chip}}</span><button type="button" class="bb bdone" id="bdone" title="{{attr:board.edit.doneLong}}" aria-label="{{attr:board.edit.doneLong}}" hidden><span aria-hidden="true">✓</span><span class="blab">{{board.edit.done}}</span></button>'
       // the DM's turn strip (#863): the round, Back and Next turn; its message and the DM Tools line under it
       + '<div id="bturnbar" class="bturnbar" role="group" aria-label="{{attr:board.turnbar.label}}" hidden><div class="btbrow"><span class="btbround" aria-live="polite"></span>'
       + '<button type="button" class="bb" data-act="turnback" aria-label="{{attr:board.turnbar.backLong}}" title="{{attr:board.turnbar.backLong}}"><span aria-hidden="true">‹</span><span class="blab">{{board.turnbar.back}}</span></button>'
       + '<button type="button" class="bb btbnext" data-act="turnnext"><span class="blab">{{board.turnbar.next}}</span><span aria-hidden="true">›</span></button></div>'
       + '<div class="btbnotes"><p class="btbmsg small" role="status" hidden></p><p class="btbfoe small" hidden>{{board.turnbar.foe}}</p></div></div>'
       + '<span id="bsave" class="bsave small" role="status" aria-live="polite"></span>'
-      + '<span id="bedit" class="bedit" role="status" hidden>{{board.edit.chip}}</span><button type="button" class="bb bdone" id="bdone" title="{{attr:board.edit.doneLong}}" aria-label="{{attr:board.edit.doneLong}}" hidden><span aria-hidden="true">✓</span><span class="blab">{{board.edit.done}}</span></button>'
       + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
       + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
       + fsBtn() + '</div></header>'
@@ -3465,7 +3485,8 @@
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));
     $('#btray').addEventListener('pointerdown', trayDrag);
     // the tray's height, so toasts stand above it when it has two rows (#1029)
-    if (window.ResizeObserver) { const tr = $('#btray'); new ResizeObserver(() => document.body.style.setProperty('--trayh', tr.offsetHeight + 'px')).observe(tr); }
+    if (window.ResizeObserver) { const tr = $('#btray'); new ResizeObserver(() => document.body.style.setProperty('--trayh', tr.offsetHeight + 'px')).observe(tr);
+      const cd = $('.btitle'); new ResizeObserver(() => document.body.style.setProperty('--cardh', cd.offsetHeight + 'px')).observe(cd); }   // (the title card's height, for the notes under it, #1334)
     // #862 (the #857 audit, M7): a turned tablet or phone (portrait ↔ landscape) or a big resize (the width by a fifth or
     // more) refits like Fit; Follow me keeps following. A height change alone (a phone's keyboard) never refits.
     let lastW = innerWidth, lastH = innerHeight;

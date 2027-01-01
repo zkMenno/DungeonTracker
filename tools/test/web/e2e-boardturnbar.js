@@ -13,6 +13,9 @@
 //   17. #bmode at 1024: plain text (no border, no background)
 //   18. screenshots (boardturnbar-*.png in $OUT) at 320, 390, 844 × 390, 1024 × 768, 768 × 1024 and 1440, free and in
 //       turns (the 60-character name up), light, and dark at 390 and 1440
+//   #1334: nobody is called before the first Next turn; "Your turn!" says the move too; Next turn stays put when Build
+//       opens; conditions clear of the AC; the DM Tools line only for an enemy that recharges or has legendary actions, also
+//       when the step's answer beats the live record; 200 % text: the whole name of whose turn it is; the no-map note's gap
 //   #1002: a reconnect's slow read of the table never puts an older turn back over a newer one
 // Run: node tools/test/web/e2e-boardturnbar.js [server URL], or through bash tools/verify.sh e2e-boardturnbar.
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -24,6 +27,8 @@ const B = watch.B, { ok, call } = watch;
     const d = await watch.make(b, 'tbd' + t + '@example.test', { width: 1280, height: 800 }, false, opts);
     const code = await watch.codeTable(d, 'Fight night at Thornwall Keep');
     const seat = async (n, link, view, touch) => { const p = await watch.make(b, 'tb' + n + t + '@example.test', view, touch, opts); await watch.addChar(p, 'https://www.dndbeyond.com/characters/' + link); p.sheetUrl = p.url(); return p; };
+    await d.context().addInitScript(() => { const add = EventSource.prototype.addEventListener;   // window.__deaf: the live table record doesn't arrive (#1334)
+      EventSource.prototype.addEventListener = function (n, f, o) { return add.call(this, n, /^tables\//.test(n) ? e => { if (!window.__deaf) f.call(this, e); } : f, o); }; });
     const a = await seat('a', '900000002', { width: 390, height: 844 }, true);   // Pip, phone
     const c = await seat('c', '900000003', { width: 1024, height: 768 }, false);   // Corin, the co-DM
     const s = await seat('s', '900000001', { width: 390, height: 844 }, true);   // Shade, Hidden (#806)
@@ -37,12 +42,13 @@ const B = watch.B, { ok, call } = watch;
 
     const LONG = 'Archpriest Malvoreth the Unending, Keeper of the Drowned Bells'.slice(0, 60);
     const ty = (id, name, hp) => ({ id, name, ac: 13, hp, kind: 'Medium humanoid', atk: [] });
-    const types = { gobt: ty('gobt', 'Goblin', 7), skel: ty('skel', 'Skeleton', 13), ogre: ty('ogre', 'Ogre', 59), drag: ty('drag', 'Young Red Dragon', 178), arch: ty('arch', LONG, 90) };
+    const types = { gobt: ty('gobt', 'Goblin', 7), skel: ty('skel', 'Skeleton', 13), ogre: ty('ogre', 'Ogre', 59), drag: ty('drag', 'Young Red Dragon', 178), arch: { ...ty('arch', LONG, 90), la: 3 } };
     const copies = [], init = {};
     const add = (id, tt, name, hp) => { copies.push({ id, t: tt, name, max: hp, hp, cond: [] }); init[name.toLowerCase()] = [id]; };
     for (let i = 1; i <= 8; i++) add('gobc' + i, 'gobt', 'Goblin ' + i, 7);
     for (let i = 1; i <= 5; i++) add('skel' + i, 'skel', 'Skeleton ' + i, 13);
     add('ogre1', 'ogre', 'Ogre', 59); add('drag1', 'drag', 'Young Red Dragon', 178); add('arch1', 'arch', LONG, 90);
+    copies.find(x => x.id === 'skel1').cond = ['Prone', 'Poisoned', 'Stunned', 'Blinded']; copies.find(x => x.id === 'skel2').cond = ['Prone'];   // (#1334)
     ok('(set-up) the DM\'s 16-enemy fight is saved', (await call(d, '/api/foes/fight', { table: tid, fight: { types, copies, init, num: { gobt: 8, skel: 5, ogre: 1, drag: 1, arch: 1 }, lair: false } })).s === 200);
     await call(d, '/api/board/open', { table: tid });
     const place = [a.cid, c.cid].map((id, i) => ({ k: 'c', id, x: 3 + i * 2, y: 14, sp: 6 }))
@@ -109,6 +115,12 @@ const B = watch.B, { ok, call } = watch;
 
     // ── turns on ───────────────────────────────────────────────────────────────────────────────────────────────────
     let since = Date.now() - 5000;
+    // #1334: while everyone rolls the top of the order changes; nobody is called before the DM's first Next turn (as on the sheet, #1326)
+    for (const p of [a, c]) await p.evaluate(() => { window.__called = []; new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.id === 'turnalert') window.__called.push(n.className); }))).observe(document.body, { childList: true }); });
+    for (let i = 0; i < 8; i++) { const top = i % 2 ? a : c, n = i % 2 ? 'Pip' : 'Corin', rest = { n: 'Goblin 1', t: 5 }, list = [{ n, t: 10 + i, c: top.cid }, rest];
+      const dm = list.map(x => ({ k: x.c ? 'c:' + x.c : 'm:goblin 1', ...x })); await call(d, '/api/tables/turns', { table: tid, turns: { since, round: 1, cur: 0, list }, dm: { since, round: 1, cur: 0, list: dm } });
+      for (const p of [a, c]) await until(p, n => document.querySelector('.btok.active') && new RegExp(n).test((document.querySelector('#bround') || {}).title || (document.querySelector('.btbround') || {}).title || ''), n); }
+    { const got = [await a.evaluate(() => __called), await c.evaluate(() => __called)]; ok('#1334. 8 first throws, the top of the order changes each time: nobody is called', !got.flat().length, got); }
     ok('(set-up) the DM\'s whole order is sent at Corin\'s turn', (await sendOrder(0, since)).s === 200);
     ok('the DM\'s board: the strip, "Round 1, Corin’s turn"', await stripSays(d, /^Round 1, Corin’s turn$/), await text(d, '#bturnbar'));
     // #939 G4 (claude/vtt-gaps-spec.md): the turn's token ringed with a ▶, the next character dashed, on every board
@@ -144,13 +156,14 @@ const B = watch.B, { ok, call } = watch;
     const yours = await until(a, () => { const e = document.querySelector('#turnalert.mine'); return !!e && /Your turn/.test(e.textContent); }, null, 2000);
     ok('11. Next turn: Pip\'s board says "Your turn" within 2 s', yours, Date.now() - t0);
     ok('…the strip: "Round 1, Pip’s turn"', await stripSays(d, /^Round 1, Pip’s turn$/));
+    ok('#1334. …and the banner says how far he may move, as the card under it does', await until(a, () => { const s = document.querySelector('#turnalert.mine .small'), m = document.querySelector('#bmove'); return !!s && /^Your move: 6 squares$/.test(s.textContent) && s.textContent === m.textContent; }), await text(a, '#turnalert'));
+    await a.screenshot({ path: watch.shot('boardturnbar-yourturn-390.png') });
 
     // 16: an enemy's turn: the DM Tools line; a Hidden seat's turn: none, the seat's name to the DM only
     await d.click('#bturnbar [data-act=turnnext]');
-    ok('16. an enemy\'s turn: "Recharge and legendary actions: DM Tools" under the strip', await stripSays(d, /Goblin 1’s turn/) && await until(d, () => !document.querySelector('#bturnbar .btbfoe').hidden)
-      && /Recharge and legendary actions: DM Tools/.test(await text(d, '#bturnbar .btbfoe')));
     ok('G4. Goblin 1\'s turn: its token rings on the DM\'s board, Goblin 2\'s doesn\'t', await until(d, () => /\bactive\b/.test((document.querySelector('.btok[data-id="gobc1"]') || {}).className || ''))
       && !/\bactive\b/.test(await cls(d, 'gobc2')), [await cls(d, 'gobc1'), await cls(d, 'gobc2')]);
+    ok('#1334. a goblin has neither recharge nor legendary actions: no DM Tools line', !(await shown(d, '#bturnbar .btbfoe')));
     ok('G4. …and on the co-DM\'s', await until(c, () => /\bactive\b/.test((document.querySelector('.btok[data-id="gobc1"]') || {}).className || '')));
     ok('G4. …never on Pip\'s board or the tablet (no enemy ring off the DM side)', !(await a.$('.btok.active')) && !(await tab.$('.btok.active')),
       [await cls(a, 'gobc1'), await cls(tab, 'gobc1')]);
@@ -175,6 +188,8 @@ const B = watch.B, { ok, call } = watch;
     await d.click('#bturnbar [data-act=turnnext]');
     ok('14. a step another screen beat: "The turn moved on another screen"', await until(d, () => /The turn moved on another screen/.test(document.querySelector('#bturnbar .btbmsg').textContent)), await text(d, '#bturnbar'));
     ok('14. …and the strip shows the server\'s turn (the archpriest, the DM\'s own 60-character name)', await stripSays(d, /^Round 1, Archpriest Malvoreth/), await text(d, '#bturnbar .btbround'));
+    ok('16. an enemy with legendary actions: "Recharge and legendary actions: DM Tools" under the strip', await until(d, () => !document.querySelector('#bturnbar .btbfoe').hidden)
+      && /Recharge and legendary actions: DM Tools/.test(await text(d, '#bturnbar .btbfoe')));
     { const w = await d.evaluate(() => { const e = document.querySelector('#bturnbar .btbround'); return { title: e.title, over: e.scrollWidth > e.clientWidth }; });
       ok('…the whole name is its hover text', w.title.indexOf('Keeper of the Drowned') > 0, w); }
     await shots('turns');
@@ -190,6 +205,33 @@ const B = watch.B, { ok, call } = watch;
     await c.click('#bturnbar [data-act=turnnext]');
     ok('15. the co-DM\'s Next turn steps the table', await stripSays(c, /Goblin 2’s turn/));
     ok('…and the DM\'s strip follows it', await stripSays(d, /Goblin 2’s turn/));
+
+    // ── #1334: small points on the map ──
+    { const ring = (id, on) => until(d, ([id, on]) => /\bactive\b/.test((document.querySelector('.btok[data-id="' + id + '"]') || {}).className || '') && !document.querySelector('#bturnbar .btbfoe').hidden === on, [id, on]);
+      await ring('gobc2', false); await d.evaluate(() => { window.__deaf = true; });
+      await d.click('#bturnbar [data-act=turnback]'); ok('#1334. the answer before the live record: the archpriest rings, with the DM Tools line', await ring('arch1', true));
+      await d.click('#bturnbar [data-act=turnnext]'); ok('#1334. …then Goblin 2, without it', await ring('gobc2', false));
+      await d.evaluate(() => { window.__deaf = false; }); }
+    for (const w of [1440, 1280, 1024, 768]) { await d.setViewportSize({ width: w, height: 800 }); await frames(); const at = () => d.evaluate(() => { const r = document.querySelector('[data-act=turnnext]').getBoundingClientRect(); return [r.left, r.top, r.right]; });
+      const was = await at(); await watch.tool(d, '#bcoverbtn'); await until(d, () => !document.querySelector('#bdone').hidden); await frames(); const now = await at();
+      ok('#1334. ' + w + ': Next turn stays in place when Build opens, inside its strip', was.every((x, i) => Math.abs(x - now[i]) < 1) && await d.evaluate(() => document.querySelector('[data-act=turnnext]').getBoundingClientRect().right <= document.querySelector('#bturnbar').getBoundingClientRect().right), { was, now });
+      await d.click('#bdone'); await until(d, () => document.querySelector('#bdone').hidden); }
+    await d.setViewportSize({ width: 1280, height: 800 }); await frames();
+    for (const z of [0.56, 1, 2]) { const r = await d.evaluate(z => { const s = BOARD.state().tokens.find(t => t.id === 'skel1'), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z, cx: c.x, cy: c.y, sx: 640, sy: 400 });
+        return ['skel1', 'skel2', 'ogre1'].map(id => { const e = document.querySelector('.btok[data-id="' + id + '"]'), A = e.querySelector('.bac').getBoundingClientRect(), C = e.querySelector('.bconds').getBoundingClientRect(); return { ac: A.width > 0, conds: C.width > 0, over: A.width > 0 && C.width > 0 && A.right > C.left && A.bottom > C.top }; }); }, z);
+      ok('#1334. zoom ' + z + ': four conditions stand clear (the AC gives way), one leaves the AC, and so does none', r[0].conds && !r[0].ac && r[1].conds && r[1].ac && !r[1].over && r[2].ac, r); }
+    await d.screenshot({ path: watch.shot('boardturnbar-conditions.png') }); await watch.tool(d, '[data-act="fit"]');
+    // the no-map note under the title card on a phone: the table screen, and Pip's with large text
+    const gap = p => p.evaluate(() => { const c = document.querySelector('.btitle').getBoundingClientRect(), n = document.querySelector('#bempty').getBoundingClientRect(), m = document.querySelector('#bround .turnnm'); return { gap: Math.round(n.top - c.bottom), h: n.height, lines: document.querySelector('#bround').scrollHeight - document.querySelector('#bround').clientHeight, name: m.textContent, w: m.getBoundingClientRect().width }; });
+    await d.click('#bturnbar [data-act=turnback]'); await stripSays(d, /Archpriest/); for (let i = 0; i < 4; i++) { const k = await text(d, '#bturnbar .btbround'); if (/Pip/.test(k)) break; await d.click('#bturnbar [data-act=turnback]'); await until(d, k => document.querySelector('.btbround').textContent !== k && !document.querySelector('[data-act=turnback]').disabled, k); }
+    await until(tab, () => /Pip/.test(document.querySelector('#bround').textContent)); await tab.setViewportSize({ width: 390, height: 844 }); await tab.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    { const g = await gap(tab); ok('#1334. the table screen on a phone: 8 px at least between the title card (three lines) and the no-map note', g.h > 0 && g.gap >= 8 && await shown(tab, '#bmove'), g); }
+    await tab.screenshot({ path: watch.shot('boardturnbar-tablescreen-390.png') }); await tab.setViewportSize({ width: 1024, height: 768 });
+    { const cdp = await a.context().newCDPSession(a); await cdp.send('Page.enable'); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await a.setViewportSize({ width: 320, height: 640 });
+      await a.evaluate(() => { const e = document.querySelector('#turnalert'); if (e) e.remove(); }); await a.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const g = await gap(a); ok('#1334. 320 px with 200 % text: the whole name of whose turn it is, and the note under the card', g.name === 'Pip' && g.w > 20 && g.lines <= 1 && g.gap >= 8, g);
+      await a.screenshot({ path: watch.shot('boardturnbar-320-200.png') }); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await a.setViewportSize({ width: 390, height: 844 }); }
+    for (let i = 0; i < 6 && !/Goblin 2/.test(await text(d, '#bturnbar .btbround')); i++) { const k = await text(d, '#bturnbar .btbround'); await d.click('#bturnbar [data-act=turnnext]'); await until(d, k => document.querySelector('.btbround').textContent !== k && !document.querySelector('[data-act=turnnext]').disabled, k); }
 
     // 16: offline, both buttons off
     await d.context().setOffline(true);
