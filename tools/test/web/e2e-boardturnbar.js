@@ -90,7 +90,8 @@ const B = watch.B, { ok, call } = watch;
     await shots('free');
 
     // ── New fight, nobody has rolled (#1111): what the sheet says, and no turn to step to ───────────────────────────
-    ok('(set-up) a new fight with an empty order', (await call(d, '/api/tables/turns', { table: tid, turns: { since: Date.now() - 9000, round: 1, cur: 0, list: [] }, dm: { since: Date.now() - 9000, round: 1, cur: 0, list: [] } })).s === 200);
+    const none = { since: Date.now() - 9000, round: 1, cur: 0, list: [] }, fresh = await call(d, '/api/tables/turns', { table: tid, turns: none, dm: none });   // (one time for both: #1285)
+    ok('(set-up) a new fight with an empty order', fresh.s === 200, fresh);
     ok('#1111. before anyone rolls the strip says "Round 1: Roll Initiative!"', await stripSays(d, /^Round 1: Roll Initiative!$/), await text(d, '#bturnbar'));
     ok('#1111. …without Back or Next turn, and Pip sees no strip', !(await shown(d, '[data-act=turnback]')) && !(await shown(d, '[data-act=turnnext]')) && !(await shown(a, '#bturnbar')) && !(await shown(a, '#bround')));
     // #1123: tokens stand on the board and there is no map: on a phone the note is gone, and its button is in Build › Maps
