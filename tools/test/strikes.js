@@ -25,7 +25,7 @@ withBrowser(async browser => {
     const on = Object.fromEntries(Object.entries(cur.dmg.rid).map(([k, x]) => [k, x.vals.length + 'd' + x.die + (x.flat ? '+' + x.flat : '') + ' ' + x.type]));
     const offer = Object.fromEntries(ridersFor(w, cur, 'dmg').filter(x => !on[x.key] && !/^smite/.test(x.key)).map(x => [x.key, x.label + ' ' + x.dice + ' ' + x.type]));
     if (o.remove) toggleRider(o.remove, 'dmg');
-    TR.turns = null; window.SHEET.character = id; closeRoll(); return { on, offer };
+    TR.turns = null; window.SHEET.character = id; closeRoll(); cur = null; return { on, offer };   // (cur: no late redraw of this card under the next hit, #1310)
   }, o);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), none = r => same(r, { on:{}, offer:{} });
   const all = async (id, name, level, sub, ed, more, fn) => { const p = await openSheet(browser, char(id, name, level, sub, ed, more), 390); await p.evaluate(() => { FEATURES.throwDice = false; ui.rollSpeed = 'quick'; }); await fn(p); check(id + ': no page errors', !p.errs.length, p.errs); await p.close2(); };

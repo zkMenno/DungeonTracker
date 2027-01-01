@@ -118,10 +118,10 @@ a.dmoprow:active{transform:scale(.97)}
 /* its head, as the sheet's drawers (DESIGN.md §12 "Panels over play", #1112): a brass title, a round ✕ at the right */
 .dmsheetbar{justify-content:space-between;align-items:center;padding:0 4px 0 12px}
 .dmsheetbar h2{margin:0;min-width:0;font-family:var(--f-pirate);font-weight:400;font-size:var(--fs-title);letter-spacing:.02em;line-height:1.15;color:var(--brass)}
-#dmdiceclose{flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
-#dmdiceclose:active{transform:scale(.97)}
-#dmdiceclose:focus-visible{outline:var(--focus-ring);outline-offset:2px}
-@media (hover:hover) and (pointer:fine){ #dmdiceclose:hover{background:color-mix(in srgb,var(--ink) 18%,transparent)} }
+#dmdiceclose,#dmfindx{flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font:inherit;cursor:pointer;transition:background-color var(--t-small) ease,transform var(--t-press) var(--ease-out)}
+#dmdiceclose:active,#dmfindx:active{transform:scale(.97)}
+#dmdiceclose:focus-visible,#dmfindx:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ #dmdiceclose:hover,#dmfindx:hover{background:color-mix(in srgb,var(--ink) 18%,transparent)} }
 @media (max-width:719px){
 main.dmmain:has(.dmdock){z-index:2} body.dmtabbed > .foot{margin-bottom:calc(64px + env(safe-area-inset-bottom))}
 html:has(.dmdock:not([hidden])){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}   /* Tab never leaves the focus under the dock (#1280) */
@@ -135,6 +135,24 @@ main.dmmain:has(.dmsheet){z-index:3}   /* over the site's top bar (z 2) while th
 @media (prefers-reduced-motion:reduce){
 .dmsheet{transition:opacity 150ms ease}
 }
+/* Find (Ctrl+K, web/dm-find.js): its button where there is a keyboard and room; the box opens on a key, so nothing moves */
+.dmfindbtn{display:none}
+@media (min-width:1100px) and (hover:hover) and (pointer:fine){ .dmfindbtn{display:inline-flex;gap:.35em} }
+.dmfindbtn kbd{font:inherit;font-size:var(--fs-small);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.dmfind{position:fixed;inset:0;z-index:1000;display:flex;justify-content:center;align-items:flex-start;padding:min(6vh,48px) 16px;background:var(--scrim)}
+.dmfindbox{box-sizing:border-box;width:min(560px,100%);position:relative;max-height:100%;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));border-radius:var(--r);box-shadow:var(--shadow-window);padding:12px}
+.dmfindbox .dmsheetbar{margin:-4px 0 8px}
+.dmfindbox input{box-sizing:border-box;width:100%;min-height:var(--tap);font:inherit;font-size:var(--fs-read);color:var(--ink);background:var(--raised);border:1.5px solid var(--line);border-radius:var(--r-field);padding:8px 12px}
+.dmfindbox ul{list-style:none;margin:8px 0 0;padding:0;overflow:auto;overscroll-behavior:contain}
+.dmfindbox ul:empty,.dmfindbox p:empty{display:none}
+.dmfindbox p{margin:12px 12px 4px}
+.dmfindbox .dmfindmore{display:none;margin:0;text-align:center;font-weight:700;color:var(--brass);pointer-events:none} .dmfind.more .dmfindmore{display:block}
+.dmfind.more ul{mask-image:linear-gradient(#000 calc(100% - 32px),transparent)}
+.dmfindbox li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:var(--tap);box-sizing:border-box;padding:6px 12px;border-radius:var(--r-box);cursor:pointer}
+.dmfindbox li > :first-child{min-width:0;overflow-wrap:anywhere} .dmfindbox li > :last-child{flex:none}
+.dmfindbox li[aria-selected="true"]{background:color-mix(in srgb,var(--brass) 22%,var(--surface))}
+@media (hover:hover) and (pointer:fine){ .dmfindbox li:hover{background:color-mix(in srgb,var(--brass) 14%,var(--surface))} }
+.dmfindbox li:active{background:color-mix(in srgb,var(--brass) 32%,var(--surface))}
 /* the round 🎲: phones only (a laptop has the header button). It sits on a dock along the bottom edge (#867, D1): the
    page scrolls up behind the dock, so no field ever sits under the button (it used to float over initiative boxes and
    AC numbers). The dock steps away while a text field has focus (the keyboard is up; typing doesn't need the dice). */

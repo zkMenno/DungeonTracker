@@ -6,7 +6,7 @@
 // sheet's slide-in delay. This test closes every weapon attack and every spell at once (no pause), and starts a second
 // attack right after a first, on the built sheets with weapons and spells (Kestra, the invented Sorcerer / Warlock / Bard fixture; Trial Brute; Trial Mage).
 // Run: node tools/test/roll-close.js (after node tools/build.js); in bash tools/test.sh sheets (#792).
-const { check, withBrowser, openSheet } = require('./lib');
+const { check, withBrowser, openSheet, still } = require('./lib');
 const LIST = ['sorc-warlock-bard', 'trial-brute.html', 'trial-mage.html'];
 
 withBrowser(async browser => {
@@ -27,6 +27,16 @@ withBrowser(async browser => {
     });
     check(sheet + ': ' + r.weapons + ' attacks and ' + r.spells + ' spells closed at once, no page errors', !p.errs.length, p.errs.slice(0, 3));
     if (r.swap) check(sheet + ': a second attack started at once keeps its own card and d20', r.swap.got === r.swap.want && r.swap.d20, r.swap);
+    // a spell cast while a closed attack's damage is still landing keeps its own card, at both roll speeds (#1311)
+    for (const speed of sheet === LIST[0] ? ['quick', 'slow'] : []) {
+      await p.evaluate(s => { ui.rollSpeed = s; startAttack(D.weapons[0], { mode: 'norm' }); }, speed);
+      await p.waitForFunction(() => cur && !cur.veil && !fxBusy);
+      await p.evaluate(() => { rollDamage('main'); closeRoll(); S.pact = 0; castAt('Hex', 5, 'pact'); });
+      const shown = await p.waitForFunction(() => /^Hex/.test(document.querySelector('#dock:not([hidden]) .roll').textContent), null, { timeout: 5000 }).then(() => true, () => false);
+      await p.waitForFunction(() => !cur.veil && !fxBusy); await still(p);   // the closed attack's damage is in
+      const card = await p.evaluate(() => { const d = document.querySelector('#dock'), t = d.hidden ? '' : d.textContent.slice(0, 60); closeRoll(); return t; });
+      check(sheet + ', ' + speed + ' rolls: Hex cast on a closed attack keeps its own card', shown && /^Hex/.test(card), { shown, card });
+    }
     await p.close2();
   }
 });

@@ -378,13 +378,19 @@
   // until tab o.tab is shown; until then card() is a stand-in with the same id (o.id), so the swap after loading finds
   // it. load() (a table picked) reaches the card only once loaded; loading it does what pick() does: load() unless co-DM.
   // A failed load says so (o.bad); showing the tab again retries.
+  // last: the list a tab showed before, for this account in this browser tab (sessionStorage: every sign-out wipes it, also one
+  // in another tab, sw-register.js). It shows at once, and can't be used (inert) until the server's answer is there. Without an
+  // NPC's private notes. Under the account this page opened with: another tab can change the login while an answer is under way.
+  const meNow = () => (pb.authStore.record || {}).id || '', me0 = meNow(), lastKey = k => 'dm-last-' + me0 + '-' + k;
+  const last = { get: k => { try { const l = JSON.parse(sessionStorage.getItem(lastKey(k))); return Array.isArray(l) && l.length ? l : null; } catch (_) { return null; } },
+    set: (k, l) => { if (!me0 || meNow() !== me0) return; try { sessionStorage.setItem(lastKey(k), JSON.stringify(l, (p, v) => p === 'notes' ? undefined : v)); } catch (_) {} } };
   const LAZY_V = /*__ASSET_V__*/{};   // content hashes of the files below, filled in by tools/build.js
   function lazy(o){
     let mod = null, get = null, bad = false;
     const repaint = () => keepFocus(() => swap(o.id, () => me.card()));
     const open = () => get || (get = new Promise((ok, no) => { const s = document.createElement('script'), f = '/' + o.file;
       s.src = f + (LAZY_V[f] ? '?v=' + LAZY_V[f] : ''); s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); })
-      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint, leaveQ }, o.hooks)); repaint(); if (o.co || !co()) return mod.load(); },
+      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint, leaveQ, last }, o.hooks)); repaint(); if (o.co || !co()) return mod.load(); },
         () => { get = null; bad = true; repaint(); }));
     const me = {
       load: () => { if (mod) mod.load(); },
@@ -413,6 +419,46 @@
   // ── 🎁 The DM's homebrew items (web/dm-items.js; #766): the Items tab, the DM's and the co-DM's (co: loads for both)
   const items = lazy({ file: 'dm-items.js', name: 'DMItems', tab: 'items', id: 'dmitems', co: true,
     stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad, '{{home.dm.items.loadFailed}}', '{{home.dm.items.loading}}') + '</div></div>' });
+  // ── Find (web/dm-find.js, loaded at the first use): Ctrl+K or the header's button. The list is made when it opens: Next
+  // turn in a fight, the NPCs, items and chests last read, the other tabs, what the header offers, and the other campaigns.
+  let rowT = 0;
+  function openRow(k, sel){   // the tab, then its row once the list can be used (at most 6 s: a slow line; a new Find ends it). A chest is only brought into view
+    showTab(k, true); const end = Date.now() + 6000; clearInterval(rowT);
+    const q = $('#npcq'); if (k === 'npcs' && q && q.value) { q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); }   // (its own search could hide the row)
+    if (!box.querySelector(sel)) (k === 'npcs' ? npcs : items).load();   // (made on another device since the tab was read)
+    rowT = setInterval(() => { const n = st.tab === k && box.querySelector(sel); if (n && !n.closest('[inert]')) { if (n.matches('li')) { n.tabIndex = -1; n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); } else n.click(); } else if (st.tab === k && Date.now() < end) return; clearInterval(rowT); }, 100);
+  }
+  function findList(){
+    const out = [], add = (t, k, run) => out.push({ t, k, run }), id = st.cur && st.cur.id, row = (k, kind, l, at) => (l || []).forEach(x => add(x.name, kind, () => openRow(k, '[data-' + at + '="' + CSS.escape(x.id) + '"]')));
+    if (id) {
+      if (turnsGet().on) add('{{plain:home.dm.nextTurn}}', '{{plain:home.dm.find.act}}', () => { showTab('combat', true); nextTurn(); });
+      if (!co()) row('npcs', '{{plain:home.dm.find.npc}}', last.get('npcs'), 'npc');
+      row('items', '{{plain:home.dm.find.item}}', last.get('items-' + id), 'hb');
+      row('items', '{{plain:home.dm.find.chest}}', last.get('chests-' + id), 'chest');
+      tabsNow().forEach(([k, , l]) => { if (k !== st.tab) add(l, '{{plain:home.dm.find.tab}}', () => showTab(k, true)); });   // (not the one that is open)
+      add('{{plain:server.boardLink.openBoard}}', '{{plain:home.dm.find.act}}', () => { const a = $('#dmopenmap'); if (a) a.click(); });
+      add('{{plain:home.dm.yourDice}}', '{{plain:home.dm.find.act}}', () => diceOpen('dmdicebtn'));
+      add('{{plain:home.dm.allCamps}}', '{{plain:home.dm.find.act}}', () => leaveTo('/dm'));
+    }
+    st.tables.forEach(t => { if (t.id !== id) add(t.name || '{{plain:home.dm.tableTitle}}', '{{plain:home.dm.find.camp}}', () => leaveTo(addr(t.id))); });
+    return out;
+  }
+  // The lists are read again while the box is open: a DM in a fight needn't open their tabs first, and what another device made is there
+  function findFill(){
+    const t = st.cur; if (!t) return;
+    const q = '?table=' + encodeURIComponent(t.id), get = [[co() ? '' : 'npcs', '/api/npcs', 'npcs'], ['items-' + t.id, '/api/homebrew' + q, 'items'], ['chests-' + t.id, '/api/chests' + q, 'chests']].filter(([k]) => k);
+    window.DMFind.say('{{plain:home.dm.find.looking}}');
+    Promise.all(get.map(([k, u, f]) => pb.send(u, { requestKey: null }).then(r => { last.set(k, r[f] || []); return true; }, () => false)))
+      .then(all => { if (st.cur !== t && (st.cur || {}).id !== t.id) return; window.DMFind.more(findList()); window.DMFind.say(all.every(Boolean) ? '' : '{{plain:home.dm.find.failed}}'); });
+  }
+  let findGet = null;
+  const find = () => (findGet || (findGet = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/dm-find.js' + (LAZY_V['/dm-find.js'] ? '?v=' + LAZY_V['/dm-find.js'] : '');
+    s.onload = ok; s.onerror = () => { s.remove(); findGet = null; no(); }; document.head.appendChild(s); }))).then(() => { const l = findList(); if (l.length && window.DMFind.open(l)) findFill(); }, () => {});
+  addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || String(e.key).toLowerCase() !== 'k' || !st.read || st.offline) return;
+    const o = document.querySelector('[aria-modal="true"]'); if (o && !o.closest('.dmfind')) return;   // (another window asks something first)
+    e.preventDefault(); if (!e.repeat) find();
+  });
   // Leaving DM Tools with an NPC, item or chest not inscribed (#1109): a link on the page asks in the form, then goes on (a.click():
   // the other form is asked about too); Back, a reload and closing the tab get the browser's own question.
   // So does a link while the form's tab isn't there (a table you co-run has no NPCs tab).
@@ -654,7 +700,7 @@
   //   a turn kept by a page from before this, sent by the server's older rule until its first answer
   // key: whose turn it is (rowKey below), so a row above it leaving the order (an enemy Down) doesn't move the turn
   // on to the next one (#64); cur, the place in the list, is what the players get and the fallback when the key is gone
-  const turnsGet = tid => { try { const o = JSON.parse(store.get(turnsKey(tid)) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '', ...(Number.isInteger(o.pc) ? { pc: o.pc, pn: String(o.pn || '') } : {}), ...(o.p === undefined ? {} : { p: o.p }) }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
+  const turnsGet = tid => { try { const o = JSON.parse(store.get(turnsKey(tid)) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '', ...(Number.isInteger(o.pc) ? { pc: o.pc, pn: String(o.pn || ''), pid: String(o.pid || '') } : {}), ...(o.p === undefined ? {} : { p: o.p }) }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
   const turnsSet = o => { st.pressed = true; store.set(turnsKey(), JSON.stringify(Object.assign(o, { at: Date.now() }))); };
   // the fights a press now comes after: the last one heard from the server (running or ended), and those pressed here it never answered for
   const pressedAfter = T => [...new Set([heardAll(st.cur.id).f, ...((T.p && T.p.from) || []), T.p && T.p.ends, T.on && T.since].filter(Boolean))].slice(-50);
@@ -679,9 +725,10 @@
   function curIdx(list, T){
     const n = list.length; if (!n) return 0;
     if (!T.key && T.pc != null) {   // a turn taken from the server (turnsAdopt): the DM's row whose players' view matches
-      let j = -1; for (let k = 0; k < Math.min(n, 30) && j < 0; k++) { const p = seen(list.slice(0, 30), k); if (p.cur === T.pc && p.list[p.cur] && p.list[p.cur].n === T.pn) j = k; }
+      // a character by its id, wherever it stands: two can have one name, and a feed still loading leaves one of them out (#1304)
+      let j = T.pid ? list.findIndex(x => x.c === T.pid) : -1; for (let k = T.pid ? n : 0; k < Math.min(n, 30) && j < 0; k++) { const p = seen(list.slice(0, 30), k); if (p.cur === T.pc && p.list[p.cur] && p.list[p.cur].n === T.pn) j = k; }
       if (j < 0) return T.cur % n;   // not yet (a feed still loading): asked again at the next paint
-      const R = Object.assign({}, T, { cur: j, key: rowKey(list[j]) }); delete R.pc; delete R.pn;
+      const R = Object.assign({}, T, { cur: j, key: rowKey(list[j]) }); delete R.pc; delete R.pn; delete R.pid;
       store.set(turnsKey(), JSON.stringify(R)); return j;
     }
     const i = T.key ? list.findIndex(x => rowKey(x) === T.key) : -1;
@@ -997,9 +1044,9 @@
     if (p && other && (p.ends === +v.since || (p.from || []).includes(+v.since))) return;
     if (!force && +v.at <= T.at && !(other && p === null)) return;
     // The server keeps the players' rows (#263: Hidden enemies out), so its cur counts those: kept as pc with its row's
-    // name (pn) until curIdx finds the DM's own row that gives the same players' view (the feeds may not be read yet)
+    // name (pn) and, for a character, its id (pid) until curIdx finds the DM's own row that gives the same players' view (the feeds may not be read yet)
     const L = Array.isArray(v.list) ? v.list : [], cur = +v.cur || 0;
-    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '', pc: cur, pn: L[cur] ? String(L[cur].n) : '', p: null }));
+    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '', pc: cur, pn: L[cur] ? String(L[cur].n) : '', pid: (L[cur] && L[cur].c) || '', p: null }));
   }
   // a player's number in the order: a button that opens a box to change it (#274 A), or that box while it's open
   function initCell(x){
@@ -1093,7 +1140,8 @@
     return '<section class="card dmhead" id="dmhead">' + campimg.banner() + '<div class="dmheadt">' + allLink('dmallh') + '<h2 class="sech"><span class="emo" aria-hidden="true">🛡️</span><span class="dmname">' + esc(t.name || '{{plain:home.dm.tableTitle}}') + '</span></h2>'
       + '<p class="small muted">' + (co() ? '{{home.dm.kindCodm}}' : kindText(t)) + '</p></div>'
       + '<div class="row dmheadb"><a class="btn" id="dmopenmap" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🗺️</span> {{server.boardLink.openBoard}}</a>'
-      + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button></div></section>';
+      + '<button type="button" class="btn dmdicebtn" id="dmdicebtn" aria-haspopup="dialog"><span aria-hidden="true">🎲</span> {{home.dm.yourDice}}</button>'
+      + '<button type="button" class="btn dmfindbtn" id="dmfindbtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><span aria-hidden="true">🔎</span> {{home.dm.find.open}} <kbd>' + (/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K') + '</kbd></button></div></section>';
   }
   // stuck at the top: the strip over the gap above the bar (home.css .hometabs.stuck; QA 27 Nov)
   addEventListener('scroll', () => { const n = document.querySelector('.hometabs'); if (n) n.classList.toggle('stuck', n.getBoundingClientRect().top <= 8.5); }, { passive: true });
@@ -1311,6 +1359,7 @@
       // the row whose turn starts: an enemy\'s gets its legendary actions back and rolls to recharge (dm-foes.js)
       case 'dmnext': case 'dmonext': return nextTurn();
       case 'dmdicebtn': case 'dmfab': return diceOpen(b.id);
+      case 'dmfindbtn': return find();
       case 'dmdiceclose': return diceClose();
       case 'dmallrolls': return showTab('rolls', true);
       // (only there while no fight is on, so there is nothing to ask: #1023)

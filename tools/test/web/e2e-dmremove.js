@@ -106,7 +106,10 @@ const B = watch.B, { ok, call, until, poll } = watch;
   // ── DM Tools closed everywhere: the stored fight alone takes a removed enemy off the players' order ──
   // The dice don't decide (#1199): both rows the DM typed get an enemy (no roll), and the one whose turn it isn't is taken out.
   // On its own turn the phone reads "A hidden figure" until the turn passes, on purpose (#1127; turnspublic checks that)
-  await phone(left); await calm(d); await m.goto(B + '/'); await d.goto(B + '/');
+  // (said here, with whose turn each screen has: #1313 was red once, and only one step later)
+  const turnOf = x => x.evaluate(() => Object.keys(localStorage).filter(k => /^dm-turns-/.test(k)).map(k => localStorage.getItem(k)).join());
+  ok('…nor on the phone', await phone(left), [await phoneSays(), await on(d), await turnOf(d), await on(m), await turnOf(m)]);
+  await calm(d); await m.goto(B + '/'); await d.goto(B + '/');
   const save = async f => { const had = (await call(d, '/api/foes/fight?table=' + tid)).j; return (await call(d, '/api/foes/fight', { table: tid, v: had.v, fight: f(had.fight) })).s === 200; };
   const foe = (id, name) => Object.assign(copy(1), { id, name });
   ok('set-up: an enemy behind "Goblin 1" and one behind "Boss"', await save(f => Object.assign({}, f, { types: { rmgob1: ty }, copies: [foe('rmcopa', 'Goblin 1'), foe('rmcopb', 'Boss')], init: { 'goblin 1': ['rmcopa'], boss: ['rmcopb'] } })) && await phone(left), await phoneSays());
