@@ -94,6 +94,20 @@ withBrowser(async browser => {
   check('Reckless Attack: End ends it', await p.evaluate(() => !S.active.reckless));
   await p.evaluate(() => { S.active = Object.assign({}, S.active, { reckless: true }); save(); finishShortRest(); }); await p.waitForTimeout(300);
   check('Reckless Attack: a short rest ends it', await p.evaluate(() => !S.active.reckless));
+  // no state of minutes outlasts a short rest (#1288); Wild Shape can, and a 2014 Frenzy costs its exhaustion, once
+  const rest = (on, f14) => p.evaluate(({ on, f14 }) => { closeRoll(); const was = D.frenzy14; if (f14) D.frenzy14 = true; S.exh = 0; S.active = on; save(); paintCombat(); const shown = document.querySelectorAll('.activebar').length; finishShortRest(); D.frenzy14 = was; return { on: S.active, exh: S.exh, shown, bar: document.querySelectorAll('.activebar').length }; }, { on, f14 });
+  let sr = await rest({ rage:true, sacred:true, giant:true, large:true }); check('a short rest ends Rage, Sacred Weapon, Giant’s Might and Large Form', !Object.keys(sr.on).length && !sr.exh && sr.shown > 0 && !sr.bar, sr);
+  sr = await rest({ rage:true, wild:true }); check('… Wild Shape lasts hours: it stays', JSON.stringify(sr.on) === '{"wild":true}', sr);
+  sr = await rest({ rage:true, frenzy:true }, true); check('… a 2014 Frenzy ends with it: one level of exhaustion', !Object.keys(sr.on).length && sr.exh === 1, sr);
+  await p.waitForFunction(() => /Frenzy is over: one level/.test(document.querySelector('#dock').innerText) && !fxBusy); check('… and the rest’s summary says so', true);
+  await p.waitForFunction(() => { const r = document.querySelector('#dock .roll'); return r && !r.getAnimations().some(a => a.playState === 'running'); });   // (not still(): it waits for the 5 s bar, and then the card is gone)
+  if (process.env.OUT) await p.screenshot({ path: require('path').join(process.env.OUT, 'rest-frenzy.png') });
+  sr = await rest({}); check('… with nothing on, nothing changes', !Object.keys(sr.on).length && !sr.exh, sr);
+  // Divine Favor adds to weapon hits only: no combo with a spell, on either edition; another bonus action spell still makes one
+  const cb = await p.evaluate(() => { const all = DATA.spells, bolt = { name:'Fire Bolt', level:0, castTime:'1 action', attack:5, dmg:[{ dice:'1d10', type:'fire', up:[] }], prepared:true, extra:[] };
+    const titles = (name, conc) => { DATA.spells = [bolt, { name, level:1, castTime:'1 bonus action', conc, dmg:[{ dice:'1d4', type:'radiant', up:[] }], prepared:true, extra:[] }]; AUTO_COMBOS = null; return autoCombos().map(c => c.title).filter(t => t.includes(name)).length; };
+    const r = [titles('Divine Favor', false), titles('Divine Favor', true), titles('Invented Spark', false)]; DATA.spells = all; AUTO_COMBOS = null; return r; });
+  check('no combo of Divine Favor and a cantrip', cb[0] === 0 && cb[1] === 0 && cb[2] === 1, cb);
   check('Sacred Weapon / Reckless: no page errors', !p.errs.length, p.errs); await p.close2();
   // a Barbarian 1 can't go reckless yet
   p = await openCalm(browser, fixtureSheet('paladin-barb', d => { d.classes[1].level = 1; }, 'paladin-barb1'));

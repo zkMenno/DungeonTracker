@@ -441,19 +441,25 @@
     }
     // Live changes to the fight of the table showing only: one subscription, moved when the DM switches table (the
     // old one used to stay, one per table ever opened; #64). Another table's fight is read afresh when it's opened.
-    let sub = { tid: '', id: '', off: null };
+    // late: a change that came in while this screen's own save was under way or waiting. That save's answer can be older
+    // than it (the other screen's save landed just after), so it is looked at again once this one is done (sendNow, #1212)
+    let sub = { tid: '', id: '', off: null }, late = null;
     function listen(tid, id){
       if (!id || !H.pb || tid !== S.tid || sub.id === id) return;
       if (sub.off) sub.off().catch(() => {});
-      const me = sub = { tid, id, off: null };
+      const me = sub = { tid, id, off: null }; late = null;   // (another fight's news, also a new DM's at the same table, never lands on this one)
       // (a refused subscribe isn't tried again: it goes live with the next connect, keepLive, #663)
       const s = window.liveSub(H.pb, () => H.pb.collection('foe_fights').subscribe(id, e => {
         if (me !== sub || !e.record || e.action === 'delete') return;
         takeFogged(tid, e.record.fogged);   // the fog changes on the board without a new version of the fight
-        const x = F(tid); if (!holds(tid) || ownDirty(x) || diskDirty(tid) || busy.fight[tid] || +e.record.v <= x.v) return;
-        takeFight(tid, e.record.data, +e.record.v);
+        late = { tid, v: +e.record.v, data: e.record.data }; follow(tid);
       }));
       me.off = () => { s.stop(); return Promise.resolve(); };
+    }
+    // takes the newest live change over, unless it is no news or this device still has something of its own to send
+    function follow(tid){
+      const x = F(tid); if (!late || late.tid !== tid || !holds(tid) || ownDirty(x) || diskDirty(tid) || busy.fight[tid]) return;
+      const l = late; late = null; if (l.v > x.v) takeFight(tid, l.data, l.v);
     }
     // the DM switched to a table with no fight on the account yet: the old table's subscription goes now
     function unlisten(){ if (sub.tid && sub.tid !== S.tid) { if (sub.off) sub.off().catch(() => {}); sub = { tid: '', id: '', off: null }; } }
@@ -499,6 +505,16 @@
       if (holds(tid)) return sendNow(tid);
       navigator.locks.request(lockName(tid), { ifAvailable: true }, l => l ? sendNow(tid) : null).catch(() => {});
     }
+    // Roll initiative was still rolling when the DM left campaign tid (#1265): that roll's row gets its enemies in the saved
+    // fight, or (on: false, a Hidden enemy linked before a roll that never came) loses them. Under the campaign's lock, so never while another tab holds the fight (5 seconds at most to get it)
+    function linkLeft(tid, key, ids, on, ok){
+      const put = () => { if (!ok()) return; syncF(tid); const f = cleanFight(getJ('dm-foes-fight-' + tid)), was = f.init[key] || [];
+        const now = on ? Array.from(new Set(was.concat(ids.filter(i => f.copies.some(c => c.id === i))))) : was.filter(i => !ids.includes(i)); if (now.length === was.length) return;
+        f.init[key] = now; H.store.set('dm-foes-fight-' + tid, JSON.stringify(f)); fightChanged(tid); };
+      if (!LOCKS) return put();
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 5000);
+      navigator.locks.request(lockName(tid), { signal: ac.signal }, () => { clearTimeout(t); put(); }).catch(() => {});
+    }
     async function sendNow(tid){
       if (busy.fight[tid]) return;
       const x = F(tid); if (!x.dirty) return;
@@ -530,7 +546,7 @@
         else { x.stuck = true; const d = diskEntry(tid); if (!(d && (d.dirty ? d.by !== SRC : +d.v > +x.v))) keepFight(tid); if (e.status === 400 && S.tid === tid) { S.info = '{{plain:home.dm.foes.syncFightBig}}'; H.repaint(); } busy.fight[tid] = false; return; }
       }
       busy.fight[tid] = false;
-      if (x.dirty) fightChanged(tid);
+      if (x.dirty) fightChanged(tid); else follow(tid);
     }
     function start(){
       if (started) return;
@@ -558,7 +574,7 @@
         if (d && !d.dirty && +d.v > +F(S.tid).v && +d.v > (asked[S.tid] || 0)) { asked[S.tid] = +d.v; fightOpen(S.tid); }
       });
     }
-    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, release, seek, take, holds, turnOwed, isRead, saveNow: () => { clearTimeout(T.fight[S.tid]); fightSend(S.tid); }, unsaved: () => diskDirty(S.tid), st };
+    return { stamp, libSoon, fightOpen, fightChanged, start, unlisten, release, seek, take, holds, turnOwed, isRead, saveNow: () => { clearTimeout(T.fight[S.tid]); fightSend(S.tid); }, unsaved: tid => diskDirty(tid || S.tid), linkLeft, st };
   };
 
   const alive = c => c.hp > 0;

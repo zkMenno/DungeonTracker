@@ -5,6 +5,8 @@
 //	                                 a "vtt" part before it: a Universal VTT file's walls, doors and lights (#482, board_vtt.go)
 //	                                 a "name" part before it: the map's name (#1039; none: the board says "Map n")
 //	                                 a "once" part before them all: the press's key, so it counts once (#1207, once_id.go)
+//	                                 "lib" in place of "file": the id of a painted map of ours (web/art/maps/<id>.webp), so the
+//	                                 DM's device needn't download it and send the same bytes back; every other check is the same
 //	DELETE /api/board/map/{id}      the DM removes one (PocketBase deletes both files)
 //
 // Built on the own-portrait route (server/portrait.go) and its hardening (#83, #111, #170, #216), so a map can't do
@@ -63,6 +65,10 @@ const (
 )
 
 var errMapFull = errors.New("full")
+
+// libMapId: a painted map's id, as the page takes it from art/maps/index.json (web/board.js mapLib): no dot or slash, so
+// it names a file in that one folder and nothing else
+var libMapId = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,59}$`)
 
 // mapNameOf (#1039): a map's name as board_maps keeps it, as pb_hooks/scenes_utils.js plain(s, 60) cleans it for a scene
 func mapNameOf(s string) string {
@@ -345,7 +351,7 @@ func uploadMap(e *core.RequestEvent) error {
 	}
 	rc := http.NewResponseController(e.Response)
 	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy))
-	vttSrc, src, name, err := readMapUploadVtt(e.Request) // a map file's walls come as "vtt" before the picture (#482)
+	vttSrc, src, name, err := readMapUploadVtt(e.Request, previewPublic) // a map file's walls come as "vtt" before the picture (#482)
 	_ = rc.SetReadDeadline(time.Time{})
 	var tooBig *http.MaxBytesError
 	switch {

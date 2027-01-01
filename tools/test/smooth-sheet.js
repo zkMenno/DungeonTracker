@@ -109,6 +109,13 @@ withBrowser(async browser => {
     const other = await s.evaluate(async () => { const add = notesStore.add; notesStore.add = () => new Promise((_, r) => setTimeout(() => r(new Error('no')), 200)); const box = () => document.querySelector('#note-text').value;
       document.querySelector('#note-text').value = 'My secret'; const p = addNote(); setNoteScope('party'); await p; const party = box(); notesStore.add = add; setNoteScope('own'); return [party, box()]; });
     check('… and a private one never lands in the party log\'s box: it waits in My notes', other[0] === '' && other[1] === 'My secret', other);
+    // a half-written note waits in its own log while Rolls or the other log is open, and never shows in the other one's box (#1263)
+    const drafts = await s.evaluate(() => { const box = () => document.querySelector('#note-text'), out = []; box().value = 'For my eyes'; setNoteScope('rolls'); out.push(!box()); addedChanged(); setNoteScope('own'); out.push(box().value);
+      setNoteScope('party'); out.push(box().value); box().value = 'For all'; setNoteScope('rolls'); setNoteScope('own'); out.push(box().value); setNoteScope('party'); out.push(box().value); box().value = ''; setNoteScope('own'); setNoteScope('party'); out.push(box().value); setNoteScope('own'); return out; });
+    check('a half-written note is still there after Rolls or the other log, each in its own box', JSON.stringify(drafts) === JSON.stringify([true, 'For my eyes', '', 'For my eyes', 'For all', '']), drafts);
+    const two = await s.evaluate(async () => { const add = notesStore.add, box = () => document.querySelector('#note-text'); notesStore.add = () => new Promise((_, r) => setTimeout(() => r(new Error('no')), 200));
+      box().value = 'First'; const p = addNote(); box().value = 'Second'; setNoteScope('rolls'); await p; notesStore.add = add; setNoteScope('own'); return box().value; });
+    check('… and a refused note comes back above the one begun since: neither is lost', two === 'First\n\nSecond', two);
     check('notes: no page errors', !s.errs.length, s.errs); await s.close2(); }
 
   // in a fight on a 390 × 844 phone a starred spell's Cast button is in view without a scroll (it was 952 px down)

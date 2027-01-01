@@ -133,12 +133,12 @@
 
   // ── Toasts ──────────────────────────────────────────────────────────────────────────────────────────────
   // toast(text, kind[, el]): el, a toast it made before, is changed in place ("Sending the map…" becomes "Map added",
-  // #538 job 4: they stacked). Returns the toast, for that.
+  // #538 job 4: they stacked). Returns the toast, for that. kind 'stay': something still going on, up until it is changed.
   function toast(text, kind, el) {
     const box = $('#btoasts'); if (!box) return null;
-    if (!el || !el.isConnected) { el = document.createElement('div'); box.appendChild(el); while (box.children.length > 3) box.firstChild.remove(); }
+    if (!el || !el.isConnected) { el = document.createElement('div'); box.appendChild(el); while (box.children.length > 3) (box.querySelector('.btoast:not(.stay)') || box.firstChild).remove(); }
     el.className = 'btoast' + (kind ? ' ' + kind : ''); el.textContent = text; clearTimeout(el.tm);
-    el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 4000);
+    if (kind !== 'stay') el.tm = setTimeout(() => { el.classList.add('out'); el.tm = setTimeout(() => el.remove(), 200); }, 4000);
     return el;
   }
 
@@ -814,6 +814,15 @@
     try { const r = await newOnce('/api/board/cover', body); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
     catch (e) { toast(errText(e), 'bad'); readBoard().catch(() => {}); return null; }
   }
+  // every way to remove a cover (its menu, the panel, Delete). The server's shared history holds the removal, so the toast's
+  // Undo is that same step, and only while it is still the last one: laying a copy gave two covers after a ↶ (review, 31 Dec)
+  async function removeCover(id) {
+    const c = (st.board.covers || []).find(x => x.id === id); if (!c) return;
+    if (st.coverSel === id) st.coverSel = '';
+    if (await coverSend({ op: 'remove', id }))
+      gone('{{plain:board.menu.cover}}', () => { if ((st.board.covers || []).some(x => x.id === id)) return; const e = (st.board.undo || []).slice(-1)[0]; if (e && e.v === id) step('undo'); else toast('{{plain:board.menu.changedSince}}'); });
+    paintPanel();
+  }
   // the DM's two taps: Cover (the panel), then a shape. It lands in the middle of the screen, a room's size, selected.
   async function addCover(sh) {
     // the middle of what the DM can see: above the panel when it's a bottom sheet (phones)
@@ -928,7 +937,7 @@
       + (T.rect ? '' : '<div class="bprow" role="group" aria-label="{{attr:board.fog.size}}">' + [[1, '{{board.fog.small}}'], [2, '{{board.fog.medium}}'], [4, '{{board.fog.large}}']].map(([n, w]) => chip('fogsize', T.size === n, 'data-n="' + n + '"', w)).join('') + '</div>')
       + '<div class="bprow"><button type="button" class="btn" data-act="fogall" data-v="*">{{board.fog.fogAll}}</button></div></div>'
       + '<p class="small muted bhow">{{board.fog.enemies}}</p>' + revealPart()
-      // apart from Clear fog and in the danger colour (#1028): it wipes every map's fog and Undo can't bring it back
+      // apart from Clear fog and in the danger colour (#1028): it wipes every map's fog
       + '<div class="bprow bfogend"><button type="button" class="btn danger" data-act="fogall" data-v=""' + (any ? '' : ' disabled') + '>{{board.fog.clearAll}}</button></div>');
   }
   // a stroke: the cells of every shown map under the brush (a line from a to b, world px) or inside the rectangle a–b
@@ -1029,7 +1038,7 @@
     if (document.activeElement && document.activeElement.matches(':focus-visible')) b.focus();   // from the keyboard: straight to the button
   }
   function putStop() { const r = st.put; if (!r) return; st.put = null; clearTimeout(r.tm); document.body.classList.remove('rooming'); if (r.el.isConnected) r.el.remove(); }
-  function roomToast(add, undo) { undoToast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}', () => roomUndo(undo)); }
+  function roomToast(add, undo) { undoToast(add ? '{{plain:board.fog.hidden}}' : '{{plain:board.fog.revealed}}', async () => { if (!(await roomUndo(undo))) roomToast(add, undo); }); }   // (not sent: the button comes back)
   function roomUndo(undo) {
     const send = {};
     for (const m of visibleMaps()) { const u = undo[m.id]; if (!u) continue;
@@ -1037,7 +1046,7 @@
       if (bits.length !== u.n) continue;   // the map was replaced meanwhile
       for (const i of u.ch) if (bits[i] === 1 - u.v) bits[i] = u.v;   // only cells still as the action left them (a sync, Reveal around heroes or Clear all since then win)
       const enc = bits.indexOf(1) < 0 ? '' : fogEncode(bits); if (enc !== (had || '')) send[m.id] = enc; }
-    if (Object.keys(send).length) fogSend(send);
+    return Object.keys(send).length ? fogSend(send) : Promise.resolve(true);
   }
   async function fogSend(body) {
     if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); st.fogDraft = null; drawFog(); return; }
@@ -1047,7 +1056,11 @@
   }
   function fogWhole(on) {
     const body = {}; for (const m of visibleMaps()) body[m.id] = on ? '*' : '';
-    if (Object.keys(body).length) fogSend(body);
+    const undo = {};   // as roomUndo takes it: the cells this changes, so its Undo sets only those back
+    for (const m of visibleMaps()) { const g = fogCells(m), n = g.w * g.h, had = st.board.fog && st.board.fog[m.id], old = (had && fogDecode(had, n)) || new Uint8Array(n), ch = [];
+      for (let i = 0; i < n; i++) if (!old[i] === on) ch.push(i); if (ch.length) undo[m.id] = { ch, v: on ? 0 : 1, n }; }
+    if (Object.keys(body).length) fogSend(body).then(done => { if (done && Object.keys(undo).length) again(); });
+    const again = () => undoToast(on ? '{{plain:board.fog.allFogged}}' : '{{plain:board.fog.allCleared}}', async () => { if (!(await roomUndo(undo))) again(); });   // (not sent: the button comes back, ↶ doesn't hold fog)
   }
   // the DM's board: the enemies under fog join the board's tokens and foes, marked fog (dimmed, drawn as any token)
   const hadFog = new Set();   // every enemy and sticker that was under fog (or on a hidden map) since this page opened (takeBoard, #1040)
@@ -2262,8 +2275,9 @@
   const menuParts = [];
   let putBack = null;   // {what, run}: the last removal's way back
   let removing = null;   // a removal still waiting for the server: Ctrl+Z waits for it, since the live update can hide the token first
-  let undoEl = null;   // the tray's toast whose Undo is putBack: it goes with it (#1026)
-  function removed(what, run) { putBack = { what, run }; toast('{{plain:board.menu.removed what=' + what + '}}'); paintBar(); }
+  let undoEl = null;   // the toast whose Undo takes back the last placing (#1026) or removal: it goes with the next change here
+  function gone(what, run) { if (undoEl) undoEl.remove(); undoEl = undoToast('{{plain:board.menu.removed what=' + what + '}}', run); }
+  function removed(what, run) { const mine = putBack = { what, run }; gone(what, () => { if (putBack === mine) step('undo'); }); paintBar(); }
   // a map's name (#1039): a library map's or a ground's own, stored with it (board_maps.name; text, never markup: esc() it in
   // HTML); an upload's is "Map 2", its place in the list. The second of the same name says so: "Village tavern (2)"
   const mapName = m => { const l = st.maps.slice().sort((a, b) => a.order - b.order), n = m.name ? l.filter(x => x.name === m.name).indexOf(m) + 1 : 0;
@@ -2271,7 +2285,8 @@
   async function removeTokens(list) {
     const copies = list.map(t => Object.assign({}, t)), what = list.length === 1 ? info(list[0]).name : String(list.length);
     closePop(); for (const t of list) st.sel.delete(t.id); selBar();
-    const run = layout({ remove: list.map(t => t.id) }).then(ok => { if (ok) removed(what, () => layout({ place: copies }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}'))); });
+    const run = layout({ remove: list.map(t => t.id) }).then(ok => { if (ok) removed(what, () => { const back = copies.filter(t => !st.board.tokens.some(x => x.id === t.id));   // one that somebody placed again meanwhile stays where they put it
+      return back.length ? layout({ place: back }).then(ok => ok && toast('{{plain:board.menu.putBack what=' + what + '}}')) : null; }); });
     removing = run; await run; if (removing === run) removing = null;
   }
   // 🚩 Report (#934, Menno 17 Dec: "reuse 🐞 Feedback"): someone else's uploaded picture under the pointer (a token's
@@ -2316,7 +2331,7 @@
     return { title: cw, edit: () => { openTool('bcoverbtn'); selectCover(c.id); }, items: [
       { t: '{{plain:board.menu.colour}}', run: () => selectCover(c.id) },
       { t: '{{plain:board.menu.duplicate}}', run: () => coverSend({ op: 'place', cover: { sh: c.sh, x: c.x + 1, y: c.y + 1, w: c.w, h: c.h, col: c.col } }) },
-      { t: '{{plain:board.menu.remove}}', run: () => { if (st.coverSel === c.id) st.coverSel = ''; coverSend({ op: 'remove', id: c.id }).then(b => { if (b) toast('{{plain:board.menu.removed what=' + cw + '}}'); paintPanel(); }); } }] };   // (in the server's Undo)
+      { t: '{{plain:board.menu.remove}}', run: () => removeCover(c.id) }] };
   }
   // the map's "Reveal here" while it has fogged cells, "Hide again" while it has fog and clear cells (#866)
   function roomItems(m) {
@@ -2408,7 +2423,7 @@
     if ((e.key === 'Delete' || e.key === 'Backspace') && st.live && st.board) {
       const foes = (st.sel.size ? [...st.sel] : st.pop ? [st.pop.id] : []).map(id => st.board.tokens.find(t => t.id === id)).filter(t => t && t.k === 'f');
       if (st.isDm && foes.length) { e.preventDefault(); removeTokens(foes); return; }
-      if (st.coverSel && coverBoss() && st.panel === 'cover') { e.preventDefault(); const id = st.coverSel; st.coverSel = ''; coverSend({ op: 'remove', id }).then(() => paintPanel()); return; }
+      if (st.coverSel && coverBoss() && st.panel === 'cover') { e.preventDefault(); removeCover(st.coverSel); return; }
     }
     if (e.key === 'Escape' && (st.sel.size || st.selBox) && !st.pop) { selClear(); return; }   // #347
     if (e.key === 'Escape') { if (st.pop) { const id = st.pop.id; closePop(); const el = document.querySelector('.btok[data-id="' + id + '"]'); if (el) el.focus(); } else if (st.mode === 'corners') { st.mode = st.panel === 'maps' ? 'maps' : 'grid'; st.corners = []; paintPanel(); drawAll(); } else if (st.panel) closePanel(); return; }
@@ -2420,7 +2435,7 @@
     if (sc && !(e.target.closest && e.target.closest('.btok'))) {
       const K = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (K) { e.preventDefault(); Object.assign(sc, { x: sc.x + K[0], y: sc.y + K[1] }); drawCovers(); coverSend({ op: 'move', id: sc.id, x: sc.x, y: sc.y }); return; }
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); coverSend({ op: 'remove', id: sc.id }); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeCover(sc.id); return; }
     }
     const tokEl = e.target.closest && e.target.closest('.btok');
     if (!tokEl || !st.board) return;
@@ -2714,7 +2729,7 @@
       nt.sp = Math.max(0, Math.min(40, t.sp + d));
       layout({ place: [nt] }); return;
     }
-    if (act === 'remove') { closePop(); layout({ remove: [t.id] }); }
+    if (act === 'remove') { removeTokens([t]); return; }
     if (act === 'dismiss' && t.k === 's') { closePop(); fxSend({ op: 'remove', id: t.fx }); }
   }
   // a token's new name (#291): an enemy's through the fight (the DM screen shows the same), the rest on the board
@@ -2754,14 +2769,14 @@
   function openPanel(which) {
     roomStop(); putStop();   // a "Reveal here" waiting for its drag ends when a tool opens (#866), a hero waiting for its place too
     if (st.panel === which) { closePanel(); return; }
-    st.lineup = '';
+    st.lineup = ''; st.mapAsk = '';
     st.panel = which; st.mapLib = false; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : which === 'fog' ? 'fog' : ''; st.corners = [];
     if (which === 'tablet') linkStatus();
     st.gridDraft = which === 'grid' ? Object.assign({}, G()) : null;
     closePop(); paintPanel(); drawAll();
   }
   // closing without Save drops the grid draft: the board's own grid shows again
-  function closePanel() { st.panel = ''; st.mode = ''; st.mapLib = false; st.corners = []; st.mapSel = ''; st.lineup = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) { p.hidden = true; p.dataset.at = ''; } drawAll(); }
+  function closePanel() { st.panel = ''; st.mode = ''; st.mapLib = false; st.corners = []; st.mapSel = ''; st.mapAsk = ''; st.lineup = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) { p.hidden = true; p.dataset.at = ''; } drawAll(); }
   // the selected map's Line up part of the Maps panel (#690)
   function lineupRow(m) {
     if (st.lineup !== m.id) return '<p class="small muted">{{board.maps.dragHow}}</p><div class="bprow"><button type="button" class="btn small" data-act="lineup" data-id="' + m.id + '">{{board.maps.lineup}}</button></div>';
@@ -2808,7 +2823,8 @@
       return;
     }
     const rows = st.maps.slice().sort((a, b) => a.order - b.order).map(m => '<li class="bmrow' + (st.mapSel === m.id ? ' sel' : '') + '"><button type="button" class="bmpick" data-act="mapsel" data-id="' + m.id + '">' + esc(mapName(m)) + (m.hidden ? ' <span class="small muted">{{board.maps.hiddenNote}}</span>' : '') + '</button>'
-      + '<span class="bprow"><button type="button" class="btn small" data-act="maphide" data-id="' + m.id + '">' + (m.hidden ? '{{board.maps.show}}' : '{{board.maps.hide}}') + '</button><button type="button" class="btn small" data-act="mapdel" data-id="' + m.id + '">{{board.maps.remove}}</button></span>'
+      + (st.mapAsk === m.id ? '<div class="bmask" role="group" aria-labelledby="bmaskq"><p class="small" id="bmaskq">' + esc('{{plain:board.menu.mapSure name=' + mapName(m) + '}}') + '</p><div class="bprow"><button type="button" class="btn small danger" data-act="mapdelyes" data-id="' + m.id + '">{{board.menu.mapRemove}}</button><button type="button" class="btn small primary" data-act="mapkeep">{{board.menu.keep}}</button></div></div>' : '')
+      + '<span class="bprow"' + (st.mapAsk === m.id ? ' hidden' : '') + '><button type="button" class="btn small" data-act="maphide" data-id="' + m.id + '">' + (m.hidden ? '{{board.maps.show}}' : '{{board.maps.hide}}') + '</button><button type="button" class="btn small" data-act="mapdel" data-id="' + m.id + '">{{board.maps.remove}}</button></span>'
       + (st.mapSel === m.id ? '<label class="bslide"><span>{{board.maps.scale}} <b class="num">' + Math.round(m.scale * 100) + ' %</b></span><input type="range" data-scale="' + m.id + '" min="5" max="400" step="1" value="' + Math.round(m.scale * 100) + '"></label>' + lineupRow(m) : '') + '</li>').join('');
     if (st.mapLib) { libPanel(p); return; }
     p.innerHTML = panelHead('{{board.maps.title}}', { help: true })
@@ -2949,12 +2965,13 @@
     layout({ maps: [place] }).then(ok => { if (ok) toast('{{plain:board.maps.linedUp}}'); });
   }
   // name: a library map's or a ground's (#1039); an upload stays "Map 2", its file's name can be a spoiler. across: their width in squares
-  async function upload(file, spot, name, across) {
-    if (!file) return;
-    const t = toast('{{plain:board.maps.uploading}}'), at = spot || newSpot();
-    const pic = await shrinkPic(file);
+  // lib: a painted map's id in place of a file: the server has that picture already, so it isn't downloaded and sent back
+  async function upload(file, spot, name, across, lib) {
+    if (!file && !lib) return;
+    const t = toast('{{plain:board.maps.uploading}}', 'stay'), at = spot || newSpot();
+    const pic = lib || await shrinkPic(file);
     if (!pic || pic.size > PIC_ROOM) { toast('{{plain:board.maps.tooBig}}', 'bad', t); return; }
-    const fd = new FormData(); if (name) fd.append('name', name); fd.append('file', pic);   // (name first: the server stops reading at the file)
+    const fd = new FormData(); if (name) fd.append('name', name); fd.append(lib ? 'lib' : 'file', pic);   // (name first: the server stops reading at the file)
     try {
       const j = await window.onceSend(pb, '/api/board/map/' + TID, fd);
       // touches the board, so every open board reads the maps again; beside the others, not on top of them (#691)
@@ -2994,9 +3011,9 @@
   }
   // ── The battle map library (#662, Menno 3 Dec): 216 painted maps, web/art/maps/<id>.webp (up to 4096 px a side and under 8 MP, tools/art/upscale_maps.py;
   // no grid in the picture), 320 px thumbs in thumbs/, the list in index.json (tools/art/map_library.py; never in the
-  // service worker's files). Like Ground, a picked map is sent as an ordinary map through upload() and laid on the
+  // service worker's files). A picked map is asked for by its id through upload() (the server reads its own file) and laid on the
   // grid's corner at its size in squares (w × h from the index): nothing new is stored, and the DM moves, hides or
-  // deletes it like any map. The index loads the first time the library opens; a full picture only when it's picked.
+  // deletes it like any map. The index loads the first time the library opens; the full picture never does, only the map made from it.
   let mlib = null;
   function mapLib() {
     if (!mlib) { mlib = { maps: null, v: '', bad: false }; fetch('/art/maps/index.json').then(r => r.ok ? r.json() : null).catch(() => null)
@@ -3067,9 +3084,7 @@
     if (!e || st.maps.length >= MAPS_MAX || st.libBusy) return;
     st.libBusy = true; paintLib();
     try {
-      const r = await fetch(libSrc(id)).catch(() => null), b = r && r.ok ? await r.blob() : null;
-      if (!b) { toast('{{plain:board.msg.notSent}}', 'bad'); return; }
-      const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(new File([b], id + '.webp', { type: 'image/webp' }), at, e.name, +e.w);   // beside the others (#691)
+      const at = newSpot() || { x: G().ox, y: G().oy }, mid = await upload(null, at, e.name, +e.w, id);   // beside the others (#691)
       if (mid) { fit(); st.mapLib = false; }
     } finally { st.libBusy = false; if (st.panel === 'maps') paintPanel(); }
   }
@@ -3229,7 +3244,7 @@
         if (sel && sel.col !== k) { sel.col = k; drawCovers(); coverSend({ op: 'edit', id: sel.id, col: k }); }
         paintPanel(); break;
       }
-      case 'coverdel': if (st.coverSel) { const id = st.coverSel; st.coverSel = ''; coverSend({ op: 'remove', id }).then(() => paintPanel()); } break;
+      case 'coverdel': if (st.coverSel) removeCover(st.coverSel); break;
       case 'closepanel': closePanel(); paintBar(); break;
       case 'join': openJoin(); break;
       case 'pickmap': { const f = $('#bfile'); if (f) { f.value = ''; f.click(); } break; }
@@ -3242,7 +3257,10 @@
       case 'mapcorners': st.mode = 'corners'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
       case 'mapcornersoff': st.mode = 'maps'; st.corners = []; paintPanel(); paintBar(); drawAll(); break;
       case 'maphide': { const m = st.maps.find(x => x.id === b.dataset.id); if (m) layout({ maps: [{ id: m.id, hidden: !m.hidden }] }); break; }
-      case 'mapdel': dropMap(b.dataset.id); break;
+      // deleting takes the map's file, walls and fog for good: it asks first, in the row, as the map's menu does
+      case 'mapdel': { st.mapAsk = b.dataset.id; paintPanel(); const k = $('#bpanel [data-act="mapkeep"]'); if (k) k.focus(); break; }
+      case 'mapkeep': { const id = st.mapAsk; st.mapAsk = ''; paintPanel(); const k = $('#bpanel [data-act="mapdel"][data-id="' + id + '"]'); if (k) k.focus(); break; }
+      case 'mapdelyes': st.mapAsk = ''; dropMap(b.dataset.id); paintPanel(); break;
       case 'ground': ground(b.dataset.id); break;
       case 'choosemap': openPanel('maps');   // an empty map's button: straight to the library, Upload is behind its ← (#1216)
       // falls through
@@ -3483,9 +3501,10 @@
     pointer: h => { tool = h && typeof h.down === 'function' ? h : null; toolPid = null; },
     // the right-click and long-press menu (#538 job 2): add(fn) — fn({sx, sy, w: world point, q: in squares, el}) returns
     // {title, items: [{t, run, h}]} for its thing under the pointer, {also: [items]} for the map's own menu, or null; at(sx, sy, el, touch) opens it there (a
-    // part's own long press); removed(what, run) keeps a removal's way back for the next Undo
+    // part's own long press); removed(what, run) keeps a removal's way back for the next Undo and says so
     menu: Object.freeze({ add: fn => { if (typeof fn === 'function') menuParts.push(fn); }, at: (sx, sy, el, touch) => menuAt(+sx || 0, +sy || 0, el || null, !!touch),
-      removed: (what, run) => { if (typeof run === 'function') removed(String(what || ''), run); } }),
+      removed: (what, run) => { if (typeof run === 'function') removed(String(what || ''), run); },
+      gone: (what, run) => gone(String(what || ''), run) }),   // for what the server's Undo holds too (a wall): the toast's button only
     draw: Object.freeze({
       send: body => pb.send('/api/board/live', { method: 'POST', body: Object.assign({}, body && typeof body === 'object' ? body : {}, { table: TID }) }),
       read: () => pb.send('/api/board/live/' + TID, { method: 'GET' }),

@@ -113,7 +113,7 @@ function itemFacts(it, base){
   const ft = ftToM;
   return [w && (w.dmg+(it.b?' +'+it.b:'')+' '+(w.dt||'').toLowerCase()), w && w.at===2 && ft(w.r)+'/'+ft(w.lr)+' m',
     ar && (ar.arm===4 ? '{{plain:gear.explain.ac bonus='+(ar.ac+(it.b||0))+'}}' : '{{plain:gear.explain.ac2}} '+(ar.ac+(it.b||0))+(ar.arm===1?' {{plain:gear.explain.dex}}':ar.arm===2?' {{plain:gear.explain.dexMax2}}':'')),
-    ar && ar.sd && '{{plain:gear.explain.stealthDisadvantage}}', it.rar, it.mk && it.mk !== '{{plain:gear.explain.wondrousItem}}' && it.mk, it.c, it.w ? '{{plain:gear.explain.kg kg='+lbToKg(it.w)+'}}' : '']
+    ar && ar.sd && '{{plain:gear.explain.stealthDisadvantage}}', it.rar, it.mk && it.mk !== '{{plain:gear.explain.wondrousItem}}' && it.mk, it.c && String(it.c).replace(/\d{4,}/g, fmtN), it.w ? '{{plain:gear.explain.kg kg='+lbToKg(it.w)+'}}' : '']
     .filter(Boolean).join(', ');
 }
 // The inventory entry for a picked item (same shape compact() makes from D&D Beyond), named the way D&D Beyond

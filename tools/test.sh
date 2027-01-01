@@ -36,8 +36,8 @@
 #                               (about 8 minutes)
 #   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Sunday)
-#   --shard=2/4 (server only)   the second of four parts of the server tests (tools/test/shards.js): GitHub runs the parts
-#                               on four machines at once. The parts together are the whole level; lint runs in part 1
+#   --shard=2/4 (server or all) the second of four parts of the level (tools/test/shards.js): GitHub runs the parts
+#                               on as many machines at once. The parts together are the whole level; lint runs in part 1
 #   bash tools/test.sh stress   build, lint, then server stress and edge tests on their own fresh server (opt-in, not in
 #                               "all"; about 2 minutes): tools/test/web/stress.py
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
@@ -54,8 +54,8 @@ for a in "$@"; do case $a in --resume) resume=1;; --parallel) parallel=1;; --sha
 part=${args[0]:-all}
 level=all   # smoke and affected run the "all" path, with t() skipping the tests they didn't pick
 case $part in smoke|affected) level=$part; part=all;; esac
-if [ -n "$shard" ] && ! { [ "$part" = server ] && [ $resume = 0 ] && [[ $shard =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; }; then
-  echo "FAIL --shard=$shard: use it as bash tools/test.sh server --shard=2/4, without --resume"; exit 2; fi
+if [ -n "$shard" ] && ! { { [ "$part" = server ] || [ "$part" = all ]; } && [ "$level" = all ] && [ $resume$parallel = 00 ] && [[ $shard =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; }; then
+  echo "FAIL --shard=$shard: use it as bash tools/test.sh server --shard=2/4 (or all --shard=2/8), without --resume or --parallel"; exit 2; fi
 fail=0
 # Prints a step heading.
 step(){ echo; echo "== $*"; }
@@ -87,10 +87,10 @@ if [ $resume = 1 ]; then
   while IFS=$'\t' read -r c n _ r _; do [ "$c" = "$commit" ] && [ "$r" = pass ] && PASSED[$n]=1; done < "$TIMINGS"
   echo "(resume: ${#PASSED[@]} tests already passed on $commit)"
 fi
-# --shard: which part each server test is in (tools/test/shards.js), and the tests this run came to
+# --shard: which part each test is in (tools/test/shards.js), and the tests this run came to
 declare -A PART=() SEEN=()
 if [ -n "$shard" ]; then
-  parts=$(node tools/test/shards.js "${shard#*/}") || { echo "FAIL tools/test/shards.js"; exit 1; }
+  parts=$(node tools/test/shards.js "${shard#*/}" "$part") || { echo "FAIL tools/test/shards.js"; exit 1; }
   while IFS=$'\t' read -r k n; do PART[$n]=$k; done <<< "$parts"
 fi
 picked_test(){ if [ -n "$shard" ]; then [ "${PART[$1]:-}" = "${shard%/*}" ]; else [ "$level" = all ] || [ -n "${SEL[$1]:-}" ]; fi; }
@@ -115,7 +115,7 @@ t(){ local name=$1 desc=$2; shift 2
   # Shell functions (go_portrait) run as they are: timeout can't start them.
   local lim=(); [ "$(type -t "$1")" = function ] || lim=(timeout --foreground -k 30 "${STEP_MAX:-1800}")
   while :; do
-    "${lim[@]}" "$@" | grep -v '^PASS'; r=${PIPESTATUS[0]}
+    "${lim[@]}" "$@" | awk -v n="$name" -v s0="$(date +%s)" '/^PASS/{c++;next}{print;fflush()}END{srand();printf "(%s: %d checks passed, %d s)\n",n,c,srand()-s0}'; r=${PIPESTATUS[0]}
     if [ ${#lim[@]} -gt 0 ] && { [ "$r" = 124 ] || [ "$r" = 137 ]; }; then
       echo "FAIL $name: still running after ${STEP_MAX:-1800} s, stopped (STEP_MAX; #377)"; break; fi
     [ "$r" = 0 ] && break
@@ -159,7 +159,7 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   art-prompts     the art library's base pack prompts: one per monster, lengths, no banned words (#279)
 #   monster-icons   every SRD monster resolves to its icon or its type icon, drawings clean and small (#289)
 #   npc-item-icons  NPC role and item icons: every role and drawn item family clean and small, every item listed (#331)
-#   shards          each server test is in exactly one part of the split GitHub runs, and the workflows run every part
+#   shards          each test is in exactly one part of the split GitHub runs, and the workflows run every part
 #   map-check       the test map's guard: affected.js orphans fails on a file no map.json rule matches (#785)
 #   esc-lint        sheet text joined into the engine's HTML without esc() (job #62)
 #   table-utils     shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
@@ -176,10 +176,11 @@ node tools/test/affected.js orphans | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 
 #   staff-code-once an emailed staff code sent twice signs in once (#1207)
 #   hurt-note       a player's hit is noted before a DM's save can miss it (#1181)
 #   gates-check     the pipeline's gates: the coverage ratchet's verdicts and the live-release eligibility rules (PIPELINE.md)
+#   cache-check     the workflows save a build cache only before modules are checked out
 #   build-check     scoped ASSET_V in icons.js/feedback.js, sw.js exclusions, and warm incremental build reproducibility
 #   text-check      the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 #                   (the build above already stops on a missing text or changed placeholder)
-LINT_CHECKS="map-check shards gates-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note staff-code-once turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
+LINT_CHECKS="map-check shards gates-check cache-check build-check monsters-check rarity-colours spell-areas art-prompts monster-icons npc-item-icons esc-lint table-utils hurt-note staff-code-once turnspublic prefs-utils gifts-left homebrew-utils mail-take board-utils board-grid board-minis bg-remove board-fx store-clean board-cover board-fog board-walls board-reveal board-names text-check"
 for n in $LINT_CHECKS; do node "tools/test/$n.js" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 record lint $((SECONDS - s0)) "$([ $fail = 0 ] && echo pass || echo fail)" 0
@@ -240,7 +241,7 @@ fi
 # (units-roundtrip: every distance and weight, metric → imperial → metric, on every sheet and tab)
 # (import-fuzz: the D&D Beyond import walked field by field, missing, null, wrong type, huge, odd unicode; about 3 minutes)
 # (roll-close: a roll closed before its dice are in never lands on the next)
-sheet_tests(){ for n in install-ua report-menu smooth-sheet smooth-sheet portrait-zone handout-window breakit-nits motion-review follow-race smoke phone-back notes-dialogs text-safety dice-memory dice-nowebgl header-row header-compact rests combat tips-star gear-fold class-extras rules-392 combos-store combos-custom roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs gear-order gift-merge homebrew-merge party-inv item-effects sync-new-items item-text partial-sync sync-live sync-sections sync-promise spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-fits sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow character-card settings-sync apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes map-library board-dmlike board-party-perf qr-favs tip-tabbar res-fold tip-long giants-might combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags throw-errors render-watchers drag-lists golden monster-audit units-roundtrip import-fuzz roll-close; do t "$n" "$n" node "tools/test/$n.js"; done; }
+sheet_tests(){ for n in install-ua report-menu smooth-sheet smooth-sheet portrait-zone handout-window breakit-nits motion-review follow-race smoke phone-back notes-dialogs text-safety dice-memory dice-nowebgl header-row header-compact rests combat tips-star gear-fold class-extras rules-392 combos-store combos-custom roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs gear-order gift-merge homebrew-merge party-inv item-effects sync-new-items item-text partial-sync sync-live sync-sections sync-promise spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-fits sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow character-card settings-sync apptester03 apptester04 apptester05 apptester06 notch-gap sheet-a11y board-scenes map-library board-dmlike board-party-perf qr-favs tip-tabbar res-fold tip-long giants-might strikes combat-order hp-amount merge-removed scroll-hints session-notes spell-action-tags throw-errors render-watchers drag-lists golden monster-audit units-roundtrip import-fuzz roll-close; do t "$n" "$n" node "tools/test/$n.js"; done; }
 # --parallel: the sheet tests (no PocketBase: lib.js's file server and their own static servers) run beside the web tests, so the
 # fixed waits of one overlap the other's work on 2 cores. Their output goes to a log, shown at the end of the run.
 sheet_pid=; SHEET_LOG="${OUT:-/tmp/sheet-tests}-sheets.log"; SHEET_FAIL="$TIMINGS.sheetfail"
@@ -307,6 +308,7 @@ elif [ -x "$PB_BIN" ]; then
   t boardrolestest "map mode roles (server: the co-DM, the central screen and the spectator board see nothing players don't, a leaked code gets nobody in, #292)" python3 tools/test/web/boardrolestest.py "$B"
   t codmscreentest "the co-DM's DM screen (server: the DM feed, the fight, the turn order and rolls as the DM; the DM journal 403; a player none of it, #419)" python3 tools/test/web/codmscreentest.py "$B"
   t rollowntest "map mode dice (server: typed real-dice rolls checked per die, aimed attacks answer hit or miss only, damage lands in the DM's fight, #248)" python3 tools/test/web/rollowntest.py "$B"
+  t wrongtargettest "a wrong target changed (server: once, before damage landed; aim, damage, change and reroll at the same moment; the row keeps the first aim, #1216)" python3 tools/test/web/wrongtargettest.py "$B"
   t boardhardentest "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)" python3 tools/test/web/boardhardentest.py "$B"
   t serverracetest "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)" python3 tools/test/web/serverracetest.py "$B"
   # not on every push (76 and 133 s; #1231): both run on Sunday (web), in all, and when their code changes (map.json)
@@ -404,7 +406,7 @@ elif [ -x "$PB_BIN" ]; then
   t signuptest "sign-up shows no one's account (a used and an unused address answer alike; #45)" python3 tools/test/web/signuptest.py "$B"
   t oauthtest "outside logins (OAuth2 against a fake provider)" python3 tools/test/web/oauthtest.py "$B"
   t oauthlinktest "linking an outside login (server: only with an emailed code, never another account's login or address; #1083)" python3 tools/test/web/oauthlinktest.py "$B"
-  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-artplaces e2e-party e2e-codes e2e-shared e2e-copy e2e-publicsheet e2e-offline errorreporttest e2e-slowfirst e2e-signout e2e-signinedges e2e-gatein e2e-signinpolish e2e-a11ypages e2e-agents e2e-switchacct e2e-acctswitch e2e-merge e2e-settings e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-loadedges e2e-hproll e2e-dm e2e-dmcampaigns e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-longfight e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-boardwalls e2e-boardvtt e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-campimg e2e-patreon e2e-uploader e2e-itempics e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-linklogin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-textscale e2e-dmtabs e2e-dmfailed e2e-dmfight-ux e2e-dmlegendary e2e-dmremove e2e-dminitlimit e2e-dmturnpass e2e-dmorderlinks e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardbar e2e-boardmenu e2e-boardupload e2e-boardcanvas e2e-fxsync e2e-boardart e2e-boardships e2e-maplib e2e-codmscreen e2e-dmturnadopt e2e-turnsync e2e-boardtokens e2e-boardflip e2e-boardminis e2e-boardhex e2e-boardheight e2e-accountux e2e-boardfront e2e-fightsaves e2e-battery e2e-cleanurls e2e-subs e2e-newplayer e2e-vispick e2e-visquick e2e-homepolish e2e-npcfight e2e-npcs e2e-boardfocus e2e-boardtablet e2e-boardplace e2e-boardpolish e2e-boardpanels e2e-boardtwodm e2e-boardvis e2e-boardroom e2e-dmprefs e2e-boardturnbar e2e-boardwho e2e-boardfindfoes e2e-firstpaint e2e-breakit7 e2e-silentline e2e-fogplace e2e-tabletend e2e-once e2e-seennames e2e-weight; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
+  [ "$part" = server ] || for n in e2e e2e-items e2e-boardtab e2e-artplaces e2e-party e2e-codes e2e-shared e2e-copy e2e-publicsheet e2e-offline errorreporttest e2e-slowfirst e2e-signout e2e-signinedges e2e-gatein e2e-signinpolish e2e-a11ypages e2e-agents e2e-switchacct e2e-acctswitch e2e-merge e2e-settings e2e-look e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-loadedges e2e-hproll e2e-dm e2e-dmcampaigns e2e-dmpressout e2e-dmleaver e2e-enemies e2e-foepic e2e-bgremove e2e-tokenart e2e-monstericons e2e-monstericons-2 e2e-npcicons e2e-itemicons e2e-tables e2e-turns e2e-typedroll e2e-dminit e2e-longfight e2e-board e2e-join e2e-boardhp e2e-privseat e2e-boarddraw e2e-boardnames e2e-foevis e2e-boardfog e2e-boardwalls e2e-boardvtt e2e-hiddenrolls e2e-boardscenes e2e-extras e2e-campaigns e2e-campimg e2e-patreon e2e-uploader e2e-itempics e2e-verifyparty e2e-sync e2e-sync-elsewhere e2e-retry e2e-notequeue e2e-signin-save e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-adminart e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-linklogin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320 e2e-textscale e2e-dmtabs e2e-dmfailed e2e-dmfight-ux e2e-dmlegendary e2e-dmremove e2e-dminitlimit e2e-dmturnpass e2e-dmorderlinks e2e-dmoverview e2e-boardreveal e2e-unhideturns e2e-seatdata e2e-aim e2e-wrongtarget e2e-board-turns e2e-boardcover e2e-boardfx e2e-boardroles e2e-boardbar e2e-boardmenu e2e-boardupload e2e-boardcanvas e2e-fxsync e2e-boardart e2e-boardships e2e-maplib e2e-codmscreen e2e-dmturnadopt e2e-turnsync e2e-boardtokens e2e-boardflip e2e-boardminis e2e-boardhex e2e-boardheight e2e-accountux e2e-boardfront e2e-fightsaves e2e-battery e2e-cleanurls e2e-subs e2e-newplayer e2e-vispick e2e-visquick e2e-homepolish e2e-npcfight e2e-npcs e2e-boardfocus e2e-boardtablet e2e-boardplace e2e-boardpolish e2e-boardpanels e2e-boardtwodm e2e-boardvis e2e-boardroom e2e-dmprefs e2e-boardturnbar e2e-boardwho e2e-boardfindfoes e2e-firstpaint e2e-breakit7 e2e-silentline e2e-fogplace e2e-tabletend e2e-once e2e-seennames e2e-weight; do t "$n" "web $n" node "tools/test/web/$n.js" "$B"; done
   [ "$part" = server ] || t e2e-boardcards "web e2e-boardcards (cards on the map: the DM adds, shows, hides and removes a note and an NPC card, ↶ brings one back; a phone sees a shown card within 2 s, never a hidden one; the viewer at 320 px; #697)" node tools/test/web/e2e-boardcards.js "$B"
   [ "$part" = server ] || t e2e-boardchests "web e2e-boardchests (a chest on the map: the DM puts and shows it, a phone opens it in two taps and picks, the table screen and the stream show the opening by themselves, the last item, offline, Hand out, ↶, keyboard, 320 px; #944)" node tools/test/web/e2e-boardchests.js "$B"
   [ "$part" = server ] || t e2e-handouts "web e2e-handouts (a handout reaches every seated screen within 1 s; the DM journal never does; #339)" node tools/test/web/e2e-handouts.js "$B"
@@ -430,8 +432,15 @@ else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 if [ -n "$sheet_pid" ]; then wait "$sheet_pid"; step "the sheet tests (ran beside the web tests)"; grep -v '^$' "$SHEET_LOG"
   [ "$(cat "$SHEET_FAIL" 2>/dev/null)" = 0 ] || fail=1; fi
 # the coverage ratchet, after every test that feeds it (tools/coverage.js; a sheets run checks the engine part only)
-[ $cov = 1 ] && COVERAGE_REQUIRE="engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')" \
-  t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $([ "$part" = sheets ] && echo engine)
+# In a split, part 1 checks the Go half (it has the Go tests). The engine half needs the sheet tests of every part: each
+# packs its numbers into COVERAGE_PACK, and the workflow's last job joins them and runs the same check.
+covs=$([ "$part" = sheets ] && echo engine)
+if [ -n "$shard" ] && [ $cov = 1 ]; then
+  node tools/coverage.js pack "$shard" "${COVERAGE_PACK:-$COVERAGE_DIR-pack}" || fail=1
+  if [ "${shard%/*}" = 1 ]; then covs=go; PART[coverage]=1; else cov=0; fi
+fi
+[ $cov = 1 ] && COVERAGE_REQUIRE="${covs:-engine$([ "$part" = all ] && [ -x "$PB_BIN" ] && command -v go >/dev/null && echo ' go')}" \
+  t coverage "coverage ratchet (engine in the sheet tests, Go server; PIPELINE.md step 6)" node tools/coverage.js check $covs
 # a part must come to every test the split gives it: one it never reached (renamed, behind a condition) fails here
 for n in "${!PART[@]}"; do [ -n "${SEEN[$n]:-}" ] || { echo "FAIL $n is in the split, but tools/test.sh never came to it"; fail=1; }; done
 summary

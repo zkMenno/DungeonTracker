@@ -83,6 +83,12 @@ const bardButtons = D => [{ label:'🎵 Inspire', n:1, title:'Bardic Inspiration
 const giantOn = () => typeof RES !== 'undefined' && RES.some(r => r.toggle && /^Giant[’']s Might$/.test(r.name) && S.active && S.active[r.key]);
 // its extra die: 1d6, 1d8 from Fighter 10 (Great Stature), 1d10 from Fighter 18 (Runic Juggernaut)
 const giantDie = () => { const l = ((DATA.classes || []).find(c => c.name === 'Fighter') || {}).level || 0; return '1d'+(l >= 18 ? 10 : l >= 10 ? 8 : 6); };
+// one class of this character ({} when it has none), and the class strikes a Cleric or Druid picks from: false once
+// D&D Beyond says the other one (Potent Spellcasting) was picked, else offered (#1250: no real sheet with the choice seen yet)
+const classOf = n => (DATA.classes || []).find(c => c.name === n) || {};
+const strikePick = n => { const o = DATA.classOpts || []; return o.includes(n) || !o.includes('Potent Spellcasting'); };
+// a 2014 domain's Divine Strike has one damage type (War: the weapon's own)
+const DOMAIN_STRIKE = { Life:'Radiant', Twilight:'Radiant', Tempest:'Thunder', Trickery:'Poison', Nature:'Cold, fire or lightning', Forge:'Fire', Order:'Psychic', Death:'Necrotic' };
 const CLASS_MODULES = {
   // ---- Fighter (Battle Master tracked) ----
   Fighter: {
@@ -233,7 +239,7 @@ const CLASS_MODULES = {
     derive: x => { const b = x.lvl('Barbarian'), r = x.act('Rage (Enter)') || x.act('Rage') || x.actRe(/^Rage\b(?!.*Damage)/i), k = x.c.classes.find(c => c.name === 'Barbarian');
       const feats = (k && k.features) || [], has = n => feats.some(f => f.name === n), ws = feats.find(f => /^Wild Surge$/i.test(f.name));
       const wild = b >= 3 && (/Wild Magic/i.test(k && k.sub || '') || !!ws);
-      return { barbarian: b, barbEd: x.ed('Barbarian'), attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''), reckless: b >= 2,
+      return { barbarian: b, barbEd: x.ed('Barbarian'), attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''), reckless: b >= 2, zealot: b >= 3 && /Zealot/.test(k && k.sub || ''),
         frenzy14: b >= 3 && x.ed('Barbarian') === 2014 && /Berserker/.test(k && k.sub || ''),
         rage: { max: (r && r.max) || (b >= 17 ? 6 : b >= 12 ? 5 : b >= 6 ? 4 : b >= 3 ? 3 : 2), used: r ? r.used : 0 },
         wildBarb: wild ? { dc: 8 + x.pb + x.mod.con, backlash: b >= 10 || has('Unstable Backlash'), twice: b >= 14 || has('Controlled Surge'),
@@ -259,10 +265,14 @@ const CLASS_MODULES = {
         // the rage ends (End rage): a 2014 frenzy ends with it and costs one level of exhaustion (§12b S.exh, at most 6)
         end: () => { if (!S.active.frenzy) return ''; const a = Object.assign({}, S.active); delete a.frenzy; S.active = a; S.exh = Math.min(6, (+S.exh || 0) + 1);
           return '<b>Frenzy</b> is over: one level of exhaustion (now '+S.exh+'). A long rest takes one off.'; } } }],
-    // Rage damage on Strength attacks while raging (added automatically); Frenzy on a reckless (advantage) attack
+    // Rage damage on Strength attacks while raging (added automatically); Frenzy on a reckless (advantage) attack; Divine
+    // Fury (Zealot, both editions) on the first hit of your turn, whatever ability it uses (#1250)
     riders: (w, c) => {
-      if (!S.active.rage || w.spell || w.a !== 'str') return [];
-      return [{ key:'rage', label:'Rage', emoji:'🔥', flat:D.rageDmg, auto:true, note:'+'+D.rageDmg+' on Strength attacks while raging.' },
+      if (!S.active.rage || w.spell) return [];
+      const half = Math.floor(D.barbarian / 2), fury = D.zealot ? [{ key:'fury', label:'Divine Fury', emoji:'⚡', dice:'1d6', flat:half, type:'Necrotic or radiant', once:'turn', auto:true, mine:true,
+        note:'While raging, the first creature you hit on each of your turns takes 1d6+'+half+' more, necrotic or radiant'+(D.barbEd === 2014 ? ' (the type you chose for this feature).' : ': you choose.') }] : [];
+      if (w.a !== 'str') return fury;
+      return [...fury, { key:'rage', label:'Rage', emoji:'🔥', flat:D.rageDmg, auto:true, note:'+'+D.rageDmg+' on Strength attacks while raging.' },
         // (the 2024 Frenzy; the 2014 one is the bonus-action attack above, no extra dice)
         D.berserker && !D.frenzy14 && c.mode === 'adv' && { key:'frenzy', label:'Frenzy', emoji:'😤', dice:D.rageDmg+'d6', type:w.dmgType, once:'turn', auto:true, mine:true, note:'You attacked recklessly while raging: the first target you hit this turn takes '+D.rageDmg+'d6 more.' }];
     },
@@ -371,13 +381,18 @@ const CLASS_MODULES = {
     // Divine Smite on a melee weapon hit: one option per slot level with a slot left (2d8 + 1d8 per level above 1st), and
     // one for a Pact Magic slot (#392: any spell slot may pay for it, both editions). 2024: a spell, a bonus action, once a
     // turn. 2014: a class feature, no once-a-turn limit, at most 5d8 (a 4th-level slot or higher).
+    // From Paladin 11 every melee hit adds 1d8 radiant by itself: Improved Divine Smite (2014, weapons), Radiant Strikes
+    // (2024, Unarmed Strikes too) (#1250)
     riders: (w, c) => {
-      if (w.spell || w.ranged || !D.smite) return [];
-      const old = D.palEd === 2014, dice = lv => Math.min(1 + lv, old ? 5 : 99)+'d8';
-      return RES.filter(r => r.spell && !r.freeOf && r.max - S[r.key] > 0).map(r => { const pact = r.key === 'pact';
+      if (w.spell || w.ranged) return [];
+      const old = D.palEd === 2014, name = old ? 'Improved Divine Smite' : 'Radiant Strikes';
+      const every = D.paladin >= 11 && !(old && w.unarmed) ? [{ key:'radiant', label:name, emoji:'☀️', dice:'1d8', type:'Radiant', auto:true, note:'Every hit with a melee weapon'+(old ? '' : ' or an Unarmed Strike')+' deals 1d8 more.' }] : [];
+      if (!D.smite) return every;
+      const dice = lv => Math.min(1 + lv, old ? 5 : 99)+'d8';
+      return every.concat(RES.filter(r => r.spell && !r.freeOf && r.max - S[r.key] > 0).map(r => { const pact = r.key === 'pact';
         return { key: pact ? 'smitepact' : 'smite'+r.slotLevel, group:'smite', once: old ? undefined : 'turn',
           label:'Divine Smite ('+(pact ? 'Pact Magic, ' : '')+'lvl '+r.slotLevel+')', short:'Smite '+(pact ? 'pact ' : '')+'lvl '+r.slotLevel, emoji:'✨', dice: dice(r.slotLevel), type:'Radiant', cost:{ key:r.key, n:1 },
-          note:(old ? 'Right after the hit: spend a ' : 'Bonus action, right after the hit: spend a ')+(pact ? 'Pact Magic slot (level '+r.slotLevel+')' : 'level '+r.slotLevel+' slot')+'. +1d8 more against Fiends and Undead.' }; });
+          note:(old ? 'Right after the hit: spend a ' : 'Bonus action, right after the hit: spend a ')+(pact ? 'Pact Magic slot (level '+r.slotLevel+')' : 'level '+r.slotLevel+' slot')+'. +1d8 more against Fiends and Undead.' }; }));
     },
     longRestNote: 'Lay on Hands refills'
   },
@@ -385,17 +400,18 @@ const CLASS_MODULES = {
     subs: ['Hunter'],   // subclasses with their own tracking (subclassNote, §11); others show as text
     // Extra Attack at 5, Colossus Slayer, free Hunter's Mark casts
     derive: x => { const r = x.lvl('Ranger'), hm = x.act('Hunter’s Mark') || x.act("Hunter's Mark");
-      return { ranger: r, attacksPerAction: r >= 5 ? 2 : 1, colossus: !!x.act('Colossus Slayer'), hmFree: hm ? { max: hm.max, used: hm.used } : null }; },
+      return { ranger: r, attacksPerAction: r >= 5 ? 2 : 1, colossus: !!x.act('Colossus Slayer'), feyWanderer: r >= 3 && x.c.classes.some(c => c.name === 'Ranger' && /Fey Wanderer/.test(c.sub || '')), hmFree: hm ? { max: hm.max, used: hm.used } : null }; },
     // free Hunter's Mark casts, as a spell resource tied to that spell
     resources: D => { const sp = (DATA.spells||[]).find(s => /^Hunter.s Mark$/.test(s.name));
       return [D.hmFree && D.hmFree.max && { key:'hmfree', name:'Hunter’s Mark (free casts)', emoji:'🎯', spell:true, freeOf: sp ? sp.name : 'Hunter’s Mark', max:D.hmFree.max, used:D.hmFree.used,
         short:0, unit:['free cast','free casts'], terms:['Hunter’s Mark',"Hunter's Mark"], ddb:'Actions → Hunter’s Mark' }]; },
-    // Hunter's Mark (added when concentrating on it) and Colossus Slayer on weapon hits
+    // Hunter's Mark (added when concentrating on it), Colossus Slayer and Dreadful Strikes (Fey Wanderer, #1250) on weapon hits
     riders: (w, c) => {
       if (w.spell) return [];
       const marked = /^Hunter.s Mark$/.test(S.conc || '');
       return [{ key:'hm', label:'Hunter’s Mark', emoji:'🎯', dice:'1d6', type:'Force', auto: marked, note: marked ? 'Added: you’re concentrating on Hunter’s Mark. Only against the marked creature.' : 'Only against a creature you’ve marked (cast it as a bonus action first).' },
-        D.colossus && { key:'colossus', label:'Colossus Slayer', emoji:'🗿', dice:'1d8', type:w.dmgType, once:'turn', note:'If the target is already missing any of its Hit Points.' }];
+        D.colossus && { key:'colossus', label:'Colossus Slayer', emoji:'🗿', dice:'1d8', type:w.dmgType, once:'turn', note:'If the target is already missing any of its Hit Points.' },
+        D.feyWanderer && !w.unarmed && { key:'dreadful', label:'Dreadful Strikes', emoji:'👁️', dice: D.ranger >= 11 ? '1d6' : '1d4', type:'Psychic', once:'turn', auto:true, note:'Once a turn, a hit with a weapon deals this much more. A second creature hit in the same turn takes it too: add it there with a tap.' }];
     }
   },
   // ---- Spellcasters (2024 and 2014 rules; D&D Beyond names matched loosely, see the note at the top) ----
@@ -424,6 +440,17 @@ const CLASS_MODULES = {
           ed !== 2014 && { label:'✨ Divine Spark', n:1, title:'Divine Spark', note:'Magic action: point your holy symbol at a creature within 9 m and roll <b>'+D.sparkDice+D.sgn(D.mod.wis)+'</b>. Heal it that much, or it makes a <b>DC '+D.clericDC+' CON save</b> and takes that much Necrotic or Radiant damage (half on a success).' }]
           .concat(D.clericCD.opts.filter(o => !core.test(o.title)).map(o => ({ label:'✨ '+o.title, n:1, title:o.title, note: plainEsc(o.text) })))
           .filter(Boolean) }]; },
+    // Divine Strike (2024: Cleric 7 for who picked it; 2014: some domains from 8) or Tasha's Blessed Strikes (2014 rules): offered,
+    // not added, because the choice can't be read for sure (#1250). One key: a sheet that lists two of them offers one
+    riders: w => {
+      const old = D.clericEd === 2014, k = classOf('Cleric'), has = n => (k.features || []).some(f => f.name === n), up = D.cleric >= 14 ? '2d8' : '1d8';
+      const x = (label, dice, type, note) => [{ key:'strike', label, emoji:'☀️', dice, type, once:'turn', note }];
+      if (!old) return D.cleric >= 7 && !w.spell && !w.unarmed && strikePick('Divine Strike') ? x('Divine Strike', up, 'Necrotic or radiant', 'If you chose Divine Strike: once on each of your turns, a hit with a weapon deals '+up+' more. You choose the type.') : [];
+      if (D.cleric < 8) return [];
+      if (has('Blessed Strikes')) { const sp = w.spell && spellBy(w.name); return !w.spell || (sp && !sp.level) ? x('Blessed Strikes', '1d8', 'Radiant', 'Once until your next turn starts, a hit with a weapon or a cantrip deals 1d8 more.') : []; }
+      const dom = Object.keys(DOMAIN_STRIKE).find(d => new RegExp(d).test(k.sub || ''));
+      return has('Divine Strike') && !w.spell ? x('Divine Strike', up, dom ? DOMAIN_STRIKE[dom] : /War/.test(k.sub || '') ? w.dmgType : '', 'Once on each of your turns, a hit with a weapon deals '+up+' more.') : [];
+    },
     longRestNote: 'all Channel Divinity uses come back'
   },
   Druid: {
@@ -455,6 +482,10 @@ const CLASS_MODULES = {
       D.natRec && { key:'natrec', name:'Natural Recovery', emoji:'🌿', max:D.natRec.max, used:D.natRec.used, short:0, unit:['use','uses'], terms:['Natural Recovery', D.natRec.name], ddb:'Actions → Natural Recovery',
         desc:'During a short rest, get back spent spell slots with a combined level of up to '+D.natRec.budget+' (none of 6th level or higher). Once per long rest.',
         buttons:[{ label:'🌿 Recover slots', n:1, title:'Natural Recovery', recover:{ budget:D.natRec.budget, maxLevel:5 }, note:'Pick the slots to get back: up to <b>'+D.natRec.budget+' slot levels</b> in all, none of 6th level or higher.' }] }],
+    // Primal Strike (2024, Druid 7, for who picked it over Potent Spellcasting): offered, as the Cleric's Divine Strike (#1250)
+    riders: w => { const up = D.druid >= 15 ? '2d8' : '1d8';
+      return D.druidEd !== 2014 && D.druid >= 7 && !w.spell && !w.unarmed && strikePick('Primal Strike') ? [{ key:'primal', label:'Primal Strike', emoji:'🌿', dice:up, type:'Cold, fire, lightning or thunder', once:'turn',
+        note:'If you chose Primal Strike: once on each of your turns, a hit with a weapon or a beast form’s attack deals '+up+' more. You choose the type.' }] : []; },
     longRestNote: 'all Wild Shape uses come back'
   },
   Sorcerer: {
@@ -560,6 +591,13 @@ const CLASS_MODULES = {
       // Bardic Inspiration (counted by D&D Beyond): give a die, and Cutting Words for College of Lore
       'Bardic Inspiration': D => ({ emoji:'🎵', die:D.biDie, terms:['Bardic Inspiration','Cutting Words'], buttons: bardButtons(D) })
     }
+  },
+  // ---- Divine Favor on 2024 rules: no concentration, so its cast (§8b castAt) switches a state on (#1250). The 2014 one goes by
+  // concentration (CONC_HITS, §8), under the same key: never both ----
+  'Divine Favor': {
+    match: c => (c.spells || []).some(s => s.name === 'Divine Favor' && !s.conc),
+    actives: () => [{ key:'favor', chip:'☀️ Divine Favor', off:'End', desc:'<b>+1d4</b> radiant on every hit with a weapon (added for you). Lasts 1 minute.' }],
+    riders: w => S.active.favor && !w.spell && !w.unarmed ? [{ key:'favor', label:'Divine Favor', emoji:'☀️', dice:'1d4', type:'Radiant', auto:true, note:'Every hit with a weapon deals 1d4 more while Divine Favor lasts.' }] : []
   },
   // ---- Species ----
   // Goliath: Large Form as an on/off tracker

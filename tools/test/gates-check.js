@@ -1,10 +1,11 @@
 // The pipeline's gates, without a server or a browser (PIPELINE.md step 6 and 7; one of tools/test.sh's lint checks):
 //   the coverage ratchet's verdicts (tools/coverage.js judge): a part below its baseline minus the slack fails, a small
 //   wobble passes, a part not measured this run never fails, and a check of one part ignores the other;
+//   and the packed parts of a split run count only together;
 //   the live-release rules (tools/release-eligible.js sensitive): each kind of sensitive file stops an automatic release,
 //   ordinary engine, UI, text and test changes don't, and Paris time is read in Paris (the night block);
 //   the lane a branch may take (laneOf): sensitive files leave the fast lane, mixed files ask the reviewer.
-const { judge, SLACK } = require('../coverage.js');
+const { judge, measure, SLACK } = require('../coverage.js');
 const { sensitive, laneOf, parisHour } = require('../release-eligible.js');
 let fails = 0;
 const check = (name, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + name); if (!ok) fails++; };
@@ -21,10 +22,21 @@ check('coverage: a part this run had to measure fails when its data is missing',
 check('coverage: …but not while its baseline is still unset (0)', judge({ go: null }, { go: { pct: 0 } }, null, ['go'])[0].verdict === 'none');
 check('coverage: "check engine" looks at the engine only', JSON.stringify(Object.keys(v({ engine: { pct: 60 }, go: { pct: 1 } }, 'engine'))) === '["engine"]');
 
+// a split run (tools/test/shards.js): the parts' packed numbers count together, and only when all of them are there
+{
+  const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cov-')), file = '/engine/gates-check.js';
+  const pack = (k, spans) => { const d = path.join(tmp, 'in' + k); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'engine-1-1.json'), JSON.stringify({ [file]: { bytes: 10, spans } }));
+    execFileSync('node', [path.join(__dirname, '../coverage.js'), 'pack', k + '/2', path.join(tmp, 'all'), d]); return measure(path.join(tmp, 'all')).engine; };
+  check('coverage: one of two parts is no measurement', pack(1, [[0, 4]]) === null);
+  check('coverage: two parts count together, overlap once', pack(2, [[3, 6], [8, 10]]).per[file] === 80);
+  fs.rmSync(tmp, { recursive: true });
+}
+
 const stops = f => sensitive([f]).length > 0;
 for (const f of ['server/pb_migrations/1733000000_add.js', 'server/pb_hooks/account.pb.js', 'server/js_gate.go', 'src/engine/21-sync.js',
   'src/engine/03-play-state.js', 'web/signed-in.js', 'src/text/legal.json', 'src/text/emails.labels.json', 'Dockerfile',
-  '.github/workflows/deploy.yml', 'package-lock.json', '.githooks/gitleaks.toml', 'tools/release-eligible.js', 'tools/coverage-baseline.json',
+  '.github/workflows/deploy.yml', 'package-lock.json', '.githooks/gitleaks.toml', 'tools/release-eligible.js', 'tools/test/cache-check.js', 'tools/coverage-baseline.json',
   'REVIEW.md', '.claude/agents/dt-review.md', 'web/index.js', 'web/index-account.js', 'web/sheet-boot.js', 'web/admin.js', 'src/admin.html', 'src/site.json',
   'web/stats.js', 'src/head.html', 'web/feedback.js', 'web/error-report.js', 'web/pocketbase.umd.js', 'web/sw.template.js',
   'web/sw-register.js', '.dockerignore', 'tools/deploy-wait.sh', 'tools/verify.sh', 'tools/test/web/secretscan.sh'])

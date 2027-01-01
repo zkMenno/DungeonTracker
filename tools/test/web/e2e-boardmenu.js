@@ -173,6 +173,30 @@ const B = watch.B;
   ok('inside Edit map the menu has no Edit map item', !!m && !m.items.includes('Edit map'), m);
   await db.keyboard.press('Escape'); await db.click('#bdone');
 
+  // ── A removal's own Undo button, and Delete in the Maps panel (31 Dec: the toast named Undo without a button, and the
+  // panel deleted a map with its walls and fog in one tap) ──
+  const undoBtn = '#btoasts .btoast:has-text("removed") button:text-is("Undo")', count = async k => k === 'door' ? db.$$eval('.bdoor', e => e.length) : ((await board())[k] || []).length;
+  for (const [n, k, at] of [['a cover', 'covers', () => mid(db, '.bcover')], ['a sticker', 'stickers', () => mid(db, '.bstk')], ['a door', 'door', () => mid(db, '.bdoor')]]) {
+    const had = await count(k); await right(db, await at()); await pickItem(db, 'Remove');
+    const less = await eventually(async () => await count(k) === had - 1), btn = await db.waitForSelector(undoBtn, { timeout: 3000 }).then(() => true, () => false);
+    ok(n + ' removed: the message has an Undo button', had > 0 && less && btn, [had, less, btn]);
+    await db.click(undoBtn).catch(() => {}); ok('…which brings it back, once', await eventually(async () => await count(k) === had), [had, await count(k)]);
+  }
+  // the token's own card takes it off the same way; somebody placed it again meanwhile: Undo leaves it there (review, 31 Dec)
+  const gob = async () => (await board()).tokens.find(x => x.id === 'bmgob1'), off = async () => { const g = await gob(); await centre(g.x * 100 + 50, g.y * 100 + 50); await db.click(tok('bmgob1')); await db.click('#bpop [data-act="remove"], .bpop [data-act="remove"]'); await db.waitForSelector(undoBtn, { timeout: 5000 }).catch(() => {}); };
+  const was = await gob(); await off(); ok('Take off the map in the goblin\'s card: it goes, with an Undo button', !(await gob()) && await db.isVisible(undoBtn));
+  await db.click(undoBtn).catch(() => {}); ok('…which puts it back where it was', await eventually(async () => { const g = await gob(); return g && g.x === was.x && g.y === was.y; }));
+  await off(); await call(d, '/api/board/layout', { table: tid, place: [Object.assign({}, was, { x: was.x + 3, y: was.y + 1 })] }); await until(db, () => !!document.querySelector('.btok[data-id="bmgob1"]'));
+  await db.click(undoBtn).catch(() => {}); await new Promise(r => setTimeout(r, 1000)); { const g = await gob(); ok('…placed elsewhere by the DM\'s other screen meanwhile: Undo doesn\'t move it', g && g.x === was.x + 3, g); }
+  { const n = await count('covers'); await right(db, await mid(db, '.bcover')); await pickItem(db, 'Remove'); await db.waitForSelector(undoBtn); await db.click('#bundo'); await eventually(async () => await count('covers') === n);
+    await db.click(undoBtn).catch(() => {}); await new Promise(r => setTimeout(r, 1000)); ok('a cover brought back with ↶: its message\'s Undo doesn\'t lay a second', await count('covers') === n, [n, await count('covers')]); }
+  await watch.tool(db, '#bmapsbtn'); await db.click('#bpanel [data-act="mapdel"]');
+  ok('Delete in the Maps panel asks first, with the focus on Keep it', await until(db, () => /for good\?/.test((document.querySelector('#bmaskq') || {}).textContent || '') && document.activeElement.dataset.act === 'mapkeep') && await db.$$eval('#bmaps img', e => e.length) === 1);
+  { const f = watch.shot('boardmapask-1280.png'); await db.screenshot({ path: f }); shots.push(f); }
+  await db.click('#bpanel [data-act="mapkeep"]');
+  ok('…Keep it leaves the map, the focus back on Delete', await db.$$eval('#bmaps img', e => e.length) === 1 && await db.evaluate(() => document.activeElement.dataset.act === 'mapdel' && !document.querySelector('#bmaskq')));
+  await db.click('#bdone');
+
   // ── Long press (touch): the DM's phone, then Pip's ──
   const hold = async (p, at) => { const cdp = await p.context().newCDPSession(p);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(at.x), y: Math.round(at.y) }] });
@@ -202,6 +226,8 @@ const B = watch.B;
   m = await hold(ap, await mid(ap, tok('bmgob1')));
   ok('Pip\'s long press on the goblin: no DM items', !!m && !m.items.some(x => /Remove|Hide|Bigger|Smaller/.test(x)), m);
   await ap.keyboard.press('Escape');
+  await watch.tool(db, '#bmapsbtn'); await db.click('#bpanel [data-act="mapdel"]'); await db.click('#bpanel [data-act="mapdelyes"]');
+  ok('Delete the map in that question deletes it', await until(db, () => !document.querySelector('#bmaps img')));
 
   console.log('screenshots: ' + shots.join(' '));
   const errs = [].concat(db.errs, dp.errs, ap.errs);
