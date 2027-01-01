@@ -71,20 +71,25 @@ const B = watch.B;
 
   // ── 1. Your turn on your phone ──
   ok('the DM starts the order on Corwin', (await setTurns(0, 1, L3)).s === 200);
-  await a.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
-  let bn = await banner(a);
-  ok('Pip\'s sheet: "You\'re next" banner', !!bn && /next/.test(bn.cls) && /You’re next/.test(bn.txt), bn);
-  ok('Pip\'s phone buzzes once (short)', JSON.stringify(await buzz(a)) === '[90]', await buzz(a));
   await h.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
-  bn = await banner(h);
+  let bn = await banner(h);
   ok('Corwin\'s board: "Your turn!" banner', !!bn && /mine/.test(bn.cls) && /Your turn!/.test(bn.txt), bn);
   ok('Corwin\'s board buzzes twice', JSON.stringify(await buzz(h)) === '[[180,90,180]]', await buzz(h));
+  await shown(h, '#turnalert');
+  { const f = watch.shot('extras-yourturn-board-1280-light.png'); await h.screenshot({ path: f }); console.log('screenshot: ' + f); }
+  // (the sheet calls nobody before the DM's first Next turn, #1326: the goblin's turn, then Corwin's in round 2)
+  await a.waitForFunction(() => TR.turns && TR.turns.cur === 0, null, { timeout: 8000 }).catch(() => {});
+  ok('Pip\'s sheet: nothing yet', !(await banner(a)) && !(await buzz(a)).length, await buzz(a));
+  await setTurns(2, 1, L3); await setTurns(0, 2, L3);
+  await a.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
+  bn = await banner(a);
+  ok('Pip\'s sheet: "You\'re next" banner', !!bn && /next/.test(bn.cls) && /You’re next/.test(bn.txt), bn);
+  ok('Pip\'s phone buzzes once (short)', JSON.stringify(await buzz(a)) === '[90]', await buzz(a));
   ok('the DM\'s board shows no banner and doesn\'t buzz', !(await banner(d)) && !(await buzz(d)).length);
   await shown(a, '#turnalert');
   { const f = watch.shot('extras-next-390-light.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
-  { const f = watch.shot('extras-yourturn-board-1280-light.png'); await h.screenshot({ path: f }); console.log('screenshot: ' + f); }
   await clear(a); await clear(h);
-  ok('next turn: Pip', (await setTurns(1, 1, L3)).s === 200);
+  ok('next turn: Pip', (await setTurns(1, 2, L3)).s === 200);
   await a.waitForSelector('#turnalert.mine', { timeout: 8000 }).catch(() => {});
   bn = await banner(a);
   ok('Pip\'s sheet: "Your turn!" banner', !!bn && /mine/.test(bn.cls) && /Your turn!/.test(bn.txt), bn);
@@ -93,21 +98,21 @@ const B = watch.B;
   { const f = watch.shot('extras-yourturn-390-dark.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
   await a.emulateMedia({ colorScheme: 'light' });
   await a.click('#turnalert .x'); ok('✕ closes the banner', !(await banner(a)));
-  // round 2 with a Hidden enemy between Corwin and Pip: the players' list has Corwin, Pip; the hidden row shows only on its turn
+  // round 3 with a Hidden enemy between Corwin and Pip: the players' list has Corwin, Pip; the hidden row shows only on its turn
   await clear(a);
   const L2 = [{ n: 'Corwin', t: 18, c: h.cid }, { n: 'Pip', t: 12, c: a.cid }];
-  ok('round 2, Corwin', (await setTurns(0, 2, L2)).s === 200);
+  ok('round 3, Corwin', (await setTurns(0, 3, L2)).s === 200);
   await a.waitForSelector('#turnalert.next', { timeout: 8000 }).catch(() => {});
   ok('Pip: "You\'re next" once', (await buzz(a)).length === 1, await buzz(a));
   await clear(a);
-  ok('the hidden enemy\'s turn', (await setTurns(1, 2, [L2[0], { n: 'A hidden figure', t: null }, L2[1]])).s === 200);
+  ok('the hidden enemy\'s turn', (await setTurns(1, 3, [L2[0], { n: 'A hidden figure', t: null }, L2[1]])).s === 200);
   await a.waitForFunction(() => TR.turns && TR.turns.cur === 1, null, { timeout: 8000 }).catch(() => {});
   // (the banner would be made in the same task as the new order: nothing to wait for)
   ok('the hidden figure\'s turn buzzes nothing new on Pip\'s phone', !(await banner(a)) && !(await buzz(a)).length, await buzz(a));
   // ☰ → Your turn alerts → Off
   await a.evaluate(() => setTurnAlert('off'));
   ok('the setting is saved on the device', await a.evaluate(() => localStorage.getItem('dt-turn-alert')) === 'off');
-  ok('Pip\'s turn again', (await setTurns(2, 2, [L2[0], { n: 'A hidden figure', t: null }, L2[1]])).s === 200);
+  ok('Pip\'s turn again', (await setTurns(2, 3, [L2[0], { n: 'A hidden figure', t: null }, L2[1]])).s === 200);
   await a.waitForFunction(() => TR.turns && TR.turns.cur === 2, null, { timeout: 8000 }).catch(() => {});
   ok('alerts off: no banner, no buzz', !(await banner(a)) && !(await buzz(a)).length);
   await a.evaluate(() => setTurnAlert('on'));
