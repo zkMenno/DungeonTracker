@@ -1322,7 +1322,7 @@
     }
     else el.textContent = mine ? (r.dashed ? '{{plain:board.turn.yourMoveDashed n=' + n + '}}' : '{{plain:board.turn.yourMove n=' + n + '}}')
       : (r.dashed ? '{{plain:board.turn.theirMoveDashed who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMove who=' + info(t).name + ' n=' + n + '}}');
-    el.classList.toggle('mine', !!mine); el.hidden = false; if (mine) { myMove = el.textContent; alertMove(); }
+    el.hidden = false; if (mine) { myMove = el.textContent; alertMove(); }
   }
 
   // ── Game moments: BOARD.fx events, all from noticeChanges() (#253) ───────────────────────────────────────

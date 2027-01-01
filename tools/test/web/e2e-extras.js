@@ -70,6 +70,7 @@ const B = watch.B;
   const clear = p => p.evaluate(() => { window.__buzz.length = 0; const el = document.querySelector('#turnalert'); if (el) el.remove(); });
 
   // ── 1. Your turn on your phone ──
+  await setTurns(2, 1, L3); await h.waitForSelector('#turnalert.next', { timeout: 8000 }).catch(() => {}); await clear(h); await clear(a);   // (the map calls nobody before the first Next turn, #1334)
   ok('the DM starts the order on Corwin', (await setTurns(0, 1, L3)).s === 200);
   await a.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
   let bn = await banner(a);

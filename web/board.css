@@ -171,6 +171,7 @@ body.mode-grid .bgrid{background-color:var(--brass)}
   .btitle{position:fixed;top:calc(var(--topin) + 44px + 1.25rem);left:calc(env(safe-area-inset-left) + 92px);right:calc(env(safe-area-inset-right) + 12px);width:fit-content;max-width:calc(100vw - 104px);box-sizing:border-box}
   .btitle h1,.btitle p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .btitle h1{font-size:var(--fs-ui)}
+  body:has(#bturnbar[hidden]) .bmove{white-space:normal;text-wrap:balance}   /* a long name: two lines, not cut (#1334) */
 }
 .bconn{margin-left:auto;background:#7A4B00;color:#FFF6E6;border-radius:999px;padding:6px 14px;font-weight:700;font-size:var(--fs-small);flex:none}
 .blocknote{position:fixed;top:calc(var(--topin) + 64px);left:50%;transform:translateX(-50%);margin:0;background:var(--surface);border-radius:999px;padding:6px 14px;
@@ -247,8 +248,12 @@ body:has(#bturnbar:not([hidden])) .btitle{min-width:80px;flex-shrink:4}
 body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:641px){ .btbround{min-width:7.5em} }
 @media (max-width:1200px){ body:has(#bturnbar:not([hidden])) .bcl .bb:not(.btbnext) .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  body:has(#bturnbar:not([hidden])) .bcl .bb{padding:0 12px}
-  body:has(#bturnbar:not([hidden])) .bedit{display:none} }   /* no room for both: it pushed Next turn aside; Done says it too (#1334) */
+  body:has(#bturnbar:not([hidden])) .bcl .bb{padding:0 12px} }
+/* while the map is edited the table's name gives its room to the turn, so the strip never runs under Saved; its message and the DM Tools
+   line hang at its left, clear of the panel (#1334) */
+body.editmap:has(#bturnbar:not([hidden])) .btitle{flex:1 1 80px;max-width:max-content}
+@media (min-width:901px){ body.editmap .btbnotes{right:auto;left:0;align-items:flex-start} body.editmap .btbnotes p{text-align:left} }
+@media (min-width:901px) and (max-width:1200px){ body.editmap .btbnotes{max-width:235px} }
 .btbnotes{position:absolute;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;width:max-content;max-width:min(360px,calc(100vw - 24px))}
 .btbnotes p{margin:0;padding:6px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--line);text-align:right;overflow-wrap:anywhere}
 .btbnotes p[hidden]{display:none}
@@ -269,8 +274,9 @@ body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:
 @media (max-width:340px){ .btbround{font-size:var(--fs-mini)} }   /* 320 px: a name of usual length is whole */
 /* 200 % text: the turn line runs on, three lines at the most; the name was cut away to nothing (#1273) */
 @media (max-width:15em){ .btbround:has(.turnnm){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:normal;text-align:left;overflow-wrap:anywhere}
-  .btitle p:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}   /* …and a player's, with your own move (#1334); somebody else's move took half the screen */
-  .btitle p.bmove:not(.mine){display:none} }
+  .btitle p:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
+  body:has(#bround:not([hidden])) .btitle h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body:has(#bround:not([hidden])) .bempty{display:none} }   /* …and a player's (#1334): in a fight the turn and the move get the card, and the map the room of the no-map note */
 /* a tablet upright (641–900 px): the strip on its own row under the top bar, as on phones (#1029: it squeezed the name to
    one letter and Undo lay over Next turn); what sits there moves one row down */
 @media (min-width:641px) and (max-width:900px){

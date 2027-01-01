@@ -215,6 +215,7 @@ const B = watch.B, { ok, call } = watch;
     for (const w of [1440, 1280, 1024, 768]) { await d.setViewportSize({ width: w, height: 800 }); await frames(); const at = () => d.evaluate(() => { const r = document.querySelector('[data-act=turnnext]').getBoundingClientRect(); return [r.left, r.top, r.right]; });
       const was = await at(); await watch.tool(d, '#bcoverbtn'); await until(d, () => !document.querySelector('#bdone').hidden); await frames(); const now = await at();
       ok('#1334. ' + w + ': Next turn stays in place when Build opens, inside its strip', was.every((x, i) => Math.abs(x - now[i]) < 1) && await d.evaluate(() => document.querySelector('[data-act=turnnext]').getBoundingClientRect().right <= document.querySelector('#bturnbar').getBoundingClientRect().right), { was, now });
+      ok('#1334. ' + w + ': …with the whole "Goblin 2", its number too', await d.evaluate(() => { const n = document.querySelector('.btbround .turnnm'); return n.textContent === 'Goblin 2' && n.scrollWidth <= n.clientWidth; }));
       await d.click('#bdone'); await until(d, () => document.querySelector('#bdone').hidden); }
     await d.setViewportSize({ width: 1280, height: 800 }); await frames();
     for (const z of [0.56, 1, 2]) { const r = await d.evaluate(z => { const s = BOARD.state().tokens.find(t => t.id === 'skel1'), c = BOARD.geom.sqToWorld(s.x, s.y); BOARD.view.set({ z, cx: c.x, cy: c.y, sx: 640, sy: 400 });
@@ -229,7 +230,7 @@ const B = watch.B, { ok, call } = watch;
     await tab.screenshot({ path: watch.shot('boardturnbar-tablescreen-390.png') }); await tab.setViewportSize({ width: 1024, height: 768 });
     { const cdp = await a.context().newCDPSession(a); await cdp.send('Page.enable'); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await a.setViewportSize({ width: 320, height: 640 });
       await a.evaluate(() => { const e = document.querySelector('#turnalert'); if (e) e.remove(); }); await a.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-      const g = await gap(a); ok('#1334. 320 px with 200 % text: the whole name of whose turn it is, and the note under the card', g.name === 'Pip' && g.w > 20 && g.lines <= 1 && g.gap >= 8, g);
+      const g = await gap(a); ok('#1334. 320 px with 200 % text: the whole name of whose turn it is, and no note over the map', g.name === 'Pip' && g.w > 20 && g.lines <= 1 && !g.h, g);
       await a.screenshot({ path: watch.shot('boardturnbar-320-200.png') }); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await a.setViewportSize({ width: 390, height: 844 }); }
     for (let i = 0; i < 6 && !/Goblin 2/.test(await text(d, '#bturnbar .btbround')); i++) { const k = await text(d, '#bturnbar .btbround'); await d.click('#bturnbar [data-act=turnnext]'); await until(d, k => document.querySelector('.btbround').textContent !== k && !document.querySelector('[data-act=turnnext]').disabled, k); }
 

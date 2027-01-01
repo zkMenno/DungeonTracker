@@ -58,7 +58,7 @@ const B = watch.B;
   ok('the DM\'s fight is saved', (await call(d, '/api/foes/fight', { table: tid, fight })).s === 200);
   ok('the board opens', (await call(d, '/api/board/open', { table: tid })).s === 200);
   ok('the DM places Pip, Corwin and the goblin', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: a.cid, x: 2, y: 2, sp: 6 }, { k: 'c', id: h.cid, x: 6, y: 2, sp: 6 }, { k: 'f', id: 'gobc1', x: 30, y: 2, sz: 1, sp: 6 }] })).s === 200);
-  const since = Date.now() - 1000, turnsAt = cur => ({ since, round: 1, cur, list: [{ n: 'Pip', t: 18, c: a.cid }, { n: 'Corwin', t: 12, c: h.cid }, { n: 'Goblin 1', t: 9 }] });
+  const since = Date.now() - 1000, turnsAt = (cur, round = 1) => ({ since, round, cur, list: [{ n: 'Pip', t: 18, c: a.cid }, { n: 'Corwin', t: 12, c: h.cid }, { n: 'Goblin 1', t: 9 }] });
   let turns = turnsAt(0);
   ok('the DM starts the turn order on Pip', (await call(d, '/api/tables/turns', { table: tid, turns })).s === 200);
 
@@ -229,7 +229,7 @@ const B = watch.B;
   // ── Reduced motion (Corwin's laptop): a natural 1 shows MISS fading in place, no line, no shake ──
   await h.emulateMedia({ reducedMotion: 'reduce' });
   for (const p of [a, h]) await p.evaluate(() => { __add.length = 0; __anim.length = 0; });
-  turns = turnsAt(0); await call(d, '/api/tables/turns', { table: tid, turns });
+  turns = turnsAt(0, 2); await call(d, '/api/tables/turns', { table: tid, turns });
   // #861: "Your turn!" on Pip's phone (390) leaves ← Home, Undo and Full screen free; the title card stays off them and the rail
   await a.waitForSelector('#turnalert', { timeout: 5000 }).catch(() => {});
   { const o = await overlaps(a, '#turnalert', ['.bback', '#bundo', '.bfs', '#bbar']);
@@ -289,7 +289,7 @@ const B = watch.B;
   }
 
   // ── Screenshots: the reach on laptop and phone, light and dark ──
-  turns = turnsAt(1); await call(d, '/api/tables/turns', { table: tid, turns });
+  turns = turnsAt(1, 2); await call(d, '/api/tables/turns', { table: tid, turns });
   const shots = [];
   for (const [p, name, size] of [[h, '1280', { width: 1280, height: 800 }], [a, 'phone-390', { width: 390, height: 844 }]]) {
     await p.emulateMedia({ reducedMotion: 'no-preference' });
