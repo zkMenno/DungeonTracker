@@ -617,10 +617,10 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     const had = u.turnsOf(T); ended = u.endOf(T);
     if (send ? !u.turnsFresh(send, had, ended) : base !== null && turns && had && had.since === turns.since && Number(had.at) > base) { moved = { turns: had }; return; }
     if (!turns && !had && (ended || !(send && send.ends))) return;   // ended already: its note stays
-    // a paused fight (#1234) goes on only on purpose, and nothing but its own End fight or a New fight that knew of it (from) ends it: any other
+    // a paused fight (#1234) goes on only on purpose, and nothing but its own End fight or a New fight ends it, one pressed just now (since is its press) or one that knew of it (from): any other
     // order or End is from a device that slept through the break, which learns here that its fight is over
     const paused = u.pausedOf(tx, T), own = paused && (turns ? turns.since : num(b.ends)) === paused.since;
-    if (paused && !(own ? !turns || num(b.goon) === paused.at : !!send && send.from.indexOf(paused.since) >= 0)) { ended = { of: paused.since, at: paused.at, id: 0 }; moved = { turns: null }; return; }
+    if (paused && !(own ? !turns || num(b.goon) === paused.at : !!send && (send.from.indexOf(paused.since) >= 0 || (turns && b.goon === undefined && Array.isArray(b.from) && Math.abs(Date.now() - turns.since) < 3600000)))) { ended = { of: paused.since, at: paused.at, id: 0 }; moved = { turns: null }; return; }
     // one that went on has rows whose rolls are gone: a page from before #1234 would send it without them
     if (turns && had && had.since === turns.since && !(dm && dm.kept)) { const o = u.fightOf(tx, T).order; if (o && o.kept && o.since === had.since) { old = true; return; } }
     // the server's times only rise, so they tell which of two changes came last, also within one millisecond

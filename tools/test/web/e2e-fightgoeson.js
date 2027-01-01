@@ -129,6 +129,13 @@ const B = watch.B, { ok, call, until } = watch;
   await open(fresh); await until(fresh, () => !!document.querySelector('#dmgoon')); await until(l, () => !!document.querySelector('#dmgoon'));
   await fresh.route('**/api/tables/turns', r => r.abort()); await fresh.click('#dmfight'); await l.click('#dmgoon'); await settled(async () => await turns()); const old = (await turns()).since; await fresh.unroute('**/api/tables/turns'); await fresh.evaluate(() => dispatchEvent(new Event('online')));
   ok('New fight on a new device, pressed without a connection while the DM goes on: the new fight wins, and it is empty', await settled(async () => { const v = await turns(); return v && v.since !== old && !v.list.length; }) && await until(l, () => !document.querySelector('#dmturns .dmturnl li')), [old, await turns(), await rows(l)]);
+  // a new device on a slow line: New fight is tapped before the paused fight has been read
+  await c.goto(B + '/dm.html?table=' + tid + '#combat'); await init(p, 5); await settled(async () => ((await fight()).turns_dm || { list: [] }).list.length >= 1);
+  await week(); const was = (await fight()).turns_dm.since; for (const x of [l, c, fresh]) await x.goto('about:blank');
+  const slow = await page({ cookies: [], origins: laptop.origins.map(o => Object.assign({}, o, { localStorage: o.localStorage.filter(x => !/^dm-/.test(x.name)) })) }, { width: 1280, height: 900 }); let read = null; await slow.route('**/api/tables/turns/dm*', async r => { await new Promise(go => { read = go; }); await r.continue().catch(() => {}); });
+  await open(slow); await settled(async () => read); const noBtn = !await slow.$('#dmgoon'); await slow.click('#dmfight');
+  ok('New fight tapped before the paused fight is read: it is taken', noBtn && await settled(async () => { const v = await turns(); return v && v.since !== was; }), [noBtn, await turns()]);
+  read(); await slow.waitForTimeout(800); ok('…and the late answer brings no button and changes nothing', !await slow.$('#dmgoon') && !!await slow.$('#dmend') && (await turns()).since !== was);
   ok('no errors on the pages', !all.some(x => x.errs.length), all.map(x => x.errs));
   await b.close();
 })().catch(e => { console.log('FAIL ' + (e.stack || e)); process.exit(1); });
