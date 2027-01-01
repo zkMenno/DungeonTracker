@@ -136,7 +136,7 @@
     "signIn": "Text: Sign In",
     "signIn2": "Text: Sign in",
     "createYourAccount": "Text: Create your account",
-    "welcomeBack": "Text: Welcome back",
+    "welcomeBack": "Title of the sign-in card, for new and returning players (the card can't know which)",
     "startYourAdventure": "Text: Start your adventure",
     "signInAndWe": "Text: Sign in and we’ll add your character straight away.",
     "newHereSigningIn": "Text: New here? Signing in makes your account. No password needed.",
