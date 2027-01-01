@@ -253,7 +253,8 @@ body:has(#bturnbar:not([hidden])) .btitle :is(h1,p){white-space:nowrap;overflow:
    line hang at its left, clear of the panel (#1334) */
 body.editmap:has(#bturnbar:not([hidden])) .btitle{flex:1 1 80px;max-width:max-content}
 @media (min-width:901px){ body.editmap .btbnotes{right:auto;left:0;align-items:flex-start} body.editmap .btbnotes p{text-align:left} }
-@media (min-width:901px) and (max-width:1200px){ body.editmap .btbnotes{max-width:235px} }
+@media (min-width:901px) and (max-width:1200px){ body.editmap .btbnotes{max-width:190px} }
+@media (min-width:901px) and (max-width:1000px){ body:has(#bturnbar:not([hidden])) .bedit{display:none} }   /* no room for the chip too: it pushed Next turn aside */
 .btbnotes{position:absolute;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;width:max-content;max-width:min(360px,calc(100vw - 24px))}
 .btbnotes p{margin:0;padding:6px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--line);text-align:right;overflow-wrap:anywhere}
 .btbnotes p[hidden]{display:none}
@@ -275,8 +276,8 @@ body.editmap:has(#bturnbar:not([hidden])) .btitle{flex:1 1 80px;max-width:max-co
 /* 200 % text: the turn line runs on, three lines at the most; the name was cut away to nothing (#1273) */
 @media (max-width:15em){ .btbround:has(.turnnm){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:normal;text-align:left;overflow-wrap:anywhere}
   .btitle p:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
-  body:has(#bround:not([hidden])) .btitle h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  body:has(#bround:not([hidden])) .bempty{display:none} }   /* …and a player's (#1334): in a fight the turn and the move get the card, and the map the room of the no-map note */
+  body:has(#bround:not([hidden])) .btitle h1,body:has(#bmove:not([hidden])) #bround{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body:has(#bround:not([hidden])) .bempty{display:none} }   /* …and a player's (#1334): in a fight the turn gets the card, or the move line, which names who it is, so the tokens stay in sight; the map gets the no-map note's room */
 /* a tablet upright (641–900 px): the strip on its own row under the top bar, as on phones (#1029: it squeezed the name to
    one letter and Undo lay over Next turn); what sits there moves one row down */
 @media (min-width:641px) and (max-width:900px){
@@ -606,6 +607,8 @@ body.drawing .bstage{cursor:crosshair}
   .turnalert.pre{transform:translateY(-8px)}
   .turnalert .small{text-wrap:balance}
 }
+/* …and up to a tablet's width the card goes while the banner lies over it: its edges stuck out in pieces (#1334) */
+@media (max-width:900px){ body:has(#turnalert) .btitle{opacity:0} }
 /* in a fight the title card has the turn lines too: the notes under it go lower (#861), under three lines at any text size, so they
    keep their place when the move line goes; under the whole card (--cardh, web/board.js shell) when large text makes it taller (#1334) */
 @media (max-width:640px){ body:has(#bround:not([hidden])) .bempty,body:has(#bround:not([hidden])) .blocknote{top:max(calc(var(--topin) + 64px + 5.25rem),calc(var(--topin) + 56px + 1.25rem + var(--cardh,0px)))} }
@@ -676,6 +679,7 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
    inside its own tile: gold for whose turn it is (no ▶), a dashed line for the next, white for the one that is open or picked. Not by colour alone (#1171): the gold tile has square corners, one of them dark */
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain) :is(.bhp,.bconds,.bht),#btokens.sm .sgn.tight.active::before{display:none}
 @media (pointer:coarse){ #btokens.sm .bsz{display:none} }   /* a speck beside the neighbour; the card has the sizes */
+#btokens.dots .bconds{display:none}   /* 7 px icons over the token's letter: neither could be read; the card has them (#1334) */
 #btokens.sm .bsz{pointer-events:auto}
 :is(#btokens.dots .sgn.tight,#btokens.sm .sgn.tight.plain).next .bface{box-shadow:0 0 0 calc(1px * var(--iz,1)) #1b1409;outline:calc(1px * var(--iz,1) + .6px) dashed #fff;outline-offset:calc(-1.5px * var(--iz,1))}
 #btokens.sm:not(.dots) .sgn.tight.plain.next .bface{outline-width:calc(2px * var(--iz,1) + .6px);outline-offset:calc(-2px * var(--iz,1))}

@@ -212,9 +212,11 @@ const B = watch.B, { ok, call } = watch;
       await d.click('#bturnbar [data-act=turnback]'); ok('#1334. the answer before the live record: the archpriest rings, with the DM Tools line', await ring('arch1', true));
       await d.click('#bturnbar [data-act=turnnext]'); ok('#1334. …then Goblin 2, without it', await ring('gobc2', false));
       await d.evaluate(() => { window.__deaf = false; }); }
-    for (const w of [1440, 1280, 1024, 768]) { await d.setViewportSize({ width: w, height: 800 }); await frames(); const at = () => d.evaluate(() => { const r = document.querySelector('[data-act=turnnext]').getBoundingClientRect(); return [r.left, r.top, r.right]; });
+    for (const w of [1440, 1280, 1024, 920, 768]) { await d.setViewportSize({ width: w, height: 800 }); await frames(); const at = () => d.evaluate(() => { const r = document.querySelector('[data-act=turnnext]').getBoundingClientRect(); return [r.left, r.top, r.right]; });
       const was = await at(); await watch.tool(d, '#bcoverbtn'); await until(d, () => !document.querySelector('#bdone').hidden); await frames(); const now = await at();
       ok('#1334. ' + w + ': Next turn stays in place when Build opens, inside its strip', was.every((x, i) => Math.abs(x - now[i]) < 1) && await d.evaluate(() => document.querySelector('[data-act=turnnext]').getBoundingClientRect().right <= document.querySelector('#bturnbar').getBoundingClientRect().right), { was, now });
+      if (w > 900) { const o = await d.evaluate(() => { const f = document.querySelector('.btbfoe'), was = f.hidden; f.hidden = false; const r = f.getBoundingClientRect(), p = document.querySelector('.bpanel:not([hidden])').getBoundingClientRect(); f.hidden = was; return { line: r.right, panel: p.left }; });
+        ok('#1334. ' + w + ': …and the DM Tools line would end before the open panel', o.line <= o.panel, o); }
       ok('#1334. ' + w + ': …with the whole "Goblin 2", its number too', await d.evaluate(() => { const n = document.querySelector('.btbround .turnnm'); return n.textContent === 'Goblin 2' && n.scrollWidth <= n.clientWidth; }));
       await d.click('#bdone'); await until(d, () => document.querySelector('#bdone').hidden); }
     await d.setViewportSize({ width: 1280, height: 800 }); await frames();
@@ -230,8 +232,11 @@ const B = watch.B, { ok, call } = watch;
     await tab.screenshot({ path: watch.shot('boardturnbar-tablescreen-390.png') }); await tab.setViewportSize({ width: 1024, height: 768 });
     { const cdp = await a.context().newCDPSession(a); await cdp.send('Page.enable'); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await a.setViewportSize({ width: 320, height: 640 });
       await a.evaluate(() => { const e = document.querySelector('#turnalert'); if (e) e.remove(); }); await a.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-      const g = await gap(a); ok('#1334. 320 px with 200 % text: the whole name of whose turn it is, and no note over the map', g.name === 'Pip' && g.w > 20 && g.lines <= 1 && !g.h, g);
-      await a.screenshot({ path: watch.shot('boardturnbar-320-200.png') }); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await a.setViewportSize({ width: 390, height: 844 }); }
+      const card = () => a.evaluate(() => { const c = document.querySelector('.btitle').getBoundingClientRect(), t = document.querySelector('.btok.mine').getBoundingClientRect(), m = document.querySelector('#bmove'), n = document.querySelector('#bround .turnnm'); return { free: !(t.left < c.right && t.right > c.left && t.top < c.bottom && t.bottom > c.top), move: m.hidden ? '' : m.textContent, cut: m.scrollHeight - m.clientHeight, name: n.textContent, w: n.getBoundingClientRect().width, note: document.querySelector('#bempty').getBoundingClientRect().height }; });
+      const g = await card(); ok('#1334. 320 px with 200 % text, his own turn: the whole move line, his token in sight, no note over the map', g.move === 'Your move: 6 squares' && g.cut <= 1 && g.free && !g.note, g);
+      await a.screenshot({ path: watch.shot('boardturnbar-320-200.png') });
+      await d.click('#bturnbar [data-act=turnnext]'); await until(a, () => /Goblin 1/.test(document.querySelector('#bround').textContent)); { const g = await card(); ok('#1334. …an enemy\'s turn: its whole name', g.name === 'Goblin 1' && g.w > 60 && !g.move, g); }
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await a.setViewportSize({ width: 390, height: 844 }); }
     for (let i = 0; i < 6 && !/Goblin 2/.test(await text(d, '#bturnbar .btbround')); i++) { const k = await text(d, '#bturnbar .btbround'); await d.click('#bturnbar [data-act=turnnext]'); await until(d, k => document.querySelector('.btbround').textContent !== k && !document.querySelector('[data-act=turnnext]').disabled, k); }
 
     // 16: offline, both buttons off
