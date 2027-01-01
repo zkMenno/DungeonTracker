@@ -683,7 +683,7 @@ function stamp(W) {
     fs.writeFileSync(p, src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(obj))); hashes.delete(f); };
   for (const f of ['sheet-boot.js', 'try-boot.js', 'dm-foes.js', 'dm-3d.js', 'board.js', 'foe-icons.js']) stampV(f, map);
   // dm.js gets only the tab scripts it loads at the tab's first open (#787)
-  stampV('dm.js', { '/dm-journal.js': hashOf('dm-journal.js'), '/dm-npcs.js': hashOf('dm-npcs.js'), '/dm-items.js': hashOf('dm-items.js') });
+  stampV('dm.js', { '/dm-journal.js': hashOf('dm-journal.js'), '/dm-npcs.js': hashOf('dm-npcs.js'), '/dm-items.js': hashOf('dm-items.js'), '/dm-find.js': hashOf('dm-find.js') });
   // home-anim.js, icons.js and feedback.js run on every page, so each gets only the file(s) it loads (#533)
   stampV('home-anim.js', { '/three.min.js': map['/three.min.js'], '/home-dice.js': map['/home-dice.js'] });
   stampV('icons.js', { '/icons.svg': map['/icons.svg'] });

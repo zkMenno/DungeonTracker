@@ -87,11 +87,16 @@ function notesPanel(){
 }
 // Before the page is drawn again (§13): what's typed on the Notes tab or as a table's code or name, and where the cursor is. Returns what puts it back.
 function keepTyped(){
+  noteSizes();
   const was = ['note-text', 'sesstitle', 'note-edit', 'note-sess', 'note-stitle', 'srcode', 'srname'].map(id => document.getElementById(id)).filter(x => x && (x.value !== x.defaultValue || x === document.activeElement))
     .map(x => ({ id: x.id, v: x.value, y: x.scrollTop, on: x === document.activeElement, a: x.selectionStart, b: x.selectionEnd }));   // (a number box has no selection: null)
   return () => was.forEach(w => { const x = document.getElementById(w.id); if (!x) return; x.value = w.v; x.scrollTop = w.y;
     if (w.on) { x.focus({ preventScroll: true }); if (w.a !== null) x.setSelectionRange(w.a, w.b); } });
 }
+// How high each note was drawn, by its id. A far note isn't laid out (app.css .nt), and a repaint makes new elements: with only
+// the guess of 110 px for them, the note being read jumped away (review, 31 Dec).
+const noteH = new Map();
+function noteSizes(){ document.querySelectorAll('#notelist .nt[data-n]').forEach(x => { const h = x.getBoundingClientRect().height - 25; if (h > 0) noteH.set(x.dataset.n, Math.round(h * 100) / 100); }); }   // (25: .nt's own padding and line)
 // Repaints the note list, filters and the where-it's-saved line. Notes still saving show "saving…".
 // On the party log the DM's pinned entries come first, marked, and a DM's correction says so (#339). Notes by other
 // characters (mine === false) can't be edited or deleted here; on a shared read-only
@@ -103,6 +108,7 @@ function paintNotes(){
   const f = (v,l) => '<button class="chip toggle '+(noteFilter===v?'on':'')+'" data-act="notefilter" data-f="'+v+'">'+l+'</button>';
   const fl = $('#notefilters'); if (fl) fl.innerHTML = f('all','{{sheet.notes.allCount n='+NOTES.length+'}}') + f('story','{{sheet.notes.story2}}') + f('todo','{{sheet.notes.toDo}}'+(open?' {{sheet.notes.openCount n='+open+'}}':''));
   if (!notesReady) return;
+  noteSizes();
   const shown = NOTES.filter(n => noteFilter==='all' || n.kind===noteFilter)
     .sort((a,b) => (noteScope==='party' ? (!!b.pinned - !!a.pinned) : 0) || (noteFilter==='todo' ? (a.done-b.done) : 0) || (b.at - a.at));   // the DM's pins first (#339)
   if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+escName(FIRST_NAME)+'}}')+'</p>'; return; }
@@ -112,7 +118,7 @@ function paintNotes(){
     const body = editing === n.id
       ? '<textarea id="note-edit" rows="4">'+esc(d.text)+'</textarea>'+(d === editDraft ? '<p class="small editmsg" role="alert" style="margin:6px 0 0">{{sheet.messages.couldnTSaveThat}}</p>' : '')+'<div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+d.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(d.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
       : '<div class="ntext">'+esc(n.text)+'</div>';
-    return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'">'
+    return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'" data-n="'+esc(n.id)+'"'+(noteH.has(n.id)?' style="contain-intrinsic-height:auto '+noteH.get(n.id)+'px"':'')+'>'
       + (n.kind==='todo' && VIEW ? '<button class="check" disabled tabindex="-1" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
       + '<div class="nbody"><div class="nmeta"><span class="chip '+(n.kind==='todo'?'brass':'')+'">'+(n.kind==='todo'?'{{sheet.notes.toDo}}':'{{sheet.notes.story2}}')+'</span><span class="small muted">'+date+(pendingIds.has(n.id)?' {{sheet.notes.saving}}':'')+'</span>'
       + (n.by && noteScope === 'party' ? '<span class="small nby">'+esc(n.by)+'</span>' : '')
@@ -246,6 +252,9 @@ function moveLocalNotes(db){
 // sync (stamp): fields this device changed and hasn't stored yet stay, the rest take the db's values (takeRemote).
 // A shared sheet (VIEW) shows the db's copy as it is, and reloads when its owner synced.
 async function bootStore(){
+  // changes from before a full sync that couldn't go over (§3 carryOver); a sync made here starts over on purpose (§21 syncRemember)
+  if (LEFT) { let own = null; try { own = JSON.parse(ss2.get(syncKey('before')) || 'null'); } catch (_) {}
+    if (!own || own.at !== OLD.s.stamp) playToast('{{plain:sheet.sync.notCarried}}', 'status', 12000); }
   // show the cached copy straight away so the log never flashes empty
   const cached = ls.get(NCACHE); if (cached && cached.length && !NOTES.length) { NOTES = cached; notesReady = true; paintNotes(); }
   let db = null; try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch(_){}
