@@ -334,7 +334,7 @@ details.dmbecome:not([open]){gap:0}
 }
 .foehead:active{transform:scale(.98)}   /* a whole row: the cards' press (.trycard), with the app's press timing (DESIGN.md §4) */
 .foename{grid-area:n;min-width:0;overflow-wrap:anywhere;font-weight:700}
-.foeac{grid-area:ac;color:var(--muted);font-size:var(--fs-small);white-space:nowrap}
+.foeac{grid-area:ac;font-size:var(--fs-read);white-space:nowrap}   /* read at every attack: full ink, text size (#1273) */
 .foehp{grid-area:hp;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}
 .foehp b{font-size:var(--fs-read)}
 .foerow.down .foehp b{color:var(--hp,#c0392b);font-size:var(--fs-ui)}

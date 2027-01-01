@@ -175,6 +175,7 @@
 .admsec-warn{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
 .admchars li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .admmain select{border:1.5px solid color-mix(in srgb,var(--brass) 40%,var(--line))}   /* a list box looks like the text box beside it (DESIGN.md §12) */
+@media (hover:hover) and (pointer:fine){ .admmain select:hover{border-color:var(--brass)} }
 .admfind select{font:inherit;padding-top:12px;padding-bottom:12px;border-radius:var(--r-field);font-size:max(var(--fs-read),16px);font-weight:400;min-width:0;max-width:16rem}
 @media (max-width:520px){ .admfind{flex-wrap:wrap} .admfind select{flex:1 1 100%;max-width:none;order:3} }
 /* Staff tab: member cards (an initial, name + role, email, app status, then the actions) and the add-a-helper form,

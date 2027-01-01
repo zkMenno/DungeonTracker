@@ -183,7 +183,7 @@
   "copies": {
     "title": "Someone else’s copy",
     "why": "When a player emails that their character was added or shared by another account, look it up by its D&D Beyond number and make the other copies private. The proven owner’s own copy has no button. Nothing is deleted, and the account that added it can share it again.",
-    "number": "D&D Beyond number or link",
+    "number": "Number or link",
     "find": "Find copies",
     "findCopies": "Find copies of a character",
     "addedBy": "added by {name}",
