@@ -16,7 +16,7 @@ const B = watch.B, { ok, call, until } = watch;
   const p = await watch.make(b, 'gop' + t + '@example.test', small, true, calm); await watch.addChar(p, 'https://www.dndbeyond.com/characters/900000002');
   const c = await watch.make(b, 'goc' + t + '@example.test', small, true, calm); await watch.addChar(c, 'https://www.dndbeyond.com/characters/900000001');
   const q = await watch.make(b, 'goq' + t + '@example.test', small, true, calm); await watch.addChar(q, 'https://www.dndbeyond.com/characters/900000003');
-  const d = await watch.make(b, 'god' + t + '@example.test', { width: 1280, height: 900 }, false, calm), [pip, cor, left] = await Promise.all([p, c, q].map(x => x.evaluate(() => DATA.name)));
+  const d = await watch.make(b, 'god' + t + '@example.test', { width: 1280, height: 900 }, false, calm), [pip, left] = await Promise.all([p, q].map(x => x.evaluate(() => DATA.name)));
   const code = await watch.codeTable(d, 'The long siege'), tid = await watch.joinCode(p, code); await watch.joinCode(c, code); await watch.joinCode(q, code);
   const foe = (id, name, o) => Object.assign({ id, t: id + 't', name, max: 40, hp: 40, cond: [], lu: 0, sp: [] }, o), ty = (id, name) => ({ id: id + 't', name, ac: 13, hp: 40, ib: 0, atk: [], u: 1000 });
   const F = [['ogre1', 'Ogre'], ['assa1', 'Assassin', { vis: 'h' }], ['wolf1', 'Wolf'], ['rat01', 'Rat']];
