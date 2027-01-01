@@ -115,6 +115,7 @@ const B = watch.B, { ok, call } = watch;
     const mid = await d.evaluate(() => document.querySelector('.btok[data-id=gobc1]').getBoundingClientRect().width);
     await d.mouse.up();
     ok('…its size handle dragged out a square draws it twice as wide while the finger moves (' + Math.round(rh.w) + ' → ' + Math.round(mid) + ' px), not at its plain size', Math.abs(mid / rh.w - 2) < 0.15, { before: rh.w, mid, step });
+    ok('the DM\'s AC badges have full-height figures (#1273)', /lining-nums/.test(await d.$eval('.btok .bac', e => getComputedStyle(e).fontVariantNumeric)));
     ok('no page errors', !d.errs.length && !terrs.length, d.errs.concat(terrs));
   } finally { await b.close(); }
 })();
