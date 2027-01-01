@@ -459,6 +459,10 @@
     "added": "Added.",
     "notesAreFullDelete": "Notes are full. Delete a few old ones first.",
     "couldnTSaveThat": "Couldn’t save that note, so it’s back in the box. Try again.",
+    "clashCopy": "A note changed before your edit was saved. The newer text stays, and yours is now a note of its own in My notes.",
+    "clashKept": "A note changed after you deleted it here, so it’s still in the log.",
+    "clashGone": "A note was deleted before your edit was saved. Your text is back in the box under My notes.",
+    "clashRefused": "A note changed before your edit was saved, and yours couldn’t be added. It’s back in the box under My notes.",
     "pinnedByDm": "📌 Pinned by the DM",
     "editedByDm": "Edited by the DM"
   },
