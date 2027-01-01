@@ -34,6 +34,9 @@ const { ok, call, until } = watch;
       const ctx = await b.newContext({ viewport: big, locale: 'en-GB', reducedMotion: 'reduce' }), x = await ctx.newPage(); x.setDefaultTimeout(30000); x.errs = []; watch(x, x.errs);
       await x.addInitScript(a => localStorage.setItem('pocketbase_auth', a), auth);
       let go, asked = 0; const gate = new Promise(r => { go = r; }); await x.route('**/roll_feeds/records/' + tb.dm_feed + '*', async r => { asked++; await gate; await r.continue(); });
+      // the turn requests on their way: quiet() waits until none has been open for 150 ms (as in e2e-dmturnadopt)
+      let open = 0; const mine = r => /\/api\/tables\/turns/.test(r.url()); x.on('request', r => { if (mine(r)) open++; }); for (const e of ['requestfinished', 'requestfailed']) x.on(e, r => { if (mine(r)) open--; });
+      const quiet = async () => { for (let n = 0, i = 0; i < 200 && n < 3; i++) { n = open ? 0 : n + 1; await x.waitForTimeout(50); } };
       // no whole order on the server, as in a fight of more than 40 rows or 3800 bytes: the turn comes from the players' copy alone
       await x.route('**/api/tables/turns/dm?*', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
       await x.goto(watch.B + '/dm.html?table=' + T + '#combat'); await x.waitForSelector('.dmtabs');
@@ -42,7 +45,7 @@ const { ok, call, until } = watch;
       const kept = () => x.evaluate(T => JSON.parse(localStorage.getItem('dm-turns-' + T)).key, T);
       ok(who + '\'s turn, opened on another device: that row is on', asked > 0 && early && all && await until(x, i => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(li => li.classList.contains('on')) === i, i, 3000), [asked, early, all, await onRow(x)]);
       ok('…and the device keeps that row\'s key', await kept() === keys[i], [await kept(), keys]);
-      await init(d, { mod: 0, label: 'A roll', kind: 'other', to: 'table' }); await until(x, () => /A roll/.test(document.querySelector('#dmfeed, #dmolast') ? document.body.textContent : '')); await x.waitForTimeout(700);
+      await init(d, { mod: 0, label: 'A roll', kind: 'other', to: 'table' }); await until(x, () => /A roll/.test(document.body.textContent)); await quiet();
       const s = await srv(); ok('…a roll later, the server still has it there, in round 1', s.key === keys[i] && s.round === 1, s);
       ok('…no page errors', !x.errs.length, x.errs); await ctx.close(); }
   } finally { await b.close(); }
