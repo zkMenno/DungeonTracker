@@ -36,18 +36,20 @@
     const isDm = () => { const t = o.table(); return !!t && !!t.dm; };
     const api = (path, method, body) => o.pb.send(path, { method, body, requestKey: null });
     const fail = (e, off) => e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.status ? ((e.response && e.response.message) || '{{plain:home.dm.items.failed}}') : off || '{{plain:home.dm.items.offline}}';
-    const paint = () => { readForm(); o.repaint(); };
+    let kept = null;   // the list as DM Tools last kept it (as dm-npcs.js)
+    const paint = () => { if (S.list && !S.old && S.list !== kept) o.last.set('items-' + S.tid, kept = S.list); readForm(); o.repaint(); };
     // 🧰 Chests under the library (#297, web/dm-chests.js): it shares this tab's hooks and the library loaded here
     const chests = window.DMChests ? window.DMChests.init(Object.assign({}, o, { lib: () => S.list, repaint: () => paint() })) : null;
 
     addEventListener('dt-recheck', () => load());   // a give, a new item or a new chest without an answer (sw-register.js onceSend)
     async function load(){
       const t = o.table(); if (!t) return;
-      if (S.tid !== t.id) { S.tid = t.id; S.F = null; S.list = null; S.err = false; }   // another table: its own library and seats
+      if (S.tid !== t.id) { S.tid = t.id; S.F = null; S.list = null; S.old = false; S.err = false; }   // another table: its own library and seats
       if (chests) chests.load();
       if (S.err) { S.err = false; paint(); }
-      try { const j = await api('/api/homebrew?table=' + encodeURIComponent(t.id), 'GET'); if (S.tid !== t.id) return; S.list = j.items || []; S.waiting = j.waiting || []; S.seats = j.seats || []; S.err = false; }
-      catch (_) { if (S.tid !== t.id) return; if (S.list === null) S.err = true; }   // (a late answer of the table shown before: dropped, #1072)
+      if (S.list === null && (S.list = o.last.get('items-' + t.id))) { S.old = true; paint(); }   // what this tab showed last, until the answer
+      try { const j = await api('/api/homebrew?table=' + encodeURIComponent(t.id), 'GET'); if (S.tid !== t.id) return; S.list = j.items || []; S.old = false; S.waiting = j.waiting || []; S.seats = j.seats || []; S.err = false; }
+      catch (_) { if (S.tid !== t.id) return; if (S.old) { S.old = false; S.list = null; } if (S.list === null) S.err = true; }   // (a late answer of the table shown before: dropped, #1072)
       paint();
     }
     // the book's weapons and armour, for "Based on" (the ➕ Add item list, /items.json)
@@ -161,11 +163,11 @@
         + (it.on ? '' : '. {{plain:home.dm.items.notHere}}') + '</span></span></button></li>').join('');
       return '<section class="card npclist hblist">' + o.secH('🎁', '{{home.dm.items.title}}') + '<p class="small muted hbq0">{{home.dm.items.q0}}</p>'
         + (S.list === null ? (S.err ? o.failed('{{home.dm.items.loadFailed}}') : '<p class="muted" role="status">{{home.dm.items.loading}}</p>')
-          : rows ? '<ul class="npcl">' + rows + '</ul>' : '<p class="muted">{{home.dm.items.empty}}</p>')
-        + (S.err ? '' : '<div class="row saverow"><button type="button" class="btn primary" id="hbnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.items.new}}</button></div>') + '</section>';
+          : rows ? '<ul class="npcl"' + (S.old ? ' inert' : '') + '>' + rows + '</ul>' : '<p class="muted">{{home.dm.items.empty}}</p>')
+        + (S.err ? '' : '<div class="row saverow"><button type="button" class="btn primary" id="hbnew"' + (S.list === null || S.old ? ' disabled' : '') + '>{{home.dm.items.new}}</button></div>') + '</section>';
     }
     function waitCard(){
-      if (S.list === null) return '';   // not read yet, or it failed: "No gifts waiting" would be a guess
+      if (S.list === null || S.old) return '';   // not read yet, or it failed: "No gifts waiting" would be a guess
       const rows = S.waiting.map(g => { const it = g.name || '?', who = g.toName || '?';
         return '<li class="hbwait"><span class="hbwn">' + E('{{plain:home.dm.items.waitRow item=' + it + ' name=' + who + '}}') + (g.qty > 1 ? ' <span class="muted">×' + E(g.qty) + '</span>' : '') + '</span>'
           + '<button type="button" class="btn small" data-hbback="' + E(g.id) + '" aria-label="' + E('{{plain:home.dm.items.takeBackName item=' + it + ' name=' + who + '}}') + '"' + (S.busy ? ' disabled' : '') + '>{{home.dm.items.takeBack}}</button></li>'; }).join('');
@@ -231,7 +233,7 @@
 
     // ── Taps and typing inside the tab (dm.js's own listener knows none of these ids) ──
     o.root.addEventListener('click', e => {
-      const t = e.target.closest('#dmitems button'); if (!t || t.disabled) return;
+      const t = e.target.closest('#dmitems button'); if (!t || t.disabled || (S.old && t.closest('ul'))) return;   // (an old list can't be used, also in a browser without inert)
       readForm();
       const go = id => { open(id ? S.list.find(x => x.id === id) : null); o.repaint(); if (id) return toForm(); const n = document.getElementById('hbname'); if (n) n.focus(); };
       // another item, a new one or Close, while this one has unsaved changes: asks first, in the form
