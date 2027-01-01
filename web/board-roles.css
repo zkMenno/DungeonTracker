@@ -44,5 +44,8 @@ body.scr #bmapsbtn, body.scr #bfogbtn, body.scr #block{display:none}
 /* The board-link tablet (#865, M18: a shared screen with no account): no "← Home" (it has no home to go to; leaving
    ends its session) and no Follow me (it has no token of its own) */
 body.btab .btop .bback, body.btab #bfollow{display:none}
-/* with no ← button, a fight's three-line title card stands over the rail: the rail starts under it (#1076) */
-@media (min-width:641px){ body.btab:has(#bmove:not([hidden])) .bbar{top:calc(var(--topin) + 32px + 4rem)} }
+/* with no ← button, a fight's three-line title card stands over the rail: the rail starts under it (#1076), always, so that
+   the rail, the buttons on the right and the party ribbon keep their place from turn to turn (#1304) */
+@media (min-width:641px){ body.btab .bbar{top:calc(var(--topin) + 32px + 4rem)}
+  body.btab .btop{align-items:flex-start;box-sizing:border-box;min-height:calc(var(--topin) + 28px + 4rem)}   /* the card's three lines */
+  body.btab .bempty.aside{top:calc(var(--topin) + 88px + 4rem)} }   /* the no-map note clear of the ribbon */

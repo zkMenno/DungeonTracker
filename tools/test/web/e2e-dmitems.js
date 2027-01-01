@@ -124,6 +124,8 @@ const OUT = process.env.OUT || '/tmp/verify';
     await d.check('[data-hbto]'); await d.click('#hbgive');
     await d.waitForSelector('.hbwait');
     ok('Hand out to Pip: Waiting lists it', /Pip/.test(await d.textContent('.hbwaitl')), await d.textContent('.hbwaitl'));
+    ok('…and no name stays ticked: the next hand-out asks who (#1304)', await d.$$eval('[data-hbto]', l => l.length > 0 && !l.some(c => c.checked)));
+    await d.click('#hbgive'); ok('…a second tap hands out nothing', /Pick at least one character/.test(await d.$$eval('#hbform .dmmsg', l => l.map(x => x.textContent).join(' '))) && (await d.$$('[data-hbback]')).length === 1);
     await shots('waiting-1280');
     await d.click('[data-hbback]'); await d.waitForSelector('.hbwait', { state: 'detached' });
     ok('Take back empties Waiting', /No gifts waiting/.test(await d.textContent('.hbwaitc')));
