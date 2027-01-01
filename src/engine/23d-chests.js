@@ -56,7 +56,7 @@ function chGave(c, was, end){
   c.picks.filter(p => p.mine).forEach(p => { const nm = String((((c.items || []).find(e => e.i === p.i) || {}).item || {}).name || ''); if (nm) n.set(nm, (n.get(nm) || 0) + 1); });
   const items = [...n].map(([k, q]) => k + (q > 1 ? ' ×' + q : ''));
   // (the coins first: a long name is cut after two lines, and Open shows it)
-  const say = l => (coins ? [coins] : []).concat(l).join(', '), all = say(items), what = items.length > 2 || (items.length > 1 && all.length > 42) ? say('{{plain:gear.chest.gotMore n='+items.length+'}}') : all;   // (42 letters: two lines at 320 px)
+  const say = l => (coins ? [coins] : []).concat(l).join(', '), all = say(items), what = items.length > 2 || (items.length > 1 && all.length > (innerWidth < 360 ? 32 : 42)) ? say('{{plain:gear.chest.gotMore n='+items.length+'}}') : all;   // (what fits on two lines, on the smallest phones and on the others)
   chSay(() => what ? gearToast('{{plain:gear.chest.got what='+what+'}}', () => chGotGo([...n.keys()]), '{{plain:gear.chest.open}}') : gearToast('{{plain:gear.chest.gotNone name='+c.name+'}}'));
 }
 // its Open: Gear at the first thing you got, or at the coins
