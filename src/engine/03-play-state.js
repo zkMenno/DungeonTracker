@@ -705,7 +705,8 @@ function mergeState(mine, theirs, base){
 // usual one: what the other device changed since adds up, or the later change wins. The old tracker is replaced on the
 // device in the same step, so a second reload finds nothing to carry. LEFT: something didn't go over (bootStore says so).
 const SINCE_KEY = SKEY + '-since';
-let SINCE = OLD ? {} : ls.get(SINCE_KEY) || {}, LEFT = false;
+// (unsent changes without that record, an older version's: their age isn't known, so they count as old)
+let SINCE = OLD ? {} : ls.get(SINCE_KEY) || (dirtyAt() ? Object.fromEntries(Object.keys(fieldsOf(S)).map(f => [f, 0])) : {}), LEFT = false;
 const CARRY_KEPT = ['plan', 'pref', 'ifx', 'cmb', 'addm', 'added', 'hdl', 'base', 'baseAt', 'ask'];   // (hdl follows hd; base: the change list's own; ask: the server's)
 function carryOver(){
   const { s, base, since } = OLD; LEFT = true;
@@ -833,15 +834,15 @@ function pushPlay(){
   if (!DB || VIEW || PART_HOLD || window.SHEET.unsure) { if (DB && window.SHEET.unsure === 'newer') syncedElsewhere('', true); return Promise.resolve(); }
   if (pushing) { pushAgain = true; return pushing; }
   const doc = DB.doc(PLAY_DOC), at = dirtyAt();
-  let failed = null, left = '';   // left: 'stale' (every round crossed another device's save), 'big' (playFits said no)
+  let failed = null, left = '';   // left: 'stale' (every round crossed another device's save), 'big' (playFits said no), 'mem' (behind a newer sync, the change only in memory)
   pushing = (async () => {
     // up to PLAY_TRIES rounds: a save refused because another device saved in the same moment (e.stale, the server's
     // version check on web, #29) reads that save, merges it in and sends again; still refused after the last round, the
     // change stays marked unsent, as offline, and goes with the next save or the next visit
     for (let i = 0; i < PLAY_TRIES; i++) {
       let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(e){ if (retryable(e)) throw e; }
-      if (now && newerSync(now.stamp)) return syncedElsewhere('', true);
-      if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
+      if (now && newerSync(now.stamp)) { if (syncedElsewhere('', true) === false) left = 'mem'; return; }
+      if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) { if (syncedElsewhere(now.part, true) === false) left = 'mem'; return; }   // a sync of some parts elsewhere
       if (now && now.stamp === DATA.syncedAt) takeRemote(now);
       else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved() || fxMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
       if (!playFits()) { left = 'big'; return; }   // too big for the server: nothing sent, the change stays marked unsent (playFits)
@@ -861,7 +862,7 @@ function pushPlay(){
     // didn't answer; a tracker too big to send keeps the "isn't saving" bar (no timer: the same tracker would be
     // refused again; the next change tries). Until 26 Nov both hid the bar while the change waited unseen.
     if (dirtyAt() && navigator.onLine !== false && ((failed && retryable(failed)) || (!failed && left === 'stale'))) retryLater();
-    else if (!failed && left === 'big' && dirtyAt()) { clearTimeout(retryTimer); retryTimer = null; unsentShown(true); }
+    else if (!failed && (left === 'big' || left === 'mem') && dirtyAt()) { clearTimeout(retryTimer); retryTimer = null; unsentShown(true); }
     else retryDone(); });
   return pushing;
 }
@@ -900,14 +901,13 @@ const newerPart = p => typeof p === 'string' && p > (DATA.partAt || '') && p > P
 // change made sooner sat unsent with nothing more tried). Only for a save: a db delivery (§17, which also comes once
 // as each page loads) is still just skipped within the 30 s, or a page that keeps landing on an old copy would reload
 // every 30 s by itself, with nobody playing (e2e-sync's "no second reload").
-// No automatic reload while changes are only in memory (DIRTY_MEM: a full device) on a page whose tracker would
-// otherwise survive the reload (a sync of some parts, or a page opened from the device's copy, which opens on the copy
-// again): the reload would lose them. They wait; the next save once the device has room tries again (the stale bar's
+// No automatic reload while changes are only in memory (DIRTY_MEM: a full device): the reload would lose them (false:
+// pushPlay shows the "isn't saving" bar). They wait; the next save once the device has room tries again (the stale bar's
 // Reload button stays for the player to choose).
 let elseTimer = null;
 function syncedElsewhere(part, onSave){
   let last = 0; try { last = +sessionStorage.getItem('synced-reload') || 0; } catch(_){}
-  if (DIRTY_MEM && (part || (window.SHEET.fromCopy))) return;
+  if (DIRTY_MEM) return false;
   const wait = 30000 - (Date.now() - last);
   if (wait > 0) { if (onSave) { clearTimeout(elseTimer); elseTimer = setTimeout(() => { elseTimer = null; syncedElsewhere(part, true); }, Math.min(30000, wait) + 50); } return; }
   try { sessionStorage.setItem('synced-reload', Date.now()); if (part) sessionStorage.setItem(PART_KEY, String(part).slice(0, 40)); } catch(_){}

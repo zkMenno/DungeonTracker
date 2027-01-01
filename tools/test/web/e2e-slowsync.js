@@ -110,6 +110,49 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
     await a.reload(); await onNew(at); await new Promise(f => setTimeout(f, 800));
     ok('…not again on the next open', notKept().length === 1, toasts);
   }
+  {   // unsent changes an older version left, without their times: their age isn't known, so they stay behind
+    late = 60000; await a.evaluate(() => { hurt(4); save(); }); await a.evaluate(() => localStorage.removeItem(SINCE_KEY));
+    const at = await sync(), hpB = await onB(at); toasts.length = 0;
+    late = 8000; await a.goto(url); await a.waitForSelector('#vitals'); await drop(); await a.evaluate(() => { hurt(1); save(); });
+    await onNew(at); const r = await settled(hpB);
+    ok('4 damage left unsent by an older version, then 1 more: neither is guessed, and the sheet says so', held(r) && notKept().length === 1, r);
+  }
+
+  {   // the lookup hangs while the rest works: the copy is asked about again, and the change gets through
+    let n = 0; const LOOK = /\/api\/collections\/characters\/records\?/;
+    await a.route(LOOK, async r => { if (r.request().method() === 'GET' && ++n < 3) return; await r.continue().catch(() => {}); });
+    await a.goto(url); await a.waitForSelector('#vitals'); await drop(); const hp = await a.evaluate(() => { hurt(2); save(); return S.hp; });
+    let got = null; for (const end = Date.now() + 45000; got !== hp && Date.now() < end;) { await new Promise(f => setTimeout(f, 500)); got = (await playRec()).state.hp; }
+    await a.unroute(LOOK); ok('a lookup that never answers doesn\'t hold the save for good', n >= 3 && got === hp, { n, got, hp });
+  }
+
+  {   // a login ended elsewhere while the sheet opened from its copy: it says so
+    const LOOK = /\/api\/collections\/characters\/records\?/, REF = /auth-refresh/; let n = 0;
+    await a.route(LOOK, async r => { if (r.request().method() !== 'GET') return r.continue(); if (!n++) await new Promise(f => setTimeout(f, 9000)); await r.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404,"message":"no"}' }).catch(() => {}); });
+    let slow = true; await a.route(REF, async r => { if (slow) { slow = false; await new Promise(f => setTimeout(f, 9000)); } await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
+    await a.goto(url); await a.waitForSelector('#vitals'); await a.evaluate(() => { hurt(1); save(); });
+    ok('a login ended elsewhere: the sheet on its copy says so, the change stays on the phone', await watch.until(a, () => /signed out/i.test((document.querySelector('.offline') || {}).textContent || ''), null, 30000) && await a.evaluate(() => !!dirtyAt()), await a.evaluate(() => (document.querySelector('.offline') || {}).textContent));
+    await a.unroute(LOOK); await a.unroute(REF);
+  }
+
+  {   // a full phone: the change is only in memory, so no reload throws it away
+    await a.goto(url); await a.waitForSelector('#vitals'); await drop(); await watch.until(a, () => !window.SHEET.fromCopy); await watch.saved(a);
+    await a.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === localStorage && /-play-/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
+    await a.context().setOffline(true); const hp = await a.evaluate(() => { hurt(5); save(); window.__here = 1; sessionStorage.removeItem('synced-reload'); return S.hp; });
+    await onB(await sync()); await a.context().setOffline(false); await a.evaluate(() => dispatchEvent(new Event('online')));
+    ok('a full phone behind a newer sync: no reload, the damage stays on the page, and it says that it isn\'t saving', await watch.until(a, () => { const b = document.querySelector('.offline'); return b && !b.hidden && /sav/i.test(b.textContent); }, null, 20000)
+      && await a.evaluate(h => window.__here === 1 && S.hp === h, hp), await a.evaluate(() => [window.__here, S.hp, (document.querySelector('.offline') || {}).textContent]));
+  }
+
+  {   // another character on the same phone, and another account after a sign-out
+    await a.goto(url); await a.waitForSelector('#vitals'); await watch.until(a, () => !window.SHEET.fromCopy); await watch.saved(a);
+    const c = await a.context().newPage(); c.setDefaultTimeout(40000); watch(c, errs); await c.goto(B + '/'); await c.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await c.click('#add button'); await c.waitForURL(/\/900000001$/); await c.waitForSelector('#vitals'); await c.evaluate(() => window.SHEET.saved); await watch.saved(c);
+    const other1 = await c.evaluate(() => { hurt(2); save(); return S.hp; }); await watch.saved(c);
+    const at = await sync(), hpB = await onB(at); late = 8000; await a.goto(url); await a.waitForSelector('#vitals'); await drop(); await a.evaluate(() => { hurt(5); save(); }); await onNew(at); const r = await settled(hpB - 5);
+    await c.reload(); await c.waitForSelector('#vitals'); ok('another character on the same phone keeps its own HP', held(r) && await c.evaluate(() => S.hp) === other1, { r, other1 });
+    const keys = await c.evaluate(() => { const have = () => Object.keys(localStorage).filter(k => /-since$/.test(k)).length, was = have(); window.wipeLocal(false); return [was, have()]; });
+    ok('a sign-out (so another account) leaves no record of changes behind', keys[0] > 0 && keys[1] === 0, keys); await c.close();
+  }
   ok('no page errors', !errs.filter(e => !/net::|Failed to fetch|aborted|ERR_/i.test(String(e))).length, errs.slice(0, 5));
   await b.close();
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });
