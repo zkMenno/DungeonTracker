@@ -73,6 +73,13 @@ const B = watch.B;
   await p.unroute(post); await later(); await save(); await watch.noteStored(p);
   ok('…and the next press saves it', (await has('own', 'The bell rings twice')).length === 1);
 
+  // (a long log, the note far down: the editor stays where it was)
+  { const all = await p.evaluate(() => NOTES.length); id = await add('The oldest note of all'); await api('notes/records/' + id, 'PATCH', su, { at: 1000 });
+    await p.evaluate(x => { NOTES = NOTES.map(n => n.id === x ? Object.assign({}, n, { at: 1000 }) : n).concat(Array.from({ length: 40 }, (_, i) => ({ id: 'fill' + i, text: 'Filler ' + i, kind: 'story', done: false, at: 2000 + i, session: 1 }))); paintNotes(); }, id);
+    await edit(id, 'The oldest note, with more words'); await gone(id); await save(); await says();
+    const y = await p.evaluate(() => { const r = document.querySelector('#note-edit').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight]; });
+    ok('a deleted note far down a long log: its editor is still on the screen', y[1] > 0 && y[0] < y[2], [y, all]); await p.click('[data-act="notecancel"]'); await watch.until(p, () => !NOTES.some(n => /^fill/.test(n.id))); }
+
   // D. another note is opened while the save is on its way: its own words stay, and the refused edit opens after it
   id = await add('The toll is 2 cp'); const other = await add('The guard is called Bren');
   await edit(id, 'The toll is 3 cp'); await gone(id); await heard(id); let go = await hold();
@@ -82,6 +89,9 @@ const B = watch.B;
   ok('…and the words of the deleted note open after it', e.text === 'The toll is 3 cp' && /deleted meanwhile/.test(e.msg), e);
   await p.click('[data-act="noteedit"][data-id="' + other + '"]'); await p.click('[data-act="notecancel"]');
   ok('…also when Edit on another note took its place', (await ed()).text === 'The toll is 3 cp', await ed());
+  // Edit on a note that is gone too, still drawn because this editor is open: the words stay
+  { await p.evaluate(x => { window.__keep = NOTES; NOTES = NOTES.filter(n => n.id !== x); }, other); await p.click('[data-act="noteedit"][data-id="' + other + '"]');
+    ok('…and when Edit is pressed on another deleted note', (await ed()).text === 'The toll is 3 cp', await ed()); await p.evaluate(() => { NOTES = __keep; paintNotes(); }); }
   await p.click('[data-act="notecancel"]');
   ok('Cancel puts them away', !(await ed()).text && await p.evaluate(() => !lateEdits.length));
 

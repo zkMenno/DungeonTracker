@@ -336,7 +336,8 @@ document.addEventListener('click', e => {
     case 'notekind': noteKind = ds.k; document.querySelectorAll('#notekinds button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.k===noteKind))); return;
     case 'notefilter': noteFilter = ds.f; return paintNotes();
     case 'notedone': { const n = NOTES.find(x=>x.id===ds.id); if (n) notesStore.update(n.id, {done: !n.done}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTUpdateThat}}')); return; }
-    case 'noteedit': editPark(); editing = ds.id; editDraft = null; editNote = NOTES.find(x => x.id === ds.id); paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
+    case 'noteedit': { const n = NOTES.find(x => x.id === ds.id); if (!n) return paintNotes();   // (deleted elsewhere, still drawn because an editor was open)
+      editPark(); editing = ds.id; editDraft = null; editNote = n; paintNotes(); const t = $('#note-edit'); if (t) t.focus(); } return;
     case 'notecancel': editing = null; editDraft = null; paintNotes(); return editBack();
     case 'notesave': { if (!$('#note-edit')) return; const patch = editBoxes(), st = 'stitle' in patch; if (!patch.text) return;
       const was = NOTES.find(x => x.id === ds.id) || editNote, id = ds.id, k = noteScope;

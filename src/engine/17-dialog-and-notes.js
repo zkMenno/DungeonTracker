@@ -69,7 +69,7 @@ function editPark(){ if (editing && editDraft && $('#note-edit')) lateEdits.push
 function editBack(){
   const i = editing ? -1 : lateEdits.findIndex(x => x.k === noteScope); if (i < 0) return;
   const x = lateEdits.splice(i, 1)[0]; editNote = x.note; editing = x.note.id; editDraft = x.draft; editAt = Date.now();
-  paintNotes(); const t = $('#note-edit'); if (t) t.focus({ preventScroll: true });
+  paintNotes(); const t = $('#note-edit'); if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest' }); }
 }
 // localStorage key for notes kept on this device (a private copy of a shared sheet keeps its notes here; STORE_SFX, §2)
 const NKEY = PACK.id+'-notes-' + DATA.id + STORE_SFX;
@@ -133,10 +133,10 @@ function paintNotes(){
   if (!notesReady) return;
   const typed = editing && list.querySelector('[data-n="'+CSS.escape(editing)+'"] #note-edit') ? keepTyped() : null;   // (another note's save came back: the words being typed here stay)
   noteSizes();
-  const shown = NOTES.filter(n => noteFilter==='all' || n.kind===noteFilter)
+  // the open note stays on the page, in its own place, when the list or the filter no longer has it (#1333)
+  const open1 = editing && editNote && (NOTES.find(n => n.id === editing) || editNote);
+  const shown = NOTES.filter(n => n !== open1 && (noteFilter==='all' || n.kind===noteFilter)).concat(open1 || [])
     .sort((a,b) => (noteScope==='party' ? (!!b.pinned - !!a.pinned) : 0) || (noteFilter==='todo' ? (a.done-b.done) : 0) || (b.at - a.at));   // the DM's pins first (#339)
-  // the open note stays on the page when the list or the filter no longer has it (#1333)
-  if (editing && editNote && !shown.some(n => n.id === editing)) shown.unshift(NOTES.find(n => n.id === editing) || editNote);
   const gone = !!(editDraft && editDraft.gone);
   if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+escName(FIRST_NAME)+'}}')+'</p>'; return; }
   list.innerHTML = shown.map(n => {
