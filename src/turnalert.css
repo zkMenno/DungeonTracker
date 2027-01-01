@@ -9,7 +9,7 @@
 .turnalert.pre{opacity:0;transform:translateX(-50%) translateY(-8px)}
 .turnalert .emo{font-size:22px}
 .turnalert .tatxt{display:flex;flex-direction:column;flex:1;line-height:1.25}
-.turnalert .tatxt b{font-size:17px}
+.turnalert .tatxt b{font-size:var(--fs-read)}
 .turnalert .x{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer;border-radius:10px}
 .turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }

@@ -631,7 +631,7 @@ body:has(#bpop.sheet.over:not([hidden]):not(.shut)) .bbar:not(:has(.bfly:not([hi
 .bsaves .bfxbtns{display:flex;gap:8px;margin-left:auto}
 .baskrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .baskdc{display:flex;align-items:center;gap:8px}
-.baskdc input{width:5.5em;font-size:16px;min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:var(--r-field);border:1.5px solid var(--line);background:var(--raised);color:var(--ink)}
+.baskdc input{width:5.5em;font-size:max(16px,var(--fs-ui));min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:var(--r-field);border:1.5px solid var(--line);background:var(--raised);color:var(--ink)}
 .baskhalf{display:flex;align-items:center;gap:8px;min-height:44px}
 .baskhalf input{width:22px;height:22px}
 .basklist{flex-basis:100%;list-style:none;margin:0;padding:0;display:grid;gap:2px}
