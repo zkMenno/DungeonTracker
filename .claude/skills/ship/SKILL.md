@@ -29,7 +29,6 @@ bundle.
 ## Before handing over
 1. Merge the latest `origin/staging` in, re-run `tools/verify.sh` with the job's tests, note the conflicts resolved.
 2. The fresh review (`PIPELINE.md` step 5), then the gates (step 6).
-3. Device-only UI (trial until the January prune): the `break-ui` skill on the changed screen; note what broke.
 
 ## Test levels
 `bash tools/test.sh smoke` (~10 min), `affected` (smoke plus what the changed files need, `tools/test/map.json`; a file no
@@ -54,7 +53,7 @@ closes it after the 31st when Menno agrees. The script doesn't know these dates,
 first; missing: open it.
 
 ## Shared docs
-Builders leave `claude/todo.md` alone, except a fast-lane chat's "Waiting for ship it" line. The merge chat reads it fresh,
+Builders leave `claude/todo.md` alone, except a fast-lane chat's line under "Built, waiting to land" (only when it isn't live yet). The merge chat reads it fresh,
 writes it once per batch and keeps it under 8 KB; shipped entries move to the shipped log.
 
 ## Chats and handoffs
