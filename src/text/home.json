@@ -737,7 +737,9 @@
     "find": {
       "open": "Find",
       "title": "Find in DM Tools",
-      "hint": "A tab, an NPC, an item, a chest",
+      "close": "Close Find",
+      "more": "scroll for more",
+      "hint": "An NPC, an item, a chest, a tab",
       "results": "What you can go to",
       "none": "Nothing by that name here.",
       "looking": "Reading your NPCs, items and chests…",

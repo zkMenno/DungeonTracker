@@ -841,7 +841,9 @@
     "find": {
       "_": ["Find box", "DM Tools on a laptop: Ctrl+K or the Find button; type a few letters, Enter goes there."],
       "open": "Button in the header, beside its shortcut",
-      "title": "Screen readers: the box's name",
+      "title": "The box's title",
+      "close": "Screen readers: the ✕ of the box",
+      "more": "Under the list, while there are rows below",
       "hint": "In the empty search field",
       "results": "Screen readers: the list's name",
       "none": "Nothing matches",

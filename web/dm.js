@@ -406,8 +406,8 @@
   // ── 🎁 The DM's homebrew items (web/dm-items.js; #766): the Items tab, the DM's and the co-DM's (co: loads for both)
   const items = lazy({ file: 'dm-items.js', name: 'DMItems', tab: 'items', id: 'dmitems', co: true,
     stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad, '{{home.dm.items.loadFailed}}', '{{home.dm.items.loading}}') + '</div></div>' });
-  // ── Find (web/dm-find.js, loaded at the first use): Ctrl+K or the header's button. The list is made when it opens: this
-  // campaign's tabs, what the header and the fight offer now, the NPCs, items and chests last read, and the other campaigns.
+  // ── Find (web/dm-find.js, loaded at the first use): Ctrl+K or the header's button. The list is made when it opens: Next
+  // turn in a fight, the NPCs, items and chests last read, the other tabs, what the header offers, and the other campaigns.
   function openRow(k, sel){   // the tab, then its row once the list can be used (at most 6 s: a slow line); a chest is only brought into view
     showTab(k, true); const end = Date.now() + 6000;
     const q = $('#npcq'); if (k === 'npcs' && q && q.value) { q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); }   // (its own search could hide the row)
@@ -417,12 +417,12 @@
     const out = [], add = (t, k, run) => out.push({ t, k, run }), id = st.cur && st.cur.id, row = (k, kind, l, at) => (l || []).forEach(x => add(x.name, kind, () => openRow(k, '[data-' + at + '="' + CSS.escape(x.id) + '"]')));
     if (id) {
       if (turnsGet().on) add('{{plain:home.dm.nextTurn}}', '{{plain:home.dm.find.act}}', () => { showTab('combat', true); nextTurn(); });
-      tabsNow().forEach(([k, , l]) => add(l, '{{plain:home.dm.find.tab}}', () => showTab(k, true)));
-      add('{{plain:server.boardLink.openBoard}}', '{{plain:home.dm.find.act}}', () => { const a = $('#dmopenmap'); if (a) a.click(); });
-      add('{{plain:home.dm.yourDice}}', '{{plain:home.dm.find.act}}', () => diceOpen('dmdicebtn'));
       if (!co()) row('npcs', '{{plain:home.dm.find.npc}}', last.get('npcs'), 'npc');
       row('items', '{{plain:home.dm.find.item}}', last.get('items-' + id), 'hb');
       row('items', '{{plain:home.dm.find.chest}}', last.get('chests-' + id), 'chest');
+      tabsNow().forEach(([k, , l]) => { if (k !== st.tab) add(l, '{{plain:home.dm.find.tab}}', () => showTab(k, true)); });   // (not the one that is open)
+      add('{{plain:server.boardLink.openBoard}}', '{{plain:home.dm.find.act}}', () => { const a = $('#dmopenmap'); if (a) a.click(); });
+      add('{{plain:home.dm.yourDice}}', '{{plain:home.dm.find.act}}', () => diceOpen('dmdicebtn'));
       add('{{plain:home.dm.allCamps}}', '{{plain:home.dm.find.act}}', () => leaveTo('/dm'));
     }
     st.tables.forEach(t => { if (t.id !== id) add(t.name || '{{plain:home.dm.tableTitle}}', '{{plain:home.dm.find.camp}}', () => leaveTo(addr(t.id))); });
