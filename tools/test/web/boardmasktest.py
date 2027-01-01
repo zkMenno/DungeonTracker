@@ -97,6 +97,14 @@ check('a seated player gets a picture from /api/board/mapimg', s == 200 and hd.g
 pic = img(b); check('…at the map\'s size', pic.size == (W, H), pic.size); masked_ok(pic, 1, 'the player\'s picture')
 check('…kept by no shared cache: private, no-cache, with an ETag', 'private' in hd.get('Cache-Control', '') and 'no-cache' in hd.get('Cache-Control', '') and hd.get('ETag'), dict(hd))
 s2, _, _ = mapimg(ta, headers={'If-None-Match': hd.get('ETag')}); check('a repeat load with its ETag is a 304', s2 == 304, s2)
+# #1328: the page keeps its copy and asks at an address without a token, signed in by the header
+PTAG = hd.get('ETag'); clean = lambda tok, mid=MID, tag=None: req('GET', '/api/board/mapimg/%s/%s' % (T, mid), tok=tok, headers={'If-None-Match': tag} if tag else None)
+s, b, h = clean(ta); check('the address without a token, signed in by the header: the masked picture, the same tag', s == 200 and h.get('ETag') == PTAG and luma(img(b).load()[10, 500]) < 24, [s, dict(h)])
+check('…with its tag a 304', clean(ta, tag=PTAG)[0] == 304); check('…nobody signed in: 404, also with the right tag', clean(None)[0] == 404 and clean(None, tag=PTAG)[0] == 404)
+s, b, h = clean(td); DTAG = h.get('ETag'); check('the DM\'s answer: always asked again, with a tag of its own', s == 200 and DTAG and DTAG != PTAG and 'no-cache' in h.get('Cache-Control', '') and 'private' in h.get('Cache-Control', ''), dict(h))
+check('…with it a 304', clean(td, tag=DTAG)[0] == 304)
+s, b, _ = clean(ta, tag=DTAG); check('a player who holds the DM\'s tag gets no 304 but the masked picture', s == 200 and luma(img(b).load()[10, 500]) < 24, s)
+s, b, _ = clean(td, tag=PTAG); check('the DM who holds a player\'s tag gets the whole map', s == 200 and luma(img(b).load()[10, 500]) > 120, s)
 # the phone copy: a 4096 px map's is 2048 px; this 2000 px one is already small enough, so check it at its own scale
 s, b, _ = mapimg(ta, small=True); pic = img(b)
 check('the phone copy (s=small) comes masked too', s == 200 and pic.size[0] <= 2048, [s, pic.size]); masked_ok(pic, W / pic.size[0], 'the phone copy')
@@ -109,6 +117,7 @@ s, r, _ = rawfile(ta, f=MAP['small']); check('…and the phone copy\'s too', s =
 s, r, _ = rawfile(G); check('…and the tablet\'s', s == 404, s)
 s, r, _ = req('GET', '/api/board/mapimg/%s/%s?token=nope' % (T, MID)); check('no file token: 404', s == 404, s)
 (tx, ix) = user('bmkx'); s, r, _ = mapimg(tx); check('a player not seated at the table: 404', s == 404, s)
+check('…also with the right tag, by the header', clean(tx, tag=PTAG)[0] == 404)
 
 t0 = time.time(); fogs({'fog': {MID: ''}})
 s, b, _ = mapimg(ta); pic = img(b)
@@ -130,7 +139,9 @@ check('…the DM\'s answer keeps it (fogged)', any(t['id'] == 'bmlurk' for t in 
 s, r, _ = fogs({'fog': {M2: '*'}, 'reveal': {M2: {'m': 9, 'dv': True}}})
 check('the DM fogs the hidden map and switches on Reveal around heroes there', s == 200 and (r.get('fogged') or {}).get('mf', {}).get(M2) and (r.get('fogged') or {}).get('mr', {}).get(M2), r)
 pb = board(); check('the board players read has neither (no id, no fog shape of the hidden map)', M2 not in (pb.get('fog') or {}) and M2 not in (pb.get('reveal') or {}) and M2 not in json.dumps(pb), [pb.get('fog'), pb.get('reveal')])
+M2F = [m for m in maps() if m['id'] == M2][0]['file']
 s, r, _ = mapimg(ta, mid=M2); check('the hidden map\'s picture: 404 for a player', s == 404, s)
+check('…also with a tag', clean(ta, mid=M2, tag='"dm-%s"' % M2F)[0] == 404)
 s, r, _ = mapimg(td, mid=M2); check('…200 for the DM', s == 200, s)
 s, r, _ = lay({'maps': [{'id': M2, 'hidden': False}]})
 pb = board(); check('the DM shows the map: its fog and reveal are back on the board', pb.get('fog', {}).get(M2) and pb.get('reveal', {}).get(M2), [pb.get('fog'), pb.get('reveal')])

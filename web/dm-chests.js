@@ -35,7 +35,8 @@
       if (S.list === null && (S.list = o.last.get('chests-' + t.id))) { S.old = true; paint(); }   // what this tab showed last, until the answer
       try { const l = (await api('/api/chests?table=' + encodeURIComponent(t.id), 'GET')).chests || []; if (S.tid !== t.id) return; if (S.msg === '{{plain:home.dm.chests.saved}}' && S.list && l.some(c => c.state !== 'draft' && !S.list.some(x => x.id === c.id && x.state === c.state))) S.msg = '';   // placed or opened from the map: "Place it when…" is over (#1193)
         S.list = l; S.old = false; o.last.set('chests-' + t.id, l); S.err = false; }   // (a late answer of the table shown before: dropped, #1072)
-      catch (_) { if (S.tid !== t.id) return; if (S.old) { S.old = false; S.list = null; } if (S.list === null) S.err = true; }
+      catch (e) { if (S.tid !== t.id) return; if (e && e.status === 429) { clearTimeout(S.t); S.t = setTimeout(load, 15000); }   // too many reads in this minute (#1331): again by itself
+        if (S.old) { S.old = false; S.list = null; } if (S.list === null) S.err = true; }
       paint();
     }
     // the table's ping: read the list again (300 ms after the last one: Hand out sends one per write)
