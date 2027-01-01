@@ -8,11 +8,11 @@
 // picture again from scratch with no metadata.
 // The card is drawn as text, again on every repaint; the uploader zone is one element kept here, put into the card's
 // empty #dmcampzone right after each draw (so a pick on its way, its busy state and focus survive a repaint).
-// Loaded before dm.js (like dm-foes.js), after uploader.js: window.DMCampImg.init(o) → {banner(), card(), load()},
+// Loaded before dm.js (like dm-foes.js), after uploader.js: window.DMCampImg.init(o) → {banner(), card(), load(), usage()},
 // o: {pb, esc, secH, failText, table() (the table showing), root, repaint()}. Texts: src/text/home.json "dm.campimg".
 (() => {
   window.DMCampImg = { init(o) {
-    const S = { tid: '', known: false, rec: null, at: 0, renew: false, big: '', small: '', busy: false, ask: false, msg: '', bad: false, use: '', focus: null, reads: 0 };
+    const S = { tid: '', known: false, rec: null, at: 0, renew: false, big: '', small: '', busy: false, ask: false, msg: '', bad: false, use: '', focus: null, reads: 0, asks: 0 };
     const TOKEN_AGE = 120000;   // a file token lasts about 3 minutes: older than this, a new one before the picture is drawn again (as board.js fileTokenAt)
     const say = (t, bad) => { S.msg = t; S.bad = !!bad; o.repaint(); };
     // the upload itself: the server's error is thrown as it is (the uploader turns it into the player's message)
@@ -31,8 +31,9 @@
       if (S.focus && zone.contains(S.focus)) S.focus.focus({ preventScroll: true });
       S.focus = null;
     }
-    // the storage line: the caller's own numbers
-    const usage = () => window.Uploader.usage(o.pb).then(u => { S.use = u ? u.text : ''; o.repaint(); });
+    // the storage line: the caller's own numbers; also each time Settings shows (dm.js), since pictures are added in other
+    // tabs too. Only the newest answer counts (#1304)
+    const usage = () => { const n = ++S.asks; return window.Uploader.usage(o.pb).then(u => { if (n !== S.asks) return; S.use = u ? u.text : ''; o.repaint(); }); };
     // the picture of the table showing (the records API: table_pics' rule lets its DM and the seated co-DM read it)
     async function load(){
       const t = o.table(), n = ++S.reads; S.tid = t ? t.id : ''; S.known = false; S.rec = null; S.big = S.small = ''; S.ask = false; S.msg = '';
@@ -89,6 +90,6 @@
       else if (b.id === 'dmcampno') { S.ask = false; o.repaint(); const n = document.getElementById('dmcampdel'); if (n) n.focus(); }
       else if (b.id === 'dmcampyes') remove();
     });
-    return { banner, card, load };
+    return { banner, card, load, usage };
   } };
 })();

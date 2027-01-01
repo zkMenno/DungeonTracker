@@ -101,6 +101,14 @@ const B = watch.B, CAMP = '900200001';
     const wh = sent[0] && jpegSize(sent[0]);
     ok('1. …sent under 3 MB, at most 1600 px (the page made it small)', sent.length === 1 && sent[0].length < 3 << 20 && wh && Math.max(...wh) === 1600, [sent.map(x => x.length), wh]);
     ok('1. …the storage line counts it', await lineSays(d, await usage(dm)), await d.textContent('#dmcampimg'));
+    { // #1304: the line follows a picture added elsewhere, and a slow older answer never takes its place
+      await dmTab(d, 'overview'); const f = form(await picture(900, 900, 'image/jpeg'), 'foe.jpg', 'image/jpeg');
+      const foe = await api('/api/foes/types', { put: [{ id: 'usefoe1', name: 'Lamp thief', ac: 12, hp: 9, atk: [], u: Date.now() }] }, dm.tok), pic = await api('/api/foe-pic/usefoe1', f, dm.tok);
+      let n = 0, go; const gate = new Promise(r => { go = r; }), held = async r => { if (++n > 1) return r.continue(); await gate; return r.fulfill({ contentType: 'application/json', body: '{"used":1,"quota":104857600}' }); };
+      await d.route('**/api/storage', held); await dmTab(d, 'settings'); await dmTab(d, 'overview'); await dmTab(d, 'settings');
+      ok('6. a picture added elsewhere: Settings opened again shows the new number', foe.s === 200 && pic.s < 300 && await lineSays(d, await usage(dm)), [foe.s, pic.s, n, await d.textContent('#dmcampuse')]);
+      const late = d.waitForEvent('requestfinished', r => r.url().endsWith('/api/storage')); go(); await late; await d.evaluate(() => new Promise(r => setTimeout(r, 100))); ok('6. …and a slow older answer doesn\'t bring the old one back', n > 1 && await lineSays(d, await usage(dm)), [n, await d.textContent('#dmcampuse')]); await d.unroute('**/api/storage', held);
+      await api('/api/foe-pic/usefoe1', null, dm.tok, 'DELETE'); }   // (the numbers below count the DM's banner only)
     ok('1. …and the card says so, with a preview, Hang a new one and Remove', /The banner is up/.test(await d.textContent('#dmcampimg')) && await loaded(d, '#dmcampimg .dmcampprev img') && !!(await d.$('#dmcampdel')) && /Hang a new one/.test(await d.textContent('#dmcampup')));
     for (const kind of ['drop', 'paste']) {
       const old = await src(d); await hand(d, kind, await picture(1200, 500, 'image/jpeg'));

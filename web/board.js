@@ -129,7 +129,8 @@
   { const once = window.onceSend; window.onceSend = (...a) => saving(once(...a)); }   // still "Saving…" in the second before it tries again (#1202)
   // a cover, a spell area or a summon placed: a press without an answer makes one (#1207); the other changes go as they are
   const newOnce = (path, body) => { const b = Object.assign({ table: TID }, body); return body.op === 'place' ? window.onceSend(pb, path, b) : api(path, b); };
-  const errText = e => (e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
+  const noSuchMap = e => !!(e && e.response && /^board: bad map\b/i.test(e.response.message));   // the server's words for a map deleted meanwhile, on another screen (#1304)
+  const errText = e => (noSuchMap(e) ? '{{plain:board.msg.mapGone}}' : e && e.unsure ? '{{plain:common.once.unsure}}' : e && e.response && typeof e.response.message === 'string' && e.response.message && e.status && e.status < 500 ? e.response.message : '{{plain:board.msg.notSent}}');
 
   // ── Toasts ──────────────────────────────────────────────────────────────────────────────────────────────
   // toast(text, kind[, el]): el, a toast it made before, is changed in place ("Sending the map…" becomes "Map added",
@@ -640,7 +641,7 @@
   async function bringHere(m) {
     bringing = true;
     try { const r = await api('/api/board/focus', { table: TID, map: m.id }); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged }); return true; }
-    catch (e) { toast(errText(e), 'bad'); }
+    catch (e) { toast(errText(e), 'bad'); if (noSuchMap(e)) readMaps(); }
     finally { bringing = false; }
   }
 
@@ -2023,7 +2024,7 @@
     try { const r = await api('/api/board/layout', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, noSlide: true, own: true, fogged: r.fogged });
       if (r.maps) { const by = Object.fromEntries(r.maps.map(m => [m.id, m])); st.maps = st.maps.filter(m => by[m.id]).map(m => Object.assign(m, by[m.id])); drawAll(); if (st.panel) paintPanel(); }
       return true; }
-    catch (e) { if (!quiet) toast(errText(e), 'bad'); readBoard().catch(() => {}); return false; }
+    catch (e) { if (!quiet) toast(errText(e), 'bad'); readBoard().catch(() => {}); if (noSuchMap(e)) readMaps(); return false; }
   }
 
   // ── Pointer: pan, pinch, wheel, token drags (one finger drives a drag; DESIGN.md §5) ─────────────────────
