@@ -112,7 +112,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await q.click('#tips [data-tip="3"]'); await q.waitForTimeout(400); await shot('tips-p2-4');
     ok('…its drag step, with the attack cards on another tab, shows on its own without a spotlight', await q.evaluate(() => /Hold an attack, spell, item or trait/.test(document.querySelector('#tips p').textContent) && !document.getElementById('tipspot')));
     await q.click('#tips [data-tip="end"]'); await q.waitForTimeout(200);
-    ok('…Skip tips ends part 2 for good (seen: parts 1 and 2)', await q.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '12'));
+    ok('…Skip tips ends every part for good (#1326)', await q.evaluate(() => !document.getElementById('tips') && [...localStorage.getItem('dt-tips')].sort().join('') === '123'));
     await q.click('.tab[data-tab="combat"]'); await q.waitForTimeout(1200);
     ok('…another change of tab brings nothing', await q.evaluate(() => !document.getElementById('tips')));
     // ☰ → Help → Tips: any part again, seen or not

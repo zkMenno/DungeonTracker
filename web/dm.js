@@ -662,7 +662,9 @@
     const list = st.feed.table.filter(e => e && e.id && !full.has(e.id)).concat([...full.values()]);
     return list.sort((a, b) => b.at - a.at);
   }
-  function row(e){
+  // damage of an attack that missed: as on the players' sheets (srMissed, src/engine/23-shared-rolls.js, #1326)
+  const missed = (e, feed) => e.k === 'damage' && !!e.of && (feed.find(x => x.k === 'attack' && (x.id === e.of || x.of === e.of) && typeof x.hit === 'boolean') || {}).hit === false;   // (feed: newest first)
+  function row(e, i, feed){
     const time = hhmm(e.at), mine = !e.c;
     if (e.h) return '<div class="rlrow hid"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + '</span><span class="srwhat">{{plain:sheet.shared.rolledToDm}}</span></div>';
     const g0 = (e.g || [])[0], pickv = e.d20 ? +e.d20.pick : g0 && g0.n === 1 && g0.s === 20 ? +g0.v[0] : 0;
@@ -672,7 +674,7 @@
     return '<div class="rlrow' + (pickv === 20 ? ' nat20' : pickv === 1 ? ' nat1' : '') + (e._dm ? ' dmonly' : '') + '"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + (mine ? ' <span class="small muted">{{home.dm.you}}</span>' : '') + tag + '</span>'
       + '<span class="srwhat">' + (e.of ? '↻ ' : '') + esc(e.l || '') + '<span class="srline"><span class="srdn">' + esc(dn) + '</span> ' + dice + (e.mod ? ' <span class="srmod">' + sgn(+e.mod) + '</span>' : '') + '</span>'
       // map mode (#248): typed from real dice, and an attack aimed at one of the fight's enemies (its name, HIT or MISS)
-      + (e.o || e.tn ? '<span class="srtags">' + (e.o ? '<span class="srflag own">🎲 {{rolls.aim.realDice}}</span> ' : '') + (e.tn ? '<span class="srflag aim">🎯\u00a0' + esc(String(e.tn)).replace(/ (?=\S+$)/, '\u00a0') + (e.hit === true ? ':\u00a0{{rolls.aim.hit}}' : e.hit === false ? ':\u00a0{{rolls.aim.miss}}' : '') + '</span>' : '') + '</span>' : '')
+      + (e.o || e.tn ? '<span class="srtags">' + (e.o ? '<span class="srflag own">🎲 {{rolls.aim.realDice}}</span> ' : '') + (e.tn ? '<span class="srflag aim">🎯\u00a0' + esc(String(e.tn)).replace(/ (?=\S+$)/, '\u00a0') + (e.hit === true ? ':\u00a0{{rolls.aim.hit}}' : e.hit === false || missed(e, feed) ? ':\u00a0{{rolls.aim.miss}}' : '') + '</span>' : '') + '</span>' : '')
       + '</span><span class="srtot">' + (+e.t) + '</span></div>';
   }
   // ── Turn order (D&D Beyond parity, 30 Oct; on the players' sheets since 3 Nov) ────────────────────────────────
@@ -1145,9 +1147,9 @@
         : '<div class="artspot as-combat"><p class="muted">' + (overNow() ? '{{home.dm.fightOver}}' : !n ? '{{home.dm.ovInitEmpty}}' : n === 1 ? '{{home.dm.ovFoesReady1}}' : '{{plain:home.dm.ovFoesReady n=' + n + '}}') + '</p></div>') + '</section>';
   }
   function ovRollsCard(){
-    const list = merged().slice(0, 3);
+    const all = merged(), list = all.slice(0, 3);
     return '<section class="card dmolast" id="dmolast">' + secH('📜', '{{home.dm.ovRolls}}')
-      + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<div class="artspot as-rolls"><p class="muted">{{home.dm.empty}}</p></div>')
+      + (list.length ? '<div class="srlist">' + list.map((e, i) => row(e, i, all)).join('') + '</div>' : '<div class="artspot as-rolls"><p class="muted">{{home.dm.empty}}</p></div>')
       + '<div class="row saverow"><button type="button" class="btn" id="dmallrolls">{{home.dm.allRolls}} <span aria-hidden="true">→</span></button></div></section>';
   }
   // Your dice sit in the Rolls tab; from any other tab the 🎲 button opens them over the page (Menno's 2a), so there

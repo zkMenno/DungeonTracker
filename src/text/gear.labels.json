@@ -600,6 +600,18 @@
     "handedOut": [
       "Chest card: the one line after the DM's Hand out",
       "{name}: the chest's name"
+    ],
+    "got": [
+      "Short message on the sheet when the DM hands a chest out (its button is Open)",
+      "{what}: e.g. 12 gp, Cloak of Protection"
+    ],
+    "gotMore": [
+      "In that message, when you got three items or more",
+      "{n}: how many"
+    ],
+    "gotNone": [
+      "The same message when nothing in the chest was for you",
+      "{name}: the chest's name"
     ]
   }
 }
