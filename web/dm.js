@@ -1034,14 +1034,14 @@
   // right the next step: New fight, then the enemies' Roll initiative (dm-foes.js), then Next turn (on a phone Next turn
   // sits in the dock: dm.css .dmnextp). Under it one line that says where the fight stands (#1024).
   function turnsCard(){
-    const T = turnsGet(), rows = turnOrder(true), away = foes.away(), roll = foes.toRoll(), stuck = foes.stuck(), over = overNow(), P = !T.on && !away && !over && st.paused;
+    const T = turnsGet(), rows = turnOrder(true), away = foes.away(), roll = foes.toRoll(), stuck = foes.stuck(), over = overNow(), P = !T.on && !away && !over && !foes.allDown() && st.paused;   // (everybody down: that fight is done, only End fight was forgotten)
     const allDown = T.on && rows.some(x => x.down) && foes.allDown(), first = T.on && roll === 'first';
     // a tab that doesn't hold this table's fight (#504: open in another tab) starts none: the holding tab does
     const btns = (T.on ? '<button type="button" class="btn dmendb' + (allDown ? ' primary' : '') + '" id="dmend">{{home.dm.endFight}}</button>' : '')
-      + (P ? '<button type="button" class="btn" id="dmgoon">{{home.dm.goOnFight}}</button>' : '')
       + foes.initBtn(first)
       + (rows.length ? nextBtn('dmnext', (T.on || away) && !allDown && !first) : '')
-      + (T.on || away ? '' : '<button type="button" class="btn primary" id="dmfight">{{home.dm.newFight}}</button>');   // (the main one on the right)
+      + (T.on || away ? '' : '<button type="button" class="btn' + (P ? ' dmendb' : ' primary') + '" id="dmfight">{{home.dm.newFight}}</button>')   // (the main one on the right)
+      + (P ? '<button type="button" class="btn primary" id="dmgoon">{{home.dm.goOnFight}}</button>' : '');   // (#1234: the main one then, because New fight wipes the paused order)
     const sent = st.refused ? '{{home.dm.turnsFailed}}' : T.on || over ? (st.unsent ? '{{home.dm.turnsNotSent}}' : '') : '';
     const says = over ? '{{home.dm.fightOver}}' + (sent ? ' ' + sent : '') : stuck ? esc(stuck) : sent || (away ? (rows.length ? '' : '{{home.dm.turnsEmpty}}')
       : P ? esc('{{plain:home.dm.helpGoOn n=' + P.round + '}}') : !T.on ? (roll || rows.length ? '{{home.dm.helpNewFoes}}' : '{{home.dm.helpNew}}')
