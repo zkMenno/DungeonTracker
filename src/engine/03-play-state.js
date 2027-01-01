@@ -710,6 +710,8 @@ const hpFresh = s => Math.max(0, hpMaxOf(s) - (+DATA.hp.removed || 0));
 // go over as a difference (5 damage is 5 off the new HP), states as they are; the plan, settings, item effects, combos
 // and added items are kept by every sync anyway, and a mark on an item never is (17 Nov).
 // After a long rest the numbers themselves go over, as far below full as they are (SINCE '@rest': {t, max}, hdRest).
+// HP that only went down with the maximum (an effect or item switched off, save) isn't damage: the new sync's HP is on the
+// lower maximum already, so it would come off twice (SINCE '@cut': how much, since the server's version).
 // The fresh tracker becomes the base and the changes keep their times, so the merge with the stored tracker is the
 // usual one: what the other device changed since adds up, or the later change wins. The old tracker is replaced on the
 // device in the same step, so a second reload finds nothing to carry. LEFT: something didn't go over (bootStore says so).
@@ -724,16 +726,18 @@ function carryOver(){
   const was = fieldsOf(s), had = fieldsOf(base), fresh = cloneState(S), old = s.at && typeof s.at === 'object' ? s.at : {};
   const sync = Math.max(...[DATA.syncedAt, DATA.fullAt, DATA.partAt].map(x => Date.parse(x) || 0));
   const rest = since['@rest'] && since['@rest'].t > sync ? since['@rest'] : null, used = f => RES.some(r => r.key === f);
+  const cut = playNum(since['@cut']);
   LEFT = false; if (rest) SINCE['@rest'] = rest;
   const done = (f, t) => { S.at[f] = t; S.by[f] = DEVICE; };
   new Set([...Object.keys(was), ...Object.keys(had)]).forEach(f => {
     const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f, e = f.slice(dot + 1), map = dot > 0 && MAP_KEYS.includes(k);
     const known = k === 'hd' ? e in S.hd : map || f in S || f === 'conc' || f === 'cc', whole = rest && known && (k === 'hd' || f === 'hp' || f === 'temp' || used(f));
     if ((!whole && sameVal(was[f], had[f])) || CARRY_KEPT.includes(k) || (k === 'spent' && !ddbQty(e))) return;   // (an added item's uses went into its entry, §2 addSpend)
+    if (f === 'hp' && !whole && playNum(was.hp) + cut === playNum(had.hp)) return;   // (only the maximum went down)
     if (!whole && (!(since[f] > sync) || k === 'gear' || !known)) { LEFT = true; return; }
     const now = playNum(was[f]), d = now - playNum(had[f]), t = Math.max(playNum(old[f]), whole ? rest.t : 0) || tick();
     if (k === 'hd') { hdTo(e, whole ? now : S.hd[e] + d); done('hdl.' + e + '|' + DEVICE, Math.max(playNum(old['hdl.' + e + '|' + DEVICE]), t + 1)); }   // (its ledger entry is the later one: hdlSettle)
-    else if (f === 'hp') S.hp = whole ? D.hpMax - (rest.max - now) : S.hp + d;
+    else if (f === 'hp') S.hp = whole ? D.hpMax - (rest.max - now) : S.hp + d + cut;
     else if (used(f)) S[f] = whole || (d < 0 && !now) ? now : playNum(S[f]) + d;   // (all back, as after a short rest: none used)
     else if (k === 'spent') S.spent[e] = Math.min(playNum(S.spent[e]) + d, DDB_INV.concat(ADDED.map(a => a.inv)).reduce((n, i) => n + (itemKey(i.name) === itemKey(e) ? i.qty || 1 : 0), 0));
     else if (addsUp(f)) { if (map) S[k][e] = playNum(S[k][e]) + d; else S[f] = playNum(S[f]) + d; }
@@ -779,7 +783,8 @@ const save = () => {
   if (VIEW) { try { paintChanges(); } catch(_){} return; }
   // an effect or item that raised the maximum is off: no "60 of 48" (#1275). Not a change of HP of its own: stamped as
   // one, damage taken meanwhile on another device would add up with it
-  const max = hpMaxOf(S); if (S.hp > max) { S.hp = max; PREV.hp = Math.min(PREV.hp, max); }
+  const max = hpMaxOf(S); if (S.hp > max) { const cut = Math.max(0, PREV.hp - max); S.hp = max; PREV.hp -= cut; if (cut) SINCE['@cut'] = (SINCE['@cut'] || 0) + cut; }
+  if (SINCE['@rest']) SINCE['@rest'].max = max;   // (both for carryOver: a lower maximum isn't damage)
   if (S.hp > 0 && (S.dsS || S.dsF)) { S.dsS = 0; S.dsF = 0; }   // back on your feet: the death saves start over
   stampChanges();
   keepLocal(); try { paintChanges(); combosFresh(); } catch(_){}   // (combosFresh, §10: the combo cards show what is on now)
@@ -858,12 +863,12 @@ function pushPlay(){
       if (now && now.stamp === DATA.syncedAt) takeRemote(now);
       else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved() || fxMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
       if (!playFits()) { left = 'big'; return; }   // too big for the server: nothing sent, the change stays marked unsent (playFits)
-      const sent = cloneState(S);
+      const sent = cloneState(S), cut = SINCE['@cut'];
       try { await doc.set(sent); }
       catch (e) { if (e && e.stale) { await new Promise(r => setTimeout(r, 100 + Math.random() * 300)); continue; } throw e; }   // (a short random wait: several devices at once don't all cross again)
       setBase(sent);   // what the db now holds: the base of the next merge
       if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; SINCE = {}; }
-      else { const a = fieldsOf(S), b = fieldsOf(sent); Object.keys(SINCE).forEach(f => { if (f !== '@rest' && sameVal(a[f], b[f])) delete SINCE[f]; }); }
+      else { const a = fieldsOf(S), b = fieldsOf(sent); Object.keys(SINCE).forEach(f => { if (f[0] !== '@' && sameVal(a[f], b[f])) delete SINCE[f]; }); if (cut) SINCE['@cut'] -= cut; }
       ls.set(SINCE_KEY, SINCE);
       return;
     }

@@ -95,6 +95,19 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
     ok('a long rest after the sync, then 4 damage: full HP less 4 and the uses back', hpB < r.want - 10 && held(r) && spent === 2 && st.pact === 0 && Object.values(st.hd).every(n => !n), { r, hpB, spent, pact: st.pact, hd: st.hd });
   }
 
+  // an item effect that raises the maximum is switched off in that moment: the HP that goes with it isn't damage (#1275 with
+  // #1317, found on batch 2027-01-01-b: it came off twice).
+  for (const [what, rest, hit] of [['switched off', 0, 0], ['switched off, then 5 damage', 0, 5], ['a long rest, switched off, then 5 damage', 1, 5]]) {
+    await a.goto(url); await a.waitForSelector('#vitals'); await watch.until(a, () => !window.SHEET.fromCopy);
+    const k = await a.evaluate(() => { const k = String(DATA.inventory.find(x => x.defId != null).defId); S.ifx = Object.assign({}, S.ifx, { [k]: { c: [['con', 4]] } }); addedChanged(); S.hp = D.hpMax; save(); return k; });
+    await new Promise(f => setTimeout(f, 1200)); await watch.saved(a);
+    const at = await sync(); toasts.length = 0; late = 8000; await a.goto(url); await a.waitForSelector('#vitals'); await drop();
+    const went = await a.evaluate(([k, rest, hit]) => { const m = D.hpMax; if (rest) finishLongRest(); S.ifx = Object.assign({}, S.ifx); delete S.ifx[k]; addedChanged(); save(); if (hit) { hurt(hit); save(); } return m - D.hpMax; }, [k, rest, hit]);
+    await onNew(at);
+    const r = await settled(await a.evaluate(n => D.hpMax - n, hit));
+    ok('an effect on the maximum, ' + what + ': HP is the new maximum less ' + hit + ', and nothing says that a change was lost', went > 0 && held(r) && !notKept().length, { went, r });
+  }
+
   {   // a change from before the sync (offline), then one after it: only the later one counts, and the sheet says so
     late = 60000;
     await a.evaluate(() => { hurt(4); save(); });   // never reaches the server
