@@ -100,7 +100,9 @@ const TOOLS = [['#bmapsbtn', 'Maps'], ['#bgridbtn', 'Grid'], ['#bwallbtn', 'Wall
     ok('Tab: the top bar, the rail, then the tokens', stops[0] === 'top' && stops.includes('rail') && (stops.indexOf('token') < 0 || stops.indexOf('token') > stops.lastIndexOf('rail')), stops);
 
     // ── A fight on a phone, and big text ──
-    ok('(set-up) Pip\'s turn', (await call(d, '/api/tables/turns', { table: tid, turns: { since: Date.now() - 5000, round: 1, cur: 0, list: [{ n: 'Pip Mossbottom', t: 20, c: p.cid }, { n: 'Goblin 1', t: 9 }] }, dm: { since: Date.now() - 5000, round: 1, cur: 0, list: [{ k: 'c:' + p.cid, n: 'Pip Mossbottom', t: 20, c: p.cid }, { k: 'm:goblin 1', n: 'Goblin 1', t: 9 }] } })).s === 200);
+    // one time for both orders: two reads of the clock can differ by a millisecond, and the server refuses that (#1285)
+    const F = { since: Date.now() - 5000, round: 1, cur: 0 }, turn = await call(d, '/api/tables/turns', { table: tid, turns: { ...F, list: [{ n: 'Pip Mossbottom', t: 20, c: p.cid }, { n: 'Goblin 1', t: 9 }] }, dm: { ...F, list: [{ k: 'c:' + p.cid, n: 'Pip Mossbottom', t: 20, c: p.cid }, { k: 'm:goblin 1', n: 'Goblin 1', t: 9 }] } });
+    ok('(set-up) Pip\'s turn', turn.s === 200, turn);
     await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/board/.test(k)) localStorage.removeItem(k); });   // a phone's first visit (the wide note check above kept its view)
     await p.goto('about:blank'); await open(p); await p.waitForSelector('#bfollow[aria-pressed=true]', { state: 'attached' });
     ok('a player\'s phone: Follow me is on and View isn\'t marked', !(await p.$('.brg[data-g=view] .brgb.on')));

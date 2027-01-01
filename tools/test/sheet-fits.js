@@ -58,11 +58,14 @@ withBrowser(async b => {
   for (const [w, s] of SIZES) {
     const at = w + ' px' + (s > 1 ? ', ' + s * 100 + ' % text' : '');
     for (const [name, sheet, sel, open] of SCREENS) {
-      const p = await openSheet(b, sheet, w, 'dark', null);
+      const p = await openSheet(b, sheet, w, 'dark', null), lost = [];   // lost: font files that didn't come, and why
+      p.on('requestfailed', r => /woff2/.test(r.url()) && lost.push(r.url() + ' ' + (r.failure() || {}).errorText)); p.on('response', r => /woff2/.test(r.url()) && r.status() >= 400 && lost.push(r.url() + ' ' + r.status()));
       if (s > 1) { const c = await p.context().newCDPSession(p); await c.send('Page.enable'); await c.send('Page.setFontSizes', { fontSizes: { standard: Math.round(16 * s), fixed: Math.round(13 * s) } });
         await p.reload(); await p.waitForFunction(() => typeof ui !== 'undefined' && !!document.querySelector('#menubtn')); await still(p); }
       await open(p); await still(p);
       const L = await look(p, sel);
+      // a font that failed: the wider fallback breaks a long word, and document.fonts.status says "loaded" all the same (#1284)
+      const fonts = await p.evaluate(() => [...document.fonts].filter(f => /error|loading/.test(f.status)).map(f => f.family + ' ' + f.weight + ' ' + f.status)); if (fonts.length || lost.length) Object.assign(L, { fonts, lost });
       check(name + ' at ' + at + ': nothing sticks out, no word leaves its button, is covered or breaks in two', L.page <= 0 && L.wide <= 1 && !L.out.length && !L.spill.length && !L.under.length && !L.split.length, L);
       await shot(p, 'sheet-fits-' + name.replace(/\W+/g, '-').toLowerCase() + '-' + w + '-' + s * 100);
       if (MAIN[name]) {
