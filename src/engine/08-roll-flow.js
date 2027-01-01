@@ -196,7 +196,7 @@ function startAttack(w, o){
   afterShared({ dice: [{n:1, s:20}].concat(hk.map(k => ({n: me.hrid[k].vals.length, s: me.hrid[k].die}))), mode: o.mode === 'norm' ? '' : o.mode,
       mod: w.hit + Object.values(me.hrid).reduce((t, x) => t + (x.flat || 0), 0) + me.exh, label: o.title && o.title !== w.name ? o.title+': '+w.name : (o.label || w.name), kind: 'attack' },
     (res, srv) => { if (cur !== me) return; if (res) { me.t = srvD20(res); hk.forEach((k, i) => { me.hrid[k].vals = res.vals[i + 1]; }); } me.srv = res ? res.srv : srv; },
-    () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), cur === me && curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
+    () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); paintLate(me, ['hit']); }, d20Dice(me.t), cur === me && curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // the burst an attack plays: its damage type's for a spell attack, a bow shot for ranged weapons, else a blade
 const atkFx = w => w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash';
@@ -213,7 +213,7 @@ function rollAgain(m){
     t.busy = false; if (cur !== c) return;
     const v = res.vals[0][0];
     t.dice.push(v); t.pick = pickOf(t.dice, m); c.mode = m; c.again = true; c.view = 'hit'; flipKeys.add('d20');
-    fx(null, () => { if (cur === c) paintCur(['hit']); }, [{s:20, v}], curCrit() ? 'crit' : t.pick === 1 ? 'fumble' : null); });
+    fx(null, () => paintLate(c, ['hit']), [{s:20, v}], curCrit() ? 'crit' : t.pick === 1 ? 'fumble' : null); });
 }
 // The same for a check or save (#51): one more d20 on the open check card, rolled normal with one die. Not on a death
 // save (its outcome is applied as it lands).
@@ -258,7 +258,7 @@ function aimNote(of, hit, tg){
 }
 // draws its card again when it's the one on screen (never opens a closed one, or takes the place of another roll's card; after a running animation); else a message, if there is one, as a toast
 function aimShow(c, msg, view){
-  if (cur === c && !$('#dock').hidden && $('#dock .roll [data-flow]')) { if (fxBusy) setTimeout(() => aimShow(c, msg, view), 300); else if (!c.veil && (!view || c.view === view)) paintCur([]); }
+  if (curUp(c)) { if (fxBusy) setTimeout(() => aimShow(c, msg, view), 300); else if (!c.veil && (!view || c.view === view)) paintCur([]); }
   else if (msg) playToast(msg, 'status', 6000);
 }
 // its target can still change: not changed before, and no damage on it (a hit's damage lands as soon as it's rolled; damage the
@@ -363,7 +363,7 @@ function rollDamage(variant){
       rk.forEach((k, i) => { if (d.rid[k]) d.rid[k].vals = res.vals[i + 1]; });
       if (aimSent(res)) { d.tv = d.wd.slice(); auto.forEach(x => { x.tv = x.vals.slice(); }); }
       aimWatch(me); },
-    () => fx(w.spell && FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'impact', () => { if (cur !== me) return; me.veil = null; flipKeys.add('wd'); if (!$('#dock').hidden) paintCur(['dmg'], false); }, asDice(d.gwf && d.raw ? d.raw : d.wd, p.d), mult>1 ? 'crit' : null));
+    () => fx(w.spell && FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'impact', () => { if (cur !== me) return; me.veil = null; flipKeys.add('wd'); paintLate(me, ['dmg']); }, asDice(d.gwf && d.raw ? d.raw : d.wd, p.d), mult>1 ? 'crit' : null));
 }
 // Savage Attacker: roll the weapon dice again and keep the better set (once per damage roll)
 function savageReroll(){
@@ -373,7 +373,7 @@ function savageReroll(){
     if (sum(alt) > sum(d.wd)) { d.alt = d.wd; d.wd = alt; } else d.alt = alt;
     if (aimSent(res) && d.tv && sum(alt) > sum(d.tv)) d.tv = alt.slice();
     aimWatch(me);
-    if (cur !== me) return; flipKeys.add('wd'); fx('savage', () => { if (cur === me) paintCur(['dmg']); }, asDice(alt, d.p.d)); });
+    if (cur !== me) return; flipKeys.add('wd'); fx('savage', () => paintLate(me, ['dmg']), asDice(alt, d.p.d)); });
 }
 // The attack sheet's HTML for its current step (cur.view: hit, or damage once rolled). anim lists the totals
 // ('hit', 'dmg') written in fresh this time. The hidden [data-flow] marker tells rollView that an attack card is up.
@@ -446,6 +446,10 @@ const againBtns = (act, t) => !t || t.dice.length !== 1 ? '' : '<div class="bd a
   + '<div class="againbtns"><button class="btn" data-act="'+act+'" data-m="adv" aria-label="{{attr:rolls.attack.againAdvAria}}"><span aria-hidden="true">⬆️</span> <span class="aglong">{{rolls.attack.againAdv}}</span><span class="agshort">{{rolls.attack.againAdvShort}}</span></button>'
   + '<button class="btn" data-act="'+act+'" data-m="dis" aria-label="{{attr:rolls.attack.againDisAria}}"><span aria-hidden="true">⬇️</span> <span class="aglong">{{rolls.attack.againDis}}</span><span class="agshort">{{rolls.attack.againDisShort}}</span></button></div></div>';
 const againRow = c => c.mode !== 'norm' ? '' : againBtns('atkagain', c.t);
+// is attack c the card on screen (not closed, and no spell's or other roll's card in its place)?
+const curUp = c => cur === c && !$('#dock').hidden && !!$('#dock .roll [data-flow]');
+// the redraw at the end of an animation: only its own card, still on screen (#1311: a spell cast meanwhile lost its card)
+function paintLate(c, anim){ if (curUp(c)) paintCur(anim); }
 // redraw the attack card for its current step; fresh = a new sheet rather than a repaint, trans = how it slides in
 function paintCur(anim, fresh, trans){ const h = curSheetHtml(anim); showRoll(h, !fresh, trans); flipKeys.clear(); if (cur) { aimLoad(cur); aimWatch(cur); } }
 // The sheet beside this one in the flow (left swipe = next, right = previous), for the swipe peek; null if none.
@@ -627,7 +631,7 @@ function applyRider(x, quiet, kind){
   if (x.once === 'turn') { rec.wasUsed = RID_USED[x.key]; RID_USED[x.key] = turnNow(); }
   if (quiet) return;
   if (kind === 'hit') cur.view = 'hit';
-  const me = cur, came = res => { rec.wait = false; if (aimSent(res)) rec.tv = rec.vals.slice(); aimWatch(me); }, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
+  const me = cur, came = res => { rec.wait = false; if (aimSent(res)) rec.tv = rec.vals.slice(); aimWatch(me); }, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintLate(me, [kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
   // a flat rider tapped after a shared attack (Sacred Weapon, Rage, Empowered Evocation): a roll of no dice "of" it, so the
   // server's total (and the hit or the damage that may land on an aimed enemy, map mode #248) matches the card
   const of = kind === 'hit' ? cur.srv || {} : dmgOf(cur);
@@ -785,11 +789,11 @@ function doLuck(){ const t = checkRoll ? checkRoll.t : cur && cur.t; if (!t || t
   t.busy = true;   // one reroll at a time while the server answers
   withRoll({ dice: [{n:1, s:20}], label: 'Halfling Luck', kind: k ? checkKind(k.label) : 'attack', of: of && of.id, again: k ? '' : 'luck' }, null, res => { t.busy = false;
     if (checkRoll !== k || cur !== c) return; luckReroll(t, k ? k.mode : c.mode, res.vals[0][0]); flipKeys.add('d20');
-    if (k) return fx('luck', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('luck', () => paintCur(['hit']), newD20(t)); }); }
+    if (k) return fx('luck', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('luck', () => paintLate(c, ['hit']), newD20(t)); }); }
 // Heroic Inspiration on whichever card is open (check or hit): reroll the lowest d20, play ⭐, repaint
 function doInsp(){ const t = checkRoll ? checkRoll.t : cur && cur.t; if (!t || t.busy || !S.insp) return; const k = checkRoll, c = cur, of = (k || c).srv;
   t.busy = true;
   withRoll({ dice: [{n:1, s:20}], label: 'Heroic Inspiration', kind: k ? checkKind(k.label) : 'attack', of: of && of.id, again: k ? '' : 'low' }, null, res => { t.busy = false;
     if (checkRoll !== k || cur !== c) return; inspReroll(t, k ? k.mode : c.mode, res.vals[0][0]); flipKeys.add('d20');
-    if (k) return fx('insp', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('insp', () => paintCur(['hit']), newD20(t)); }); }
+    if (k) return fx('insp', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('insp', () => paintLate(c, ['hit']), newD20(t)); }); }
 
