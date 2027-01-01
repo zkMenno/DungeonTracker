@@ -230,7 +230,8 @@
       if (t.id === 'chsave') return save();
     });
     // the search answers as you type; the share mode shows or hides how many picks
-    o.root.addEventListener('input', e => { if (typed(e.target) && e.target.id === 'chfind') paint(); });
+    o.root.addEventListener('input', e => { if (!typed(e.target) || e.target.id !== 'chfind') return; paint();
+      const q = document.getElementById('chfind'), r = q && q.closest('label').nextElementSibling; if (S.q.trim().length > 1 && r) o.inSight(q, r.querySelector('li:nth-child(3), li:last-child') || r); });
     o.root.addEventListener('change', e => { if (typed(e.target) && e.target.id === 'chmode') paint(); });
     o.root.addEventListener('keydown', e => { if (e.target.id === 'chfind' && e.key === 'Enter') { e.preventDefault(); const h = found(); if (h.length) { add(h[0]); paint(); } } });
     return { card, load, dirty, askLeave };

@@ -102,9 +102,9 @@
   // nothing. Only the newest answer counts: an older one doesn't know a campaign made since
   let loadN = 0;
   async function loadTables(quiet){
-    const n = ++loadN; let list = [];
+    const n = ++loadN, pic = !st.read && asked() ? campimg.peek(asked()) : null; let list = [];
     // offline or the server unreachable: say so (with Try again) instead of showing "Become the DM"
-    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm || t.codm); }   // and the tables you're co-DM of (#419)
+    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm || t.codm); await pic; }   // and the tables you're co-DM of (#419); pic: has it a picture, so the first paint keeps its room (#1327)
     catch (e) { if (quiet || n !== loadN) return; if (!window.loginGone || !window.loginGone(e)) { st.offline = true; return paint(); } }
     if (n !== loadN) return;
     st.offline = false; st.read = true; st.tables = list;
@@ -272,7 +272,7 @@
   function offLook(ms){ clearTimeout(st.offT); st.offT = setTimeout(async () => { if (await seatsAgain() === false) offLook(Math.max(5000, Math.min(60000, ms * 2))); }, ms); }
   // the board record, live; read again after a reconnect (follow()). Only the party is used here.
   function ovListen(t, id){
-    const sig = p => (p || []).map(x => x && x.id + ':' + x.st).join();
+    const sig = p => (p || []).map(x => x && x.id + ':' + x.st + ':' + !!x.priv).join();   // (priv: a sheet shared just now brings its AC, #1327)
     const got = rec => { const O = st.ov; if (st.cur !== t || !rec) return; if (foes.seek) foes.seek();   // a fight the co-DM started (#419)
       const p = Array.isArray(rec.party) ? rec.party : [], again = sig(p) !== sig(O.party), ids = x => (x || []).map(y => y && y.id).sort().join(), moved = ids(p) !== ids(O.party); O.party = p; paintOv(); if (again) loadOverview(); if (moved) seatsAgain(); };
     st.unsub.push(window.follow(pb, 'boards', id, { have: true, fields: 'id,party', read: () => loadOverview(), on: e => { if (e.record) got(e.record); } }));
@@ -371,7 +371,7 @@
   }
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
-  const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id, fightOn: () => !!st.cur && turnsGet().on, fightSince: tid => turnsGet(tid).since, barEnd: () => barEnd(),
+  const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id, fightOn: () => !!st.cur && turnsGet().on, fightSince: tid => turnsGet(tid).since, barEnd: () => barEnd(), inSight: (f, r) => inSight(f, r),
     repaint: () => { const l = $('.foefightl'), y = l ? l.scrollTop : 0; keepFocus(() => swap('dmfoes', () => foes.card())); const n = $('.foefightl'); if (n) n.scrollTop = y; if (st.cur) paintTurns(); }, order: () => { paintTurns(); return turnsSend(); } });   // the turn order card too: it holds Roll initiative; the fight's own scroll box keeps its place (#868)
   // ── Tabs' cards loaded at the tab's first open (#787: the DM screen's first visit was over its weight budget).
   // lazy(o): the script /<o.file> (window[o.name].init(hooks) → {card(), load()}) and the requests its load() makes wait
@@ -390,7 +390,7 @@
     const repaint = () => keepFocus(() => swap(o.id, () => me.card()));
     const open = () => get || (get = new Promise((ok, no) => { const s = document.createElement('script'), f = '/' + o.file;
       s.src = f + (LAZY_V[f] ? '?v=' + LAZY_V[f] : ''); s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); })
-      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint, leaveQ, last }, o.hooks)); repaint(); if (o.co || !co()) return mod.load(); },
+      .then(() => { bad = false; mod = window[o.name].init(Object.assign({ pb, esc, secH: (e, t) => secH(e, t), failed, root: box, table: () => st.cur, repaint, leaveQ, last, inSight }, o.hooks)); repaint(); if (o.co || !co()) return mod.load(); },
         () => { get = null; bad = true; repaint(); }));
     const me = {
       load: () => { if (mod) mod.load(); },
@@ -471,7 +471,7 @@
     e.preventDefault(); showTab(m.tab); m.askLeave(() => a.click());
   }, true);
   // ── The table's campaign picture (web/dm-campimg.js, loaded before this file; #536): the header's banner, Settings' card
-  const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur,
+  const campimg = window.DMCampImg.init({ pb, esc, failText, secH: (e, t) => secH(e, t), root: box, table: () => st.cur, had: id => !!st.pics[id],
     repaint: () => { if (st.cur) keepFocus(() => { swap('dmhead', headerCard); swap('dmcampimg', () => campimg.card()); }); } });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1180,12 +1180,14 @@
         + (cond.length || x.conc || !hp ? '<span class="small dmopc">' + (hp ? '' : '<b>{{home.dm.foes.down}}</b>' + (cond.length || x.conc ? '. ' : '')) + (cond.length ? esc(cond.join(', ')) : '') + (cond.length && x.conc ? '. ' : '') + (x.conc ? esc('{{plain:home.dm.ovConc spell=' + x.conc + '}}') : '') + '</span>' : '');
       return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';
     }).join('');
+    // #1327: who sits here is known before their HP is: a row each keeps the room, so the cards below don't drop
+    const wait = rows || O.read || O.err ? '' : [...new Map((st.cur.members || []).map(m => [m.character, m.name])).values()].map(n => '<li><div class="dmoprow"><span class="dmopn">' + esc(n || '?') + '</span><span class="dmopnum" aria-hidden="true">…</span><span class="dmopbar" aria-hidden="true"></span></div></li>').join('');
     // a quick campaign nobody is at yet: its code is the next thing to do (#1213); with players at it, the code stays in one
     // row for who comes next (#1236). Both say where a player types it (/map, web/map.js). The DM only, never the co-DM.
     const none = !rows && !(st.cur.members || []).length, code = st.cur.kind === 'code' && st.cur.code && !co() ? '<div class="dmcode' + (none ? '' : ' sm') + '"><b>' + (none ? '{{home.dm.codeShare}}' : '{{home.dm.codeStill}}') + '</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div>'
       + '<p class="small muted">' + esc('{{plain:home.dm.codeWhere url=' + (location.host + '/map') + '}}') + '</p></div>' : '';
     return '<section class="card dmoparty" id="dmoparty">' + secH('🍻', '{{home.dm.ovParty}}')
-      + (rows ? '<ul class="dmopl">' + rows + '</ul>' + code : O.read && !O.err ? '<div class="artspot as-party"><div class="dmcol"><p class="muted">{{home.dm.nobody}}</p>' + code + '</div></div>'
+      + (rows || wait ? '<ul class="dmopl"' + (wait ? ' aria-busy="true"' : '') + '>' + (rows || wait) + '</ul>' + code : O.read && !O.err ? '<div class="artspot as-party"><div class="dmcol"><p class="muted">{{home.dm.nobody}}</p>' + code + '</div></div>'
         : (O.err ? '<p class="small dmmsg bad" role="status">{{home.dm.ovFailed}}</p>' : '<p class="muted" role="status">{{home.dm.partyLoading}}</p>') + code) + '</section>';
   }
   // Overview: the turn order read-only, with Next turn (the full one, with typed numbers and New fight, is in Combat)
@@ -1247,6 +1249,13 @@
   // beside the side menu (from 1100 px, home.css .homelayout) nothing covers the top but staging's banner
   const barEnd = () => { const n = $('.dmtabs'); if (n && getComputedStyle(n).flexDirection === 'column') return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stagebar')) || 0;
     return n ? Math.max(n.getBoundingClientRect().bottom, (parseFloat(getComputedStyle(n).top) || 0) + n.offsetHeight) : 0; };
+  // #1327: what a search found shows while the DM types: field's results (row: one of the first) come onto the screen, over a
+  // phone's keyboard too. The field itself never goes under the tab bar, and comes out from under it; nothing moves when both are in sight already
+  function inSight(field, row){
+    if (!field || !row) return; const v = window.visualViewport, end = v ? v.offsetTop + v.height : innerHeight;
+    const up = field.getBoundingClientRect().top - barEnd(), d = Math.min(row.getBoundingClientRect().bottom + 12 - end, up - 40);   // (40: its label)
+    if (d > 1 || up < 0) scrollBy(0, d);
+  }
   // shows tab k (a tap, ← →, a link inside the page or the address changing); nothing slides
   function showTab(k, focus){
     if (!tabOk(k) || !st.cur) return;
@@ -1407,6 +1416,14 @@
   box.addEventListener('keydown', e => { if (e.key !== 'Enter') return;
     if (e.target.dataset && e.target.dataset.initc) { e.preventDefault(); return initCommit(e.target.dataset.initc, e.target.value); }
     if (e.target.id === 'dmlink') { e.preventDefault(); check(); } else if (e.target.id === 'dmname') { e.preventDefault(); makeTable(); } });
+
+  // ← Sheet in the top bar when the page was opened from a sheet, as the map has it (#1327: the co-DM who plays went back over
+  // the home page). The browser's own "came from" says so, a reload included; anywhere else ← Back goes home as before
+  (() => {
+    let u; try { u = new URL(document.referrer); } catch (_) { return; }
+    const a = $('#who .toplogin'); if (!a || u.origin !== location.origin || !/^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(u.pathname)) return;
+    a.href = u.pathname; a.innerHTML = '<span aria-hidden="true">←</span> {{board.top.sheet}}';
+  })();
 
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
   (async () => {
