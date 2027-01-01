@@ -3,7 +3,7 @@
 // localStorage at once (key SKEY) and to the page db doc PLAY_DOC 800 ms later; bootStore() (§17) connects the db and
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
-// Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, resClamp, coinsSettle, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
+// Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, resClamp, coinsSettle, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, hpFresh, sameState, seeTimes, PREV,
 //   OLD, SINCE, LEFT, carryOver (unsent changes that go over a full sync made elsewhere, #1317),
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), PREF_MAX, PREF_UI, PREF_SPEC, keepPref, PREF_READY, prefPull, prefApply, prefDiceIn,
@@ -249,13 +249,14 @@ function keepPref(p){
 function planTake(r){
   if (!r || typeof r !== 'object') return;
   stampChanges();   // this device's unsaved changes get their times first
-  const ra = r.at && typeof r.at === 'object' ? r.at : {};
+  const ra = r.at && typeof r.at === 'object' ? r.at : {}, fresh = !S.at.hp && S.hp === hpFresh(S);
   S.plan = keepPlan(mapTake(r, ra, 'plan', keepPlan(r.plan, ra)), S.at);
   prefOld(r.pref, ra);   // (#699: an older version's account keys, before they're dropped)
   S.pref = keepPref(mapTake(r, ra, 'pref', keepPref(r.pref)));
   S.ifx = keepIfx(mapTake(r, ra, 'ifx', keepIfx(r.ifx)));
   S.cmb = keepCmb(mapTake(r, ra, 'cmb', keepCmb(r.cmb)));   // the player's own combos (#932)
-  addTake(r); PREV = JSON.parse(JSON.stringify(S));
+  addTake(r); if (fresh) S.hp = hpFresh(S);   // (HP nobody changed here since the sync: with the effects that came in, #1275)
+  PREV = JSON.parse(JSON.stringify(S));
   prefRemote();   // settings from the stored copy reach this device (below)
 }
 // one kept map (key) of the stored tracker r (its clean copy rp, change times ra) merged into S's, entry by entry
@@ -327,6 +328,8 @@ function freshState(){
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
 // older version kept for it is removed.
 if (VIEW) try { localStorage.removeItem(SKEY); } catch(_){}
+// The item effects count from the start, so a tracker that starts over gets D&D Beyond's HP with them (#1275)
+if (fxMoved()) { mergeAdded(); Object.assign(D, derive(DATA)); }
 let S = VIEW ? null : ls.get(SKEY);
 // A tracker from before a full sync, with changes the server doesn't have: carryOver (below) takes them along (#1317).
 // Only where there is a server (not on a copy or a try-out sheet). since: when each field first got its unsent change
@@ -446,7 +449,7 @@ function normalizeState(s){
   const hpOk = Number.isFinite(+s.hp);   // a broken hp ("abc") means full health, not 0 (which is death saves)
   Object.keys(f).forEach(k => { if (typeof f[k] === 'number') s[k] = num(s[k]); });
   // and within the rules (edge-case hunt, 1 Nov 2026: −50 HP, 9 failed death saves and exhaustion 99 were shown)
-  s.hp = hpOk ? Math.min(Math.max(0, s.hp), D.hpMax) : D.hpMax; s.temp = Math.max(0, s.temp);
+  s.temp = Math.max(0, s.temp);
   s.dsS = Math.min(3, Math.max(0, s.dsS)); s.dsF = Math.min(3, Math.max(0, s.dsF)); s.exh = Math.min(6, Math.max(0, Math.round(s.exh)));
   s.hd = nums(s.hd); s.coins = nums(s.coins); s.spent = nums(s.spent);
   // …resources within 0..max and coins never below 0 (#85: two phones each spending the last Rage offline merged to
@@ -465,6 +468,7 @@ function normalizeState(s){
   Object.keys(s.at).forEach(f => { const m = f.slice(0, 5) === 'plan.' && f.slice(5).match(PLAN_KEY); if (m && planReached(m)) delete s.at[f]; });
   s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
   s.ifx = keepIfx(s.ifx);   // the item effects the player turned on (above, #627)
+  const max = hpMaxOf(s); s.hp = hpOk ? Math.min(Math.max(0, s.hp), max) : max;   // (this tracker's own maximum, #1275)
   s.cmb = keepCmb(s.cmb);   // the player's own combos (above, #932)
   // the change list's snapshot from the last Clear (§10 baseline): a plain object with clean maps, or none (independent
   // review, 3 Nov 2026: junk there broke the change list, and with it every repaint, until the next sync)
@@ -658,7 +662,7 @@ function mergeState(mine, theirs, base){
   const gone = Object.keys(am).concat(Object.keys(at)).filter(f => { const dot = f.indexOf('.'), k = f.slice(0, dot); return dot > 0 && k !== 'addm' && MAP_KEYS.includes(k); });
   new Set([...Object.keys(fm), ...Object.keys(ft), ...gone]).forEach(f => {
     const tm = am[f] || 0, tt = at[f] || 0;
-    const ours = tm !== tt ? tm > tt : (f in fm) && (!(f in ft) || canon(fm[f]) >= canon(ft[f]));
+    const ours = tm !== tt ? tm > tt : (f in fm) && (!(f in ft) || (f === 'hp' ? fm[f] >= ft[f] : canon(fm[f]) >= canon(ft[f])));   // (HP as a number: as text "96" beat "108", #1275)
     let v = ours ? fm[f] : ft[f], joined = false;
     // both changed it since base: counts add up, the coin log keeps both sides' new lines
     // ("changed" by time, not just value: a copy older than base that differs from it is stale, not a change)
@@ -690,8 +694,13 @@ function mergeState(mine, theirs, base){
   const mir = addRows(addClean(out.addm), true);
   if (canon(mir) !== canon(mine.added) && canon(mir) !== canon(theirs.added)) { out.at.added = tick(); out.by.added = DEVICE; }
   out.added = mir;
-  return normalizeState(out);
+  const n = normalizeState(out);
+  // (HP neither side changed since the sync, each on its own maximum: worked out again on the merged one, #1275)
+  if (!n.at.hp && mine.hp === hpFresh(mine) && theirs.hp === hpFresh(theirs)) n.hp = hpFresh(n);
+  return n;
 }
+// D&D Beyond's HP on tracker s: its own maximum less the damage D&D Beyond had at the sync
+const hpFresh = s => Math.max(0, hpMaxOf(s) - (+DATA.hp.removed || 0));
 // ── Changes that go over a full sync made on another device (#1317) ──
 // A page opened from the device's copy, or one that was offline, can take changes on the old version after another device
 // synced. A full sync starts the tracker over, and that used to throw them away. SINCE (kept next to the tracker,
@@ -768,6 +777,9 @@ function stampChanges(){
 // A shared sheet (VIEW) saves nothing.
 const save = () => {
   if (VIEW) { try { paintChanges(); } catch(_){} return; }
+  // an effect or item that raised the maximum is off: no "60 of 48" (#1275). Not a change of HP of its own: stamped as
+  // one, damage taken meanwhile on another device would add up with it
+  const max = hpMaxOf(S); if (S.hp > max) { S.hp = max; PREV.hp = Math.min(PREV.hp, max); }
   if (S.hp > 0 && (S.dsS || S.dsF)) { S.dsS = 0; S.dsF = 0; }   // back on your feet: the death saves start over
   stampChanges();
   keepLocal(); try { paintChanges(); combosFresh(); } catch(_){}   // (combosFresh, §10: the combo cards show what is on now)

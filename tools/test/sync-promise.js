@@ -3,7 +3,8 @@
 // starting over), from
 // fixed seeds, on four invented characters; after each sync the page is reloaded and every promise is read back from
 // the tracker itself, not through the window's own code. A value changed here that ends up different without being
-// named fails too. Then: play on the old copy while the new one hasn't loaded yet, a tracker that was never saved, item effects.
+// named fails too. Then: play on the old copy while the new one hasn't loaded yet, a tracker that was never saved, item effects,
+// and items added here (gifts) that were partly used and then typed into D&D Beyond (#1276).
 // Run: node tools/test/sync-promise.js (after node tools/build.js); SEEDS=<n> for more rounds.
 const fs = require('fs');
 const { check, withBrowser, openSheet, fixtureSheet } = require('./lib');
@@ -84,4 +85,67 @@ withBrowser(async browser => {
     writeData(G, r.data); await q.reload(); await q.waitForTimeout(700); const after = await q.evaluate(() => ({ hp: S.hp, max: D.hpMax }));
     check('an item effect (+4 Constitution), full HP here, low on D&D Beyond, ' + (every ? 'a new level too' : 'HP only') + ': the sheet has the HP the window said, not 0', r.max > r.base && r.hp && String(after.hp) === r.hp.n && after.hp > 0 && after.hp < r.max, { r: [r.max, r.base, r.hp], after });
     check('no page errors (item effect)', !q.errs.length, q.errs); await q.close2(); }
+  // a new level without HP, full here with the effect on: full after it (#1275: +4 Constitution makes a level worth 2 HP more)
+  for (const added of [false, true]) { const G = fixtureSheet('rogue-fighter', d => { if (!added) d.inventory.push(Object.assign({}, d.inventory[0], { id: 900100066, defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, attune: false, attuned: false })); }, 'sync-promise-fxlevel' + added), q = await openSheet(browser, G, 390);
+    const r = await q.evaluate(added => { if (added) { addSet({ 'add-stone': { inv: { id: 'add-stone', defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, filter: 'Wondrous item', props: [], added: true }, had: 0, at: Date.now() } }); save(); addedChanged(); }
+      ifxSet('900200066', e => { e.c = [['con', 4]]; }); S.hp = D.hpMax; save(); const b = syncStored(); b.classes[1].level += 1; b.hp.base += 7;
+      const a = syncStored(), keys = new Set(['level']), real = compact; compact = () => JSON.parse(JSON.stringify(b));
+      try { const x = syncPlay(keys, false, a, b); return { was: D.hpMax, hp: x.to.concat(x.stay).find(x => x.k === 'hp'), data: syncMerge({ data: { id: DATA.id } }, { keys, every: false, partAt: new Date().toISOString() }) }; } finally { compact = real; } }, added);
+    writeData(G, r.data); await q.reload(); await q.waitForTimeout(700); const after = await q.evaluate(() => ({ hp: S.hp, max: D.hpMax }));
+    check('a new level without HP, an effect on' + (added ? ' an item added here' : '') + ' and full HP: full after it, as the window says', after.max > r.was && after.hp === after.max && (!r.hp || r.hp.n === String(after.hp)), { was: r.was, said: r.hp, after });
+    check('no page errors (level with an effect)', !q.errs.length, q.errs); await q.close2(); }
+  // the item with the effect dropped here, then HP brought in: the sync brings the item back, and its effect (#1275)
+  { const G = fixtureSheet('rogue-fighter', d => { d.inventory.push(Object.assign({}, d.inventory[0], { id: 900100066, defId: 900200066, name: 'Stone of Testing', qty: 1, equipped: true, attune: false, attuned: false })); }, 'sync-promise-fxgone'), q = await openSheet(browser, G, 390);
+    const r = await q.evaluate(() => { ifxSet('900200066', e => { e.c = [['con', 4]]; }); const top = D.hpMax; gearDrop('900100066'); S.hp = 20; save(); const b = syncStored(); b.hp.removed = 25;
+      const a = syncStored(), keys = new Set(syncRows(a, b).map(x => x.k)), real = compact; compact = () => JSON.parse(JSON.stringify(b));
+      try { return { top, low: D.hpMax, hp: syncPlay(keys, false, a, b).to.find(x => x.k === 'hp'), data: syncMerge({ data: { id: DATA.id } }, { keys, every: false, partAt: new Date().toISOString() }) }; } finally { compact = real; } });
+    writeData(G, r.data); await q.reload(); await q.waitForTimeout(700); const after = await q.evaluate(() => ({ hp: S.hp, max: D.hpMax }));
+    check('the item with the effect dropped here, HP brought in: the window and the sheet say the same HP, with the effect', r.top > r.low && r.hp && r.hp.n === String(r.top - 25) && after.hp === r.top - 25 && after.max === r.top, { r: [r.top, r.low, r.hp], after });
+    check('no page errors (item dropped)', !q.errs.length, q.errs); await q.close2(); }
+
+  // ── a gift partly used, then typed into D&D Beyond with what was left (#1276) ── it counts once, and the window says so
+  // own: how many D&D Beyond had, given: the gifts, used: uses here, now: what D&D Beyond lists at the sync; left: after it
+  const P = 'Potion of Climbing', R = 'Rations (1 day)';
+  const cases = [['3 given, 1 used, 2 typed in', P, 0, [3], 1, 2, 2, 2], ['3 given, 1 used, 1 typed in: can\'t know, so what is left of the gift stays', P, 0, [3], 1, 1, 3, 0],
+    ['3 given, none used, 2 typed in: can\'t know, as before', P, 0, [3], 0, 2, 5, 0], ['3 given and typed in, none used: said in the window too', P, 0, [3], 0, 3, 3, 3],
+    ['3 and 2 given, 1 used, 4 typed in', P, 0, [3, 2], 1, 4, 4, 4], ['3 and 2 given, 1 used, only the 3 typed in: 4 are left', P, 0, [3, 2], 1, 3, 4, 3],
+    ['3 given and all used, then 2 bought', P, 0, [3], 3, 2, 2, 0], ['2 of your own, 3 given, 1 used, set to 4', P, 2, [3], 1, 4, 4, 2],
+    ['2 of your own, 3 given, 1 used, set to 1: the count went down, the gift stays whole', P, 2, [3], 1, 1, 4, 0], ['rations, whose uses count under a shorter name', R, 0, [3], 1, 2, 2, 2]];
+  for (const [i, [what, name, own, given, used, count, left, said]] of cases.entries()) {
+    const it = (d, q, id) => Object.assign({}, d.inventory[0], { id, defId: 900200088, name, type: 'Potion', filter: 'Potion', qty: q, equipped: false, attune: false, attuned: false, damage: null, props: [] });
+    const G = fixtureSheet('rogue-fighter', d => { d.inventory = d.inventory.filter(x => x.name !== name && x.name !== 'Rations'); if (own) d.inventory.push(it(d, own, 900100088)); }, 'sync-promise-gift' + i);
+    const q = await openSheet(browser, G, 390), row = await q.evaluate(it0 => { const f = eval('(' + it0 + ')'); return f(syncStored(), 1, 900100088); }, String(it).replace('name, type', 'name: ' + JSON.stringify(name) + ', type'));
+    const r = await q.evaluate(([name, given, used, count, row]) => {
+      given.forEach((n, k) => addSet({ ['add-g' + 'abcdefghijklmn' + k]: { inv: { id: 'add-gabcdefghijklmn' + k, name, qty: n, filter: 'Potion', props: [], added: true, from: 'Corwin' }, had: ddbQty(name), at: Date.now() - 9000 + k } }));
+      save(); addedChanged(); const old = JSON.parse(JSON.stringify(S));
+      const u = useKey(name); if (used) { S.spent = Object.assign({}, S.spent, { [u]: used }); save(); }
+      const b = syncStored(), x = b.inventory.find(i => i.name === name); if (x) x.qty = count; else b.inventory.push(Object.assign(row, { qty: count }));
+      const a = syncStored(), rows = syncRows(a, b), keys = new Set(rows.map(r => r.k)), none = syncPlay(new Set(), false, a, b).typed, play = syncPlay(keys, true, a, b), real = compact; compact = () => JSON.parse(JSON.stringify(b));
+      try { return { here: itemLeft(u), old, none, typed: play.typed, html: syncPlayHtml(play), data: syncMerge({ data: { id: DATA.id } }, { keys, every: true, partAt: new Date().toISOString() }) }; } finally { compact = real; } }, [name, given, used, count, row]);
+    writeData(G, r.data); await q.reload(); await q.waitForTimeout(600);
+    const u = name === R ? 'Rations' : name, look = () => q.evaluate(u => ({ left: itemLeft(u), rows: ADDED.length, spent: S.spent[u] || 0 }), u), after = await look();
+    check('a gift: ' + what + ': ' + left + ' in the bag', after.left === left && !after.spent, { here: r.here, after });
+    const line = (r.html.match(/pktyped">(.*?)<\/p>/) || ['', ''])[1];
+    check('…the window ' + (said ? 'names ' + said + ' as counted once' : 'names nothing') + ', and nothing when the line isn\'t ticked', (said ? r.typed.length === 1 && r.typed[0][1] === said && line.includes(u + ' (' + said + ')') : !r.typed.length && !line) && !r.none.length, [r.typed, line, r.none]);
+    // a second phone that still has the gift whole and unused sends its copy; the gift rows are read again
+    await q.evaluate(([old, part]) => { old.part = part; takeRemote(old); save(); }, [Object.assign(r.old, { spent: {} }), r.data.partAt]);
+    await q.evaluate(([name, given]) => { GIFTS = giftsClean({ in: given.map((n, k) => ({ id: 'abcdefghijklmn' + k, src: 'x', state: 'accepted', qty: n, left: n, created: new Date().toISOString(), item: { name } })) }); if (giftsSettle()) { save(); addedChanged(); } }, [name, given]);
+    const later = await look(); await q.reload(); await q.waitForTimeout(400); const last = await look();
+    check('…still ' + left + ' after a second phone\'s old copy, the gift rows read again and a reload', later.left === left && last.left === left, { later, last });
+    check('no page errors (gift)', !q.errs.length, q.errs); await q.close2();
+  }
+  // two items at once, one of them from Add item, in one phrase; a use between the sync and the reload comes off as well
+  { const G = fixtureSheet('rogue-fighter', null, 'sync-promise-gift-two'), q = await openSheet(browser, G, 390);
+    const r = await q.evaluate(P => { const add = (id, name, n) => addSet({ [id]: { inv: { id, name, qty: n, filter: 'Potion', props: [], added: true }, had: ddbQty(name), at: Date.now() } }); add('add-one', P, 3); add('add-two', 'Potion of Growth', 1);
+      S.spent = Object.assign({}, S.spent, { [P]: 1 }); save(); addedChanged();
+      const b = syncStored(); [[P, 2, 900100088], ['Potion of Growth', 1, 900100089]].forEach(([name, qty, id]) => b.inventory.push(Object.assign({}, b.inventory[0], { id, defId: id, name, type: 'Potion', filter: 'Potion', qty, equipped: false, damage: null, props: [] })));
+      const a = syncStored(), keys = new Set(syncRows(a, b).map(r => r.k)), html = syncPlayHtml(syncPlay(keys, true, a, b)), real = compact; compact = () => JSON.parse(JSON.stringify(b));
+      try { return { html, data: syncMerge({ data: { id: DATA.id } }, { keys, every: true, partAt: new Date().toISOString() }) }; } finally { compact = real; } }, P);
+    const line = (r.html.match(/pktyped">(.*?)<\/p>/) || ['', ''])[1];
+    check('two items typed in: one phrase', line === '<b>Counted once:</b> Potion of Climbing (2) and Potion of Growth (1). Added here, and now on D&amp;D Beyond too.', line);
+    await q.evaluate(P => { S.spent = Object.assign({}, S.spent, { [P]: 2 }); save(); }, P);   // (one more drunk before the page reloads)
+    writeData(G, r.data); await q.reload(); await q.waitForTimeout(600);
+    const t = await q.evaluate(P => ({ left: itemLeft(P), growth: itemLeft('Potion of Growth'), added: ADDED.length }), P);
+    check('…each counts once after it (D&D Beyond\'s 2 and 1)', t.left === 2 && t.growth === 1 && !t.added, t);
+    check('no page errors (two items)', !q.errs.length, q.errs); await q.close2(); }
 });
