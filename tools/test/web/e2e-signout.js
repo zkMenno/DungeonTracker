@@ -98,10 +98,13 @@ const B = watch.B;
 
   // 5. The DM screen's sign-out wipes too.
   await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.waitForTimeout(500);
+  // (a fight's order, its kept rows and the typed numbers hold names, Hidden ones too: review of batch 2027-01-01-c)
+  await p.evaluate(() => ['dm-turns-x1', 'dm-kept-x1', 'dm-inits-x1'].forEach(k => localStorage.setItem(k, '{"since":1,"list":{}}')));
   await forge(p, false); await p.goto(B + '/dm.html');
   await p.waitForFunction(() => location.pathname === '/', null, { timeout: 15000 }).catch(() => {});
   left = await data(p);
   ok('a refused login on the DM screen signs out and leaves nothing cached', left.length === 0, left);
+  { const dm = await p.evaluate(() => Object.keys(localStorage).filter(k => /^dm-(turns|kept|inits)-/.test(k))); ok('…nor a fight of the DM: the order, the kept rows, the typed numbers', !dm.length, dm); }
 
   // 6. The same account offline still opens its sheet and its list (nothing wiped for being offline).
   await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals');

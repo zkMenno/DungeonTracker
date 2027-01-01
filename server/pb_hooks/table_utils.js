@@ -501,13 +501,16 @@ module.exports.checkTurns = function checkTurns(b, now) {
 // characters after "m:", as foes_utils keeps init keys); s: rolled behind the screen; l: the Lair row; y (#1058): on a
 // character's row, when the DM typed its number (ms, the device's clock), so the DM's other screens take the number on;
 // at most a day ahead of the server, and a wrong y is left out, never refused (a device whose clock is off still sends
-// its order). Throws (a 400).
+// its order). kept (#1234): a fight that went on after a break carries the server's time of that paused order, also
+// with long, so the DM's other screens know that its rows may have no roll any more. Throws (a 400).
 const DM_ROWS = 40, DM_KEY = /^(lair|c:[a-z0-9]{10,15}|m:[\s\S]+)$/;
 module.exports.checkDmOrder = function checkDmOrder(b, turns, now) {
   const bad = m => { throw new Error(m); }, yes = (v, m) => { if (v !== undefined && v !== null && typeof v !== "boolean") bad(m); return v === true; };
   if (b === undefined || b === null || !turns) return null;
   if (typeof b !== "object" || Array.isArray(b)) bad("dm: an object");
-  if (b.long === true) return { since: turns.since, long: true };
+  if (b.kept !== undefined && !(Number.isInteger(b.kept) && b.kept > 0)) bad("dm: kept is a time");
+  const kept = b.kept ? { kept: b.kept } : {};
+  if (b.long === true) return Object.assign({ since: turns.since, long: true }, kept);
   if (Number(b.since) !== turns.since || Number(b.round) !== turns.round) bad("dm: since and round as in turns");
   if (!Array.isArray(b.list) || b.list.length > DM_ROWS) bad("dm: list has at most " + DM_ROWS + " rows");
   const list = b.list.map(x => {
@@ -527,7 +530,7 @@ module.exports.checkDmOrder = function checkDmOrder(b, turns, now) {
   });
   const cur = Number(b.cur);
   if (!Number.isInteger(cur) || cur < 0 || cur > Math.max(0, list.length - 1)) bad("dm: cur is a row of the list");
-  const out = { since: turns.since, round: turns.round, cur, at: now, full: true, list };
+  const out = Object.assign({ since: turns.since, round: turns.round, cur, at: now, full: true }, kept, { list });
   if (encodeURIComponent(JSON.stringify(out)).replace(/%[0-9A-F]{2}/g, "x").length > TURNS_BYTES) bad("dm: too long");
   return out;
 };
@@ -837,7 +840,8 @@ module.exports.allowShare = function allowShare(tableId, userId) {
 };
 
 // The clean-up cron's part for turn orders (table.pb.js, every 15 minutes): a fight untouched for 6 hours (a DM who
-// never pressed End fight) is cleared, so the table record stops carrying it; the sheets already hide it. Each table
+// never pressed End fight) is cleared, so the table record stops carrying it; the sheets already hide it. The DM's whole
+// order stays as a paused fight (#1234, pausedOf below), without the characters that left. Each table
 // is read again in a transaction, so a Next turn at that very moment is kept. An end note (#1041, endOf below) stays: a
 // phone that wakes the next day must still learn its fight is over. Returns how many were cleared.
 module.exports.clearStaleTurns = function clearStaleTurns(now) {
@@ -847,9 +851,32 @@ module.exports.clearStaleTurns = function clearStaleTurns(now) {
   let n = 0;
   for (const r of rows) $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", r.id);
-    if (!module.exports.endOf(T) && module.exports.turnsStale(module.exports.turnsOf(T), now)) { T.set("turns", null); tx.save(T); n++; }
+    if (!module.exports.endOf(T) && module.exports.turnsStale(module.exports.turnsOf(T), now)) { T.set("turns", null); tx.save(T); module.exports.pausedSeats(tx, T); n++; }
   });
   return n;
+};
+// A paused fight (#1234, Menno 1 Jan 2027: a button, never by itself): the table runs no fight, none was closed with End
+// fight, and the DM's whole order (foe_fights.turns_dm) is still there with rows. → that order, or null.
+// app: the transaction when inside one
+module.exports.pausedOf = function pausedOf(app, T) {
+  if (module.exports.turnsOf(T) || module.exports.endOf(T)) return null;
+  const o = module.exports.fightOf(app, T).order;
+  return o && o.full && Array.isArray(o.list) && o.list.length ? o : null;
+};
+// An order without the characters for which sits(id) is false (pure; the same object when nobody left). Was the turn on
+// such a row, then the next one below it is on.
+module.exports.seatedRows = function seatedRows(o, sits) {
+  const stays = x => !x.c || sits(x.c), list = o.list.filter(stays);
+  if (list.length === o.list.length) return o;
+  return Object.assign({}, o, { cur: o.list.slice(0, o.cur).filter(stays).length % (list.length || 1), list });
+};
+// A character that left goes from a paused order for good: at the clean-up above and when its seat is deleted
+// (table.pb.js). A leftover that isn't a whole order is of no use and is emptied. app: the transaction
+module.exports.pausedSeats = function pausedSeats(app, T) {
+  if (module.exports.turnsOf(T) || module.exports.endOf(T)) return;
+  const B = require(`${__hooks}/board_hooks.js`), fr = B.fightRec(app, T.id), o = fr ? B.J(fr, "turns_dm") : null; if (!o) return;
+  const now = o.full && Array.isArray(o.list) ? module.exports.seatedRows(o, module.exports.sitsAt(app, T.id)) : null;
+  if (now !== o) { fr.set("turns_dm", now); app.save(fr); }
 };
 // The board's step on a whole order (#863; pure): one row on (dir 1) or back (−1), past down rows (d) and enemy rows
 // whose copies are all at 0 HP in the live fight (as dm-foes.js aliveRow: a row with no copies listed counts as

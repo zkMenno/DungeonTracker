@@ -14,6 +14,8 @@
 //     not the Rope or the Bell; and the same when A's new page meets B's stored copy from the older sync (addTake)
 //   • a page behind a full sync elsewhere keeps trying: a save within 30 s of its last reload reloads when the 30 s are
 //     up (not skipped), the change kept on the device; no automatic reload with changes only in memory
+//   • saves that don't go as planned: stored without an answer, crossed by another device's, a full device, and unsent
+//     changes that go over a full sync made elsewhere
 // The new versions are made here from the stored character (as partial-sync.js does); the page file is rewritten and
 // reloaded, with the same storage, as after a real sync.
 // Run: node tools/test/sync-edge.js (after node tools/build.js), or via bash tools/test.sh sheets.
@@ -228,6 +230,55 @@ withBrowser(async browser => {
     check('…a full device (changes only in memory) on a page from the offline copy or behind a sync of some parts: no automatic reload', loads === l0, { loads, l0 });
     await p.evaluate(() => { DIRTY_MEM = 0; syncedElsewhere(); }); await p.waitForTimeout(6000);
     check('…once the device has room again, the next try reloads', loads === l0 + 1, { loads, l0 });
+    check('…no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
+  // ── saves that didn't go as planned (§3 pushPlay, SENT, carryOver, keepLocal; the real server: web/e2e-lostanswer.js, e2e-slowsync.js) ──
+  // A stand-in db: `how` says what the next write does: 'lost' (stored, the answer never comes), 'stale' (another write came first)
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    await p.evaluate(() => { window.__db = { s: null, how: '', sets: 0 };
+      DB = { doc: () => ({ get: async () => ({ exists: !!__db.s, data: () => JSON.parse(JSON.stringify(__db.s)) }),
+        set: async x => { const how = __db.how; __db.how = ''; if (how === 'stale') throw Object.assign(new Error('stale'), { stale: true }); __db.s = JSON.parse(JSON.stringify(x)); __db.sets++; if (how === 'lost') throw new Error('no answer'); } }) };
+      S.hp = D.hpMax; S.coins.gp = 20; save(); });
+    const sent = () => p.waitForFunction(() => !dirtyAt() && !pushing && !remoteTimer, null, { timeout: 15000 }).then(() => true, () => false);
+    const first = await sent(), max = await p.evaluate(() => D.hpMax);
+    await p.evaluate(() => { __db.how = 'lost'; S.hp -= 5; save(); }); await p.waitForFunction(h => __db.s.hp === h, max - 5);
+    const kept = await p.evaluate(() => [SENT.length, !!dirtyAt()]);
+    await p.evaluate(() => { __db.s.hp -= 3; __db.s.at.hp = Date.now() + 1; __db.s.by.hp = 'other'; clearTimeout(retryTimer); return pushPlay(); }); const done = await sent();
+    const a = await p.evaluate(() => [S.hp, __db.s.hp, SENT.length]);
+    check('a save stored without an answer, then 3 taken on another device: 8 taken, not 13', first && done && kept[0] === 1 && kept[1] && a[0] === max - 8 && a[1] === max - 8 && a[2] === 0, { max, kept, a });
+    await p.evaluate(() => { __db.how = 'stale'; S.coins.gp -= 4; save(); }); const again = await sent();
+    const gp = await p.evaluate(() => [S.coins.gp, __db.s.coins.gp]);
+    check('another device\'s write came first: read again and sent, once', again && gp.join() === '16,16', gp);
+    check('…no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
+  // A full device: older offline copies make room first; when that isn't enough the sheet says so, once, and the change stays unsent
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    const r = await p.evaluate(() => { const real = Storage.prototype.setItem; let full = true, pruned = 0;
+      Storage.prototype.setItem = function (k, v) { if (full && String(k).startsWith(SKEY)) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
+      const had = window.sheetCache, said = () => [...document.querySelectorAll('[role=alert]')].filter(x => /This device is full/.test(x.textContent)).length;
+      window.sheetCache = { prune() { pruned++; full = false; } }; S.hp -= 1; save(); const room = { pruned, mem: DIRTY_MEM, hp: ls.get(SKEY).hp === S.hp, said: said() };
+      window.sheetCache = { prune() { pruned++; } }; full = true; S.hp -= 1; save(); S.hp -= 1; save(); const none = { mem: !!DIRTY_MEM, dirty: !!dirtyAt(), hp: ls.get(SKEY).hp === S.hp + 2, said: said() };
+      full = false; S.hp -= 1; save(); const after = { mem: DIRTY_MEM, hp: ls.get(SKEY).hp === S.hp };
+      Storage.prototype.setItem = real; window.sheetCache = had; return { room, none, after }; });
+    check('a full device: an older copy makes room, and the change is kept without a word', r.room.pruned === 1 && r.room.mem === 0 && r.room.hp && r.room.said === 0, r.room);
+    check('…no room at all: the sheet says so once, and the change counts as unsent', r.none.mem && r.none.dirty && r.none.hp && r.none.said === 1, r.none);
+    check('…room again: the next change keeps everything', r.after.mem === 0 && r.after.hp, r.after);
+    check('…no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
+  // Unsent changes go over a newer full sync from elsewhere: those made after it count from its numbers, older ones don't (#1317)
+  { const F = fixtureSheet('rogue-fighter', null, 'sync-carry'), p = await openSheet(browser, F, 390);
+    await p.addInitScript(() => { window.claude = window.claude || {}; });   // (a page with a server; its db isn't there)
+    const go = async (before, after) => {
+      await p.evaluate(() => { S.hp = D.hpMax; S.coins.gp = 20; S.hd.Rogue = 0; save(); setBase(S); allSent(); });
+      if (before) await p.evaluate(before); await p.waitForTimeout(30);
+      const data = await p.evaluate(() => { const d = syncStored(); d.syncedAt = new Date().toISOString(); d.hp.removed = 2; return d; }); await p.waitForTimeout(30);
+      if (after) await p.evaluate(after);
+      writeData(F, data); await p.reload(); await p.waitForFunction(t => typeof S === 'object' && S.stamp === t, data.syncedAt); await p.waitForTimeout(600);
+      return p.evaluate(() => ({ down: D.hpMax - S.hp, paid: BASE.coins.gp - S.coins.gp, hd: S.hd.Rogue, left: LEFT, dirty: !!dirtyAt() })); };
+    const late = await go(null, () => { S.hp -= 5; S.coins.gp -= 3; spendHitDie('Rogue'); save(); });
+    check('5 HP, 3 gp and a hit die used after the sync elsewhere: counted from its numbers (2 down already), still to send', late.down === 7 && late.paid === 3 && late.hd === 1 && !late.left && late.dirty, late);
+    const early = await go(() => { S.hp -= 5; save(); }, () => { S.coins.gp -= 3; save(); });
+    check('…5 HP taken before that sync don\'t come off its HP again, the 3 gp after it do', early.down === 2 && early.paid === 3 && early.left, early);
     check('…no page errors', !p.errs.length, p.errs);
     await p.close2(); }
 });

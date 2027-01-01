@@ -25,6 +25,9 @@
 // a superuser edit): its campaign membership is made to match. Runs after the save, so a failure never undoes it.
 onRecordAfterCreateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
 onRecordAfterUpdateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
+// a character that leaves a table with a paused fight goes from its order too (#1234; a table being deleted isn't there any more)
+onRecordAfterDeleteSuccess((e) => { e.next(); try { $app.runInTransaction(tx => { let T; try { T = tx.findRecordById("tables", e.record.getString("table")); } catch (_) { return; }
+  require(`${__hooks}/table_utils.js`).pausedSeats(tx, T); }); } catch (err) { console.log("paused fight seats: " + err); } }, "memberships");
 // A character that stops being verified (another account proved it newer, a superuser edit) leaves its campaign table
 // in the same save: syncMembership keeps an unverified seat taken by the Join QR (#287), and that must never be a seat
 // the proof took away.
@@ -555,7 +558,8 @@ routerAdd("POST", "/api/tables/delete", (e) => {
 // null, or the fights a New fight was started after, until the server has taken it; ends: the fight End fight ends, id:
 // that press; undo: the id of the End fight taken back. With from, an order for a fight that ended or was replaced
 // meanwhile is refused too; a page from before it (no from) gets the older rule. A 409 and the answer to End fight carry
-// ended: {of, at, id} (or null). Only the
+// ended: {of, at, id} (or null). goon (#1234): the DM goes on with a paused fight (table_utils pausedOf): its `at`;
+// without it an order for that fight is refused as ended. Only the
 // table's DM: anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM's
 // device sends the whole order each time (local first, then sent; the last one to arrive wins). Its rate: 60 a
 // minute per account (allowTurns), and the per-IP "/api/tables/" limit.
@@ -606,13 +610,19 @@ routerAdd("POST", "/api/tables/turns", (e) => {
   const base = b.base === undefined || b.base === null ? null : Number(b.base);
   const num = v => Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : 0;
   const send = b.from === undefined ? null : { since: turns ? turns.since : 0, ends: num(b.ends), base: num(b.base), from: (Array.isArray(b.from) ? b.from : []).slice(0, 50).map(num).filter(Boolean), undo: num(b.undo) };
-  let gone = false, moved = null, ended = null;
+  let gone = false, moved = null, ended = null, old = false;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", t.id);
     if (!u.turnsMay(e.auth, T, tx)) { gone = true; return; }   // DM or co-DM again on the table read here (the seat outside it: leaving clears codm too)
     const had = u.turnsOf(T); ended = u.endOf(T);
     if (send ? !u.turnsFresh(send, had, ended) : base !== null && turns && had && had.since === turns.since && Number(had.at) > base) { moved = { turns: had }; return; }
     if (!turns && !had && (ended || !(send && send.ends))) return;   // ended already: its note stays
+    // a paused fight (#1234) goes on only on purpose, and nothing but its own End fight or a New fight ends it, one pressed just now (since is its press) or one that knew of it (from): any other
+    // order or End is from a device that slept through the break, which learns here that its fight is over
+    const paused = u.pausedOf(tx, T), own = paused && (turns ? turns.since : num(b.ends)) === paused.since;
+    if (paused && !(own ? !turns || num(b.goon) === paused.at : !!send && (send.from.indexOf(paused.since) >= 0 || (turns && b.goon === undefined && Array.isArray(b.from) && Math.abs(Date.now() - turns.since) < 3600000)))) { ended = { of: paused.since, at: paused.at, id: 0 }; moved = { turns: null }; return; }
+    // one that went on has rows whose rolls are gone: a page from before #1234 would send it without them
+    if (turns && had && had.since === turns.since && !(dm && dm.kept)) { const o = u.fightOf(tx, T).order; if (o && o.kept && o.since === had.since) { old = true; return; } }
     // the server's times only rise, so they tell which of two changes came last, also within one millisecond
     const at = Math.max(now, Number((had || ended || {}).at || 0) + 1);
     if (!turns) { ended = { of: had ? had.since : send.ends, at, id: num(b.id) }; u.turnsStore(tx, T, Object.assign({ since: 0 }, ended), null); return; }
@@ -628,6 +638,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     u.turnsStore(tx, T, turns, dmOrder);
   });
   if (gone) throw nope();
+  if (old) throw new BadRequestError("turns: reload the page");
   if (moved) return e.json(409, { code: "turnsMoved", message: u.TURN_NO.turnsMoved, turns: moved.turns, ended });
   return e.json(200, Object.assign({ ok: true, turns }, turns ? {} : { ended }));
 }, $apis.requireAuth("users"));
@@ -672,16 +683,21 @@ routerAdd("POST", "/api/tables/turns/step", (e) => {
 
 // GET /api/tables/turns/dm?table= → {since, round, at, key, n, kind, list} or {} (#863): whose turn it is in the DM's
 // whole order, by the DM's own name for the row, for DM Tools and the board after a change they didn't make. list: the
-// order's rows, for the numbers the DM typed on another screen (#1058). Only while the
-// table's fight is the one the order belongs to. The DM and the seated co-DM; anyone else 404.
+// order's rows, for the numbers the DM typed on another screen (#1058); kept: a fight that went on after a break
+// (#1234). Only while the table's fight is the one the order belongs to. No fight on and a paused one there (pausedOf):
+// {paused: {since, round, at, key, list}}, for the button. The DM and the seated co-DM; anyone else 404.
 routerAdd("GET", "/api/tables/turns/dm", (e) => {
   const u = require(`${__hooks}/table_utils.js`), nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let T; try { T = $app.findRecordById("tables", String(e.request.url.query().get("table") || "")); } catch (_) { throw nope(); }
   if (!u.turnsMay(e.auth, T)) throw nope();
   const had = u.turnsOf(T), o = had ? u.fightOf($app, T).order : null;
+  if (!had) {
+    let p = u.pausedOf($app, T); if (p) p = u.seatedRows(p, u.sitsAt($app, T.id));
+    return e.json(200, p && p.list.length ? { paused: { since: p.since, round: p.round, at: p.at, key: p.list[p.cur].k, list: p.list } } : {});
+  }
   if (!o || !o.full || o.since !== had.since || !o.list[o.cur]) return e.json(200, {});
   const row = o.list[o.cur];
-  return e.json(200, { since: o.since, round: o.round, at: o.at, key: row.k, n: row.n, kind: u.rowKind(row), list: o.list });
+  return e.json(200, Object.assign({ since: o.since, round: o.round, at: o.at, key: row.k, n: row.n, kind: u.rowKind(row), list: o.list }, o.kept ? { kept: o.kept } : {}));
 }, $apis.requireAuth("users"));
 
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────

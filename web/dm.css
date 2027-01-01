@@ -323,6 +323,9 @@ details.dmbecome:not([open]){gap:0}
 .dmturnl li.down .dmtt{color:var(--muted)}
 /* the row of buttons over the order (#1023): End fight keeps the left edge, the next step the right one */
 .dmendb{margin-right:auto}
+/* a paused fight (#1234): New fight and Go on with the last fight share a row from 375 px; narrower, both keep the right edge */
+@media (max-width:400px){.dmturntop:has(#dmgoon) .btn{padding-left:10px;padding-right:10px}}
+@media (max-width:374px){#dmfight.dmendb{margin-right:0}}
 .dmnextp:disabled{opacity:1;color:var(--muted);border-style:dashed;cursor:default}
 @media (max-width:360px){
 .dmturntop .btn{padding-left:10px;padding-right:10px}
