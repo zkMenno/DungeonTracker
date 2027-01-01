@@ -4,7 +4,7 @@
 // bootStore() connects that db at startup (called from §99): notes, plus the shared play state S (§3).
 // Defines: confirmBox, NOTES and the notes UI state, notesPanel, paintNotes, notesStore, addNote, setNoteScope,
 //   subscribeNotes, bootStore, takeRemote, paintRemote, PARTY_LOG, pendingIds.
-// Uses: STORE_SFX (§2); S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges, ACCT, prefOld (§3); changesHtml,
+// Uses: STORE_SFX (§2); S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges, landed, unmarked, allSent, DIRTY_OWN, ACCT, prefOld (§3); changesHtml,
 //   paintRes, paintCoins, paintVitals, paintChanges, addedChanged, linkify, decorate (other sections, called later).
 //   Without a db, notes stay on this device.
 // #699 slice B: bootStore starts the account's settings (§3 ACCT) once the stored record was read, and takeRemote keeps
@@ -296,11 +296,15 @@ function takeRemote(r){
   stampChanges();   // anything changed here but not saved yet gets its time first
   seeTimes(r);
   const yielded = prefYield(r);   // settings nobody changed here give way to the stored copy's (§3)
+  landed(r);   // a save of this device whose answer got lost is in r: count from it (§3, #1319)
   const next = mergeState(S, r, BASE), changed = !sameState(next, S);
   setBase(r);   // the db holds r: the next merge counts from it
   if (changed) { S = next; PREV = JSON.parse(JSON.stringify(S)); ls.set(SKEY, S); paintRemote(); }
   else if (yielded) { ls.set(SKEY, S); prefRemote(); }   // (only settings moved: onto this device)
-  return !sameState(next, r);
+  if (!sameState(unmarked(next), unmarked(r))) return true;
+  // r has it all (a save that landed without an answer): nothing is unsent, unless another tab marked a change of its own
+  if (dirtyAt() && dirtyAt() === DIRTY_OWN) allSent();
+  return false;
 }
 // repaint after the tracker came in from another device
 function paintRemote(){
