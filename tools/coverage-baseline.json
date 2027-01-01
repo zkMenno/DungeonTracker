@@ -1,12 +1,12 @@
 {
   "engine": {
-    "pct": 83.83,
-    "commit": "5f03a79",
-    "measured": "2026-12-24"
+    "pct": 85.13,
+    "commit": "4df6ac3b",
+    "measured": "2026-12-31"
   },
   "go": {
-    "pct": 48,
-    "commit": "5f03a79",
-    "measured": "2026-12-24"
+    "pct": 49.39,
+    "commit": "4df6ac3b",
+    "measured": "2026-12-31"
   }
 }
