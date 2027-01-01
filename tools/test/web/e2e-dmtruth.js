@@ -72,7 +72,10 @@ const B = watch.B, { ok, call, until } = watch;
   const foe = { types: { lurkt1: { id: 'lurkt1', name: 'Lurker', ac: 13, hp: 40, ib: 30, atk: [], u: 1000 } }, num: { lurkt1: 1 }, init: {}, lair: false, copies: [{ id: 'lurk01', t: 'lurkt1', name: 'Lurker', max: 40, hp: 40, cond: [], lu: 0, sp: [], vis: 'h' }] };
   const had = (await call(d, '/api/foes/fight?table=' + tid)).j || {}; await call(d, '/api/foes/fight', Object.assign({ table: tid, fight: foe }, had.v ? { v: had.v } : {}));
   await open(d); await d.waitForSelector('.foerow'); await d.click('#dmfight'); await settled(async () => !!(await srv()).since); await d.click('#foeinit'); await settled(async () => (await rows(d)).length === 1); await init(p, 0);
-  await sees(d, ['Lurker*', pip]); await d.click('#dmnext'); ok('a Hidden enemy on top has had its turn: Pip is the players\' row 1', await isOn(pip + ' 0 r1 of 1'), await srv());
+  await sees(d, ['Lurker*', pip]);
+  // (Pip's sheet has the order with the hidden figure on top, and no banner is left from the fight before)
+  await until(p, () => TR.turns && TR.turns.list.length === 2 && !TR.turns.list[0].c); await p.evaluate(() => { const el = document.querySelector('#turnalert'); if (el) el.remove(); });
+  await d.click('#dmnext'); ok('a Hidden enemy on top has had its turn: Pip is the players\' row 1', await isOn(pip + ' 0 r1 of 1'), await srv());
   ok('…and his sheet says "Your turn!"', await until(p, () => !!document.querySelector('#turnalert.mine')));
   const sent = []; c.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/tables/turns')) sent.push(r.postDataJSON()); });
   await open(c); ok('…the co-DM opens DM Tools: Pip\'s turn', await sees(c, ['Lurker', pip + '*']), await rows(c)); await quiet(c);
