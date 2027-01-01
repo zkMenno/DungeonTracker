@@ -109,7 +109,8 @@ function ownAsk(spec, done, app, opt){
   // only when no more digits can fit)
   el.addEventListener('input', e => { const x = e.target; if (!x.matches || !x.matches('input')) return; x.removeAttribute('aria-invalid'); err.textContent = '';
     const b = boxes[+x.dataset.k], v = x.value.trim(); if (/^\d+$/.test(v) && (v.length >= String(b.s).length || +v * 10 > b.s) && b.s !== 100 && inputs[+x.dataset.k + 1]) inputs[+x.dataset.k + 1].focus(); });
-  setTimeout(() => { if (inputs[0] && el.isConnected) inputs[0].focus({ preventScroll: true }); }, reduceMotion() ? 0 : 60);
+  // (not when the player is in a box already: the cursor jumped back to the first one, #1335)
+  setTimeout(() => { if (el.isConnected && !el.contains(document.activeElement)) inputs[0].focus({ preventScroll: true }); }, reduceMotion() ? 0 : 60);
 }
 
 // ── One roll by hand (#274 C, Menno 19 Nov: "blend in person and digital, as seamless as possible") ──

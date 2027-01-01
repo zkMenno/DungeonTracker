@@ -261,9 +261,9 @@ function aimShow(c, msg, view){
   if (curUp(c)) { if (fxBusy) setTimeout(() => aimShow(c, msg, view), 300); else if (!c.veil && (!view || c.view === view)) paintCur([]); }
   else if (msg) playToast(msg, 'status', 6000);
 }
-// a MISS against an enemy this attack is aimed at (#1326): the way on is "Missed"; damage only when the DM rules otherwise, or
+// a MISS: against an enemy this attack is aimed at (#1326), or a natural 1, aimed or not (#1335). The way on is "Missed"; damage only when the DM rules otherwise, or
 // for a cantrip whose miss does half
-const aimMissed = c => !!(c.aim && c.aim.tn && c.aim.hit === false);
+const aimMissed = c => !!c.t && c.t.pick === 1 || !!(c.aim && c.aim.tn && c.aim.hit === false);
 // 2024 Potent Cantrip (SRD 5.2, School of Evocation): a cantrip's missed attack still does half its damage (#180)
 const potentCan = c => { const s = D.potent === 2024 && c.w.spell && spellBy(c.w.name); return !!s && !s.level && !!c.t; };
 // its target can still change: not changed before, and no damage on it (a hit's damage lands as soon as it's rolled; damage the
@@ -389,8 +389,8 @@ function curSheetHtml(anim){
   let h = '<span hidden data-flow></span><div class="head"><span class="title">'+esc((o.title||w.name)+modeTxt)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.attack.close}}">×</button></div>';
   const veil = c.veil === view;   // veil: the sheet is up, the dice aren't rolled yet
   if (view==='hit') {
-    const miss = !veil && aimMissed(c);   // (the table knows: no question any more)
-    h += '<div class="stepnote hitc">'+(!miss ? '{{rolls.attack.step1DidIt}}' : '{{rolls.attack.step1Miss}} '+(potentCan(c) ? '{{rolls.attack.potentMiss}}' : d ? '' : '{{rolls.attack.missUnless}}'))+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+(w.byWeapon ? '<br>{{rolls.attack.weaponToo}}' : '')+'</div>';
+    const miss = !veil && aimMissed(c);   // (the table or the die knows: no question any more)
+    h += '<div class="stepnote hitc">'+(!miss ? '{{rolls.attack.step1DidIt}}' : '{{rolls.attack.step1Miss}} '+(potentCan(c) ? '{{rolls.attack.potentMiss}}' : d || c.t.pick === 1 ? '' : '{{rolls.attack.missUnless}}'))+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+(w.byWeapon ? '<br>{{rolls.attack.weaponToo}}' : '')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     if (o.why) h += o.why;   // rolled with advantage / disadvantage by itself (attackGo): the conditions or feature that say so
     h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>{{rolls.attack.toHitVsAc}}</small></span>'

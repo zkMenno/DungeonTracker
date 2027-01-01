@@ -1,7 +1,7 @@
 // Map mode extras (#346; the project doc claude/map-mode-parity.md, "Extras on top"): prompts that come to the right
 // phone, never the whole table. Pip's player (a phone, touch) with the sheet open, Corwin's player (a laptop) on the
 // board, and the DM (a laptop) at a code table with a fight: one goblin.
-//   1. Your turn on your phone: the DM's order starts on Corwin with Pip next: Pip's sheet shows "You're next" and
+//   1. Your turn on your phone: nobody is called before the DM's first Next turn; then, Corwin's turn with Pip next: Pip's sheet shows "You're next" and
 //      buzzes once (navigator.vibrate, recorded here), Corwin's board shows "Your turn!" and buzzes twice; the DM's
 //      board shows nothing. Next turn: Pip's sheet "Your turn!". A Hidden enemy's turn showing up between two of Pip's
 //      turns ("A hidden figure") never buzzes "You're next" a second time. ☰ → Your turn alerts → Off: no banner, no
@@ -71,16 +71,27 @@ const B = watch.B;
 
   // ── 1. Your turn on your phone ──
   ok('the DM starts the order on Corwin', (await setTurns(0, 1, L3)).s === 200);
+  // (the sheet calls nobody before the DM's first Next turn, #1326: the goblin's turn, then Corwin's in round 2)
+  await a.waitForFunction(() => TR.turns && TR.turns.cur === 0, null, { timeout: 8000 }).catch(() => {});
+  ok('Pip\'s sheet: nothing yet', !(await banner(a)) && !(await buzz(a)).length, await buzz(a));
+  await h.waitForFunction(() => !document.querySelector('#bround').hidden, null, { timeout: 8000 });   // (the map has the order)
+  ok('Corwin\'s board: nothing yet either (#1334)', !(await banner(h)), await banner(h)); await clear(h);
+  // a Hidden enemy on top: someone who rolls above it calls nobody; once it had its turn (only its row is gone) the next one is called
+  { const H = [{ n: 'A hidden figure', t: null }, ...L3], up = [{ ...L3[0], t: 22 }, L3[1], L3[2]];
+    const got = list => Promise.all([a.waitForFunction(k => TR.turns && TR.turns.list.map(x => x.n + x.t).join() === k, list.map(x => x.n + x.t).join(), { timeout: 8000 }),
+      h.waitForFunction(k => (document.querySelector('#bround').title || '').includes(k), list[0].n, { timeout: 8000 })]).catch(() => {});
+    await setTurns(0, 1, H); await got(H); await setTurns(0, 1, up); await got(up);
+    ok('Corwin rolls above a hidden figure: nobody is called, on the sheet or the map', !(await banner(a)) && !(await banner(h)), [await banner(a), await banner(h)]);
+    await setTurns(0, 1, H); await got(H); await setTurns(0, 1, L3); await Promise.all([h.waitForSelector('#turnalert.mine', { timeout: 8000 }), a.waitForSelector('#turnalert.next', { timeout: 8000 })]).catch(() => {});
+    ok('the hidden figure had its turn: Corwin\'s board says "Your turn!"', /mine/.test((await banner(h) || {}).cls || ''), await banner(h));
+    ok('…and Pip\'s sheet "You\'re next"', /next/.test((await banner(a) || {}).cls || ''), await banner(a)); await clear(h); await clear(a); }
+  await setTurns(2, 1, L3); await h.waitForSelector('#turnalert.next', { timeout: 8000 }).catch(() => {}); await clear(h); await setTurns(0, 2, L3);
   await h.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
   let bn = await banner(h);
   ok('Corwin\'s board: "Your turn!" banner', !!bn && /mine/.test(bn.cls) && /Your turn!/.test(bn.txt), bn);
   ok('Corwin\'s board buzzes twice', JSON.stringify(await buzz(h)) === '[[180,90,180]]', await buzz(h));
   await shown(h, '#turnalert');
   { const f = watch.shot('extras-yourturn-board-1280-light.png'); await h.screenshot({ path: f }); console.log('screenshot: ' + f); }
-  // (the sheet calls nobody before the DM's first Next turn, #1326: the goblin's turn, then Corwin's in round 2)
-  await a.waitForFunction(() => TR.turns && TR.turns.cur === 0, null, { timeout: 8000 }).catch(() => {});
-  ok('Pip\'s sheet: nothing yet', !(await banner(a)) && !(await buzz(a)).length, await buzz(a));
-  await setTurns(2, 1, L3); await setTurns(0, 2, L3);
   await a.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
   bn = await banner(a);
   ok('Pip\'s sheet: "You\'re next" banner', !!bn && /next/.test(bn.cls) && /You’re next/.test(bn.txt), bn);

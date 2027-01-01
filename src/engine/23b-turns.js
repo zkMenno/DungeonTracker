@@ -71,17 +71,22 @@ function trHold(v){
     clearInterval(h.tm); trHeld = null; if (TR.table === id) trSet(h.v, false, true); }, 250);
   return true;
 }
+// A Hidden enemy on top had its turn: its row leaves the players' list, and who comes next is row 1 of round 1. Only when the
+// rest stayed as it was: someone who rolls above it takes that row away too. (the map has the same rule, web/board.js figurePassed)
+const trPassed = (o, t) => !!(o && t && t.list.length && o.since === t.since && o.round === 1 && !o.cur && o.list.length === t.list.length + 1
+  && o.list[0].n === '{{plain:home.dm.hiddenRow}}' && !o.list[0].c && o.list[0].t === null
+  && t.list.every((x, i) => { const y = o.list[i + 1]; return x.n === y.n && x.c === y.c && x.t === y.t; }));
 function trSet(v, quiet, now0){
   if (!quiet && !now0 && trHold(v)) return;
   if (quiet && trHeld) { clearInterval(trHeld.tm); trHeld = null; }   // another table's first order: what waited is old
-  const t = trClean(v), was = TR.key, had = !!TR.turns;
+  const t = trClean(v), was = TR.key, old = TR.turns, had = !!old;
   if (!quiet) srMapLook();   // (the fight moved: is there a map by now? §23)
   TR.turns = t; TR.key = t && trMine(t) ? t.since + ':' + t.round + ':' + t.cur : '';
   if (!t) TR.open = false;
   if (t && typeof tipsAside === 'function') tipsAside(); else if (had && typeof tipsBack === 'function') tipsBack();   // the tips wait for the fight to end (§99, #1029)
   // while everyone still rolls, the top of the list is only the highest so far: nobody is called before the DM's first Next turn (#1326).
   // moved: the fight in which that happened (kept, as the list can come back to its first row in round 1)
-  if (t && (t.cur > 0 || t.round > 1)) TR.moved = t.since;
+  if (t && (t.cur > 0 || t.round > 1 || trPassed(old, t))) TR.moved = t.since;
   const on = !!t && TR.moved === t.since, now = on && !!TR.key && TR.key !== was && !quiet;
   trPaint(now);
   if (now) say('{{plain:sheet.turns.sayYourTurn n=' + t.round + '}}');
@@ -110,7 +115,7 @@ const turnAlertsOn = () => { try { return localStorage.getItem('dt-turn-alert') 
 function turnAlert(kind, round, tm){
   if (!turnAlertsOn() || document.visibilityState === 'hidden') return;
   try { if (navigator.vibrate) navigator.vibrate(kind === 'mine' ? [180, 90, 180] : 90); } catch (_) {}
-  turnBanner(kind, kind === 'mine' ? '⚔️' : '⏭️', kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}', tm ? '⏳ ' + tm : '{{sheet.turns.round n=' + round + '}}');
+  turnBanner(kind, kind === 'mine' ? '⚔️' : '⏱️', kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}', tm ? '⏳ ' + tm : '{{sheet.turns.round n=' + round + '}}');
 }
 // the banner itself (also the condition timers' nudge, §12b tmNudge): words already HTML
 function turnBanner(kind, emo, title, sub){
@@ -160,9 +165,16 @@ function trSaid(T){
 function trPaint(pulse){
   const el = $('#turnstrip'); if (!el) return;
   const had = document.activeElement && el.contains(document.activeElement), roll = had && document.activeElement.matches('.turnroll');
-  el.innerHTML = trStrip();
+  el.innerHTML = trStrip(); trFit();
   if (had) { const b = (roll && el.querySelector('.turnroll')) || el.querySelector('.turnbar'); if (b) b.focus({ preventScroll: true }); }
   if (pulse && !reduceMotion()) { const s = el.querySelector('.turnstrip'); if (s) { s.classList.add('pulse'); setTimeout(() => s.classList.remove('pulse'), 1600); } }
 }
+// a cut name's box ends at its "…": the browser cuts at a whole letter and left the rest of the box empty, a gap before "group’s turn" (#1335)
+function trFit(){
+  document.querySelectorAll('#turnstrip .turnrow .turnnm').forEach(x => { x.style.maxWidth = ''; const w = x.clientWidth, t = x.firstChild; if (!t || x.scrollWidth <= w) return;
+    const c = document.createElement('canvas').getContext('2d'), r = document.createRange(); c.font = getComputedStyle(x).font; r.setStart(t, 0);
+    for (let n = t.length - 1; n > 0; n--) { r.setEnd(t, n); const to = Math.ceil(r.getBoundingClientRect().width + c.measureText('…').width) + 1; if (to <= w) { x.style.maxWidth = to + 'px'; return; } } });
+}
+addEventListener('resize', trFit);
 // a tap on the strip (§20): open or close the whole order
 function trToggle(){ TR.open = !TR.open; trPaint(); }
