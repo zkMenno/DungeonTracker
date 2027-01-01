@@ -95,7 +95,7 @@
       "Text: the sheet was synced on another device",
       "Shows briefly before the page reloads."
     ],
-    "reloadingLost": "Toast when another device synced and this one still had unsaved changes (they're dropped)",
+    "notCarried": "Toast after the reload when another device synced and some unsaved changes from before that sync were dropped",
     "tooFull": [
       "Text: This character’s tracker is too full to sync…",
       "Shows once per visit when the tracker is bigger than the server keeps (mostly many items added here)."

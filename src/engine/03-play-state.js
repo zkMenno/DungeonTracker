@@ -4,6 +4,7 @@
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
 // Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, resClamp, coinsSettle, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
+//   OLD, SINCE, LEFT, carryOver (unsent changes that go over a full sync made elsewhere, #1317),
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), PREF_MAX, PREF_UI, PREF_SPEC, keepPref, PREF_READY, prefPull, prefApply, prefDiceIn,
 //   prefYield, prefRemote (the settings that follow the player, S.pref, #630), PREF_ACCT, PREF_CH, keepAcct, PREF_OLD, prefOld,
@@ -327,6 +328,10 @@ function freshState(){
 // older version kept for it is removed.
 if (VIEW) try { localStorage.removeItem(SKEY); } catch(_){}
 let S = VIEW ? null : ls.get(SKEY);
+// A tracker from before a full sync, with changes the server doesn't have: carryOver (below) takes them along (#1317).
+// Only where there is a server (not on a copy or a try-out sheet). since: when each field first got its unsent change
+const OLD = S && !VIEW && !STORE_SFX && window.claude && typeof S.stamp === 'string' && S.stamp !== DATA.syncedAt && ls.get(SKEY + '-dirty')
+  ? { s: S, base: ls.get(SKEY + '-base'), since: ls.get(SKEY + '-since') || {} } : null;
 if (!S || S.stamp !== DATA.syncedAt) S = freshState();
 // Until 21 Oct arrows and Potions of Healing had their own counters (S.arrows / S.potions = how many are left).
 // Turn them into spent counts, so trackers saved by an older page (or another device still on it) carry over.
@@ -416,6 +421,7 @@ function hdTo(cls, v){
 }
 // A long rest gave back[cls] dice: a new reset point for every class at what is still spent (see the spec above)
 function hdRest(back){
+  SINCE['@rest'] = { t: Date.now(), max: D.hpMax };   // (carryOver, below)
   Object.keys(S.hd).forEach(cls => { const n = Math.max(0, (S.hd[cls] || 0) - ((back || {})[cls] || 0));
     if (hdlKey(cls + '|@')) S.hdl[cls + '|@'] = { e: tick(), n }; S.hd[cls] = n; });
 }
@@ -511,7 +517,7 @@ partJudge();
 const partCap = p => (PART_CAP && p > (DATA.partAt || '') && p <= PART_CAP ? DATA.partAt || '' : p);
 S.part = partCap(S.part);
 // the server confirmed this copy is current (web/sheet-boot.js): judge a pending claim now and send what was held
-window.partSettle = () => { const held = PART_HOLD; partJudge(); if (held && !PART_HOLD) { S.part = partCap(S.part); save(); } };
+window.partSettle = () => { const held = PART_HOLD; partJudge(); if (held && !PART_HOLD) { S.part = partCap(S.part); save(); } else if (dirtyAt()) save(); };
 // the saved state's added items differ from §2's list: use these and derive again
 // (and the same for the dropped / unequipped gear)
 if (addedMoved() || gearMoved() || fxMoved()) { ADDED = addRows(S.addm); GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, §11, #627)
@@ -686,6 +692,51 @@ function mergeState(mine, theirs, base){
   out.added = mir;
   return normalizeState(out);
 }
+// ── Changes that go over a full sync made on another device (#1317) ──
+// A page opened from the device's copy, or one that was offline, can take changes on the old version after another device
+// synced. A full sync starts the tracker over, and that used to throw them away. SINCE (kept next to the tracker,
+// SINCE_KEY): {field: when it first got a change that the server doesn't have yet}, filled by stampChanges, emptied by
+// pushPlay. The rule: a change first made after the sync goes over; one from before it doesn't, since D&D Beyond's numbers
+// may have it already (the newest of the sync times counts: a sync of every line or of some parts keeps syncedAt). Counts
+// go over as a difference (5 damage is 5 off the new HP), states as they are; the plan, settings, item effects, combos
+// and added items are kept by every sync anyway, and a mark on an item never is (17 Nov).
+// After a long rest the numbers themselves go over, as far below full as they are (SINCE '@rest': {t, max}, hdRest).
+// The fresh tracker becomes the base and the changes keep their times, so the merge with the stored tracker is the
+// usual one: what the other device changed since adds up, or the later change wins. The old tracker is replaced on the
+// device in the same step, so a second reload finds nothing to carry. LEFT: something didn't go over (bootStore says so).
+const SINCE_KEY = SKEY + '-since';
+let SINCE = OLD ? {} : ls.get(SINCE_KEY) || {}, LEFT = false;
+const CARRY_KEPT = ['plan', 'pref', 'ifx', 'cmb', 'addm', 'added', 'hdl', 'base', 'baseAt', 'ask'];   // (hdl follows hd; base: the change list's own; ask: the server's)
+function carryOver(){
+  const { s, base, since } = OLD; LEFT = true;
+  if (s.stamp > DATA.syncedAt) return;   // (a device's clock is off, or this is an older copy: said, and the tracker stays as it is)
+  if (!base || base.stamp !== s.stamp) return keepLocal();   // nothing to count from
+  const was = fieldsOf(s), had = fieldsOf(base), fresh = cloneState(S), old = s.at && typeof s.at === 'object' ? s.at : {};
+  const sync = Math.max(...[DATA.syncedAt, DATA.fullAt, DATA.partAt].map(x => Date.parse(x) || 0));
+  const rest = since['@rest'] && since['@rest'].t > sync ? since['@rest'] : null, used = f => RES.some(r => r.key === f);
+  LEFT = false; if (rest) SINCE['@rest'] = rest;
+  const done = (f, t) => { S.at[f] = t; S.by[f] = DEVICE; };
+  new Set([...Object.keys(was), ...Object.keys(had)]).forEach(f => {
+    const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f, e = f.slice(dot + 1), map = dot > 0 && MAP_KEYS.includes(k);
+    const known = k === 'hd' ? e in S.hd : map || f in S || f === 'conc' || f === 'cc', whole = rest && known && (k === 'hd' || f === 'hp' || f === 'temp' || used(f));
+    if ((!whole && sameVal(was[f], had[f])) || CARRY_KEPT.includes(k) || (k === 'spent' && !ddbQty(e))) return;   // (an added item's uses went into its entry, §2 addSpend)
+    if (!whole && (!(since[f] > sync) || k === 'gear' || !known)) { LEFT = true; return; }
+    const now = playNum(was[f]), d = now - playNum(had[f]), t = Math.max(playNum(old[f]), whole ? rest.t : 0) || tick();
+    if (k === 'hd') { hdTo(e, whole ? now : S.hd[e] + d); done('hdl.' + e + '|' + DEVICE, Math.max(playNum(old['hdl.' + e + '|' + DEVICE]), t + 1)); }   // (its ledger entry is the later one: hdlSettle)
+    else if (f === 'hp') S.hp = whole ? D.hpMax - (rest.max - now) : S.hp + d;
+    else if (used(f)) S[f] = whole || (d < 0 && !now) ? now : playNum(S[f]) + d;   // (all back, as after a short rest: none used)
+    else if (k === 'spent') S.spent[e] = Math.min(playNum(S.spent[e]) + d, DDB_INV.concat(ADDED.map(a => a.inv)).reduce((n, i) => n + (itemKey(i.name) === itemKey(e) ? i.qty || 1 : 0), 0));
+    else if (addsUp(f)) { if (map) S[k][e] = playNum(S[k][e]) + d; else S[f] = playNum(S[f]) + d; }
+    else if (f === 'coinLog') { const left = (had[f] || []).slice(); S.coinLog = (was[f] || []).filter(x => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; }); }
+    else if (!map) S[f] = was[f];
+    else if (f in was) S[k][e] = was[f];
+    else delete S[k][e];
+    done(f, t); SINCE[f] = since[f] || rest.t;
+  });
+  S = normalizeState(S); if (S.hp > 0) S.dsS = S.dsF = 0;   // (as save does)
+  seeTimes(S); keepLocal(); BASE = fresh; ls.set(BASE_KEY, BASE);
+}
+if (OLD) carryOver();
 // S as of the last save or merge: what save() compares against to see which fields just changed
 let PREV = cloneState(S);
 // Trackers saved before change times existed (or a sync reset) have none: when such a tracker still has unsent
@@ -694,7 +745,7 @@ if (!VIEW && dirtyAt() && !Object.keys(S.at).length) { PREV = freshState(); stam
 // Give every field that changed since PREV a fresh change time (in S.at) and this device as its maker (S.by), then
 // make S the new PREV.
 function stampChanges(){
-  const now = fieldsOf(S), was = fieldsOf(PREV);
+  const now = fieldsOf(S), was = fieldsOf(PREV); let sent = null;
   if (!S.by || typeof S.by !== 'object') S.by = {};
   // (the hit dice ledger's entries last, so they are always newer than the S.hd change made with them: hdlSettle tells
   // an older page's S.hd change, which has no ledger change after it, by that; the same for the added items' entries
@@ -704,6 +755,7 @@ function stampChanges(){
     .forEach(f => { if (!sameVal(now[f], was[f])) {
       // (an added item's entry gone from the map without a tombstone, dropped or replaced, needs no time: §2 addSettle drops those)
       if (f.slice(0, 5) === 'addm.' && !(f in now)) { delete S.at[f]; return; }
+      if (!(f in SINCE) || (BASE && sameVal(was[f], (sent = sent || fieldsOf(BASE))[f]))) SINCE[f] = Date.now();   // (the server had it as it was: a new change)
       const t = S.at[f] = tick();
       // (an added item's entry keeps no maker in S.by: nothing adds up there, and an older page drops it with the times,
       // so a copy that passed through one would always differ and be sent back and forth, §2 addSettle)
@@ -725,7 +777,7 @@ const save = () => {
 // deviceFull() says so once.
 function keepLocal(raw){
   const at = Date.now(), j = raw !== undefined ? raw : JSON.stringify(S);
-  const put = () => ls.setRaw(SKEY, j) && ls.set(DIRTY, at);
+  const put = () => ls.setRaw(SKEY, j) && ls.set(SINCE_KEY, SINCE) && ls.set(DIRTY, at);
   if (put() || (window.sheetCache && (window.sheetCache.prune(1), put()))) { DIRTY_MEM = 0; return; }
   DIRTY_MEM = at; deviceFull();
 }
@@ -776,7 +828,9 @@ let pushing = null, pushAgain = false;
 const PLAY_TRIES = 3;
 function pushPlay(){
   clearTimeout(remoteTimer); remoteTimer = null;
-  if (!DB || VIEW || PART_HOLD) return Promise.resolve();   // (PART_HOLD: on an old copy while the server is ahead, above)
+  // (PART_HOLD: on an old copy while the server is ahead, above. unsure: the server hasn't said yet whether this copy is its
+  // version, web/sheet-boot.js; sent before that, a change could land under the old sync and go with it, #1317; 'newer': it has a newer full sync, and the boot's reloads are used up)
+  if (!DB || VIEW || PART_HOLD || window.SHEET.unsure) { if (DB && window.SHEET.unsure === 'newer') syncedElsewhere('', true); return Promise.resolve(); }
   if (pushing) { pushAgain = true; return pushing; }
   const doc = DB.doc(PLAY_DOC), at = dirtyAt();
   let failed = null, left = '';   // left: 'stale' (every round crossed another device's save), 'big' (playFits said no)
@@ -795,7 +849,9 @@ function pushPlay(){
       try { await doc.set(sent); }
       catch (e) { if (e && e.stale) { await new Promise(r => setTimeout(r, 100 + Math.random() * 300)); continue; } throw e; }   // (a short random wait: several devices at once don't all cross again)
       setBase(sent);   // what the db now holds: the base of the next merge
-      if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
+      if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; SINCE = {}; }
+      else { const a = fieldsOf(S), b = fieldsOf(sent); Object.keys(SINCE).forEach(f => { if (f !== '@rest' && sameVal(a[f], b[f])) delete SINCE[f]; }); }
+      ls.set(SINCE_KEY, SINCE);
       return;
     }
     left = 'stale';
@@ -855,10 +911,9 @@ function syncedElsewhere(part, onSave){
   const wait = 30000 - (Date.now() - last);
   if (wait > 0) { if (onSave) { clearTimeout(elseTimer); elseTimer = setTimeout(() => { elseTimer = null; syncedElsewhere(part, true); }, Math.min(30000, wait) + 50); } return; }
   try { sessionStorage.setItem('synced-reload', Date.now()); if (part) sessionStorage.setItem(PART_KEY, String(part).slice(0, 40)); } catch(_){}
-  // unsent changes here can't go on top of the new version: say they weren't kept (two-device test, 3 Nov 2026)
-  const lost = !part && dirtyAt();
-  playToast(lost ? '{{plain:sheet.sync.reloadingLost}}' : '{{plain:sheet.sync.reloading}}', 'status');
-  setTimeout(() => location.reload(), lost ? 4000 : 1200);
+  // (unsent changes here go over the reload where they can, and the page after it says when some couldn't: carryOver)
+  playToast('{{plain:sheet.sync.reloading}}', 'status');
+  setTimeout(() => location.reload(), 1200);
 }
 
 // UI prefs (this device only): tab, roll mode, dice set, rolling style (rolling: 'throw' / 'own'; an old 'auto' still reads, as 'throw', §6b), card/section

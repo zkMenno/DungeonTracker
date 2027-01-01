@@ -246,6 +246,9 @@ function moveLocalNotes(db){
 // sync (stamp): fields this device changed and hasn't stored yet stay, the rest take the db's values (takeRemote).
 // A shared sheet (VIEW) shows the db's copy as it is, and reloads when its owner synced.
 async function bootStore(){
+  // changes from before a full sync that couldn't go over (§3 carryOver); a sync made here starts over on purpose (§21 syncRemember)
+  if (LEFT) { let own = null; try { own = JSON.parse(ss2.get(syncKey('before')) || 'null'); } catch (_) {}
+    if (!own || own.at !== OLD.s.stamp) playToast('{{plain:sheet.sync.notCarried}}', 'status', 12000); }
   // show the cached copy straight away so the log never flashes empty
   const cached = ls.get(NCACHE); if (cached && cached.length && !NOTES.length) { NOTES = cached; notesReady = true; paintNotes(); }
   let db = null; try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch(_){}
