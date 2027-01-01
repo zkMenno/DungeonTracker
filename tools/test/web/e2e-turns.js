@@ -91,6 +91,12 @@ const B = watch.B;
     const r = document.querySelector('#turnstrip .turnstrip').getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), w = document.querySelector('.turnwho .turnnm');   // (only the name is cut, #1030)
     const fits = r.right <= innerWidth && m.right <= innerWidth && w.scrollWidth > w.clientWidth;   // cut, not pushed out
     trSet(rec, true); return fits; }, tableRec));
+  // a group's cut name ends at its "…": no empty strip before "group’s turn" (#1335)
+  { const g = await a.evaluate(rec => { const me = window.SHEET.character.id; trSet(Object.assign({}, rec, { cur: 0, list: [{ n: 'Goblin Warrior ×4', t: 9 }].concat(rec.list.filter(x => x.c === me)) }), true);
+      const x = document.querySelector('.turnwho .turnnm'), w = x.clientWidth, cut = x.scrollWidth > w; x.style.maxWidth = ''; const room = x.clientWidth;
+      const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(x).font; const fits = [...x.textContent].map((_, i) => c.measureText(x.textContent.slice(0, i) + '…').width).filter(v => v <= room).pop();
+      render(); const again = document.querySelector('.turnwho .turnnm').clientWidth; trSet(rec, true); return { cut, w, room, fits, again }; }, tableRec);
+    ok('a group\'s cut name leaves no gap before "group’s turn", after a redraw of the sheet too', g.cut && g.w - g.fits <= 3 && g.again === g.w, g); }
   ok('the open order says whose turn it is (aria-current) and the strip says it\'s open', await a.evaluate(() => !!document.querySelector('#turnlist li.on[aria-current="true"]') && document.querySelector('.turnbar').getAttribute('aria-expanded') === 'true'));
   await shot(a, 'turns-strip-open-390-dark.png');
   await a.emulateMedia({ colorScheme: 'light' }); await a.waitForTimeout(200);

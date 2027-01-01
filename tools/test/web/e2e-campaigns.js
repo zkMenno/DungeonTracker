@@ -10,7 +10,7 @@
 //   6. a verified character is at its campaign's table with no second check (and the join box says so)
 //   1h. a character its owner sets Hidden (#806): their row says Hidden, and the other player's card loses it
 // Screens at 390 × 844 and 1280 × 800 (campaigns-*.png in $OUT). Uses the saved D&D Beyond answers plus one written here
-// (900000098, removed again at the end). Run: bash tools/verify.sh e2e-campaigns (a fresh local server).
+// (900000098, removed again at the end; 900000097, for a moment). Run: bash tools/verify.sh e2e-campaigns (a fresh local server).
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), watch = require('./watch');
 const B = watch.B;
 const FIX = process.env.DDB_FIXTURES || path.join(__dirname, '..', 'fixtures', 'ddb'), WREN = 900000098, CAMP = '900200001';
@@ -94,6 +94,17 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
     await u.waitForSelector('.campcard[data-camp="' + CAMP + '"] .claim code');
     ok('3. …tapping it shows the code in the card', /^SHEET-[A-Z2-9]{6}$/.test(await u.textContent('.campcard[data-camp="' + CAMP + '"] .claim code')));
     await shot(u, 'unverified-390');
+    // (#1335) yours first: the campaign you play in, then DM Tools, then the ones you haven't joined
+    const order = p => p.evaluate(() => [...document.querySelectorAll('#shared > .card')].map(x => x.classList.contains('dmcard') ? 'DM Tools' : x.dataset.camp || 'text'));
+    ok('a campaign not joined yet stands under DM Tools', (await order(u)).join() === 'DM Tools,' + CAMP, await order(u));
+    { const file = path.join(FIX, '900000097.json'), data = { id: 900000097, name: 'Ashlin Vane', campaign: { id: 900200000, name: 'Ashen Coast' } };
+      fs.writeFileSync(file, JSON.stringify({ id: data.id, success: true, message: 'Character successfully received.', data }));
+      const two = (await api('/api/collections/characters/records', { ddb_id: data.id, owner: ann.id, pack: 'bare', data, visibility: 'private' }, ann.tok)).j; fs.unlinkSync(file);
+      await a.reload(); await camps(a); const o = await order(a);
+      ok('the campaign you play in comes first, then DM Tools, then one you haven\'t joined (by name it would be first)', o.join() === CAMP + ',DM Tools,900200000', o);
+      const top = await a.evaluate(c => { scrollTo(0, 0); const r = document.querySelector('.campcard[data-camp="' + c + '"] .campopen').getBoundingClientRect(); return Math.round(r.bottom); }, CAMP);
+      ok('…its Open button is on the first screen of a phone (390 x 844; ends at ' + top + ' px)', top <= 844, top);
+      await shot(a, 'yours-first-390'); await api('/api/collections/characters/records/' + two.id, null, su, 'DELETE'); await a.reload(); await camps(a); }
 
     // ── 4. Refresh: a character added before it joined a campaign ──
     wren(null);
