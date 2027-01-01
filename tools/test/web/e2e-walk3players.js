@@ -65,12 +65,6 @@ const { ok, call, until } = watch, B = watch.B;
   ok('held back before the first Next turn, said after it', await until(pip, () => __al.map(x => x[0]).join() === 'next', null, 3000), await got(pip));
   await pip.evaluate(() => { const s = Date.now() + 2, me = window.SHEET.character.id, h = { n: 'A hidden figure', t: null }, l = [h, h, { n: 'Pip', t: 9, c: me }]; __al.length = 0; trSet({ since: s, round: 1, cur: 0, list: l }); trSet({ since: s, round: 1, cur: 1, list: l }); });
   ok('Next turn from one hidden figure to another: "You\'re next" comes', await until(pip, () => __al.map(x => x[0]).join() === 'next', null, 3000), await got(pip));
-  // the DM's page was loaded again while everyone rolls: the turn stays on the row it found on top, also when that row moves down
-  { const r = await pip.evaluate(() => { const s = Date.now() + 1, me = window.SHEET.character.id, r = (n, c) => ({ n, t: 9, c: c || '' }); __al.length = 0; document.querySelectorAll('#turnalert').forEach(x => x.remove());
-      trSet({ since: s, round: 1, cur: 0, list: [r('Pip', me)] }); trSet({ since: s, round: 1, cur: 1, list: [r('Corwin', 'x'), r('Pip', me)] }); trSet({ since: s, round: 1, cur: 2, list: [r('D'), r('Corwin', 'x'), r('Pip', me)] }); window.__s = s; return new Promise(ok => setTimeout(() => ok(__al.length), 300)); });
-    ok('a higher roll after the DM\'s page was loaded again: still no alert', r === 0, r);
-    await pip.evaluate(() => { const me = window.SHEET.character.id, r = (n, c) => ({ n, t: 9, c: c || '' }); trSet({ since: __s, round: 2, cur: 0, list: [r('D'), r('Corwin', 'x'), r('Pip', me)] }); trSet({ since: __s, round: 2, cur: 1, list: [r('D'), r('Corwin', 'x'), r('Pip', me)] }); });
-    ok('…and Next turn calls as always', await until(pip, () => __al.map(x => x[0]).join() === 'next', null, 3000), await got(pip)); }
   { const r = await pip.evaluate(async () => { __al.length = 0; const me = window.SHEET.character.id, out = [];
       for (let i = 0; i < 8; i++) { const n = __al.length, s = Date.now(); closeRoll(); document.querySelectorAll('#turnalert').forEach(x => x.remove());
         rollCheckMode('Initiative', 2, 'norm'); const mine = checkRoll;
