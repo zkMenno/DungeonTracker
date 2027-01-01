@@ -752,10 +752,11 @@
       el.dataset.err = want + '|' + n; el.dataset.f = ''; el.dataset.at = String(Date.now() + back - MASK_EVERY);
       again(el, m, back);
     };
-    mapPic('/api/board/mapimg/' + TID + '/' + m.id + (big ? '' : '?s=small'), wanted).then(pic => {
+    const at = '/api/board/mapimg/' + TID + '/' + m.id + (big ? '' : '?s=small');
+    mapPic(at, wanted).then(pic => {
       const url = URL.createObjectURL(pic), im = new Image();
       im.onload = () => { if (!wanted()) { URL.revokeObjectURL(url); return; } const was = el.src; el.src = url; delete el.dataset.err; URL.revokeObjectURL(was); };
-      im.onerror = () => { URL.revokeObjectURL(url); failed(); };
+      im.onerror = () => { URL.revokeObjectURL(url); mapStore().then(s => s.delete(at)).catch(() => {}); failed(); };   // a damaged copy goes, or its tag would bring it back each time
       im.src = url;
     }).catch(failed);
   }

@@ -1,7 +1,7 @@
 // The map picture stays on the phone (#1328; web/board.js mapSrc, server/board_mapmask.go, web/sw-register.js wipeLocal;
 // spec: the project doc claude/map-copy-spec.md). Why: each visit to the map loaded the whole picture again (13.8 s on a
 // slow line), and a copy kept on the phone must never show what the DM covered since, nor outlive a sign-out. Checks,
-// with a DM and a co-DM's view of the whole map, a player's phone and a table screen on the real server:
+// with the DM, a player's phone and a table screen on the real server:
 //   - a second visit to an unchanged map: under 5 KB for the picture (counted by the browser itself), and it shows
 //   - the DM covers a room between two visits: no picture on the player's board ever has the room (each one that lands
 //     on the board is looked at), and the copy kept is the covered one
@@ -93,6 +93,10 @@ const B = watch.B, { ok, until } = watch;
     busy = false; ok('…and the map comes when it answers again', await shows(p, 20000)); await p.c.unroute('**/api/board/mapimg/**');
     await p.goto(B + '/help'); await p.c.route('**/api/board/mapimg/**', r => r.abort()); await p.goto(B + '/board/' + tid); await ready(p); await until(p, () => false, null, 2500);
     ok('no connection for the picture: nothing is shown from the copy', (await copies(p)).length > 0 && !(await seen(p)).length, await seen(p)); await p.c.unroute('**/api/board/mapimg/**');
+
+    // a copy that got damaged on the device
+    await p.goto(B + '/help'); await p.evaluate(async S => { const c = await caches.open(S); for (const k of await c.keys()) await c.put(k, new Response('no picture', { headers: { ETag: (await c.match(k)).headers.get('ETag'), 'Content-Type': 'image/jpeg' } })); }, S);
+    ok('a damaged copy: thrown away, and the map still comes', await visit(p) && (await seen(p)).length > 0, [await seen(p), p.net]);
 
     // ── At most 24 ──
     await p.evaluate(async S => { const c = await caches.open(S); for (let i = 0; i < 30; i++) await c.put('/api/board/mapimg/old/' + i, new Response('x', { headers: { ETag: '"x"' } })); }, S);
