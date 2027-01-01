@@ -46,8 +46,15 @@ const B = watch.B;
     await d.fill('#hbname', 'Sun Lantern'); await d.keyboard.press(key); await d.fill('#dmfindq', 'other'); await d.keyboard.press('Enter');
     ok('with unsaved text, going to another campaign asks first', await watch.until(d, () => !!document.querySelector('#hbleaveno'), null, 5000) && new URL(d.url()).searchParams.get('table') === tid);
     await d.click('#hbleaveno'); await d.fill('#hbname', 'Moon Lantern');
-    await d.keyboard.press(key); await d.fill('#dmfindq', 'zzz'); ok('nothing found: it says so, Enter does nothing', /Nothing by that name/.test(await d.textContent('#dmfindno'))); await d.keyboard.press('Enter'); ok('…', !!(await d.$('.dmfind')));
-    await d.fill('#dmfindq', 'smu'); await d.keyboard.press('Enter'); ok('a chest: its row is in view on the Items tab, the focus on its own button', await watch.until(d, () => { const r = document.querySelector('[data-chest]'), b = r && r.getBoundingClientRect(); return b && b.top >= 0 && b.bottom <= innerHeight && r.contains(document.activeElement); }, null, 8000));
+    await d.keyboard.press(key); await d.fill('#dmfindq', 'zzz'); ok('nothing found: it says so, Enter does nothing', await watch.until(d, () => /Nothing by that name/.test(document.querySelector('#dmfindno').textContent), null, 8000)); await d.keyboard.press('Enter'); ok('…', !!(await d.$('.dmfind')));
+    await d.fill('#dmfindq', 'smu'); await d.keyboard.press('Enter'); ok('a chest: its row is in view on the Items tab, the focus on it', await watch.until(d, () => { const r = document.querySelector('[data-chest]'), b = r && r.getBoundingClientRect(); return b && b.top >= 0 && b.bottom <= innerHeight && document.activeElement === r; }, null, 8000));
+    await d.keyboard.press('Enter'); await new Promise(f => setTimeout(f, 400)); ok('…and a second Enter places nothing', await d.evaluate(async () => !!document.querySelector('[data-chest] [data-chplace]')));
+    // made on another device since the lists were read; then two Finds in a row on a slow line: the last one opens
+    await call(d, '/api/npcs', { name: 'Aaron', role: '', notes: '', shown: '' }); await call(d, '/api/npcs', { name: 'Berta', role: '', notes: '', shown: '' });
+    await d.keyboard.press(key); await d.fill('#dmfindq', 'aaron'); ok('an NPC made elsewhere is found', await watch.until(d, () => /Aaron/.test(document.querySelector('#dmfindl').textContent), null, 8000));
+    await d.route(/\/api\/npcs$/, async r => { if (r.request().method() === 'GET') await new Promise(f => setTimeout(f, 2500)); await r.continue().catch(() => {}); });
+    await d.keyboard.press('Enter'); await d.keyboard.press(key); await d.fill('#dmfindq', 'berta'); await d.keyboard.press('Enter');
+    ok('two Finds on a slow line: the last one opens', await watch.until(d, () => (document.querySelector('#npcname') || {}).value === 'Berta', null, 12000)); await d.waitForTimeout(600); ok('…and stays', await d.evaluate(() => document.querySelector('#npcname').value === 'Berta')); await d.unroute(/\/api\/npcs$/);
     await d.keyboard.press(key); await d.keyboard.press('Escape'); ok('Escape closes it', !(await d.$('.dmfind')));
     await d.click('#dmfindbtn'); await d.waitForSelector('#dmfindq'); await d.keyboard.press('ArrowDown'); await d.keyboard.press('ArrowUp'); await d.keyboard.press(key);
     ok('a second Ctrl+K closes it, the focus back on the button', !(await d.$('.dmfind')) && await d.evaluate(() => document.activeElement.id === 'dmfindbtn'));
@@ -86,6 +93,12 @@ const B = watch.B;
     await p.route(LOOK, r => r.request().method() === 'GET' ? r.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404,"message":"no"}' }) : r.continue());
     const q = await p.context().newPage(), login = await p.evaluate(() => ({ a: localStorage.getItem('pocketbase_auth'), all: JSON.stringify(localStorage) })); await q.goto(B + '/privacy');
     await p.reload().catch(() => {}); ok('3 a refused login, its check slow: to sign in, not "isn\'t here"', await p.waitForURL(u => u.searchParams.has('next'), { timeout: 15000 }).then(() => true, () => false), p.url());
+    // …but not with a text half typed: the bar says it
+    await q.evaluate(a => { const o = JSON.parse(a); for (const k in o) localStorage.setItem(k, o[k]); }, login.all); await p.unroute(LOOK); let gone; const g4 = new Promise(r => { gone = r; });
+    await p.route(LOOK, r => r.request().method() === 'GET' ? undefined : r.continue()); await p.unroute(REF); await p.route(REF, async r => { await g4; await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
+    await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.evaluate(() => { goTab('notes'); }); await p.fill('#note-text', 'The bridge is'); gone();
+    ok('3 a login ended elsewhere with a note half typed: the sheet stays and says "signed out"', await watch.until(p, () => /signed out/i.test((document.querySelector('.offline') || {}).textContent || '') && document.querySelector('#note-text').value === 'The bridge is', null, 15000), p.url());
+    await p.evaluate(() => { document.querySelector('#note-text').value = ''; }); await p.unroute(REF); await p.route(REF, async r => { await new Promise(x => setTimeout(x, 3200)); await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
     // the login refused, both answers slow: the copy opens, and goes as soon as the server says so ("Sign out everywhere else")
     await q.evaluate(a => { const o = JSON.parse(a); for (const k in o) localStorage.setItem(k, o[k]); }, login.all); await p.unroute(LOOK);
     await p.route(LOOK, async r => { await new Promise(x => setTimeout(x, 3200)); await r.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404,"message":"no"}' }).catch(() => {}); });

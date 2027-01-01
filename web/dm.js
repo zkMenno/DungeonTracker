@@ -408,10 +408,12 @@
     stand: bad => '<div class="dmcols dmcols-npcs" id="dmitems"><div class="dmcol">' + standIn('npclist', 'dmitemsl', '🎁', '{{home.dm.items.title}}', bad, '{{home.dm.items.loadFailed}}', '{{home.dm.items.loading}}') + '</div></div>' });
   // ── Find (web/dm-find.js, loaded at the first use): Ctrl+K or the header's button. The list is made when it opens: Next
   // turn in a fight, the NPCs, items and chests last read, the other tabs, what the header offers, and the other campaigns.
-  function openRow(k, sel){   // the tab, then its row once the list can be used (at most 6 s: a slow line); a chest is only brought into view
-    showTab(k, true); const end = Date.now() + 6000;
+  let rowT = 0;
+  function openRow(k, sel){   // the tab, then its row once the list can be used (at most 6 s: a slow line; a new Find ends it). A chest is only brought into view
+    showTab(k, true); const end = Date.now() + 6000; clearInterval(rowT);
     const q = $('#npcq'); if (k === 'npcs' && q && q.value) { q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); }   // (its own search could hide the row)
-    const t = setInterval(() => { const n = st.tab === k && box.querySelector(sel); if (n && !n.closest('[inert]')) { if (n.matches('li')) { const b = [...n.querySelectorAll('button')].pop(); n.scrollIntoView({ block: 'center' }); if (b) b.focus({ preventScroll: true }); } else n.click(); } else if (st.tab === k && Date.now() < end) return; clearInterval(t); }, 100);
+    if (!box.querySelector(sel)) (k === 'npcs' ? npcs : items).load();   // (made on another device since the tab was read)
+    rowT = setInterval(() => { const n = st.tab === k && box.querySelector(sel); if (n && !n.closest('[inert]')) { if (n.matches('li')) { n.tabIndex = -1; n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); } else n.click(); } else if (st.tab === k && Date.now() < end) return; clearInterval(rowT); }, 100);
   }
   function findList(){
     const out = [], add = (t, k, run) => out.push({ t, k, run }), id = st.cur && st.cur.id, row = (k, kind, l, at) => (l || []).forEach(x => add(x.name, kind, () => openRow(k, '[data-' + at + '="' + CSS.escape(x.id) + '"]')));
@@ -428,14 +430,12 @@
     st.tables.forEach(t => { if (t.id !== id) add(t.name || '{{plain:home.dm.tableTitle}}', '{{plain:home.dm.find.camp}}', () => leaveTo(addr(t.id))); });
     return out;
   }
-  // The lists this tab hasn't shown yet are read while the box is open, so a DM in a fight needn't open their tabs first
-  const findRead = new Set();   // (read and empty: last keeps no empty list)
+  // The lists are read again while the box is open: a DM in a fight needn't open their tabs first, and what another device made is there
   function findFill(){
     const t = st.cur; if (!t) return;
-    const q = '?table=' + encodeURIComponent(t.id), get = [[co() ? '' : 'npcs', '/api/npcs', 'npcs'], ['items-' + t.id, '/api/homebrew' + q, 'items'], ['chests-' + t.id, '/api/chests' + q, 'chests']]
-      .filter(([k]) => k && !last.get(k) && !findRead.has(k)); if (!get.length) return;
+    const q = '?table=' + encodeURIComponent(t.id), get = [[co() ? '' : 'npcs', '/api/npcs', 'npcs'], ['items-' + t.id, '/api/homebrew' + q, 'items'], ['chests-' + t.id, '/api/chests' + q, 'chests']].filter(([k]) => k);
     window.DMFind.say('{{plain:home.dm.find.looking}}');
-    Promise.all(get.map(([k, u, f]) => pb.send(u, { requestKey: null }).then(r => { if (!last.get(k)) last.set(k, r[f] || []); findRead.add(k); return true; }, () => false)))
+    Promise.all(get.map(([k, u, f]) => pb.send(u, { requestKey: null }).then(r => { last.set(k, r[f] || []); return true; }, () => false)))
       .then(all => { if (st.cur !== t && (st.cur || {}).id !== t.id) return; window.DMFind.more(findList()); window.DMFind.say(all.every(Boolean) ? '' : '{{plain:home.dm.find.failed}}'); });
   }
   let findGet = null;
