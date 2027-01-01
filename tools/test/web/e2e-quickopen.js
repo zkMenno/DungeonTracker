@@ -60,9 +60,11 @@ const B = watch.B;
     ok('a second Ctrl+K closes it, the focus back on the button', !(await d.$('.dmfind')) && await d.evaluate(() => document.activeElement.id === 'dmfindbtn'));
     await d.keyboard.press(key); await d.fill('#dmfindq', 'party'); await d.keyboard.press('Enter'); ok('a tab: Party shows', await d.evaluate(() => document.querySelector('#dmt-party').getAttribute('aria-selected') === 'true'));
     // a browser tab that never opened the NPCs or Items tab: Find reads the lists itself, and says so meanwhile (1 January)
-    let go2; const g3 = new Promise(r => { go2 = r; }); await d.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('dm-last-')).forEach(k => sessionStorage.removeItem(k)));
+    let go2; const g3 = new Promise(r => { go2 = r; });
     await d.route(/\/api\/(npcs|homebrew|chests)(\?|$)/, async r => { if (r.request().method() === 'GET') await g3; await r.continue().catch(() => {}); });
-    await d.goto(url + '#combat'); await d.reload(); await d.waitForSelector('#dmfindbtn'); await d.keyboard.press(key); await d.waitForSelector('#dmfindq'); await d.fill('#dmfindq', 'bra');
+    await d.goto(url + '#combat'); await d.reload(); await d.waitForSelector('#dmfindbtn');
+    await d.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('dm-last-')).forEach(k => sessionStorage.removeItem(k)));   // (only now: an answer to the Find before it, still on its way, filled them again; red once on GitHub)
+    await d.keyboard.press(key); await d.waitForSelector('#dmfindq'); await d.fill('#dmfindq', 'bra');
     ok('2 lists not read yet: it says so', await watch.until(d, () => /Reading your NPCs/.test(document.querySelector('#dmfindno').textContent), null, 5000)); go2();
     ok('…then Bram is there by himself', await watch.until(d, () => /Bram/.test(document.querySelector('#dmfindl').textContent), null, 8000)); await d.unroute(/\/api\/(npcs|homebrew|chests)(\?|$)/);
     await d.keyboard.press('Enter'); ok('…and Enter opens him', await watch.until(d, () => /Bram/.test((document.querySelector('#npcname') || {}).value || ''), null, 8000));
