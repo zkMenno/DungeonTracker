@@ -291,4 +291,72 @@ order(FA); end(FA); req('PATCH', '/api/collections/tables/records/' + T3, {'crea
 s, r = req('POST', '/api/dm/leave', {'table': T3}, tg)
 check('8: the DM leaves the table: the note goes', s == 200 and now3() == {}, [s, r, now3()])
 
+# ── #1234: a fight paused for more than 6 hours goes on only on purpose (spec: the issue, part 2) ───────────────────
+(ti, ii), (tj, ij), (tk, ik), (tl, il) = [user('tsp' + x + sfx) for x in 'ijkl']
+s, m = req('POST', '/api/tables', {'name': 'After the break', 'dm': True}, ti); T4 = m['table']['id']
+cj, ck = mk(tj, ij, 900000002), mk(tk, ik, 900000003)
+for tok, c in [(tj, cj), (tk, ck)]: req('POST', '/api/tables/join', {'code': m['code'], 'character': c['id']}, tok)
+req('POST', '/api/tables/codm', {'table': T4, 'character': ck['id']}, ti)
+P, Q = SINCE + 1000, SINCE + 2000
+J, K, G = {'k': 'c:' + cj['id'], 'n': 'Pip', 't': 18, 'c': cj['id']}, {'k': 'c:' + ck['id'], 'n': 'Corin', 't': 9, 'c': ck['id']}, {'k': 'm:goblin', 'n': 'Goblin', 't': 12}
+LONG = {'long': True}
+def put4(f, rows, cur=0, rnd=3, tok=ti, dm=None, **b):
+    pub4 = [dict({'n': x['n'], 't': x['t']}, **({'c': x['c']} if x.get('c') else {})) for x in rows]
+    d = dict({'since': f, 'round': rnd, 'cur': cur, 'list': rows}, **(dm or {})) if dm is not LONG else LONG
+    return req('POST', '/api/tables/turns', dict({'table': T4, 'from': None, 'turns': {'since': f, 'round': rnd, 'cur': cur, 'list': pub4}, 'dm': d}, **b), tok)
+def end4(f, **b): return req('POST', '/api/tables/turns', dict({'table': T4, 'from': None, 'turns': None, 'ends': f, 'id': 5}, **b), ti)
+so = lambda: stored(T4)[0].get('turns_dm') or None
+def pause():   # a week later: both orders are old, and the clean-up runs
+    w = int(time.time() * 1000) - 7 * 86400000; v, o = pub(tk, T4), so()
+    req('PATCH', '/api/collections/tables/records/' + T4, {'turns': dict(v, at=w)}, _su()); req('PATCH', '/api/collections/foe_fights/records/' + stored(T4)[0]['id'], {'turns_dm': dict(o, at=w) if o.get('full') else o}, _su())
+    req('POST', '/api/crons/roll-cleanup', tok=_su())
+    for _ in range(50):
+        if not pub(tk, T4): break
+        time.sleep(.1)
+    return w
+over = lambda r, at: no(r) and r[1]['turns'] is None and r[1]['ended'] == {'of': P, 'at': at, 'id': 0}
+s, r = put4(P, [J, G, K], 1, **{'from': []}); W = pause(); want = {'paused': {'since': P, 'round': 3, 'at': W, 'key': 'm:goblin', 'list': [J, G, K]}}
+g1, g2 = dmget(ti, T4), dmget(tk, T4); check('#1234: after the clean-up the DM and the co-DM read the paused fight', s == 200 and pub(tk, T4) == {} and g1 == (200, want) and g2 == (200, want), [g1, g2])
+check('…a player and a stranger don\'t (404), and nothing of it is in what players read', dmget(tj, T4)[0] == 404 and dmget(tl, T4)[0] == 404 and 'Goblin' not in json.dumps([req('GET', '/api/tables', tok=tj)[1], req('GET', '/api/collections/tables/records/' + T4, tok=tj)[1], req('GET', '/api/collections/foe_fights/records', tok=tj)[1]]))
+was = so()
+for what, r in (('its whole order', put4(P, [J, G, K], 1)), ('one row with a typed number', put4(P, [dict(J, y=Y)])), ('no rows', put4(P, [])), ('the same as a New fight not answered yet', put4(P, [J], **{'from': [5]})), ('goon that isn\'t true', put4(P, [J], goon=1))):
+    check('…a device that slept sends ' + what + ': 409, it is over, and nothing changes', over(r, W) and so() == was and pub(tk, T4) == {}, [r, so()])
+r1, r2, r3 = put4(Q, [J]), end4(Q), req('POST', '/api/tables/turns', {'table': T4, 'turns': None}, ti); r4 = req('POST', '/api/tables/turns', {'table': T4, 'turns': {'since': Q, 'round': 1, 'cur': 0, 'list': [{'n': 'Pip', 't': 1}]}}, ti)
+check('…an order or an End of an older fight, also from an old page, leaves it alone', over(r1, W) and over(r2, W) and over(r4, W) and so() == was and pub(tk, T4) == {}, [r1, r2, r3, r4, so()])
+r = put4(P, [J, G, K], 1, tok=tj, goon=True); check('…a player can\'t go on with it', r[0] == 404 and so() == was, r)
+s, r = put4(P, [J, G, K], 1, dm={'kept': W}, goon=True, **{'from': [P]}); A4 = r['turns']['at']; g = dmget(tk, T4)[1]
+check('Go on: the same fight runs, in round 3, and the order says that it was kept', s == 200 and pub(tk, T4)['since'] == P and pub(tk, T4)['round'] == 3 and pub(tk, T4)['cur'] == 1 and g.get('kept') == W and 'paused' not in g and 'kept' not in json.dumps(pub(tk, T4)), [r, g])
+r = put4(P, [J], base=A4); check('…a page from before sends it without its rows: 400, nothing changes', r[0] == 400 and len(so()['list']) == 3, [r, so()])
+s, r = step(1, A4, ti, T4); A4 = r['turns']['at']; check('…the board\'s step moves it and keeps the mark', s == 200 and so().get('kept') == W and r['turns']['cur'] == 2, [r, so()])
+r1 = put4(Q, [], rnd=1, **{'from': [P]}); check('New fight after Go on: taken', r1[0] == 200 and pub(tk, T4)['since'] == Q, r1)
+r2 = put4(P, [J, G, K], 1, dm={'kept': W}, goon=True, **{'from': [P]}); check('Go on after a New fight on another screen: refused, the new one stays', no(r2) and r2[1]['turns']['since'] == Q and pub(tk, T4)['since'] == Q, r2)
+end4(Q); check('End fight: nothing is paused', dmget(ti, T4)[1] == {} and so() is None, [dmget(ti, T4), so()])
+put4(P, [J, G, K], 1, **{'from': [Q]}); W = pause(); s, r = end4(P); check('End of the paused fight itself: taken', s == 200 and pub(tk, T4).get('of') == P and dmget(ti, T4)[1] == {}, r)
+put4(P, [J, G, K], dm=LONG, **{'from': [P]}, undo=5); pause(); check('an order too long to keep: nothing to go on with, and the leftover goes', dmget(ti, T4)[1] == {} and so() is None, [dmget(ti, T4), so()])
+# who leaves goes from a paused order, never from a running one
+put4(P, [J, G, K], 0, **{'from': []}); req('DELETE', '/api/collections/characters/records/' + cj['id'], tok=tj); check('a player leaves a running fight: its stored order is as it was', len(so()['list']) == 3, so())
+pause(); g = dmget(ti, T4)[1].get('paused') or {}; check('…paused after that: that row is gone, and the turn is on the next one', [x['n'] for x in so()['list']] == ['Goblin', 'Corin'] and so()['cur'] == 0 and g.get('key') == 'm:goblin', [so(), g])
+cj = mk(tj, ij, 900000002); req('POST', '/api/tables/join', {'code': m['code'], 'character': cj['id']}, tj); J = dict(J, k='c:' + cj['id'], c=cj['id'])
+s, r = put4(P, [J, G, K], 0, goon=True); pause(); n0 = len((so() or {}).get('list', [])); req('DELETE', '/api/collections/characters/records/' + cj['id'], tok=tj)
+check('a character is deleted while the fight is paused: its row goes at once', s == 200 and n0 == 3 and [x['n'] for x in so()['list']] == ['Goblin', 'Corin'] and cj['id'] not in json.dumps(so()), [n0, so()])
+
+# ── the migration (1765760000), on a copy of the database: orders paused before #1234 ──
+import shutil, sqlite3, subprocess, tempfile
+W0 = os.environ.get('PB_WORK') or '/home/claude/pbtest'; BIN = next((b for b in (os.environ.get('PB_BIN'), W0 + '/pocketbase', '/home/claude/pbbin/pocketbase') if b and os.path.exists(b)), '')
+tmp = tempfile.mkdtemp(prefix='paused')
+try:
+    os.makedirs(tmp + '/pb_data')
+    for db in ('auxiliary.db', 'data.db'):
+        a, b = sqlite3.connect(W0 + '/pb_data/' + db), sqlite3.connect(tmp + '/pb_data/' + db); a.backup(b); a.close()
+    gone = {'k': 'c:goneaway0000001', 'n': 'Gone', 't': 20, 'c': 'goneaway0000001'}; old4 = {'since': P, 'round': 2, 'cur': 1, 'at': 5, 'full': True, 'list': [gone, G, K]}
+    row = lambda t: b.execute('SELECT id FROM foe_fights WHERE `table` = ?', (t,)).fetchone()[0]
+    F4, F1 = row(T4), row(T); b.execute('UPDATE foe_fights SET turns_dm = ? WHERE id = ?', (json.dumps(old4), F4)); b.execute("UPDATE tables SET turns = 'null' WHERE id = ?", (T4,))
+    b.execute('UPDATE foe_fights SET turns_dm = ? WHERE id = ?', (json.dumps(old4), F1)); b.execute('UPDATE tables SET turns = ? WHERE id = ?', (json.dumps({'since': P, 'round': 2, 'cur': 0, 'at': 5, 'list': []}), T)); b.commit(); b.close()
+    mig = lambda *x: subprocess.run([BIN, 'migrate', *x, '--dir=' + tmp + '/pb_data', '--migrationsDir=' + W0 + '/pb_migrations'], input='y\n', capture_output=True, text=True, timeout=120)
+    b = sqlite3.connect(tmp + '/pb_data/data.db'); b.execute("UPDATE _migrations SET applied = (SELECT MAX(applied) FROM _migrations) + 1 WHERE file = '1765760000_paused_orders.js'"); b.commit(); b.close()   # (down takes the newest applied one)
+    d1, u1 = mig('down', '1'), mig('up'); b = sqlite3.connect(tmp + '/pb_data/data.db'); rd = lambda i: json.loads(b.execute('SELECT turns_dm FROM foe_fights WHERE id = ?', (i,)).fetchone()[0])
+    x, y = rd(F4), rd(F1); b.close()
+    check('the migration: who left goes from a paused order, the turn stays on the goblin; a fight that runs is left alone', d1.returncode == 0 and u1.returncode == 0 and [i['n'] for i in x['list']] == ['Goblin', 'Corin'] and x['cur'] == 0 and x['round'] == 2 and y == old4, [d1.stdout[-300:], u1.stdout[-300:], u1.stderr[-300:], x, y])
+finally: shutil.rmtree(tmp, ignore_errors=True)
+
 sys.exit(0 if all_ok() else 1)
