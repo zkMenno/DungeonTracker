@@ -13,11 +13,15 @@
 //   • POST /api/chests/{id}/pick {char, i, on} → {chest}: the seated owner of char, the chest open; on: one of entry i
 //       (mode and stock checked in the transaction: two picks of the last one at once give 200 and 409), off: one back
 // Anyone not allowed and anything missing: the same 404. Board links never get here (server/board_maps.go
-// tabletGate: 403). Rate: allowSave("chests"), 120 writes a minute an account. Each change pings dt/chests/<table>
+// tabletGate: 403). Rate: allowSave("chests"), 120 writes a minute an account; GET /api/chests 120 reads a minute
+// (its own "chests-read" key). Each change pings dt/chests/<table>
 // (server/live_pings.go) to whoever the read rule lets see it. Each handler require()s its helpers.
 
 routerAdd("GET", "/api/chests", (e) => {
   const C = require(`${__hooks}/chests_utils.js`), me = e.auth.id, T = C.table($app, String(e.request.url.query().get("table") || ""));
+  // a read budget of its own: 120 reads a minute an account, so one member can't spin the database with this list.
+  // Its own key, so reads don't eat the write budget above; swept by save-rl: (table_utils.js)
+  if (!require(`${__hooks}/table_utils.js`).allowSave("chests-read", me)) throw new TooManyRequestsError("{{plain:server.chest.slowDown}}");
   if (!T) throw new NotFoundError("{{plain:server.chest.gone}}");
   const dm = C.dmLike($app, T, me);
   if (!dm) { try { $app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: T.id, me }); } catch (_) { throw new NotFoundError("{{plain:server.chest.gone}}"); } }
