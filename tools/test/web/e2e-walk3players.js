@@ -60,9 +60,15 @@ const { ok, call, until } = watch, B = watch.B;
   await turns(1, 1, [C, P, G]); ok('the DM\'s first Next turn: "Your turn!" on Pip\'s phone', await until(pip, () => __al.map(x => x[0]).join() === 'mine'), await got(pip));
   await turns(2, 1, [C, P, G]); ok('…then "You\'re next" on Corwin\'s, whose turn opens round 2', await until(cor, () => __al.map(x => x[0]).join() === 'next'), await got(cor));
   await turns(0, 2, [C, P, G]); ok('…and "Your turn!"', await until(cor, () => __al.map(x => x[0]).join() === 'next,mine'), await got(cor));
-  // a newer roll above, and Next turn, in one update: "You're next" isn't lost because it was held back before
-  await pip.evaluate(() => { const s = Date.now(), c = window.SHEET.character.id, r = (n, c) => ({ n, t: 9, c: c || '' }); __al.length = 0; trSet({ since: s, round: 1, cur: 0, list: [r('A'), r('Pip', c)] }); trSet({ since: s, round: 1, cur: 1, list: [r('D'), r('A'), r('Pip', c)] }); });
+  // another roll, and Next turn, in one update: "You're next" isn't lost because it was held back before
+  await pip.evaluate(() => { const s = Date.now(), c = window.SHEET.character.id, r = (n, c) => ({ n, t: 9, c: c || '' }); __al.length = 0; trSet({ since: s, round: 1, cur: 0, list: [r('A'), r('Pip', c)] }); trSet({ since: s, round: 1, cur: 1, list: [r('A'), r('B'), r('Pip', c)] }); });
   ok('held back before the first Next turn, said after it', await until(pip, () => __al.map(x => x[0]).join() === 'next', null, 3000), await got(pip));
+  // the DM's page was loaded again while everyone rolls: the turn stays on the row it found on top, also when that row moves down
+  { const r = await pip.evaluate(() => { const s = Date.now() + 1, me = window.SHEET.character.id, r = (n, c) => ({ n, t: 9, c: c || '' }); __al.length = 0; document.querySelectorAll('#turnalert').forEach(x => x.remove());
+      trSet({ since: s, round: 1, cur: 0, list: [r('Pip', me)] }); trSet({ since: s, round: 1, cur: 1, list: [r('Corwin', 'x'), r('Pip', me)] }); trSet({ since: s, round: 1, cur: 2, list: [r('D'), r('Corwin', 'x'), r('Pip', me)] }); window.__s = s; return new Promise(ok => setTimeout(() => ok(__al.length), 300)); });
+    ok('a higher roll after the DM\'s page was loaded again: still no alert', r === 0, r);
+    await pip.evaluate(() => { const me = window.SHEET.character.id, r = (n, c) => ({ n, t: 9, c: c || '' }); trSet({ since: __s, round: 2, cur: 0, list: [r('D'), r('Corwin', 'x'), r('Pip', me)] }); trSet({ since: __s, round: 2, cur: 1, list: [r('D'), r('Corwin', 'x'), r('Pip', me)] }); });
+    ok('…and Next turn calls as always', await until(pip, () => __al.map(x => x[0]).join() === 'next', null, 3000), await got(pip)); }
   { const r = await pip.evaluate(async () => { __al.length = 0; const me = window.SHEET.character.id, out = [];
       for (let i = 0; i < 8; i++) { const n = __al.length, s = Date.now(); closeRoll(); document.querySelectorAll('#turnalert').forEach(x => x.remove());
         rollCheckMode('Initiative', 2, 'norm'); const mine = checkRoll;
@@ -95,6 +101,9 @@ const { ok, call, until } = watch, B = watch.B;
     await pip.evaluate(() => render()); ok('…also when Gear is drawn again a moment later', await until(pip, () => /Bag of Holding/.test((document.querySelector('[data-panel="gear"] .item.jumped') || {}).textContent || ''), null, 400));
     await cor.click('.geartoast button'); ok('…with only coins, at the coins', await until(cor, () => { const r = document.querySelector('#coinbox').getBoundingClientRect(); return ui.tab === 'gear' && r.top >= 0 && r.top < innerHeight; }, null, 3000)); }
   { const id = await chest('Nothing for Corwin', [item('Rope of Climbing', 1)], {}, [[pip, 0]]); await hush(cor); await hand(id); ok('nothing in it for Corwin: it says that it was handed out', await noted(cor, 'The DM handed out Nothing for Corwin.'), await note(cor)); }
+  { await pip.evaluate(() => scrollTo(0, 400)); await hush(pip); const id = (await call(d, '/api/chests', { table: tid, op: 'save', name: 'Quick one', mode: 'party', n: 1, items: [item('Amulet of Proof against Detection and Location', 1), item('Bag of Holding', 1)], coins: { gp: 4 } })).j.chest.id;
+    await call(d, '/api/chests', { table: tid, op: 'place', id }); const news = await noted(pip, 'New chest: Quick one', 9000); await call(d, '/api/chests/' + id + '/open', {}); for (const i of [0, 1]) await call(pip, '/api/chests/' + id + '/pick', { char: pip.cid, i, on: true }); await hand(id);
+    ok('handed out while "New chest" still shows: the new message takes its place, two long names as a count', news && await noted(pip, 'You got: 2 gp, 2 items'), await note(pip)); }
   { const id = await chest('While away', [item('Cloak of Elvenkind', 1)], { gp: 8 }, [[pip, 0]]), url = pip.url(); await pip.evaluate(() => new Promise(r => setTimeout(r, 50))); await pip.goto(B + '/help'); await hand(id); await pip.goto(url); await pip.waitForSelector('#vitals');
     ok('the sheet was closed: it says so when it opens', await noted(pip, 'You got: 4 gp, Cloak of Elvenkind', 9000), await note(pip));
     await pip.reload(); await pip.waitForSelector('#vitals'); await until(pip, () => CH.table && !CH.first); await pip.waitForTimeout(1500);   // (a stretch in which nothing may come)

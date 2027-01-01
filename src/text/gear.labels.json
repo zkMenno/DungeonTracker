@@ -606,7 +606,7 @@
       "{what}: e.g. 12 gp, Cloak of Protection"
     ],
     "gotMore": [
-      "In that message, when you got three items or more",
+      "In that message, when you got three items or more, or two with long names",
       "{n}: how many"
     ],
     "gotNone": [

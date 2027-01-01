@@ -74,14 +74,16 @@ function trHold(v){
 function trSet(v, quiet, now0){
   if (!quiet && !now0 && trHold(v)) return;
   if (quiet && trHeld) { clearInterval(trHeld.tm); trHeld = null; }   // another table's first order: what waited is old
-  const t = trClean(v), was = TR.key, had = !!TR.turns;
+  const t = trClean(v), was = TR.key, old = TR.turns, had = !!old;
   if (!quiet) srMapLook();   // (the fight moved: is there a map by now? §23)
   TR.turns = t; TR.key = t && trMine(t) ? t.since + ':' + t.round + ':' + t.cur : '';
   if (!t) TR.open = false;
   if (t && typeof tipsAside === 'function') tipsAside(); else if (had && typeof tipsBack === 'function') tipsBack();   // the tips wait for the fight to end (§99, #1029)
   // while everyone still rolls, the top of the list is only the highest so far: nobody is called before the DM's first Next turn (#1326).
-  // moved: the fight in which that happened (kept, as the list can come back to its first row in round 1)
-  if (t && (t.cur > 0 || t.round > 1)) TR.moved = t.since;
+  // moved: the fight in which that happened (kept, as the list can come back to its first row in round 1). The same row further down isn't
+  // a Next turn: someone rolled higher after the DM's page was loaded again, which keeps the turn on the row it found on top
+  const row = x => x.list.length ? x.list[x.cur].c || x.list[x.cur].n : '';
+  if (t && (t.round > 1 || (t.cur > 0 && !(old && old.since === t.since && row(old) === row(t))))) TR.moved = t.since;
   const on = !!t && TR.moved === t.since, now = on && !!TR.key && TR.key !== was && !quiet;
   trPaint(now);
   if (now) say('{{plain:sheet.turns.sayYourTurn n=' + t.round + '}}');

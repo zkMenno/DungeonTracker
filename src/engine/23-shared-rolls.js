@@ -372,7 +372,7 @@ const srTime = at => { const d = new Date(+at); return isNaN(d) ? '' : String(d.
 // On a line of their own after the dice (the dice line is one line, cut with … when long); no 🎯 here, so "Goblin boss:
 // HIT" fits the 390 px feed's narrow column on one line. '' without either.
 const srTags = e => !e.o && !e.tn ? '' : '<span class="srtags">'+(e.o ? '<span class="srflag own">🎲 {{rolls.aim.realDice}}</span>' : '')
-  + (e.tn ? (e.o ? ' ' : '')+'<span class="srflag aim'+(e.hit === true ? ' hit' : e.hit === false ? ' miss' : '')+'">'+srTn(e)+'</span>' : '')+'</span>';
+  + (e.tn ? (e.o ? ' ' : '')+'<span class="srflag aim'+(e.hit === true ? ' hit' : e.hit === false || srMissed(e, SR.feed) ? ' miss' : '')+'">'+srTn(e)+'</span>' : '')+'</span>';
 // damage of an attack that missed (#1326): the damage row has no hit of its own, so the newest answer among its attack and that one's
 // rerolls counts (a reroll or "Wrong target?" can turn a MISS into a HIT). The DM's feed does the same (web/dm.js row)
 const srMissed = (e, feed) => e.k === 'damage' && !!e.of && (feed.filter(x => x.k === 'attack' && (x.id === e.of || x.of === e.of) && typeof x.hit === 'boolean').sort((a, b) => b.at - a.at)[0] || {}).hit === false;

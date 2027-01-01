@@ -50,12 +50,13 @@ const chLog = c => (S.coinLog || []).filter(x => String(x).endsWith(': ' + c.nam
 // c: the chest as handed out. The server gives each character its share of the coins and writes it in the play record, which comes on its
 // own line: wait for it until end, so it's in the message (a sheet that isn't shared or synced gets none)
 function chGave(c, was, end){
+  document.querySelectorAll('.geartoast').forEach(x => { if (x.dataset.chest === c.id) x.remove(); });   // ("New chest" is old news now, and this message would wait for it)
   const log = chLog(c); if (Object.values(c.coins || {}).some(v => v > 0) && log.length <= was && Date.now() < end) return setTimeout(chGave, 100, c, was, end);
   const coins = log.length > was ? log[log.length - 1].slice(0, -(c.name.length + 2)).replace(/\+/g, '') : '', n = new Map();
   c.picks.filter(p => p.mine).forEach(p => { const nm = String((((c.items || []).find(e => e.i === p.i) || {}).item || {}).name || ''); if (nm) n.set(nm, (n.get(nm) || 0) + 1); });
   const items = [...n].map(([k, q]) => k + (q > 1 ? ' ×' + q : ''));
   // (the coins first: a long name is cut after two lines, and Open shows it)
-  const what = (coins ? [coins] : []).concat(items.length > 2 ? '{{plain:gear.chest.gotMore n='+items.length+'}}' : items).join(', ');
+  const say = l => (coins ? [coins] : []).concat(l).join(', '), all = say(items), what = items.length > 2 || (items.length > 1 && all.length > 42) ? say('{{plain:gear.chest.gotMore n='+items.length+'}}') : all;   // (42 letters: two lines at 320 px)
   chSay(() => what ? gearToast('{{plain:gear.chest.got what='+what+'}}', () => chGotGo([...n.keys()]), '{{plain:gear.chest.open}}') : gearToast('{{plain:gear.chest.gotNone name='+c.name+'}}'));
 }
 // its Open: Gear at the first thing you got, or at the coins
@@ -84,7 +85,8 @@ function chTell(id){
   const c = CH.list.find(x => x.id === id), el = chEl(id);
   if (!c || !el || (c.state !== 'placed' && c.state !== 'open')) return;   // handed out or gone while this waited
   if (chBusy()) return setTimeout(chTell, 1000, id);
-  if (!chInSight(el)) gearToast('{{plain:gear.chest.news name='+c.name+'}}', () => chGo(id), '{{plain:gear.chest.open}}');
+  if (chInSight(el)) return;
+  gearToast('{{plain:gear.chest.news name='+c.name+'}}', () => chGo(id), '{{plain:gear.chest.open}}'); document.querySelector('.geartoast').dataset.chest = id;
 }
 // its Open: to the card, and open it unless someone did already
 function chGo(id){
