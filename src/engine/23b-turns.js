@@ -81,9 +81,11 @@ function trSet(v, quiet, now0){
   if (t && typeof tipsAside === 'function') tipsAside(); else if (had && typeof tipsBack === 'function') tipsBack();   // the tips wait for the fight to end (§99, #1029)
   // while everyone still rolls, the top of the list is only the highest so far: nobody is called before the DM's first Next turn (#1326).
   // moved: the fight in which that happened (kept, as the list can come back to its first row in round 1). The same row further down isn't
-  // a Next turn: someone rolled higher after the DM's page was loaded again, which keeps the turn on the row it found on top
-  const row = x => x.list.length ? x.list[x.cur].c || x.list[x.cur].n : '';
-  if (t && (t.round > 1 || (t.cur > 0 && !(old && old.since === t.since && row(old) === row(t))))) TR.moved = t.since;
+  // a Next turn: someone rolled higher after the DM's page was loaded again, which keeps the turn on the row it found on top. Two rows can
+  // have one name ("A hidden figure"): then fewer rows are left under the turn, in a list that didn't get shorter
+  const row = x => x.list.length ? x.list[x.cur].c || x.list[x.cur].n : '', under = x => x.list.length - x.cur;
+  const same = t && old && old.since === t.since && row(old) === row(t) && !(under(t) < under(old) && t.list.length >= old.list.length);
+  if (t && (t.round > 1 || (t.cur > 0 && !same))) TR.moved = t.since;
   const on = !!t && TR.moved === t.since, now = on && !!TR.key && TR.key !== was && !quiet;
   trPaint(now);
   if (now) say('{{plain:sheet.turns.sayYourTurn n=' + t.round + '}}');

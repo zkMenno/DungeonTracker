@@ -63,6 +63,8 @@ const { ok, call, until } = watch, B = watch.B;
   // another roll, and Next turn, in one update: "You're next" isn't lost because it was held back before
   await pip.evaluate(() => { const s = Date.now(), c = window.SHEET.character.id, r = (n, c) => ({ n, t: 9, c: c || '' }); __al.length = 0; trSet({ since: s, round: 1, cur: 0, list: [r('A'), r('Pip', c)] }); trSet({ since: s, round: 1, cur: 1, list: [r('A'), r('B'), r('Pip', c)] }); });
   ok('held back before the first Next turn, said after it', await until(pip, () => __al.map(x => x[0]).join() === 'next', null, 3000), await got(pip));
+  await pip.evaluate(() => { const s = Date.now() + 2, me = window.SHEET.character.id, h = { n: 'A hidden figure', t: null }, l = [h, h, { n: 'Pip', t: 9, c: me }]; __al.length = 0; trSet({ since: s, round: 1, cur: 0, list: l }); trSet({ since: s, round: 1, cur: 1, list: l }); });
+  ok('Next turn from one hidden figure to another: "You\'re next" comes', await until(pip, () => __al.map(x => x[0]).join() === 'next', null, 3000), await got(pip));
   // the DM's page was loaded again while everyone rolls: the turn stays on the row it found on top, also when that row moves down
   { const r = await pip.evaluate(() => { const s = Date.now() + 1, me = window.SHEET.character.id, r = (n, c) => ({ n, t: 9, c: c || '' }); __al.length = 0; document.querySelectorAll('#turnalert').forEach(x => x.remove());
       trSet({ since: s, round: 1, cur: 0, list: [r('Pip', me)] }); trSet({ since: s, round: 1, cur: 1, list: [r('Corwin', 'x'), r('Pip', me)] }); trSet({ since: s, round: 1, cur: 2, list: [r('D'), r('Corwin', 'x'), r('Pip', me)] }); window.__s = s; return new Promise(ok => setTimeout(() => ok(__al.length), 300)); });
@@ -80,8 +82,8 @@ const { ok, call, until } = watch, B = watch.B;
     ok('eight throws, the order arriving at eight moments before the die: 0 early alerts, and none lost', r.every(x => x[0] === 1 && x[1] === false), r); }
 
   // ── 4. A hand-out ──
-  const item = (name, qty) => ({ k: 'srd', item: { name, filter: 'Wondrous item' }, qty }), note = p => p.evaluate(() => (document.querySelector('.geartoast') || {}).textContent || '');
-  const noted = (p, s, ms) => until(p, s => ((document.querySelector('.geartoast') || {}).textContent || '').includes(s), s, ms || 1500), hush = p => p.evaluate(() => document.querySelectorAll('.geartoast').forEach(x => x.remove()));
+  const item = (name, qty) => ({ k: 'srd', item: { name, filter: 'Wondrous item' }, qty }), note = p => p.evaluate(() => ((document.querySelector('.geartoast') || {}).textContent || '').replace(/\u00a0/g, ' '));
+  const noted = (p, s, ms) => until(p, s => ((document.querySelector('.geartoast') || {}).textContent || '').replace(/\u00a0/g, ' ').includes(s), s, ms || 1500), hush = p => p.evaluate(() => document.querySelectorAll('.geartoast').forEach(x => x.remove()));
   const chest = async (name, items, coins, picks) => { const id = (await call(d, '/api/chests', { table: tid, op: 'save', name, mode: 'party', n: 1, items, coins })).j.chest.id; await call(d, '/api/chests', { table: tid, op: 'place', id }); await call(d, '/api/chests/' + id + '/open', {});
     for (const [p, i] of picks) await call(p, '/api/chests/' + id + '/pick', { char: p.cid, i, on: true });
     for (const p of [pip, cor]) if (!p.isClosed() && await p.evaluate(() => !!window.SHEET)) await until(p, ([id, n]) => (CH.list.find(x => x.id === id) || { picks: [] }).picks.length === n, [id, picks.length]);

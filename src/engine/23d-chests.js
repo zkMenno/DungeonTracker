@@ -52,7 +52,7 @@ const chLog = c => (S.coinLog || []).filter(x => String(x).endsWith(': ' + c.nam
 function chGave(c, was, end){
   document.querySelectorAll('.geartoast').forEach(x => { if (x.dataset.chest === c.id) x.remove(); });   // ("New chest" is old news now, and this message would wait for it)
   const log = chLog(c); if (Object.values(c.coins || {}).some(v => v > 0) && log.length <= was && Date.now() < end) return setTimeout(chGave, 100, c, was, end);
-  const coins = log.length > was ? log[log.length - 1].slice(0, -(c.name.length + 2)).replace(/\+/g, '') : '', n = new Map();
+  const coins = log.length > was ? log[log.length - 1].slice(0, -(c.name.length + 2)).replace(/\+(\d+) /g, '$1\u00a0') : '', n = new Map();
   c.picks.filter(p => p.mine).forEach(p => { const nm = String((((c.items || []).find(e => e.i === p.i) || {}).item || {}).name || ''); if (nm) n.set(nm, (n.get(nm) || 0) + 1); });
   const items = [...n].map(([k, q]) => k + (q > 1 ? ' ×' + q : ''));
   // (the coins first: a long name is cut after two lines, and Open shows it)
