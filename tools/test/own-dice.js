@@ -35,6 +35,13 @@ withBrowser(async browser => {
   await click(p, '#dock .atkopt.norm'); await wait(p, 1200);
   check('Automatic: an attack rolls by itself, no entry box', !(await boxes(p)) && await p.evaluate(() => !cur.veil && cur.t.dice.length === 1));
   await p.evaluate(() => { closeRoll(); ui.rolling = 'own'; saveUi(); });
+  // ── the cursor stays where the player puts it while the entry comes up (#1335: after 60 ms it jumped to the first box) ──
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  const cu = await p.evaluate(async () => { ownAsk({ dice: [{ n: 2, s: 6 }] }, () => {}, () => {}); const x = document.querySelectorAll('.ownask input'); x[1].focus(); x[1].value = '4';
+    await new Promise(r => setTimeout(r, 150)); const on = document.activeElement === x[1]; document.querySelector('.ownask [data-own="app"]').click();
+    ownAsk({ dice: [{ n: 2, s: 6 }] }, () => {}, () => {}); await new Promise(r => setTimeout(r, 150)); const first = document.activeElement === document.querySelector('.ownask input'); document.querySelector('.ownask [data-own="app"]').click(); return { on, first }; });
+  check('Own dice: the cursor stays in the box the player tapped; else it starts in the first', cu.on && cu.first, cu);
+  await p.emulateMedia({ reducedMotion: 'reduce' });
   // ── an attack with advantage: two d20 boxes ──
   await p.evaluate(() => attackSetup('Greatsword')); await p.waitForTimeout(150);
   await click(p, '#dock .atkopt.adv'); await p.waitForTimeout(300);

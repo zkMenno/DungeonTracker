@@ -115,7 +115,7 @@ const turnAlertsOn = () => { try { return localStorage.getItem('dt-turn-alert') 
 function turnAlert(kind, round, tm){
   if (!turnAlertsOn() || document.visibilityState === 'hidden') return;
   try { if (navigator.vibrate) navigator.vibrate(kind === 'mine' ? [180, 90, 180] : 90); } catch (_) {}
-  turnBanner(kind, kind === 'mine' ? '⚔️' : '⏭️', kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}', tm ? '⏳ ' + tm : '{{sheet.turns.round n=' + round + '}}');
+  turnBanner(kind, kind === 'mine' ? '⚔️' : '⏱️', kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}', tm ? '⏳ ' + tm : '{{sheet.turns.round n=' + round + '}}');
 }
 // the banner itself (also the condition timers' nudge, §12b tmNudge): words already HTML
 function turnBanner(kind, emo, title, sub){
@@ -165,9 +165,16 @@ function trSaid(T){
 function trPaint(pulse){
   const el = $('#turnstrip'); if (!el) return;
   const had = document.activeElement && el.contains(document.activeElement), roll = had && document.activeElement.matches('.turnroll');
-  el.innerHTML = trStrip();
+  el.innerHTML = trStrip(); trFit();
   if (had) { const b = (roll && el.querySelector('.turnroll')) || el.querySelector('.turnbar'); if (b) b.focus({ preventScroll: true }); }
   if (pulse && !reduceMotion()) { const s = el.querySelector('.turnstrip'); if (s) { s.classList.add('pulse'); setTimeout(() => s.classList.remove('pulse'), 1600); } }
 }
+// a cut name's box ends at its "…": the browser cuts at a whole letter and left the rest of the box empty, a gap before "group’s turn" (#1335)
+function trFit(){
+  document.querySelectorAll('#turnstrip .turnrow .turnnm').forEach(x => { x.style.maxWidth = ''; const w = x.clientWidth, t = x.firstChild; if (!t || x.scrollWidth <= w) return;
+    const c = document.createElement('canvas').getContext('2d'), r = document.createRange(); c.font = getComputedStyle(x).font; r.setStart(t, 0);
+    for (let n = t.length - 1; n > 0; n--) { r.setEnd(t, n); const to = Math.ceil(r.getBoundingClientRect().width + c.measureText('…').width) + 1; if (to <= w) { x.style.maxWidth = to + 'px'; return; } } });
+}
+addEventListener('resize', trFit);
 // a tap on the strip (§20): open or close the whole order
 function trToggle(){ TR.open = !TR.open; trPaint(); }

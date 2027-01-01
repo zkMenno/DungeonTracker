@@ -212,6 +212,9 @@ withBrowser(async browser => {
     await p.evaluate(() => { const R = Math.random; Math.random = () => 0; setTimeout(() => { Math.random = R; }, 0); document.querySelector('#dock [data-act="atkagain"][data-m="dis"]').click(); }); await wait(p);
     h = await hc();
     check(at+'Roll again with disadvantage: the lower (1) kept, a natural 1', h.mode === 'dis' && h.dice.length === 2 && h.pick === 1 && /disadvantage/.test(h.title) && /Rolled again with disadvantage: kept the lower/.test(h.txt) && /Natural 1/.test(h.txt), h);
+    // (#1335: no enemy is aimed at here, and the 1 misses all the same)
+    const n1 = await p.evaluate(() => ({ txt: document.querySelector('#dock').innerText, main: [...document.querySelectorAll('#dock .navrow .primary')].map(x => x.dataset.act).join() }));
+    check(at+'…a natural 1 is a miss: no "Did it hit?", and Missed is the main button', !/Did it hit/.test(n1.txt) && /It missed/.test(n1.txt) && !/Damage only if/.test(n1.txt) && n1.main === 'close', n1);
     // only once, and not after damage is rolled
     await p.evaluate(() => rollAgain('adv')); await p.waitForTimeout(200);
     check(at+'…a second Roll again does nothing', (await p.evaluate(() => cur.t.dice.length)) === 2);

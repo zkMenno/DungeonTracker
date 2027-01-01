@@ -715,7 +715,7 @@ async function renderHome() {
       <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p><p class="small addsteps">{{home.list.stepByStep}}</p>${auto ? unNudge(me) : ''}</section>
     ${coffeeCard()}
     </div>
-    <div class="htab" data-tab="party">${dmCard()}${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p></div>` + joinCard() + inviteCard() + '</div>'
+    <div class="htab" data-tab="party">${campHead()}<div id="shared" class="camps"><p class="muted">{{home.list.loading}}</p>${dmCard()}</div>` + joinCard() + inviteCard() + '</div>'
     + '<div class="htab" data-tab="account">' + settingsCard(me) + secCard(me) + storageCard() + patreonCard() + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div></div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
@@ -752,8 +752,8 @@ const inviteCard = () => `<section class="card invite">${secH('✉️', '{{home.
     <p class="small muted">{{home.invite.playingWithFriendsWho}}</p>
     <div class="row saverow"><button class="btn" id="invcopy">{{home.invite.copyLink}}</button><button class="btn primary" id="invshare">{{home.invite.shareInvite}}</button></div></section>`;
 // The DM screen (/dm, web/dm.js): its own entry at the top of the home page, above the tabs, on every tab (#322;
-// it used to be a card at the bottom of the Party tab, where DMs didn't find it). The Campaigns tab opens with its own
-// highlighted card instead (dmCard, #969 item 6). A DM'd campaign's card also has Run as DM.
+// it used to be a card at the bottom of the Party tab, where DMs didn't find it). The Campaigns tab has its own
+// highlighted card instead (dmCard, #969 item 6), under the campaigns you play in or run (#1335; drawCampaigns). A DM'd campaign's card also has Run as DM.
 const dmEntry = () => `<div class="dmlinkcard dmentry"><span class="small muted">{{home.dm.entryText}}</span><a class="btn small" href="/dm"><span aria-hidden="true">🛡️</span> {{home.dm.entry}}</a></div>`;
 const dmCard = () => `<section class="card dmcard">${secH('🛡️', '{{home.dm.entry}}')}<p class="small muted">{{home.dm.cardText}}</p>
     <div class="row saverow"><a class="btn primary" href="/dm">{{home.dm.open}} <span aria-hidden="true">→</span></a></div></section>`;
@@ -1042,12 +1042,14 @@ function drawCampaigns(list, me, row) {
   const mineAt = t => (t.members || []).map(m => list.find(c => c.id === m.character && c.owner === me)).filter(Boolean);
   for (const t of loadLists.tables || []) if (t.kind === 'code') { const mine = mineAt(t); if (t.dm || mine.length) Object.assign(get(t.id), { table: t, mine, quick: true }); }
   const cards = [...camps.values()].map(k => Object.assign(k, { name: k.quick ? k.table.name || '{{plain:home.camps.quick}}' : campName(k.id, list) }))
-    .sort((a, b) => (!!(b.table && b.table.dm) - !!(a.table && a.table.dm)) || a.name.localeCompare(b.name));
+    // yours first: the ones you run, then the ones you play in; under DM Tools the ones you haven't joined (#1335)
+    .map(k => Object.assign(k, { rank: k.table && k.table.dm ? 2 : k.quick || (k.table && k.table.codm) || k.mine.some(c => c.verified) ? 1 : 0 }))
+    .sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
   // (quick campaigns come with the tables: until those are in, or when they didn't come, it isn't "none")
-  if (!cards.length && !loadLists.tables) { box.innerHTML = '<section class="card"><p class="muted">' + (loadLists.pics === false ? '{{home.camps.failed}}' : '{{home.list.loading}}') + '</p></section>'; return; }
-  if (!cards.length) { box.innerHTML = '<section class="card"><div class="artspot as-campaigns"><p class="muted campempty">{{home.camps.empty}}</p></div></section>'; return; }
+  if (!cards.length && !loadLists.tables) { box.innerHTML = '<section class="card"><p class="muted">' + (loadLists.pics === false ? '{{home.camps.failed}}' : '{{home.list.loading}}') + '</p></section>' + dmCard(); return; }
+  if (!cards.length) { box.innerHTML = '<section class="card"><div class="artspot as-campaigns"><p class="muted campempty">{{home.camps.empty}}</p></div></section>' + dmCard(); return; }
   const myIds = new Set(list.filter(c => c.owner === me).map(c => c.id));
-  box.innerHTML = cards.map(k => {
+  const html = cards.map(k => {
     const t = k.table, others = t ? (t.members || []).filter(m => !myIds.has(m.character)).map(m => m.name).filter(Boolean) : [];
     const who = t && (t.character || t.dm || k.mine.some(c => c.verified))
       ? (others.length ? '{{home.camps.atTable names=' + esc(others.join(', ')) + '}}' : '{{home.camps.nobodyElse}}')
@@ -1068,7 +1070,8 @@ function drawCampaigns(list, me, row) {
       ${k.mine.length ? `<p class="camplbl small muted">{{home.camps.yours}}</p><ul class="campme">${k.mine.map(me1).join('')}</ul>` : ''}
       ${who ? `<p class="small campwho">${who}</p>` : ''}
       ${k.others.length ? `<p class="camplbl small muted">{{home.camps.shared}}</p><div class="list">${k.others.map(row).join('')}</div>` : ''}</section>`;
-  }).join('');
+  }), yours = cards.filter(k => k.rank).length;
+  box.innerHTML = html.slice(0, yours).join('') + dmCard() + (loadLists.tables && html.length > yours ? '<h2 class="camprest">{{home.camps.notJoined}}</h2>' : '') + html.slice(yours).join('');
 }
 // Refresh: each of your characters (up to 10, a quarter of the account's 40 D&D Beyond reads in 10 minutes: ⭐ and your own order first) read from D&D Beyond again, one request at a
 // time (POST /api/ddb/campaign/<id>), then the lists drawn again. A character that joined a campaign since it was
