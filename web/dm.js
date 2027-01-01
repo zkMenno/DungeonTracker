@@ -229,7 +229,7 @@
     const here = () => st.cur && st.cur.id === id && st.take === take, was = st.srvAt[id] || 0; let d = null;
     try { d = await api('/api/tables/turns/dm?table=' + encodeURIComponent(id)); } catch (e) { if (here() && mayPass(e)) setTimeout(() => { if (here() && !turnsGet().on) pausedRead(id, take); }, 10000); return; }
     const P = d && d.paused; if (!here() || (st.srvAt[id] || 0) > Math.max(was, P ? +P.at : 0)) return;
-    st.paused = P ? Object.assign({ tid: id }, P) : null; if (P) heard(id, P.at, P.since); paintTurns();
+    st.paused = P ? Object.assign({ tid: id }, P) : null; if (P) { heard(id, P.at, P.since); missedFight(id, P.since, P.at); } paintTurns();
   }
 
   // ── The Overview's party (#357 B2, Menno's 1a): the board's party summary ──────────────────────────────────
@@ -702,7 +702,7 @@
   //   a turn kept by a page from before this, sent by the server's older rule until its first answer
   // key: whose turn it is (rowKey below), so a row above it leaving the order (an enemy Down) doesn't move the turn
   // on to the next one (#64); cur, the place in the list, is what the players get and the fallback when the key is gone
-  const turnsGet = tid => { try { const o = JSON.parse(store.get(turnsKey(tid)) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '', ...(Number.isInteger(o.pc) ? { pc: o.pc, pn: String(o.pn || ''), pid: String(o.pid || '') } : {}), ...(o.p === undefined ? {} : { p: o.p }) }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
+  const turnsGet = tid => { try { const o = JSON.parse(store.get(turnsKey(tid)) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '', ...(Number.isInteger(o.pc) ? { pc: o.pc, pn: String(o.pn || ''), pid: String(o.pid || ''), ...(o.top && !o.key ? { top: true } : {}) } : {}), ...(o.p === undefined ? {} : { p: o.p }) }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
   const turnsSet = o => { st.pressed = true; store.set(turnsKey(), JSON.stringify(Object.assign(o, { at: Date.now() }))); };
   // the fights a press now comes after: the last one heard from the server (running or ended), and those pressed here it never answered for
   const pressedAfter = T => [...new Set([heardAll(st.cur.id).f, ...((T.p && T.p.from) || []), T.p && T.p.ends, T.on && T.since].filter(Boolean))].slice(-50);
@@ -718,18 +718,30 @@
   function endedThere(tid, n){
     const T = turnsGet(), p = T.p || {}, old = +n.at <= (st.srvAt[tid] || 0) || +n.at < heardAll(tid).at; if (old) return;
     heard(tid, n.at, n.of);
-    if (!T.on) { if (p.ends === +n.of) taken(T); return; }   // this End is on the server already
+    if (!T.on) { if (p.ends === +n.of) taken(T); else if (missedFight(tid, n.of, n.at)) paintTurns(); return; }   // this End is on the server already
     if (T.p === undefined ? T.since === +n.of : !(p.undo && p.undo === +n.id) && !(p.from || []).includes(+n.of)) endHere();
+  }
+  // #1327: fight since is over (or paused) at the server's time at, and this device was never in it: its rolls are still in the
+  // feeds, so they made an order, "Round 1" with a Next turn, for a fight that doesn't run. Only newer rolls count from now on.
+  // Not for the device that ended it (its own since is later: Undo needs it), nor while a press here waits (p)
+  function missedFight(tid, since, at){
+    const T = turnsGet(tid); if (T.on || T.p || T.since >= +since) return false;
+    store.set(turnsKey(tid), JSON.stringify({ since: +at, cur: 0, round: 1, on: false, at: T.at, p: null })); return true;
   }
   const rowKey = x => x.lair ? 'lair' : x.pc ? 'c:' + x.c : 'm:' + x.name.toLowerCase();
   // the place of the current turn in list: the row with the saved key, else the saved place. When the key's row has
   // moved up (a row above it left), the new place is saved too, keeping the time stamp (nothing new to send by itself)
   function curIdx(list, T){
     const n = list.length; if (!n) return 0;
+    // #1327: a turn taken from the server before the first Next turn: whoever is on top is on, and nothing is pinned, so a higher
+    // roll goes first. Not under a Hidden row that had its turn (the players' row 0 is then the DM's row 2): matched below
+    const past = T.top && seen(list.slice(0, 1), 0).list[0].n === '{{plain:home.dm.hiddenRow}}' && T.pn !== '{{plain:home.dm.hiddenRow}}';
+    if (T.top && !past) return 0;
     if (!T.key && T.pc != null) {   // a turn taken from the server (turnsAdopt): the DM's row whose players' view matches
       // a character by its id, wherever it stands: two can have one name, and a feed still loading leaves one of them out (#1304)
       let j = T.pid ? list.findIndex(x => x.c === T.pid) : -1; for (let k = T.pid ? n : 0; k < Math.min(n, 30) && j < 0; k++) { const p = seen(list.slice(0, 30), k); if (p.cur === T.pc && p.list[p.cur] && p.list[p.cur].n === T.pn) j = k; }
       if (j < 0) return T.cur % n;   // not yet (a feed still loading): asked again at the next paint
+      if (T.top) return j;   // (not pinned: the DM's own order, read next, says whether the turn is there; adoptRead)
       const R = Object.assign({}, T, { cur: j, key: rowKey(list[j]) }); delete R.pc; delete R.pn; delete R.pid;
       store.set(turnsKey(), JSON.stringify(R)); return j;
     }
@@ -1022,10 +1034,15 @@
     const rows = () => { keptTake(d.since, d.kept, d.list); initsTake(d.since, d.list); };
     if (d) rows();
     if (d && +d.since && +d.since === T.since) {
+      // top (#1327): round 1, the first row, and no turn pinned here: no Next turn was pressed yet, so the top of this screen's list is on
+      const top = (T.top || (!T.key && T.pc == null)) && T.round === 1 && +d.round === 1 && !!theirs && !!theirs[0] && theirs[0].k === d.key;
       const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
-      if (+d.at > (st.srvAt[tid] || 0) && !same) { const i = list.findIndex(x => rowKey(x) === d.key);
-        store.set(turnsKey(), JSON.stringify({ since: T.since, cur: i < 0 ? place(theirs, d.key, list) : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
-    } else if (d) { turnsAdopt(v, force); rows(); }
+      if (+d.at > (st.srvAt[tid] || 0) && (top || !same)) { const i = list.findIndex(x => rowKey(x) === d.key);
+        store.set(turnsKey(), JSON.stringify({ since: T.since, cur: top ? 0 : i < 0 ? place(theirs, d.key, list) : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: top ? '' : String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
+    } else if (d) { turnsAdopt(v, force); rows(); const N = turnsGet();
+      // another fight, taken on before its first Next turn as the players' copy has it: the DM's own order says whose turn it is (#1327)
+      if (N.top && theirs && +d.since === N.since) { const i = Math.max(0, theirs.findIndex(r => r.k === d.key));
+        store.set(turnsKey(), JSON.stringify({ since: N.since, cur: i, round: N.round, on: true, at: N.at, key: i ? d.key : '', p: null })); } }
     if (d) { if (+d.since === turnsGet().since) heard(tid, d.at, d.since); heard(tid, v && v.at, v && v.since); if (st.miss && st.miss.at <= (st.srvAt[tid] || 0)) missDone(); }   // (a slow read of an older step leaves the newer one's retry)
     // a number typed here that the server's order lacks always goes out (#1058); an order equal to the server's changes nothing there
     const pub = turnsPublic(), dm = turnsDm();
@@ -1043,12 +1060,14 @@
     if (!v || typeof v !== 'object' || !+v.since) return;
     const T = turnsGet(), p = T.p, other = +v.since !== T.since;
     if (+v.at < heardAll(st.cur.id).at) return;   // older than what this device heard (the table list read a while ago, a slow read)
+    if (!other && !force && +v.at <= (st.srvAt[st.cur.id] || 0)) return;   // the same fight, at a time this screen heard: it has whose turn that was (#1327)
     if (p && other && (p.ends === +v.since || (p.from || []).includes(+v.since))) return;
     if (!force && +v.at <= T.at && !(other && p === null)) return;
     // The server keeps the players' rows (#263: Hidden enemies out), so its cur counts those: kept as pc with its row's
     // name (pn) and, for a character, its id (pid) until curIdx finds the DM's own row that gives the same players' view (the feeds may not be read yet)
-    const L = Array.isArray(v.list) ? v.list : [], cur = +v.cur || 0;
-    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '', pc: cur, pn: L[cur] ? String(L[cur].n) : '', pid: (L[cur] && L[cur].c) || '', p: null }));
+    // top (#1327): round 1, the first row: nobody pressed Next turn yet, unless this device knows whose turn it is (key)
+    const L = Array.isArray(v.list) ? v.list : [], cur = +v.cur || 0, top = !cur && +v.round === 1 && (other || T.top || (!T.key && T.pc == null));
+    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '', pc: cur, pn: L[cur] ? String(L[cur].n) : '', pid: (L[cur] && L[cur].c) || '', ...(top ? { top: true } : {}), p: null }));
   }
   // a player's number in the order: a button that opens a box to change it (#274 A), or that box while it's open
   function initCell(x){
