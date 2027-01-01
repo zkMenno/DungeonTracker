@@ -558,7 +558,7 @@ routerAdd("POST", "/api/tables/delete", (e) => {
 // null, or the fights a New fight was started after, until the server has taken it; ends: the fight End fight ends, id:
 // that press; undo: the id of the End fight taken back. With from, an order for a fight that ended or was replaced
 // meanwhile is refused too; a page from before it (no from) gets the older rule. A 409 and the answer to End fight carry
-// ended: {of, at, id} (or null). goon (#1234): true when the DM goes on with a paused fight (table_utils pausedOf);
+// ended: {of, at, id} (or null). goon (#1234): the DM goes on with a paused fight (table_utils pausedOf): its `at`;
 // without it an order for that fight is refused as ended. Only the
 // table's DM: anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM's
 // device sends the whole order each time (local first, then sent; the last one to arrive wins). Its rate: 60 a
@@ -620,7 +620,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     // a paused fight (#1234) goes on only on purpose, and nothing but a New fight or its own End fight ends it: any other
     // order or End is from a device that slept through the break, which learns here that its fight is over
     const paused = u.pausedOf(tx, T), own = paused && (turns ? turns.since : num(b.ends)) === paused.since;
-    if (paused && !(own ? !turns || b.goon === true : Array.isArray(b.from))) { ended = { of: paused.since, at: paused.at, id: 0 }; moved = { turns: null }; return; }
+    if (paused && !(own ? !turns || num(b.goon) === paused.at : Array.isArray(b.from))) { ended = { of: paused.since, at: paused.at, id: 0 }; moved = { turns: null }; return; }
     // one that went on has rows whose rolls are gone: a page from before #1234 would send it without them
     if (turns && had && had.since === turns.since && !(dm && dm.kept)) { const o = u.fightOf(tx, T).order; if (o && o.kept && o.since === had.since) { old = true; return; } }
     // the server's times only rise, so they tell which of two changes came last, also within one millisecond

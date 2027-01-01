@@ -741,12 +741,13 @@
       best.set(x.k, { name: x.c || x.n.toLowerCase() === x.k.slice(2) ? x.n : x.k.slice(2), t, pc: !!x.c, c: x.c || '', hid: !!x.s || none, at: K.at, ...(none ? { none } : {}) });
     });
   }
-  // Go on with the last fight: the same fight again, its order, round and turn. The server takes it only with goon
+  // Go on with the last fight: the same fight again, its order, round and turn. The server takes it only with
+  // goon, the time of the paused order that was on the screen: an old press can't put an older order over a newer one
   async function goOn(){
     const P = st.paused, t = st.cur; if (!P || P.tid !== t.id) return;
     await foes.isRead(); if (st.paused !== P || st.cur !== t || turnsGet().on) return;   // (who is down or gone: the enemies as the server has them)
     const from = pressedAfter(turnsGet()); st.over = st.paused = null;
-    turnsSet({ since: P.since, cur: 0, round: P.round, on: true, p: { from, goon: true } }); keptTake(P.since, P.at, P.list); initsTake(P.since, P.list);
+    turnsSet({ since: P.since, cur: 0, round: P.round, on: true, p: { from, goon: P.at } }); keptTake(P.since, P.at, P.list); initsTake(P.since, P.list);
     const T = turnsGet(), list = turnOrder(), i = list.findIndex(x => rowKey(x) === P.key); T.cur = i < 0 ? place(P.list, P.key, list) % (list.length || 1) : i; T.key = list[T.cur] ? rowKey(list[T.cur]) : '';
     turnsSet(T); st.passed = null; st.turnOn = { since: T.since, round: T.round, k: T.key };   // (its turn had its start already)
     paintTurns(); const n = $('#dmnext'); if (n) n.focus({ preventScroll: true }); return turnsSend();
@@ -821,7 +822,7 @@
   // saved (st.early: its fight's since) goes again once it is. Only then: sending again for another device's saves put an
   // older order over a newer one (two reviews of #1041).
   const turnsReq = (tid, T, body, dm, base) => { const p = T.p || {};
-    return Object.assign({ table: tid, turns: body }, T.p === undefined ? {} : { from: p.from || null }, dm ? { dm } : {}, base ? { base } : {}, p.ends ? { ends: p.ends, id: p.id } : {}, p.undo ? { undo: p.undo } : {}, p.goon ? { goon: true } : {}); };
+    return Object.assign({ table: tid, turns: body }, T.p === undefined ? {} : { from: p.from || null }, dm ? { dm } : {}, base ? { base } : {}, p.ends ? { ends: p.ends, id: p.id } : {}, p.undo ? { undo: p.undo } : {}, p.goon && Date.now() - T.at < 3600000 ? { goon: p.goon } : {}); };   // (a Go on that waited over an hour goes out no more, as in leftSend: the button again)
   // The campaign is left with an order the server hasn't taken (#1262: no answer yet, or a slow line): it is kept here as
   // it stood and sent until the server takes or refuses it, every 10 seconds at most (a server that is back tells nobody).
   // left: campaign id → { sig, T, body, dm; base: the server's time as heard before the press (a send of this screen's that
@@ -1036,7 +1037,8 @@
   // right the next step: New fight, then the enemies' Roll initiative (dm-foes.js), then Next turn (on a phone Next turn
   // sits in the dock: dm.css .dmnextp). Under it one line that says where the fight stands (#1024).
   function turnsCard(){
-    const T = turnsGet(), rows = turnOrder(true), away = foes.away(), roll = foes.toRoll(), stuck = foes.stuck(), over = overNow(), P = !T.on && !away && !over && !foes.allDown() && st.paused;   // (everybody down: that fight is done, only End fight was forgotten)
+    const T = turnsGet(), rows = turnOrder(true), away = foes.away(), roll = foes.toRoll(), stuck = foes.stuck(), over = overNow(), stands = x => !x.c && !x.l && foes.alive(x.k.slice(2)) && !foes.gone(x.k.slice(2)),
+      P = !T.on && !away && !over && st.paused && (!foes.allDown() || st.paused.list.some(stands)) ? st.paused : null;   // (everybody down, also who was typed in by name: that fight is done, only End fight was forgotten)
     const allDown = T.on && rows.some(x => x.down) && foes.allDown(), first = T.on && roll === 'first';
     // a tab that doesn't hold this table's fight (#504: open in another tab) starts none: the holding tab does
     const btns = (T.on ? '<button type="button" class="btn dmendb' + (allDown ? ' primary' : '') + '" id="dmend">{{home.dm.endFight}}</button>' : '')

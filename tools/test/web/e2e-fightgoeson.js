@@ -71,6 +71,9 @@ const B = watch.B, { ok, call, until } = watch;
   // everybody down: that fight is done, so there is only New fight; one heals: the button is back
   const hp = async n => { const f = await fight(), x = JSON.parse(JSON.stringify(f.data)); x.copies.forEach(k => { if (k.id !== 'wolf1') k.hp = n; }); await call(c, '/api/foes/fight', { table: tid, fight: x, v: f.v }); };
   await hp(0); ok('all enemies down: no Go on, New fight is the main button', await until(l, () => !document.querySelector('#dmgoon') && document.querySelector('#dmfight').classList.contains('primary')));
+  // a boss that the DM typed in by name has no row in the list of enemies, and still stands
+  const boss = async on => { const f = await fight(), o = f.turns_dm; o.list = o.list.filter(x => x.k !== 'm:dragon').concat(on ? [{ k: 'm:dragon', n: 'Dragon', t: 1 }] : []); await admin('/api/collections/foe_fights/records/' + f.id, { turns_dm: o }); await open(l); };
+  await boss(true); ok('…a boss typed in by name still stands: the button is there', await until(l, () => !!document.querySelector('#dmgoon'))); await boss(false);
   await hp(40); ok('…one is up again: the button is back', await until(l, () => !!document.querySelector('#dmgoon')));
   // an enemy taken out while the fight is paused
   await l.click('[data-foe="assa1"]'); await l.click('[data-foeremove="assa1"]'); await l.click('[data-foeaskyes="assa1"]'); await settled(async () => !(await fight()).data.copies.some(x => x.id === 'assa1'));
@@ -101,6 +104,18 @@ const B = watch.B, { ok, call, until } = watch;
   await settled(async () => { const v = await turns(); return v && v.since; }); await week();
   ok('a second break, with DM Tools open: it ends here, and the button comes', await until(l, () => !!document.querySelector('#dmgoon') && !document.querySelector('#dmend')));
   await l.click('#dmgoon'); ok('…and a second press brings it back, with Pip\'s newest number', await sees(l, now) && await sees(c, now) && await num(l, pip) === String(n2), [now, await rows(l), await rows(c)]);
+
+  // ── a Go on pressed without a connection, on a laptop that is then closed; the co-DM plays on; another break ──
+  await settled(async () => await turns()); await week(); await until(l, () => !!document.querySelector('#dmgoon')); await l.route('**/api/tables/turns', r => r.abort()); await l.click('#dmgoon'); await until(l, () => !!document.querySelector('#dmend')); await l.goto('about:blank'); await l.unroute('**/api/tables/turns');
+  await until(c, () => !!document.querySelector('#dmgoon')); await c.click('#dmgoon'); await settled(async () => await turns()); const r0 = (await turns()).round;
+  for (let i = 0; i < 12 && (await turns()).round === r0; i++) { const a = (await turns()).at; await c.click('#dmnext'); await settled(async () => (await turns()).at !== a); }
+  await week(); const kept = (await fight()).turns_dm; await open(l);
+  ok('the laptop opens after that: its old press brings nothing back, and the newer order stays', await until(l, () => !!document.querySelector('#dmgoon') && !document.querySelector('#dmend')) && !await turns() && kept.round === r0 + 1 && JSON.stringify((await fight()).turns_dm) === JSON.stringify(kept), [r0, kept.round, await turns()]);
+  await l.click('#dmgoon'); ok('…and a press now gives that order', await settled(async () => { const v = await turns(); return v && v.round === kept.round; }));
+  // the same press, over an hour old, with nobody else at the table since
+  await week(); await until(l, () => !!document.querySelector('#dmgoon')); await l.route('**/api/tables/turns', r => r.abort()); await l.click('#dmgoon'); await until(l, () => !!document.querySelector('#dmend'));
+  await l.evaluate(t => { const k = 'dm-turns-' + t, o = JSON.parse(localStorage.getItem(k)); o.at -= 2 * 3600000; localStorage.setItem(k, JSON.stringify(o)); }, tid); await l.goto('about:blank'); await l.unroute('**/api/tables/turns'); await open(l);
+  ok('a Go on that waited for over an hour: the button again', await until(l, () => !!document.querySelector('#dmgoon')) && !await turns(), await turns()); await l.click('#dmgoon'); await settled(async () => await turns());
 
   // ── New fight wins ──
   await week(); await until(c, () => !!document.querySelector('#dmgoon')); await c.goto('about:blank'); const fresh = await page({ cookies: [], origins: laptop.origins.map(o => Object.assign({}, o, { localStorage: o.localStorage.filter(x => !/^dm-/.test(x.name)) })) }, { width: 1280, height: 900 });
