@@ -641,7 +641,7 @@
   //   a turn kept by a page from before this, sent by the server's older rule until its first answer
   // key: whose turn it is (rowKey below), so a row above it leaving the order (an enemy Down) doesn't move the turn
   // on to the next one (#64); cur, the place in the list, is what the players get and the fallback when the key is gone
-  const turnsGet = tid => { try { const o = JSON.parse(store.get(turnsKey(tid)) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '', ...(Number.isInteger(o.pc) ? { pc: o.pc, pn: String(o.pn || '') } : {}), ...(o.p === undefined ? {} : { p: o.p }) }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
+  const turnsGet = tid => { try { const o = JSON.parse(store.get(turnsKey(tid)) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '', ...(Number.isInteger(o.pc) ? { pc: o.pc, pn: String(o.pn || ''), pid: String(o.pid || '') } : {}), ...(o.p === undefined ? {} : { p: o.p }) }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
   const turnsSet = o => { st.pressed = true; store.set(turnsKey(), JSON.stringify(Object.assign(o, { at: Date.now() }))); };
   // the fights a press now comes after: the last one heard from the server (running or ended), and those pressed here it never answered for
   const pressedAfter = T => [...new Set([heardAll(st.cur.id).f, ...((T.p && T.p.from) || []), T.p && T.p.ends, T.on && T.since].filter(Boolean))].slice(-50);
@@ -666,9 +666,10 @@
   function curIdx(list, T){
     const n = list.length; if (!n) return 0;
     if (!T.key && T.pc != null) {   // a turn taken from the server (turnsAdopt): the DM's row whose players' view matches
-      let j = -1; for (let k = 0; k < Math.min(n, 30) && j < 0; k++) { const p = seen(list.slice(0, 30), k); if (p.cur === T.pc && p.list[p.cur] && p.list[p.cur].n === T.pn) j = k; }
+      // a character by its id, wherever it stands: two can have one name, and a feed still loading leaves one of them out (#1304)
+      let j = T.pid ? list.findIndex(x => x.c === T.pid) : -1; for (let k = T.pid ? n : 0; k < Math.min(n, 30) && j < 0; k++) { const p = seen(list.slice(0, 30), k); if (p.cur === T.pc && p.list[p.cur] && p.list[p.cur].n === T.pn) j = k; }
       if (j < 0) return T.cur % n;   // not yet (a feed still loading): asked again at the next paint
-      const R = Object.assign({}, T, { cur: j, key: rowKey(list[j]) }); delete R.pc; delete R.pn;
+      const R = Object.assign({}, T, { cur: j, key: rowKey(list[j]) }); delete R.pc; delete R.pn; delete R.pid;
       store.set(turnsKey(), JSON.stringify(R)); return j;
     }
     const i = T.key ? list.findIndex(x => rowKey(x) === T.key) : -1;
@@ -947,9 +948,9 @@
     if (p && other && (p.ends === +v.since || (p.from || []).includes(+v.since))) return;
     if (!force && +v.at <= T.at && !(other && p === null)) return;
     // The server keeps the players' rows (#263: Hidden enemies out), so its cur counts those: kept as pc with its row's
-    // name (pn) until curIdx finds the DM's own row that gives the same players' view (the feeds may not be read yet)
+    // name (pn) and, for a character, its id (pid) until curIdx finds the DM's own row that gives the same players' view (the feeds may not be read yet)
     const L = Array.isArray(v.list) ? v.list : [], cur = +v.cur || 0;
-    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '', pc: cur, pn: L[cur] ? String(L[cur].n) : '', p: null }));
+    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '', pc: cur, pn: L[cur] ? String(L[cur].n) : '', pid: (L[cur] && L[cur].c) || '', p: null }));
   }
   // a player's number in the order: a button that opens a box to change it (#274 A), or that box while it's open
   function initCell(x){
