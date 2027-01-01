@@ -229,7 +229,7 @@ window.sheetCache = (() => {
     // also the sync card's marks for it (dt-sync-<what>-<id>, §21) and, on Remove, its notes still queued or kept aside
     // as refused (note-queue-<record id>, note-failed-: a deleted character's writes can never land), as Sign out does (#146)
     const ks = keys().filter(k => re && (re.test(k) || k.startsWith('dt-sync-') && k.endsWith('-' + ddb))
-      || !keepUnsent && id && (k === 'note-queue-' + id || k === 'note-failed-' + id));
+      || !keepUnsent && id && (k === 'note-queue-' + id || k === 'note-queue-back-' + id || k === 'note-failed-' + id));
     if (keepUnsent && ks.some(k => /-dirty$/.test(k) && +localStorage.getItem(k))) return;
     ks.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
   }

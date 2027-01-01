@@ -731,6 +731,10 @@
     "added": "Text: Added.",
     "notesAreFullDelete": "Text: Notes are full. Delete a few old ones first.",
     "couldnTSaveThat": "Text: Couldn’t save that note, so it’s back in the box. Try again.",
+    "clashCopy": "Toast: an edit that waited met a newer text of the same note; both are kept",
+    "clashKept": "Toast: a delete that waited met a newer text; the note stays",
+    "clashGone": "Toast: an edit that waited, of a note that was deleted meanwhile",
+    "clashRefused": "Toast: as clashCopy, but the server refused the new note (the log is full)",
     "pinnedByDm": "Party log: a chip on an entry the campaign's DM pinned (pinned entries come first)",
     "editedByDm": "Party log: an entry the campaign's DM corrected"
   },

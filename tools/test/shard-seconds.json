@@ -4,6 +4,7 @@
 "e2e-turnsync": 326,
 "dice-custom": 278,
 "e2e-sync": 260,
+"e2e-noteclash": 200,
 "escape-text": 248,
 "e2e-dmturnadopt": 241,
 "import-fuzz": 238,

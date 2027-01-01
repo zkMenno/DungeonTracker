@@ -828,7 +828,7 @@ function loadScript(src) {
 //   doc('play/<pack>') .set(state) .get() .onSnapshot(cb)   → collection "play" (one record per character)
 //   collection('notes') .doc() .onSnapshot(cb)               → collection "notes", scope "own"
 //   collection('partynotes') .doc() .onSnapshot(cb)          → collection "notes", scope "party", this campaign
-//   doc('notes/<id>') / doc('partynotes/<id>') .update(patch) .delete()
+//   doc('notes/<id>') / doc('partynotes/<id>') .update(patch, was) .delete(was)
 // Snapshots are re-sent on PocketBase realtime events. Built once per page (SHEET_DB).
 // Every read and subscription of this character's play / notes carries query {c: <character record id>}: the server
 // lets a non-owner read the tracker and notes of a link-only public sheet only when the request names the character
@@ -968,8 +968,57 @@ function sheetDb(pb, ch, me, mine) {
   // a device too full to queue a write (#103, #69's review): the sheet says the device is full (the engine's deviceFull,
   // once a visit) and the storage error goes to the engine, which shows the note as not saved
   const full = e => { if (typeof window.deviceFull === 'function') window.deviceFull(); throw e; };
-  const enqueue = op => { try { localStorage.setItem(QKEY, JSON.stringify(queue().concat([qid(op)]))); } catch (e) { full(e); } };
+  // (a device almost full: without the note as it was, `was` below, rather than not at all)
+  const putQueue = q => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (_) { localStorage.setItem(QKEY, JSON.stringify(q.map(x => Object.assign({}, x, { was: undefined })))); } };
+  const enqueue = op => { try { putQueue(queue().concat([qid(op)])); } catch (e) { full(e); } };
   const unqueue = id => localStorage.setItem(QKEY, JSON.stringify(queue().filter(x => x.qid !== id)));
+  // ── A write that waited must not undo a newer one (#1321) ──
+  // An edit or delete from the queue can be old by the time it goes: made offline, or sent before without an answer (and
+  // stored all the same). No clock decides (a phone's can be wrong, and a note has no change time): the texts do. op.was: the
+  // note as the player saw it when they made the change, where an earlier write of that note still waits with its text.
+  // flushQueue reads the note first. Another text than that, and not the edit's own: somebody changed it meanwhile, so it
+  // stays, and the player's text becomes a note of its own (always a private one: clash, below); a delete isn't done.
+  // op.tried: it went out before and nobody answered, so it may be stored already: a note that is gone then was
+  // deleted after it and stays gone (an edit that never went out brings it back, settled()). Spec: #1321.
+  // Known: a tick (done) has only two values, so an old one sent again can't be told from a new one.
+  const waiting = id => (sending ? [sending] : []).concat(queue()).filter(x => x.op === 'update' ? x.id === id : x.op === 'create' && x.data.id === id);
+  const change = (op, id, was, patch) => { const o = { op, id };
+    if (was) { was = noteFields(was); waiting(id).forEach(x => Object.assign(was, noteFields(x.data))); o.was = was; }
+    // only what the player changed: a new session title never carries an old text along
+    if (patch) { o.data = noteFields(patch); if (was) Object.keys(o.data).forEach(k => { if (String(o.data[k] || '') === String(was[k] || '')) delete o.data[k]; }); }
+    return o; };
+  // the engine tells the player (§17 noteClash): 'copy', 'kept' (not deleted), 'gone', 'refused' or 'new' (these three: its text goes back in the box)
+  // text: kept on the device first. No room: the write it came from leaves the queue and makes some; still none: the device is full
+  const tell = (what, text, op) => { const keep = window.noteKeep;
+    if (text && keep && !keep(text)) { try { unqueue(op.qid); } catch (_) {} if (!keep(text) && typeof window.deviceFull === 'function') window.deviceFull(); }
+    if (typeof window.noteClash === 'function') window.noteClash(what, text); };
+  // one queued write replaced by f(it), or taken out (null); later() changes the writes after it. Read again each time:
+  // a write can join the queue while another one is on its way
+  const edit = (id, f, later) => { let past = false; putQueue(queue().map(x => { if (x.qid === id) { past = true; return f(x); } return past && later ? later(x) : x; }).filter(Boolean)); };
+  // op was refused: the next write of its note that waits was made on top of a text that never got there
+  const passWas = op => { if (!op.was || !op.data || typeof op.data.text !== 'string') return;
+    try { putQueue(queue().map(x => (x.qid !== op.qid && x.op !== 'create' && x.id === op.id && x.was && x.was.text === op.data.text ? Object.assign({}, x, { was: Object.assign({}, x.was, { text: op.was.text }) }) : x))); } catch (_) {} };
+  // the log refused a new note that waited, the player's own or that of a clash: its text goes back in the box, or that of
+  // the last edit of it that waits (those go too). Not a party note's: that text is for the party, the box isn't
+  const giveBack = op => { const more = x => x.op === 'update' && x.id === op.data.id, last = queue().filter(more).pop();
+    try { putQueue(queue().filter(x => !more(x))); } catch (_) {}
+    tell(op.clash ? 'refused' : 'new', (last || op).data.text, op); };
+  // does the stored note n clash with op? Then the queue is put right (true: go on with what is first in it now)
+  const clash = (op, n) => {
+    const now = String(n.text || ''), text = op.data && op.data.text;
+    if (!op.was || now === String(op.was.text || '') || (op.op === 'update' && (typeof text !== 'string' || now === text))) return false;
+    if (op.op === 'delete') { edit(op.qid, () => null); tell('kept'); return true; }
+    if (queue().some(x => x.op === 'delete' && x.id === op.id)) { edit(op.qid, () => null); return true; }   // (its delete comes next, and isn't done)
+    // (the id is in the queue before the note is made, so a lost answer doesn't make two; later edits of it go to the new note)
+    const id = id15();
+    edit(op.qid, () => ({ op: 'create', qid: op.qid, clash: 1, data: Object.assign({ kind: 'story', at: Date.now() }, op.was, op.data, { id, character: ch.id, author: me, scope: 'own' }) }),
+      x => (x.op === 'update' && x.id === op.id && typeof x.data.text === 'string' ? Object.assign({}, x, { id }) : x));   // (a tick or a new title is for the note itself)
+    return true; };
+  // a session number or title that somebody else changed meanwhile stays too: taken out of the edit. false: nothing is left of it
+  const trim = (op, n) => { const same = (x, y) => String(x || '') === String(y || ''), d = Object.assign({}, op.data);
+    if (op.op === 'update') ['session', 'stitle'].forEach(k => { if (k in d && !same(n[k], op.was[k]) && !same(n[k], d[k])) delete d[k]; });
+    if (op.op === 'update') op.data = d;
+    return op.op !== 'update' || !!Object.keys(d).length; };
   // One flush at a time across this device's tabs (navigator.locks; the lock is named after the queue). A browser
   // without it (Safari before 15.4) still loses nothing: the ids above; at worst a write goes twice, which settled() takes as done.
   const oneTab = fn => (navigator.locks && navigator.locks.request ? navigator.locks.request(QKEY, fn) : fn());
@@ -983,19 +1032,20 @@ function sheetDb(pb, ch, me, mine) {
   // answer joins the queue too, and a failed one goes to the front of the queue, before any made after it. Otherwise a
   // slow 5xx could let a delete overtake its create (and the create would bring the note back).
   let flushing = false, sending = null;   // sending: the write on its way
-  // the page goes while a new note is on its way (a reload for a newer sync, #1317): it joins the front of the queue. Sent
-  // twice at worst, which settled() takes as done (an edit or a delete isn't: sent twice it could undo a newer one)
-  addEventListener('pagehide', () => { if (sending && sending.op === 'create') try { localStorage.setItem(QKEY, JSON.stringify([qid(sending)].concat(queue()))); } catch (_) {} });
+  // the page goes while a write is on its way (a reload for a newer sync, #1317): it joins the front of the queue. Sent
+  // twice at worst: settled() takes a new note as done, and an edit or a delete is checked first (clash, above)
+  addEventListener('pagehide', () => { if (sending) try { putQueue([qid(sending)].concat(queue())); } catch (_) {} });
   // Signed out (authGone, above): the write joins the queue instead of being refused, and waits for a new login.
   const tryOrQueue = async op => {
     if (!navigator.onLine || held) return enqueue(op);
     if (queue().length || flushing || sending) { enqueue(op); return flush(); }
-    sending = op; let failed = false, out = false;
-    try { await run(op); } catch (e) {
+    sending = op; op.tried = 1; let failed = false, out = false;
+    try { await run(op); if (op.qid) try { unqueue(op.qid); } catch (_) {} } catch (e) {   // (qid: pagehide queued it, but the page lived on)
       const a = net(e) ? 'retry' : await authGone(e);
-      if (!a) throw e;
+      if (!a) { if (op.qid) try { unqueue(op.qid); } catch (_) {} passWas(op); throw e; }   // (qid: as above)
+      if (e && e.status && e.status < 500) delete op.tried;   // (an answer: it isn't stored)
       // too full to queue it (full, above): the engine gets the network error, as for a refused write
-      try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); } catch (_) { full(e); }
+      try { putQueue([qid(op)].concat(queue().filter(x => x.qid !== op.qid))); } catch (_) { full(e); }
       failed = a === 'retry'; out = a === 'held'; }
     finally { sending = null; if (failed) { if (navigator.onLine) retryLater(); } else if (!out && queue().length) flush(); }
   };
@@ -1008,14 +1058,21 @@ function sheetDb(pb, ch, me, mine) {
   // was lost on the way back: sent again, the id is taken) is done; an edit to a note another device deleted meanwhile
   // (404) brings the note back with its own id and the edited text, so text typed offline is never thrown away (and a
   // retry or a later edit of it just works). Not when this device deletes that note later in the queue anyway. A party
-  // note comes back as one of your own (its campaign isn't in the edit). Returns 'done', 'retry' (network) or ''.
-  const settled = async (op, e, rest) => {
+  // note comes back as one of your own (its campaign isn't in the edit). Not when the edit went out before without an answer
+  // (tried): the note may have been deleted after it, so it stays gone and the text goes back in the box (#1321).
+  // Returns 'done', 'retry' (network) or ''.
+  const settled = async (op, e, rest, tried) => {
     const taken = e && e.status === 400 && e.response && e.response.data && e.response.data.id && e.response.data.id.code === 'validation_not_unique';
     if (op.op === 'create' && taken) return 'done';
     if (op.op === 'delete' && e && e.status === 404) return 'done';   // already gone: what the delete wanted
     if (op.op === 'update' && e && e.status === 404 && op.data && typeof op.data.text === 'string' && op.data.text.trim()) {
       if (rest.some(x => x.op === 'delete' && x.id === op.id)) return 'done';
-      try { await pb.collection('notes').create(Object.assign({ id: op.id, character: ch.id, author: me, scope: 'own', kind: 'story', at: Date.now() }, op.data), { requestKey: null }); return 'done'; }
+      if (tried) {   // (a later edit that waits has the last word: it goes the same way, so the text comes back once)
+        const more = x => x.op === 'update' && x.id === op.id && typeof x.data.text === 'string';
+        try { edit(op.qid, x => x, x => (more(x) ? Object.assign({}, x, { tried: 1 }) : x)); } catch (_) {}
+        if (!rest.some(more)) tell('gone', op.data.text, op);
+        return 'done'; }
+      try { await pb.collection('notes').create(Object.assign({ kind: 'story', at: Date.now() }, op.was, op.data, { id: op.id, character: ch.id, author: me, scope: 'own' }), { requestKey: null }); return 'done'; }
       catch (e2) { return net(e2) ? 'retry' : ''; } }
     return ''; };
   // (a device too full to take the sent write off the queue: no retrying, it would resend that write every minute)
@@ -1028,9 +1085,21 @@ function sheetDb(pb, ch, me, mine) {
       const op = q[0];
       if (!op.qid) { try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(q.slice(1)))); } catch (_) { return 'full'; } }
       if (held) return 'held';
-      try { await run(op); } catch (e) { if (net(e)) break;
+      const tried = op.tried;
+      if (op.was) {   // an edit or a delete: what does the note say now? (not readable, 404 or refused: the write itself decides)
+        let n = null; try { n = await pb.collection('notes').getOne(op.id, { requestKey: null, query: Q() }); } catch (e) { if (net(e)) break; }
+        // shortcut: a change in the moment between this read and the write is overwritten; when notes get a version number
+        try { if (n && clash(op, n)) continue; if (n && !trim(op, n)) { unqueue(op.qid); continue; } } catch (_) { return 'full'; }
+      }
+      const mark = t => { try { edit(op.qid, x => Object.assign({}, x, { tried: t })); } catch (_) {} };   // (a full device: sent without the mark)
+      if (!tried) mark(1);
+      try { await run(op); if (op.clash) tell('copy'); } catch (e) {
+        if (!tried && e && e.status && e.status < 500) mark(undefined);   // (an answer: it isn't stored)
+        if (net(e)) break;
         const a = await authGone(e); if (a === 'held') return 'held'; if (a === 'retry') break;   // signed out meanwhile: the write stays queued (#390)
-        const how = await settled(op, e, q.slice(1)); if (how === 'retry') break;
+        const how = await settled(op, e, q.slice(1), tried); if (how === 'retry') break;
+        if (how && op.clash) tell('copy');
+        if (!how) { if (op.op === 'create' && op.data.scope === 'own') giveBack(op); else passWas(op); }
         if (!how)
         try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, op)); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
       try { unqueue(op.qid); } catch (_) { return 'full'; } } };
@@ -1091,8 +1160,9 @@ function sheetDb(pb, ch, me, mine) {
       if (path.startsWith('play/')) return play;
       const [col, id] = path.split('/');
       if (col === 'notes' || col === 'partynotes') return {
-        update: patch => tryOrQueue({ op: 'update', id, data: noteFields(patch) }),
-        delete: () => tryOrQueue({ op: 'delete', id }),
+        // was: the note as the player saw it (change, above)
+        update: (patch, was) => tryOrQueue(change('update', id, was, patch)),
+        delete: was => tryOrQueue(change('delete', id, was)),
       };
       throw new Error('unknown doc ' + path);
     },
