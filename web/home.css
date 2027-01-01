@@ -1433,6 +1433,7 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 /* -7px above and below: the 44 px Refresh button no longer makes the row taller than its title, so "Your campaigns"
    starts at the same height as every other tab's first title (#578; e2e-accountux checks it) */
 .camps{display:grid;gap:inherit}
+.camprest{margin:8px 0 0;font-size:var(--fs-title)}   /* over the campaigns you haven't joined, under DM Tools (#1335) */
 .campcard .sech{overflow-wrap:anywhere;min-width:0}
 .campcard.camphi{border-color:var(--brass)}   /* the card the join box pointed at (no motion: a colour that stays) */
 /* a table's campaign picture (#536; web/index.js drawCampaigns, web/dm-campimg.js): a banner across the card's top,

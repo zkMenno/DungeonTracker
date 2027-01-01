@@ -101,7 +101,7 @@ const wren = campaign => fs.writeFileSync(path.join(FIX, WREN + '.json'), JSON.s
       fs.writeFileSync(file, JSON.stringify({ id: data.id, success: true, message: 'Character successfully received.', data }));
       const two = (await api('/api/collections/characters/records', { ddb_id: data.id, owner: ann.id, pack: 'bare', data, visibility: 'private' }, ann.tok)).j; fs.unlinkSync(file);
       await a.reload(); await camps(a); const o = await order(a);
-      ok('the campaign you play in comes first, then DM Tools, then one you haven\'t joined (by name it would be first)', o.join() === CAMP + ',DM Tools,900200000', o);
+      ok('the campaign you play in comes first, then DM Tools, then one you haven\'t joined (by name it would be first)', o.join() === CAMP + ',DM Tools,900200000' && await a.evaluate(() => document.querySelector('.camprest').nextElementSibling.dataset.camp) === '900200000', o);
       const top = await a.evaluate(c => { scrollTo(0, 0); const r = document.querySelector('.campcard[data-camp="' + c + '"] .campopen').getBoundingClientRect(); return Math.round(r.bottom); }, CAMP);
       ok('…its Open button is on the first screen of a phone (390 x 844; ends at ' + top + ' px)', top <= 844, top);
       await shot(a, 'yours-first-390'); await api('/api/collections/characters/records/' + two.id, null, su, 'DELETE'); await a.reload(); await camps(a); }

@@ -1049,6 +1049,7 @@
     "verifyToJoin": "Verify to join",
     "atTable": "At the table: {names}.",
     "nobodyElse": "Nobody else at the table yet.",
+    "notJoined": "Not joined yet",
     "notSeatedYet": "Verify a character to see who else is at the table.",
     "shared": "Sheets shared with you",
     "youDm": "You’re the DM of this campaign.",
