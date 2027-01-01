@@ -36,10 +36,12 @@ judge it. A branch that edits this file, `CLAUDE.md`, `tools/verify.sh`, `.claud
 **Break cases that got past us.** Try those that fit the change; a builder does the same before the review (`verify` skill):
 - One person twice: two characters at one table, two tables, two tabs, the DM's laptop and phone (#1069, #1057, #1007).
 - Open, change nothing, save: is every stored value the same, also on a metric account (#1068)?
-- Typed text and then another item, Close, a tab or a reload (#1071, #1109).
+- Typed text, or a press that isn't sent yet, and then another item, another campaign, Close, a tab or a reload (#1071, #1109,
+  #1262, #1264).
 - Something private copied elsewhere: favourites, settings, a list, a log, an export, a passed-on copy.
 - Two limits for one thing, in the server and in the sheet (#942).
 - The same action twice fast, stopped halfway, or answered late; a removed thing that is still in an order or a list (#1127).
+- A slow phone or a busy machine: what waits on a timer, a history entry or piped output, run several at once (#1277, #1290).
 
 Each finding gets a tag, so Menno only reads what needs him:
 - **Important:** must be fixed before it lands.

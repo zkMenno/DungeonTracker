@@ -38,7 +38,7 @@ gets a fix.
   brackets, "and", or separate lines. Not swapped for another symbol (|, /, •).
 - Every text lives in `src/text/*.json`; D&D voice for actions ("Roll in", "Inscribe"), plain words for Delete,
   Cancel, Close, Sync, legal, privacy and security text.
-- **Worst-case data never breaks a row** (break-ui): every name, item, spell, campaign, email and username is tested
+- **Worst-case data never breaks a row** (`e2e-worstcase`): every name, item, spell, campaign, email and username is tested
   long, unbreakable (`Benachrichtigungseinstellungen`), one letter, with emoji, accents and missing. Text that can grow
   gets `min-width: 0` on its flex/grid parent and `overflow-wrap: anywhere`; a name is never cut mid-word without a
   way to read it whole. Numbers that change live use `font-variant-numeric: tabular-nums`.
@@ -189,7 +189,7 @@ Menno, 19 Dec: use the design-review and design-figma skills, keep Figma in step
 each review teaches. **What shipped (the CSS) is the truth for tokens; Figma is where new screens are designed.**
 
 **Design review** (skill `design-review`):
-- **Every visual change:** the matching playbook for what changed (break-ui for device-only UI, fix-layout-shift when
+- **Every visual change:** the matching playbook for what changed (worst-case data for device-only UI: `e2e-worstcase`, fix-layout-shift when
   something moves while loading, polish before a launch-facing batch). Findings go in the Ready issue or the PR.
 - **Whole site, monthly** (with the first-of-month prune) **and before a launch:** `tools/check-pages.js` on staging,
   the same on a local server with invented characters (every tab, window and open fold of the sheet, all rubric lines), `e2e-a11ypages`, `e2e-admin`, `e2e-accountux` and

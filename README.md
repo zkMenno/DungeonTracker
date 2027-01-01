@@ -339,7 +339,7 @@ The steps are in [`PIPELINE.md`](PIPELINE.md); lanes, batch size, test levels an
 1. Collect the chat's fast-lane branches and land them together in **one** `staging` push (one CI run), at the end or at a natural break.
 2. Create `fastlane-<date>-<topic>` from the latest `origin/staging`, merge each job branch, run `bash tools/gates.sh tier` once more on the whole (`ship` skill "Lanes"), and run `DDB_FIXTURES=$PWD/tools/test/fixtures/ddb bash tools/test.sh affected` plus `staging`'s old version of any edited test (any failing old test must be an intentional behaviour change named in the PR). **Docs only:** `npm run check`, no suite (costs zero Actions minutes).
 3. Open **one** PR into `staging` (via `gh api` REST) containing what's in it, tests run, timings line, each job's `Review:` line (light review, step 4 of the builder), `Extras noted:`, and `Verified:`, then squash-merge pinned to the tested head (`-f sha=<tested head>`). Never force-push; if `staging` moved, merge it in and re-run `affected`.
-4. After staging CI goes green: run and inspect `tools/check-pages.js` on staging; close each job's issue with the staging commit; add one line per job to `claude/todo.md` *"Waiting for ship it"* (read fresh); record merged branches in `claude/branches-to-delete.md`.
+4. After staging CI goes green: run and inspect `tools/check-pages.js` on staging; close each job's issue with the staging commit; if it can't go live by itself, add one line per job to `claude/todo.md` *"Built, waiting to land"* (read fresh); record merged branches in `claude/branches-to-delete.md`.
 5. Live: `ship` skill "Live".
 
 #### Merge chat (tier 2)
@@ -347,7 +347,7 @@ The steps are in [`PIPELINE.md`](PIPELINE.md); lanes, batch size, test levels an
 Name, batch limits and what may land without Menno: `ship` skill "Lanes".
 
 1. List open issues: `gh api "repos/zkMenno/DungeonTracker/issues?labels=ready-to-merge&state=open"`. Tell Menno how many are waiting and what each touches.
-2. Group into a batch: sensitive work alone, non-overlapping files together. Skip any issue whose `Review:` line is missing or still has an open Important, and any whose branch moved past the head it names (a clean merge of staging doesn't count): those lines need a review first, and sensitive ones a new `merge-ok`. Note any remaining conflicts in the PR body.
+2. Group into a batch: sensitive work alone, non-overlapping files together. Skip any issue whose `Review:` line is missing or still has an open Important, any whose `Judge:` line has a score under 4 without "accepted by Menno", and any whose branch moved past the head it names (a clean merge of staging doesn't count): those lines need a review first, and sensitive ones a new `merge-ok`. Note any remaining conflicts in the PR body.
 3. Fetch and create `batch-<date>` from the latest `staging`, merge each parked branch, and resolve conflicts there. Never force-push (rename the branch if needed). If `staging` moves (e.g. text-editor commit), merge `staging` in again and re-run step 4.
 4. Run the tests (`ship` skill "Test levels": `affected` once, or `all`) and open **one** PR into `staging` (runs `pr-tests.yml`, no deploy).
    - For any Ready issue with `Changes checks`, run `staging`'s old version of each edited test (`git show origin/staging:<file> > /tmp/old-<name>`); drop the issue if an old test fails without an explicit intentional behaviour change.
@@ -364,7 +364,7 @@ Name, batch limits and what may land without Menno: `ship` skill "Lanes".
    git fetch origin staging main && git push origin <commit>:refs/heads/main
    ```
    Never `--force`, and never merge a PR into `main` for code (a new merge commit has no built image and costs ~7 min). Note: `gh api .../git/refs` write routes are blocked in Claude sessions.
-7. Once after merge: after a green `all` run on staging, `node tools/coverage.js raise` (commit `tools/coverage-baseline.json` in the docs PR); update `claude/todo.md` (hand checks into *"Menno: to do"*, *"Not verified"* lines, open work, and *"Shipped by Claude"* with rollback if self-shipped), move shipped entries to the shipped log, open one docs-only PR if repo docs changed, close each issue with a comment, and delete parked branches (`git push origin --delete <branch>`).
+7. Once after merge: after a green `all` run on staging, `node tools/coverage.js raise` (commit `tools/coverage-baseline.json` in the docs PR); update `claude/todo.md` (hand checks into *"Menno: to do"*, *"Not verified"* lines, open work), add the release with its rollback to the shipped log (the newest `claude/shipped-<date>.md`), open one docs-only PR if repo docs changed, close each issue with a comment, and delete parked branches (`git push origin --delete <branch>`).
 
 #### Post-batch review
 

@@ -17,7 +17,7 @@ it short. Your brief holds the Job issue, the `idea` issue's words and the promp
    rules, `tools/test/web/e2e-<name>.js` for the web app; an existing one or a new one) or a screenshot pair from
    `tools/check-pages.js` (390 and 1280 px, light and dark where it matters). Never "works". One for each permission
    and failure path the change has (another player, the DM and co-DM, the tablet link, offline, D&D Beyond down).
-4. **Files** it touches (grep them; real paths), and the `REVIEW.md` items (R1…R14) their paths trigger.
+4. **Files** it touches (grep them; real paths), and the `REVIEW.md` items their paths trigger.
 5. **Walk**, for anything on a screen: the player's (or DM's) steps on a phone, one short line each, from what they came
    for to done. Answer in it: which taps ask for something the app already knows or could do itself; what stands on the
    screen that can't do anything at that moment; what the phone's Back does at each step; how our nearest screen does it,

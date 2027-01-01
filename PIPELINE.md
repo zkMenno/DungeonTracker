@@ -70,8 +70,8 @@ A reader who didn't build it tries to break it, once per job, before the Ready i
   `Judge: <line scores>; accepted by Menno, <date>`. No Eval in the job: write a short one first (Job, States, 2–3 rubric
   lines, "Approval: judge only"). For R10, R11 and R12 only: a flaw that is on the before
   picture too, and that the job didn't have to fix, goes under "Already there" and lowers no score; the builder puts it in
-  one `Job:` issue for that screen. A new screen or flow also waits for Menno's yes on its contact sheet. Exempt until the
-  January prune: the Feedback hub's small fixes.
+  one `Job:` issue for that screen. A new screen or flow also waits for Menno's yes on its contact sheet. The
+  Feedback hub's small fixes need the judge only when they change the layout (Menno, 1 Jan 2027).
 
 ## 6. Gates
 Machine checks nobody can argue with. All green or it doesn't land.
