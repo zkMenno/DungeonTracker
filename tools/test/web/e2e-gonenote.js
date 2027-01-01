@@ -41,13 +41,13 @@ const B = watch.B;
   await p.evaluate(() => addedChanged());
   ok('the sheet drawn again: the editor of the deleted note is still there, with the typed words', (await ed()).text === 'The ferry leaves at dusk', await ed());
   await save(); await says(); let e = await ed();
-  ok('Save on a deleted note: the editor stays, with the words, and says so', e.text === 'The ferry leaves at dusk' && /deleted meanwhile/.test(e.msg) && /new note/.test(e.btn), e);
+  ok('Save on a deleted note: the editor stays, with the words, and says so', e.text === 'The ferry leaves at dusk' && /deleted meanwhile/.test(e.msg) && /as new/.test(e.btn), e);
   ok('…without a tick box or Edit and Delete on it', await p.evaluate(() => !document.querySelector('#notelist .check, #notelist .nact')));
   if (process.env.SHOTS) await p.click('button:has-text("Later")', { timeout: 2000 }).catch(() => {});   // (the sharing card)
   if (process.env.SHOTS) for (const scheme of ['light', 'dark']) { await p.emulateMedia({ colorScheme: scheme });
-    for (const [w, h] of [[320, 640], [390, 844], [412, 915], [1280, 900]]) { await p.setViewportSize({ width: w, height: h }); await p.evaluate(() => document.querySelector('#note-edit').scrollIntoView({ block: 'center' }));
+    for (const [w, h] of [[320, 900], [390, 844], [412, 915], [1280, 900]]) { await p.setViewportSize({ width: w, height: h }); await p.evaluate(() => document.querySelector('#note-edit').scrollIntoView({ block: 'center' }));
       await p.screenshot({ path: watch.shot('gonenote-' + scheme + '-' + w + '.png') }); } await p.setViewportSize({ width: 390, height: 844 }); }
-  ok('…its boxes and buttons fit at 320 px', await (async () => { await p.setViewportSize({ width: 320, height: 640 }); const r = await p.evaluate(() => [...document.querySelectorAll('#notelist .mode > *, #notelist .mode button')].every(x => { const q = x.getBoundingClientRect(), c = document.querySelector('#notelist').getBoundingClientRect(); return q.left >= c.left - 1 && q.right <= c.right + 1; })); await p.setViewportSize({ width: 390, height: 844 }); return r; })());
+  ok('…its boxes and buttons fit at 320 px, each button on one line', await (async () => { await p.setViewportSize({ width: 320, height: 640 }); const r = await p.evaluate(() => [...document.querySelectorAll('#notelist .mode > *, #notelist .mode button')].every(x => { const q = x.getBoundingClientRect(), c = document.querySelector('#notelist').getBoundingClientRect(); return q.left >= c.left - 1 && q.right <= c.right + 1 && !(x.matches(".btn") && x.offsetHeight > 50); })); await p.setViewportSize({ width: 390, height: 844 }); return r; })());
   await p.fill('#note-edit', 'The ferry leaves at midnight'); await p.click('[data-act="notefilter"][data-f="todo"]');
   ok('…another filter: still there, with what was typed since', (await ed()).text === 'The ferry leaves at midnight', await ed());
   await p.click('[data-act="notefilter"][data-f="all"]'); await later(); await save(); await watch.noteStored(p);
@@ -69,7 +69,7 @@ const B = watch.B;
   const post = /\/api\/collections\/notes\/records(\?|$)/;
   await p.route(post, r => r.request().method() === 'POST' ? r.fulfill({ status: 400, json: { status: 400, message: 'no', data: {} } }) : r.continue());
   await save(); await watch.until(p, () => /Couldn.t save/.test((document.querySelector('#notelist .editmsg') || {}).textContent || '')); e = await ed();
-  ok('the new note refused: the editor comes back with the words and says so', e.text === 'The bell rings twice' && /Couldn.t save/.test(e.msg) && /new note/.test(e.btn), e);
+  ok('the new note refused: the editor comes back with the words and says so', e.text === 'The bell rings twice' && /Couldn.t save/.test(e.msg) && /as new/.test(e.btn), e);
   await p.unroute(post); await later(); await save(); await watch.noteStored(p);
   ok('…and the next press saves it', (await has('own', 'The bell rings twice')).length === 1);
 
