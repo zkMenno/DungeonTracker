@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"math"
 	"mime/multipart"
 	"net/http"
@@ -290,7 +291,7 @@ func pad36(i int) string {
 
 // readMapUploadVtt: the map upload's parts, the "vtt" data and the map's "name" (#1039; both optional, before the
 // picture) and the "file" picture (as readMapUpload). vtt is nil when the upload has none, name "".
-func readMapUploadVtt(r *http.Request) (vtt []byte, file []byte, name string, err error) {
+func readMapUploadVtt(r *http.Request, lib fs.FS) (vtt []byte, file []byte, name string, err error) {
 	mr, err := r.MultipartReader()
 	if err != nil {
 		return nil, nil, "", err
@@ -320,6 +321,16 @@ func readMapUploadVtt(r *http.Request) (vtt []byte, file []byte, name string, er
 				return nil, nil, "", e
 			}
 			name = mapNameOf(string(b))
+		case "lib": // a painted map of ours, by its id: the picture is read here, in place of a "file"
+			b, _ := io.ReadAll(io.LimitReader(p, 61))
+			p.Close()
+			if !libMapId.Match(b) || lib == nil {
+				return nil, nil, "", errNoUpload
+			}
+			if file, err = fs.ReadFile(lib, "art/maps/"+string(b)+".webp"); err != nil {
+				return nil, nil, "", errNoUpload
+			}
+			return vtt, file, name, nil
 		case "file":
 			b, e := io.ReadAll(io.LimitReader(p, mapMaxBytes+1))
 			p.Close()

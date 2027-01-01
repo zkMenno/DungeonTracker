@@ -4,7 +4,7 @@
 #   • rolls typed from real dice (own) go to the table marked o (🎲), each number checked against its die (a 21 or a 0
 #     on a d20 refused in words), the total worked out by the server
 #   • an attack with a target answers hit or miss against the enemy's AC; no answer a player gets holds the AC or HP
-#   • rerolls of the attack (again) change the hit; a target can be named after the roll, once
+#   • rerolls of the attack (again) change the hit; a target can be named after the roll
 #   • a hit's damage lands on that enemy in the DM's fight (never more than was rolled; changes land as differences),
 #     and the board's summary turns bloodied at half; a miss lands nothing
 #   • a player at another table can't see, aim at or hurt this fight; a roll "just for me" can't aim, an aimed one
@@ -103,7 +103,7 @@ s, r = roll(ta, ca['id'], mod=4); B1 = r.get('id')
 s, r = req('POST', '/api/roll/%s/target' % B1, {'table': T, 'character': ca['id'], 'target': 'cp01'}, ta)
 check('an attack rolled without a target can be aimed afterwards: hit or miss, no AC', s == 200 and isinstance(r.get('hit'), bool) and r.get('tn') == 'Goblin boss' and secret_free(r), r)
 e = entry(B1); check('…the feed entry gets it too', e and e.get('tn') == 'Goblin boss' and e.get('hit') == r.get('hit'), e)
-s, r = req('POST', '/api/roll/%s/target' % B1, {'table': T, 'character': ca['id'], 'target': 'cp01'}, ta); check('…only once', s == 400, r)
+s, r = req('POST', '/api/roll/%s/target' % B1, {'table': T, 'character': ca['id'], 'target': 'cp01'}, ta); check('…the same enemy again gives the same answer (a double tap; a wrong target: wrongtargettest.py)', s == 200 and r.get('tn') == 'Goblin boss', r)
 s, r = roll(tb, cb['id'], mod=4); B2 = r.get('id')
 s, r = req('POST', '/api/roll/%s/target' % B2, {'table': T, 'character': ca['id'], 'target': 'cp01'}, ta); check('someone else\'s attack can\'t be aimed', s == 400, r)
 s, r = roll(ta, ca['id'], mod=4, to='self'); B3 = r.get('id')
@@ -118,7 +118,7 @@ s, d1 = roll(ta, ca['id'], kind='damage', dice=[{'n': 1, 's': 6}], mod=2, of=HIT
 check('the damage roll of a hit is linked to its target', s == 200 and d1.get('tn') == 'Goblin boss' and secret_free(d1), d1)
 land = lambda rid, n, tok=ta, c=ca['id']: req('POST', '/api/roll/%s/land' % rid, {'table': T, 'character': c, 'dmg': n}, tok)
 s, r = land(HIT, 9); check('more damage than was rolled (8) doesn\'t land', s == 400, r)
-s, r = land(HIT, 8); check('8 damage lands', s == 200 and r == {'dealt': 8}, r)
+s, r = land(HIT, 8); check('8 damage lands', s == 200 and r == {'dealt': 8, 'tn': 'Goblin boss'}, r)
 check('…the goblin boss has 6 of 14 HP in the DM\'s fight, a new version for the DM\'s devices', boss()['hp'] == 6 and fightv()['v'] > v0, boss())
 b = board(); check('…and the board shows it bloodied to players, no numbers', b and b['b'] is True and b['d'] is False and secret_free(b), b)
 s, r = roll(ta, ca['id'], kind='damage', dice=[{'n': 1, 's': 8}], of=d1['id'], own={'vals': [[3]]}); check('a rider rolled of the damage roll still finds the attack', s == 200 and r.get('tn') == 'Goblin boss', r)

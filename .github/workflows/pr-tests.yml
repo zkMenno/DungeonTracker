@@ -81,7 +81,7 @@ jobs:
         run: mkdir "$RUNNER_TEMP/go" && tar -xf "$RUNNER_TEMP/go.tar" -C "$RUNNER_TEMP/go"
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
-        if: env.WEB_PART == 'web'
+        if: env.WEB_PART == 'all'
         run: |
           npx playwright install --with-deps chromium
           echo "CHROMIUM=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
@@ -90,9 +90,9 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install --no-deps --require-hashes -r tools/test/mailsink-requirements.txt   # pinned with hashes (#91)
       # tools/test.sh starts with build + lint (what `npm run check` runs), then the server tests; browser e2e too when
-      # WEB_PART is web. HTTPS_PROXY points nowhere, so a fetch from the server that skipped the saved D&D Beyond
+      # WEB_PART is all. HTTPS_PROXY points nowhere, so a fetch from the server that skipped the saved D&D Beyond
       # answers fails the tests instead of calling dndbeyond.com (the tests only talk plain http to 127.0.0.1).
-      - name: Tests (build + lint, server rules, headers + limits; browser e2e when WEB_PART is web)
+      - name: Tests (build + lint, server rules, headers + limits; browser and sheet tests when WEB_PART is all)
         env:
           PB_BIN: ${{ runner.temp }}/pbout/pocketbase
           PB_WORK: ${{ runner.temp }}/pb
@@ -107,7 +107,7 @@ jobs:
           GOMODCACHE: ${{ runner.temp }}/go/mod
           GOPROXY: "off"
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART" ${SHARD:+"--shard=$SHARD"}
+        run: PATH="$GOROOT/bin:$PATH" https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART" "--shard=$SHARD"
       - name: Server log (on failure)
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true

@@ -11,6 +11,12 @@ const DIR = path.join(__dirname, '..', '..', '.github', 'workflows');
 const SAVES = /cache-to|gh cache|\bbake\b|ACTIONS_(CACHE|RUNTIME|RESULTS)/i;
 const OK = /^(actions\/(checkout|setup-node|setup-python)|docker\/(setup-buildx-action|login-action|build-push-action))@/, MODULE = /\bmodules\/\w|"repository":|DungeonTracker-supporters|SUPPORTERS_DEPLOY_KEY/;   // any other repo counts as a module
 
+// The one artifact such a job may hand over: the folder `tools/coverage.js pack` writes (names of served engine files and byte
+// ranges, for the `coverage` job, #1278). Exactly this step: another path, or one more setting, is refused. Nothing else in the job
+// may name that folder but the setting that tells tools/test.sh where to pack.
+const PACK = JSON.stringify({ name: 'coverage-${{ matrix.part }}', path: '${{ runner.temp }}/coverage-pack/engine-part-*.json', 'if-no-files-found': 'error', 'retention-days': 1 });
+const packed = s => /^actions\/upload-artifact@[0-9a-f]{40}$/.test(s.uses || '') && JSON.stringify(s.with) === PACK;
+
 /** The steps that save something once a module may be there, as "job: step". */
 function wrong(workflow) {
   const out = [];
@@ -18,7 +24,9 @@ function wrong(workflow) {
     const steps = job.steps || [], has = steps.some(s => MODULE.test(JSON.stringify(s)));
     let module = false;
     for (const s of steps) {
+      if (packed(s)) continue;
       const text = JSON.stringify(s);
+      if (has && text.replace('"COVERAGE_PACK":"${{ runner.temp }}/coverage-pack"', '').includes('coverage-pack')) { out.push(`${name}: ${s.name || s.run} (writes to the coverage folder?)`); continue; }
       if (has && s.uses && !OK.test(s.uses)) { out.push(`${name}: ${s.uses}`); continue; }
       module ||= MODULE.test(text);
       if (module && SAVES.test(text)) out.push(`${name}: ${s.name || s.uses || s.run}`);
@@ -41,6 +49,11 @@ check('…also for a checkout of any other repo', sees({ uses: 'actions/checkout
 check('…nor from a script', sees(mod, { run: 'docker buildx build --cache-to type=gha .' }) === 1);
 check('…nor with the cache action', sees(mod, { uses: 'actions/cache/save@x' }) === 1);
 check('…nor as an artifact', sees(mod, { uses: 'actions/upload-artifact@x' }) === 1);
+const cov = w => ({ uses: 'actions/upload-artifact@' + 'a'.repeat(40), with: Object.assign(JSON.parse(PACK), w) });
+check('…except the coverage numbers', sees(mod, cov()) === 0);
+check('…and those only from their own folder', sees(mod, cov({ path: '${{ runner.temp }}/' })) === 1 && sees(mod, cov({ path: '${{ runner.temp }}/coverage-pack/engine-part-*.json\nmodules/' })) === 1);
+check('…and no other step may put something there', sees(mod, { run: 'cp -r modules "$RUNNER_TEMP/coverage-pack/"' }) === 1 && sees(mod, { run: 'x', env: { OUT: '${{ runner.temp }}/coverage-pack' } }) === 1
+  && sees(mod, { run: 'x', env: { COVERAGE_PACK: '${{ runner.temp }}/coverage-pack' } }) === 0);
 check('…nor with an action before it that saves at the end of the job', sees({ uses: 'actions/cache@x' }, mod) === 1);
 check('…nor with setup-go, which keeps compiled code', sees({ uses: 'actions/setup-go@x' }, mod) === 1);
 check('…nor with a script that talks to the cache itself', sees(mod, { run: 'curl $ACTIONS_RESULTS_URL' }) === 1);
