@@ -96,9 +96,10 @@ const B = watch.B;
     // …but not with a text half typed: the bar says it
     await q.evaluate(a => { const o = JSON.parse(a); for (const k in o) localStorage.setItem(k, o[k]); }, login.all); await p.unroute(LOOK); let gone; const g4 = new Promise(r => { gone = r; });
     await p.route(LOOK, r => r.request().method() === 'GET' ? undefined : r.continue()); await p.unroute(REF); await p.route(REF, async r => { await g4; await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
-    await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.evaluate(() => { goTab('notes'); }); await p.fill('#note-text', 'The bridge is'); gone();
-    ok('3 a login ended elsewhere with a note half typed: the sheet stays and says "signed out"', await watch.until(p, () => /signed out/i.test((document.querySelector('.offline') || {}).textContent || '') && document.querySelector('#note-text').value === 'The bridge is', null, 15000), p.url());
-    await p.evaluate(() => { document.querySelector('#note-text').value = ''; }); await p.unroute(REF); await p.route(REF, async r => { await new Promise(x => setTimeout(x, 3200)); await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
+    await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.evaluate(() => { goTab('notes'); }); await p.fill('#note-text', 'The bridge is');
+    await p.evaluate(() => { setNoteScope('rolls'); }); gone();   // (the box is gone: its text waits in memory)
+    ok('3 a login ended elsewhere with a note half typed: the sheet stays and says "signed out", the note is there', await watch.until(p, () => /signed out/i.test((document.querySelector('.offline') || {}).textContent || '') && noteDrafts.own === 'The bridge is', null, 15000), p.url());
+    await p.evaluate(() => { setNoteScope('own'); document.querySelector('#note-text').value = ''; }); await p.unroute(REF); await p.route(REF, async r => { await new Promise(x => setTimeout(x, 3200)); await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
     // the login refused, both answers slow: the copy opens, and goes as soon as the server says so ("Sign out everywhere else")
     await q.evaluate(a => { const o = JSON.parse(a); for (const k in o) localStorage.setItem(k, o[k]); }, login.all); await p.unroute(LOOK);
     await p.route(LOOK, async r => { await new Promise(x => setTimeout(x, 3200)); await r.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404,"message":"no"}' }).catch(() => {}); });

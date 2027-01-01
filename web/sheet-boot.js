@@ -94,8 +94,6 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     const b = app.querySelector('[data-retry]'); if (b) b.addEventListener('click', () => location.reload());
     return null;
   };
-  /* global DIRTY_MEM */   // engine §3
-  const inMem = () => typeof DIRTY_MEM === 'number' && !!DIRTY_MEM;   // changes only in memory (a full device): leaving the page loses them
   let stuckCheck = null, engineOn = false;   // the stale bar's check, once the engine runs (stuck below)
   try { const f = await found; if (f.e) throw f.e; ch = f.c; keepCopy(ch); }
   catch (e) {
@@ -110,10 +108,10 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     else if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
     else { fromCopy = true; window.sheetCache.hold(ch.id);   // its copy is in use here: no other tab prunes it (#624)
       // the login check gave up early too (hasCopy): asked again without a limit, so a login ended elsewhere ("Sign out
-      // everywhere else") leaves this copy as soon as the server says so. Not with a text half typed or changes only in memory
-      // (a full device), which leaving would lose: then the "Sign in" bar says it (offlineBadge)
-      refreshed.then(e => { if (e && !visitor) loginCheck(pb).catch(x => { if (!window.loginGone(x)) return;
-        if (inMem() || [...document.querySelectorAll('textarea, input[type="text"]')].some(n => n.value !== n.defaultValue)) dispatchEvent(new CustomEvent('dt-signin')); else signedOut(Promise.resolve(x)); }); }); }
+      // everywhere else") leaves this copy as soon as the server says so. Once the player touched the page it stays, with the
+      // "Sign in" bar (ask, below): a change or a half-typed note is never lost to this (two reviews, 1 January)
+      let touched = false; ['pointerdown', 'keydown', 'input'].forEach(t => addEventListener(t, () => { touched = true; }, { capture: true, once: true, passive: true }));
+      refreshed.then(e => { if (e && !visitor) loginCheck(pb).catch(x => { if (!window.loginGone(x)) return; if (touched) dispatchEvent(new CustomEvent('dt-signin')); else signedOut(Promise.resolve(x)); }); }); }
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;
@@ -136,6 +134,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // that hangs mustn't hold the changes back)
     let asking = false, answered = false, wait = 5000, timer = null; const limits = [20000, 45000, 120000];
     const retry = () => { if (answered) return; clearTimeout(timer); timer = setTimeout(ask, wait); wait = Math.min(60000, wait * 2); };
+    const inMem = () => typeof DIRTY_MEM === 'number' && !!DIRTY_MEM;
     const ask = () => { if (asking || answered) return; if (!navigator.onLine) return retry(); asking = true; badge.weak(true);
       findSheet(pb, me, route, quick(limits.length > 1 ? limits.shift() : limits[0])).then(fresh => { answered = true; keepCopy(fresh); badge.weak(false);
         if (ver(fresh.data) === ver(ch.data)) { fromCopy = false; if (window.SHEET) window.SHEET.fromCopy = window.SHEET.unsure = false; if (typeof window.partSettle === 'function') window.partSettle(); return; }
@@ -155,7 +154,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // mark) and merged after it. Not when the device is full (DIRTY_MEM: changes only in memory, a reload loses them).
     // Behind a full sync the engine also keeps trying on its own: each save asks the server, and a save made within
     // 30 s of the last reload gets its reload once the 30 s are up, never skipped (engine §3 syncedElsewhere).
-    /* global PART_HOLD, dirtyAt, save */   // engine §3 (src/engine/03-play-state.js)
+    /* global PART_HOLD, DIRTY_MEM, dirtyAt, save */   // engine §3 (src/engine/03-play-state.js)
     const stuck = (v, newer) => { stuckCheck = () => { window.SHEET.unsure = newer && 'newer';
         if (!newer && !inMem() && !(typeof PART_HOLD === 'string' && PART_HOLD)) { if (dirtyAt()) save(); return; } badge.stale(true);
       addEventListener('online', () => { if (inMem()) return;
