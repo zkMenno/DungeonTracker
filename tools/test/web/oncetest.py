@@ -213,7 +213,7 @@ def own():   # 8 and 9 on a copy, with a server of its own
         check('8 the clean-up takes a key of 61 minutes and leaves one of 50', left == ['n'], [c, left])
         stop(); plays = lambda: sql('SELECT id, state FROM play ORDER BY id'); had = plays(); has = lambda: bool(sql("SELECT 1 FROM _collections WHERE name = 'once_keys'"))
         run = lambda *a: subprocess.run([binary, 'migrate', *a, '--dir=./pb_data', '--migrationsDir=./pb_migrations'], cwd=tmp, capture_output=True, text=True, input='y\n', timeout=120)
-        last = sql("SELECT file FROM _migrations ORDER BY applied DESC, file DESC LIMIT 1"); run('down', '1'); gone = not has(); run('up')
+        last = sql("SELECT COUNT(*) FROM _migrations WHERE file >= '1765750000_once_keys.js'"); run('down', str(last[0][0])); gone = not has(); run('up')
         check('8 down() takes the collection away and leaves the trackers; up makes it again', gone and has() and plays() == had, [gone, has(), last])
     finally:
         for p in proc: p.kill()
