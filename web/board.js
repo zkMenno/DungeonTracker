@@ -327,7 +327,7 @@
     try { if (navigator.vibrate) navigator.vibrate(kind === 'mine' ? [180, 90, 180] : 90); } catch (_) {}
     const old = $('#turnalert'); if (old) old.remove();
     const el = document.createElement('div'); el.id = 'turnalert'; el.className = 'turnalert pre ' + kind; el.setAttribute('role', 'status');
-    el.innerHTML = '<span class="emo" aria-hidden="true">' + (kind === 'mine' ? '⚔️' : '⏭️') + '</span><span class="tatxt"><b>'
+    el.innerHTML = '<span class="emo" aria-hidden="true">' + (kind === 'mine' ? '⚔️' : '⏱️') + '</span><span class="tatxt"><b>'
       + (kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}') + '</b><span class="small">{{board.extras.round n=' + (+round || 1) + '}}</span></span>'
       + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
     el.addEventListener('click', () => el.remove());
