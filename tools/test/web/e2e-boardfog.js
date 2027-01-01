@@ -62,6 +62,7 @@ const B = watch.B;
   await db.setInputFiles('#bfile', { name: 'keep.png', mimeType: 'image/png', buffer: png }); await mapIn(db);
   await watch.tool(db, '[data-act="fit"]');
   const pb = await a.context().newPage(); pb.setDefaultTimeout(30000); pb.errs = []; watch(pb, pb.errs);
+  let maskAsked = 0; pb.on('request', r => { if (/\/api\/board\/mapimg\//.test(r.url())) maskAsked++; });   // (#1328: the picture's own address is a blob:)
   await pb.goto(B + '/board/' + tid); await ready(pb); await mapIn(pb); await watch.tool(pb, '[data-act="fit"]');
   const sel = id => '.btok[data-id="' + id + '"]';
   ok('Pip\'s board shows both enemies', await pb.isVisible(sel('bfgob1')) && await pb.isVisible(sel('bfwolf')));
@@ -141,10 +142,9 @@ const B = watch.B;
   const mid = p => p.evaluate(() => { const i = document.querySelector('#bmaps img'); if (!i || !i.complete || !i.naturalWidth) return -1;
     const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
     const d = x.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data; return d[0] + d[1] + d[2]; });
-  await pb.waitForFunction(() => /\/api\/board\/mapimg\//.test((document.querySelector('#bmaps img') || {}).src || ''), null, { timeout: 5000 }).catch(() => {});
   const fogSrc = await pb.$eval('#bmaps img', i => i.src);
   await pb.waitForFunction(s0 => { const i = document.querySelector('#bmaps img'); return i && i.complete && i.naturalWidth > 0; }, fogSrc, { timeout: 8000 }).catch(() => {});
-  ok('#398: Pip\'s map picture comes from the masked route', /\/api\/board\/mapimg\//.test(fogSrc), fogSrc);
+  ok('#398: Pip\'s map picture comes from the masked route', maskAsked > 0 && /^blob:/.test(fogSrc), [maskAsked, fogSrc]);
   await pb.waitForFunction(() => { const i = document.querySelector('#bmaps img'); if (!i || !i.complete || !i.naturalWidth) return false;
     const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
     const d = x.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data; return d[0] + d[1] + d[2] < 40; }, null, { timeout: 8000, polling: 250 }).catch(() => {});
@@ -159,7 +159,8 @@ const B = watch.B;
     return r.status; };
   ok('#398 set-up: file tokens last 10 s for this part', await su('/api/collections/users', { fileToken: { duration: 10 } }, 'PATCH') === 200);
   await pb.reload(); await ready(pb); await mapIn(pb);
-  const srcOk = () => pb.evaluate(async () => (await fetch(document.querySelector('#bmaps img').src, { cache: 'no-store' })).ok);
+  const old = (await call(pb, '/api/files/token', {})).j.token, mapId = await pb.$eval('#bmaps img', i => i.dataset.id);   // a file token of Pip's, as old as the page's own
+  const srcOk = () => pb.evaluate(async u => (await fetch(u, { cache: 'no-store' })).ok, '/api/board/mapimg/' + tid + '/' + mapId + '?token=' + encodeURIComponent(old));
   for (const t0 = Date.now(); Date.now() - t0 < 20000 && await srcOk();) await pb.waitForFunction(t => Date.now() > t, Date.now() + 1000);   // until it runs out (a state, polled)
   ok('#398 set-up: Pip\'s file token has run out', !(await srcOk()));
 
@@ -178,7 +179,7 @@ const B = watch.B;
   await pb.waitForFunction(() => { const i = document.querySelector('#bmaps img'); if (!i || !i.complete || !i.naturalWidth) return false;
     const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
     const d = x.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data; return d[0] + d[1] + d[2] > 60; }, null, { timeout: 8000, polling: 250 }).catch(() => {});
-  ok('#398: …and Pip\'s picture shows the map again, with a fresh file token after the old one ran out', await mid(pb) > 60,
+  ok('#398: …and Pip\'s picture shows the map again, also after the page\'s file token ran out', await mid(pb) > 60,
     [await mid(pb), await pb.$eval('#bmaps img', i => [i.src.replace(/token=[^&]+/, 'token=…'), i.dataset.f, i.dataset.err, i.dataset.at, Date.now()])]);
   await su('/api/collections/users', { fileToken: { duration: 180 } }, 'PATCH');
   await db.click('#bpanel [data-act="fogtool"][data-add="1"]'); await db.click('#bpanel [data-act="fogshape"][data-rect="1"]');

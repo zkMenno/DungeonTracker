@@ -650,7 +650,7 @@
   function drawMaps() {
     const box = $('#bmaps'); if (!box) return;
     const want = visibleMaps().slice().sort((a, b) => a.order - b.order);
-    for (const el of [...box.children]) if (el.tagName === 'IMG' && !want.some(m => m.id === el.dataset.id)) el.remove();
+    for (const el of [...box.children]) if (el.tagName === 'IMG' && !want.some(m => m.id === el.dataset.id)) { el.remove(); URL.revokeObjectURL(el.src); }
     want.forEach((m, i) => {
       let el = box.querySelector('img[data-id="' + m.id + '"]');
       if (!el) { el = document.createElement('img'); el.dataset.id = m.id; el.alt = ''; el.draggable = false; el.decoding = 'async'; el.className = 'bmap'; box.appendChild(el); }
@@ -676,7 +676,8 @@
   // pixel under fog or a cover is black (server/board_mapmask.go), so DevTools shows no secret room. The masked copy
   // reloads when what shapes it changes (mapKey: the shown maps' fog and places, the covers, the grid), at most every
   // 2 s: the fog canvas clears at once, the picture under it follows. A busy server (503) is asked again 2 s later.
-  const MASK_EVERY = 2000, TOKEN_AGE = 120000;   // a file token lasts 180 s (PocketBase): a fresh one past 2 minutes
+  // The picture stays on the phone (#1328): see mapPic below.
+  const MASK_EVERY = 2000;
   const boxOf = m => [m.x, m.y, m.x + m.w * m.scale, m.y + m.h * m.scale];
   const meets = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   // only what lies over map m (as the server keys it): a change elsewhere doesn't reload this map
@@ -693,6 +694,31 @@
   let tokenP = null, mapTokFailAt = 0;
   const freshMapToken = () => tokenP || (Date.now() - mapTokFailAt < 10000 ? Promise.resolve(false) : (tokenP = pb.files.getToken({ requestKey: null })
     .then(t => { st.fileToken = t; st.fileTokenAt = Date.now(); return true; }, () => { mapTokFailAt = Date.now(); return false; }).finally(() => { tokenP = null; })));
+  // mapPic(url, wanted) → the picture at url as a Blob. The last one is kept on this device, in a store of this account
+  // (web/sw-register.js dropMaps empties it at every sign-out), but it never shows by itself: the server is asked each
+  // time, with the sign-in in a header and the copy's tag, and only its 304 ("the very same for you, now") lets the copy
+  // through. So a room the DM covered since can't show from an old copy. The copy is read before the request and that very
+  // one is shown: another tab may store a different picture meanwhile. wanted(): still the picture the board asks for;
+  // a late answer isn't kept over a newer one. No store (a private window, a full disk): it loads as if there was none.
+  const MAPS_KEPT = 24, mapStore = () => caches.open('dt-maps-' + st.me), stillMe = () => !!pb.authStore.record && pb.authStore.record.id === st.me;
+  async function mapPic(url, wanted) {
+    let store = null, tag = '', copy = null;
+    try { store = await mapStore(); const hit = await store.match(url); if (hit) { tag = hit.headers.get('ETag') || ''; copy = await hit.blob(); } } catch (_) { tag = ''; }
+    const r = await fetch(url, { cache: 'no-store', headers: Object.assign({ Authorization: pb.authStore.token }, tag && copy ? { 'If-None-Match': tag } : {}) });
+    if (!stillMe()) throw new Error('another account');
+    if (r.status === 304 && copy) return copy;
+    if (store && [401, 403, 404].includes(r.status)) store.delete(url).catch(() => {});
+    if (r.status !== 200) throw new Error('map ' + r.status);
+    const pic = await r.blob(), now = r.headers.get('ETag');
+    if (store && now && wanted() && stillMe()) (async () => {
+      await store.put(url, new Response(pic, { headers: { ETag: now, 'Content-Type': pic.type } }));
+      const ks = await store.keys(); await Promise.all(ks.slice(0, Math.max(0, ks.length - MAPS_KEPT)).map(k => store.delete(k)));
+      if (!stillMe()) window.dropMaps();
+    })().catch(() => {});
+    return pic;
+  }
+  // the copies of this table's maps that aren't in ids go: a map deleted or hidden, or (none given) a table that says no
+  const dropCopies = async ids => { try { const s = await mapStore(); for (const k of await s.keys()) { const m = new URL(k.url).pathname.split('/'); if (m[4] === TID && !ids.includes(m[5])) await s.delete(k); } } catch (_) {} };
   const again = (el, m, ms) => setTimeout(() => { if (el.isConnected) mapSrc(el, st.maps.find(x => x.id === m.id) || m); }, ms);
   // Far maps load light (#692): a map's picture is fetched only once the map is on or near the screen (within a third
   // of the screen around it), and one under 300 px across on screen takes the 2048 px copy. A picture once loaded stays
@@ -708,33 +734,30 @@
   let nearT = 0;   // after the view moves: the maps that came near load (at most every 120 ms while it pans)
   const nearSoon = () => { if (!nearT) nearT = setTimeout(() => { nearT = 0; for (const el of document.querySelectorAll('#bmaps img')) { const m = st.maps.find(x => x.id === el.dataset.id); if (m) mapSrc(el, m); } }, 120); };
   function mapSrc(el, m) {
-    if (!st.fileToken) return;
     const need = mapNeed(m); if (!need) return;
     const big = need === 'big' || (el.dataset.big === '1' && m.file), file = big ? m.file : m.small;
-    if (st.isDm) {
-      if (el.dataset.f !== file) { el.src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, file, { token: st.fileToken }); el.dataset.f = file; if (big) el.dataset.big = '1'; }
-      return;
-    }
-    const want = file + ':' + mapKey(m);
+    const want = st.isDm ? file : file + ':' + mapKey(m);   // the DM's picture is the stored file: fog and covers don't change it
     if (el.dataset.f === want) return;
-    const wait = (+el.dataset.at || 0) + MASK_EVERY - Date.now();
+    const wait = st.isDm && !el.dataset.err ? 0 : (+el.dataset.at || 0) + MASK_EVERY - Date.now();
     if (wait > 0) { if (!el.dataset.later) { el.dataset.later = '1'; setTimeout(() => { delete el.dataset.later; if (el.isConnected) mapSrc(el, st.maps.find(x => x.id === m.id) || m); }, wait); } return; }
-    if (Date.now() - (st.fileTokenAt || 0) > TOKEN_AGE) { freshMapToken().then(ok => ok ? mapSrc(el, st.maps.find(x => x.id === m.id) || m) : again(el, m, 10000)); return; }
     el.dataset.f = want; el.dataset.at = String(Date.now()); if (big) el.dataset.big = '1';
-    const url = '/api/board/mapimg/' + TID + '/' + m.id + '?' + (!big ? 's=small&' : '') + 'k=' + want.split(':')[1] + '&token=' + encodeURIComponent(st.fileToken);
     // loaded aside first: the picture on the board stays until the new one is there (never a broken one meanwhile).
-    // A failure (the server busy: 503; a token that ran out) is asked again with a fresh token, 2, 4, 8… s apart, up to 6 times.
-    const im = new Image();
-    im.onload = () => { if (el.dataset.f === want) { el.src = url; delete el.dataset.err; } };
-    im.onerror = () => {
-      if (el.dataset.f !== want) return;
+    // A failure (the server busy: 503; no line) is asked again 2, 4, 8… s apart, up to 6 times.
+    const wanted = () => el.isConnected && el.dataset.f === want;
+    const failed = () => {
+      if (!wanted()) return;
       const n = el.dataset.err && el.dataset.err.split('|')[0] === want ? +el.dataset.err.split('|')[1] + 1 : 1;
       if (n > 6) return;
       const back = MASK_EVERY * Math.pow(2, n - 1);   // the throttle above holds every redraw back until then too
-      el.dataset.err = want + '|' + n; el.dataset.f = ''; el.dataset.at = String(Date.now() + back - MASK_EVERY); st.fileTokenAt = 0;
+      el.dataset.err = want + '|' + n; el.dataset.f = ''; el.dataset.at = String(Date.now() + back - MASK_EVERY);
       again(el, m, back);
     };
-    im.src = url;
+    mapPic('/api/board/mapimg/' + TID + '/' + m.id + (big ? '' : '?s=small'), wanted).then(pic => {
+      const url = URL.createObjectURL(pic), im = new Image();
+      im.onload = () => { if (!wanted()) { URL.revokeObjectURL(url); return; } const was = el.src; el.src = url; delete el.dataset.err; URL.revokeObjectURL(was); };
+      im.onerror = () => { URL.revokeObjectURL(url); failed(); };
+      im.src = url;
+    }).catch(failed);
   }
   let gridLine = 0, gridKey = '';
   function gridMask(g, sq) {
@@ -1682,14 +1705,15 @@
       st.fileToken = token; st.fileTokenAt = Date.now();
       st.maps = list.map(m => ({ id: m.id, collectionId: m.collectionId, file: m.file, small: m.small, w: +m.w || 1, h: +m.h || 1, x: +m.x || 0, y: +m.y || 0, scale: +m.scale || 1, order: +m.order || 0, hidden: !!m.hidden, name: typeof m.name === 'string' ? m.name : '',
         walls: (wl[m.id] || {}).walls || [], lights: (wl[m.id] || {}).lights || [] }));   // (web/board-walls.js draws them)
+      dropCopies(st.maps.map(m => m.id));
     } catch (_) { /* kept as they were; the next reconnect reads them again */ }
     drawAll(); if (st.panel === 'maps') paintPanel();
     fxEmit('maps', {});
   }
   // File tokens (#394): PocketBase's run out after about 3 minutes, and pictures that appear later (a new portrait, an
   // enemy's picture) need a live one. tokenOld: ours is older than 90 s (and no failed ask in the last 10 s); a fresh
-  // one comes from freshMapToken above (#525: one route for maps and token pictures), then the tokens are drawn again.
-  // picKey: a picture's address without its token. (The maps get theirs from readMaps, which asks for a new one.)
+  // one comes from freshMapToken above (#525: one request at a time), then the tokens are drawn again.
+  // picKey: a picture's address without its token. (The maps need none since #1328: mapPic.)
   const TOKEN_MS = 90000;
   const tokenOld = () => (!st.fileToken || Date.now() - st.fileTokenAt > TOKEN_MS) && Date.now() - mapTokFailAt > 10000;
   const picKey = u => String(u || '').replace(/([?&])token=[^&]*&?/, '$1').replace(/[?&]$/, '');
@@ -2911,8 +2935,11 @@
   // large picture (a far map shows its small one on the board, #692). Above-left of the finger, flipped to stay on
   // screen; the mouse never gets one (the pointer doesn't hide the spot). No motion: it follows the finger 1:1.
   const LOUPE = 120, LOUPE_Z = 3;
+  // the large picture: the board's own when that is the large one (#1328), else the stored file (the DM's only)
+  const bigPic = m => { const el = document.querySelector('#bmaps img[data-id="' + m.id + '"]');
+    return el && el.src && el.naturalWidth >= m.w ? el.src : pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, m.file, { token: st.fileToken }); };
   function loupeWarm() {   // the large picture fetched when line-up starts, so the first touch shows it (review nit)
-    const m = st.maps.find(x => x.id === st.lineup); if (m && m.file && st.fileToken && 'ontouchstart' in window) (new Image()).src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, m.file, { token: st.fileToken }); }
+    const m = st.maps.find(x => x.id === st.lineup); if (m && m.file && st.fileToken && 'ontouchstart' in window) (new Image()).src = bigPic(m); }
   function loupeOff() { const el = $('#bloupe'); if (el) el.hidden = true; }
   function loupeCorner(m, e) {   // the handle's corner, the map's bottom right, not the finger's middle
     const c = toScreen(m.x + m.w * m.scale, m.y + m.h * m.scale); loupe(c.x, c.y, m, e.clientX, e.clientY); }
@@ -2925,7 +2952,7 @@
     const z = st.view.z * LOUPE_Z, g = G(), sq = g.sq, R = LOUPE / z, inner = el.firstChild, img = inner.firstChild, grid = inner.lastChild;
     inner.style.transform = 'translate(' + LOUPE / 2 + 'px,' + LOUPE / 2 + 'px) rotate(' + ((st.view.r || 0) * 90) + 'deg) scale(' + z + ') translate(' + (-w.x) + 'px,' + (-w.y) + 'px)';
     if (m && m.file && st.fileToken) {
-      const src = pb.files.getURL({ id: m.id, collectionId: m.collectionId, collectionName: 'board_maps' }, m.file, { token: st.fileToken });
+      const src = bigPic(m);
       if (img.dataset.src !== src) { img.src = src; img.dataset.src = src; }
       img.hidden = false; img.style.transform = 'translate(' + m.x + 'px,' + m.y + 'px)'; img.style.width = (m.w * m.scale) + 'px'; img.style.height = (m.h * m.scale) + 'px';
     } else img.hidden = true;
@@ -3530,7 +3557,7 @@
     try { await readTable(); await readBoard(); }
     catch (e) {
       if (isTablet() && refused(e)) { await new Promise(r => setTimeout(r, 2000)); try { await boardRead(); location.reload(); } catch (e2) { if (refused(e2)) screenOut(); else fail('{{board.fail.offline}}'); } return; }
-      if (e && (e.status === 404 || e.status === 403)) { fail('{{board.fail.notYours}}'); return; }
+      if (e && (e.status === 404 || e.status === 403)) { dropCopies([]); fail('{{board.fail.notYours}}'); return; }
       if (e && e.status === 401) { location.href = '/?next=' + encodeURIComponent(here()); return; }
       fail('{{board.fail.offline}}'); return;
     }

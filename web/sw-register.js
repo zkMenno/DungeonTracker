@@ -329,7 +329,7 @@ window.loginCheck = (pb, opts) => {
 // else. Wiped: the offline copies of sheets (sheet-cache-, sheet-at-), the list, the last sheet, trackers and notes
 // kept here (…-play-…, …-notes-…, also those of shared and try-out sheets), unsent and failed notes, the DM's saved
 // foes and switches, the account's settings (dt-prefs, #699), and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>), the campaign names, board views,
-// the sync card's reminders and the "later" notes, and this tab's sessionStorage (#396). Kept: the device's settings
+// the sync card's reminders and the "later" notes, this tab's sessionStorage (#396), and the map pictures (#1328). Kept: the device's settings
 // (looks, light or dark, dice sets, custom sounds: Menno 27 Nov, "settings all stay") and the app files. Nothing on
 // the server changes.
 // The account mark (localStorage dt-account: the record id of the account whose data this is) stays after every
@@ -394,9 +394,15 @@ window.loginCheck = (pb, opts) => {
     try {
       keys().filter(k => isData(k) && !keep.has(k)).forEach(k => localStorage.removeItem(k));
     } catch (_) {}
-    wipeSession(keep);
+    wipeSession(keep); window.dropMaps();
   };
   const authId = v => { try { const a = JSON.parse(v); return (a && a.token && a.record && a.record.id) || null; } catch (_) { return null; } };
+  // The map pictures kept on this device (#1328, web/board.js mapPic): a store per account, "dt-maps-<record id>".
+  // dropMaps(keep): every one goes but that account's. Each wipe empties them all, and every page that opens drops those
+  // of anyone not signed in now: a login that ended without a wipe, a tab of an older version, a device that became a
+  // table screen or stopped being one.
+  window.dropMaps = keep => { try { caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('dt-maps-') && k !== 'dt-maps-' + keep).map(k => caches.delete(k)))).catch(() => {}); } catch (_) {} };
+  try { window.dropMaps(authId(localStorage.getItem('pocketbase_auth'))); } catch (_) {}
   const playerPage = () => { const p = location.pathname;
     return p === '/' || p === '/dm' || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p)
       || /^\/board(?:\/|$)/.test(p); };   // a map board shows the DM's controls and the table's board (#316, review J6)
