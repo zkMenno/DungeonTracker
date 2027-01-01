@@ -6,7 +6,9 @@
 /* ── DM screen (/dm, web/dm.js) ──────────────────────────────────────────────────────────────────────────
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
 .dmintro,.dmlistmsg{margin:0}
-#dm:has(>.dmload){min-height:100dvh;align-content:start}   /* while it loads the footer waits below the screen, so nothing in sight jumps (#1213) */
+.dmmain:has(>#dm>.dmload){min-height:100dvh;align-content:start}   /* while it loads the footer waits below the screen, so nothing in sight jumps (#1213) */
+#dm:has(>.dmload){display:contents}
+body:has(#dm>.dmload) .bgdice{visibility:hidden}   /* they stand by the page's height, which isn't known yet (#1327) */
 /* the first screen (#1213): a card per campaign. Its picture has the same room as the icon under it, so nothing moves when
    it comes in: beside the words on a phone, a banner over them from 720 px. The link covers the whole card. */
 .dmlisth{margin:0;font-family:var(--f-display);font-size:var(--fs-title);line-height:1.2}
@@ -64,9 +66,9 @@
 .dmcols-rolls{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
 }
 /* the side menu (web/home.css .homelayout) from 1100 px, as on the account page: the table card and the open tab at its
-   right. The menu says "DM Tools", so the page title is for screen readers only (on a phone the table's name is the title, #1077) */
+   right. The menu says "DM Tools", so the page title is for screen readers only (on a phone the table's name is the title, #1077), and while the page loads, since a campaign is what opens mostly (#1327) */
 @media (max-width:719px),(min-width:68.75em){
-body.dmtabbed .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body:is(.dmtabbed,:has(#dm>.dmload)) .dmmain>.pagetitle{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 @media (min-width:68.75em){
 .dmlayout{grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr;gap:var(--dmgap) 32px}

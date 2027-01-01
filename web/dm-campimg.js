@@ -12,7 +12,7 @@
 // o: {pb, esc, secH, failText, table() (the table showing), root, repaint()}. Texts: src/text/home.json "dm.campimg".
 (() => {
   window.DMCampImg = { init(o) {
-    const S = { tid: '', known: false, rec: null, at: 0, renew: false, big: '', small: '', busy: false, ask: false, msg: '', bad: false, use: '', focus: null, reads: 0, asks: 0 };
+    const S = { tid: '', known: false, rec: null, at: 0, renew: false, big: '', small: '', busy: false, ask: false, msg: '', bad: false, use: '', focus: null, reads: 0, asks: 0, early: null };
     const TOKEN_AGE = 120000;   // a file token lasts about 3 minutes: older than this, a new one before the picture is drawn again (as board.js fileTokenAt)
     const say = (t, bad) => { S.msg = t; S.bad = !!bad; o.repaint(); };
     // the upload itself: the server's error is thrown as it is (the uploader turns it into the player's message)
@@ -34,14 +34,22 @@
     // the storage line: the caller's own numbers; also each time Settings shows (dm.js), since pictures are added in other
     // tabs too. Only the newest answer counts, and a failed read leaves the number (#1304)
     const usage = () => { const n = ++S.asks; return window.Uploader.usage(o.pb).then(u => { if (n !== S.asks || !u) return; S.use = u.text; o.repaint(); }); };
+    const read = id => o.pb.collection('table_pics').getList(1, 1, { filter: o.pb.filter('table = {:t}', { t: id }), fields: 'id,collectionId,collectionName,file,small', requestKey: null }).then(l => l.items[0] || null);
+    // #1327: asked beside the page's list of campaigns, so the first paint knows if there is a picture and keeps its room
+    // (the cards dropped by 184 px when it came). load() goes on with this same read. A slow or failed one holds nothing up
+    function peek(id){
+      const p = read(id); S.early = { id, p };
+      return Promise.race([p.then(r => { if (S.early && S.early.p === p) Object.assign(S, { tid: id, rec: r, known: !r }); }, () => {}), new Promise(go => setTimeout(go, 1000))]);
+    }
     // the picture of the table showing (the records API: table_pics' rule lets its DM and the seated co-DM read it)
     async function load(){
-      const t = o.table(), n = ++S.reads; S.tid = t ? t.id : ''; S.known = false; S.rec = null; S.big = S.small = ''; S.ask = false; S.msg = '';
+      const t = o.table(), n = ++S.reads, e = t && S.early && S.early.id === t.id ? S.early.p : null; S.early = null;
+      if (!e || S.tid !== t.id) { S.tid = t ? t.id : ''; S.known = false; S.rec = null; }
+      S.big = S.small = ''; S.ask = false; S.msg = '';
       if (!t) return o.repaint();
       usage();
       try {
-        const l = await o.pb.collection('table_pics').getList(1, 1, { filter: o.pb.filter('table = {:t}', { t: t.id }), fields: 'id,collectionId,collectionName,file,small', requestKey: null });
-        const r = l.items[0]; if (n !== S.reads) return;   // only the newest read counts: a slow first one took a fresh upload's picture away again (#1213)
+        const r = await (e || read(t.id)); if (n !== S.reads) return;   // only the newest read counts: a slow first one took a fresh upload's picture away again (#1213)
         S.rec = r || null; if (r) await urls();
       } catch (_) { /* the painting stays up: the rest of the screen still works */ }
       if (n === S.reads) S.known = true;
@@ -56,7 +64,7 @@
     // drawn again with a token that is getting old (a picture no longer in the browser's cache would fail): a new one,
     // then drawn once more
     function keepFresh(){
-      if (!S.rec || S.renew || Date.now() - S.at < TOKEN_AGE) return;
+      if (!S.rec || !S.known || S.renew || Date.now() - S.at < TOKEN_AGE) return;
       S.renew = true; setTimeout(() => urls().then(o.repaint, () => {}).finally(() => { S.renew = false; }));
     }
     async function remove(){
@@ -68,8 +76,10 @@
       S.busy = false; o.repaint();
     }
     // the banner on the header: decorative (the table's name is right under it)
-    const banner = () => (keepFresh(), S.big && S.tid === (o.table() || {}).id) ? '<div class="campban dmban"><img src="' + o.esc(S.big) + '" alt="" decoding="async"></div>'
-      : '<div class="campban dmban artban' + (S.known && S.tid === (o.table() || {}).id ? ' ' + window.artBanner(o.table()) : '') + '"></div>';   // no picture of their own: a painting (#1215); an empty strip while that isn't known yet, so nothing jumps
+    // (a picture that is still on its way: its room, empty; o.had: the list of campaigns showed one, #1327)
+    const mine = () => S.tid === (o.table() || {}).id;
+    const banner = () => !(S.known && mine()) && !(S.big && mine()) && (mine() && S.rec || o.had((o.table() || {}).id)) ? '<div class="campban dmban"></div>' : (keepFresh(), S.big && mine()) ? '<div class="campban dmban"><img src="' + o.esc(S.big) + '" alt="" decoding="async"></div>'
+      : '<div class="campban dmban artban' + (S.known && mine() ? ' ' + window.artBanner(o.table()) : '') + '"></div>';   // no picture of their own: a painting (#1215); an empty strip while that isn't known yet, so nothing jumps
     function card(){
       const has = !!S.big, b = S.busy ? ' disabled aria-busy="true"' : '';
       if (zone.contains(document.activeElement)) S.focus = document.activeElement;
@@ -90,6 +100,6 @@
       else if (b.id === 'dmcampno') { S.ask = false; o.repaint(); const n = document.getElementById('dmcampdel'); if (n) n.focus(); }
       else if (b.id === 'dmcampyes') remove();
     });
-    return { banner, card, load, usage };
+    return { banner, card, load, usage, peek };
   } };
 })();

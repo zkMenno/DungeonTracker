@@ -29,7 +29,7 @@
     } catch (_) { B.err = '{{plain:home.dm.foes.bookFailed}}'; }
     B.load = '';
     const el = document.querySelector('#foebres');   // typing: only the results (a full repaint would drop focus from the search box)
-    if (el && S.book.ed === ed && B.data[ed] && document.activeElement && document.activeElement.id === 'foebq') el.innerHTML = bookRows(); else H.repaint();
+    if (el && S.book.ed === ed && B.data[ed] && document.activeElement && document.activeElement.id === 'foebq') { el.innerHTML = bookRows(); if (B.q.trim()) H.inSight(document.activeElement, el.querySelector('.foetype')); } else H.repaint();
   }
   const found = () => {
     const B = S.book, D = B.data[B.ed]; if (!D) return [];
