@@ -323,6 +323,7 @@ for what, r in (('its whole order', put4(P, [J, G, K], 1)), ('one row with a typ
     check('…a device that slept sends ' + what + ': 409, it is over, and nothing changes', over(r, W) and so() == was and pub(tk, T4) == {}, [r, so()])
 r1, r2, r3 = put4(Q, [J]), end4(Q), req('POST', '/api/tables/turns', {'table': T4, 'turns': None}, ti); r4 = req('POST', '/api/tables/turns', {'table': T4, 'turns': {'since': Q, 'round': 1, 'cur': 0, 'list': [{'n': 'Pip', 't': 1}]}}, ti)
 check('…an order or an End of an older fight, also from an old page, leaves it alone', over(r1, W) and over(r2, W) and over(r4, W) and so() == was and pub(tk, T4) == {}, [r1, r2, r3, r4, so()])
+r5, r6 = put4(Q, [J, G], 1, goon=W - 5, **{'from': [5]}), end4(Q, **{'from': [5]}); check('…nor does an unsent Go on, New fight or End of an older fight that never knew of it', over(r5, W) and over(r6, W) and so() == was and pub(tk, T4) == {}, [r5, r6, so()])
 r = put4(P, [J, G, K], 1, tok=tj, goon=W); check('…a player can\'t go on with it', r[0] == 404 and so() == was, r)
 s, r = put4(P, [J, G, K], 1, dm={'kept': W}, goon=W, **{'from': [P]}); A4 = r['turns']['at']; g = dmget(tk, T4)[1]
 check('Go on: the same fight runs, in round 3, and the order says that it was kept', s == 200 and pub(tk, T4)['since'] == P and pub(tk, T4)['round'] == 3 and pub(tk, T4)['cur'] == 1 and g.get('kept') == W and 'paused' not in g and 'kept' not in json.dumps(pub(tk, T4)), [r, g])

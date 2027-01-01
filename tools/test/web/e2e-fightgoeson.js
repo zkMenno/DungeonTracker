@@ -117,6 +117,13 @@ const B = watch.B, { ok, call, until } = watch;
   await l.evaluate(t => { const k = 'dm-turns-' + t, o = JSON.parse(localStorage.getItem(k)); o.at -= 2 * 3600000; localStorage.setItem(k, JSON.stringify(o)); }, tid); await l.goto('about:blank'); await l.unroute('**/api/tables/turns'); await open(l);
   ok('a Go on that waited for over an hour: the button again', await until(l, () => !!document.querySelector('#dmgoon')) && !await turns(), await turns()); await l.click('#dmgoon'); await settled(async () => await turns());
 
+  // ── the same old press, and since then a whole new fight of the co-DM that is paused now ──
+  await week(); await until(l, () => !!document.querySelector('#dmgoon')); await l.route('**/api/tables/turns', r => r.abort()); await l.click('#dmgoon'); await until(l, () => !!document.querySelector('#dmend')); await l.goto('about:blank'); await l.unroute('**/api/tables/turns');
+  await until(c, () => !!document.querySelector('#dmgoon')); await c.click('#dmfight'); await settled(async () => await turns()); await init(p, 5); await init(c, 5); await until(c, () => document.querySelectorAll('#dmturns .dmturnl li').length >= 2); await settled(async () => ((await fight()).turns_dm || { list: [] }).list.length >= 2);
+  await week(); const newer = (await fight()).turns_dm; await open(l);
+  ok('an old Go on, and since then another fight that is paused now: the old one doesn\'t come back, the newer one stays', await until(l, () => !!document.querySelector('#dmgoon') && !document.querySelector('#dmend')) && !await turns() && JSON.stringify((await fight()).turns_dm) === JSON.stringify(newer), [newer, await turns()]);
+  await l.click('#dmgoon'); ok('…and the button gives the newer one', await settled(async () => { const v = await turns(); return v && v.since === newer.since; }), await turns());
+
   // ── New fight wins ──
   await week(); await until(c, () => !!document.querySelector('#dmgoon')); await c.goto('about:blank'); const fresh = await page({ cookies: [], origins: laptop.origins.map(o => Object.assign({}, o, { localStorage: o.localStorage.filter(x => !/^dm-/.test(x.name)) })) }, { width: 1280, height: 900 });
   await open(fresh); await until(fresh, () => !!document.querySelector('#dmgoon')); await until(l, () => !!document.querySelector('#dmgoon'));
