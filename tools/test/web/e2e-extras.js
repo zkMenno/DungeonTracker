@@ -1,7 +1,7 @@
 // Map mode extras (#346; the project doc claude/map-mode-parity.md, "Extras on top"): prompts that come to the right
 // phone, never the whole table. Pip's player (a phone, touch) with the sheet open, Corwin's player (a laptop) on the
 // board, and the DM (a laptop) at a code table with a fight: one goblin.
-//   1. Your turn on your phone: the DM's order starts on Corwin with Pip next: Pip's sheet shows "You're next" and
+//   1. Your turn on your phone: nobody is called before the DM's first Next turn; then, Corwin's turn with Pip next: Pip's sheet shows "You're next" and
 //      buzzes once (navigator.vibrate, recorded here), Corwin's board shows "Your turn!" and buzzes twice; the DM's
 //      board shows nothing. Next turn: Pip's sheet "Your turn!". A Hidden enemy's turn showing up between two of Pip's
 //      turns ("A hidden figure") never buzzes "You're next" a second time. ☰ → Your turn alerts → Off: no banner, no

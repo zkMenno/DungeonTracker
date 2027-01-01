@@ -158,6 +158,8 @@ const B = watch.B, { ok, call } = watch;
     ok('…the strip: "Round 1, Pip’s turn"', await stripSays(d, /^Round 1, Pip’s turn$/));
     ok('#1334. …and the banner says how far he may move, as the card under it does', await until(a, () => { const s = document.querySelector('#turnalert.mine .small'), m = document.querySelector('#bmove'); return !!s && /^Your move: 6 squares$/.test(s.textContent) && s.textContent === m.textContent; }), await text(a, '#turnalert'));
     await a.screenshot({ path: watch.shot('boardturnbar-yourturn-390.png') });
+    const cardSeen = () => a.evaluate(() => getComputedStyle(document.querySelector('.btitle')).opacity);
+    { const under = await cardSeen(); await a.click('#turnalert .x'); ok('#1334. the title card is out of sight under the banner and back when it closes', under === '0' && await cardSeen() === '1', under); }
 
     // 16: an enemy's turn: the DM Tools line; a Hidden seat's turn: none, the seat's name to the DM only
     await d.click('#bturnbar [data-act=turnnext]');
@@ -229,6 +231,7 @@ const B = watch.B, { ok, call } = watch;
     await d.click('#bturnbar [data-act=turnback]'); await stripSays(d, /Archpriest/); for (let i = 0; i < 4; i++) { const k = await text(d, '#bturnbar .btbround'); if (/Pip/.test(k)) break; await d.click('#bturnbar [data-act=turnback]'); await until(d, k => document.querySelector('.btbround').textContent !== k && !document.querySelector('[data-act=turnback]').disabled, k); }
     await until(tab, () => /Pip/.test(document.querySelector('#bround').textContent)); await tab.setViewportSize({ width: 390, height: 844 }); await tab.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     { const g = await gap(tab); ok('#1334. the table screen on a phone: 8 px at least between the title card (three lines) and the no-map note', g.h > 0 && g.gap >= 8 && await shown(tab, '#bmove'), g); }
+    ok('#1334. …and its dots have no condition icons', await tab.evaluate(() => document.querySelector('#btokens').classList.contains('dots') && getComputedStyle(document.querySelector('.btok[data-id="skel1"] .bconds')).display === 'none'));
     await tab.screenshot({ path: watch.shot('boardturnbar-tablescreen-390.png') }); await tab.setViewportSize({ width: 1024, height: 768 });
     { const cdp = await a.context().newCDPSession(a); await cdp.send('Page.enable'); await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await a.setViewportSize({ width: 320, height: 640 });
       await a.evaluate(() => { const e = document.querySelector('#turnalert'); if (e) e.remove(); }); await a.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));

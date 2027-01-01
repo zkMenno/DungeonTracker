@@ -96,6 +96,14 @@ check('a whole order is stored as sent, marked full, with the server\'s time', g
 check('no dm: null (old pages)', u.checkDmOrder(undefined, turns, NOW) === null && u.checkDmOrder(null, turns, NOW) === null);
 check('no fight (turns null): null', u.checkDmOrder(dm(), null, NOW) === null);
 check('{long: true}: kept as {since, long}', JSON.stringify(u.checkDmOrder({ long: true }, turns, NOW)) === JSON.stringify({ since: SINCE, long: true }));
+// #1234: a fight that went on after a break
+check('#1234: kept goes along, also with long', u.checkDmOrder(dm({ kept: NOW - 9 }), turns, NOW).kept === NOW - 9 && JSON.stringify(u.checkDmOrder({ long: true, kept: 5 }, turns, NOW)) === JSON.stringify({ since: SINCE, long: true, kept: 5 }) && !('kept' in good));
+check('…refused when it is no time', [0, -1, 1.5, '5', null, true].every(kept => refused(dm({ kept })) && refused({ long: true, kept })));
+{ const row = (k, c) => Object.assign({ k: c ? 'c:' + c : 'm:' + k, n: k, t: 1 }, c ? { c } : {}), O = cur => ({ since: 1, cur, list: [row('a', 'A'), row('orc'), row('b', 'B'), row('elf')] });
+  const go = (cur, out) => { const o = u.seatedRows(O(cur), c => !out.includes(c)); return o.list.map((x, i) => x.n + (i === o.cur ? '*' : '')).join(); };
+  check('#1234: who left goes from the order, the turn stays or passes to the next row', go(0, 'A') === 'orc*,b,elf' && go(1, 'A') === 'orc*,b,elf' && go(2, 'B') === 'a,orc,elf*' && go(3, 'AB') === 'orc,elf*', [go(0, 'A'), go(1, 'A'), go(2, 'B'), go(3, 'AB')]);
+  const last = u.seatedRows({ cur: 1, list: [row('orc'), row('b', 'B')] }, () => false), none = u.seatedRows({ cur: 0, list: [row('b', 'B')] }, () => false), same = O(2);
+  check('…the last row: back to the first; nobody left: empty; all here: the same', last.cur === 0 && last.list.length === 1 && none.cur === 0 && !none.list.length && u.seatedRows(same, () => true) === same); }
 check('refused: 41 rows', refused(dm({ list: Array.from({ length: 41 }, (_, i) => ({ k: 'm:r' + i, n: 'R' + i, t: 1 })) })));
 check('…40 rows fit', !refused(dm({ list: Array.from({ length: 40 }, (_, i) => ({ k: 'm:r' + i, n: 'R' + i, t: 1 })) })));
 check('refused: past 3800 bytes', refused(dm({ list: Array.from({ length: 40 }, (_, i) => ({ k: 'm:' + 'é'.repeat(40) + i, n: 'R' + i, t: 1 })) })));
