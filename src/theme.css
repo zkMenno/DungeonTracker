@@ -121,7 +121,7 @@ html{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,
 .upzone .uphint,.upzone .upmsg{margin:0;text-wrap:pretty;overflow-wrap:anywhere}
 .upzone .upmsg:empty{display:none}
 .upzone .upmsg.bad{color:var(--hp)}
-.uppaste{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:16px;color:var(--muted);
+.uppaste{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:var(--fs-ui);color:var(--muted);
   cursor:text;-webkit-user-select:text;user-select:text}
 .uppaste:empty::before{content:attr(data-ph)}
 @media (hover:none),(pointer:coarse){.upzone .uphint{display:none}}
