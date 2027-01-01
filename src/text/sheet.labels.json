@@ -730,6 +730,8 @@
     "delete": "Button: Delete",
     "added": "Text: Added.",
     "notesAreFullDelete": "Text: Notes are full. Delete a few old ones first.",
+    "goneMeanwhile": "Notes: in the open editor, when Save found the note deleted on another device (or by the DM)",
+    "saveAsNew": "Button: in that editor, instead of Save: keep the words as a new note",
     "couldnTSaveThat": "Text: Couldn’t save that note, so it’s back in the box. Try again.",
     "pinnedByDm": "Party log: a chip on an entry the campaign's DM pinned (pinned entries come first)",
     "editedByDm": "Party log: an entry the campaign's DM corrected"
