@@ -1071,7 +1071,7 @@ function drawCampaigns(list, me, row) {
       ${who ? `<p class="small campwho">${who}</p>` : ''}
       ${k.others.length ? `<p class="camplbl small muted">{{home.camps.shared}}</p><div class="list">${k.others.map(row).join('')}</div>` : ''}</section>`;
   }), yours = cards.filter(k => k.rank).length;
-  box.innerHTML = html.slice(0, yours).join('') + dmCard() + (html.length > yours ? '<h2 class="camprest">{{home.camps.notJoined}}</h2>' : '') + html.slice(yours).join('');
+  box.innerHTML = html.slice(0, yours).join('') + dmCard() + (loadLists.tables && html.length > yours ? '<h2 class="camprest">{{home.camps.notJoined}}</h2>' : '') + html.slice(yours).join('');
 }
 // Refresh: each of your characters (up to 10, a quarter of the account's 40 D&D Beyond reads in 10 minutes: ⭐ and your own order first) read from D&D Beyond again, one request at a
 // time (POST /api/ddb/campaign/<id>), then the lists drawn again. A character that joined a campaign since it was
