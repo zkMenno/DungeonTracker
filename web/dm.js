@@ -214,8 +214,10 @@
       if (st.sending === id || leftBusy.has(id)) { st.later = v; if (fresh) start(); return; }
       adoptRead(id, v, force);
     };
-    st.unsub.push(window.follow(pb, 'tables', id, { have: !!fresh, fields: 'id,turns', on: e => got(e.record),
-      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (alive()) got(r); start(); }, e => {
+    // the co-DM named or taken off on another screen (#1304): the seats are read again, and with them the choice in Settings
+    let coId; const coMoved = r => { if (!r || co() || r.codm === coId || !st.cur || st.cur.id !== id) return; coId = r.codm; offLook(200); };
+    st.unsub.push(window.follow(pb, 'tables', id, { have: !!fresh, fields: 'id,turns,codm', on: e => { got(e.record); coMoved(e.record); },
+      read: alive => pb.collection('tables').getOne(id, { fields: 'id,turns,codm', requestKey: null }).then(r => { if (alive()) { got(r); coMoved(r); } start(); }, e => {
         if (st.take === got && st.cur && st.cur.id === id && mayPass(e)) missLater(); start(); return false; }) }));
     if (fresh) got({ turns: st.cur.turns || (st.cur.ended && Object.assign({ since: 0 }, st.cur.ended)) });   // the turn (or the last fight's end note) as the table list brought it (have: no start read): the load's read of the DM's order (#863)
   }
@@ -251,10 +253,10 @@
     const t = st.cur, asked = st.offAsk; if (!t) return; let n = null;
     try { n = ((await api('/api/tables')).tables || []).find(x => x.id === t.id); } catch (_) { return false; }
     if (!st.cur || st.cur.id !== t.id) return;
-    const who = l => (l || []).map(m => m.character + m.name).sort().join(), moved = !!n && who(n.members) !== who(st.cur.members);
+    const who = l => (l || []).map(m => m.character + m.name + !!m.co + !!m.unv).sort().join(), moved = !!n && who(n.members) !== who(st.cur.members);
     if (n) { st.cur.members = n.members; for (const c of Object.keys(asked)) if (!seatedHere(c)) st.off[t.id + c] = asked[c]; }
     loadSeats(); if (moved && !co()) loadParty(); paintSeats(); paintTurns(); turnsSend();   // (a chest's ping comes here too: the same people, the same sheets)
-    const card = moved && $('#dmcodm'); if (card) keepFocus(() => { card.outerHTML = codmCard(); });   // (the co-DM choice, #1236; the same people: an open list stays open)
+    if (moved && !st.naming) keepFocus(() => { swap('dmtable', tableCard); swap('dmcodm', codmCard); });   // (the ✕ buttons, #1304, and the co-DM choice, #1236; the same people: an open list stays open)
   }
   // A character that isn't at the table any more has no row in the turn order (#1265; at: its newest roll or typed number).
   // This list of seats may be older than a player who just sat down, so the seats are read once more before the row goes; it
@@ -499,9 +501,9 @@
     // verified yet (a verified one is in the campaign on D&D Beyond and stays)
     const camp = t.kind === 'campaign' && !!t.code, kickable = camp ? (t.members || []).filter(m => m.unv) : (t.members || []);
     const code = t.kind === 'code' || camp ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(t.code) + '</code>'
-        + '<button type="button" class="btn small" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
-        + (kickable.length ? '<div class="dmkick"><span class="small muted dmkickl">' + (camp ? '{{server.join.removeLabel}}' : '{{home.dm.remove}}') + '</span>' + kickable.map(m => '<button type="button" class="btn small" data-kick="' + esc(m.character) + '" data-name="' + esc(m.name) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + ask + '</div>' : '';
-    return '<section class="card dmtable">' + secH('🔑', '{{home.dm.tableTitle}}') + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
+        + '<button type="button" class="btn small" id="dmtcopy" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
+        + (kickable.length ? '<div class="dmkick"><span class="small muted dmkickl">' + (camp ? '{{server.join.removeLabel}}' : '{{home.dm.remove}}') + '</span>' + kickable.map(m => '<button type="button" class="btn small" id="dmkick-' + esc(m.character) + '" data-kick="' + esc(m.character) + '" data-name="' + esc(m.name) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + ask + '</div>' : '';
+    return '<section class="card dmtable" id="dmtable">' + secH('🔑', '{{home.dm.tableTitle}}') + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
   }
   // Quick campaign: a code table with you as its DM (POST /api/tables {name, dm: true}); it opens at once
   function makeCard(){
@@ -1198,7 +1200,7 @@
   // shows tab k (a tap, ← →, a link inside the page or the address changing); nothing slides
   function showTab(k, focus){
     if (!tabOk(k) || !st.cur) return;
-    const was = st.tab; st.tab = k;
+    const was = st.tab; st.tab = k; if (k === 'settings' && was !== k) campimg.usage();
     if (k === 'npcs') npcs.open(); else if (k === 'party') journal.open(); else if (k === 'items') items.open();
     if (k === 'rolls' && st.dice) st.dice = false;   // the tray is in the tab itself now
     if (location.hash.slice(1) !== k) try { history.replaceState(null, '', location.pathname + location.search + '#' + k); } catch (_) {}

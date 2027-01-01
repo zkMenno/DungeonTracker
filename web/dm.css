@@ -474,7 +474,7 @@ details.dmbecome:not([open]){gap:0}
 .dmcalll { margin: 6px 0 0; display: grid; gap: 4px; }
 .dmcall { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-radius: 12px; border: 1px dashed var(--line); }
 .dmcall .dmtn { flex: 1; } .dmcall .dminit { flex: none; box-sizing: border-box; padding: 12px 6px; }   /* the name takes the room, the 3-digit box keeps its size (#368) */
-@media (max-width:15em){ .dmcall { flex-wrap: wrap; } .dmcall .dmtn { flex-basis: 100%; } .foehpedit{grid-template-columns:minmax(0,1fr)} }   /* large text: a name stands above its box, Damage above Heal, no word breaks (#1273) */
+@media (max-width:15em){ .dmcall { flex-wrap: wrap; } .dmcall .dmtn { flex-basis: 100%; } .foehpedit{grid-template-columns:minmax(0,1fr)} .foeac{white-space:normal} }   /* large text: a name stands above its box, Damage above Heal, no word breaks (#1273) */
 /* the players' Join QR on the DM screen's Board card (#287) */
 .dmjoin{margin-top:10px}
 .dmjoin code{font-size:var(--fs-read);letter-spacing:.08em}

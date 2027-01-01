@@ -8,8 +8,8 @@
 .turnalert.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent),0 8px 24px rgba(0,0,0,.25)}
 .turnalert.pre{opacity:0;transform:translateX(-50%) translateY(-8px)}
 .turnalert .emo{font-size:22px}
-.turnalert .tatxt{display:flex;flex-direction:column;flex:1;line-height:1.25}
-.turnalert .tatxt b{font-size:17px}
+.turnalert .tatxt{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
+.turnalert .tatxt b{font-size:min(var(--fs-read),7vw)}   /* vw: at twice the text size on a 320 px phone a long word pushed the × off the banner */
 .turnalert .x{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer;border-radius:10px}
 .turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }
