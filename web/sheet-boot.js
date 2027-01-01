@@ -982,6 +982,13 @@ function sheetDb(pb, ch, me, mine) {
   // one queued write replaced by f(it), or taken out (null); later() changes the writes after it. Read again each time:
   // a write can join the queue while another one is on its way
   const edit = (id, f, later) => { let past = false; putQueue(queue().map(x => { if (x.qid === id) { past = true; return f(x); } return past && later ? later(x) : x; }).filter(Boolean)); };
+  // op was refused: the writes of its note that still wait were made on top of a text that never got there
+  const passWas = op => { if (!op.was || !op.data || typeof op.data.text !== 'string') return;
+    try { putQueue(queue().map(x => (x.qid !== op.qid && x.op !== 'create' && x.id === op.id && x.was ? Object.assign({}, x, { was: Object.assign({}, x.was, { text: op.was.text }) }) : x))); } catch (_) {} };
+  // the log refused the new note of a clash: its text goes back in the box, or that of the last edit of it that waits (those go too)
+  const giveBack = op => { const more = x => x.op === 'update' && x.id === op.data.id, last = queue().filter(more).pop();
+    try { putQueue(queue().filter(x => !more(x))); } catch (_) {}
+    tell('refused', (last || op).data.text); };
   // does the stored note n clash with op? Then the queue is put right (true: go on with what is first in it now)
   const clash = (op, n) => {
     const now = String(n.text || ''), text = op.data && op.data.text;
@@ -1021,7 +1028,7 @@ function sheetDb(pb, ch, me, mine) {
     sending = op; op.tried = 1; let failed = false, out = false;
     try { await run(op); if (op.qid) try { unqueue(op.qid); } catch (_) {} } catch (e) {   // (qid: pagehide queued it, but the page lived on)
       const a = net(e) ? 'retry' : await authGone(e);
-      if (!a) throw e;
+      if (!a) { passWas(op); throw e; }
       if (e && e.status && e.status < 500) delete op.tried;   // (an answer: it isn't stored)
       // too full to queue it (full, above): the engine gets the network error, as for a refused write
       try { putQueue([qid(op)].concat(queue().filter(x => x.qid !== op.qid))); } catch (_) { full(e); }
@@ -1078,9 +1085,7 @@ function sheetDb(pb, ch, me, mine) {
         const a = await authGone(e); if (a === 'held') return 'held'; if (a === 'retry') break;   // signed out meanwhile: the write stays queued (#390)
         const how = await settled(op, e, q.slice(1), tried); if (how === 'retry') break;
         if (how && op.clash) tell('copy');
-        // refused: the next write of this note was made on top of this one's text, which never got there
-        if (!how && op.was && op.data && typeof op.data.text === 'string') try { edit(op.qid, x => x, x => (x.id === op.id && x.was ? Object.assign({}, x, { was: Object.assign({}, x.was, { text: op.was.text }) }) : x)); } catch (_) {}
-        if (!how && op.clash) tell('refused', op.data.text);
+        if (!how) { if (op.clash) giveBack(op); else passWas(op); }
         if (!how)
         try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, op)); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
       try { unqueue(op.qid); } catch (_) { return 'full'; } } };

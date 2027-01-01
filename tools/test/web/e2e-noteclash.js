@@ -30,7 +30,7 @@ const B = watch.B, rest = ms => new Promise(f => setTimeout(f, ms));
   // through the editor, as a player does
   const type = async (id, text) => { await p.click(`[data-act=noteedit][data-id="${id}"]`); await p.fill('#note-edit', text); await p.click('[data-act=notesave]'); };
   const waits = n => p.waitForFunction(([c, n]) => (JSON.parse(localStorage.getItem('note-queue-' + c)) || []).length === n && !pendingIds.size, [cid, n]);
-  const back = async () => { line = 'ok'; await p.goto('about:blank'); await open(); await p.waitForFunction(c => !(JSON.parse(localStorage.getItem('note-queue-' + c)) || []).length, cid); await rest(600); return texts(); };
+  const back = async () => { line = 'ok'; await p.goto('about:blank'); await open(); await p.waitForFunction(c => !(JSON.parse(localStorage.getItem('note-queue-' + c)) || []).length, cid); await p.evaluate(() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)))); return texts(); };   // (the toasts are out before the queue is empty)
   const same = (x, y) => JSON.stringify(x) === JSON.stringify(y.slice().sort());
 
   let id = await start(); line = 'lost'; await type(id, 'v2 phone'); await waits(1);
@@ -79,7 +79,7 @@ const B = watch.B, rest = ms => new Promise(f => setTimeout(f, ms));
   id = await start(); await p.click(`[data-act=noteedit][data-id="${id}"]`); await laptop.edit(id, { text: 'v3 laptop' }); await p.waitForFunction(() => NOTES[0].text === 'v3 laptop'); line = 'dead';
   await p.fill('#note-edit', 'v2 phone'); await p.click('[data-act=notesave]'); await waits(1); t = await back(); ok('typed in an editor that was open when the newer text came in: both are there', same(t, ['v2 phone', 'v3 laptop']), t);
   // only the session title changed: the old text doesn't go along
-  id = await start(); await p.click(`[data-act=noteedit][data-id="${id}"]`); await laptop.edit(id, { text: 'v3 laptop' }); await p.fill('#note-stitle', 'The Crypt'); await p.click('[data-act=notesave]'); await watch.noteStored(p); await rest(300);
+  id = await start(); await p.click(`[data-act=noteedit][data-id="${id}"]`); await laptop.edit(id, { text: 'v3 laptop' }); await p.fill('#note-stitle', 'The Crypt'); await p.click('[data-act=notesave]'); await watch.noteStored(p);
   n = (await all())[0]; ok('only the session title edited: the newer text stays', n.text === 'v3 laptop' && n.stitle === 'The Crypt', n);
 
   // a session renamed offline changes the title of every note in it: a note changed or deleted elsewhere isn't copied or brought back
@@ -94,9 +94,21 @@ const B = watch.B, rest = ms => new Promise(f => setTimeout(f, ms));
   id = await start(); await ctx.setOffline(true); await type(id, 'v2 phone'); await waits(1); await laptop.edit(id, { text: 'v3 laptop' }); await ctx.setOffline(false); line = 'lost'; await p.evaluate(() => dispatchEvent(new Event('online')));
   await p.waitForFunction(c => (JSON.parse(localStorage.getItem('note-queue-' + c)) || []).some(x => x.tried), cid); for (let i = 0; i < 50 && (await all()).length < 2; i++) await rest(100);
   t = await back(); ok('the new note\'s own answer lost: still one', same(t, ['v2 phone', 'v3 laptop']), t);
-  id = await start(); await ctx.setOffline(true); await type(id, 'v2 phone'); await waits(1); await laptop.edit(id, { text: 'v3 laptop' }); await ctx.setOffline(false);
+  id = await start(); await ctx.setOffline(true); await type(id, 'v2'); await waits(1); await type(id, 'v2 phone'); await waits(2); await laptop.edit(id, { text: 'v3 laptop' }); await ctx.setOffline(false);
   await p.route(/notes\/records$/, r => r.request().method() === 'POST' ? r.fulfill({ status: 400, contentType: 'application/json', body: '{"status":400,"message":"full","data":{}}' }) : r.fallback()); t = await back();
-  ok('a log that is full refuses it: the text is in the box, and the sheet says so', same(t, ['v3 laptop']) && await p.inputValue('#note-text') === 'v2 phone' && toasts.some(x => /couldn.t be added/.test(x)), [t, toasts, await p.inputValue('#note-text')]); await p.unroute(/notes\/records$/);
+  ok('a log that is full refuses it (two edits): the last text is in the box, and the sheet says so', same(t, ['v3 laptop']) && await p.inputValue('#note-text') === 'v2 phone' && toasts.some(x => /couldn.t be added/.test(x)), [t, toasts, await p.inputValue('#note-text')]);
+  await p.click('[data-act=addnote]'); await p.waitForFunction(() => document.querySelector('#note-text').value && !pendingIds.size); await open();
+  ok('…added and refused again: still there after a reload', await p.inputValue('#note-text') === 'v2 phone', await p.inputValue('#note-text')); await p.unroute(/notes\/records$/);
+  {   // a second tab that never showed the text adds a note of its own
+    const p2 = await ctx.newPage(); p2.setDefaultTimeout(40000); watch(p2, errs); await p.evaluate(() => { window.__l = localStorage.getItem(NBACK); localStorage.removeItem(NBACK); });
+    await p2.goto(url); await p2.waitForSelector('#vitals'); await p2.evaluate(() => showTab('notes')); await p.evaluate(() => localStorage.setItem(NBACK, window.__l));
+    await p2.fill('#note-text', 'another note'); await p2.click('[data-act=addnote]'); await p2.waitForFunction(() => NOTES.some(n => n.text === 'another note') && !pendingIds.size); await p2.close(); await open();
+    ok('…and a note added in another tab doesn\'t throw it away', await p.inputValue('#note-text') === 'v2 phone', await p.inputValue('#note-text')); await p.fill('#note-text', '');
+  }
+  // online: an edit is refused while the next one of the same note waits behind it. Nobody else changed the note
+  id = await start(); await p.route(/notes\/records\/\w+$/, async r => { if (r.request().method() !== 'PATCH' || !/refused/.test(r.request().postData())) return r.fallback(); await rest(1500); await r.fulfill({ status: 400, contentType: 'application/json', body: '{"status":400,"message":"no","data":{}}' }); });
+  await type(id, 'refused'); await p.evaluate(id => { notesStore.update(id, { text: 'v2b' }).catch(() => {}); }, id); await waits(0); for (let i = 0; i < 100 && (await texts())[0] !== 'v2b'; i++) await rest(100);
+  ok('an edit refused online with the next one behind it: that one goes to the note itself', same(await texts(), ['v2b']) && !toasts.length, [await texts(), toasts]); await p.unroute(/notes\/records\/\w+$/);
 
   // an older version's queued edit (without the note as it was) goes as it did
   id = await start(); await p.goto(B + '/help'); await p.evaluate(([c, id]) => localStorage.setItem('note-queue-' + c, JSON.stringify([{ op: 'update', id, data: { text: 'old page' } }])), [cid, id]); await open(); await p.waitForFunction(c => !(JSON.parse(localStorage.getItem('note-queue-' + c)) || []).length, cid);

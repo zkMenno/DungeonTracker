@@ -182,11 +182,20 @@ window.noteClash = (what, text) => {
 };
 // (kept under a note-queue- name, so Sign out counts it as not saved, web/sw-register.js unsent)
 const NBACK = 'note-queue-back-' + ((window.SHEET.character || {}).id || DATA.id);
+// backShown: those that this tab put in its box. Only they go (backDone), once the note is saved or the box emptied:
+// another tab's box can hold others
+let backShown = [];
 function noteInBox(text){
+  backShown.push(text);
   const add = old => [text, old].filter(Boolean).join('\n\n'), box = noteScope === 'own' && $('#note-text');
   if (box) box.value = add(box.value); else noteBack = { k: 'own', text: add(noteBack && noteBack.k === 'own' ? noteBack.text : '') };
 }
-document.addEventListener('input', e => { if (e.target && e.target.id === 'note-text' && noteScope === 'own' && !e.target.value.trim()) ls.del(NBACK); });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'note-text' && noteScope === 'own' && !e.target.value.trim()) backDone(); });
+function backDone(){
+  if (!backShown.length) return;
+  const left = (ls.get(NBACK) || []).filter(t => !backShown.includes(t)); backShown = [];
+  if (left.length) ls.set(NBACK, left); else ls.del(NBACK);
+}
 // status line under the composer
 function noteMsg(t){ const m = $('#notemsg'); if (m) m.textContent = t; }
 // Saves the composer's note to the page db (or this device without one). On failure the text goes back in the box.
@@ -196,9 +205,8 @@ async function addNote(){
   const k = noteScope, ta = $('#note-text'); const text = ta.value.trim(); if (!text) { ta.focus(); return; }
   const st = $('#sesstitle'); if (st) sessTitle = st.value;   // the title as typed; it stays for the next note of this session
   // "Added." goes after 1.5 s, unless a "Couldn't save" took its place meanwhile (that one stays)
-  if (k === 'own') ls.del(NBACK);
   ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(() => { const m = $('#notemsg'); if (m && m.textContent === '{{plain:sheet.notes.added}}') noteMsg(''); }, 1500);
-  try { await notesStore.add(Object.assign({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}, curTitle().trim() ? {stitle: curTitle().trim().slice(0, 80)} : {})); }
+  try { await notesStore.add(Object.assign({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}, curTitle().trim() ? {stitle: curTitle().trim().slice(0, 80)} : {})); if (k === 'own') backDone(); }
   catch(e){ if (noteScope !== k) { noteBack = { k, text }; return; }   // never in the other log's box: a private note could go to the party
     const box = $('#note-text'); if (box && !box.value) box.value = text;   // (looked up again: the page may be drawn anew meanwhile)
     noteMsg(e && e.code==='quota_exceeded' ? '{{plain:sheet.notes.notesAreFullDelete}}' : '{{plain:sheet.notes.couldnTSaveThat}}'); }
