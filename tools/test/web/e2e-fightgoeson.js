@@ -33,6 +33,8 @@ const B = watch.B, { ok, call, until } = watch;
   const settled = async f => { for (let i = 0; i < 100; i++) { if (await f()) return true; await d.waitForTimeout(100); } return false; };
   // a week goes by: every time moved back, the rolls gone, the clean-up run
   const week = async () => {
+    // (each open DM screen has followed the fight first: a real break comes 6 quiet hours after the last press)
+    for (const x of all) if (await x.$('#dmturns')) await until(x, () => !!document.querySelector('#dmend'));
     const w = Date.now() - 7 * 86400000, v = await turns(), f = await fight();
     await admin('/api/collections/tables/records/' + tid, { turns: Object.assign({}, v, { at: w }) }); await admin('/api/collections/foe_fights/records/' + f.id, { turns_dm: Object.assign({}, f.turns_dm, { at: w }) });
     for (const r of (await admin('/api/collections/roll_feeds/records?filter=' + encodeURIComponent('table="' + tid + '"'))).items) await admin('/api/collections/roll_feeds/records/' + r.id, { rolls: [], oldest: 0 });
