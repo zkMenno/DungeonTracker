@@ -358,11 +358,24 @@ function syncResetNote(keys, a, b){
   // unequipped, attuned; §2 GEAR): any sync clears those marks, so items follow D&D Beyond (Menno, 17 Nov: a spear
   // unequipped here stayed off the sheet through every sync while D&D Beyond had it equipped)
   const gearIds = [...new Set(ids.concat(VIEW ? [] : Object.keys(GEAR || {})))];
+  // grew: the items added here (use names) that D&D Beyond lists more of after this sync: typed in, or bought (addTyped)
+  const M = syncPart(a, b, keys), many = n => (M.inventory || []).filter(i => itemKey(i.name) === itemKey(n)).reduce((t, i) => t + (i.qty || 1), 0);
+  const grew = [...new Set(ADDED.filter(x => many(x.inv.name) > ddbQty(x.inv.name)).map(x => useKey(x.inv.name)))];
   const gear = {}; (b.inventory || []).forEach(i => { if (gearIds.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
   // hpUp: how much the HP max grows (or shrinks) with what came in, without Usage's HP, so the damage taken here stays (#95)
-  // (whatever moved the max: Level, Ability scores, Features such as Tough, an item; review 12 Nov)
-  let hpUp = 0; if (!keys.has('hp')) try { const o = syncPart(a, b, keys); hpUp = derive(o).hpMax - derive(JSON.parse(JSON.stringify(a))).hpMax; } catch (_) { hpUp = 0; }
-  return { groups: [...keys].filter(k => !/^i:/.test(k)), ids, names, gear, hpUp: Number.isFinite(hpUp) ? hpUp : 0 };
+  // (whatever moved the max: Level, Ability scores, Features such as Tough, an item; review 12 Nov; with the item effects
+  // turned on here, on added items too: +4 Constitution makes a new level worth 2 HP more, #1275)
+  let hpUp = 0; if (!keys.has('hp')) try { const max = c => { c = Object.assign({}, c, { inventory: (c.inventory || []).concat(ADDED.map(x => x.inv)) }); c.fxMods = itemFxMods(c.inventory, fxIfx(), c.mods); return derive(c).hpMax; }; hpUp = max(M) - max(JSON.parse(JSON.stringify(a))); } catch (_) { hpUp = 0; }
+  return { groups: [...keys].filter(k => !/^i:/.test(k)), ids, names: [...new Set(names.concat(grew))], grew, gear, hpUp: Number.isFinite(hpUp) ? hpUp : 0 };
+}
+// An added item that was partly used and then typed into D&D Beyond with what was left counts once (#1276: 3 given, 1 used,
+// 2 typed in made 5). The uses of the names in grew come off the added entries of m (a clean addm, changed in place)
+// before a sync sets them to 0, and keepAdded (§2) decides on what is left. An entry that goes leaves a tombstone:
+// another device still has it with its full count, and wouldn't drop it by itself.
+function addTyped(m, spent, grew, qty){
+  addSpend(m, spent, {}, grew);
+  const now = Date.now(), kept = Object.fromEntries(keepAdded(addRows(m), qty).map(b => [b.inv.id, b]));
+  addRows(m).filter(b => grew.includes(useKey(b.inv.name))).forEach(b => { const id = b.inv.id; m[id] = kept[id] ? Object.assign({}, m[id], { had: kept[id].had }) : { gone: now }; });
 }
 // Applies a reset note p to tracker s (a copy is fine) with the fresh values f (freshState()): what the picked parts
 // own takes D&D Beyond's numbers, the rest stays. 'hp' resets HP, temporary HP and death saves (Level alone moves
@@ -405,8 +418,9 @@ function syncReset(s, p, f){
   names.forEach(n => { if (n in s.spent) s.spent[n] = 0; });
   return s;
 }
-// What a sync does with the values played here: {to: [{what, here, ddb}] (these change), stay: [{what, here}]}, each
-// with its key k and bare value n after the sync (syncVals). keys:
+// What a sync does with the values played here: {to: [{what, here, ddb}] (these change), stay: [{what, here}],
+// typed: [[name, how many]]} (added items that count as typed in from now on, #1276), each value with its key k and bare
+// value n after the sync (syncVals). keys:
 // the picked lines (null: the complete start-over), a: the stored character, b: D&D Beyond's (#1235).
 // Every value is worked out three times by the same code (syncVals): as the last sync left it, as it is here, and as
 // it will be: the tracker reset by syncReset, on the character that this pick stores. Changed here since the last sync:
@@ -415,14 +429,20 @@ function syncReset(s, p, f){
 function syncPlay(keys, every, a, b){
   const f = freshState(), own = keys && syncOwn(keys, every), copy = x => JSON.parse(JSON.stringify(x));
   const M = own && !every ? syncPart(a, b, keys) : copy(b), L = syncRead(copy(M)), A = syncRead(copy(a));
-  let added = ADDED;
+  let added = ADDED, typed = [];
   if (!own) { const m = copy(S.addm || {}); addSpend(m, S.spent, {}); added = addRows(m); }   // (a new sync time takes the uses into the added items, §2 ADDM0)
+  // (as the reload does it: what D&D Beyond lists now goes first, §2 addClean, then the uses come off, syncPartApply)
+  else { const m = Object.fromEntries(keepAdded(ADDED, L.qty).map(x => [x.inv.id, copy(x)])); addTyped(m, S.spent, syncResetNote(own, a, b).grew, L.qty); added = addRows(m);
+    // typed: the added items that count as typed in from now on, with how many of them are left here
+    const count = (l, n) => l.filter(i => useKey(i.name) === n).reduce((t, i) => t + (i.qty || 0), 0), mine = DATA.inventory.filter(i => ADDED.some(x => x.inv.id === i.id)), stays = added.map(x => x.inv);
+    typed = [...new Set(mine.filter(i => !stays.some(x => x.id === i.id)).map(i => useKey(i.name)))].map(n => [n, count(mine, n) - Math.max(0, (S.spent || {})[n] || 0) - count(stays, n)]).filter(x => x[1] > 0); }
   const sum = (inv, n) => inv.filter(i => useKey(i.name) === n).reduce((t, i) => t + (n === 'Ball Bearings' ? 1 : i.qty || 0), 0);
   const inB = new Set((b.inventory || []).map(i => String(i.id))), mark = id => own && !inB.has(id) && GEAR[id] || {};   // marks go for every item D&D Beyond still lists
   const given = i => { const c = DATA.inventory.find(x => x.id === i.id), o = DDB_INV.find(x => x.id === i.id); return o ? Math.max(0, (o.qty || 0) - ((GEAR[String(i.id)] || {}).lost || 0) - (c ? c.qty || 0 : 0)) : 0; };   // (given to someone in the party)
   const inv2 = M.inventory.map(i => Object.assign({}, i, { qty: Math.max(0, (i.qty || 0) - (mark(String(i.id)).lost || 0) - given(i)) })).concat(keepAdded(added, L.qty).map(x => x.inv));
   // HP and the maximums with the items as they will be: an amulet unequipped here is on again (mergeAdded, §2)
-  const M2 = Object.assign(copy(M), { inventory: inv2.filter(i => i.qty > 0 || !(M.inventory.find(x => x.id === i.id) || {}).qty).map(i => { const g = mark(String(i.id)); return Object.assign({}, i, 'eq' in g ? { equipped: g.eq } : {}, 'at' in g && i.attune ? { attuned: !!g.at } : {}); }), fxMods: DATA.fxMods });
+  const M2 = Object.assign(copy(M), { inventory: inv2.filter(i => i.qty > 0 || !(M.inventory.find(x => x.id === i.id) || {}).qty).map(i => { const g = mark(String(i.id)); return Object.assign({}, i, 'eq' in g ? { equipped: g.eq } : {}, 'at' in g && i.attune ? { attuned: !!g.at } : {}); }) });
+  M2.fxMods = itemFxMods(M2.inventory, fxIfx(), M2.mods);   // (an item dropped here comes back with its effect, #1275)
   M2.goneDefs = M.inventory.filter(i => !M2.inventory.some(x => x.id === i.id)).map(i => i.defId);
   const L2 = syncRead(M2); ['hp', 'hpMax', 'hitDice', 'max'].forEach(k => { L[k] = L2[k]; });
   const now = { hpMax: D.hpMax, hitDice: D.hitDice, max: r => r.max, res: () => true };
@@ -440,7 +460,7 @@ function syncPlay(keys, every, a, b){
   const to = [], stay = [], none = '{{plain:menu.sync.none}}';
   here.forEach((x, k) => { const o = was.get(k), z = then.get(k), v = z ? z.v : none; if (o && o.v === x.v) return;
     if (z && z.n === x.n) stay.push({ k, n: x.n, what: x.what, here: x.v }); else if (v !== x.v) to.push({ k, n: z ? z.n : '', what: x.what, here: x.v, ddb: v }); });
-  return { to, stay };
+  return { to, stay, typed };
 }
 // The values a player changes at the table, of tracker s: a Map key → {what, v (as shown), n (the bare value)}. R: the
 // character's maximums, left(name): how many of an item, flag(id, fact, field): equipped / attuned, pets: its companions.
@@ -470,12 +490,13 @@ function syncVals(s, R, left, flag, pets){
 }
 // ...as the box on top of the pick window
 function syncPlayHtml(r){
-  if (!r.to.length && !r.stay.length) return '';
+  if (!r.to.length && !r.stay.length && !r.typed.length) return '';
   return '<section class="pkplay"><h4>{{menu.sync.playTitle}}</h4>'
     + (r.stay.length ? '<p class="pkstay"><b>{{menu.sync.playStays}}</b> ' + esc(syncAnd(r.stay.map(x => x.what + (x.here === '' ? '' : ' (' + x.here + ')')))) + '</p>' : '')   // (first: a long list below never hides it)
     + (r.to.length ? '<p class="pkkey">{{menu.sync.playKey}}</p><ul class="pkto">'
       + r.to.map(x => '<li><b>' + esc(x.what) + '</b><span class="pkv"><span>' + esc(x.here) + '</span> → <b>' + esc(x.ddb) + '</b></span></li>').join('') + '</ul>'
-      : '<p>{{menu.sync.playSafe}}</p>') + '</section>';
+      : '<p>{{menu.sync.playSafe}}</p>')
+    + (r.typed.length ? '<p class="pktyped">{{menu.sync.playTyped list=' + esc(syncAnd(r.typed.map(([n, q]) => n + ' (' + q + ')'))) + '}}</p>' : '') + '</section>';
 }
 // After the reload of a sync of some parts (this device, your own sheet): the tracker's values for what came in take
 // D&D Beyond's (freshState, §3), as a full sync would for them; the rest stays. A picked item's drop or unequip
@@ -494,9 +515,10 @@ function syncPartApply(){
   const g = new Set(p.groups || []), kept = ls.get(SKEY);
   // (Level alone moves the HP by p.hpUp: from the saved HP, not from what the page load held within the new maximum)
   if (!g.has('hp') && kept && kept.stamp === DATA.syncedAt && Number.isFinite(kept.hp)) S.hp = kept.hp;
+  if (Array.isArray(p.grew) && p.grew.length) { const m = cloneState(S.addm); addTyped(m, S.spent, p.grew.map(String), ddbQty); S.addm = addClean(m); S.added = addRows(S.addm, true); }
   syncReset(S, p, freshState());
   // the marks on items first, then the maximum, then HP: an amulet that is on again counts (third review, 31 Dec)
-  if (gearMoved() || fxMoved()) { GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, #627)
+  if (addedMoved() || gearMoved() || fxMoved()) { ADDED = addRows(S.addm); GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }   // (fxMoved: item effects, #627)
   [S, S.base].forEach(s => { if (s && typeof s.hp === 'number') s.hp = g.has('hp') ? D.hpCur : Math.min(s.hp, D.hpMax); });
   save();
 }
