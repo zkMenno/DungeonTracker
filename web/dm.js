@@ -490,7 +490,7 @@
     // verified yet (a verified one is in the campaign on D&D Beyond and stays)
     const camp = t.kind === 'campaign' && !!t.code, kickable = camp ? (t.members || []).filter(m => m.unv) : (t.members || []);
     const code = t.kind === 'code' || camp ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(t.code) + '</code>'
-        + '<button type="button" class="btn small" id="dmcopy" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
+        + '<button type="button" class="btn small" id="dmtcopy" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
         + (kickable.length ? '<div class="dmkick"><span class="small muted dmkickl">' + (camp ? '{{server.join.removeLabel}}' : '{{home.dm.remove}}') + '</span>' + kickable.map(m => '<button type="button" class="btn small" id="dmkick-' + esc(m.character) + '" data-kick="' + esc(m.character) + '" data-name="' + esc(m.name) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + ask + '</div>' : '';
     return '<section class="card dmtable" id="dmtable">' + secH('🔑', '{{home.dm.tableTitle}}') + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
   }
