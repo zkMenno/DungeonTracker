@@ -188,7 +188,7 @@ window.busyRetry = async (fn, onWait, giveUp) => {
 //   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
 //   (and any held by an open tab) · hold(id): this tab shows that sheet · held(id): an open tab (this one included) shows it
 // Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
-// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -since, -part and -syncsec, -ui-,
+// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -since, -sent, -part and -syncsec, -ui-,
 // -notes-cache- and the sync card's dt-sync-…-<id> (#146: those stayed until sign-out); on Remove also its -surge-
 // table, its notes still queued (note-queue-, note-failed-), the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
 // the server isn't done twice). Pruned, a character with changes not sent yet keeps them (its -dirty mark is set);
@@ -224,7 +224,7 @@ window.sheetCache = (() => {
     if (!/^\d{1,12}$/.test(String(ddb || ''))) ddb = null;
     // the prefix is a pack id (bare, trial-brute, a module's own…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
     // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
-    const re = ddb && new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-since|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
+    const re = ddb && new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-since|-sent|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
       + (keepUnsent ? '' : '|surge-' + ddb + '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // on Remove only: the surge table (only a sync brings it back, review 2 Dec) and the old local notes with their marks
     // also the sync card's marks for it (dt-sync-<what>-<id>, §21) and, on Remove, its notes still queued or kept aside
     // as refused (note-queue-<record id>, note-failed-: a deleted character's writes can never land), as Sign out does (#146)
@@ -329,7 +329,7 @@ window.loginCheck = (pb, opts) => {
 // else. Wiped: the offline copies of sheets (sheet-cache-, sheet-at-), the list, the last sheet, trackers and notes
 // kept here (…-play-…, …-notes-…, also those of shared and try-out sheets), unsent and failed notes, the DM's saved
 // foes and switches, the account's settings (dt-prefs, #699), and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>), the campaign names, board views,
-// the sync card's reminders and the "later" notes, and this tab's sessionStorage (#396). Kept: the device's settings
+// the sync card's reminders and the "later" notes, this tab's sessionStorage (#396), and the map pictures (#1328). Kept: the device's settings
 // (looks, light or dark, dice sets, custom sounds: Menno 27 Nov, "settings all stay") and the app files. Nothing on
 // the server changes.
 // The account mark (localStorage dt-account: the record id of the account whose data this is) stays after every
@@ -358,7 +358,7 @@ window.loginCheck = (pb, opts) => {
   // they are the account's now, not the device's (D6; the device's looks and dice above stay: since slice B the
   // account's own values cover them on its sheets, and claimLocal's flag keeps them out of another account's seed)
   const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-|prefs$)|dt-prefs$)/.test(k)
-    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-|heard-)/.test(k)
+    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-|heard-|kept-|inits-)/.test(k)
     || /^(camp-names|verify-later|private-seat-later|home-tab|dt-board-back|dt-pref-last)$/.test(k) || /^(dt-board-view-|dt-sync-|dt-gifts-)/.test(k);
   // this tab's sessionStorage (reload markers, a sheet summary kept over a sync, a toast waiting): all of it, except the
   // staff sign-in of Site admin (dt-staff, its own login with its own sign-out, web/admin.js)
@@ -394,9 +394,15 @@ window.loginCheck = (pb, opts) => {
     try {
       keys().filter(k => isData(k) && !keep.has(k)).forEach(k => localStorage.removeItem(k));
     } catch (_) {}
-    wipeSession(keep);
+    wipeSession(keep); window.dropMaps();
   };
   const authId = v => { try { const a = JSON.parse(v); return (a && a.token && a.record && a.record.id) || null; } catch (_) { return null; } };
+  // The map pictures kept on this device (#1328, web/board.js mapPic): a store per account, "dt-maps-<record id>".
+  // dropMaps(keep): every one goes but that account's. Each wipe empties them all, and every page that opens drops those
+  // of anyone not signed in now: a login that ended without a wipe, a tab of an older version, a device that became a
+  // table screen or stopped being one.
+  window.dropMaps = keep => { try { caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('dt-maps-') && k !== 'dt-maps-' + keep).map(k => caches.delete(k)))).catch(() => {}); } catch (_) {} };
+  try { window.dropMaps(authId(localStorage.getItem('pocketbase_auth'))); } catch (_) {}
   const playerPage = () => { const p = location.pathname;
     return p === '/' || p === '/dm' || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p)
       || /^\/board(?:\/|$)/.test(p); };   // a map board shows the DM's controls and the table's board (#316, review J6)
