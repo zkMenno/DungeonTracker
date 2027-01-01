@@ -87,6 +87,8 @@
     "disadvantage": "with disadvantage",
     "close": "Close",
     "step1DidIt": "<b>🎯 Step 1: Did it hit?</b> Meet or beat the target’s AC.",
+    "step1Miss": "<b>🎯 Step 1: It missed.</b>",
+    "missUnless": "Damage only if the DM says it hit.",
     "aNatural20Always": "A natural 20 always hits.",
     "weaponToo": "On a hit, add your weapon’s damage.",
     "aNatural1Always": "A natural 1 always misses.",
