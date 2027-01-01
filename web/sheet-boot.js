@@ -284,14 +284,15 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // Treasure chests (#297, engine §23d; routes: server/pb_hooks/chests.pb.js): the owner's sheet at a table only.
     // watch(table, cb): cb(chests) now, on every ping on dt/chests/<table> (server/live_pings.go; the ping carries
     // nothing) and after a reconnect, as handouts() above; returns a function that stops it. open and pick send this
-    // character; each answers {chest}. A refusal keeps the last list (the next ping or reconnect reads again).
+    // character; each answers {chest}. A refusal keeps the last list (the next ping or reconnect reads again;
+    // after a 429 the sheet does so itself, 15 s later).
     chests: mine && !visitor ? {
       // off: this character doesn't sit at the table any more (a 404; a seat that goes pings too, #1265)
       watch(id, cb, off) {
         let live = true, timer = null, busy = false, again = false;
         const read = () => { if (busy) { again = true; return; } busy = true;
           pb.send('/api/chests?table=' + encodeURIComponent(id) + '&char=' + encodeURIComponent(ch.id), { requestKey: null })
-            .then(r => { if (live) cb((r && r.chests) || []); }, e => { if (live && e && e.status === 404 && off) off(); })
+            .then(r => { if (live) cb((r && r.chests) || []); }, e => { if (live && e && e.status === 404 && off) off(); else if (live && e && e.status === 429) { clearTimeout(timer); timer = setTimeout(read, 15000); } })   // 429: many tabs of one account in a busy minute (#1331); read again, or this list stays old
             .finally(() => { busy = false; if (again && live) { again = false; read(); } }); };
         const soon = () => { clearTimeout(timer); timer = setTimeout(read, 120); };
         read();
