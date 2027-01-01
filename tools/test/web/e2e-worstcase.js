@@ -87,9 +87,15 @@ const B = watch.B, MAIL = watch.MAIL;
   await d.fill('#dmlink', 'https://www.dndbeyond.com/campaigns/900200001'); await d.click('#dmcheck'); await d.waitForSelector('#dmcodev');
   const T = (await api('/api/collections/tables/records?filter=' + encodeURIComponent("campaign='900200001'"), { headers: S })).items[0];
   await api('/api/collections/tables/records/' + T.id, { method: 'PATCH', headers: S, body: JSON.stringify({ name: 'The Long Winter Campaign of the Hollow Crown and Many Names' }) });
+  // the DM check reads two seats, the last used first. Another test on this server can leave seats without a saved D&D
+  // Beyond answer, and unused seats come in any order: this test's own is the last used (#1298)
+  const seat = (await api('/api/collections/memberships/records?filter=' + encodeURIComponent("table='" + T.id + "' && character='" + cid + "'"), { headers: S })).items[0];
+  await api('/api/collections/memberships/records/' + seat.id, { method: 'PATCH', headers: S, body: JSON.stringify({ last: new Date().toISOString().replace('T', ' ') }) });
   const claim = (await api('/api/collections/dm_claims/records?sort=-created&filter=' + encodeURIComponent("table='" + T.id + "'"), { headers: S })).items[0];
   await api('/api/collections/dm_claims/records/' + claim.id, { method: 'PATCH', headers: S, body: JSON.stringify({ code: 'DM-FIXT01' }) });
-  await d.click('#dmcheck'); await d.waitForSelector('#dmtray', { timeout: 15000, state: 'attached' }); await d.waitForTimeout(800);
+  await d.click('#dmcheck'); const dm = await d.waitForSelector('#dmtray', { timeout: 15000, state: 'attached' }).then(() => true, () => false);
+  if (!dm) { ok('(set-up) the DM check makes them the DM', false, await d.$$eval('.dmmsg', l => l.map(e => e.textContent))); return b.close(); }
+  await d.waitForTimeout(800);
   { const o = await overflow(d); ok('DM screen: long table and character names fit 320 px (header and Overview)', !o.wide && !o.bad.length, o); }
   await dmTab(d, 'party');
   { const o = await overflow(d); ok('…and in the Party tab (#357)', !o.wide && !o.bad.length, o); }
