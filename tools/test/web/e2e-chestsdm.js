@@ -251,5 +251,9 @@ const OUT = process.env.OUT || '/tmp/verify';
       ok('…Create: the new campaign opens, no form left', await tables() === n0 + 1 && !(await d.$('#chform')));
     }
     ok('no page errors (the DM\'s and the co-DM\'s screens, Pip\'s sheet)', !d.errs.length && !c.errs.length && !p.errs.length, [d.errs.slice(0, 3), c.errs.slice(0, 3), p.errs.slice(0, 3)]);
+    // a read refused for too many in a minute (#1331): the card reads again by itself
+    { let no = 0; await d.route('**/api/chests?*', r => no++ ? r.continue() : r.fulfill({ status: 429, contentType: 'application/json', body: '{"status":429,"message":"x","data":{}}' }));
+      const made = await call(d, '/api/chests', { table: new URL(d.url()).searchParams.get('table'), op: 'save', name: 'Late loot', mode: 'party', items: [{ k: 'srd', item: { name: 'Bag of Holding', filter: 'Wondrous item' }, qty: 1 }] });
+      ok('a refused read (429): the new chest still comes, without another change', made.s === 200 && await d.waitForSelector('[data-chest="' + made.j.chest.id + '"]', { timeout: 25000 }).then(() => true, () => false) && no > 1, [made.s, no]); await d.unroute('**/api/chests?*'); }
   } finally { await b.close(); }
 })().catch(e => { console.log('FAIL ' + e.message); process.exitCode = 1; });

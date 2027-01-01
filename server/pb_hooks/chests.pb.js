@@ -18,10 +18,11 @@
 // (server/live_pings.go) to whoever the read rule lets see it. Each handler require()s its helpers.
 
 routerAdd("GET", "/api/chests", (e) => {
-  const C = require(`${__hooks}/chests_utils.js`), me = e.auth.id, T = C.table($app, String(e.request.url.query().get("table") || ""));
+  const C = require(`${__hooks}/chests_utils.js`), me = e.auth.id;
   // a read budget of its own: 120 reads a minute an account, so one member can't spin the database with this list.
   // Its own key, so reads don't eat the write budget above; swept by save-rl: (table_utils.js)
   if (!require(`${__hooks}/table_utils.js`).allowSave("chests-read", me)) throw new TooManyRequestsError("{{plain:server.chest.slowDown}}");
+  const T = C.table($app, String(e.request.url.query().get("table") || ""));
   if (!T) throw new NotFoundError("{{plain:server.chest.gone}}");
   const dm = C.dmLike($app, T, me);
   if (!dm) { try { $app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: T.id, me }); } catch (_) { throw new NotFoundError("{{plain:server.chest.gone}}"); } }

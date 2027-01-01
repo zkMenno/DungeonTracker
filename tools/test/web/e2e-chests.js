@@ -18,7 +18,7 @@
 // drawn through chTake, as the routes would answer it) at 320, 390 and 1280 px, light and dark.
 // Run: node tools/test/web/e2e-chests.js [server URL], or through bash tools/verify.sh e2e-chests.
 const { chromium } = require('playwright'), watch = require('./watch'), { execFileSync } = require('child_process'), path = require('path');
-const { ok, call, until } = watch;
+const { ok, call, until, B } = watch;
 (async () => {
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now(), PHONE = { width: 390, height: 844 };
@@ -191,6 +191,12 @@ const { ok, call, until } = watch;
       ok('…a 40-character name fits at ' + vw + ' px', await a1.evaluate(() => { const r = document.querySelector('.geartoast').getBoundingClientRect(), b = document.querySelector('.geartoast button').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && b.right <= r.right && b.height >= 44 && r.height <= 60; })); } }
   const errs = [a1, a2, c, d].flatMap(p => p.errs).filter(e => !/net::ERR_INTERNET_DISCONNECTED|Failed to fetch|ERR_NETWORK|offline/i.test(e));
   ok('no page errors', !errs.length, errs.slice(0, 5));
+  // A read the server refuses for too many in a minute (#1331: every tab of an account counts): the sheet reads again by itself
+  await c.goto(B + '/'); await c.click('#mine .ch a.open'); await c.waitForSelector('#vitals'); await until(c, id => CH.table === id && !CH.first, tid);   // (Corwin's player was on Pip's sheet)
+  { let no = 0; await c.route('**/api/chests?*', r => no++ ? r.continue() : r.fulfill({ status: 429, contentType: 'application/json', body: '{"status":429,"message":"x","data":{}}' }));
+    const id = (await call(d, '/api/chests', { table: tid, op: 'save', name: 'Late loot', mode: 'party', items: [item('Potion of Healing', 1)] })).j.chest.id;
+    await call(d, '/api/chests', { table: tid, op: 'place', id });
+    ok('a refused read (429): the placed chest still comes, without another change', await until(c, id => !!document.querySelector('#chestbox [data-chest="' + id + '"]'), id, 25000) && no > 1, no); await c.unroute('**/api/chests?*'); }
   console.log('shots: ' + shots.join(' '));
   await b.close();
 })().catch(e => { console.log('FAIL crashed: ' + (e && e.stack || e)); process.exit(1); });
