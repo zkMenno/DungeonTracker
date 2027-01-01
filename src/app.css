@@ -2564,7 +2564,7 @@ details.use[open] > summary > .chip{display:none}   /* (open: the summary is jus
 .roll .dicetip:active{filter:brightness(1.1)}
 .roll .dicetip:focus-visible{outline:2px solid var(--brass);outline-offset:3px;box-shadow:0 0 0 2px var(--brass)}
 @container (max-width:20.5rem){ .againbtns .aglong{display:none} .againbtns .agshort{display:inline} }
-@container (max-width:16.7rem){ .againbtns .btn{font-size:var(--fs-ui);padding-inline:6px} }   /* 320 px phones: "⬇️ Disadvantage" whole */   /* phones: "With disadvantage" needs ~175 px a button */
+@container (max-width:16.7rem){ .againbtns .btn{font-size:var(--fs-small);padding-inline:6px} }   /* 320 px phones: "⬇️ Disadvantage" whole */   /* phones: "With disadvantage" needs ~175 px a button */
 /* ☰ → Dice rolling: the "Ask about advantage every time" switch row, under the three choices */
 .askadv{margin-top:10px}
 .askadv .sw::after{content:"";position:absolute;inset:-7px -4px}   /* a 44 px tap area round the 30 px switch */
@@ -3103,6 +3103,7 @@ body:has(.turnstrip) #verifynudge{visibility:hidden}   /* and Verify to join for
 .ownerr:empty{min-height:0;margin:0}
 .ownnote{margin:8px 0 0;color:var(--muted);font-size:var(--fs-read)}
 .owncard .nextrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.owncard .nextrow .btn{min-height:var(--tap)}
 .owncard .nextrow .btn:active{transform:scale(.97)}
 .srmark.own{color:var(--brass)}
 @media (prefers-reduced-motion:no-preference){ .owncard{animation:ownin var(--t-menu) var(--ease-out)} @keyframes ownin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}} }

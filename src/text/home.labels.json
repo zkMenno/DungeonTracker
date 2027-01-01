@@ -1179,6 +1179,7 @@
     "verifyToJoin": "Card: button on a character of yours that isn’t verified yet",
     "atTable": "Card: the other players at the table ({names} = their characters)",
     "nobodyElse": "Card: no other player at the table",
+    "notJoined": "Campaigns tab: title over the campaigns where none of your characters is verified yet",
     "notSeatedYet": "Card: none of your characters here is verified yet",
     "shared": "Card: label over the other players’ sheets you can open",
     "youDm": "Card: you run this campaign",
