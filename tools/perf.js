@@ -48,11 +48,11 @@ const BUDGET = {
   'try warm':   { kb: 60, ready: 3200, tbt: 2200 },
   'sheet cold': { kb: 502, ready: 5500, tbt: 2500 },
   'sheet warm': { kb: 60, ready: 3200, tbt: 2200 },
-  'dm cold':    { kb: 256, ready: 3000, tbt: 600 },
+  'dm cold':    { kb: 266, ready: 3000, tbt: 600 },
   'dm warm':    { kb: 30, ready: 1800, tbt: 400 },
   'home first':  { kb: 520 },
   'try first':   { kb: 458 },
-  'dm first':    { kb: 255 },
+  'dm first':    { kb: 265 },   // (+10 KB in both, 31 Dec: the sheet's title face, Pirata One, one more file; #1273)
   'sheet first': { kb: 616 },
   'board cold':  { kb: 307, ready: 5200, tbt: 800 },
   'board first': { kb: 295 },

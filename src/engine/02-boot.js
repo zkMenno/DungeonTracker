@@ -4,7 +4,7 @@
 // Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
 //   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, ADD_MAX, ADD_ID, addPlain, addBody, addTime, addIdTime, addList, addClean, addRows,
-//   addSettle, addSpend, ADDM0, addedMoved, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, GIFTS, giftsClean, gifted, giftLeft, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
+//   addSettle, addSpend, ADDM0, addedMoved, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, GIFTS, giftsClean, gifted, giftLeft, applyGear, itemsOf, mergeAdded, hpMaxOf, ddbImg, fillTpl, autoKey, spellBy,
 //   spellItem, itemSpellOn, spellReady, canRitual, bookRitual, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), GIFTS_U (server/pb_hooks/gifts_utils.js, tools/build.js), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
@@ -205,11 +205,13 @@ const STORE_SFX = window.SHEET.mine === false ? '-view-'+window.SHEET.character.
 // entries of that name in the order they were added. An entry used up becomes a tombstone (so another phone can't bring
 // it back), the others lose that many from their count. An item D&D Beyond does list stays as before: spent resets and
 // its count follows D&D Beyond's (the spec's "counters stay as today").
-function addSpend(m, spent, at){
+// grew (a sync of some parts, §21 addTyped): only these use names, whose count went up on D&D Beyond in this sync, though it
+// lists them; topped-up ones stay as they are.
+function addSpend(m, spent, at, grew){
   if (!spent || typeof spent !== 'object' || Array.isArray(spent)) return;
   const now = Date.now();
-  Object.keys(spent).forEach(name => { let left = Math.trunc(+spent[name]); if (!left || !Number.isFinite(left) || ddbQty(name) || name.toLowerCase() === 'ball bearings') return;   // (a bag counts as one, itemLeft)
-    const rows = addRows(m).filter(b => b.inv.name === name);
+  Object.keys(spent).forEach(name => { let left = Math.trunc(+spent[name]); if (!left || !Number.isFinite(left) || (grew ? left < 0 || !grew.includes(name) : ddbQty(name)) || name.toLowerCase() === 'ball bearings') return;   // (a bag counts as one, itemLeft)
+    const rows = addRows(m).filter(b => (grew ? useKey(b.inv.name) : b.inv.name) === name);
     if (left < 0) {   // topped up at the table (bumpCounter counts a find into S.spent below zero while an added entry counts): the first entry gets them
       if (rows.length) { const id = rows[0].inv.id, q = Math.max(1, Math.floor(+rows[0].inv.qty) || 1);
         m[id] = Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: Math.min(q - left, 999) }), t: now }); at['addm.' + id] = now; }
@@ -303,18 +305,27 @@ const giftLeft = (src, nowQty) => GIFTS_U.giftsLeft(GIFTS.out.filter(r => r.src 
 // D&D Beyond's items with the layer applied: fewer of a stack (dropped, or given to a party member), equipped or not,
 // attuned or not; an entry with all of it dropped or given is out (it shows under Lost or left behind). Copies, so
 // DDB_INV stays as D&D Beyond has it. (An entry D&D Beyond itself lists with none, only unequipped here, stays.)
-const applyGear = () => DDB_INV.map(i => { const id = String(i.id), r = GEAR[id], g = gifted(id); if (!r && !g) return i;
+const applyGear = (gear = GEAR) => DDB_INV.map(i => { const id = String(i.id), r = gear[id], g = gifted(id); if (!r && !g) return i;
   return Object.assign({}, i, { qty: (g ? giftLeft(id, i.qty) : i.qty||0) - ((r && r.lost)||0), equipped: r && 'eq' in r ? r.eq : i.equipped, attuned: r && 'at' in r && i.attune ? !!r.at : i.attuned }); })
-  .filter(i => !(((GEAR[String(i.id)] || {}).lost || gifted(String(i.id))) && i.qty <= 0));
+  .filter(i => !(((gear[String(i.id)] || {}).lost || gifted(String(i.id))) && i.qty <= 0));
 // Rebuilds DATA.inventory = D&D Beyond's items (with the gear layer) + the ones added in the app (copies, so edits
 // don't leak back; one given away in full is out, a part given counts less). DATA.goneDefs (not saved: non-enumerable) lists the item definitions now fully gone, so derive()
 // drops their modifiers too (a lost or given Cloak of Protection stops protecting).
 // (and DATA.fxMods, not saved either: the modifiers of the item effects the player turned on, §11 itemFxMods, #627)
 // (an added item given away counts from its own count before the uses a sync took into it, a.spent: a use at the
 // table is play, not a removal, so it never lowers the gift itself; the uses then come off what is left)
-const mergeAdded = () => { const inv = applyGear(); DATA.inventory = inv.concat(ADDED.map(a => Object.assign({}, a.inv, gifted(a.inv.id) ? { qty: giftLeft(a.inv.id, a.inv.qty + (+a.spent || 0)) - (+a.spent || 0) } : {})).filter(i => i.qty > 0 || !gifted(i.id)));
-  Object.defineProperty(DATA, 'fxMods', { value: itemFxMods(), enumerable: false, writable: true, configurable: true });
-  Object.defineProperty(DATA, 'goneDefs', { value: DDB_INV.filter(i => !inv.some(x => x.id === i.id)).map(i => i.defId), enumerable: false, writable: true, configurable: true }); };
+// itemsOf: the same for any added items, gear layer and item effects, changing nothing (hpMaxOf, below)
+const itemsOf = (added, gear, ifx) => { const inv = applyGear(gear), inventory = inv.concat(added.map(a => Object.assign({}, a.inv, gifted(a.inv.id) ? { qty: giftLeft(a.inv.id, a.inv.qty + (+a.spent || 0)) - (+a.spent || 0) } : {})).filter(i => i.qty > 0 || !gifted(i.id)));
+  return { inventory, fxMods: itemFxMods(inventory, ifx), goneDefs: DDB_INV.filter(i => !inv.some(x => x.id === i.id)).map(i => i.defId) }; };
+const mergeAdded = () => { const x = itemsOf(ADDED, GEAR, fxIfx()); DATA.inventory = x.inventory;
+  ['fxMods', 'goneDefs'].forEach(k => Object.defineProperty(DATA, k, { value: x[k], enumerable: false, writable: true, configurable: true })); };
+// The HP maximum that belongs to tracker s, from its own added items, gear layer and item effects (clean ones, §3
+// normalizeState). Not D.hpMax: that is this page's, which is another one while the page loads (the item effects aren't
+// in yet) and for a tracker from another device (#1275: a reload made 60 of 60 into 48 of 60). The last answers are kept.
+const HP_MAX = new Map();
+const hpMaxOf = s => { const added = addRows(s.addm), gear = gearEff(s.gear), k = JSON.stringify([added, gear, s.ifx, GIFTS.out]);
+  if (!HP_MAX.has(k)) { if (HP_MAX.size > 7) HP_MAX.clear(); HP_MAX.set(k, derive(Object.assign({}, DATA, itemsOf(added, gear, s.ifx))).hpMax); }
+  return HP_MAX.get(k); };
 mergeAdded();
 const D = derive(DATA);
 const MODS = activeModules(DATA);

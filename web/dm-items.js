@@ -136,7 +136,7 @@
       if (!to.length) { S.gmsg = '{{plain:home.dm.items.givePick}}'; S.gbad = true; return paint(); }
       S.busy = true; S.gmsg = ''; paint();
       try { await window.onceSend(o.pb, '/api/homebrew/' + encodeURIComponent(F.id) + '/give', { table: t.id, to, qty: Math.min(99, Math.max(1, Math.floor(+S.qty) || 1)) });
-        S.gmsg = '{{plain:home.dm.items.giveDone}}'; S.gbad = false; S.pick = new Set(); }
+        S.gmsg = '{{plain:home.dm.items.giveDone}}'; S.gbad = false; S.pick = new Set(); document.querySelectorAll('[data-hbto]').forEach(c => { c.checked = false; }); }   // (the boxes too: the redraw reads them, readForm, #1304)
       catch (e) { S.gmsg = fail(e); S.gbad = true; }
       S.busy = false; await load();
     }
