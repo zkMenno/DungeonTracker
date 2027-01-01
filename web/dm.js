@@ -1168,7 +1168,9 @@
   function ovPartyCard(){
     const O = st.ov, links = {};
     st.party.list.forEach(c => { if (c.id && c.handle && c.ddb_id) links[c.id] = '/' + encodeURIComponent(c.handle) + '/' + encodeURIComponent(c.ddb_id); });
-    const rows = O.party.filter(x => x && x.id).map(x => {
+    // in the order of the seats, which is known first: a name keeps its place when the HP comes in (#1327)
+    const seats = [...new Map((st.cur.members || []).map(m => [m.character, m.name]))], at = id => { const i = seats.findIndex(m => m[0] === id); return i < 0 ? seats.length : i; };
+    const rows = O.party.filter(x => x && x.id).sort((a, b) => at(a.id) - at(b.id)).map(x => {
       // an Only me sheet (#369): its seat holds only the name, so no numbers or bar, just why (#569: was "0 of 1 HP")
       if (x.priv) return '<li><div class="dmoprow"><span class="dmopn">' + esc(x.n || '?') + '</span><span class="small muted dmopc">{{home.dm.ovPrivate}}</span></div></li>';
       const max = Math.max(1, +x.max || 1), hp = Math.max(0, Math.min(max, +x.hp || 0)), temp = Math.max(0, +x.temp || 0), ac = +O.acs[x.id] || 0;
@@ -1181,7 +1183,7 @@
       return '<li>' + (links[x.id] ? '<a class="dmoprow" id="dmop-' + esc(x.id) + '" href="' + esc(links[x.id]) + '" target="_blank" rel="noopener">' + inner + '</a>' : '<div class="dmoprow">' + inner + '</div>') + '</li>';
     }).join('');
     // #1327: who sits here is known before their HP is: a row each keeps the room, so the cards below don't drop
-    const wait = rows || O.read || O.err ? '' : [...new Map((st.cur.members || []).map(m => [m.character, m.name])).values()].map(n => '<li><div class="dmoprow"><span class="dmopn">' + esc(n || '?') + '</span><span class="dmopnum" aria-hidden="true">…</span><span class="dmopbar" aria-hidden="true"></span></div></li>').join('');
+    const wait = rows || O.read || O.err ? '' : seats.map(([, n]) => '<li><div class="dmoprow"><span class="dmopn">' + esc(n || '?') + '</span><span class="dmopnum" aria-hidden="true">…</span><span class="dmopbar" aria-hidden="true"></span></div></li>').join('');
     // a quick campaign nobody is at yet: its code is the next thing to do (#1213); with players at it, the code stays in one
     // row for who comes next (#1236). Both say where a player types it (/map, web/map.js). The DM only, never the co-DM.
     const none = !rows && !(st.cur.members || []).length, code = st.cur.kind === 'code' && st.cur.code && !co() ? '<div class="dmcode' + (none ? '' : ' sm') + '"><b>' + (none ? '{{home.dm.codeShare}}' : '{{home.dm.codeStill}}') + '</b><div class="dmcoderow"><code>' + esc(st.cur.code) + '</code><button type="button" class="btn small" data-copy="' + esc(st.cur.code) + '">{{home.dm.copy}}</button></div>'
