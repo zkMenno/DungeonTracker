@@ -736,7 +736,7 @@ h2 .emo .clsic{display:inline;width:auto;height:auto;background:none;font-size:i
 .roll .stepnote.dmgc{border-color:color-mix(in srgb,var(--roll-accent) 55%,transparent)}
 /* Done button, the pulsing ✓, the ➜ on Roll damage, damage buttons */
 .roll .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:var(--fs-read);min-height:44px;padding:8px 20px}
-.roll .nextrow [data-act="rolldmg"]::after{content:"➜";display:inline-block;margin-left:7px;font-size:.9em;opacity:.85;animation:nudge 1.6s ease-in-out 2}
+.roll .nextrow:not(.miss) [data-act="rolldmg"]::after{content:"➜";display:inline-block;margin-left:7px;font-size:.9em;opacity:.85;animation:nudge 1.6s ease-in-out 2}
 /* the message line under the header (setMsg, §15) */
 .syncmsg{font-size:var(--fs-read);padding:8px 12px;border-radius:8px;background:var(--brass-soft);border:1px solid var(--brass)}
 
@@ -1100,7 +1100,8 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll:has(.stepnote.hitc) .boostlist .od::before{background:var(--roll-hit);opacity:1}
 .roll:has(.stepnote.dmgc) .boosts .chev{background:var(--roll-accent);border-color:var(--roll-accent);color:var(--roll-on)}
 .roll:has(.stepnote.dmgc) .boostlist .od::before{background:var(--roll-accent);opacity:1}
-.roll:has(.stepnote.dmgc) .opt .btn,.roll:has(.stepnote.hitc) .nextrow [data-act="rolldmg"]{background:var(--roll-accent);border-color:var(--roll-accent);color:var(--roll-on)}
+.roll:has(.stepnote.dmgc) .opt .btn,.roll:has(.stepnote.hitc) .nextrow:not(.miss) [data-act="rolldmg"]{background:var(--roll-accent);border-color:var(--roll-accent);color:var(--roll-on)}
+.roll .nextrow.miss .btn.primary{background:var(--roll-hit);border-color:var(--roll-hit);color:var(--roll-on)}   /* after a MISS (#1326) */
 .roll .hitn,.roll .hitl .lb,.roll .stepnote.hitc b{color:var(--roll-hit)}
 .roll .dmgl .ln .lb,.roll .hitl .ln .lb{color:inherit!important}
 .roll .dmgl .ln > b:not(.die):not(.lb){color:var(--roll-accent)}
@@ -1695,7 +1696,7 @@ body.jumpaway .jumpbtn:not(:focus-visible){opacity:0;transform:translateY(12px);
 .jarrows .btn{min-width:38px;min-height:36px;padding:0}
 .jarrows .btn:disabled{opacity:.3}
 .jumpi .je{width:1.4em;text-align:center}
-section.card.jumped{box-shadow:0 0 0 2px var(--brass);transition:box-shadow .3s}
+section.card.jumped,.item.jumped{box-shadow:0 0 0 2px var(--brass);transition:box-shadow .3s}
 .card.sechead{padding-bottom:12px}
 /* Save buttons: their own green (--save, with the roll colours) */
 .btn.savebtn,.bubble .ba .btn.savebtn,.tdr .ba .btn.savebtn{background:var(--save);border-color:var(--save);color:var(--save-ink)}
@@ -2104,7 +2105,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 }
 :is(button,[role="radio"],.coin):focus-visible{outline:var(--focus-ring);outline-offset:2px}
 /* desktop: the arrow on Roll damage points up and nudges up (after the hover rules) */
-@media (min-width:1040px) and (pointer:fine){ .roll .nextrow [data-act="rolldmg"]::after{content:"↑";animation-name:nudgev} }
+@media (min-width:1040px) and (pointer:fine){ .roll .nextrow:not(.miss) [data-act="rolldmg"]::after{content:"↑";animation-name:nudgev} }
 @keyframes nudgev{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 
 /* ── Spells tab (§08b) ─────────────────────────────────────────────────────────────────────────────────── */

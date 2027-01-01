@@ -113,7 +113,8 @@ function afterShared(spec, apply, go, app){
   if (!app && (ownOn() || once)) return ownAsk(spec, ownThen(spec, res => { ownKeep(spec, res, rerun); rerun(res); }), () => afterShared(spec, apply, go, true));
   if (!srActive()) { ownKeep(spec, null, rerun); return afterSheet(go); }
   const wait = new Promise(ok => setTimeout(ok, reduceMotion() ? 0 : 340));
-  Promise.all([rollSrv(spec), wait]).then(([res]) => { ownKeep(spec, res, rerun); try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
+  // (on its way until the throw starts, the card's slide included: a turn order that came in between was shown before the die, #1326)
+  srFly(Promise.all([rollSrv(spec), wait])).then(([res]) => { ownKeep(spec, res, rerun); try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
 }
 // Immediate rolls: go(res) with the server's numbers, or at once with local (a localRoll(spec) made by the caller).
 // opt.own: ask for this one roll by hand whatever the setting (a surge step's "✍️ I rolled physical dice", §8c); with My
@@ -371,9 +372,12 @@ const srTime = at => { const d = new Date(+at); return isNaN(d) ? '' : String(d.
 // On a line of their own after the dice (the dice line is one line, cut with … when long); no 🎯 here, so "Goblin boss:
 // HIT" fits the 390 px feed's narrow column on one line. '' without either.
 const srTags = e => !e.o && !e.tn ? '' : '<span class="srtags">'+(e.o ? '<span class="srflag own">🎲 {{rolls.aim.realDice}}</span>' : '')
-  + (e.tn ? (e.o ? ' ' : '')+'<span class="srflag aim'+(e.hit === true ? ' hit' : e.hit === false ? ' miss' : '')+'">'+srTn(e)+'</span>' : '')+'</span>';
+  + (e.tn ? (e.o ? ' ' : '')+'<span class="srflag aim'+(e.hit === true ? ' hit' : e.hit === false || srMissed(e, SR.feed) ? ' miss' : '')+'">'+srTn(e)+'</span>' : '')+'</span>';
+// damage of an attack that missed (#1326): the damage row has no hit of its own, so the newest answer among its attack and that one's
+// rerolls counts (a reroll or "Wrong target?" can turn a MISS into a HIT). The DM's feed does the same (web/dm.js row)
+const srMissed = (e, feed) => e.k === 'damage' && !!e.of && (feed.filter(x => x.k === 'attack' && (x.id === e.of || x.of === e.of) && typeof x.hit === 'boolean').sort((a, b) => b.at - a.at)[0] || {}).hit === false;
 // the target's name and HIT or MISS, its last word kept with the result (no lone "HIT" on a line at 390 px)
-const srTn = e => esc(String(e.tn)).replace(/ (?=\S+$)/, '\u00a0')+(e.hit === true ? ':\u00a0{{rolls.aim.hit}}' : e.hit === false ? ':\u00a0{{rolls.aim.miss}}' : '');
+const srTn = e => esc(String(e.tn)).replace(/ (?=\S+$)/, '\u00a0')+(e.hit === true ? ':\u00a0{{rolls.aim.hit}}' : e.hit === false || srMissed(e, SR.feed) ? ':\u00a0{{rolls.aim.miss}}' : '');
 function srRow(e){
   const time = srTime(e.at), me = e.c === window.SHEET.character.id;
   if (e.h) return '<div class="rlrow hid"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+'</span><span class="srwhat">'+(e.c ? '{{sheet.shared.rolledToDm}}' : '{{sheet.shared.dmHidden}}')+'</span></div>';

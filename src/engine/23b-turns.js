@@ -13,12 +13,12 @@
    Only for the table rolls go to (SR.table, §23), on your own sheet in the web app (not shared, copied or try-out
    sheets). A fight the DM hasn't touched for 6 hours is treated as over (a forgotten fight shouldn't stay forever).
    #346: on your turn the phone buzzes where it can and a banner shows ("Your turn!"), and "You're next" one turn
-   before; ☰ → Your turn alerts turns both off on this device (turnAlert, turnAlertsOn).
+   before, from the DM's first Next turn on (#1326); ☰ → Your turn alerts turns both off on this device (turnAlert, turnAlertsOn).
    Defines: TR, trWatch, trStrip, trPaint, trToggle, turnAlert, turnAlertsOn.  Relies on: SR (§23), window.SHEET.watchTable (web/sheet-boot.js),
    esc, $, say (§2), VIEW (§3), reduceMotion (§4).
    ============================================================================ */
 // var, not const: render() (§13) draws the strip's box and may run before this section has loaded
-var TR = { turns: null, unsub: null, open: false, table: '', key: '', nkey: '' };
+var TR = { turns: null, unsub: null, open: false, table: '', key: '', nkey: '', moved: 0 };
 const TR_STALE = 6 * 3600000;
 // the strip can show: your own sheet in the web app, at a table
 const trOn = () => !!(window.SHEET.watchTable && typeof SR !== 'undefined' && SR && SR.table && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
@@ -79,13 +79,16 @@ function trSet(v, quiet, now0){
   TR.turns = t; TR.key = t && trMine(t) ? t.since + ':' + t.round + ':' + t.cur : '';
   if (!t) TR.open = false;
   if (t && typeof tipsAside === 'function') tipsAside(); else if (had && typeof tipsBack === 'function') tipsBack();   // the tips wait for the fight to end (§99, #1029)
-  const now = !!TR.key && TR.key !== was && !quiet;
+  // while everyone still rolls, the top of the list is only the highest so far: nobody is called before the DM's first Next turn (#1326).
+  // moved: the fight in which that happened (kept, as the list can come back to its first row in round 1)
+  if (t && (t.cur > 0 || t.round > 1)) TR.moved = t.since;
+  const on = !!t && TR.moved === t.since, now = on && !!TR.key && TR.key !== was && !quiet;
   trPaint(now);
   if (now) say('{{plain:sheet.turns.sayYourTurn n=' + t.round + '}}');
   // #346: the buzz and the banner. Your turn: each time it comes round (TR.key). "You're next": once per turn of yours
   // to come (fight + the round that turn falls in), so a Hidden enemy's turn showing up in between ("A hidden figure")
   // never buzzes a second time and says nothing the strip didn't. Nothing on the first read (quiet: opening the sheet).
-  const nk = t ? trNextKey(t) : '', nwas = TR.nkey; TR.nkey = nk;
+  const nk = on ? trNextKey(t) : '', nwas = TR.nkey; TR.nkey = nk;
   const tm = typeof tmNudge === 'function' ? tmNudge(quiet) : '';   // condition timers: new counts, and "ends next round" (§12b, #346)
   if (quiet) return;
   if (now && turnAlertsOn()) turnAlert('mine', t.round, tm);

@@ -10,6 +10,8 @@
    their added items) and the coins into the play record on the server, and the sheet picks them up through its normal
    load and sync (§21, §11 giftsLoad). After Hand out the card says so in one line until the page is left.
    The card is above the tabs, so a player who has scrolled down gets a short message with Open, on every tab (#1236).
+   Hand out says what this character got, on every tab too, with Open to it in Gear (#1326); a sheet that was closed meanwhile
+   says it when it opens (ui.chSeen: the chests this device saw waiting).
    Opening and picking need a connection (the server checks stock and the share mode in one transaction).
    Defines: CH, chListen, chCard, chPaint. Relies on: SR, srActive (§23), window.SHEET.chests, esc, $ (§2), gearToast,
    giftsLoad (§11), reduceMotion (§4), backLayers (§24). Called from srListen (§23) whenever the table changes; drawn by render (§13).
@@ -37,6 +39,38 @@ function chTake(list){
   CH.list = list; CH.first = false; chPaint();
   if (handed && typeof giftsLoad === 'function') giftsLoad();
   fresh.forEach(c => chTell(c.id));
+  // (for each chest waiting here: how many lines the coin log had of its name, so an older chest's share isn't said again)
+  const had = ui.chSeen || {}, seen = {};
+  list.forEach(c => { if (c.state === 'placed' || c.state === 'open') seen[c.id] = had[c.id] ?? chLog(c).length; else if (c.state === 'done' && c.id in had) chGave(c, had[c.id], Date.now() + 700); });
+  if (JSON.stringify(seen) !== JSON.stringify(had)) { ui.chSeen = seen; saveUi(); }
+}
+// ── Handed out (#1326): "You got: 12 gp, Cloak of Protection", with Open ──
+// the lines a chest of this name left in the coin log ("+12 gp: Bandit loot", server/pb_hooks/chests_utils.js handout)
+const chLog = c => (S.coinLog || []).filter(x => String(x).endsWith(': ' + c.name));
+// c: the chest as handed out. The server gives each character its share of the coins and writes it in the play record, which comes on its
+// own line: wait for it until end, so it's in the message (a sheet that isn't shared or synced gets none)
+function chGave(c, was, end){
+  document.querySelectorAll('.geartoast').forEach(x => { if (x.dataset.chest === c.id) x.remove(); });   // ("New chest" is old news now, and this message would wait for it)
+  const log = chLog(c); if (Object.values(c.coins || {}).some(v => v > 0) && log.length <= was && Date.now() < end) return setTimeout(chGave, 100, c, was, end);
+  const coins = log.length > was ? log[log.length - 1].slice(0, -(c.name.length + 2)).replace(/\+(\d+) /g, '$1\u00a0') : '', n = new Map();
+  c.picks.filter(p => p.mine).forEach(p => { const nm = String((((c.items || []).find(e => e.i === p.i) || {}).item || {}).name || ''); if (nm) n.set(nm, (n.get(nm) || 0) + 1); });
+  const items = [...n].map(([k, q]) => k + (q > 1 ? ' ×' + q : ''));
+  // (the coins first: a long name is cut after two lines, and Open shows it)
+  const say = l => (coins ? [coins] : []).concat(l).join(', '), all = say(items), what = items.length > 2 || (items.length > 1 && all.length > (innerWidth < 360 ? 32 : 42)) ? say('{{plain:gear.chest.gotMore n='+items.length+'}}') : all;   // (what fits on two lines, on the smallest phones and on the others)
+  chSay(() => what ? gearToast('{{plain:gear.chest.got what='+what+'}}', () => chGotGo([...n.keys()]), '{{plain:gear.chest.open}}') : gearToast('{{plain:gear.chest.gotNone name='+c.name+'}}'));
+}
+// its Open: Gear at the first thing you got, or at the coins
+function chGotGo(names){
+  if (animating) return setTimeout(chGotGo, 100, names);
+  closeTip(); if (ui.tab !== 'gear') showTab('gear'); if (gearSide !== 'char') partySide('char');
+  // (the item comes with the play record or the gift rows, and either draws Gear again: look again for a second, so the mark stays)
+  let on = null, n = 0;
+  const show = () => {
+    const i = ADDED.map(a => a.inv).filter(x => x.dm && x.name === names[0]).pop(), el = (i && document.querySelector('.panel[data-panel="gear"] [data-gk="'+gearKey(i)+'"]')) || $('#coinbox');
+    if (el && el !== on) { if (on) on.classList.remove('jumped'); on = el; el.scrollIntoView({ block: 'center' }); el.classList.add('jumped'); }
+    if (++n < 10 && ui.tab === 'gear') setTimeout(show, 120); else setTimeout(() => on && on.classList.remove('jumped'), 1500);
+  };
+  show();
 }
 // ── A chest whose card is out of sight (#1236): "New chest: Bandit loot", with Open, on every tab ──
 // It waits for an open window (a tap there would open the chest behind it) and for another note's Undo.
@@ -45,11 +79,14 @@ function chInSight(el){
   const r = el.querySelector('.chhead').getBoundingClientRect();
   return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));   // (not under the sticky header either)
 }
+const chBusy = () => { const dk = $('#dock'); return backLayers() > (dk && !dk.hidden ? 1 : 0) || !!document.querySelector('.geartoast.hasundo'); };
+const chSay = say => chBusy() ? setTimeout(chSay, 1000, say) : say();
 function chTell(id){
-  const c = CH.list.find(x => x.id === id), el = chEl(id), dk = $('#dock');
+  const c = CH.list.find(x => x.id === id), el = chEl(id);
   if (!c || !el || (c.state !== 'placed' && c.state !== 'open')) return;   // handed out or gone while this waited
-  if (backLayers() > (dk && !dk.hidden ? 1 : 0) || document.querySelector('.geartoast.hasundo')) return setTimeout(chTell, 1000, id);
-  if (!chInSight(el)) gearToast('{{plain:gear.chest.news name='+c.name+'}}', () => chGo(id), '{{plain:gear.chest.open}}');
+  if (chBusy()) return setTimeout(chTell, 1000, id);
+  if (chInSight(el)) return;
+  gearToast('{{plain:gear.chest.news name='+c.name+'}}', () => chGo(id), '{{plain:gear.chest.open}}'); document.querySelector('.geartoast').dataset.chest = id;
 }
 // its Open: to the card, and open it unless someone did already
 function chGo(id){
