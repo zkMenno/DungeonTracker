@@ -45,7 +45,7 @@ const { ok, call, until } = watch;
       const kept = () => x.evaluate(T => JSON.parse(localStorage.getItem('dm-turns-' + T)).key, T);
       ok(who + '\'s turn, opened on another device: that row is on', asked > 0 && early && all && await until(x, i => [...document.querySelectorAll('#dmturns .dmturnl li')].findIndex(li => li.classList.contains('on')) === i, i, 3000), [asked, early, all, await onRow(x)]);
       ok('…and the device keeps that row\'s key', await kept() === keys[i], [await kept(), keys]);
-      await init(d, { mod: 0, label: 'A roll', kind: 'other', to: 'table' }); await until(x, () => /A roll/.test(document.body.textContent)); await quiet();
+      await init(d, { mod: 0, label: 'A roll ' + i, kind: 'other', to: 'table' }); await until(x, i => document.body.textContent.includes('A roll ' + i), i); await quiet();
       const s = await srv(); ok('…a roll later, the server still has it there, in round 1', s.key === keys[i] && s.round === 1, s);
       ok('…no page errors', !x.errs.length, x.errs); await ctx.close(); }
   } finally { await b.close(); }
