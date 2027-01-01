@@ -3,18 +3,18 @@
 /* the second step's code box and Sign in on one row, the same size as on the players' sign-in (.authrow, .codein) */
 .admcode{margin-top:16px}
 .admcode p{margin:0 0 6px}
-.admcode .codein{flex:0 1 14rem;max-width:14rem;font-family:var(--f-num);font-size:1.5rem;letter-spacing:.3em;text-align:center}
+.admcode .codein{flex:0 1 14rem;max-width:14rem;font-family:var(--f-num);font-size:var(--fs-title);letter-spacing:.3em;text-align:center}
 @media (max-width:520px){ .admcode .codein{max-width:none} }
 .admerr{color:var(--hp);min-height:1.2em;margin:8px 0 0}
 .admhead .cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .admhead .sech{min-width:0;overflow-wrap:anywhere}   /* a 40-letter staff name wraps instead of pushing Sign out off the screen */
 .admhead .sech .chip{white-space:nowrap;overflow-wrap:normal}
 #admout{flex:none;white-space:nowrap}   /* "Sign out" stays one line at 320 px (#181) */
-@media (max-width:360px){ .admhead .sech{font-size:1.15rem} }   /* …and a usual staff name fits beside it */   /* …but the role (Admin, Helper) stays one word, never a column of letters */
+@media (max-width:360px){ .admhead .sech{font-size:var(--fs-read)} }   /* …and a usual staff name fits beside it */   /* …but the role (Admin, Helper) stays one word, never a column of letters */
 /* numbers: a grid of tiles */
 .admnums{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .admnum{display:grid;gap:2px;align-content:start;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
-.admnum b{font-size:1.5rem;line-height:1.1}
+.admnum b{font-size:var(--fs-title);line-height:1.1}
 .admnum span{font-size:var(--read);color:var(--muted);text-wrap:balance}
 /* recording: one row per try-out character */
 .admrec{display:grid;gap:10px;margin:10px 0}
@@ -24,8 +24,8 @@
 .admtips{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}
 /* the feedback workbench (#188): filters, then each note with its status, screenshots, staff note and Delete */
 .admfbbar{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
-.admfbbar label{display:flex;gap:6px;align-items:center;font-weight:600}
-.admfbbar select,.admfbs select{font:inherit;font-size:max(1rem,16px);font-weight:400;min-width:0;min-height:44px}
+.admfbs{margin:0} .admfbbar label{margin:0;display:flex;gap:6px;align-items:center;font-weight:700}
+.admfbbar select,.admfbs select{font:inherit;border-radius:var(--r-field);font-size:max(var(--fs-read),16px);font-weight:400;min-width:0;min-height:44px}
 .admfbi{padding:12px 0;border-top:1px solid var(--line)}
 .admfbi:first-child{border-top:0;padding-top:0}
 .admfbh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -43,15 +43,15 @@
 .admshot:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 @media (hover:hover) and (pointer:fine){ .admshot:hover{border-color:var(--brass)} }
 .admshot img{display:block;width:100%;height:100%;object-fit:cover}
-.admshotph{font-size:1.6rem}
+.admshotph{font-size:var(--fs-h2)}
 .admshotview{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;align-content:center;gap:12px;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(0,0,0,.8);overscroll-behavior:contain}
 .admshotview img{max-width:100%;max-height:calc(100dvh - 120px);object-fit:contain;border-radius:8px;background:#fff}
 .admfbn{margin:6px 0 0}
-.admfbn > summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent;user-select:none}
-.admfbn textarea,.admrm textarea{font:inherit;font-size:max(1rem,16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);line-height:1.45}
+.admfbn > summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;-webkit-tap-highlight-color:transparent;user-select:none}
+.admfbn textarea,.admrm textarea{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:var(--r-field);background:var(--raised);color:var(--ink);line-height:1.45}
 .admfbnrow{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
 .admfbnrow label{display:flex;gap:6px;align-items:center;margin-right:auto}
-.admfbnrow input{width:7em;font-size:max(1rem,16px);font-variant-numeric:tabular-nums}
+.admfbnrow input{width:7em;font-size:max(var(--fs-read),16px);font-variant-numeric:tabular-nums}
 .admfberr{margin:6px 0 0;color:var(--hp)}
 .admfbgone{display:block;margin:6px 0 0}
 /* a 🚩 Report note (#934): the resolved line, the picture with Remove (admins), the reason and the second step */
@@ -103,7 +103,7 @@
 .admlogl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;overflow-wrap:anywhere}
 /* sign-in forms, the QR code and recovery codes */
 .admform{display:grid;gap:10px;margin-top:8px}
-.admform label{display:grid;gap:4px;font-weight:600}
+.admform label{display:grid;gap:4px;font-weight:700}
 .admform input,.admform select{font:inherit;font-weight:400;min-width:0}
 .admform .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .admform h3{margin:12px 0 0}
@@ -112,19 +112,19 @@
 .admsteps{margin:10px 0;padding-left:22px;display:grid;gap:6px}
 .admqr{width:220px;max-width:100%;margin:10px auto;padding:8px;background:#fff;border-radius:12px}
 .admqr svg{display:block;width:100%;height:auto}
-.admkey{font-size:1rem;letter-spacing:.05em;overflow-wrap:anywhere;user-select:all}
+.admkey{font-size:var(--fs-ui);letter-spacing:.05em;overflow-wrap:anywhere;user-select:all}
 .admcodes{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
-.admcodes code{display:block;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);font-size:1rem;text-align:center}
+.admcodes code{display:block;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);font-size:var(--fs-ui);text-align:center}
 /* staff list */
 .admstaffl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 .admst{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow-wrap:anywhere}
 .admst .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .admst select{font:inherit;min-width:0}
 /* the yes/no box's app-code field (askYes with a code) */
-.askcode{display:grid;gap:4px;font-weight:600;text-align:left}
-.askcode input{font:inherit;font-size:1.2rem;letter-spacing:.3em;text-align:center}
+.askcode{display:grid;gap:4px;font-weight:700;text-align:left}
+.askcode input{font:inherit;font-size:var(--fs-read);letter-spacing:.3em;text-align:center}
 /* body text: 18 px (this site's rem is about 15 px; it read too small at the default) */
-.admmain .card p,.admmain .card li,.admmain .card label{font-size:1.2rem;line-height:1.55}
+.admmain .card p,.admmain .card li,.admmain .card label{font-size:var(--fs-read);line-height:1.55}
 .admmain .card p.small{font-size:var(--read)}   /* reading size (home.css --read), Menno 3 Nov 2026 */
 /* setting up the app: the code part under its own line, with the same big code box as the sign-in */
 #admtotp{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
@@ -168,38 +168,40 @@
 .admhbar{display:block;height:100%;border-radius:0 6px 6px 0;background:var(--admchart)}
 .admhrow b{text-align:right}
 /* the player page in sections */
-.admuname{font-size:1.4rem}
+.admuname{font-size:var(--fs-title)}
 .admsec{margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--raised)}
-.admsec > h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:1.1rem}
+.admsec > h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:var(--fs-read)}
 .admsec .admact:first-of-type{border-top:0}
 .admsec-warn{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
 .admchars li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
-.admfind select{font:inherit;min-width:0;max-width:16rem}
+.admmain select{border:1.5px solid color-mix(in srgb,var(--brass) 40%,var(--line))}   /* a list box looks like the text box beside it (DESIGN.md §12) */
+@media (hover:hover) and (pointer:fine){ .admmain select:hover{border-color:var(--brass)} }
+.admfind select{font:inherit;padding-top:12px;padding-bottom:12px;border-radius:var(--r-field);font-size:max(var(--fs-read),16px);font-weight:400;min-width:0;max-width:16rem}
 @media (max-width:520px){ .admfind{flex-wrap:wrap} .admfind select{flex:1 1 100%;max-width:none;order:3} }
 /* Staff tab: member cards (an initial, name + role, email, app status, then the actions) and the add-a-helper form,
    two fields to a row on wide screens */
 .admsthead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.admstav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:800;background:var(--brass-soft);color:var(--ink);border:1px solid var(--line)}
+.admstav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;background:var(--brass-soft);color:var(--ink);border:1px solid var(--line)}
 .admstwho{display:grid;gap:2px;flex:1;min-width:min(12rem,100%)}
 .admstate{margin-left:auto}
 .admstate.ok{border-color:color-mix(in srgb,var(--brass) 60%,var(--line))}
 .admst > .row{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 .admgrid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:12px}
 .admaddstaff .codein{max-width:none}
-.admuname .chip{font-size:.8rem;font-weight:700;padding:2px 10px}
+.admuname .chip{font-size:var(--fs-mini);font-weight:700;padding:2px 10px}
 
 /* ── Staff roles (Menno, 3 Nov): the Moderator | Admin switch and the fold-out table of what each can do ────────── */
 /* the switch sits in the form grid like a labelled field (same label look as .admform label) */
 .admrolef{display:grid;gap:4px;align-content:start}
-.admlbl{font-weight:600}
+.admlbl{font-weight:700}
 .admroleseg{margin:0;min-height:48px}
 .admroleseg button:active{transform:scale(.97)}
 .admroleseg.small{min-height:0;flex:0 1 240px}
-.admroleseg.small button{padding:6px 12px;font-size:.875rem}
+.admroleseg.small button{padding:6px 12px;font-size:var(--fs-small)}
 .admroles{margin:0 0 16px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
 .admroles > summary{cursor:pointer;padding:12px 16px;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px;border-radius:12px}
 .admroles > summary::-webkit-details-marker{display:none}
-.admroles > summary::before{content:"›";font-size:1.25rem;line-height:1;transition:transform var(--t-move) var(--ease)}
+.admroles > summary::before{content:"›";font-size:var(--fs-num);line-height:1;transition:transform var(--t-move) var(--ease)}
 .admroles[open] > summary::before{transform:rotate(90deg)}
 @media (hover:hover) and (pointer:fine){ .admroles > summary:hover{color:var(--brass)} }
 .admroles > summary:active{opacity:.8}
@@ -213,7 +215,7 @@
 .admguide{margin:0 0 8px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
 .admguide > summary{cursor:pointer;padding:12px 16px;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px;border-radius:12px;min-height:48px;box-sizing:border-box}
 .admguide > summary::-webkit-details-marker{display:none}
-.admguide > summary::before{content:"›";font-size:1.25rem;line-height:1;transition:transform var(--t-move) var(--ease)}
+.admguide > summary::before{content:"›";font-size:var(--fs-num);line-height:1;transition:transform var(--t-move) var(--ease)}
 .admguide[open] > summary::before{transform:rotate(90deg)}
 @media (hover:hover) and (pointer:fine){ .admguide > summary:hover{color:var(--brass)} }
 .admguide > summary:active{opacity:.8}
@@ -237,22 +239,22 @@
    ground so see-through edges show; each candidate is also shown as a round token at 120 and 40 px (the board's
    sizes on a phone: the art has to read there), with the dark rim the base style asks for. */
 .artpack{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin:4px 0 4px}
-.artpack label{display:flex;gap:6px;align-items:center;font-weight:600}
-.artpack select{font:inherit;font-size:max(1rem,16px);font-weight:400;min-height:44px;min-width:0;max-width:100%}
+.artpack label{display:flex;gap:6px;align-items:center;font-weight:700}
+.artpack select{font:inherit;border-radius:var(--r-field);font-size:max(var(--fs-read),16px);font-weight:400;min-height:44px;min-width:0;max-width:100%}
 .artsum{flex-basis:100%;margin:0;font-variant-numeric:tabular-nums}
 .artpst-live{background:color-mix(in srgb,var(--good) 18%,var(--surface));color:var(--ink)}
 .artpst-retired{opacity:.75}
 .artedit{margin:0 0 4px}
 .artpf{display:grid;gap:10px;margin:8px 0 12px}
-.artpf label{display:grid;gap:4px;font-weight:600}
-.artpf input:not([type=file]),.artpf select,.artpf textarea{font:inherit;font-size:max(1rem,16px);font-weight:400;min-width:0;box-sizing:border-box;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-.artpf textarea{resize:vertical;line-height:1.45}
-.artpf input[type=file]{font:inherit;font-size:max(1rem,16px);font-weight:400;min-height:44px;max-width:100%}
+.artpf label{display:grid;gap:4px;font-weight:700}
+.artpf input:not([type=file]),.artpf select,.artpf textarea{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;min-width:0;box-sizing:border-box;width:100%;padding:10px 12px;border-radius:var(--r-field);border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.artpf textarea{border:1.5px solid color-mix(in srgb,var(--brass) 40%,var(--line));resize:vertical;line-height:1.45}
+.artpf input[type=file]{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;min-height:44px;max-width:100%}
 .artpf .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin:0}
 .artpf p{margin:0}
 .artbar{margin-top:12px}
-.artbar input[type=search]{flex:1 1 12rem;min-width:0;font:inherit;font-size:max(1rem,16px);min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-.artbar select{flex:1 1 9rem}
+.artbar input[type=search]{flex:1 1 12rem;min-width:0;font:inherit;font-size:max(var(--fs-read),16px);min-height:44px;padding:0 12px;border-radius:var(--r-field);border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.artbar select{flex:1 1 9rem;border-radius:var(--r-field)}
 .artlist{list-style:none;margin:0;padding:0}
 .artlist > li{border-top:1px solid var(--line)}
 .artlist > li:first-child{border-top:0}
@@ -286,16 +288,16 @@
 .artproof .t40{width:40px;height:40px;box-shadow:0 0 0 2px #1d1712,0 0 0 3px var(--line)}
 .artproof .tok img{display:block;width:100%;height:100%;object-fit:cover}
 .artproof .small{flex:1 1 6rem;min-width:0}
-.artapp{margin:0;color:var(--good);font-weight:600}
+.artapp{margin:0;color:var(--good);font-weight:700}
 .artup{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
 /* 🔗 Link previews (web/admin-previews.js, #546): the form beside a mock chat-app card; one column on phones */
 .admprevgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:860px){.admprevgrid{grid-template-columns:minmax(0,1fr) minmax(0,22rem);align-items:start}.admprevside{position:sticky;top:12px}}
-.admprevform textarea{font:inherit;font-size:max(1rem,16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
-.admprevform input,.admprevform select{font-size:max(1rem,16px)}
+.admprevform textarea{font:inherit;font-size:max(var(--fs-read),16px);font-weight:400;width:100%;box-sizing:border-box;resize:vertical;padding:10px 12px;border-radius:var(--r-field);background:var(--raised);color:var(--ink)}
+.admprevform input,.admprevform select{font-size:max(var(--fs-read),16px)}
 .admprevn{font-weight:400;font-variant-numeric:tabular-nums;justify-self:end}
 .admprevpic{display:grid;gap:6px}
-.admprevpic .lbl{font-weight:600}
+.admprevpic .lbl{font-weight:700}
 .admprevpic .row{justify-content:flex-start}
 .admprevfile{position:relative;cursor:pointer}
 .admprevfile:focus-within{outline:2px solid var(--brass);outline-offset:2px}
@@ -323,10 +325,13 @@
 .admnl .admnr:first-child{border-top:0}
 .admnn{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
 .admnseg{flex:0 1 25rem;min-width:0;margin:0}
-.admnseg button{padding:8px 10px;font-size:.95rem}
+.admnseg button{padding:8px 10px;font-size:var(--fs-small)}
 .admnfloor .chip{flex:none;white-space:nowrap}
-.admnfh{font-size:1rem;margin:16px 0 4px}
+.admnfh{font-size:var(--fs-ui);margin:16px 0 4px}
 .admnwhy{margin:4px 0 0;text-wrap:pretty}
 .admntest{justify-content:flex-end;margin-top:12px}
 .admnotifycard .admerr:empty,.admnotifycard .admok:empty{min-height:0;margin:0}   /* no blank lines above the button until there's something to say */
 @media (max-width:520px){ .admnseg{flex-basis:100%} }
+
+/* running text breathes the same as on the sheet (#1273) */
+#admin p{line-height:var(--lh-text)}
