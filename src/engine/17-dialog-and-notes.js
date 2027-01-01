@@ -48,6 +48,29 @@ function confirmBox(title, body, ok, danger, read, no){
 let NOTES = [], notesReady = false, notesLocal = false, noteKind = 'story', noteFilter = 'all', editing = null;
 // an edit the db refused (#611): {id, text, session, stitle}; the reopened editor shows it instead of the stored note
 let editDraft = null;
+// A note deleted on another device while it was open here (#1333): Save's 404 marks the draft { gone }, and the editor then offers
+// its words as a new note. Not being in NOTES isn't proof (a list read on a lapsed login is empty), so that alone only keeps the
+// editor drawn. editNote: the note as it was when Edit was pressed; editAt: when a refused edit's editor came up (§20: a
+// double tap on Save never presses the new button)
+let editNote = null, editAt = 0;
+// Refused edits that can't be open now, because another note or the other log is: [{ k: its log, note, draft }]. Each opens when that
+// log is on show and nothing else is being edited, so a private note's words never stand in the party log.
+const lateEdits = [];
+// what the open editor's boxes hold
+function editBoxes(){ const sv = parseInt(($('#note-sess')||{}).value, 10), st = $('#note-stitle');
+  return Object.assign({ text: $('#note-edit').value.trim(), session: sv > 0 ? sv : 0 }, st ? { stitle: st.value.trim().slice(0, 80) } : {}); }
+function editRefused(k, note, draft){
+  if (editing === note.id) { editNote = note; editDraft = draft; editAt = Date.now(); return paintNotes(); }   // opened again meanwhile: it stays open, with what is typed by now
+  lateEdits.push({ k, note, draft }); if (editing && k === noteScope) noteMsg('{{plain:sheet.messages.couldnTSaveThat}}');
+  editBack();
+}
+// a refused edit that is open, before another note or log takes its place
+function editPark(){ if (editing && editDraft && $('#note-edit')) lateEdits.push({ k: noteScope, note: editNote, draft: Object.assign({}, editDraft, editBoxes()) }); }
+function editBack(){
+  const i = editing ? -1 : lateEdits.findIndex(x => x.k === noteScope); if (i < 0) return;
+  const x = lateEdits.splice(i, 1)[0]; editNote = x.note; editing = x.note.id; editDraft = x.draft; editAt = Date.now();
+  paintNotes(); const t = $('#note-edit'); if (t) t.focus({ preventScroll: true });
+}
 // localStorage key for notes kept on this device (a private copy of a shared sheet keeps its notes here; STORE_SFX, §2)
 const NKEY = PACK.id+'-notes-' + DATA.id + STORE_SFX;
 // Session number: follows the highest session in the log unless you pick one with − / +; − below 1 means no number
@@ -108,18 +131,22 @@ function paintNotes(){
   const f = (v,l) => '<button class="chip toggle '+(noteFilter===v?'on':'')+'" data-act="notefilter" data-f="'+v+'">'+l+'</button>';
   const fl = $('#notefilters'); if (fl) fl.innerHTML = f('all','{{sheet.notes.allCount n='+NOTES.length+'}}') + f('story','{{sheet.notes.story2}}') + f('todo','{{sheet.notes.toDo}}'+(open?' {{sheet.notes.openCount n='+open+'}}':''));
   if (!notesReady) return;
+  const typed = editing && list.querySelector('[data-n="'+CSS.escape(editing)+'"] #note-edit') ? keepTyped() : null;   // (another note's save came back: the words being typed here stay)
   noteSizes();
   const shown = NOTES.filter(n => noteFilter==='all' || n.kind===noteFilter)
     .sort((a,b) => (noteScope==='party' ? (!!b.pinned - !!a.pinned) : 0) || (noteFilter==='todo' ? (a.done-b.done) : 0) || (b.at - a.at));   // the DM's pins first (#339)
+  // the open note stays on the page when the list or the filter no longer has it (#1333)
+  if (editing && editNote && !shown.some(n => n.id === editing)) shown.unshift(NOTES.find(n => n.id === editing) || editNote);
+  const gone = !!(editDraft && editDraft.gone);
   if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+escName(FIRST_NAME)+'}}')+'</p>'; return; }
   list.innerHTML = shown.map(n => {
     const date = noteHead(n);
     const d = editDraft && editDraft.id === n.id ? editDraft : n;
     const body = editing === n.id
-      ? '<textarea id="note-edit" rows="4">'+esc(d.text)+'</textarea>'+(d === editDraft ? '<p class="small editmsg" role="alert" style="margin:6px 0 0">{{sheet.messages.couldnTSaveThat}}</p>' : '')+'<div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+d.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(d.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
+      ? '<textarea id="note-edit" rows="4">'+esc(d.text)+'</textarea>'+(d === editDraft ? '<p class="small editmsg" role="alert" style="margin:6px 0 0">'+(gone && !d.again ? '{{sheet.notes.goneMeanwhile}}' : '{{sheet.messages.couldnTSaveThat}}')+'</p>' : '')+'<div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+d.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(d.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">'+(gone ? '{{sheet.notes.saveAsNew}}' : '{{sheet.notes.save}}')+' <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
       : '<div class="ntext">'+esc(n.text)+'</div>';
     return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'" data-n="'+esc(n.id)+'"'+(noteH.has(n.id)?' style="contain-intrinsic-height:auto '+noteH.get(n.id)+'px"':'')+'>'
-      + (n.kind==='todo' && VIEW ? '<button class="check" disabled tabindex="-1" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
+      + (gone && editing === n.id ? '<span class="storymark" aria-hidden="true"></span>' : n.kind==='todo' && VIEW ? '<button class="check" disabled tabindex="-1" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
       + '<div class="nbody"><div class="nmeta"><span class="chip '+(n.kind==='todo'?'brass':'')+'">'+(n.kind==='todo'?'{{sheet.notes.toDo}}':'{{sheet.notes.story2}}')+'</span><span class="small muted">'+date+(pendingIds.has(n.id)?' {{sheet.notes.saving}}':'')+'</span>'
       + (n.by && noteScope === 'party' ? '<span class="small nby">'+esc(n.by)+'</span>' : '')
       // the campaign DM's marks on the party log (#339, POST /api/journal/party): pinned, and corrected by the DM
@@ -128,6 +155,7 @@ function paintNotes(){
       + (VIEW || editing===n.id || (noteScope === 'party' && n.mine === false) ? '' : '<span class="nact"><button class="linkbtn" data-act="noteedit" data-id="'+esc(n.id)+'">{{sheet.notes.edit}}</button><button class="linkbtn" data-act="notedel" data-id="'+esc(n.id)+'">{{sheet.notes.delete}}</button></span>')
       + '</div>'+body+'</div></article>';
   }).join('');
+  if (typed) typed();
 }
 // ids of notes still on their way to the db. Optimistic: the list updates instantly; the db saves in the background.
 const pendingIds = new Set();
@@ -144,11 +172,12 @@ const noteDrafts = {};
 // switches between My notes and Party log: redraws the panel and subscribes to the other collection
 function setNoteScope(sc){
   if (sc === noteScope) return;
+  editPark();
   const left = $('#note-text'); if (left) noteDrafts[noteScope] = left.value;
   noteScope = sc; NOTES = []; notesReady = false; editing = null; editDraft = null;
   const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); markText(el); }
   if (sc === 'rolls') return;   // the Rolls list (§23) has its own feed
-  paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB);
+  paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB); editBack();
   const box = $('#note-text'); if (!box) return;
   box.value = noteDrafts[sc] || '';
   if (noteBack && noteBack.k === sc) { box.value = [noteBack.text, box.value].filter(Boolean).join('\n\n'); noteBack = null; noteMsg('{{plain:sheet.notes.couldnTSaveThat}}'); }
@@ -213,12 +242,12 @@ function subscribeNotes(db){
     NOTES = fromStore.concat([...local.values()].filter(n => !ids.has(n.id)));
     if (noteScope === 'own' && !VIEW) ls.set(NCACHE, NOTES.filter(n => !pendingIds.has(n.id)));   // a shared sheet keeps nothing here (§3)
     if (noteScope === 'own' && !VIEW && (!snap.docs.length || ls.get(NKEY+'-retry'))) moveLocalNotes(db);
-    notesReady = true; if (!editing) paintNotes();
+    notesReady = true; if (!editing || !$('#note-edit')) paintNotes();
   }, () => {
     if (!live()) return;
     notesOffline = true;
     if (!NOTES.length && noteScope === 'own') NOTES = ls.get(NCACHE) || [];   // the cache holds own notes only
-    notesReady = true; if (!editing) paintNotes();
+    notesReady = true; if (!editing || !$('#note-edit')) paintNotes();
     const wait = Math.min(30000, 2000 * Math.pow(2, notesRetry++));
     notesRetryTimer = setTimeout(() => { if (live()) subscribeNotes(db); }, wait);
   });

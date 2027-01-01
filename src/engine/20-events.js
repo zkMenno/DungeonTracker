@@ -336,20 +336,26 @@ document.addEventListener('click', e => {
     case 'notekind': noteKind = ds.k; document.querySelectorAll('#notekinds button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.k===noteKind))); return;
     case 'notefilter': noteFilter = ds.f; return paintNotes();
     case 'notedone': { const n = NOTES.find(x=>x.id===ds.id); if (n) notesStore.update(n.id, {done: !n.done}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTUpdateThat}}')); return; }
-    case 'noteedit': editing = ds.id; editDraft = null; paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
-    case 'notecancel': editing = null; editDraft = null; return paintNotes();
-    case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10), st = $('#note-stitle'); const patch = {text, session: sv > 0 ? sv : 0}; if (st) patch.stitle = st.value.trim().slice(0, 80);
-      const was = NOTES.find(x => x.id === ds.id), id = ds.id; editing = null; editDraft = null;
-      // refused (#611): the editor opens again with what was typed (its Save is the retry), unless another note is open by now
-      notesStore.update(id, patch).catch(() => { if (editing && editing !== id) return noteMsg('{{plain:sheet.messages.couldnTSaveThat}}');
-        editing = id; editDraft = Object.assign({id, stitle: was ? was.stitle : ''}, patch); paintNotes(); const t2 = $('#note-edit'); if (t2) t2.focus({preventScroll: true}); });
+    case 'noteedit': editPark(); editing = ds.id; editDraft = null; editNote = NOTES.find(x => x.id === ds.id); paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
+    case 'notecancel': editing = null; editDraft = null; paintNotes(); return editBack();
+    case 'notesave': { if (!$('#note-edit')) return; const patch = editBoxes(), st = 'stitle' in patch; if (!patch.text) return;
+      const was = NOTES.find(x => x.id === ds.id) || editNote, id = ds.id, k = noteScope;
+      // the server said it was deleted (#1333): the words become a new note in the same log
+      if (editDraft && editDraft.gone) { if (Date.now() - editAt < 500) return;
+        editing = null; editDraft = null;
+        notesStore.add(Object.assign({kind: was.kind, done: !!was.done, at: Date.now()}, patch)).catch(() => editRefused(k, was, Object.assign({id, gone: true, again: true}, patch)));
+        return editBack(); }
+      editing = null; editDraft = null;
+      // refused (#611): the editor opens again with what was typed (its Save is the retry), once no other note is open
+      notesStore.update(id, patch).catch(e => { const gone = !!e && e.status === 404; if (gone) NOTES = NOTES.filter(n => n.id !== id);
+        editRefused(k, was, Object.assign({id, stitle: was.stitle, gone}, patch)); });
       // a changed title renames the whole session (Menno, 25 Nov: "Rename whole session"): every note of that numbered
       // session in this log that the player may edit gets it too, and the next note of the session starts with it
       if (st && was && patch.session && patch.stitle !== String(was.stitle || '')) {
         NOTES.filter(n => n.id !== ds.id && +n.session === patch.session && String(n.stitle || '') !== patch.stitle && !(noteScope === 'party' && n.mine === false))
           .forEach(n => notesStore.update(n.id, {stitle: patch.stitle}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}')));
         if (patch.session === curSession()) { sessTitle = null; paintSession(); } }
-      return paintNotes(); }
+      paintNotes(); return editBack(); }
     case 'notedel': {
       const n = NOTES.find(x=>x.id===ds.id); const peek = n ? esc(n.text.slice(0,90))+(n.text.length>90?'…':'') : '';
       confirmBox('{{sheet.messages.deleteThisNote}}', (peek?'“'+peek+'”<br>':'')+'{{sheet.messages.thisCanTBe}}', '{{sheet.messages.delete}}').then(ok => { if (ok) notesStore.del(ds.id).catch(()=>noteMsg('{{plain:sheet.messages.couldnTDeleteThat}}')); });

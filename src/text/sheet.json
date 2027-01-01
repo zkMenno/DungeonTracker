@@ -458,6 +458,8 @@
     "delete": "Delete",
     "added": "Added.",
     "notesAreFullDelete": "Notes are full. Delete a few old ones first.",
+    "goneMeanwhile": "This note was deleted meanwhile, but your words are still here.",
+    "saveAsNew": "Inscribe as a new note",
     "couldnTSaveThat": "Couldn’t save that note, so it’s back in the box. Try again.",
     "pinnedByDm": "📌 Pinned by the DM",
     "editedByDm": "Edited by the DM"
