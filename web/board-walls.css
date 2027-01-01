@@ -36,7 +36,7 @@
 .bwh:active{cursor:grabbing}
 .bwlist{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
 .bwlist .bwtl{justify-content:space-between;min-width:0}
-.bwtl{display:inline-flex;align-items:center;gap:6px;padding:0 6px;min-height:44px;font-weight:700;font-size:.9375rem;white-space:nowrap}
+.bwtl{display:inline-flex;align-items:center;gap:6px;padding:0 6px;min-height:44px;font-weight:700;font-size:var(--fs-small);white-space:nowrap}
 .bwtl span{max-width:12em;overflow:hidden;text-overflow:ellipsis}
 .bwtl select:focus-visible{outline:var(--focus-ring);outline-offset:1px}
 body.walling .bstage{cursor:crosshair}

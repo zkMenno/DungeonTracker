@@ -15,7 +15,7 @@
 .bstickers.edit .bstk.sel{outline:2px solid var(--brass);outline-offset:2px}
 .bstickers.edit .bstk.drag{cursor:grabbing;opacity:.85}
 
-.bskh{font-size:1rem;margin:14px 0 6px}
+.bskh{font-size:var(--fs-ui);margin:14px 0 6px}
 .bskrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .bskrow.end{justify-content:flex-end}
 .bskset{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
@@ -24,7 +24,7 @@
 .bskb:active{transform:scale(.97)}
 .bskb:disabled{opacity:.55;cursor:default}
 .bskb .small{line-height:1.2;text-align:center;overflow-wrap:anywhere}
-.bskemo{font-size:1.75rem;line-height:1}
+.bskemo{font-size:var(--fs-h2);line-height:1}
 .bskb img{width:40px;height:40px;object-fit:contain}
 .bskb img.fx{background:radial-gradient(circle,#d9d4c7 0,#9c968a 100%);border-radius:8px}   /* the effects are see-through: a light ground so the dark ones show (#562) */
 .bskown{display:grid;gap:4px}
@@ -35,7 +35,7 @@
 .bsktools p{margin:0}
 .bsktools .bskrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .bsktools .btn.small{padding:6px 4px}
-.bskquota{margin:10px 0 0;font-variant-numeric:tabular-nums}
+.bskquota{margin:10px 0 0;font-size:var(--fs-mini);font-variant-numeric:tabular-nums}
 .bskmsg{margin:8px 0 0}
 .bskmsg:empty{display:none}
 .bskmsg.bad{color:var(--hp)}
@@ -44,12 +44,12 @@
 .bscrow{background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;min-width:0}
 .bscrow p{margin:0}
 .bscname{display:grid;gap:2px;min-width:0}
-.bscn{font-weight:600;overflow-wrap:anywhere}
+.bscn{font-weight:700;overflow-wrap:anywhere}
 .bscnote{color:var(--muted);overflow-wrap:anywhere}
 .bscundo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;border:1px solid var(--brass);border-radius:12px;padding:8px 10px;margin-bottom:10px}
 .bscundo p{margin:0;flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
 .bscedit{display:grid;gap:6px}
-.bsclab{display:grid;gap:4px;margin-bottom:4px}
+.bsclab{display:grid;gap:4px;margin-bottom:10px}
 .bsclab input::placeholder{font-size:min(1em,8vw)}   /* the map and sticker search: the example reads whole at 200 % text on a 320 px phone (#1159) */
 .bscadd{margin-top:4px}
 .bscadd p{margin:0 0 8px}
