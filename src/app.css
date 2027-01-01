@@ -823,6 +823,7 @@ details.tip{padding:0}
 .notelist{display:grid;gap:0}
 .nt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}
 .nt:last-child{border-bottom:0}
+.nt:nth-child(n+30){content-visibility:auto;contain-intrinsic-size:auto 110px;overflow-clip-margin:8px}   /* a long log (up to 2,000 notes): only what is near the screen is laid out; 0.7 → 0.1 s on a slow phone */
 .nt .ntext{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 .nt.done .ntext{color:var(--muted);text-decoration:line-through}
 .nmeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

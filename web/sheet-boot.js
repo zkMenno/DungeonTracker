@@ -56,8 +56,11 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   // login, which isValid just found unexpired. The refresh's answer is still waited for before anything else
   // happens: only a login the server refuses (401/403/404) is dropped and sends the player to sign in; a 429 or a
   // restart keeps it (window.loginGone, sw-register.js).
-  const refreshed = visitor ? Promise.resolve(null) : loginCheck(pb, quick(4000)).then(() => null, e => e);
-  const signedOut = async () => { const e = await refreshed; if (!e || !window.loginGone(e)) return false;
+  // A sheet this device has a copy of waits less for the server (31 Dec; was 4 and 6 s for all): past it the copy opens with
+  // the weak connection pill, and the server is asked on without a limit (fromCopy, below).
+  let hasCopy = false; try { hasCopy = !visitor && !!window.sheetCache.get(localStorage.getItem('sheet-at-' + location.pathname)); } catch (_) {}
+  const refreshed = visitor ? Promise.resolve(null) : loginCheck(pb, quick(hasCopy ? 2500 : 4000)).then(() => null, e => e);
+  const signedOut = async (check = refreshed) => { const e = await check; if (!e || !window.loginGone(e)) return false;
     window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
 
   // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
@@ -69,7 +72,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
   const route = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?(\d{4,12})\/?$/);   // [, username?, D&D Beyond id]
   // ?copy=1: a private copy of someone's sheet (playCopy). Only on /<username>/<id>: /<id> is your own sheet.
   if (route && route[1] && new URLSearchParams(location.search).get('copy') === '1') { if (await signedOut()) return; return playCopy(pb, me, route, app, fail, offline, quick); }
-  const found = findSheet(pb, me, route, quick(6000)).then(c => ({ c }), e => ({ e }));
+  const found = findSheet(pb, me, route, quick(hasCopy ? 2500 : 6000)).then(c => ({ c }), e => ({ e }));
   if (await signedOut()) return;
   const ALIAS = 'sheet-at-' + location.pathname;   // offline: which saved sheet this address showed last time
   // keep ch on this device (your own sheets only: a shared sheet keeps nothing here, see §3), for this address and
@@ -100,8 +103,15 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // (#456, break-it B: at ~100 kbit/s the first open said "You're offline" after 6 s and never tried again).
     if (!ch && navigator.onLine && e && !e.status && !busy(e)) { ch = await stillOpening(); if (!ch) return; keepCopy(ch); }
     else if (!ch && visitor && e && e.status === 404) return notShared(app);
+    // "not found" while the login check gave up early (hasCopy): maybe the login is refused, so it is asked once more
+    else if (!ch && e && e.status === 404 && await refreshed && await signedOut(loginCheck(pb, quick(10000)).then(() => null, x => x))) return;
     else if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
-    else { fromCopy = true; window.sheetCache.hold(ch.id); }   // its copy is in use here: no other tab prunes it (#624)
+    else { fromCopy = true; window.sheetCache.hold(ch.id);   // its copy is in use here: no other tab prunes it (#624)
+      // the login check gave up early too (hasCopy): asked again without a limit, so a login ended elsewhere ("Sign out
+      // everywhere else") leaves this copy as soon as the server says so. Once the player touched the page it stays, with the
+      // "Sign in" bar (ask, below): a change or a half-typed note is never lost to this (two reviews, 1 January)
+      let touched = false; ['pointerdown', 'keydown', 'input'].forEach(t => addEventListener(t, () => { touched = true; }, { capture: true, once: true, passive: true }));
+      refreshed.then(e => { if (e && !visitor) loginCheck(pb).catch(x => { if (!window.loginGone(x)) return; if (touched) dispatchEvent(new CustomEvent('dt-signin')); else signedOut(Promise.resolve(x)); }); }); }
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;
@@ -120,14 +130,21 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     const ver = d => (d && d.syncedAt || '') + '|' + (d && d.partAt || '');
     // (a failed ask is tried again after 5, 10, 20… s, at most every minute: a flapping connection doesn't always
     // fire 'online', and the server's answer is what lets the page leave the old copy)
-    let asking = false, answered = false, wait = 5000, timer = null;
+    // (each ask has a limit, 20 s, then 45 s, then 2 minutes: nothing is saved until one is answered, `unsure` below, so one
+    // that hangs mustn't hold the changes back)
+    let asking = false, answered = false, wait = 5000, timer = null; const limits = [20000, 45000, 120000];
     const retry = () => { if (answered) return; clearTimeout(timer); timer = setTimeout(ask, wait); wait = Math.min(60000, wait * 2); };
+    const inMem = () => typeof DIRTY_MEM === 'number' && !!DIRTY_MEM;
     const ask = () => { if (asking || answered) return; if (!navigator.onLine) return retry(); asking = true; badge.weak(true);
-      findSheet(pb, me, route, { requestKey: null }).then(fresh => { answered = true; keepCopy(fresh); badge.weak(false);
-        if (ver(fresh.data) === ver(ch.data)) { fromCopy = false; if (window.SHEET) window.SHEET.fromCopy = false; if (typeof window.partSettle === 'function') window.partSettle(); return; }
+      findSheet(pb, me, route, quick(limits.length > 1 ? limits.shift() : limits[0])).then(fresh => { answered = true; keepCopy(fresh); badge.weak(false);
+        if (ver(fresh.data) === ver(ch.data)) { fromCopy = false; if (window.SHEET) window.SHEET.fromCopy = window.SHEET.unsure = false; if (typeof window.partSettle === 'function') window.partSettle(); return; }
         let n = 0; try { const m = (sessionStorage.getItem('copy-reload') || '').split('#'); n = m[0] === ver(fresh.data) ? +m[1] || 0 : 0;
           if (n < 3) sessionStorage.setItem('copy-reload', ver(fresh.data) + '#' + (n + 1)); } catch (_) { n = 3; }
-        if (n < 3) location.reload(); else stuck(ver(fresh.data), (fresh.data && fresh.data.syncedAt || '') > (ch.data && ch.data.syncedAt || '')); }).catch(() => retry()).finally(() => { asking = false; }); };
+        // (unsent changes go over the reload, engine §3 carryOver, unless they are only in memory: a full device)
+        if (n < 3 && !inMem()) location.reload(); else stuck(ver(fresh.data), (fresh.data && fresh.data.syncedAt || '') > (ch.data && ch.data.syncedAt || '')); }).catch(e => { retry();
+        // refused: a login ended elsewhere? Then say so, as for a refused save (authGone; offlineBadge hears it)
+        if (e && [400, 401, 403, 404].includes(e.status)) loginCheck(pb).catch(e2 => { if (window.loginGone(e2)) dispatchEvent(new CustomEvent('dt-signin')); });
+      }).finally(() => { asking = false; }); };
     // Past the cap the page stays on the old copy. Its writes are then held when a "newer part" claim is pending
     // (engine §3 PART_HOLD) or the server has a newer sync (engine §3 pushPlay won't write over it). That used to be
     // silent (review low, 5 Nov): now the bar says so and offers Reload, and stays until the page goes. Only then:
@@ -137,9 +154,10 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // mark) and merged after it. Not when the device is full (DIRTY_MEM: changes only in memory, a reload loses them).
     // Behind a full sync the engine also keeps trying on its own: each save asks the server, and a save made within
     // 30 s of the last reload gets its reload once the 30 s are up, never skipped (engine §3 syncedElsewhere).
-    /* global PART_HOLD, DIRTY_MEM */   // engine §3 (src/engine/03-play-state.js)
-    const stuck = (v, newer) => { stuckCheck = () => { if (!newer && !(typeof PART_HOLD === 'string' && PART_HOLD)) return; badge.stale(true);
-      addEventListener('online', () => { if (typeof DIRTY_MEM === 'number' && DIRTY_MEM) return;
+    /* global PART_HOLD, DIRTY_MEM, dirtyAt, save */   // engine §3 (src/engine/03-play-state.js)
+    const stuck = (v, newer) => { stuckCheck = () => { window.SHEET.unsure = newer && 'newer';
+        if (!newer && !inMem() && !(typeof PART_HOLD === 'string' && PART_HOLD)) { if (dirtyAt()) save(); return; } badge.stale(true);
+      addEventListener('online', () => { if (inMem()) return;
         try { if (sessionStorage.getItem('copy-retry') === v) return; sessionStorage.setItem('copy-retry', v); } catch (_) { return; }
         location.reload(); }); };
       if (engineOn) stuckCheck(); };
@@ -206,6 +224,7 @@ const loginCheck = (pb, o) => window.loginCheck ? window.loginCheck(pb, o) : pb.
     // opened from this device's offline copy (the server didn't answer in time): the character may be older than the
     // server's, so the engine doesn't judge a "newer part" claim on it (§3 PART_CAP); false once the server confirms it
     fromCopy,
+    unsure: fromCopy,   // …and the server hasn't said yet whether it is its version: nothing is sent until then (§3 pushPlay)
     // this character's own units ('metric', 'imperial', '' = the account's), saved on its record (engine §3b)
     setUnits: mine ? async u => { await pb.collection('characters').update(ch.id, { units: u }, { requestKey: null }); ch.units = u; } : null,
     hasCopy: !mine && !!readCopy(copyKey(ch.handle, ch.ddb_id)),   // "Play my copy" instead of "Play a copy" (§13)
@@ -772,7 +791,7 @@ function offlineBadge() {
   window.addEventListener('dt-signin', () => { signin = true; set(); });
   window.addEventListener('dt-live', e => { paused = !(e.detail && e.detail.on); if (!paused) lost = false; set(); });
   window.addEventListener('dt-unsent', e => { const d = e.detail || {}, had = unsent.size; if (d.on) unsent.add(d.what); else unsent.delete(d.what); if (!had !== !unsent.size) set(); });
-  window.addEventListener('online', () => { lost = false; set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
+  window.addEventListener('online', () => { lost = false; set(); try { if (typeof save === 'function') save(); } catch (_) {} });
   set(); document.body.appendChild(b);
   return { weak(on) { weak = !!on; set(); }, stale(on) { stale = !!on; set(); }, lost(on) { if (lost !== !!on) { lost = !!on; set(); } } };
 }
@@ -963,19 +982,22 @@ function sheetDb(pb, ch, me, mine) {
   // One write at a time (independent review, 11 Nov): a write made while one sent straight away still waits for its
   // answer joins the queue too, and a failed one goes to the front of the queue, before any made after it. Otherwise a
   // slow 5xx could let a delete overtake its create (and the create would bring the note back).
-  let flushing = false, sending = false;
+  let flushing = false, sending = null;   // sending: the write on its way
+  // the page goes while a new note is on its way (a reload for a newer sync, #1317): it joins the front of the queue. Sent
+  // twice at worst, which settled() takes as done (an edit or a delete isn't: sent twice it could undo a newer one)
+  addEventListener('pagehide', () => { if (sending && sending.op === 'create') try { localStorage.setItem(QKEY, JSON.stringify([qid(sending)].concat(queue()))); } catch (_) {} });
   // Signed out (authGone, above): the write joins the queue instead of being refused, and waits for a new login.
   const tryOrQueue = async op => {
     if (!navigator.onLine || held) return enqueue(op);
     if (queue().length || flushing || sending) { enqueue(op); return flush(); }
-    sending = true; let failed = false, out = false;
+    sending = op; let failed = false, out = false;
     try { await run(op); } catch (e) {
       const a = net(e) ? 'retry' : await authGone(e);
       if (!a) throw e;
       // too full to queue it (full, above): the engine gets the network error, as for a refused write
       try { localStorage.setItem(QKEY, JSON.stringify([qid(op)].concat(queue()))); } catch (_) { full(e); }
       failed = a === 'retry'; out = a === 'held'; }
-    finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (!out && queue().length) flush(); }
+    finally { sending = null; if (failed) { if (navigator.onLine) retryLater(); } else if (!out && queue().length) flush(); }
   };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).
   // A write the server refuses (not a network problem) is kept aside in note-failed-<id> (the last 50) instead of

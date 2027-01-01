@@ -188,7 +188,7 @@ window.busyRetry = async (fn, onWait, giveUp) => {
 //   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
 //   (and any held by an open tab) · hold(id): this tab shows that sheet · held(id): an open tab (this one included) shows it
 // Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
-// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -part and -syncsec, -ui-,
+// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB), -dirty, -since, -part and -syncsec, -ui-,
 // -notes-cache- and the sync card's dt-sync-…-<id> (#146: those stayed until sign-out); on Remove also its -surge-
 // table, its notes still queued (note-queue-, note-failed-), the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
 // the server isn't done twice). Pruned, a character with changes not sent yet keeps them (its -dirty mark is set);
@@ -224,7 +224,7 @@ window.sheetCache = (() => {
     if (!/^\d{1,12}$/.test(String(ddb || ''))) ddb = null;
     // the prefix is a pack id (bare, trial-brute, a module's own…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
     // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
-    const re = ddb && new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
+    const re = ddb && new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty|-since|-part|-syncsec)?|ui-' + ddb + '|notes-cache-' + ddb
       + (keepUnsent ? '' : '|surge-' + ddb + '|notes-' + ddb + '(-moved|-retry)?') + ')$');   // on Remove only: the surge table (only a sync brings it back, review 2 Dec) and the old local notes with their marks
     // also the sync card's marks for it (dt-sync-<what>-<id>, §21) and, on Remove, its notes still queued or kept aside
     // as refused (note-queue-<record id>, note-failed-: a deleted character's writes can never land), as Sign out does (#146)
@@ -476,6 +476,7 @@ window.loginCheck = (pb, opts) => {
     }
     if (e.key !== 'pocketbase_auth' && e.key !== null) return;
     const was = e.key === null ? 'cleared' : authId(e.oldValue), now = e.key === null ? null : authId(e.newValue);
+    if (was && now !== was) try { Object.keys(sessionStorage).filter(k => k.startsWith('dm-last-')).forEach(k => sessionStorage.removeItem(k)); } catch (_) {}   // DM Tools' last lists (dm.js last)
     // only pages that show a player's data (home, a sheet, the DM screen, a map board): Help, Privacy & terms and Site admin stay,
     // so a staff member's half-filled form isn't lost when a player tab signs out (#86)
     if (was && now !== was && playerPage()) { freezeTab(); location.replace('/'); }

@@ -50,7 +50,7 @@ function addBoost(k, s){
   const b = {k, s, v: 0}; (tgt.boosts = tgt.boosts || []).push(b); tgt.boostOpen = true;   // on the roll now (once per kind), its die from the server (§23)
   withRoll({ dice: [{n:1, s}], label: BOOST_NAME[k], kind: checkRoll ? checkKind(checkRoll.label) : 'attack', of: tgt.srv && tgt.srv.id, again: checkRoll ? '' : 'add' }, null, res => {
     b.v = res.vals[0][0]; if (boostTgt() !== tgt) return; flipKeys.add('boost');
-    fx(k==='bardic' ? 'bard' : k, () => { if (checkRoll) { paintCheck(true); flipKeys.clear(); } else paintCur(['hit']); }, [{s, v: b.v}]); });
+    fx(k==='bardic' ? 'bard' : k, () => { if (checkRoll) { paintCheck(true); flipKeys.clear(); } else paintLate(tgt, ['hit']); }, [{s, v: b.v}]); });
 }
 // ↩ Still failed (Psi-Bolstered Knack): the check didn't succeed even with the die, so the die isn't expended: it
 // goes back on the tracker. The die's number stays on the card (it was rolled), marked as given back. Once per check.
@@ -75,5 +75,5 @@ function inspDmg(){
     const tv = lo[4] === 'wd' ? d.tv : (Object.values(d.rid||{}).find(x => x.vals === lo[0]) || {}).tv;
     if (tv && tv[lo[1]] === lo[2] && (aimSent(res) || nv < lo[2])) tv[lo[1]] = nv;
     aimWatch(me); d.insp = lo[2]+'→'+nv; if (cur !== me) return;
-    flipKeys.add(lo[4]); fx('insp', () => paintCur(['dmg']), [{s:lo[3], v:nv}]); });
+    flipKeys.add(lo[4]); fx('insp', () => paintLate(me, ['dmg']), [{s:lo[3], v:nv}]); });
 }
