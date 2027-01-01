@@ -1,6 +1,6 @@
 // Changes taken on a phone's own copy go over the reload for a newer sync (#1317, from the attack on #1294).
 // Phone A has a copy of the sheet; device B then syncs the whole character (a new sync time). A opens it with every
-// /api/ answer held back, so it opens from its copy, and the player takes damage as soon as the sheet shows. The server's
+// /api/ answer held back, so it opens from its copy (after 2.5 s, #1294), and the player takes damage as soon as the sheet shows. The server's
 // answer then reloads A to the new version: the damage used to be gone, on the page and on the server, without a word.
 // Now a change made after the sync goes over (engine §3 carryOver); one from before it doesn't, and the sheet says so.
 // The sync is done as the server sees one: the character's data gets a later syncedAt and 10 less HP max.
@@ -47,7 +47,7 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
     late = ms; await a.goto(url); await a.waitForSelector('#vitals'); await drop();
     const old = await a.evaluate(() => { hurt(5); save(); return { at: DATA.syncedAt, copy: !!window.SHEET.fromCopy }; });
     await onNew(at); const r = await settled(hpB - 5);
-    ok(`answers ${ms / 1000} s late${old.at < at ? ' (opened on the old version)' : ''}: the 5 HP stay taken, on the page and on the server, counted from the new sync`, held(r) && (ms < 8000 || old.at < at), { r, old });
+    ok(`answers ${ms / 1000} s late, opened on the phone's copy: the 5 HP stay taken, on the page and on the server, counted from the new sync`, held(r) && old.at < at, { r, old });
     ok('…and nothing says that a change was lost', !notKept().length, toasts);
   }
 
@@ -129,8 +129,9 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
   {   // a login ended elsewhere while the sheet opened from its copy: it says so
     const LOOK = /\/api\/collections\/characters\/records\?/, REF = /auth-refresh/; let n = 0;
     await a.route(LOOK, async r => { if (r.request().method() !== 'GET') return r.continue(); if (!n++) await new Promise(f => setTimeout(f, 9000)); await r.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404,"message":"no"}' }).catch(() => {}); });
-    let slow = true; await a.route(REF, async r => { if (slow) { slow = false; await new Promise(f => setTimeout(f, 9000)); } await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
-    await a.goto(url); await a.waitForSelector('#vitals'); await a.evaluate(() => { hurt(1); save(); });
+    // (the refusal comes once the player has touched the sheet: an untouched one goes to sign in, e2e-quickopen)
+    let go; const touched = new Promise(f => { go = f; }); await a.route(REF, async r => { await touched; await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
+    await a.goto(url); await a.waitForSelector('#vitals'); await a.keyboard.press('Shift'); await a.evaluate(() => { hurt(1); save(); }); go();
     ok('a login ended elsewhere: the sheet on its copy says so, the change stays on the phone', await watch.until(a, () => /signed out/i.test((document.querySelector('.offline') || {}).textContent || ''), null, 30000) && await a.evaluate(() => !!dirtyAt()), await a.evaluate(() => (document.querySelector('.offline') || {}).textContent));
     await a.unroute(LOOK); await a.unroute(REF);
   }

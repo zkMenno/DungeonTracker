@@ -30,11 +30,12 @@
 
     async function load(){
       const t = o.table(); if (!t) return;
-      if (S.tid !== t.id) { S.tid = t.id; S.list = null; S.F = null; S.err = false; follow(t.id); }   // another table: its own chests and ping
+      if (S.tid !== t.id) { S.tid = t.id; S.list = null; S.old = false; S.F = null; S.err = false; follow(t.id); }   // another table: its own chests and ping
       if (S.err) { S.err = false; paint(); }
+      if (S.list === null && (S.list = o.last.get('chests-' + t.id))) { S.old = true; paint(); }   // what this tab showed last, until the answer
       try { const l = (await api('/api/chests?table=' + encodeURIComponent(t.id), 'GET')).chests || []; if (S.tid !== t.id) return; if (S.msg === '{{plain:home.dm.chests.saved}}' && S.list && l.some(c => c.state !== 'draft' && !S.list.some(x => x.id === c.id && x.state === c.state))) S.msg = '';   // placed or opened from the map: "Place it when…" is over (#1193)
-        S.list = l; S.err = false; }   // (a late answer of the table shown before: dropped, #1072)
-      catch (_) { if (S.tid !== t.id) return; if (S.list === null) S.err = true; }
+        S.list = l; S.old = false; o.last.set('chests-' + t.id, l); S.err = false; }   // (a late answer of the table shown before: dropped, #1072)
+      catch (_) { if (S.tid !== t.id) return; if (S.old) { S.old = false; S.list = null; } if (S.list === null) S.err = true; }
       paint();
     }
     // the table's ping: read the list again (300 ms after the last one: Hand out sends one per write)
@@ -199,16 +200,16 @@
       const all = S.list || [];
       return '<section class="card chests" id="dmchests">' + o.secH('🧰', '{{home.dm.chests.title}}') + '<p class="small muted hbq0">{{home.dm.chests.intro}}</p>'
         + (S.list === null ? (S.err ? o.failed('{{home.dm.chests.loadFailed}}') : '<p class="muted" role="status">{{home.dm.chests.loading}}</p>')
-          : all.length ? '<ul class="chlist">' + all.map(row).join('') + '</ul>' : !S.F ? '<div class="artspot as-items"><p class="muted">{{home.dm.chests.empty}}</p></div>' : '')
+          : all.length ? '<ul class="chlist"' + (S.old ? ' inert' : '') + '>' + all.map(row).join('') + '</ul>' : !S.F ? '<div class="artspot as-items"><p class="muted">{{home.dm.chests.empty}}</p></div>' : '')
         + '<p class="small dmmsg' + (S.bad ? ' bad' : '') + '" role="status">' + E(S.msg) + '</p>'
-        + (S.F ? form() : S.err ? '' : '<div class="row saverow"><button type="button" class="btn' + (S.ask ? '' : ' primary') + '" id="chnew"' + (S.list === null ? ' disabled' : '') + '>{{home.dm.chests.new}}</button></div>')
+        + (S.F ? form() : S.err ? '' : '<div class="row saverow"><button type="button" class="btn' + (S.ask ? '' : ' primary') + '" id="chnew"' + (S.list === null || S.old ? ' disabled' : '') + '>{{home.dm.chests.new}}</button></div>')
         + '</section>';
     }
     const focus = id => { const n = document.getElementById(id); if (n) n.focus(); };
 
     // ── Taps and typing inside the card ──
     o.root.addEventListener('click', e => {
-      const t = e.target.closest('#dmchests button'); if (!t || t.disabled) return;
+      const t = e.target.closest('#dmchests button'); if (!t || t.disabled || (S.old && t.closest('ul'))) return;   // (an old list can't be used, also in a browser without inert)
       const d = t.dataset;
       if (d.chadd) { add(found()[+d.chadd]); o.repaint(); return focus('chfind'); }
       if (d.chout) { S.F.items.splice(+d.chout, 1); o.repaint(); return focus('chfind'); }
