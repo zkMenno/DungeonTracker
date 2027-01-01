@@ -70,18 +70,19 @@ const B = watch.B;
   const clear = p => p.evaluate(() => { window.__buzz.length = 0; const el = document.querySelector('#turnalert'); if (el) el.remove(); });
 
   // ── 1. Your turn on your phone ──
-  await setTurns(2, 1, L3); await h.waitForSelector('#turnalert.next', { timeout: 8000 }).catch(() => {}); await clear(h); await clear(a);   // (the map calls nobody before the first Next turn, #1334)
   ok('the DM starts the order on Corwin', (await setTurns(0, 1, L3)).s === 200);
+  // (the sheet calls nobody before the DM's first Next turn, #1326: the goblin's turn, then Corwin's in round 2)
+  await a.waitForFunction(() => TR.turns && TR.turns.cur === 0, null, { timeout: 8000 }).catch(() => {});
+  ok('Pip\'s sheet: nothing yet', !(await banner(a)) && !(await buzz(a)).length, await buzz(a));
+  await h.waitForFunction(() => !document.querySelector('#bround').hidden, null, { timeout: 8000 });   // (the map has the order)
+  ok('Corwin\'s board: nothing yet either (#1334)', !(await banner(h)), await banner(h)); await clear(h);
+  await setTurns(2, 1, L3); await h.waitForSelector('#turnalert.next', { timeout: 8000 }).catch(() => {}); await clear(h); await setTurns(0, 2, L3);
   await h.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
   let bn = await banner(h);
   ok('Corwin\'s board: "Your turn!" banner', !!bn && /mine/.test(bn.cls) && /Your turn!/.test(bn.txt), bn);
   ok('Corwin\'s board buzzes twice', JSON.stringify(await buzz(h)) === '[[180,90,180]]', await buzz(h));
   await shown(h, '#turnalert');
   { const f = watch.shot('extras-yourturn-board-1280-light.png'); await h.screenshot({ path: f }); console.log('screenshot: ' + f); }
-  // (the sheet calls nobody before the DM's first Next turn, #1326: the goblin's turn, then Corwin's in round 2)
-  await a.waitForFunction(() => TR.turns && TR.turns.cur === 0, null, { timeout: 8000 }).catch(() => {});
-  ok('Pip\'s sheet: nothing yet', !(await banner(a)) && !(await buzz(a)).length, await buzz(a));
-  await setTurns(2, 1, L3); await setTurns(0, 2, L3);
   await a.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
   bn = await banner(a);
   ok('Pip\'s sheet: "You\'re next" banner', !!bn && /next/.test(bn.cls) && /You’re next/.test(bn.txt), bn);
