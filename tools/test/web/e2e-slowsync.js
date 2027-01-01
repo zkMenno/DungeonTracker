@@ -129,8 +129,9 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
   {   // a login ended elsewhere while the sheet opened from its copy: it says so
     const LOOK = /\/api\/collections\/characters\/records\?/, REF = /auth-refresh/; let n = 0;
     await a.route(LOOK, async r => { if (r.request().method() !== 'GET') return r.continue(); if (!n++) await new Promise(f => setTimeout(f, 9000)); await r.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404,"message":"no"}' }).catch(() => {}); });
-    let slow = true; await a.route(REF, async r => { if (slow) { slow = false; await new Promise(f => setTimeout(f, 9000)); } await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
-    await a.goto(url); await a.waitForSelector('#vitals'); await a.evaluate(() => { hurt(1); save(); });
+    // (the refusal comes once the player has touched the sheet: an untouched one goes to sign in, e2e-quickopen)
+    let go; const touched = new Promise(f => { go = f; }); await a.route(REF, async r => { await touched; await r.fulfill({ status: 401, contentType: 'application/json', body: '{"status":401,"message":"no"}' }).catch(() => {}); });
+    await a.goto(url); await a.waitForSelector('#vitals'); await a.keyboard.press('Shift'); await a.evaluate(() => { hurt(1); save(); }); go();
     ok('a login ended elsewhere: the sheet on its copy says so, the change stays on the phone', await watch.until(a, () => /signed out/i.test((document.querySelector('.offline') || {}).textContent || ''), null, 30000) && await a.evaluate(() => !!dirtyAt()), await a.evaluate(() => (document.querySelector('.offline') || {}).textContent));
     await a.unroute(LOOK); await a.unroute(REF);
   }
