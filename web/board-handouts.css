@@ -7,11 +7,11 @@
    web/board-scenes.css; #533): one rule each, here. */
 .bhopanel,.bscpanel{z-index:26;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain}
 @media (max-width:640px){ .bhopanel,.bscpanel{z-index:29;left:8px;right:8px;width:auto;max-height:60dvh;transform-origin:bottom center} }
-.bhoh{font-size:1rem;margin:12px 0 6px}
+.bhoh{font-size:var(--fs-ui);margin:12px 0 6px}
 .bhopanel .btn.small,.bscpanel .btn.small{min-height:44px;padding:6px 14px}
-.bhocount{font-size:.75rem;font-variant-numeric:tabular-nums;min-width:1.2em;text-align:center}
+.bhocount{font-size:var(--fs-mini);font-variant-numeric:tabular-nums;min-width:1.2em;text-align:center}
 .bhocount:empty{display:none}
-@media (max-width:640px){ .bb .bhocount{font-size:.75rem;margin-left:-4px} }
+@media (max-width:640px){ .bb .bhocount{font-size:var(--fs-mini);margin-left:-4px} }
 .bholist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .bhorow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .bhorow:has(.bhoacts){border:1px solid var(--line);border-radius:var(--r-box);padding:8px;background:var(--raised)}   /* the DM's buttons on the handout's own card */
@@ -21,7 +21,7 @@
   display:flex;align-items:center;flex:1 1 160px;min-width:0;text-align:left;cursor:pointer;transition:transform var(--t-press) var(--ease-out),border-color var(--t-small) ease}
 .bhoopen:active{transform:scale(.97)}
 .bhoopen .emo{margin-right:.4em}
-.bhoname{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.bhoname{min-width:0;overflow-wrap:anywhere;font-weight:700}
 .bhoacts{display:flex;gap:6px;flex:none}
 .bhopanel .btn.danger,.bscpanel .btn.danger{border-color:var(--hp);color:var(--hp)}
 .bholab{display:grid;gap:4px;margin-bottom:8px}
@@ -46,11 +46,11 @@
   background:rgba(10,8,6,.62);transition:opacity 150ms var(--ease-out)}
 .bhoview[hidden]{display:none}
 @starting-style{.bhoview{opacity:0}}
-.bhobox{background:var(--surface);color:var(--ink);border-radius:18px;box-shadow:0 0 0 1px var(--line),0 18px 48px rgba(0,0,0,.35);padding:16px;box-sizing:border-box;
+.bhobox{background:var(--surface);color:var(--ink);border-radius:var(--r-float);box-shadow:0 0 0 1px var(--line),0 18px 48px rgba(0,0,0,.35);padding:16px;box-sizing:border-box;
   width:min(720px,100%);max-height:100%;display:grid;grid-template-rows:auto 1fr auto auto;gap:12px;min-width:0}
-.bhovt{font-size:1.25rem;overflow-wrap:anywhere;text-wrap:balance}
+.bhovt{font-size:var(--fs-num);overflow-wrap:anywhere;text-wrap:balance}
 .bhovt.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.bhotext{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.125rem;line-height:1.5;overflow-y:auto;overscroll-behavior:contain}
+.bhotext{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--fs-read);line-height:1.5;overflow-y:auto;overscroll-behavior:contain}
 .bhopic{min-height:0;display:grid;place-items:center;overflow:hidden}
 .bhopic img{max-width:100%;max-height:calc(100dvh - 180px);object-fit:contain;border-radius:8px}
 .bholine{margin:0;color:var(--muted);text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-height:1.45}   /* a picture's line (#695) */
