@@ -32,8 +32,8 @@
       S.focus = null;
     }
     // the storage line: the caller's own numbers; also each time Settings shows (dm.js), since pictures are added in other
-    // tabs too. Only the newest answer counts (#1304)
-    const usage = () => { const n = ++S.asks; return window.Uploader.usage(o.pb).then(u => { if (n !== S.asks) return; S.use = u ? u.text : ''; o.repaint(); }); };
+    // tabs too. Only the newest answer counts, and a failed read leaves the number (#1304)
+    const usage = () => { const n = ++S.asks; return window.Uploader.usage(o.pb).then(u => { if (n !== S.asks || !u) return; S.use = u.text; o.repaint(); }); };
     // the picture of the table showing (the records API: table_pics' rule lets its DM and the seated co-DM read it)
     async function load(){
       const t = o.table(), n = ++S.reads; S.tid = t ? t.id : ''; S.known = false; S.rec = null; S.big = S.small = ''; S.ask = false; S.msg = '';

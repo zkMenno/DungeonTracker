@@ -107,7 +107,8 @@ const B = watch.B, CAMP = '900200001';
       let n = 0, go; const gate = new Promise(r => { go = r; }), held = async r => { if (++n > 1) return r.continue(); await gate; return r.fulfill({ contentType: 'application/json', body: '{"used":1,"quota":104857600}' }); };
       await d.route('**/api/storage', held); await dmTab(d, 'settings'); await dmTab(d, 'overview'); await dmTab(d, 'settings');
       ok('6. a picture added elsewhere: Settings opened again shows the new number', foe.s === 200 && pic.s < 300 && await lineSays(d, await usage(dm)), [foe.s, pic.s, n, await d.textContent('#dmcampuse')]);
-      const late = d.waitForEvent('requestfinished', r => r.url().endsWith('/api/storage')); go(); await late; await d.evaluate(() => new Promise(r => setTimeout(r, 100))); ok('6. …and a slow older answer doesn\'t bring the old one back', n > 1 && await lineSays(d, await usage(dm)), [n, await d.textContent('#dmcampuse')]); await d.unroute('**/api/storage', held);
+      const late = d.waitForEvent('requestfinished', r => r.url().endsWith('/api/storage')); go(); await late; await d.evaluate(() => fetch('/robots.txt').then(r => r.text()));   // (a round trip later the page has used it)
+      ok('6. …and a slow older answer doesn\'t bring the old one back', n > 1 && await lineSays(d, await usage(dm)), [n, await d.textContent('#dmcampuse')]); await d.unroute('**/api/storage', held);
       await api('/api/foe-pic/usefoe1', null, dm.tok, 'DELETE'); }   // (the numbers below count the DM's banner only)
     ok('1. …and the card says so, with a preview, Hang a new one and Remove', /The banner is up/.test(await d.textContent('#dmcampimg')) && await loaded(d, '#dmcampimg .dmcampprev img') && !!(await d.$('#dmcampdel')) && /Hang a new one/.test(await d.textContent('#dmcampup')));
     for (const kind of ['drop', 'paste']) {
