@@ -295,8 +295,9 @@ func (w *oauthRedirectWriter) Unwrap() http.ResponseWriter { return w.ResponseWr
 // no inline scripts, no inline event handlers, so even a string that slipped past every other check can't run as
 // code. Fonts are self-hosted (web/fonts): nothing loads from Google, nor from cdnjs (the claude.ai sheets load
 // three.js and the fonts from this server too since #381), so there is nothing here to narrow for them.
+// blob: for pictures only (#1328): the board shows a map from the copy it keeps on the device; only our own scripts make one.
 var cspHeader = strings.Join([]string{
-	"default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: https:",
+	"default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: blob: https:",
 	"style-src 'self' 'unsafe-inline'", "font-src 'self'",
 	"object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 	// the app never shows a page inside a frame, and its only worker is the service worker (sw.js, same site):
