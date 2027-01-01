@@ -73,6 +73,7 @@ const B = watch.B, { ok, call, until } = watch;
   const had = (await call(d, '/api/foes/fight?table=' + tid)).j || {}; await call(d, '/api/foes/fight', Object.assign({ table: tid, fight: foe }, had.v ? { v: had.v } : {}));
   await open(d); await d.waitForSelector('.foerow'); await d.click('#dmfight'); await settled(async () => !!(await srv()).since); await d.click('#foeinit'); await settled(async () => (await rows(d)).length === 1); await init(p, 0);
   await sees(d, ['Lurker*', pip]); await d.click('#dmnext'); ok('a Hidden enemy on top has had its turn: Pip is the players\' row 1', await isOn(pip + ' 0 r1 of 1'), await srv());
+  ok('…and his sheet says "Your turn!"', await until(p, () => !!document.querySelector('#turnalert.mine')));
   const sent = []; c.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/tables/turns')) sent.push(r.postDataJSON()); });
   await open(c); ok('…the co-DM opens DM Tools: Pip\'s turn', await sees(c, ['Lurker', pip + '*']), await rows(c)); await quiet(c);
   ok('…and no other turn goes out', await on() === pip + ' 0 r1 of 1' && sent.every(x => x.dm && x.dm.list[x.dm.cur].n === pip), [await srv(), sent]);

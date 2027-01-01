@@ -76,6 +76,15 @@ const B = watch.B;
   ok('Pip\'s sheet: nothing yet', !(await banner(a)) && !(await buzz(a)).length, await buzz(a));
   await h.waitForFunction(() => !document.querySelector('#bround').hidden, null, { timeout: 8000 });   // (the map has the order)
   ok('Corwin\'s board: nothing yet either (#1334)', !(await banner(h)), await banner(h)); await clear(h);
+  // a Hidden enemy on top: someone who rolls above it calls nobody; once it had its turn (only its row is gone) the next one is called
+  { const H = [{ n: 'A hidden figure', t: null }, ...L3], up = [{ ...L3[0], t: 22 }, L3[1], L3[2]];
+    const got = list => Promise.all([a.waitForFunction(k => TR.turns && TR.turns.list.map(x => x.n + x.t).join() === k, list.map(x => x.n + x.t).join(), { timeout: 8000 }),
+      h.waitForFunction(k => (document.querySelector('#bround').title || '').includes(k), list[0].n, { timeout: 8000 })]).catch(() => {});
+    await setTurns(0, 1, H); await got(H); await setTurns(0, 1, up); await got(up);
+    ok('Corwin rolls above a hidden figure: nobody is called, on the sheet or the map', !(await banner(a)) && !(await banner(h)), [await banner(a), await banner(h)]);
+    await setTurns(0, 1, H); await got(H); await setTurns(0, 1, L3); await Promise.all([h.waitForSelector('#turnalert.mine', { timeout: 8000 }), a.waitForSelector('#turnalert.next', { timeout: 8000 })]).catch(() => {});
+    ok('the hidden figure had its turn: Corwin\'s board says "Your turn!"', /mine/.test((await banner(h) || {}).cls || ''), await banner(h));
+    ok('…and Pip\'s sheet "You\'re next"', /next/.test((await banner(a) || {}).cls || ''), await banner(a)); await clear(h); await clear(a); }
   await setTurns(2, 1, L3); await h.waitForSelector('#turnalert.next', { timeout: 8000 }).catch(() => {}); await clear(h); await setTurns(0, 2, L3);
   await h.waitForSelector('#turnalert', { timeout: 8000 }).catch(() => {});
   let bn = await banner(h);

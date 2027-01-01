@@ -300,7 +300,7 @@
   // ☰ → Your turn alerts on the sheet turns it off
   // (localStorage dt-turn-alert). The order is the players' view the server keeps (Hidden rows already left out).
   // moved: the fight in which the first Next turn happened. myMove: "Your move: 6 squares" while it is your turn (paintMove)
-  const alertSeen = { mine: '', next: '', started: false, moved: 0 };
+  const alertSeen = { mine: '', next: '', started: false, moved: 0, turns: null };
   let myMove = '';
   function turnAlertKeys() {
     const T = st.turns, L = T && Array.isArray(T.list) ? T.list : [], n = L.length, me = st.mine;
@@ -310,11 +310,16 @@
     const next = !mine && n > 1 && L[(cur + 1) % n] && L[(cur + 1) % n].c === me ? T.since + ':' + (round + (cur + 1 >= n ? 1 : 0)) : '';
     return { mine, next, round };
   }
+  // a Hidden enemy on top had its turn: only its row is gone, the rest stayed as it was (the same rule as trPassed in src/engine/23b-turns.js)
+  const figurePassed = (o, t) => !!(o && t && Array.isArray(o.list) && Array.isArray(t.list) && t.list.length && o.since === t.since && +o.round === 1 && !+o.cur
+    && o.list.length === t.list.length + 1 && o.list[0].n === '{{plain:home.dm.hiddenRow}}' && !o.list[0].c && o.list[0].t == null
+    && t.list.every((x, i) => { const y = o.list[i + 1]; return x.n === y.n && (x.c || '') === (y.c || '') && (x.t ?? null) === (y.t ?? null); }));
   function turnAlertCheck(quiet) {
     const k = turnAlertKeys(), T = st.turns;
     // while everyone still rolls, the top of the list is only the highest so far: nobody is called yet (the same rule as
     // trSet in src/engine/23b-turns.js, #1326; kept, as the list can come back to its first row in round 1)
-    if (turnsOn() && (T.cur > 0 || T.round > 1)) alertSeen.moved = T.since;
+    if (turnsOn() && (T.cur > 0 || T.round > 1 || figurePassed(alertSeen.turns, T))) alertSeen.moved = T.since;
+    alertSeen.turns = T;
     const on = turnsOn() && alertSeen.moved === T.since; if (!on) k.next = '';
     const mineNow = on && k.mine && k.mine !== alertSeen.mine, nextNow = k.next && k.next !== alertSeen.next;
     alertSeen.mine = k.mine; alertSeen.next = k.next;
