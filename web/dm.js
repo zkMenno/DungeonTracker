@@ -1255,7 +1255,7 @@
   // phone's keyboard too. The field itself never goes under the tab bar, and comes out from under it; nothing moves when both are in sight already
   function inSight(field, row){
     if (!field || !row) return; const v = window.visualViewport, end = v ? v.offsetTop + v.height : innerHeight;
-    const up = field.getBoundingClientRect().top - barEnd(), d = Math.min(row.getBoundingClientRect().bottom + 12 - end, up - 40);   // (40: its label)
+    const up = (field.closest('label') || field).getBoundingClientRect().top - barEnd() - 8, d = Math.min(row.getBoundingClientRect().bottom + 12 - end, up);   // (its label too)
     if (d > 1 || up < 0) scrollBy(0, d);
   }
   // shows tab k (a tap, ← →, a link inside the page or the address changing); nothing slides
