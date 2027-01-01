@@ -32,12 +32,15 @@ const SCREENS = [
   ['Dice sets, reorder', RF, '#menubox .msub', async p => { await diceList(p); await p.click('[data-act="diceedit"]'); }],
   ['Found something', RF, '.lootbox', async p => { await p.evaluate(() => { showTab('gear'); openLoot(); }); await p.waitForSelector('#lootname'); }],
   ['Add item, one picked', RF, '.ibox', async p => { await p.evaluate(() => { showTab('gear'); openItemPicker(); }); await p.waitForSelector('.ibox [data-i="pick"]'); await p.evaluate(() => document.querySelector('.ibox [data-n="Potion of Healing"]').click()); }],
-  ['Attack, one or two hands', 'stoutreed', '#dock .roll', async p => { await p.evaluate(() => { startAttack(D.weapons.find(w => w.versatile), { mode: 'norm' }); }); await wait(p); }],
+  // (the die fixed at 11, and at a natural 1: a miss has other buttons, #1335)
+  ['Attack, one or two hands', 'stoutreed', '#dock .roll', async p => { await p.evaluate(() => { const R = Math.random; Math.random = () => 0.5; setTimeout(() => { Math.random = R; }, 0); startAttack(D.weapons.find(w => w.versatile), { mode: 'norm' }); }); await wait(p); }],
+  ['Attack, a natural 1', 'stoutreed', '#dock .roll', async p => { await p.evaluate(() => { const R = Math.random; Math.random = () => 0; setTimeout(() => { Math.random = R; }, 0); startAttack(D.weapons.find(w => w.versatile), { mode: 'norm' }); }); await wait(p); }],
   ['Damage', RF, '#dock .roll', async p => { await p.evaluate(() => document.querySelector('[data-hit]').click()); await wait(p); await p.evaluate(() => document.querySelector('#dock [data-act="rolldmg"]').click()); await wait(p); }],
   ['Attack', RF, '#dock .roll', async p => { await p.evaluate(() => document.querySelector('[data-hit]').click()); await wait(p); }],
 ];
 // their main buttons, which sit on the right
-const MAIN = { 'Long rest': '[data-act="finishlong"]', Attack: '#dock [data-act="rolldmg"]', 'Attack, one or two hands': '#dock [data-act="rolldmg"]', 'Add item, one picked': '.ibox [data-i="add"]' };
+// (an attack: damage, or "Missed" on a natural 1, #1335)
+const MAIN = { 'Long rest': '[data-act="finishlong"]', Attack: '#dock .nextrow .primary', 'Attack, one or two hands': '#dock .nextrow .primary[data-act="rolldmg"]', 'Attack, a natural 1': '#dock .nextrow .primary[data-act="close"]', 'Add item, one picked': '.ibox [data-i="add"]' };
 // what sticks out of box (or the page), runs out of its button, is covered by one, or breaks inside a word
 const look = (p, sel) => p.evaluate(sel => {
   const box = document.querySelector(sel), B = box.getBoundingClientRect(), out = [], split = [], spill = [], under = [], w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let n;
