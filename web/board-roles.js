@@ -24,7 +24,7 @@
   // ── The Allow cards ───────────────────────────────────────────────────────────────────────────────────────────
   // o: {api(path, body), table(): the table id, el: where the cards go, errText(e), toast(text, kind), onStatus(r)}
   function watch(o) {
-    let r = null, timer = 0, busy = false;
+    let r = null, timer = 0, busy = false, drawn = '';
     const own = () => (r && Array.isArray(r.links)) ? r.links : [];
     const waiting = () => own().reduce((a, l) => a.concat((l.waiting || []).map(w => ({ id: w.id, kind: l.kind }))), [])
       .concat((r && Array.isArray(r.waiting) ? r.waiting : []).map(w => ({ id: w.id, kind: w.kind })));
@@ -32,8 +32,10 @@
     const fresh = l => !l.tablets && Date.parse(l.expires) - 12 * 3600000 > Date.now() - 15 * 60000;
     const needs = () => own().some(fresh) || waiting().length > 0;
     function paint() {
-      const w = waiting();
-      o.el.hidden = !w.length;
+      // drawn again only when who waits changes (#1326): every 3 s it blinked, and a press at that moment was lost
+      const w = waiting(), who = JSON.stringify(w);
+      if (who === drawn) { o.el.querySelectorAll('button').forEach(b => { b.disabled = busy; }); return; }
+      drawn = who; o.el.hidden = !w.length;
       o.el.innerHTML = w.map(x => '<div class="brcard" role="alertdialog" aria-labelledby="brq' + esc(x.id) + '">'
         + '<p id="brq' + esc(x.id) + '"><b><span aria-hidden="true">' + (x.kind === SPECTATOR ? '🎥' : '📺') + '</span> '
         + (x.kind === SPECTATOR ? '{{board.roles.askSpectator}}' : '{{board.roles.askScreen}}') + '</b></p>'

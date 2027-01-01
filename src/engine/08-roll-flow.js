@@ -261,6 +261,11 @@ function aimShow(c, msg, view){
   if (curUp(c)) { if (fxBusy) setTimeout(() => aimShow(c, msg, view), 300); else if (!c.veil && (!view || c.view === view)) paintCur([]); }
   else if (msg) playToast(msg, 'status', 6000);
 }
+// a MISS against an enemy this attack is aimed at (#1326): the way on is "Missed"; damage only when the DM rules otherwise, or
+// for a cantrip whose miss does half
+const aimMissed = c => !!(c.aim && c.aim.tn && c.aim.hit === false);
+// 2024 Potent Cantrip (SRD 5.2, School of Evocation): a cantrip's missed attack still does half its damage (#180)
+const potentCan = c => { const s = D.potent === 2024 && c.w.spell && spellBy(c.w.name); return !!s && !s.level && !!c.t; };
 // its target can still change: not changed before, and no damage on it (a hit's damage lands as soon as it's rolled; damage the
 // table never got can't land anywhere)
 const dmgShared = c => !!(c.dmg && c.dmg.srv && c.dmg.srv.shared);
@@ -384,7 +389,8 @@ function curSheetHtml(anim){
   let h = '<span hidden data-flow></span><div class="head"><span class="title">'+esc((o.title||w.name)+modeTxt)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.attack.close}}">×</button></div>';
   const veil = c.veil === view;   // veil: the sheet is up, the dice aren't rolled yet
   if (view==='hit') {
-    h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+(w.byWeapon ? '<br>{{rolls.attack.weaponToo}}' : '')+'</div>';
+    const miss = !veil && aimMissed(c);   // (the table knows: no question any more)
+    h += '<div class="stepnote hitc">'+(!miss ? '{{rolls.attack.step1DidIt}}' : '{{rolls.attack.step1Miss}} '+(potentCan(c) ? '{{rolls.attack.potentMiss}}' : d ? '' : '{{rolls.attack.missUnless}}'))+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+(w.byWeapon ? '<br>{{rolls.attack.weaponToo}}' : '')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     if (o.why) h += o.why;   // rolled with advantage / disadvantage by itself (attackGo): the conditions or feature that say so
     h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>{{rolls.attack.toHitVsAc}}</small></span>'
@@ -404,13 +410,16 @@ function curSheetHtml(anim){
       const more = o.queue && o.queue.length;
       // a spell with no damage of its own (True Strike below level 5: the weapon does it, #1261), and nothing that adds some
       if (!more && w.spell && !parseDice(w.dice).n && !w.dmgMod && !ridersFor(w, c, 'dmg').length) return h + '<div class="nextrow navrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
-      h += '<div class="nextrow navrow"><button class="btn" data-act="'+(more?'nextatk':'close')+'">'+(more?'{{rolls.attack.missedNext}}':'{{rolls.attack.missed}}')+'</button><span class="dmgbtns">'+(w.versatile ? nb('rolldmg','{{rolls.attack.oneHanded}}',' data-v="main"')+nb('rolldmg','{{rolls.attack.twoHanded}}',' data-v="two"') : nb('rolldmg','{{rolls.attack.rollDamage}}',' data-v="main"'))+'</span></div>';
+      // (#1326: after a MISS "Missed" is the main button, on the right, and damage a plain one on the left)
+      const over = miss && !potentCan(c), dmgB = (txt, v) => '<button class="btn'+(over ? '' : ' primary')+'" data-act="rolldmg" data-v="'+v+'">'+txt+'</button>';
+      const no = '<button class="btn'+(over ? ' primary' : '')+'" data-act="'+(more?'nextatk':'close')+'">'+(more?'{{rolls.attack.missedNext}}':'{{rolls.attack.missed}}')+'</button>';
+      const yes = '<span class="dmgbtns">'+(w.versatile ? dmgB('{{rolls.attack.oneHanded}}', 'main')+dmgB('{{rolls.attack.twoHanded}}', 'two') : dmgB('{{rolls.attack.rollDamage}}', 'main'))+'</span>';
+      h += '<div class="nextrow navrow'+(over ? ' miss' : '')+'">'+(over ? yes+no : no+yes)+'</div>';
     } else {
       h += '<div class="nextrow navrow"><span></span><button class="btn" data-act="rollview" data-v="dmg">'+navLabel('next','{{rolls.attack.damageRoll}}')+'</button></div>';
     }
   } else {
-    // 2024 Potent Cantrip (SRD 5.2, School of Evocation): a cantrip's missed attack still does half its damage (#180)
-    const ws = D.potent === 2024 && w.spell && spellBy(w.name), potent = !!ws && !ws.level && !!c.t;
+    const potent = potentCan(c);
     h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> '+(potent ? (veil ? '{{rolls.attack.potentMiss}}' : '{{rolls.attack.potentMissHalf half='+Math.floor(curDmg()/2)+'}}') : w.byWeapon ? '{{rolls.attack.weaponToo}}' : '{{rolls.attack.onlyIfItHit}}')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     // a spell without damage dice has no line of its own: only what adds to it, and the total wears that type (#1261)

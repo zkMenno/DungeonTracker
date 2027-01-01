@@ -38,7 +38,7 @@ if (!VIEW) setTimeout(sendPrefStats, 20000);
 //     dragging attack cards);
 //   3 At the table: the first time a sheet opens at a table (§23: shared rolls, Roll to, the table's rolls).
 // Each tip outlines what it talks about (the spotlight below), or shows on its own when that isn't on screen. Next steps
-// through; the last step or "Skip tips" ends that part for good on this device. Seen parts are the digits in dt-tips
+// through; the last step ends that part for good on this device, "Skip tips" all of them (#1326). Seen parts are the digits in dt-tips
 // ("1" from before the parts existed still means part 1 was seen). ☰ → Help → Tips plays any part again (§18).
 // Not on a shared sheet (read-only) or a copy. Nothing blocks the sheet meanwhile.
 // (The Core stats, sort and Sync-sections steps came with #96, once #77, #79, #80 and #95 had landed.)
@@ -98,7 +98,9 @@ function showTips(n, i, replay){
   // for that step (no glide: it fades in again there, like a new card)
   const low = !!el && getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().top > innerHeight / 2;
   if (low !== box.classList.contains('attop')) { box.classList.toggle('attop', low); if (box.animate && !keyNow) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'linear' }); }
-  box.querySelectorAll('[data-tip]').forEach(b => b.addEventListener('click', () => showTips(n, b.dataset.tip === 'end' ? steps.length : +b.dataset.tip, replay)));
+  box.querySelectorAll('[data-tip]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.tip === 'end') { Object.keys(TIP_PARTS).forEach(tipsMark); tipWaiting.clear(); }
+    showTips(n, b.dataset.tip === 'end' ? steps.length : +b.dataset.tip, replay); }));
 }
 // ☰ → Help → Tips → a part: close the menu and play it from the start (even if seen)
 function tipsReplay(n){ if (!TIP_PARTS[n]) return; if (typeof menuOpen !== 'undefined' && menuOpen) toggleMenu(); const b = $('#tips'); if (b) b.remove();
@@ -110,7 +112,8 @@ function tipsReplay(n){ if (!TIP_PARTS[n]) return; if (typeof menuOpen !== 'unde
 // They follow the target while the page scrolls or resizes; tipSpot(null) removes them.
 function tipSpot(el){
   let s = $('#tipspot'), d = $('#tipdim'); if (tipSpot.stop) { tipSpot.stop(); tipSpot.stop = null; }
-  if (!el) { if (s) s.remove(); if (d) d.remove(); return; }
+  if (!el) { if (s) s.remove(); if (d) d.remove();   // a tip about a tab scrolled the tab bar to it: back to the open one, also mid-scroll (#1326)
+    const n = $('#tabs'); if (n) n.scrollTo({ left: n.scrollLeft, behavior: 'instant' }); return tabIntoView(); }
   if (!d) { d = document.createElement('div'); d.id = 'tipdim'; d.setAttribute('aria-hidden', 'true'); document.body.appendChild(d); }
   if (!s) { s = document.createElement('div'); s.id = 'tipspot'; s.setAttribute('aria-hidden', 'true'); document.body.appendChild(s); }
   // The ring is placed at its final box at once; moving to the next tip's target it glides there by transform from the old
