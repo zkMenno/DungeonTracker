@@ -190,6 +190,16 @@ const B = watch.B, OUT = process.env.OUT || '/tmp';
   ok('…one tap: the tablet and Pip\'s phone fit the new map within 2 s', (await Promise.all([fitted(tab, map4), fitted(ap, map4)])).every(Boolean), [await showing(tab), await showing(ap)]);
   ok('…and the DM reads that it happened', await toastSays(db, 'The table gathers at Map 4\\.'), await newMsg());
 
+  // ── A map another screen deleted meanwhile (#1304): a plain sentence and the maps that are left, never "Board: bad map." ──
+  await db.route('**/board_maps/records?*', r => r.abort()); await db.evaluate(() => document.querySelector('#btoasts').replaceChildren());
+  await fitted(db, map4, 300); await db.evaluate(id => { const i = document.querySelector('#bmaps img[data-id="' + id + '"]'), r = i.getBoundingClientRect(), v = BOARD.view.get(); BOARD.view.set({ x: v.x + innerWidth / 2 - (r.left + r.width / 2), y: v.y + innerHeight / 2 - (r.top + r.height / 2), z: v.z }); }, map4);
+  ok('(set-up: the other screen deletes map 4, this one hasn\'t heard)', await d.evaluate(async id => (await fetch('/api/board/map/' + id, { method: 'DELETE', headers: { Authorization: JSON.parse(localStorage.getItem('pocketbase_auth')).token } })).status, map4) < 300 && (await ids()).includes(map4));
+  await db.unroute('**/board_maps/records?*');
+  await db.mouse.click(640, 400, { button: 'right' }); await db.click('#bctx .bctxi >> text="Bring the table here"');
+  ok('bringing the table to a deleted map: the DM reads that it was deleted', await toastSays(db, 'That map was deleted'), await newMsg());
+  ok('…and it is gone from their board', await watch.until(db, id => !document.querySelector('#bmaps img[data-id="' + id + '"]'), map4, 5000), await ids());
+  await db.screenshot({ path: path.join(OUT, 'boardfocus-deleted-1280.png') });
+
   const pages = [db, d, a, ap, tab, sp, np];
   ok('no page errors', pages.every(p => !p.errs.length), [].concat(...pages.map(p => p.errs)).slice(0, 3));
   await b.close();

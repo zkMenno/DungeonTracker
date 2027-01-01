@@ -5,7 +5,7 @@
 .bgdlg{max-width:min(520px,calc(100vw - 32px));width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:18px;padding:20px;
   background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.5);overscroll-behavior:contain}
 .bgdlg::backdrop{background:rgba(5,10,15,.6)}
-.bgdlg .bgh{font-family:var(--f-display);margin:0 0 12px;font-size:1.375rem;text-wrap:balance}
+.bgdlg .bgh{font-family:var(--f-display);margin:0 0 12px;font-size:var(--fs-title);text-wrap:balance}
 .bgchk{display:grid;place-items:center;border-radius:12px;padding:8px;margin:0 0 12px;
   background:repeating-conic-gradient(color-mix(in srgb,var(--ink) 14%,transparent) 0 25%,transparent 0 50%) 0 0/16px 16px}
 .bgchk canvas{display:block;max-width:100%;max-height:min(46dvh,360px);width:auto;height:auto}

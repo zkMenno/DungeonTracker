@@ -168,7 +168,7 @@ The front page has to work for one visitor, on a phone, mid-scroll, who has neve
   Plex Mono only where it reads as data (dice notation, numbers); Pirata One only for its flourish. Body text keeps
   one size for every paragraph and list; nothing under 13 px on the first screen.
 - **Front page type** (Menno, 17 Dec, #970: two body sizes, not three): a named scale in `web/home.css` `:root`, in rem
-  so the phone's text size setting scales it (#967). Every front-page text uses one of these:
+  so the phone's text size setting scales it (#967). Its names point to the app's eight steps (§12, #1273). Every front-page text uses one of these:
   `--read` 18 px for body text (paragraphs, lists, card lines, answers); `--small` 15 px for notes and promises (the
   line under a gold button, the read-only note) and for the two-per-row feature cards on phones; `--h3` 22 px for card
   and step titles; `--h2` 26 px on phones, 36 px from 521 px, for section titles. Outside the scale on purpose: the
@@ -204,7 +204,7 @@ each review teaches. **What shipped (the CSS) is the truth for tokens; Figma is 
 type, and in the monthly review:
 1. Compare `src/theme.css` (light and dark) and the type scale in `web/home.css` with the Figma collections *Theme*
    (modes Day and Night), *Colour* (the day/ and night/ values behind Theme) and *Tokens* (spacing, radius, motion,
-   front-page type sizes). Each variable's code syntax names its CSS variable, so a mismatch is a lookup, not a guess.
+   the eight type steps; the front page's sizes point to them). Each variable's code syntax names its CSS variable, so a mismatch is a lookup, not a guess.
 2. Change Figma to match the CSS; never the other way round in a sync. A Figma design that should change the CSS is a
    `Job:` issue.
 3. Refresh the section *Site now · <date>* on the BRAND DESIGN SYSTEM page with phone and laptop screenshots of what
@@ -287,13 +287,31 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
 |---|---|---|
 | Card, tile, window, drawer | square-ish corners, one thin line, no shadow at rest; a window adds the dim behind it | `--r`, `--shadow-window`, `--scrim` |
 | Row or box inside a card | a character row, a menu row, a how-to box | `--r-box` |
-| Field | 16 px text or more, the label above it, never only a placeholder | `--r-field`, `--tap` |
+| Field | 18 px text, 16 on the map, the label above it, never only a placeholder | `--r-field`, `--tap` |
 | Floating card, menu | sits over the page: brass line when it asks something; never taller than the screen, its words scroll and its buttons stay | `--r-float`, `--shadow-float` |
 | Button, tab, chip | a pill, 44 px at the least | `--r-pill`, `--tap` |
 | Focus ring | brass on every page, 2 px, 2 px away | `--focus-ring` |
 | Room between cards | the same on every page | `--space-section` |
 | Line between rows | dashed, 1 px, seen in every look (2 to 1 or more against the card) | `--divider` |
 
+- **Type: eight steps** (Menno, 31 Dec, #1273). Every size comes from `src/theme.css`, in rem, so the phone's text size setting
+  scales it, and a step is the same size on the sheet and on every page:
+
+  | Step | px | For |
+  |---|---|---|
+  | `--fs-mini` | 13 | tile labels, tags, a word under an icon, the legal line |
+  | `--fs-small` | 15 | hints, notes in a tight place |
+  | `--fs-ui` | 16 | tabs, chips, small buttons, map panels |
+  | `--fs-read` | 18 | text, notes, buttons, fields |
+  | `--fs-num` | 20 | numbers in a row, a name that leads a row |
+  | `--fs-title` | 22 | card and panel titles |
+  | `--fs-h2` | 26 | section titles, titles in the look's own face |
+  | `--fs-h1` | 36 | page titles |
+
+  Weights: 400 and 700, 500 for numbers (we ship no others). Line height `--lh-tight` for titles, `--lh-text` for text. A cap for
+  large text goes around a step: `min(var(--fs-title),9.5vw)`. Outside the scale: sizes from 29 px up (the hero, a roll's
+  result), signs, the logo, what is drawn on a map token, and the front page's own sizes (§9). `tools/css-check.js` refuses any
+  other size or weight; an exception gets its reason there.
 - **What a filled button means.** Sea (blue) acts here: Attack, Check, Save, Share. Brass (gold) takes you on: Roll in, Add
   my character, Open my sheet, Continue. Green is only the sheet's "Aye" (done). Red outline is a way to lose something;
   solid red is the last step of losing it. One filled button per card.
@@ -305,14 +323,15 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
   word; in a list down the side, as on the account page and in DM Tools from 1100 px, the open one is brass text on a brass tint); the sheet's tabs keep their own colour. A switch (one of
   two or three, a setting) fills with ink, as the sheet's `.seg`. A chip (any number can be on) fills with sea, as
   the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
-- **A choice with a description** (the sharing menu): the name bold at 1rem, the description under it in `--small`, three lines at the
+- **A choice with a description** (the sharing menu): the name bold in `--fs-read`, the description under it in `--fs-small`, three lines at the
   most on a 320 px phone. More to say goes to Help.
-- **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 16 px text. Checkboxes, radios and sliders are
-  brass by themselves (`accent-color` in `src/theme.css`).
-- **Panels over play** (the sheet's drawers, Map Mode's panels, the ☰ window on the sheet and the account page): the title in `--f-pirate`, 400, 1.35rem, brass, no icon; a
+- **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 18 px text (16 on the map, in the
+  home pages' list boxes and in the sheet's add-an-effect box). Checkboxes, radios and sliders are brass by themselves (`accent-color` in `src/theme.css`).
+- **Panels over play** (the sheet's drawers, Map Mode's panels, the ☰ window on the sheet and the account page): the title in `--f-pirate`, 400, `--fs-h2` (`--fs-title` over the map and in a bar), brass, no icon; a
   ringed ? beside it where there is help; a round × at the right. Pages keep the card title below.
-- **Titles.** A page's title is Alegreya SC. A card's title is Alegreya bold with its icon (on the sheet: the look's own
-  title face). A heading inside a card is bold at the text size, 18 px, never smaller than the text under it.
+- **Titles.** A page's title is Alegreya SC. A card's title that we wrote wears the sheet's title face (Menno, 31 Dec, #1273:
+  `--f-pirate`, 400, `--fs-h2`), on home, DM Tools and the staff pages too. A name that somebody typed stays in Alegreya
+  bold, `--fs-title`: the title face reads slower. A heading inside a card is bold at the text size, 18 px, never smaller than the text under it.
 - **Something went wrong.** A mistake in a form shows in the form, under the field or button it is about, and stays until
   the next try (`role="alert"`). It says what is wrong and what to do. A toast is only for things with no place on the
   page (offline, saved, copied). Never the browser's own bubble.

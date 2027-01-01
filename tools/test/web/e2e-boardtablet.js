@@ -78,6 +78,14 @@ const B = watch.B, { ok, call } = watch;
     ok('…and "↑ 9 m" once the DM\'s account is metric (after a reconnect, no reload)', await high('↑ 9 m'), await tab.evaluate(() => (document.querySelector('.btok[data-id=drag1] .bht') || {}).textContent));
     await tab.screenshot({ path: watch.shot('boardtablet-metric-1024.png') });
     ok('the tablet has no "← Home" and no Follow me', !(await shown(tab, '.btop .bback')) && !(await shown(tab, '#bfollow')));
+    // the tools stay where they are, whoever's turn it is: a hero's (a third line, how far they can move), an enemy's, no fight (#1304)
+    const turn = (cur, on = true) => call(d, '/api/tables/turns', { table: tid, turns: on ? { since: t, round: 1, cur, list: [{ n: 'Corwin Tidewell', t: 15, c: heroes[0] }, { n: 'Goblin 1', t: 12 }] } : null });
+    for (const [w, h] of [[1024, 768], [768, 1024], [1280, 800]]) { await tab.setViewportSize({ width: w, height: h }); const spots = [];
+      for (const [cur, on] of [[0, false], [0, true], [1, true], [0, true]]) { const r = await turn(cur, on); await watch.until(tab, ([cur, on]) => document.querySelector('#bmove').hidden === !(on && !cur) && document.querySelector('#bround').hidden === !on, [cur, on], 8000);
+        spots.push(await tab.evaluate(() => { const r = document.querySelector('#bbar').getBoundingClientRect(), c = document.querySelector('.btitle').getBoundingClientRect(); const at = s => { const q = document.querySelector(s).getBoundingClientRect(); return [q.top, q.bottom]; }, rb = at('#bribbon'); return { top: r.top, left: r.left, more: [at('.bcl .bfs'), rb].join(), under: rb[0] >= c.bottom && at('#bempty')[0] >= rb[1], move: !document.querySelector('#bmove').hidden, clear: r.top >= c.bottom || r.left >= c.right }; })); spots[spots.length - 1].s = r.s;
+        if (w !== 1280) await tab.screenshot({ path: watch.shot('boardtablet-turn-' + w + '-' + spots.length + '.png') }); }
+      ok('the table screen at ' + w + ' px: the tools don\'t move between turns, and the title card, the party ribbon and the no-map note never lie on each other', new Set(spots.map(s => [s.top, s.left, s.more].join())).size === 1 && spots.every(s => s.clear && s.under) && spots.map(s => s.move).join() === 'false,true,false,true', spots); }
+    await turn(0, false);
     // turned: the grid's line width follows the new zoom (1.2 screen px, web/board.js gridMask)
     await tab.setViewportSize({ width: 768, height: 1024 }); await tab.waitForTimeout(600);
     const line = await tab.evaluate(() => { const m = /stroke-width%3D%22([\d.]+)%22/.exec(document.querySelector('#bgrid').style.maskImage) || [];
