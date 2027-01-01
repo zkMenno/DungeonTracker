@@ -139,6 +139,8 @@
     "disadvantage": "Text: · disadvantage",
     "close": "Screen-reader label: Close",
     "step1DidIt": "Title: 🎯 Step 1 · Did it hit? Meet or beat the target’s AC.",
+    "step1Miss": "Title instead of Step 1, once the aimed attack is a MISS",
+    "missUnless": "After that title: why Roll damage is still there",
     "aNatural20Always": "Text: A natural 20 always hits.",
     "weaponToo": "Text: a spell cast with a weapon (True Strike): the weapon's damage comes on top.",
     "aNatural1Always": "Text: A natural 1 always misses.",

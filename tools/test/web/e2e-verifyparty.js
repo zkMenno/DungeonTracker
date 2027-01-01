@@ -95,7 +95,7 @@ const vfix = note => { const j = JSON.parse(JSON.stringify(base)); j.data.id = V
       ok('1. the tips wait while a roll card is open', await f.evaluate(() => tipWaiting.has(1) && !document.querySelector('#tips')), await f.evaluate(() => ({ w: [...tipWaiting], dock: $('#dock').hidden, seen: localStorage.getItem('dt-tips'), s: __seen })));
       await f.evaluate(() => closeRoll()); await f.waitForSelector('#tips');
       ok('1. … also with a roll card open when the tips are due', JSON.stringify(await f.evaluate(() => __seen)) === '["tips"]', await f.evaluate(() => __seen)); await f.click('#tips [data-tip=end]'); await f.waitForSelector('#verifynudge');
-      await f.evaluate(() => { ui.rolling = 'own'; $('#dock').hidden = false; tipsMeet(2); });
+      await f.evaluate(() => { localStorage.setItem('dt-tips', '1'); ui.rolling = 'own'; $('#dock').hidden = false; tipsMeet(2); });   // (Skip tips above ended every part, #1326)
       ok('1. a tip met under an open roll card waits', await f.evaluate(() => !document.querySelector('#tips') && tipWaiting.has(2)));
       await f.evaluate(() => closeRoll()); await f.waitForSelector('#tips');
       ok('1. … and comes when the card has gone', await f.evaluate(() => document.querySelector('#tips').dataset.part === '2')); await f.evaluate(() => localStorage.setItem('dt-tips', '123')); }

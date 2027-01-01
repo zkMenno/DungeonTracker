@@ -442,6 +442,9 @@
     "gone": "No longer here",
     "coins": "Coins: {coins}. The DM shares them out.",
     "offline": "Back online to open or pick.",
-    "handedOut": "The DM handed out {name}. Anything you took is in Gear."
+    "handedOut": "The DM handed out {name}. Anything you took is in Gear.",
+    "got": "You got: {what}",
+    "gotMore": "{n} items",
+    "gotNone": "The DM handed out {name}."
   }
 }
