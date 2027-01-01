@@ -4,7 +4,7 @@
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
 // Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, resClamp, coinsSettle, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, hpFresh, sameState, seeTimes, PREV,
-//   OLD, SINCE, LEFT, carryOver (unsent changes that go over a full sync made elsewhere, #1317),
+//   SENT_MARK, SENT, sending, landed, unmarked, allSent (saves without an answer, #1319), OLD, SINCE, LEFT, carryOver (unsent changes that go over a full sync made elsewhere, #1317),
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), PREF_MAX, PREF_UI, PREF_SPEC, keepPref, PREF_READY, prefPull, prefApply, prefDiceIn,
 //   prefYield, prefRemote (the settings that follow the player, S.pref, #630), PREF_ACCT, PREF_CH, keepAcct, PREF_OLD, prefOld,
@@ -535,6 +535,8 @@ const DIRTY = SKEY + '-dirty';
 // this visit still sends the change and clears it only once sent, and a toast says once that nothing is kept on the
 // device (deviceFull). dirtyAt(): the newest unsent change time, from either.
 let DIRTY_MEM = 0, fullSaid = false;
+// the mark as this page wrote it or found it with S: another tab of this browser shares DIRTY, and its change isn't in S
+let DIRTY_OWN = +ls.get(DIRTY) || 0;
 const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // ── Two devices, one tracker: merging field by field ──
 // Phone A spends a Rage while phone B changes HP: saving the whole of S would let the later save wipe the other
@@ -643,7 +645,27 @@ const BASE_KEY = SKEY + '-base';
 let BASE = (() => { const b = ls.get(BASE_KEY); return b && b.stamp === S.stamp ? b : null; })();
 // It only moves forward: a late echo of an older save (realtime can deliver one after a newer write) doesn't take it
 // back, since each field keeps the newer of the two (the plain time rule, no adding).
-const setBase = s => { s = cloneState(s); BASE = BASE && BASE.stamp === s.stamp ? mergeState(BASE, s) : s; ls.set(BASE_KEY, BASE); };
+const setBase = s => { s = cloneState(s); BASE = BASE && BASE.stamp === s.stamp ? mergeState(BASE, s) : s;
+  if (!ls.set(BASE_KEY, BASE)) { ls.del(SENT_KEY); ls.set(BASE_KEY, BASE); } };   // (a full device: the saves without an answer, below, make room)
+// ── A save whose answer got lost (#1319) ──
+// The server stored it, but this device never heard so: its BASE is still the copy from before it, and once another
+// device changed the same count, the merge added this device's own change a second time (5 damage taken twice). The
+// numbers can't tell a save that landed from one that didn't, so each save carries a mark: a change time of its own
+// (SENT_MARK in S.at) without a field, which every merge and every server write keeps, older pages' too (mergeState "gone").
+// SENT: the trackers sent without an answer, also on the device (SENT_KEY). landed(r): the stored copy r carries the
+// mark of one of them, so it holds all of that save and the merge counts from there. Exactly that mark, never a later
+// one: another tab of this browser has the same DEVICE (shortcut: a save by that tab in between hides the mark and the
+// old double count is back; when two tabs of one sheet become a real use, a mark per page). Each try reads the server's copy first, so a save that landed
+// shows at the next try: three are plenty. All go once a save is answered (an older one still on its way is refused then, #29).
+const SENT_KEY = SKEY + '-sent', SENT_ANY = 'active.@sent-', SENT_MARK = SENT_ANY + DEVICE;
+let SENT = (l => Array.isArray(l) ? l.filter(x => x && x.at && x.stamp === S.stamp) : [])(VIEW ? null : ls.get(SENT_KEY));
+function sending(s){ SENT = SENT.concat([s]).slice(-3); ls.set(SENT_KEY, SENT); }
+function landed(r){ const s = r.at[SENT_MARK] && SENT.find(x => x.at[SENT_MARK] === r.at[SENT_MARK]); if (s) setBase(s); }
+// s without the marks, to compare two copies: a mark alone is never a reason to send one. Every save makes a new one, so
+// on a line whose live events lag, each late echo would look old and cause the next save, without end
+const unmarked = s => Object.assign({}, s, { at: Object.fromEntries(Object.entries(s.at || {}).filter(([k]) => !k.startsWith(SENT_ANY))) });
+// the db holds all of S: nothing waits on this device any more
+function allSent(){ ls.set(DIRTY, 0); DIRTY_MEM = 0; SINCE = {}; ls.set(SINCE_KEY, SINCE); SENT = []; ls.del(SENT_KEY); }
 // Merge two copies of the tracker (same sync): every field from the copy that changed it last, except counters both
 // changed since base, which add up (above). A tie (the same time, or neither copy has one) goes to the larger value
 // as JSON, so either device merging gets the same answer. Returns a new, normalised state.
@@ -794,9 +816,10 @@ const save = () => {
 // other sheets (window.sheetCache, web/sw-register.js) and tries again; still full, the mark stays in memory and
 // deviceFull() says so once.
 function keepLocal(raw){
-  const at = Date.now(), j = raw !== undefined ? raw : JSON.stringify(S);
+  const at = DIRTY_OWN = Date.now(), j = raw !== undefined ? raw : JSON.stringify(S);
   const put = () => ls.setRaw(SKEY, j) && ls.set(SINCE_KEY, SINCE) && ls.set(DIRTY, at);
-  if (put() || (window.sheetCache && (window.sheetCache.prune(1), put()))) { DIRTY_MEM = 0; return; }
+  // (the saves without an answer make room first: they are in memory too)
+  if (put() || (ls.del(SENT_KEY), put()) || (window.sheetCache && (window.sheetCache.prune(1), put()))) { DIRTY_MEM = 0; return; }
   DIRTY_MEM = at; deviceFull();
 }
 // a toast about saving (text, role 'alert' or 'status'), gone after ms (none: it stays until the page reloads)
@@ -863,12 +886,14 @@ function pushPlay(){
       if (now && now.stamp === DATA.syncedAt) takeRemote(now);
       else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved() || fxMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
       if (!playFits()) { left = 'big'; return; }   // too big for the server: nothing sent, the change stays marked unsent (playFits)
-      const sent = cloneState(S), cut = SINCE['@cut'];
+      S.at[SENT_MARK] = tick();
+      const sent = cloneState(S), cut = SINCE['@cut'], since = SINCE; sending(sent);
       try { await doc.set(sent); }
       catch (e) { if (e && e.stale) { await new Promise(r => setTimeout(r, 100 + Math.random() * 300)); continue; } throw e; }   // (a short random wait: several devices at once don't all cross again)
       setBase(sent);   // what the db now holds: the base of the next merge
-      if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; SINCE = {}; }
-      else { const a = fieldsOf(S), b = fieldsOf(sent); Object.keys(SINCE).forEach(f => { if (f[0] !== '@' && sameVal(a[f], b[f])) delete SINCE[f]; }); if (cut) SINCE['@cut'] -= cut; }
+      if (dirtyAt() === at) { allSent(); return; }
+      SENT = []; ls.del(SENT_KEY);
+      const a = fieldsOf(S), b = fieldsOf(sent); Object.keys(SINCE).forEach(f => { if (f[0] !== '@' && sameVal(a[f], b[f])) delete SINCE[f]; }); if (cut && SINCE === since) SINCE['@cut'] -= cut;   // (allSent meanwhile, from an event: it started over)
       ls.set(SINCE_KEY, SINCE);
       return;
     }
