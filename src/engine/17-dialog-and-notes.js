@@ -46,6 +46,8 @@ function confirmBox(title, body, ok, danger, read, no){
 // NOTES: the notes on show; notesReady: loaded at least once; notesLocal: no db, kept on this device (NKEY);
 // noteKind / noteFilter: the composer's type and the list filter; editing: id of the note being edited.
 let NOTES = [], notesReady = false, notesLocal = false, noteKind = 'story', noteFilter = 'all', editing = null;
+// the note as it was when its editor opened (the list can change under it): notesave (§20) hands it on (#1321)
+let editWas = null;
 // an edit the db refused (#611): {id, text, session, stitle}; the reopened editor shows it instead of the stored note
 let editDraft = null;
 // localStorage key for notes kept on this device (a private copy of a shared sheet keeps its notes here; STORE_SFX, §2)
@@ -156,19 +158,44 @@ const notesStore = {
     NOTES = NOTES.concat(Object.assign({id: ref.id}, n)); pendingIds.add(ref.id); paintNotes();
     try { await ref.set(n); } catch(e) { NOTES = NOTES.filter(x=>x.id!==ref.id); throw e; } finally { pendingIds.delete(ref.id); paintNotes(); }
   },
-  async update(id, patch){
+  // (was: the note as it was when the player opened it to edit; a change that waits is checked against it, #1321)
+  async update(id, patch, was){
     const x = NOTES.find(n=>n.id===id); const before = x ? Object.assign({}, x) : null;
     if (x) NOTES = NOTES.map(n => n.id===id ? Object.assign({}, n, patch) : n);
     if (notesLocal) { ls.set(NKEY, NOTES); paintNotes(); return; }
     pendingIds.add(id); paintNotes();
-    try { await DB.doc(NOTE_COL()+'/'+id).update(patch); } catch(e) { if (before) NOTES = NOTES.map(n => n.id===id ? before : n); throw e; } finally { pendingIds.delete(id); paintNotes(); }
+    try { await DB.doc(NOTE_COL()+'/'+id).update(patch, was || before); } catch(e) { if (before) NOTES = NOTES.map(n => n.id===id ? before : n); throw e; } finally { pendingIds.delete(id); paintNotes(); }
   },
   async del(id){
     const before = NOTES; NOTES = NOTES.filter(n=>n.id!==id); paintNotes();
     if (notesLocal) { ls.set(NKEY, NOTES); return; }
-    try { await DB.doc(NOTE_COL()+'/'+id).delete(); } catch(e) { NOTES = before; paintNotes(); throw e; }
+    try { await DB.doc(NOTE_COL()+'/'+id).delete(before.find(n => n.id === id)); } catch(e) { NOTES = before; paintNotes(); throw e; }
   }
 };
+// A change to a note that waited on this device met a newer one (web/sheet-boot.js, #1321): say what happened. text: what
+// couldn't be stored, back in the My notes box (never the party log's). It also stays on the device (NBACK) until the
+// player adds the note or empties the box: the page can reload itself at this very moment.
+window.noteClash = (what, text) => {
+  playToast({ copy: '{{plain:sheet.notes.clashCopy}}', kept: '{{plain:sheet.notes.clashKept}}', gone: '{{plain:sheet.notes.clashGone}}', refused: '{{plain:sheet.notes.clashRefused}}' }[what], 'status', 9000);
+  if (!text) return;
+  ls.set(NBACK, (ls.get(NBACK) || []).concat([text])); noteInBox(text);
+};
+// (kept under a note-queue- name, so Sign out counts it as not saved, web/sw-register.js unsent)
+const NBACK = 'note-queue-back-' + ((window.SHEET.character || {}).id || DATA.id);
+// backShown: those that this tab put in its box. Only they go (backDone), once the note is saved or the box emptied:
+// another tab's box can hold others
+let backShown = [];
+function noteInBox(text){
+  backShown.push(text);
+  const add = old => [text, old].filter(Boolean).join('\n\n'), box = noteScope === 'own' && $('#note-text');
+  if (box) box.value = add(box.value); else noteBack = { k: 'own', text: add(noteBack && noteBack.k === 'own' ? noteBack.text : '') };
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'note-text' && noteScope === 'own' && !e.target.value.trim()) backDone(); });
+function backDone(){
+  if (!backShown.length) return;
+  const left = (ls.get(NBACK) || []).filter(t => !backShown.includes(t)); backShown = [];
+  if (left.length) ls.set(NBACK, left); else ls.del(NBACK);
+}
 // status line under the composer
 function noteMsg(t){ const m = $('#notemsg'); if (m) m.textContent = t; }
 // Saves the composer's note to the page db (or this device without one). On failure the text goes back in the box.
@@ -179,7 +206,7 @@ async function addNote(){
   const st = $('#sesstitle'); if (st) sessTitle = st.value;   // the title as typed; it stays for the next note of this session
   // "Added." goes after 1.5 s, unless a "Couldn't save" took its place meanwhile (that one stays)
   ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(() => { const m = $('#notemsg'); if (m && m.textContent === '{{plain:sheet.notes.added}}') noteMsg(''); }, 1500);
-  try { await notesStore.add(Object.assign({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}, curTitle().trim() ? {stitle: curTitle().trim().slice(0, 80)} : {})); }
+  try { await notesStore.add(Object.assign({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}, curTitle().trim() ? {stitle: curTitle().trim().slice(0, 80)} : {})); if (k === 'own') backDone(); }
   catch(e){ if (noteScope !== k) { noteBack = { k, text }; return; }   // never in the other log's box: a private note could go to the party
     const box = $('#note-text'); if (box && !box.value) box.value = text;   // (looked up again: the page may be drawn anew meanwhile)
     noteMsg(e && e.code==='quota_exceeded' ? '{{plain:sheet.notes.notesAreFullDelete}}' : '{{plain:sheet.notes.couldnTSaveThat}}'); }
@@ -254,6 +281,7 @@ async function bootStore(){
   let db = null; try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch(_){}
   if (!db) { if (ACCT) ACCT.start(); notesLocal = true; NOTES = ls.get(NKEY) || []; if (!NOTES.length && cached) NOTES = cached; notesReady = true; paintNotes(); return; }
   DB = db;
+  if (!VIEW) (ls.get(NBACK) || []).forEach(noteInBox);   // a text that came back before this page loaded (noteClash)
   subscribeNotes(db);
   // the account's settings (#699, §3 ACCT) start once the stored record was read or couldn't be (offline): its older
   // version's settings are in PREF_OLD by then, for the account's one timed seed

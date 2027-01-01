@@ -197,6 +197,7 @@
 "e2e-slowfirst": 13,
 "e2e-slowsync": 380,
 "e2e-lostanswer": 200,
+"e2e-noteclash": 200,
 "rests": 13,
 "arrivals": 12,
 "e2e-boardminis": 12,
