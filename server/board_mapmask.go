@@ -27,7 +27,9 @@
 // the fog and covers that reach it); the loads have their own rate rule (pb_migrations/1765040000_mapimg_limit.js).
 // Cost, measured 27 Nov (the spec): a 4096 px copy 0.65 s and 34 MB while it's built, a 2048 px one 0.19 s and 8 MB.
 // Answer headers: private, no-cache with an ETag of the key, so a repeat load is a cheap 304 and no shared cache
-// keeps one. Pinned by board_mapmask_test.go.
+// keeps one. The page (web/board.js mapPic, #1328) signs in with the Authorization header at an address without a token,
+// keeps the last picture on the device and shows it only after a 304 from here, so the access checks run before every
+// 304, and the DM's whole picture has a tag of its own ("dm-<file>"), never equal to a masked copy's. Pinned by board_mapmask_test.go.
 package main
 
 import (
@@ -128,12 +130,16 @@ type maskPlan struct {
 	file   string // the stored file: target.File or target.Small
 }
 
+// maskVersion is part of every key: RAISE IT whenever the masking itself changes (a shape, a rounding, a fix). Phones keep
+// their copy across our updates (#1328), and with the same key they would go on showing the old masking's picture.
+const maskVersion = 1
+
 // key: a hash of everything that shapes the copy (never the request's own k)
 func (p *maskPlan) key() string {
 	h := sha256.New()
 	w := func(v ...any) { b, _ := json.Marshal(v); h.Write(b); h.Write([]byte{0}) }
 	t := p.target
-	w(t.ID, p.file, t.W, t.H, t.X, t.Y, t.Scale)
+	w(maskVersion, t.ID, p.file, t.W, t.H, t.X, t.Y, t.Scale)
 	for _, m := range p.fogged {
 		w(m.ID, m.W, m.H, m.X, m.Y, m.Scale, m.fog)
 	}
@@ -517,7 +523,9 @@ func mapImg(e *core.RequestEvent) error {
 		if small && m.GetString("small") != "" {
 			name = m.GetString("small")
 		}
-		e.Response.Header().Set("Cache-Control", "private, max-age=600")
+		if unchanged(e, `"dm-`+name+`"`) { // a stored file never changes: a new upload has a new name
+			return nil
+		}
 		return fsys.Serve(e.Response, e.Request, m.BaseFilesPath()+"/"+name, name)
 	}
 	p, err := readMaskPlan(e.App, w.board, id, small)
@@ -534,16 +542,26 @@ func mapImg(e *core.RequestEvent) error {
 	})
 }
 
+// unchanged sets the headers of a map picture (private, always asked again, its tag) and answers 304 when the page
+// already holds this very one. Called only after the access checks.
+func unchanged(e *core.RequestEvent, tag string) bool {
+	h := e.Response.Header()
+	h.Set("Cache-Control", "private, no-cache")
+	h.Set("ETag", tag)
+	if e.Request.Header.Get("If-None-Match") != tag {
+		return false
+	}
+	e.Response.WriteHeader(http.StatusNotModified)
+	return true
+}
+
 // serveMask: the masked copy for p as a JPEG with its ETag. A request whose If-None-Match already holds this plan's key
 // gets 304 before anything is read or built: the key is the plan's hash, so it's known without the picture (Ponytail
 // #524: a 304 used to cost a full build whenever the 24 MB cache had dropped that copy).
 func serveMask(e *core.RequestEvent, p *maskPlan, board string, read func() ([]byte, error)) error {
 	tag := `"` + p.key() + `"`
 	h := e.Response.Header()
-	h.Set("Cache-Control", "private, no-cache")
-	h.Set("ETag", tag)
-	if e.Request.Header.Get("If-None-Match") == tag {
-		e.Response.WriteHeader(http.StatusNotModified)
+	if unchanged(e, tag) {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(e.Request.Context(), maskWait)

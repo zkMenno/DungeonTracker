@@ -234,6 +234,10 @@ const OUT = process.env.OUT || '/tmp/verify';
         ok('Delete on a draft at ' + w + ' px: the whole question is under the tab bar, and says nothing about players', q.top >= q.bar && q.bottom < q.H && /for good/.test(q.t) && !/layers/.test(q.t), q); await d.click('[data-chno="' + one + '"]'); }
       await d.setViewportSize({ width: 1280, height: 900 });
       await edit(one); await d.click('[data-chask="' + one + '"]'); await d.click('[data-chdel="' + one + '"]'); await d.waitForSelector('[data-chest="' + one + '"]', { state: 'detached' }); ok('a deleted chest takes its open form with it', !(await d.$('#chform')));
+      // a read refused for too many in a minute (#1331): the card reads again by itself
+      { let no = 0; await d.route('**/api/chests?*', r => no++ ? r.continue() : r.fulfill({ status: 429, contentType: 'application/json', body: '{"status":429,"message":"x","data":{}}' }));
+        const made = await call(d, '/api/chests', { table: new URL(d.url()).searchParams.get('table'), op: 'save', name: 'Late loot', mode: 'party', items: [{ k: 'srd', item: { name: 'Bag of Holding', filter: 'Wondrous item' }, qty: 1 }] });
+        ok('a refused read (429): the new chest still comes, without another change', made.s === 200 && await d.waitForSelector('[data-chest="' + made.j.chest.id + '"]', { timeout: 25000 }).then(() => true, () => false) && no > 1, [made.s, no]); await d.unroute('**/api/chests?*'); }
       // a new campaign is made from the list, and the way there asks before the typed text goes (#1213)
       const tables = async () => (await call(d, '/api/tables')).j.tables.length, n0 = await tables();
       await d.click('#chnew'); await d.fill('#chname', T); await dmTab(d, 'settings'); await watch.toList(d);
