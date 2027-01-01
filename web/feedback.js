@@ -126,7 +126,8 @@
           : navigator.onLine ? '{{plain:common.feedback.couldnTSendThat}}' : '{{plain:common.feedback.youReOfflineTry}}'));
       }
     });
-    setTimeout(() => p.querySelector('#fbtext').focus(), 50);
+    // not when the player is in the form already: their email would go on in the message (#1308)
+    setTimeout(() => { if (!p.contains(document.activeElement)) p.querySelector('#fbtext').focus(); }, 50);
   }
   window.openFeedback = openFeedback;
   // shrinkShot: a screenshot made smaller before it's sent: at most 2,000 px on its longest side (as the server keeps

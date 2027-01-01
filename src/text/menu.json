@@ -334,6 +334,7 @@
     "playKey": "<b>Changes:</b> now → after",
     "playSafe": "Nothing you changed in play is lost.",
     "playStays": "Stays:",
+    "playTyped": "<b>Counted once:</b> {list}. Added here, and now on D&D Beyond too.",
     "none": "None",
     "conditions": "Conditions",
     "deathSaves": "Death saves",

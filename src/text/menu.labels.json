@@ -430,6 +430,7 @@
     "playKey": "Sync window: how to read the lines (the value now, then after the sync)",
     "playSafe": "Sync window: no value changed in play is lost",
     "playStays": "Sync window: start of the list of values that stay",
+    "playTyped": "Sync window: items added in the app (gifts too) that D&D Beyond now lists as well; {list} is a phrase like Potion of Climbing (2) and Rope (1)",
     "none": "Sync window: no conditions",
     "conditions": "Sync window: name of the row with conditions",
     "deathSaves": "Sync window: name of the row with death saves",
