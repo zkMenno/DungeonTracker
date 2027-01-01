@@ -204,7 +204,7 @@ each review teaches. **What shipped (the CSS) is the truth for tokens; Figma is 
 type, and in the monthly review:
 1. Compare `src/theme.css` (light and dark) and the type scale in `web/home.css` with the Figma collections *Theme*
    (modes Day and Night), *Colour* (the day/ and night/ values behind Theme) and *Tokens* (spacing, radius, motion,
-   front-page type sizes). Each variable's code syntax names its CSS variable, so a mismatch is a lookup, not a guess.
+   the eight type steps; the front page's sizes point to them). Each variable's code syntax names its CSS variable, so a mismatch is a lookup, not a guess.
 2. Change Figma to match the CSS; never the other way round in a sync. A Figma design that should change the CSS is a
    `Job:` issue.
 3. Refresh the section *Site now · <date>* on the BRAND DESIGN SYSTEM page with phone and laptop screenshots of what
@@ -325,8 +325,8 @@ the pages around it (sign-in, home, Account, DM Tools, Map Mode, Help) use its p
   the sheet's `.chip.toggle`. Always with `aria-selected` or `aria-pressed`.
 - **A choice with a description** (the sharing menu): the name bold in `--fs-read`, the description under it in `--fs-small`, three lines at the
   most on a 320 px phone. More to say goes to Help.
-- **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 18 px text (16 on the map). Checkboxes, radios and sliders are
-  brass by themselves (`accent-color` in `src/theme.css`).
+- **Fields.** Text, number and list boxes look the same: `--r-field`, 1.5 px line, 18 px text (16 on the map, in the
+  home pages' list boxes and in the sheet's add-an-effect box). Checkboxes, radios and sliders are brass by themselves (`accent-color` in `src/theme.css`).
 - **Panels over play** (the sheet's drawers, Map Mode's panels, the ☰ window on the sheet and the account page): the title in `--f-pirate`, 400, `--fs-h2` (`--fs-title` over the map and in a bar), brass, no icon; a
   ringed ? beside it where there is help; a round × at the right. Pages keep the card title below.
 - **Titles.** A page's title is Alegreya SC. A card's title that we wrote wears the sheet's title face (Menno, 31 Dec, #1273:

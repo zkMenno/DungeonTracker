@@ -2,7 +2,7 @@
 /* The 🐞 Bug, 💡 Idea or 💬 Other dialog, and 🚩 Report a picture (no kind picker, .fbwhat names the picture). Loaded by feedback.js the first time the dialog opens, on the home pages
    and the sheet pages alike, so it only uses the theme tokens (src/theme.css, and skins.css built from src/looks/) and its own .fb* classes.
    .show on .fbpop fades the backdrop in and lifts the card; the thank-you card reuses .fbcard with .fbtick-big.
-   Text size: 18 px in px, not rem, because the home pages' rem is 16 px and the sheets' 18 px; every sentence in
+   Text size: --fs-read, 18 px on the home pages and the sheets alike, capped in vw so it fits a 320 px phone at twice the text size; every sentence in
    these dialogs is that size (Menno, 3 Nov 2026), only the BETA badge and the small print are smaller.
    Whitespace (#578, Menno 2 Dec: "too packed"): the feedback form is a column of sections (intro, BETA, kind, message,
    screenshots, details tick, buttons) with --fbgap between them and tight spacing inside one. No line ends on a lone

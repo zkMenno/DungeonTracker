@@ -157,22 +157,32 @@ const SIZE_OK = new Map(Object.entries({
   'in a drawing that scales as a whole': ['web/admin.css|.admax'],
   'a code to read from across the room': ['web/board.css|.blinkcode code'],
 }).flatMap(([why, keys]) => keys.map(k => [k, why])));
+// The custom properties a size may use: the eight steps, the front page's names for them, and the map's own measures (a square,
+// the zoom). Any other name can hide a loose size (--s:14px).
+const SIZE_VARS = /^(fs(-(mini|small|ui|read|num|title|h2|h1))?|read|small|h2|h3|sq|iz|g|tmax|b12)$/;
 const sizeUsed = new Set();
+// The size in "1rem/1.3 var(--f-body)": up to the first "/" or space outside brackets.
+const sizePart = v => { let d = 0, i = 0; for (; i < v.length; i++) { if (v[i] === '(') d++; else if (v[i] === ')') d--; else if (!d && /[\s/]/.test(v[i])) break; } return v.slice(0, i); };
 function typeRules(file, text) {
   if (file === 'web/landing.css') return [];
   const out = [], root = SHEET_ROOT.includes(file) ? 18 : 16;
   const loose = v => {
-    if (/var\(--(?!f-)|\d(em|%)|^(0|inherit|unset|initial)\b/.test(v)) return false;
+    if (/^(0|inherit|unset|initial)$/.test(v)) return false;
+    const vars = [...v.matchAll(/var\(--([\w-]+)/g)].map(m => m[1]);
+    if (vars.some(x => !SIZE_VARS.test(x)) || /var\(--fs-\w+\)\s*[-+]/.test(v) || /\b(xx?-small|small|medium|large|xx?x?-large|smaller|larger)\b(?!\))/.test(v.replace(/var\([^)]*\)/g, ''))) return true;
+    if (vars.length || (/\d(em|%)/.test(v) && !/calc\([^)]*\d(px|rem)/.test(v))) return false;
     const px = [...v.matchAll(/(\d*\.?\d+)(px|rem)\b/g)].map(m => m[1] * (m[2] === 'rem' ? root : 1));
     return px.length ? Math.min(...px) < 29 : /\d(vw|vh|cq\w+|pt)\b/.test(v);
   };
   const walk = nodes => { for (const n of nodes) {
     if (n.children) { walk(n.children); continue; }
     const key = file + '|' + norm(n.sel || n.prelude || ''), body = (n.body || '').replace(/\/\*[\s\S]*?\*\//g, ''), at = lineOf(text, n.start);
-    for (const m of body.matchAll(/(?:^|[;{\s])(font-size|font-weight|font)\s*:\s*([^;}]+)/g)) {
-      const v = m[2].replace(/!important/, '').trim();
-      if (m[1] !== 'font-size' && /(^|\s)(600|800|900)\b/.test(v)) out.push({ line: at, what: '"' + norm(n.sel || n.prelude).slice(0, 60) + '" has weight ' + v.match(/600|800|900/)[0] + ': write 700' });
-      if (m[1] === 'font-weight' || !loose(v)) continue;
+    for (const m of body.matchAll(/(?:^|[;{\s])(font-size|font-weight|font)\s*:\s*([^;}]+)/gi)) {
+      const prop = m[1].toLowerCase(), v = m[2].replace(/!important/i, '').trim().toLowerCase();
+      // `font: [style] [weight] size[/line height] family`: the weight is the bare number or word in front, the size follows it
+      const [, w, size] = prop === 'font' ? v.match(/^(?:(?:italic|normal)\s+)?(?:(\d+|bold|bolder|lighter|var\(--w[^)]*\))\s+)?(.*)$/s) : prop === 'font-weight' ? [0, v, ''] : [0, '', v];
+      if (w && !/^(400|500|700|normal|bold|inherit)$/.test(w)) out.push({ line: at, what: '"' + norm(n.sel || n.prelude).slice(0, 60) + '" has weight ' + w + ': write 400, 500 or 700' });
+      if (!size || !loose(prop === 'font' ? sizePart(size) : size)) continue;
       if (SIZE_OK.has(key)) sizeUsed.add(key);
       else out.push({ line: at, what: '"' + norm(n.sel || n.prelude).slice(0, 60) + '" has the loose size ' + v.slice(0, 40) + ': take a step of the scale, font-size:var(--fs-read) (18), --fs-ui (16), --fs-small (15), --fs-mini (13), --fs-num (20), --fs-title (22), --fs-h2 (26) or --fs-h1 (36)' });
     }
@@ -182,6 +192,8 @@ function typeRules(file, text) {
 }
 // The rule tries itself first: these must fail, those must pass.
 for (const [css, n] of [['font-size:14px', 1], ['font-size:1rem', 1], ['font:700 .9rem/1.2 var(--f-body)', 1], ['font-size:min(1.1rem,7vw)', 1], ['font-size:5vw', 1], ['font-weight:600', 1], ['font:800 1em/1 var(--f-num)', 1],
+  ['FONT-SIZE:14PX', 1], ['font:14px/120% x', 1], ['--s:14px;font-size:var(--s)', 1], ['font-size:var(--x,14px)', 1], ['font-size:calc(var(--fs-read) - 3px)', 1], ['font-size:calc(14px + 1%)', 1], ['font-size:small', 1],
+  ['font-weight:650', 1], ['font-weight:300', 1], ['font-weight:bolder', 1], ['font-weight:var(--w)', 1], ['font:italic 400 var(--fs-ui)/1.3 x', 0], ['font-size:90%', 0], ['font-size:min(1em,8vw)', 0],
   ['font-size:var(--fs-read)', 0], ['font-size:min(var(--fs-mini),29cqi)', 0], ['font-size:.6em', 0], ['font-size:44px', 0], ['font:inherit', 0], ['font:400 var(--fs-ui)/1.3 var(--f-body)', 0], ['font-weight:500', 0], ['/* font-size:14px */color:red', 0]])
   if (typeRules('x.css', '@media print{.a{' + css + '}}').length !== n) throw new Error('css-check: the type rule is wrong about "' + css + '"');
 
