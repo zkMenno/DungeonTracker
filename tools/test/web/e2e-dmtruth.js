@@ -5,6 +5,7 @@
 // A DM (laptop, then new devices), Pip's phone and Corwin's player as the co-DM:
 //   • New fight, Pip rolls, a reload, a higher number comes: the turn is on row 1, here and on the server. By a roll, a typed
 //     number, a roll made while the page was closed, and on the co-DM's page;
+//   • a Hidden enemy that rolls highest before the first Next turn is on, also after the list and back, or End and Undo;
 //   • after one Next turn the turn stays on its row through the same steps; a Hidden enemy that had its turn stays passed;
 //   • a running fight shows on a new device; End fight: no order on the co-DM's and the DM's new device, a new roll shows on
 //     both, and Undo brings the whole fight back everywhere; a laptop that was offline meanwhile shows none either;
@@ -35,11 +36,13 @@ const B = watch.B, { ok, call, until } = watch;
   const init = (x, mod) => call(x, '/api/roll', { table: tid, character: x.cid, dice: [{ n: 1, s: 20 }], mod, label: 'Initiative', kind: 'init', to: 'table' });
   const type = async (x, who, n) => { const box = '#dmi-' + who; if (!await x.$(box)) await x.click('[data-initedit="' + who + '"]'); await x.fill(box, String(n)); await x.press(box, 'Enter'); };
   // quiet(x): the page's reads and sends are done (none open, three looks in a row; its live stream stays open)
+  // room(): the server takes 60 turn orders a minute per account, and this test is quicker than a DM: wait until there is room
+  const posts = [], room = () => settled(async () => posts.filter(at => at > Date.now() - 60000).length < 30, 700);
   const track = x => { x.busy = new Set(); const mine = r => /\/api\//.test(r.url()) && !/\/api\/realtime/.test(r.url());
-    x.on('request', r => { if (mine(r)) x.busy.add(r); }); for (const e of ['requestfinished', 'requestfailed']) x.on(e, r => x.busy.delete(r)); x.on('framenavigated', f => { if (f === x.mainFrame()) x.busy.clear(); }); };
+    x.on('request', r => { if (mine(r)) x.busy.add(r); if (r.method() === 'POST' && r.url().endsWith('/api/tables/turns')) posts.push(Date.now()); }); for (const e of ['requestfinished', 'requestfailed']) x.on(e, r => x.busy.delete(r)); x.on('framenavigated', f => { if (f === x.mainFrame()) x.busy.clear(); }); };
   const quiet = async x => { for (let n = 0, i = 0; i < 200 && n < 3; i++) { n = x.busy.size ? 0 : n + 1; await d.waitForTimeout(100); } };
   [d, c].forEach(track);
-  const fight = async () => { if (await d.$('#dmend')) { await d.click('#dmend'); await settled(async () => !(await srv()).since); } await d.click('#dmfight'); await settled(async () => !!(await srv()).since); };
+  const fight = async () => { await room(); if (await d.$('#dmend')) { await d.click('#dmend'); await settled(async () => !(await srv()).since); } await d.click('#dmfight'); await settled(async () => !!(await srv()).since); };
 
   // ── before the first Next turn: the top of the list is on, whatever was reloaded ──
   await open(d); await fight(); await init(p, 20); await isOn(pip + ' 0 r1 of 1');
@@ -53,8 +56,9 @@ const B = watch.B, { ok, call, until } = watch;
   await fight(); await init(p, 20); await isOn(pip + ' 0 r1 of 1'); await d.goto('about:blank'); await init(c, 50); await open(d);
   ok('…and with a roll made while the page was closed', await sees(d, [cor + '*', pip]) && await isOn(cor + ' 0 r1 of 2'), [await rows(d), await srv()]);
 
-  await fight(); await init(p, 20); await isOn(pip + ' 0 r1 of 1'); await open(c); await sees(c, [pip + '*']); await quiet(c); await init(c, 50);
-  ok('the co-DM\'s page, opened after Pip\'s roll: the turn is on row 1 on both screens', await sees(c, [cor + '*', pip]) && await sees(d, [cor + '*', pip]) && await isOn(cor + ' 0 r1 of 2'), [await rows(c), await rows(d), await srv()]);
+  await fight(); await init(p, 20); await isOn(pip + ' 0 r1 of 1'); await open(c); await sees(c, [pip + '*']); await quiet(c); await d.goto('about:blank'); await init(c, 50);
+  ok('the co-DM\'s page by itself, opened after Pip\'s roll: the turn is on row 1', await sees(c, [cor + '*', pip]) && await isOn(cor + ' 0 r1 of 2'), [await rows(c), await srv()]);
+  await open(d); ok('…and on the DM\'s screen', await sees(d, [cor + '*', pip]) && await isOn(cor + ' 0 r1 of 2'), [await rows(c), await rows(d), await srv()]);
 
   // ── after Next turn the turn has an owner ──
   await d.click('#dmnext'); ok('Next turn: Pip is on', await isOn(pip + ' 1 r1 of 2'), await srv());
@@ -73,6 +77,15 @@ const B = watch.B, { ok, call, until } = watch;
   await open(c); ok('…the co-DM opens DM Tools: Pip\'s turn', await sees(c, ['Lurker', pip + '*']), await rows(c)); await quiet(c);
   ok('…and no other turn goes out', await on() === pip + ' 0 r1 of 1' && sent.every(x => x.dm && x.dm.list[x.dm.cur].n === pip), [await srv(), sent]);
 
+  // ── a Hidden enemy that rolls highest before the first Next turn is on, whatever the DM did in between (the review's finding) ──
+  const dmOn = async () => ((await call(d, '/api/tables/turns/dm?table=' + tid)).j || {}).n;
+  const ambush = async (what, between, by) => { await fight(); await init(p, 0); await isOn(pip + ' 0 r1 of 1'); await sees(c, [pip + '*']); await between(); await sees(by, [pip + '*']); await quiet(by); await quiet(d); await by.click('#foeinit');
+    ok('a Hidden enemy rolls highest after ' + what + ': it is on, not Pip', await sees(by, ['Lurker*', pip]) && await settled(async () => await dmOn() === 'Lurker'), [await rows(by), await dmOn()]); };
+  await ambush('the list of campaigns and back', async () => { await watch.toList(d); await d.click('#dmgo-' + tid); await d.waitForSelector('#dmturns', { state: 'attached' }); await dmTab(d, 'combat'); }, d);
+  await ambush('End fight and Undo, on the co-DM\'s page', async () => { await d.click('#dmend'); await sees(c, []); await d.click('#dmundo'); }, c);
+  await d.click('#dmnext'); await settled(async () => await dmOn() === pip);
+
+  await room();
   // ── a running fight on a device that never saw it, then End fight, a new roll and Undo ──
   await d.click('#dmnext'); await settled(async () => (await srv()).round === 2); const now = await rows(d);
   const n1 = await device(d, big); await open(n1);
@@ -91,7 +104,7 @@ const B = watch.B, { ok, call, until } = watch;
   ok('a roll after the end shows on both devices alike', await sees(d, [pip + '*']) && await sees(n4, [pip + '*']), [await rows(d), await rows(n4)]);
 
   // ── a paused fight on a new device ──
-  await d.click('#dmfight'); await settled(async () => !!(await srv()).since); await init(p, 0); await init(c, 50); await sees(d, [cor + '*', pip]); await d.click('#dmnext'); await isOn(pip + ' 1 r1 of 2'); await quiet(d);
+  await room();   await d.click('#dmfight'); await settled(async () => !!(await srv()).since); await init(p, 0); await init(c, 50); await sees(d, [cor + '*', pip]); await d.click('#dmnext'); await isOn(pip + ' 1 r1 of 2'); await quiet(d);
   for (const x of all) if (x !== p) await x.goto('about:blank');
   const su = await watch.su(B), admin = async (path, body, method) => (await fetch(B + path, { method: method || (body ? 'PATCH' : 'GET'), headers: { 'content-type': 'application/json', Authorization: su }, ...(body ? { body: JSON.stringify(body) } : {}) })).json().catch(() => ({}));
   const w = Date.now() - 7 * 3600000, v = await srv(), f = (await admin('/api/collections/foe_fights/records?filter=' + encodeURIComponent('table="' + tid + '"'))).items[0];

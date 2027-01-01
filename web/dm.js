@@ -1037,7 +1037,10 @@
       const list = turnOrder(), here = list[curIdx(list, T)], same = here && rowKey(here) === d.key && T.round === +d.round;   // the same turn: left as it is (its key not pinned)
       if (+d.at > (st.srvAt[tid] || 0) && (top || !same)) { const i = list.findIndex(x => rowKey(x) === d.key);
         store.set(turnsKey(), JSON.stringify({ since: T.since, cur: top ? 0 : i < 0 ? place(theirs, d.key, list) : i, round: Math.max(1, +d.round || 1), on: true, at: Math.max(T.at, +d.at), key: top ? '' : String(d.key || ''), p: T.p && T.p.undo ? T.p : null })); }
-    } else if (d) { turnsAdopt(v, force); rows(); }
+    } else if (d) { turnsAdopt(v, force); rows(); const N = turnsGet();
+      // another fight, taken on before its first Next turn as the players' copy has it: the DM's own order says whose turn it is (#1327)
+      if (N.top && theirs && +d.since === N.since) { const i = Math.max(0, theirs.findIndex(r => r.k === d.key));
+        store.set(turnsKey(), JSON.stringify({ since: N.since, cur: i, round: N.round, on: true, at: N.at, key: i ? d.key : '', p: null })); } }
     if (d) { if (+d.since === turnsGet().since) heard(tid, d.at, d.since); heard(tid, v && v.at, v && v.since); if (st.miss && st.miss.at <= (st.srvAt[tid] || 0)) missDone(); }   // (a slow read of an older step leaves the newer one's retry)
     // a number typed here that the server's order lacks always goes out (#1058); an order equal to the server's changes nothing there
     const pub = turnsPublic(), dm = turnsDm();
@@ -1055,6 +1058,7 @@
     if (!v || typeof v !== 'object' || !+v.since) return;
     const T = turnsGet(), p = T.p, other = +v.since !== T.since;
     if (+v.at < heardAll(st.cur.id).at) return;   // older than what this device heard (the table list read a while ago, a slow read)
+    if (!other && !force && +v.at <= (st.srvAt[st.cur.id] || 0)) return;   // the same fight, at a time this screen heard: it has whose turn that was (#1327)
     if (p && other && (p.ends === +v.since || (p.from || []).includes(+v.since))) return;
     if (!force && +v.at <= T.at && !(other && p === null)) return;
     // The server keeps the players' rows (#263: Hidden enemies out), so its cur counts those: kept as pc with its row's
